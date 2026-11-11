@@ -81,6 +81,12 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     b.classList.toggle('is-showwindow', floor === 1);
     b.classList.toggle('detail-open', detail != null);
   }, [floor, mode, detail]);
+  // 좁은 화면에서 쇼윈도는 가로로 넘치니, 처음엔 가운데(마네킹)를 보여준다
+  useEffect(() => {
+    if (floor !== 1) return;
+    const room = document.querySelector<HTMLElement>('.interior-room');
+    if (room && room.scrollWidth > room.clientWidth) room.scrollLeft = (room.scrollWidth - room.clientWidth) / 2;
+  }, [floor]);
   useEffect(() => () => {
     const b = document.body;
     for (const k of ['page', 'floor', 'mode']) delete b.dataset[k];
@@ -261,8 +267,8 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
           <div id="store-content" ref={stageRef} className="store-wall showwindow-wall">
             <figure className="mannequin-window">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/interiors/showwindow-mannequins-v3.webp" alt="민트 벨트 원피스, 데님 랩 원피스, 핑크 니트 원피스를 입은 마네킹 세 대" fetchPriority="high" />
-              <figcaption><span>THE WINDOW · 01</span><span>보유 원피스 3벌로 만든 마네킹 착장 시안</span></figcaption>
+              <img src="/interiors/showwindow-christmas-v1.webp" alt="화이트 크리스마스 트리 사이, 버건디 재킷·핑크 무스탕·아이보리 코트를 입은 마네킹 세 대" fetchPriority="high" />
+              <figcaption><span>THE WINDOW · 01</span><span>보유한 옷으로 꾸민 겨울 쇼윈도</span></figcaption>
             </figure>
           </div>
         ) : mode === 'list' ? <ListView api={api} /> : <Boutique api={api} list={boutiqueList} stageRef={stageRef} />}
