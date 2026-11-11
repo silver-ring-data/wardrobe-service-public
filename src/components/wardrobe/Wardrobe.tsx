@@ -1,0 +1,284 @@
+'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { saveLook, setHidden, updateItem } from '@/app/actions';
+import { MAX_LOOK, cat, colorOf, floorOf, type Item } from '@/lib/wardrobe';
+import { Boutique } from './Boutique';
+import { DetailPanel } from './DetailPanel';
+import { ListView } from './ListView';
+import { RegisterDialog } from './RegisterDialog';
+import { SiteHeader } from '@/components/site/SiteHeader';
+import { StylingRoom } from './StylingRoom';
+import { KEYS, readLS, writeLS } from './storage';
+import type { Api, ListFilter, Mode, Nav } from './types';
+
+type Edits = Record<number, { name: string; seg: string; option: string; attrs: Item['attrs'] }>;
+const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([1-4])$/)?.[1] || fallback);
+
+export function Wardrobe({ initialItems, initialFloor, dataMode }: { initialItems: Item[]; initialFloor: number; dataMode: 'supabase' | 'local' }) {
+  const [items, setItems] = useState(initialItems);
+  const [floor, setFloor] = useState(initialFloor);
+  const [mode, setModeState] = useState<Mode>('boutique');
+  const [query, setQuery] = useState('');
+  const [selection, setSelection] = useState<number[]>([]);
+  const [mood, setMood] = useState('로맨틱');
+  const [focus, setFocus] = useState<number | null>(null);
+  const [detail, setDetail] = useState<number | null>(null);
+  const [editing, setEditing] = useState<number | null>(null);
+  const [expanded, setExpandedState] = useState<string | null>(null);
+  const [offset, setOffsetMap] = useState<Record<string, number>>({});
+  const [bayWidths, setBayWidthsState] = useState<Record<number, number[]>>({});
+  const [listFilter, setListFilterState] = useState<ListFilter>({ floor: 'all', seg: 'all', season: 'all', tpo: 'all', mood: 'all', status: 'all', sort: 'recent' });
+  const [listEdit, setListEdit] = useState(false);
+  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [nav, setNav] = useState<Nav>(null);
+  const [stage, setStage] = useState({ w: 1440, h: 485 });
+  const [dragging, setDragging] = useState(false);
+  const [edits, setEdits] = useState<Edits>({});
+  const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [avoid, setAvoid] = useState<string[]>([]);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const registerRef = useRef<HTMLDialogElement>(null);
+  const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  const toast = useCallback((msg: string, undo?: () => void) => {
+    setToast({ msg, undo });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), undo ? 6000 : 3500);
+  }, []);
+
+  // 처음 열 때 브라우저 저장값 복원 (서버 렌더와 어긋나지 않게 마운트 후에)
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
+    setFloor(floorFromHash(initialFloor));
+    setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
+    setBayWidthsState(readLS(KEYS.bays, {}));
+    const profile = readLS<{ moods?: string[]; avoid?: string[] }>(KEYS.profile, {});
+    if (profile.moods?.[0]) setMood(profile.moods[0]);
+    setAvoid(profile.avoid || []);
+    let list = initialItems;
+    if (dataMode === 'local') {
+      const e = readLS<Edits>(KEYS.edits, {}), hidden = new Set(readLS<number[]>(KEYS.hidden, []));
+      setEdits(e);
+      list = [...initialItems, ...readLS<Item[]>(KEYS.userItems, [])].map(it => {
+        const ed = e[it.id];
+        return { ...it, ...(ed ? { name: ed.name || it.name, seg: (ed.seg || it.seg) as Item['seg'], option: ed.option || it.option, attrs: { ...it.attrs, ...ed.attrs } } : {}), hidden: hidden.has(it.id) };
+      });
+      setItems(list);
+    }
+    setSelection(readLS<number[]>(KEYS.selection, []).filter(id => list.some(x => x.id === id && !x.hidden)));
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const visible = useMemo(() => items.filter(it => !it.hidden), [items]);
+
+  // body 속성: 기존 CSS가 body[data-floor] 등으로 층·모드별 스타일을 고른다
+  useEffect(() => {
+    const b = document.body;
+    b.dataset.page = 'wardrobe'; b.dataset.floor = String(floor); b.dataset.mode = mode;
+    b.classList.toggle('is-showwindow', floor === 1);
+    b.classList.toggle('detail-open', detail != null);
+  }, [floor, mode, detail]);
+  useEffect(() => () => {
+    const b = document.body;
+    for (const k of ['page', 'floor', 'mode']) delete b.dataset[k];
+    b.classList.remove('is-showwindow', 'detail-open', 'is-resizing');
+  }, []);
+
+  // 진열 벽 크기 (3F 아치 열 수·2F 옷 크기 보정에 씀)
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el || !window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => setStage(s => {
+      const w = Math.round(el.clientWidth), h = Math.round(el.clientHeight);
+      return s.w === w && s.h === h ? s : { w, h };
+    }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [floor, mode, expanded]);
+
+  useEffect(() => {
+    const onHash = () => /^#floor-[1-4]$/.test(location.hash) && setFloor(floorFromHash(floor));
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [floor]);
+
+  const changeFloor = useCallback((f: number) => {
+    if (f === floor) return;
+    document.documentElement.dataset.floorDirection = f > floor ? 'up' : 'down';
+    try { history.replaceState(null, '', '#floor-' + f); } catch { /* 무시 */ }
+    const update = () => { setFloor(f); setExpandedState(null); setFocus(null); };
+    const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+    if (doc.startViewTransition && !reduceMotion()) doc.startViewTransition(() => flushSync(update));
+    else update();
+  }, [floor]);
+
+  const setMode = (m: Mode) => {
+    if (m === mode) return;
+    writeLS(KEYS.mode, m); setFocus(null); setModeState(m);
+    if (m === 'list') setListFilterState(f => ({ ...f, floor: floor > 1 ? String(floor) : 'all', seg: 'all' }));
+  };
+
+  const persistLocal = (nextItems: Item[], nextEdits: Edits) => {
+    writeLS(KEYS.hidden, nextItems.filter(x => x.hidden).map(x => x.id));
+    writeLS(KEYS.edits, nextEdits);
+  };
+  const setHiddenFor = async (ids: number[], hidden: boolean) => {
+    const next = items.map(it => (ids.includes(it.id) ? { ...it, hidden } : it));
+    setItems(next);
+    if (dataMode === 'local') persistLocal(next, edits);
+    else { const r = await setHidden(ids, hidden); if (!r.ok) toast('저장하지 못했어요: ' + (r.error || '')); }
+  };
+
+  const api: Api = {
+    items, visible, floor, mode, query, selection, mood, focus, detail, editing, expanded, offset, bayWidths,
+    listFilter, listEdit, picked, nav, stage, dragging, dataMode,
+    changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
+    isSelected: id => selection.includes(id),
+    openDetail: (id, trigger) => {
+      returnTo.current = trigger ? { item: trigger.dataset.item, detail: trigger.dataset.detail } : null;
+      setDetail(id); setEditing(null);
+      setFocus(mode === 'boutique' && floor === 2 ? id : null);
+    },
+    closeDetail: () => {
+      if (detail == null) return;
+      setDetail(null); setFocus(null); setEditing(null);
+      const back = returnTo.current;
+      requestAnimationFrame(() => {
+        const el = back?.item ? document.querySelector<HTMLElement>(`#store-content [data-item="${back.item}"]`) : back?.detail ? document.querySelector<HTMLElement>(`#selected-list [data-detail="${back.detail}"]`) : null;
+        el?.focus({ preventScroll: true });
+      });
+    },
+    toggleSelection: id => {
+      let next: number[];
+      if (selection.includes(id)) next = selection.filter(x => x !== id);
+      else if (selection.length < MAX_LOOK) next = [...selection, id];
+      else return toast(`한 코디에는 최대 ${MAX_LOOK}개까지 담을 수 있어요.`);
+      setSelection(next); writeLS(KEYS.selection, next);
+    },
+    setExpanded: key => {
+      setExpandedState(key); setFocus(null);
+      requestAnimationFrame(() => {
+        const room = document.querySelector('.interior-room');
+        if (room) room.scrollLeft = 0;
+        if (floor !== 2 && !reduceMotion()) stageRef.current?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+        document.querySelector<HTMLElement>(key ? `#store-content [data-expand="${key}"]` : '#store-content .wall-lettering')?.focus({ preventScroll: true });
+      });
+    },
+    moveRack: (key, step, total, capacity) => {
+      const max = Math.max(0, Math.ceil(total / capacity) - 1) * capacity;
+      const cur = Math.floor((offset[key] || 0) / capacity) * capacity, next = Math.max(0, Math.min(max, cur + step * capacity));
+      if (next === cur) return;
+      const ids = [...(stageRef.current?.querySelectorAll<HTMLElement>(`[data-rack="${key}"] > .rail-items:not(.rail-ghost) [data-item]`) || [])].map(el => +el.dataset.item!);
+      setNav({ key, step, prev: ids.map(id => items.find(x => x.id === id)!).filter(Boolean), token: Date.now() });
+      setOffsetMap(o => ({ ...o, [key]: next }));
+    },
+    setOffset: (key, v) => setOffsetMap(o => ({ ...o, [key]: v })),
+    setBayWidths: (f, fr, persist) => setBayWidthsState(prev => {
+      const next = { ...prev };
+      if (fr) next[f] = fr; else delete next[f];
+      if (persist) writeLS(KEYS.bays, next);
+      return next;
+    }),
+    setDragging,
+    setListFilter: patch => setListFilterState(f => ({ ...f, ...patch })),
+    setListEdit,
+    setPicked,
+    setEditing,
+    removeItems: ids => {
+      ids = ids.filter(id => !items.find(x => x.id === id)?.hidden);
+      if (!ids.length) return;
+      setHiddenFor(ids, true);
+      const sel = selection.filter(id => !ids.includes(id));
+      setSelection(sel); writeLS(KEYS.selection, sel);
+      setPicked(new Set());
+      if (detail != null && ids.includes(detail)) { setDetail(null); setEditing(null); setFocus(null); }
+      toast(`${ids.length}개를 삭제했어요.`, () => setHiddenFor(ids, false));
+    },
+    restoreItems: ids => { setHiddenFor(ids, false); setPicked(new Set()); toast(`${ids.length}개를 복원했어요.`); },
+    saveEdit: async (id, patch) => {
+      const next = items.map(it => (it.id === id ? { ...it, name: patch.name, seg: patch.seg as Item['seg'], option: patch.option, attrs: patch.attrs } : it));
+      setItems(next); setEditing(null);
+      if (dataMode === 'local') { const e = { ...edits, [id]: patch }; setEdits(e); persistLocal(next, e); toast('정보를 고쳤어요.'); }
+      else { const r = await updateItem(id, patch); toast(r.ok ? '정보를 고쳤어요.' : '저장하지 못했어요: ' + (r.error || '')); }
+    },
+    exportEdits: () => {
+      const data = {
+        exportedAt: new Date().toISOString(), note: 'scripts/apply-list-edits.mjs 로 반영',
+        deleted: items.filter(x => x.hidden).map(it => ({ id: it.id, name: it.name, source: it.source })), edits,
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+      a.download = `wardrobe-edits-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('변경사항 파일을 내려받았어요.');
+    },
+  };
+
+  // 부티크 진열: 해당 층 + (검색 중이면 전체, 아니면 상품컷 있는 것만)
+  const q = query.toLowerCase();
+  const boutiqueList = visible.filter(it => floorOf(it) === floor && (q ? [it.name, it.option, it.shop, colorOf(it), ...Object.values(it.attrs)].some(v => String(v || '').toLowerCase().includes(q)) : it.prepared));
+  const isWindow = floor === 1;
+
+  const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
+    const ids = r.items.map(x => x.id);
+    if (dataMode === 'supabase') {
+      const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood });
+      return toast(res.ok ? '룩북에 저장했어요.' : '저장하지 못했어요: ' + (res.error || ''));
+    }
+    const looks = readLS<unknown[]>(KEYS.looks, []);
+    writeLS(KEYS.looks, [{ id: Date.now().toString(), title, item_ids: ids, reason: r.reason, created_at: new Date().toISOString() }, ...looks]);
+    toast('룩북에 저장했어요.');
+  };
+
+  return <>
+    <SiteHeader active={isWindow ? 'home' : 'wardrobe'} onFloor={f => changeFloor(f)} />
+    <main className="wardrobe-layout interior-layout">
+      <section className="boutique-controls" aria-label="옷장 메뉴">
+        <div className="interior-toolbar" inert={isWindow} aria-hidden={isWindow}>
+          <label className="search">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
+            <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query} onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }} />
+          </label>
+          <button className="button" onClick={() => registerRef.current?.showModal()}>옷 등록 <span aria-hidden="true">＋</span></button>
+          <div className="mode-switch" role="group" aria-label="보기 방식">
+            <button type="button" data-mode="boutique" aria-pressed={mode === 'boutique'} onClick={() => setMode('boutique')}>Boutique</button>
+            <button type="button" data-mode="list" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>List</button>
+          </div>
+        </div>
+        <nav className="floor-nav" id="floors" aria-label="층 선택">
+          {[[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '액세서리']].map(([f, label]) => (
+            <button key={f} className="floor-button" data-floor={f} aria-current={f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
+          ))}
+        </nav>
+      </section>
+      <section className="wardrobe-main interior-room" aria-label={mode === 'list' && !isWindow ? '옷 목록' : '부티크 진열 벽'}>
+        <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
+        {isWindow ? (
+          <div id="store-content" ref={stageRef} className="store-wall showwindow-wall">
+            <figure className="mannequin-window">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/interiors/showwindow-mannequins-v3.webp" alt="민트 벨트 원피스, 데님 랩 원피스, 핑크 니트 원피스를 입은 마네킹 세 대" fetchPriority="high" />
+              <figcaption><span>THE WINDOW · 01</span><span>보유 원피스 3벌로 만든 마네킹 착장 시안</span></figcaption>
+            </figure>
+          </div>
+        ) : mode === 'list' ? <ListView api={api} /> : <Boutique api={api} list={boutiqueList} stageRef={stageRef} />}
+        <p id="display-count" className="sr-only" aria-live="polite">
+          {isWindow ? '1F 쇼윈도' : mode === 'list' ? '목록 보기' : `${boutiqueList.length}점 · ${query ? '검색 결과' : '상품컷으로 정리한 컬렉션'}`}
+        </p>
+      </section>
+      <StylingRoom api={api} setMood={setMood} onSave={saveToLookbook} avoid={avoid} inert={isWindow} />
+    </main>
+    <RegisterDialog ref={registerRef} dataMode={dataMode} toast={toast} onAdded={it => {
+      setItems(list => [...list, it]); setListFilterState(f => f); setExpandedState(null);
+      changeFloor(cat(it.seg)![2]);
+    }} />
+    <DetailPanel api={api} toast={toast} />
+    <div className="toast" id="toast" role="status" aria-live="polite">
+      {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
+    </div>
+  </>;
+}

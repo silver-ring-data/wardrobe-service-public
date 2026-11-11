@@ -1,0 +1,14 @@
+'use client';
+// 내 정보에서 고르는 화면 테마 (시안 boutique.js applyTheme 이식)
+const VARIANTS: Record<string, Record<string, string>> = {
+  gallery: { paper: '#f9f8f5', surface: '#efeee9', wall: '#eeece6', ink: '#292722', muted: '#777167', line: '#d8d4cb', wood: '#6b655a', 'wood-light': '#938779', metal: '#91877a', soft: '#e8e5de' },
+  noir: { paper: '#25211e', surface: '#312b25', wall: '#3e352d', ink: '#e9e3d8', muted: '#b3a695', line: '#51463b', wood: '#80705d', 'wood-light': '#a18b71', metal: '#b4a186', soft: '#443a30' },
+};
+const VARS = ['paper', 'surface', 'wall', 'ink', 'muted', 'line', 'wood', 'wood-light', 'metal', 'soft'];
+export const THEMES: [string, string, string][] = [['natural', '아이보리 · 월넛', ''], ['gallery', '화이트 갤러리', 'gallery'], ['noir', '누아르 월넛', 'noir']];
+
+export function applyTheme(t: string) {
+  const s = document.documentElement.style;
+  for (const k of VARS) s.removeProperty('--' + k);
+  for (const [k, v] of Object.entries(VARIANTS[t] || {})) s.setProperty('--' + k, v);
+}

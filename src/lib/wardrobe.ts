@@ -1,0 +1,70 @@
+// 옷장 공통 타입·상수·도우미. 화면·서버·스크립트가 같이 쓴다.
+
+export type Seg =
+  | 'outer' | 'dress' | 'top' | 'bottom'
+  | 'heels' | 'casual' | 'bigbag' | 'minibag'
+  | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
+
+export type Attrs = Partial<Record<
+  'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit',
+  string
+>>;
+
+/** 이미지 안 실제 옷 영역 (0~1 비율) */
+export type Bounds = { x: number; y: number; w: number; h: number; aspect: number };
+/** 원피스 크기 보정용 허리·어깨 위치 (0~1 비율) */
+export type Fit = { waistX: number; waistWidth: number; shoulderY: number; shoulderWidth: number };
+
+export type Item = {
+  id: number;
+  seg: Seg;
+  name: string;
+  option: string;
+  shop: string;
+  bought_at: string | null;
+  source: 'ably' | 'photo' | 'link';
+  source_url: string | null;
+  prepared: boolean;
+  image: string | null;     // Storage 경로 (products/...)
+  thumb_url: string | null; // 상품컷이 없을 때 쇼핑몰 썸네일
+  original: string | null;
+  bounds: Bounds | null;
+  fit: Fit | null;
+  attrs: Attrs;
+  hidden: boolean;          // 목록에서 삭제 (복원 가능)
+  src?: string;             // 화면에서 쓸 이미지 주소 (서버가 채움)
+};
+
+// [키, 한글 이름, 층, 영문 이름]
+export const CATS: [Seg, string, number, string][] = [
+  ['outer', '아우터', 2, 'Outerwear'], ['dress', '원피스 · 세트', 2, 'Dresses & sets'],
+  ['top', '상의', 2, 'Tops'], ['bottom', '하의', 2, 'Bottoms'],
+  ['heels', '힐 · 플랫', 3, 'Heels & flats'], ['casual', '부츠 · 스니커즈', 3, 'Boots & sneakers'],
+  ['bigbag', '숄더 · 토트', 3, 'Shoulder bags'], ['minibag', '미니 · 클러치', 3, 'Small leather goods'],
+  ['jewel', '주얼리', 4, 'Jewelry'], ['eyewatch', '아이웨어 · 시계', 4, 'Eyewear & watches'],
+  ['belthat', '헤어 · 모자 · 벨트', 4, 'Finishing touches'], ['scarfleg', '스카프 · 레그웨어', 4, 'Scarves & legwear'],
+];
+export const cat = (k: string) => CATS.find(c => c[0] === k);
+export const floorOf = (it: Pick<Item, 'seg'>) => cat(it.seg)?.[2] ?? 0;
+
+export const MOODS = ['로맨틱', '미니멀', '클래식', '캐주얼', '오피스', '시크', '페미닌', '러블리'];
+export const SEASONS = ['봄', '여름', '가을', '겨울'];
+export const TPOS = ['데일리', '출근/오피스', '데이트', '하객/격식', '여행/휴양', '운동/홈웨어'];
+export const MAX_LOOK = 8;
+
+const COLOR_WORDS = ['빈티지연청', '연청', '중청', '진청', '흑청', '다크퍼플', '아쿠아블루', '스카이블루', '라이트블루', '네이비', '블루', '오프화이트', '화이트', '블랙', '아이보리', '크림', '라이트베이지', '베이지', '오트밀', '카멜', '브라운', '모카', '카키', '올리브', '그린', '민트', '연그레이', '그레이', '차콜', '핫핑크', '인디핑크', '핑크', '레드', '버건디', '와인', '퍼플', '라벤더', '옐로우', '오렌지', '실버', '골드', '데님', 'BLACK', 'WHITE', 'IVORY', 'BEIGE', 'GRAY', 'GREY', 'NAVY', 'PINK', 'BROWN'];
+const findColor = (v: string | null | undefined) => {
+  const s = String(v || '').toUpperCase();
+  return COLOR_WORDS.filter(c => s.includes(c.toUpperCase())).sort((a, b) => b.length - a.length)[0] || '';
+};
+/** 속성 색 → 구매 옵션 → 상품명 순으로 색을 찾는다 */
+export const colorOf = (it: Item) => ('color' in it.attrs ? it.attrs.color || '' : findColor(it.option) || findColor(it.name));
+
+export const inSeason = (a: Attrs, v: string) => !!a.season && (a.season.includes(v) || a.season.includes('사계절'));
+export const isAttached = (it: Item) => it.source === 'photo';
+
+export type Role = 'outer' | 'dress' | 'top' | 'bottom' | 'shoes' | 'bag' | 'acc';
+export const role = (it: Item): Role => ({
+  outer: 'outer', dress: 'dress', top: 'top', bottom: 'bottom', heels: 'shoes', casual: 'shoes',
+  bigbag: 'bag', minibag: 'bag', jewel: 'acc', eyewatch: 'acc', belthat: 'acc', scarfleg: 'acc',
+} as const)[it.seg];

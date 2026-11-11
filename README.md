@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Maison Eun · 옷장 서비스
 
-## Getting Started
+내 옷을 부티크처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
+지금은 **비공개 개발 중**이고, 포트폴리오로 낼 만해지면 공개로 돌릴 예정.
 
-First, run the development server:
+| 화면 | 경로 | 내용 |
+|---|---|---|
+| 쇼윈도 | `/` | 1F 마네킹 쇼윈도. 층 버튼으로 2–4F 이동 |
+| 옷장 | `/wardrobe` | 2F 의류 · 3F 슈즈·백 · 4F 액세서리. Boutique / List 보기, 상세, Styling room |
+| 룩북 | `/lookbook` | 저장한 코디 |
+| 내 정보 | `/profile` | 사이즈·취향·테마 (아직 브라우저 저장) |
+
+## 기술
+
+| 영역 | 사용 |
+|---|---|
+| 앱 | Next.js 16 (App Router, Cache Components) · React 19 · TypeScript |
+| 데이터 | Supabase Postgres (`clothes`, `outfits`, `profile`) |
+| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` + 서명 URL (WebP, 긴 변 900px) |
+| 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
+
+서버에서만 service role 키로 DB에 접근해. 로그인은 아직 없고, 붙일 때 `owner` 컬럼과 RLS 정책을 추가할 거야.
+
+## 실행
 
 ```bash
+npm install
+cp .env.local.example .env.local   # 키를 넣으면 Supabase 모드
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local`을 비워두면 **로컬 모드**로 돌아:
+옷 목록은 `src/data/seed-items.json`, 이미지는 `public/local-assets/`(git 제외)에서 읽고, 편집·삭제는 브라우저에 저장돼.
+로컬 모드 이미지는 dev-notes의 `참조/wardrobe-service/screens/assets` 폴더를 `public/local-assets`로 복사하면 돼.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## 데이터 작업
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| 스크립트 | 하는 일 |
+|---|---|
+| `node --env-file=.env.local scripts/upload-images.mjs <assets 폴더>` | 상품컷을 WebP로 변환해 Storage에 업로드 (`--dry`로 미리 확인) |
 
-## Learn More
+스키마는 `supabase/migrations/`에 있어.
 
-To learn more about Next.js, take a look at the following resources:
+## 폴더
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/              페이지, 서버 액션(actions.ts)
+src/components/wardrobe/  옷장 화면 (Boutique, ListView, DetailPanel, StylingRoom …)
+src/components/site/      헤더, 룩북, 내 정보
+src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
+public/interiors/     매장 벽·선반 이미지
+```

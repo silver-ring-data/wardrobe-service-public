@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 로컬 모드 이미지 (사용자 PC의 screens/assets 복사본)
+/public/local-assets
+!.env.local.example

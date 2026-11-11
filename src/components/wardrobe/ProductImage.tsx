@@ -1,0 +1,66 @@
+'use client';
+import { useId } from 'react';
+import type { Item } from '@/lib/wardrobe';
+
+/** 일반 사진 (상세·목록·Styling room) */
+export function Photo({ it, className }: { it: Item; className?: string }) {
+  if (!it.src) return <span className={'photo-missing ' + (className || '')}>사진 준비 중</span>;
+  // eslint-disable-next-line @next/next/no-img-element -- Storage 서명 URL·쇼핑몰 썸네일이라 next/image 최적화를 안 쓴다
+  return <img src={it.src} alt={it.name} className={className} loading="lazy" referrerPolicy="no-referrer" />;
+}
+
+/**
+ * 진열용 상품컷: 투명 여백을 잘라 같은 캔버스 크기로 맞추고, 그림자와 (담긴 상품만) 실루엣 외곽선을 그린다.
+ * 원피스는 허리 너비를 58 단위로 맞춰 옷끼리 크기를 비슷하게 보정한다.
+ */
+export function NormalizedImage({ it, garments, selected }: { it: Item; garments: boolean; selected: boolean }) {
+  const fid = 'sil-' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const b = it.bounds;
+  if (!b || !it.src) return <Photo it={it} className="item-img" />;
+  const W = 1000, H = W / b.aspect;
+  const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
+  const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W, shoulderY: it.fit.shoulderY * H, shoulderWidth: it.fit.shoulderWidth * W };
+  const bottom = it.seg === 'bottom', tops = it.seg === 'top';
+  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 205 : 300) : 170;
+  const maxW = garments ? (bottom ? 132 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
+  const scale = f ? 58 / f.waistWidth : Math.min(maxW / box.w, maxH / box.h);
+  const width = box.w * scale, height = box.h * scale;
+  const x = f ? 90 - (f.waistX + f.waistWidth / 2 - box.x) * scale : (cw - width) / 2;
+  const y = garments ? 22 : ch - height - 5;
+  const shoulderW = f ? f.shoulderWidth * scale : Math.min(width * 0.78, 104);
+  const shoulderY = f ? 22 + (f.shoulderY - box.y) * scale : 29;
+  const hanger = bottom
+    ? 'M87 4c0-6 8-6 8 0 0 4-5 4-5 9v9M49 22h82M54 20v8m72-8v8'
+    : `M87 4c0-7 9-7 9 0 0 4-6 5-6 10L${90 - shoulderW / 2} ${shoulderY}h${shoulderW}L90 14`;
+  return (
+    <svg className={'item-img normalized-cutout ' + (garments ? 'garment-cutout' : 'object-cutout')} viewBox={`0 0 ${cw} ${ch}`}
+      preserveAspectRatio={garments ? 'xMidYMin meet' : 'xMidYMax meet'} role="img" aria-label={it.name} data-normalized={it.seg}>
+      <defs>
+        <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
+          <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
+          <feGaussianBlur in="solid" stdDeviation="2.5" result="blur" />
+          <feOffset in="blur" dx="5" dy="8" result="offset" />
+          <feFlood floodColor="#291b10" floodOpacity=".32" />
+          <feComposite in2="offset" operator="in" result="shadow" />
+          {selected && <>
+            <feMorphology in="solid" operator="dilate" radius="1.7" result="expanded" />
+            <feComposite in="expanded" in2="solid" operator="out" result="edge" />
+            <feFlood floodColor="#fff4cf" />
+            <feComposite in2="edge" operator="in" result="outline" />
+          </>}
+          <feMerge>
+            <feMergeNode in="shadow" />
+            {selected && <feMergeNode in="outline" />}
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />}
+      <g className="product-silhouette" data-outlined={selected} filter={`url(#${fid})`}>
+        <svg x={x} y={y} width={width} height={height} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMin meet">
+          <image href={it.src} width={W} height={H} />
+        </svg>
+      </g>
+    </svg>
+  );
+}
