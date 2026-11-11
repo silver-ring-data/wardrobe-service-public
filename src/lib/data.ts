@@ -2,6 +2,7 @@ import 'server-only';
 import seed from '@/data/seed-items.json';
 import type { Item } from './wardrobe';
 import { adminClient, BUCKET, supabaseEnabled } from './supabase/admin';
+import { isAuthed } from './auth-server';
 
 export type DataMode = 'supabase' | 'local';
 
@@ -13,6 +14,7 @@ export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
     const items = (seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) }));
     return { items, mode: 'local' };
   }
+  if (!(await isAuthed())) return { items: [], mode: 'supabase' };
   const db = adminClient();
   const { data, error } = await db.from('clothes').select('*').order('id');
   if (error) throw new Error('옷 목록을 못 불러왔어요: ' + error.message);

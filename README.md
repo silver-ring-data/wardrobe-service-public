@@ -19,7 +19,7 @@
 | 이미지 | Supabase Storage 비공개 버킷 `wardrobe` + 서명 URL (WebP, 긴 변 900px) |
 | 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
 
-서버에서만 service role 키로 DB에 접근해. 로그인은 아직 없고, 붙일 때 `owner` 컬럼과 RLS 정책을 추가할 거야.
+서버에서만 secret 키로 DB에 접근해. 배포본은 `APP_PASSWORD` 비밀번호로 잠가 (`src/proxy.ts` + 서버 액션마다 확인). 계정 로그인은 나중에 `owner` 컬럼과 RLS로 붙일 예정.
 
 ## 실행
 
