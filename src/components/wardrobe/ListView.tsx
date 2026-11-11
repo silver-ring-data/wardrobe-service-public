@@ -82,9 +82,9 @@ export function ListView({ api }: { api: Api }) {
           <Select api={api} k="mood" label="분위기" options={MOODS.map(v => [v, v])} />
           <Select api={api} k="sort" label="정렬" options={SORTS} all={false} />
           <span className="list-count">{arr.length}개</span>
-          <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
+          {!api.readOnly && <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
             {edit ? '편집 끝내기' : '목록 편집'}
-          </button>
+          </button>}
         </div>
         {edit && (
           <div className="list-bulk">

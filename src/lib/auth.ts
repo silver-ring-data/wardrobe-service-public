@@ -10,12 +10,21 @@ export async function tokenFor(password: string) {
   return Buffer.from(sig).toString('base64url');
 }
 
-export async function isValidToken(token: string | undefined) {
-  if (!lockEnabled()) return true;
-  if (!token) return false;
-  const expected = await tokenFor(process.env.APP_PASSWORD!);
-  if (token.length !== expected.length) return false;
+export type Role = 'owner' | 'guest';
+
+function same(a: string, b: string) {
+  if (a.length !== b.length) return false;
   let diff = 0;
-  for (let i = 0; i < token.length; i++) diff |= token.charCodeAt(i) ^ expected.charCodeAt(i);
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
+}
+
+/** 쿠키 값 → 권한. owner: APP_PASSWORD, guest: GUEST_PASSWORD(구경만) */
+export async function roleOf(token: string | undefined): Promise<Role | null> {
+  if (!lockEnabled()) return 'owner';
+  if (!token) return null;
+  if (same(token, await tokenFor(process.env.APP_PASSWORD!))) return 'owner';
+  const guest = process.env.GUEST_PASSWORD;
+  if (guest && guest !== process.env.APP_PASSWORD && same(token, await tokenFor(guest))) return 'guest';
+  return null;
 }

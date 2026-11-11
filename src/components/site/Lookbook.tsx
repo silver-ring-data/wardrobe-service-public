@@ -11,7 +11,7 @@ import { Footer, SiteHeader } from './SiteHeader';
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
 
-export function Lookbook({ items, initialLooks, dataMode }: { items: Item[]; initialLooks: Look[] | null; dataMode: 'supabase' | 'local' }) {
+export function Lookbook({ items, initialLooks, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
   const [msg, setMsg] = useState('');
@@ -51,7 +51,7 @@ export function Lookbook({ items, initialLooks, dataMode }: { items: Item[]; ini
               <h2>{look.title}</h2><p>{look.reason}</p>
               <div className="button-row">
                 <button className="text-link" onClick={() => reuse(look)}>이 코디에서 다시 고르기</button>
-                <button className="quiet" onClick={() => remove(look)}>삭제</button>
+                {!readOnly && <button className="quiet" onClick={() => remove(look)}>삭제</button>}
               </div>
             </article>
           ))}

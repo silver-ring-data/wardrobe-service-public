@@ -44,4 +44,6 @@ export type Api = {
   exportEdits: () => void;
   changeCount: number;
   dataMode: 'supabase' | 'local';
+  /** 구경용 비밀번호로 들어온 경우: 수정·삭제·등록·저장 숨김 */
+  readOnly: boolean;
 };

@@ -16,7 +16,7 @@ type Edits = Record<number, { name: string; seg: string; option: string; attrs: 
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([1-4])$/)?.[1] || fallback);
 
-export function Wardrobe({ initialItems, initialFloor, dataMode }: { initialItems: Item[]; initialFloor: number; dataMode: 'supabase' | 'local' }) {
+export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
   const [floor, setFloor] = useState(initialFloor);
   const [mode, setModeState] = useState<Mode>('boutique');
@@ -134,7 +134,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode }: { initialItem
 
   const api: Api = {
     items, visible, floor, mode, query, selection, mood, focus, detail, editing, expanded, offset, bayWidths,
-    listFilter, listEdit, picked, nav, stage, dragging, dataMode,
+    listFilter, listEdit, picked, nav, stage, dragging, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
     openDetail: (id, trigger) => {
@@ -243,7 +243,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode }: { initialItem
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
             <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query} onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }} />
           </label>
-          <button className="button" onClick={() => registerRef.current?.showModal()}>옷 등록 <span aria-hidden="true">＋</span></button>
+          {!readOnly && <button className="button" onClick={() => registerRef.current?.showModal()}>옷 등록 <span aria-hidden="true">＋</span></button>}
           <div className="mode-switch" role="group" aria-label="보기 방식">
             <button type="button" data-mode="boutique" aria-pressed={mode === 'boutique'} onClick={() => setMode('boutique')}>Boutique</button>
             <button type="button" data-mode="list" aria-pressed={mode === 'list'} onClick={() => setMode('list')}>List</button>

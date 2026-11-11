@@ -1,8 +1,9 @@
 import 'server-only';
 import { cookies } from 'next/headers';
-import { COOKIE, isValidToken } from './auth';
+import { COOKIE, roleOf } from './auth';
 
-/** 서버 액션 안에서 다시 확인 (proxy만 믿지 않기) */
-export async function isAuthed() {
-  return isValidToken((await cookies()).get(COOKIE)?.value);
-}
+export const getRole = async () => roleOf((await cookies()).get(COOKIE)?.value);
+/** 읽기: 로그인했으면 누구나 */
+export const isAuthed = async () => (await getRole()) != null;
+/** 쓰기: 주인만 (proxy만 믿지 않고 서버 액션마다 확인) */
+export const isOwner = async () => (await getRole()) === 'owner';

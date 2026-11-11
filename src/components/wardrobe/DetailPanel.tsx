@@ -76,12 +76,12 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
               <button type="button" className={'button detail-add' + (sel ? '' : ' primary')} data-add={it.id} onClick={() => api.toggleSelection(it.id)}>{sel ? '코디에서 빼기' : '코디에 담기'}</button>
               {sel && <p className="detail-note">Styling room에 담겨 있어요.</p>}
             </>}
-            <div className="detail-manage">
+            {!api.readOnly && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {it.hidden
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}
-            </div>
+            </div>}
           </>}
         </div>
       </div>

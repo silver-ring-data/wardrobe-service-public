@@ -82,7 +82,7 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
       ))}</div>
       <p className="look-reason">{result?.reason}</p>
       <div className="button-row">
-        <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>룩북에 저장</button>
+        {!api.readOnly && <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>룩북에 저장</button>}
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>
     </dialog>
