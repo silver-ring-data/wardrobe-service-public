@@ -1,0 +1,36 @@
+'use server';
+// 내 정보·테마·칸 너비를 profile 테이블 한 행(data jsonb)에 저장해 기기끼리 맞춘다.
+import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
+import { getRole } from '@/lib/auth-server';
+import type { Role } from '@/lib/auth';
+
+export type Settings = { profile?: Record<string, unknown>; theme?: string; bays?: Record<number, number[]> };
+/** sync: DB에 저장 가능 (주인 + Supabase 모드) */
+export type LoadedSettings = { role: Role; sync: boolean; data: Settings };
+
+async function readRow() {
+  const { data } = await adminClient().from('profile').select('id,data').is('owner', null).limit(1).maybeSingle();
+  return data as { id: string; data: Settings } | null;
+}
+
+export async function loadSettings(): Promise<LoadedSettings | null> {
+  const role = await getRole();
+  if (!role) return null;
+  if (!supabaseEnabled()) return { role, sync: false, data: {} };
+  const d = (await readRow())?.data ?? {};
+  // 구경용은 사이즈 같은 개인 정보는 빼고 화면 설정만
+  return role === 'owner' ? { role, sync: true, data: d } : { role, sync: false, data: { theme: d.theme, bays: d.bays } };
+}
+
+export async function saveSettings(patch: Settings): Promise<{ ok: boolean; error?: string }> {
+  if (!supabaseEnabled()) return { ok: false };
+  if ((await getRole()) !== 'owner') return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  const keys = ['profile', 'theme', 'bays'] as const;
+  const clean = Object.fromEntries(keys.filter(k => k in patch).map(k => [k, patch[k]]));
+  const db = adminClient(), row = await readRow();
+  const data = { ...(row?.data ?? {}), ...clean }, updated_at = new Date().toISOString();
+  const { error } = row
+    ? await db.from('profile').update({ data, updated_at }).eq('id', row.id)
+    : await db.from('profile').insert({ data, updated_at });
+  return error ? { ok: false, error: error.message } : { ok: true };
+}

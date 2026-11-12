@@ -8,6 +8,7 @@ import { DetailPanel } from './DetailPanel';
 import { ListView } from './ListView';
 import { RegisterDialog } from './RegisterDialog';
 import { SiteHeader } from '@/components/site/SiteHeader';
+import { getSettings, putSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
 import type { Api, ListFilter, Mode, Nav } from './types';
@@ -42,6 +43,9 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const registerRef = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const bayRef = useRef<Record<number, number[]>>({});
+  const syncSettings = useRef(false);
+  const baySave = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     setToast({ msg, undo });
@@ -54,10 +58,18 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
     setFloor(floorFromHash(initialFloor));
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
-    setBayWidthsState(readLS(KEYS.bays, {}));
-    const profile = readLS<{ moods?: string[]; avoid?: string[] }>(KEYS.profile, {});
-    if (profile.moods?.[0]) setMood(profile.moods[0]);
-    setAvoid(profile.avoid || []);
+    const localBays = readLS<Record<number, number[]>>(KEYS.bays, {});
+    bayRef.current = localBays; setBayWidthsState(localBays);
+    const applyProfile = (p: { moods?: string[]; avoid?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); setAvoid(p.avoid || []); };
+    applyProfile(readLS(KEYS.profile, {}));
+    // DB에 저장된 칸 너비·내 정보로 맞춘다. 주인은 DB가 기준, 구경용은 이 브라우저에 값이 없을 때만
+    getSettings().then(s => {
+      if (!s) return;
+      syncSettings.current = s.sync;
+      const bays = s.data.bays;
+      if (bays && (s.sync || !Object.keys(localBays).length)) { bayRef.current = bays; setBayWidthsState(bays); writeLS(KEYS.bays, bays); }
+      if (s.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[]; avoid?: string[] });
+    });
     let list = initialItems;
     if (dataMode === 'local') {
       const e = readLS<Edits>(KEYS.edits, {}), hidden = new Set(readLS<number[]>(KEYS.hidden, []));
@@ -182,12 +194,15 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
       setOffsetMap(o => ({ ...o, [key]: next }));
     },
     setOffset: (key, v) => setOffsetMap(o => ({ ...o, [key]: v })),
-    setBayWidths: (f, fr, persist) => setBayWidthsState(prev => {
-      const next = { ...prev };
+    setBayWidths: (f, fr, persist) => {
+      const next = { ...bayRef.current };
       if (fr) next[f] = fr; else delete next[f];
-      if (persist) writeLS(KEYS.bays, next);
-      return next;
-    }),
+      bayRef.current = next; setBayWidthsState(next);
+      if (!persist) return;
+      writeLS(KEYS.bays, next);
+      // 방향키로 연달아 움직여도 멈춘 뒤 한 번만 저장
+      if (syncSettings.current) { clearTimeout(baySave.current); baySave.current = setTimeout(() => putSettings({ bays: bayRef.current }), 800); }
+    },
     setDragging,
     setListFilter: patch => setListFilterState(f => ({ ...f, ...patch })),
     setListEdit,

@@ -1,13 +1,16 @@
 import 'server-only';
 import seed from '@/data/seed-items.json';
 import type { Item } from './wardrobe';
-import { adminClient, BUCKET, supabaseEnabled } from './supabase/admin';
+import { adminClient, supabaseEnabled } from './supabase/admin';
 import { isAuthed } from './auth-server';
 
 export type DataMode = 'supabase' | 'local';
 
 // Supabase가 없으면 src/data/seed-items.json + public/local-assets 이미지로 돈다.
 const localSrc = (it: Item) => (it.image ? `/local-assets/${it.image}` : it.thumb_url || undefined);
+
+/** 상품컷 고정 주소 (src/app/img). 서명 URL과 달리 매번 같아서 브라우저가 캐시한다 */
+export const imgUrl = (path: string) => '/img/' + path.split('/').map(encodeURIComponent).join('/');
 
 export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
   if (!supabaseEnabled()) {
@@ -19,11 +22,5 @@ export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
   const { data, error } = await db.from('clothes').select('*').order('id');
   if (error) throw new Error('옷 목록을 못 불러왔어요: ' + error.message);
   const rows = data as Item[];
-  const paths = rows.map(r => r.image).filter((p): p is string => !!p);
-  const urls = new Map<string, string>();
-  if (paths.length) {
-    const { data: signed } = await db.storage.from(BUCKET).createSignedUrls(paths, 60 * 60 * 24);
-    signed?.forEach(s => s.path && s.signedUrl && urls.set(s.path, s.signedUrl));
-  }
-  return { items: rows.map(r => ({ ...r, src: (r.image && urls.get(r.image)) || r.thumb_url || undefined })), mode: 'supabase' };
+  return { items: rows.map(r => ({ ...r, src: (r.image && imgUrl(r.image)) || r.thumb_url || undefined })), mode: 'supabase' };
 }

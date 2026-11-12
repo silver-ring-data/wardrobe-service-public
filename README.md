@@ -8,7 +8,7 @@
 | 쇼윈도 | `/` | 1F 마네킹 쇼윈도. 층 버튼으로 2–4F 이동 |
 | 옷장 | `/wardrobe` | 2F 의류 · 3F 슈즈·백 · 4F 액세서리. Boutique / List 보기, 상세, Styling room |
 | 룩북 | `/lookbook` | 저장한 코디 |
-| 내 정보 | `/profile` | 사이즈·취향·테마 (아직 브라우저 저장) |
+| 내 정보 | `/profile` | 사이즈·취향·테마. 칸 너비와 함께 `profile` 테이블에 저장 (기기끼리 같음) |
 
 ## 기술
 
@@ -16,10 +16,10 @@
 |---|---|
 | 앱 | Next.js 16 (App Router, Cache Components) · React 19 · TypeScript |
 | 데이터 | Supabase Postgres (`clothes`, `outfits`, `profile`) |
-| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` + 서명 URL (WebP, 긴 변 900px) |
+| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 하루 캐시 |
 | 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
 
-서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 계정 로그인은 나중에 `owner` 컬럼과 RLS로 붙일 예정.
+서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 메뉴 끝 `로그아웃`으로 쿠키를 지워. 계정 로그인은 나중에 `owner` 컬럼과 RLS로 붙일 예정.
 
 ## 실행
 

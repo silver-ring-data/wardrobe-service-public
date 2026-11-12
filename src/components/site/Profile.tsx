@@ -3,28 +3,39 @@ import { useEffect, useRef, useState } from 'react';
 import { MOODS } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer, SiteHeader } from './SiteHeader';
+import { getSettings, putSettings } from './settings';
 import { THEMES, applyTheme } from './theme';
 
 const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
 type ProfileData = Record<string, string | string[]> & { moods?: string[]; avoid?: string[] };
 
-// 사이즈·취향은 아직 이 브라우저에만 저장 (조합 제안의 '피하고 싶은 스타일'에 쓰임)
+// 사이즈·취향·테마. Supabase 모드의 주인은 DB(profile)에 저장해 기기끼리 같게, 그 외엔 이 브라우저에 저장
 export function Profile() {
   const form = useRef<HTMLFormElement>(null);
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [theme, setTheme] = useState('natural');
   const [msg, setMsg] = useState('');
+  const [store, setStore] = useState<'sync' | 'guest' | 'local'>('local');
+
+  const fill = (p: ProfileData) => {
+    for (const el of form.current?.querySelectorAll<HTMLInputElement>('[name]') || []) if (typeof p[el.name] === 'string') el.value = p[el.name] as string;
+    if (p.moods) setMoods(p.moods);
+    if (p.avoid) setAvoid(p.avoid);
+  };
 
   useEffect(() => {
     document.body.dataset.page = 'profile';
-    const p = readLS<ProfileData>(KEYS.profile, {});
-    for (const el of form.current?.querySelectorAll<HTMLInputElement>('[name]') || []) if (typeof p[el.name] === 'string') el.value = p[el.name] as string;
-    /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
-    if (p.moods) setMoods(p.moods);
-    if (p.avoid) setAvoid(p.avoid);
+    /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 저장값 복원 */
+    fill(readLS<ProfileData>(KEYS.profile, {}));
     try { setTheme(localStorage.getItem(KEYS.theme) || 'natural'); } catch { /* 무시 */ }
     /* eslint-enable react-hooks/set-state-in-effect */
+    getSettings().then(s => {
+      if (!s) return;
+      setStore(s.sync ? 'sync' : s.role === 'guest' ? 'guest' : 'local');
+      if (s.data.theme) setTheme(s.data.theme);
+      if (s.sync && s.data.profile) { fill(s.data.profile as ProfileData); writeLS(KEYS.profile, s.data.profile); }
+    });
   }, []);
 
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
@@ -34,7 +45,11 @@ export function Profile() {
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid };
-    if (writeLS(KEYS.profile, data)) { try { localStorage.setItem(KEYS.theme, theme); } catch { /* 무시 */ } setMsg('내 정보와 화면 테마를 저장했어요.'); }
+    writeLS(KEYS.profile, data);
+    try { localStorage.setItem(KEYS.theme, theme); } catch { /* 무시 */ }
+    if (store !== 'sync') return setMsg('내 정보와 화면 테마를 이 브라우저에 저장했어요.');
+    setMsg('저장하는 중…');
+    putSettings({ profile: data, theme }).then(ok => setMsg(ok ? '내 정보와 화면 테마를 저장했어요. 다른 기기에서도 같아요.' : '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
   };
 
   return <>
@@ -74,7 +89,10 @@ export function Profile() {
             </div>
           </section>
           <button className="button primary" type="submit">내 정보 저장</button>
-          <p className="prototype-note">정보는 현재 브라우저에 저장돼요. 사이즈·퍼스널 컬러를 분석하는 AI는 아직 연결되지 않았어요.</p>
+          <p className="prototype-note">
+            {store === 'sync' ? '정보는 내 옷장에 저장돼서 폰·PC 어디서 열어도 같아요.' : store === 'guest' ? '구경 모드라 이 브라우저에만 저장돼요.' : '정보는 현재 브라우저에 저장돼요.'}
+            {' '}사이즈·퍼스널 컬러를 분석하는 AI는 아직 연결되지 않았어요.
+          </p>
         </form>
         <aside className="profile-aside">
           <span className="eyebrow">YOUR OWN POINT OF VIEW</span>
