@@ -1,0 +1,66 @@
+import { categoryGroup, itemSubtype, type Attrs, type Item } from './wardrobe';
+
+const labels = {
+  "length": "기장",
+  "fit": "핏 · 실루엣",
+  "detail": "디테일",
+  "neckline": "넥라인",
+  "sleeve": "소매",
+  "set_pieces": "세트 구성",
+  "waist_rise": "허리 높이",
+  "heel_height": "굽높이",
+  "heel_shape": "굽 형태",
+  "toe_shape": "앞코 형태",
+  "boot_height": "부츠 높이",
+  "bag_size": "가방 크기",
+  "bag_shape": "가방 형태",
+  "belt_width": "벨트 폭",
+  "wear_height": "착용 높이",
+  "sheerness": "비침",
+  "metal_color": "금속 색상",
+  "motif": "모티프",
+  "drop_length": "드롭 길이",
+  "pairing": "구성"
+} as const;
+type Field = keyof typeof labels;
+
+export function stylingFields(item: Item): [Field, string][] {
+  const group = categoryGroup(item.seg).key;
+  const subtype = itemSubtype(item);
+  const keys: Field[] = [];
+  if (group === 'outer') keys.push('length', 'fit', 'detail');
+  if (group === 'dress' || group === 'top') keys.push('length', 'fit', 'neckline', 'sleeve', 'sheerness', 'detail');
+  if (subtype === '세트') keys.push('set_pieces');
+  if (group === 'bottom') keys.push('length', 'waist_rise', 'fit', 'detail');
+  if (group === 'shoes') {
+    keys.push('heel_height', 'toe_shape', 'heel_shape');
+    if (subtype === '부츠') keys.push('boot_height');
+  }
+  if (group === 'bags') keys.push('bag_size', 'bag_shape', 'detail');
+  if (subtype === '벨트') keys.push('belt_width');
+  if (subtype === '양말' || subtype === '레그워머') keys.push('wear_height');
+  if (subtype === '스타킹') keys.push('sheerness');
+  if (group === 'jewel') keys.push('metal_color', 'motif');
+  if (['귀걸이', '귀찌', '이어커프'].includes(subtype)) keys.push('drop_length', 'pairing');
+  return keys.map(key => [key, labels[key]]);
+}
+
+export function stylingAttrs(item: Item): Attrs {
+  const attrs = { ...item.attrs };
+  const detail = attrs.category_detail || '';
+  const group = categoryGroup(item.seg).key;
+  if (group === 'shoes') {
+    attrs.heel_height ??= detail.match(/(?:^|·)\s*굽\s*(\d+(?:\.\d+)?\s*cm)\b/i)?.[1];
+    attrs.heel_shape ??= detail.match(/(?:^|·)\s*굽\s*(플랫폼|통굽|웨지|블록힐|스틸레토)/)?.[1];
+    attrs.purchase_size ??= (item.option + ' · ' + detail).match(/\b\d{3}\s*mm\b/i)?.[0];
+  }
+  if (group === 'bottom') {
+    attrs.waist_rise ??= detail.match(/(?:^|·)\s*허리\s*(하이|미드|로우)(?:\s*라이즈)?/)?.[1];
+  }
+  if (group === 'jewel') {
+    attrs.metal_color ??= detail.match(/(?:^|·)\s*금속\s*(로즈골드|실버|골드)/)?.[1];
+    attrs.pairing ??= item.option.match(/한쪽|한 쌍/)?.[0];
+  }
+  return attrs;
+}
+

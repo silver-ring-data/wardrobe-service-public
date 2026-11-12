@@ -1,0 +1,7 @@
+/* Boutique 진열 필터 */
+.filter-menu{position:relative}
+.filter-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--wood);color:#fff;font-size:10px}
+.filter-panel{position:fixed;top:var(--top,120px);left:clamp(16px,calc(var(--left,50vw) - 160px),calc(100vw - 336px));z-index:90;width:min(320px,calc(100vw - 32px));padding:6px 18px 14px;background:var(--paper);border:1px solid var(--line);box-shadow:0 12px 30px #26231e22}
+.filter-panel label.field{margin:10px 0}
+.filter-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--muted);padding-top:6px;border-top:1px solid var(--line)}
+@media(max-width:600px){.filter-panel{position:fixed;top:auto;bottom:0;left:0;right:0;transform:none;width:auto;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}}

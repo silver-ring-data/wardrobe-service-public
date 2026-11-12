@@ -1,0 +1,27 @@
+/* AI 기능 (등록 자동 분석 · 살까 말까). 디자인 작업과 섞이지 않게 따로 둔다 */
+.ai-status{font-size:11px;color:var(--muted);min-height:1.4em;margin:6px 0}
+.ai-status[data-state=busy]{color:var(--wood)}
+.ai-status[data-state=error]{color:#a5402f}
+.ai-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px 16px;margin:4px 0 8px;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:11px}
+.ai-facts div{display:flex;gap:8px;min-width:0}
+.ai-facts dt{color:var(--muted);flex:none}
+.ai-facts dd{margin:0;overflow-wrap:anywhere}
+.ai-note{font-size:11px;color:var(--muted);margin:4px 0}
+.ai-tabs{display:flex;gap:6px;margin:14px 0 4px}
+.ai-tabs button{background:none;border:1px solid var(--line);padding:7px 12px;font-size:11px;color:var(--ink)}
+.ai-tabs button[aria-selected=true]{border-color:var(--wood);background:var(--soft)}
+.ai-verdict{margin-top:20px;border-top:1px solid var(--line);padding-top:18px}
+.ai-verdict-head{display:grid;grid-template-columns:96px minmax(0,1fr);gap:18px;align-items:center}
+.ai-verdict-head img{width:96px;height:120px;object-fit:contain;background:var(--surface)}
+.ai-verdict-head h3{font:26px 'Cormorant Garamond',serif;margin:6px 0 4px}
+.ai-verdict-head p{font-size:11px;margin:0}
+.ai-verdict-tag{display:inline-block;font-size:10px;letter-spacing:.08em;padding:3px 8px;border:1px solid currentColor}
+.ai-verdict[data-verdict=skip] .ai-verdict-tag{color:#a5402f}
+.ai-verdict[data-verdict=think] .ai-verdict-tag{color:#9a6a1f}
+.ai-verdict[data-verdict=buy] .ai-verdict-tag{color:#3c6a52}
+.ai-verdict h4{font-size:12px;font-weight:500;margin:16px 0 8px}
+.ai-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:12px;list-style:none;padding:0;margin:0}
+.ai-thumbs li{display:flex;flex-direction:column;gap:4px;font-size:10px;min-width:0}
+.ai-thumbs img,.ai-thumb-empty{width:100%;height:96px;object-fit:contain;background:var(--surface);display:block}
+.ai-thumbs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-thumbs small{color:var(--muted)}

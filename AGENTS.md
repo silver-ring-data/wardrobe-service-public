@@ -41,6 +41,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `src/app/actions.ts` | 옷·룩북 서버 액션 |
 | `src/app/settings-actions.ts` | 내 정보·테마·칸 너비 (`profile.data`) |
+| `src/app/ai-actions.ts` | AI 서버 액션: 사진·링크 분석, 조합 추천, 살까 말까 (주인만) |
+| `src/lib/ai/` | Gemini 호출(`gemini.ts`), 비교·조합 규칙(`rules.ts`), 분석(`analyze.ts`), 링크 읽기 |
+| `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
+| `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
 | `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경) |
 | `src/components/wardrobe/` | 옷장 화면 (Boutique · ListView · DetailPanel · StylingRoom) |
@@ -50,6 +54,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 | 순서 | 내용 |
 |---|---|
-| 1 | Gemini 연결: 옷 등록 시 색·계절·분위기 등 자동 분류 |
+| 1 | 이미지 배관: `renders` 테이블, 상품컷·착샷 작업 묶음, 결과 올리기, 승인 대기함 |
 | 2 | 코디 추천 대화창 (`/api/chat` + 도구 호출) |
-| 3 | 비밀번호 시도 횟수 제한 |
+| 3 | ChatGPT 개발자 모드 확인 후 MCP 연결 |
+| 4 | 비밀번호 시도 횟수 제한 |
