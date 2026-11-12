@@ -7,3 +7,49 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Maison Eun · 옷장 서비스 (작업 안내)
+
+내 옷을 명품 매장처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
+배포: https://wardrobe-service.vercel.app (비밀번호로 잠김). 구조·스크립트는 `README.md`.
+
+## 꼭 지킬 것
+
+| 규칙 | 이유 |
+|---|---|
+| `main`에 바로 push하지 않기. 브랜치에서 작업 → push하면 Vercel 미리보기 → 확인 후 합치기 | `main` push = 실제 사이트 배포 |
+| secret 키·비밀번호를 코드·커밋·채팅에 넣지 않기 | `SUPABASE_SERVICE_ROLE_KEY` 하나로 DB·사진 전부 읽고 지울 수 있음 |
+| Supabase 키는 서버(서버 액션·route)에서만 | 브라우저로 나가면 안 됨 |
+| 쓰기 서버 액션은 `isOwner()` 확인 유지 | 구경용(`GUEST_PASSWORD`)은 보기만 |
+| 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/` 배경만 |
+| 디자인은 "명품 매장 인테리어" 톤 유지 | 현실 드레스룸 느낌 X |
+| 주석·문서는 짧게, 한국어 | 주인 선호 |
+| 유료 API·로컬 LLM 쓰지 않기 | 무료 운영 원칙. AI는 Gemini Flash 무료 티어 예정 |
+
+## 실행
+
+| 모드 | 방법 | 데이터 |
+|---|---|---|
+| 로컬 (키 없음) | `npm install` → `npm run dev` | `src/data/seed-items.json`, 편집은 브라우저 저장. 화면 작업은 이걸로 충분 |
+| Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
+
+확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900, 모바일 390×844 둘 다 볼 것.
+
+## 어디에 뭐가
+
+| 경로 | 내용 |
+|---|---|
+| `src/app/actions.ts` | 옷·룩북 서버 액션 |
+| `src/app/settings-actions.ts` | 내 정보·테마·칸 너비 (`profile.data`) |
+| `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
+| `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경) |
+| `src/components/wardrobe/` | 옷장 화면 (Boutique · ListView · DetailPanel · StylingRoom) |
+| `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
+
+## 다음 할 일
+
+| 순서 | 내용 |
+|---|---|
+| 1 | Gemini 연결: 옷 등록 시 색·계절·분위기 등 자동 분류 |
+| 2 | 코디 추천 대화창 (`/api/chat` + 도구 호출) |
+| 3 | 비밀번호 시도 횟수 제한 |
