@@ -48,6 +48,5 @@ src/app/              페이지, 서버 액션(actions.ts)
 src/components/wardrobe/  옷장 화면 (Boutique, ListView, DetailPanel, StylingRoom …)
 src/components/site/      헤더, 룩북, 내 정보
 src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
-design/               원본 HTML 시안(screens/)·시안 스크립트(scripts/)·옛 논의 정리 (참고용)
 public/interiors/     매장 벽·선반 이미지
 ```
