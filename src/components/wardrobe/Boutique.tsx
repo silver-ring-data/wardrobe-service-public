@@ -1,6 +1,6 @@
 'use client';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { CATS, cat, type Item } from '@/lib/wardrobe';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { cat, type Item } from '@/lib/wardrobe';
 import { NormalizedImage } from './ProductImage';
 import type { Api } from './types';
 
@@ -12,8 +12,8 @@ const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 /** 저장된 칸 너비. 너무 좁게 저장된 값은 무시하고 같은 너비로 */
 export function bayFractions(api: Api, floor: number) {
-  const def = floor === 3 ? [1, 1] : [1, 1, 1], v = api.bayWidths[floor];
-  const min = Math.max(0.1, ((floor === 3 ? 424 : 300) * K(api.stage.h)) / (api.stage.w || 1440)) - 0.005;
+  const def = floor === 3 ? [1, 1] : floor === 4 ? [1, 1.25, 1] : [1, 1, 1], v = api.bayWidths[floor];
+  const min = Math.max(0.1, (floor === 4 ? 175 : (floor === 3 ? 424 : 300) * K(api.stage.h)) / (api.stage.w || 1440)) - 0.005;
   if (!Array.isArray(v) || v.length !== def.length) return def;
   const t = sum(v);
   return v.every(x => x > 0 && x / t >= min) ? v : def;
@@ -46,7 +46,7 @@ function RackNav({ api, rackKey, label, total, page }: { api: Api; rackKey: stri
 function Lettering({ api, k, text }: { api: Api; k: string; text: string }) {
   const open = api.expanded === k;
   return (
-    <button type="button" className="rack-label wall-lettering" data-expand={k} aria-expanded={open}
+    <button type="button" className="rack-label wall-lettering" data-bay-handle={k} data-expand={k} aria-expanded={open}
       title={open ? '전체 공간으로' : `${text} 넓게 보기`} onClick={() => api.setExpanded(open ? null : k)}>{text}</button>
   );
 }
@@ -54,19 +54,16 @@ function Lettering({ api, k, text }: { api: Api; k: string; text: string }) {
 /** 진열 상품 버튼. 2F 레일은 겹쳐 걸리므로 보이는 띠(hit-zone)만 누르게 한다 */
 function ItemButton({ api, it, index, group, railScale, overlap }: { api: Api; it: Item; index: number; group: Item[]; railScale?: Record<string, number>; overlap: boolean }) {
   const garments = cat(it.seg)?.[2] === 2, n = group.length, wide = overlap && !!api.expanded;
-  const focusIndex = group.findIndex(x => x.id === api.focus);
-  const slide = !overlap || focusIndex < 0 || index === focusIndex ? 0 : index < focusIndex ? -24 : 24;
-  const base = n <= 1 ? 55 : n <= 3 ? 52 : 40;
-  const width = wide ? (n <= 1 ? 18 : n <= 3 ? 17 : 15) : Math.min(100, base * (railScale?.[it.seg] || 1));
+  const width = Math.min(100, 40 * (railScale?.[it.seg] ?? 1));
   const span = wide ? 96 : 92, start = wide ? 2 : 4;
   const left = n <= 1 ? (100 - width) / 2 : start + (index * (span - width)) / (n - 1);
   const step = n <= 1 ? width : (span - width) / (n - 1);
   const hit = index === n - 1 ? 72 : Math.min(72, (step / width) * 100);
-  const selected = api.isSelected(it.id), focused = api.focus === it.id;
+  const selected = api.isSelected(it.id);
   return (
     <button type="button" className={'item-button ' + (it.prepared ? 'prepared' : '')} data-item={it.id} aria-haspopup="dialog"
-      aria-label={`${it.name} 상세 보기${selected ? ' · 코디에 담김' : ''}`} data-selected={selected} data-focused={focused}
-      style={{ ['--i' as string]: index, ['--slide' as string]: slide + '%', ['--rack-left' as string]: left + '%', ['--rack-width' as string]: width + '%', ['--hit-width' as string]: hit.toFixed(1) + '%', zIndex: focused ? 20 : index + 1 }}
+      aria-label={`${it.name} 상세 보기${selected ? ' · 코디에 담김' : ''}`} data-selected={selected}
+      style={{ ['--i' as string]: index, ['--slide' as string]: '0%', ['--rack-left' as string]: left + '%', ['--rack-width' as string]: width + '%', ['--hit-width' as string]: hit.toFixed(1) + '%', zIndex: index + 1 }}
       onClick={e => api.openDetail(it.id, e.currentTarget)}>
       {overlap && <span className="hit-zone" aria-hidden="true" />}
       <NormalizedImage it={it} garments={garments} selected={selected} />
@@ -74,24 +71,32 @@ function ItemButton({ api, it, index, group, railScale, overlap }: { api: Api; i
   );
 }
 
-/** 묶음을 넘길 때 이전 묶음(ghost)은 반대쪽으로 빠지고 새 묶음이 밀려 들어온다 */
-function Rail({ api, rackKey, className, count, render }: { api: Api; rackKey: string; className: string; count: number; render: (items: Item[] | null) => ReactNode }) {
-  const rail = useRef<HTMLDivElement>(null), ghost = useRef<HTMLDivElement>(null);
-  const [done, setDone] = useState(0);
-  const nav = api.nav && api.nav.key === rackKey && api.nav.token !== done ? api.nav : null;
+function Rail({ nav, rackKey, className, count, children, moveBackdrop = false }: { nav: Api['nav']; rackKey: string; className: string; count: number; children: ReactNode; moveBackdrop?: boolean }) {
+  const rail = useRef<HTMLDivElement>(null);
+  const lastToken = useRef(nav?.token);
+
   useLayoutEffect(() => {
-    if (!nav) return;
-    const t = setTimeout(() => setDone(nav.token), 460);
-    if (!reduceMotion()) {
-      ghost.current?.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: `translateX(${-nav.step * 60}%)`, opacity: 0 }], { duration: 440, easing: 'cubic-bezier(.45,.05,.35,1)' });
-      rail.current?.animate([{ transform: `translateX(${nav.step * 60}%)`, opacity: 0 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 440, easing: 'cubic-bezier(.22,.7,.25,1)' });
-    }
-    return () => clearTimeout(t);
-  }, [nav?.token]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <>
-    <div ref={rail} className={className} data-count={count}>{render(null)}</div>
-    {nav && !reduceMotion() && <div ref={ghost} className={className + ' rail-ghost'} data-count={nav.prev.length} aria-hidden="true" inert>{render(nav.prev)}</div>}
-  </>;
+    if (!nav || nav.key !== rackKey || nav.token === lastToken.current) return;
+    lastToken.current = nav.token;
+    if (reduceMotion()) return;
+
+    const items = rail.current;
+    if (!items) return;
+
+    const backdrop = moveBackdrop
+      ? items.closest('.bay')?.querySelector('.shelf-backdrop')
+      : null;
+    const frames = [{ transform: `translateX(${nav.step * items.offsetWidth * .24}px)` }, { transform: 'translateX(0)' }];
+    const timing = { duration: 300, easing: 'cubic-bezier(.22,.7,.25,1)' };
+    const slide = items.animate(frames, timing);
+    const backdropSlide = backdrop?.animate(frames, timing);
+    return () => {
+      slide.cancel();
+      backdropSlide?.cancel();
+    };
+  }, [nav, rackKey, moveBackdrop]);
+
+  return <div ref={rail} className={className} data-count={count}>{children}</div>;
 }
 
 function GarmentRack({ api, k, list, label, railScale }: { api: Api; k: string; list: Item[]; label?: ReactNode; railScale: Record<string, number> }) {
@@ -100,11 +105,7 @@ function GarmentRack({ api, k, list, label, railScale }: { api: Api; k: string; 
   return (
     <div className="rack-section" data-rack={k} data-capacity={page.capacity} data-total={group.length} data-start={page.offset}>
       {label}
-      <Rail api={api} rackKey={k} className="rail-items overlap-rack" count={page.shown.length}
-        render={prev => {
-          const shown = prev || page.shown;
-          return shown.length ? shown.map((it, i) => <ItemButton key={it.id} api={api} it={it} index={i} group={shown} railScale={railScale} overlap />) : <p className="empty">아직 진열한 상품이 없어요.</p>;
-        }} />
+      <Rail nav={api.nav} rackKey={k} className="rail-items overlap-rack" count={page.shown.length}>{page.shown.length ? page.shown.map((it, i) => <ItemButton key={it.id} api={api} it={it} index={i} group={page.shown} railScale={railScale} overlap />) : <p className="empty">아직 진열한 상품이 없어요.</p>}</Rail>
       <RackNav api={api} rackKey={k} label={c[1]} total={group.length} page={page} />
     </div>
   );
@@ -124,91 +125,128 @@ function Resizers({ fr, names }: { fr: number[]; names: string[] }) {
 
 const RETURN = (api: Api) => <button type="button" className="wall-return" data-collapse onClick={() => api.setExpanded(null)}>전체 공간으로</button>;
 
-function Floor2({ api, list }: { api: Api; list: Item[] }) {
+function Floor2({ api, list, order, dropTarget }: { api: Api; list: Item[]; order: string[]; dropTarget?: string }) {
   const names: Record<string, string> = { outer: 'Outerwear', dress: 'Dresses & Sets', separates: 'Tops & Bottoms' };
   const expanded = api.expanded && names[api.expanded] ? api.expanded : null;
-  const fr = expanded ? [1] : bayFractions(api, 2), total = sum(fr);
-  // 칸 너비가 바뀌어도 옷 크기는 그대로 → 레일 폭 대비 비율 보정
+  const fractions = bayFractions(api, 2);
+  const total = sum(fractions);
+  const padding = 80 * K(api.stage.h);
+  const referenceWidth = Math.max(1, api.stage.fittingWidth / 3 - padding);
   const railScale: Record<string, number> = {};
-  if (!expanded) {
-    const k = K(api.stage.h), base = api.stage.w / 3 - 80 * k;
-    ['outer', 'dress', 'separates'].forEach((key, i) => {
-      const w = Math.max(1, (api.stage.w * fr[i]) / total - 80 * k), r = Math.max(0.5, Math.min(3, base / w));
-      (key === 'separates' ? ['top', 'bottom'] : [key]).forEach(x => (railScale[x] = r));
-    });
-  }
-  const keys = expanded ? [expanded] : ['outer', 'dress', 'separates'];
+  order.forEach((key, index) => {
+    const fraction = expanded ? 1 : fractions[index] / total;
+    const railWidth = Math.max(1, api.stage.w * fraction - padding);
+    for (const segment of key === 'separates' ? ['top', 'bottom'] : [key]) {
+      railScale[segment] = referenceWidth / railWidth;
+    }
+  });
+  const keys = expanded ? [expanded] : order;
   return <>
     {keys.map(key => key === 'separates'
-      ? <section key={key} className="bay double-bay" data-segment="separates" data-type="garments"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
+      ? <section key={key} className="bay double-bay" data-segment="separates" data-drop-active={dropTarget === key} data-type="garments"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
           <GarmentRack api={api} k="top" list={list} railScale={railScale} label={<Lettering api={api} k="separates" text={names.separates} />} />
           <GarmentRack api={api} k="bottom" list={list} railScale={railScale} />
         </div></section>
-      : <section key={key} className="bay" data-segment={key} data-type="garments"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
+      : <section key={key} className="bay" data-segment={key} data-drop-active={dropTarget === key} data-type="garments"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
           <GarmentRack api={api} k={key} list={list} railScale={railScale} label={<Lettering api={api} k={key} text={names[key]} />} />
         </div></section>)}
-    {expanded ? RETURN(api) : <Resizers fr={fr} names={['아우터', '원피스 · 세트', '상의 · 하의']} />}
+    {expanded ? RETURN(api) : <Resizers fr={fractions} names={keys.map(key => names[key])} />}
   </>;
 }
 
-function Floor3({ api, list }: { api: Api; list: Item[] }) {
+function Floor3({ api, list, order, dropTarget }: { api: Api; list: Item[]; order: string[]; dropTarget?: string }) {
   const zones: Record<string, [string, string[]]> = { shoes: ['Shoes', ['heels', 'casual']], bags: ['Bags', ['bigbag', 'minibag']] };
   const expanded = api.expanded && zones[api.expanded] ? api.expanded : null;
-  const keys = expanded ? [expanded] : ['shoes', 'bags'], fr = expanded ? [1] : bayFractions(api, 3), total = sum(fr);
+  const keys = expanded ? [expanded] : order, fr = expanded ? [1] : bayFractions(api, 3), total = sum(fr);
   return <>
     {keys.map((key, i) => {
       // 칸 너비에 맞춰 아치 열 수를 정한다 (한 묶음 = 열 × 2단)
       const [label, segs] = zones[key], cols = expectedCols((api.stage.w * fr[i]) / total, api.stage.h), capacity = cols * 2;
       const group = list.filter(it => segs.includes(it.seg)), page = rackPage(api, key, group, capacity);
       return (
-        <section key={key} className="bay collection-bay" data-segment={key} data-type="objects" data-cols={cols} style={{ ['--cols' as string]: cols }}>
+        <section key={key} className="bay collection-bay" data-segment={key} data-drop-active={dropTarget === key} data-type="objects" data-cols={cols} style={{ ['--cols' as string]: cols }}>
+          <div className="shelf-backdrop" aria-hidden="true" />
           <div className="display-alcove">
             <div className="rack-section" data-rack={key} data-capacity={capacity} data-total={group.length} data-start={page.offset}>
               <Lettering api={api} k={key} text={label} />
-              <Rail api={api} rackKey={key} className="rail-items shelf-rack" count={page.shown.length}
-                render={prev => {
-                  const shown = prev || page.shown;
-                  return Array.from({ length: capacity }, (_, j) => {
-                    const it = shown[j];
+              <Rail nav={api.nav} rackKey={key} className="rail-items shelf-rack" moveBackdrop count={page.shown.length}>{Array.from({ length: capacity }, (_, j) => {
+                    const it = page.shown[j];
                     return <div key={j} className={'display-cell ' + (key === 'shoes' ? 'shoe-cell' : 'bag-cell')} aria-hidden={it ? undefined : true}>
-                      {it && <ItemButton api={api} it={it} index={j} group={shown} overlap={false} />}
+                      {it && <ItemButton api={api} it={it} index={j} group={page.shown} overlap={false} />}
                     </div>;
-                  });
-                }} />
+                  })}</Rail>
               <RackNav api={api} rackKey={key} label={label} total={group.length} page={page} />
             </div>
           </div>
         </section>
       );
     })}
-    {expanded ? RETURN(api) : <Resizers fr={fr} names={['슈즈', '가방']} />}
+    {expanded ? RETURN(api) : <Resizers fr={fr} names={keys.map(key => zones[key][0])} />}
   </>;
 }
 
-function Floor4({ api, list }: { api: Api; list: Item[] }) {
-  return <>{CATS.filter(c => c[2] === 4).map(c => {
+const jewelrySections = [
+  { key: 'jewel-necklace', label: '목걸이', match: /목걸이|초커|펜던트|necklace|choker|pendant|샤무드끈/i },
+  { key: 'jewel-earrings', label: '귀걸이', match: /귀걸이|귀찌|이어링|이어커프|earring|ear cuff/i },
+  { key: 'jewel-ring', label: '반지', match: /반지|\brings?\b/i },
+  { key: 'jewel-small', label: '팔찌 · 기타', match: null },
+];
+
+function Floor5({ api, list, order, dropTarget }: { api: Api; list: Item[]; order: string[]; dropTarget?: string }) {
+  const groups = new Map(jewelrySections.map(section => [section.key, [] as Item[]]));
+  for (const item of list) {
+    if (item.seg !== 'jewel') continue;
+    const section = item.attrs.subtype
+      ? jewelrySections.find(({ match }) => match?.test(item.attrs.subtype!)) ?? jewelrySections[jewelrySections.length - 1]
+      : jewelrySections.find(({ match }) => match?.test(item.name))
+      ?? jewelrySections.find(({ match }) => match?.test(item.attrs.material ?? ''))
+      ?? jewelrySections[jewelrySections.length - 1];
+    groups.get(section.key)?.push(item);
+  }
+
+  return <>{order.map(key => {
+    const section = jewelrySections.find(section => section.key === key)!;
+    const items = groups.get(key)!;
+    const page = rackPage(api, key, items, 6);
+    return (
+      <section key={key} className="bay" data-segment={key} data-drop-active={dropTarget === key}
+        data-rack={key} data-capacity={page.capacity} data-total={items.length} data-start={page.offset}
+        aria-label={section.label}>
+        <h2 className="rack-label" data-bay-handle={key}>{section.label}</h2>
+        <Rail nav={api.nav} rackKey={key} className="rail-items jewelry-items" count={page.shown.length}>
+          {page.shown.map((item, index) => (
+            <ItemButton key={item.id} api={api} it={item} index={index} group={page.shown} overlap={false} />
+          ))}
+        </Rail>
+        <RackNav api={api} rackKey={key} label={section.label} total={items.length} page={page} />
+      </section>
+    );
+  })}</>;
+}
+
+function Floor4({ api, list, order, dropTarget }: { api: Api; list: Item[]; order: string[]; dropTarget?: string }) {
+  return <>{order.map(key => {
+    const c = cat(key)!;
     const group = list.filter(it => it.seg === c[0]), page = rackPage(api, c[0], group, 10);
     return (
-      <section key={c[0]} className="bay" data-segment={c[0]} data-type="objects"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
+      <section key={c[0]} className="bay" data-segment={c[0]} data-drop-active={dropTarget === key} data-type="objects"><div className="display-alcove"><div className="alcove-light" aria-hidden="true" />
         <div className="rack-section" data-rack={c[0]} data-capacity={page.capacity} data-total={group.length} data-start={page.offset}>
-          <div className="rack-label">{c[3]}</div>
-          <Rail api={api} rackKey={c[0]} className="rail-items shelf-rack" count={page.shown.length}
-            render={prev => {
-              const shown = prev || page.shown;
-              return shown.length ? shown.map((it, i) => <ItemButton key={it.id} api={api} it={it} index={i} group={shown} overlap={false} />) : <p className="empty">아직 진열한 상품이 없어요.</p>;
-            }} />
+          <div className="rack-label" data-bay-handle={c[0]}>{c[3]}</div>
+          <Rail nav={api.nav} rackKey={c[0]} className="rail-items shelf-rack" count={page.shown.length}>{page.shown.length ? page.shown.map((it, i) => <ItemButton key={it.id} api={api} it={it} index={i} group={page.shown} overlap={false} />) : <p className="empty">아직 진열한 상품이 없어요.</p>}</Rail>
           <RackNav api={api} rackKey={c[0]} label={c[1]} total={group.length} page={page} />
         </div>
       </div></section>
     );
-  })}</>;
+  })}
+    <Resizers fr={bayFractions(api, 4)} names={order.map(key => cat(key)![1])} />
+  </>;
 }
 
 /** 부티크 진열 벽 (2~4F). 묶음 넘기기(휠·스와이프·방향키), 칸 너비 조절, 2F 이동 애니메이션 */
 export function Boutique({ api, list, stageRef }: { api: Api; list: Item[]; stageRef: React.RefObject<HTMLDivElement | null> }) {
   const floor = api.floor;
   const expanded = (floor === 2 && ['outer', 'dress', 'separates'].includes(api.expanded || '')) || (floor === 3 && ['shoes', 'bags'].includes(api.expanded || '')) ? api.expanded : null;
-  const fr = floor === 2 || floor === 3 ? (expanded ? [1] : bayFractions(api, floor)) : null;
+  const fr = floor >= 2 && floor <= 4 ? (expanded ? [1] : bayFractions(api, floor)) : null;
   const apiRef = useRef(api);
   useLayoutEffect(() => { apiRef.current = api; });
 
@@ -218,7 +256,7 @@ export function Boutique({ api, list, stageRef }: { api: Api; list: Item[]; stag
     const stage = stageRef.current;
     if (!stage) return;
     const now = new Map<string, DOMRect>();
-    const els = [...stage.querySelectorAll<HTMLElement>('.rail-items:not(.rail-ghost) [data-item]')];
+    const els = [...stage.querySelectorAll<HTMLElement>('.rail-items [data-item]')];
     els.forEach(el => now.set(el.dataset.item!, el.getBoundingClientRect()));
     const navChanged = api.nav?.token !== lastNav.current;
     lastNav.current = api.nav?.token;
@@ -257,6 +295,7 @@ export function Boutique({ api, list, stageRef }: { api: Api; list: Item[]; stag
       apiRef.current.moveRack(key, Math.sign(amount), total, cap);
     };
     const onTouchStart = (e: TouchEvent) => {
+      if ((e.target as Element).closest('[data-bay-handle]')) return;
       const r = rackOf(e.target);
       if (r && e.touches.length === 1) touch = { ...info(r), x: e.touches[0].clientX, y: e.touches[0].clientY };
     };
@@ -270,8 +309,9 @@ export function Boutique({ api, list, stageRef }: { api: Api; list: Item[]; stag
     const minBayPx = (j: number) => {
       const a = apiRef.current, k = K(a.stage.h);
       if (a.floor === 3) return 424 * k;
+      if (a.floor === 4) return 175;
       const bay = stage.querySelectorAll(':scope > .bay')[j];
-      const n = bay ? Math.max(0, ...[...bay.querySelectorAll<HTMLElement>('.rail-items:not(.rail-ghost)')].map(r => +(r.dataset.count || 0))) : 0;
+      const n = bay ? Math.max(0, ...[...bay.querySelectorAll<HTMLElement>('.rail-items')].map(r => +(r.dataset.count || 0))) : 0;
       if (!n) return 300 * k;
       const item = (n <= 1 ? 0.55 : n <= 3 ? 0.52 : 0.4) * (a.stage.w / 3 - 80 * k) * 0.84;
       return (item + (n - 1) * 22) / (0.84 * 0.92) + 80 * k;
@@ -345,13 +385,67 @@ export function Boutique({ api, list, stageRef }: { api: Api; list: Item[]; stag
     };
   }, [stageRef]);
 
-  const cls = floor === 2 ? 'store-wall clothing-wall' : floor === 3 ? 'store-wall accessory-wall third-floor-wall' : 'store-wall accessory-wall';
+  const [orders, setOrders] = useState<Record<number, string[]>>({});
+  const order = orders[floor] ?? (floor === 2 ? ['outer', 'dress', 'separates'] :
+    floor === 3 ? ['shoes', 'bags'] : floor === 5 ? jewelrySections.map(section => section.key) : ['eyewatch', 'scarfleg', 'belthat']);
+  const drag = useRef<{ id: number; key: string; x: number; y: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+  const [dropTarget, setDropTarget] = useState<string>();
+
+  function targetBay(event: ReactPointerEvent<HTMLDivElement>) {
+    const bay = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.bay[data-segment]');
+    return bay?.parentElement === event.currentTarget ? bay.dataset.segment : undefined;
+  }
+
+  function finishDrag(event: ReactPointerEvent<HTMLDivElement>) {
+    const active = drag.current;
+    if (!active || active.id !== event.pointerId) return;
+    drag.current = null;
+    setDropTarget(undefined);
+    if (!active.moved) return;
+    suppressClick.current = true;
+    const target = event.type === 'pointerup' ? targetBay(event) : undefined;
+    if (!target || target === active.key) return;
+    setOrders(previous => ({
+      ...previous,
+      [floor]: order.map(key => key === active.key ? target : key === target ? active.key : key),
+    }));
+  }
+
+  const cls = floor === 2 ? 'store-wall clothing-wall' : floor === 3 ? 'store-wall accessory-wall third-floor-wall' : floor === 5 ? 'store-wall jewelry-wall' : 'store-wall accessory-wall';
   return (
     <div id="store-content" ref={stageRef} className={cls + (expanded ? ' is-expanded' : '')} data-expanded={expanded || ''}
+      onPointerDown={event => {
+        suppressClick.current = false;
+        const handle = (event.target as Element).closest<HTMLElement>('[data-bay-handle]');
+        const key = handle?.dataset.bayHandle;
+        if (expanded || event.button !== 0 || !key) return;
+        drag.current = { id: event.pointerId, key, x: event.clientX, y: event.clientY, moved: false };
+      }}
+      onPointerMove={event => {
+        const active = drag.current;
+        if (!active || active.id !== event.pointerId) return;
+        if (!active.moved) {
+          if (Math.hypot(event.clientX - active.x, event.clientY - active.y) < 8) return;
+          active.moved = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+        const target = targetBay(event);
+        setDropTarget(target === active.key ? undefined : target);
+      }}
+      onPointerUp={finishDrag}
+      onPointerCancel={finishDrag}
+      onPointerLeave={() => { if (!drag.current?.moved) drag.current = null; }}
+      onClickCapture={event => {
+        if (!suppressClick.current || event.detail === 0) return;
+        suppressClick.current = false;
+        event.stopPropagation();
+      }}
       style={{ gridTemplateColumns: fr ? gridColumns(fr) : undefined, ['--k' as string]: K(api.stage.h).toFixed(4) }}>
-      {floor === 2 && <Floor2 api={api} list={list} />}
-      {floor === 3 && <Floor3 api={api} list={list} />}
-      {floor === 4 && <Floor4 api={api} list={list} />}
+      {floor === 2 && <Floor2 api={api} list={list} order={order} dropTarget={dropTarget} />}
+      {floor === 3 && <Floor3 api={api} list={list} order={order} dropTarget={dropTarget} />}
+      {floor === 4 && <Floor4 api={api} list={list} order={order} dropTarget={dropTarget} />}
+      {floor === 5 && <Floor5 api={api} list={list} order={order} dropTarget={dropTarget} />}
     </div>
   );
 }

@@ -19,7 +19,7 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
   if (!b || !it.src) return <Photo it={it} className="item-img" />;
   const W = 1000, H = W / b.aspect;
   const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
-  const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W, shoulderY: it.fit.shoulderY * H, shoulderWidth: it.fit.shoulderWidth * W };
+  const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
   const cw = 180, ch = garments ? (tops ? 175 : bottom ? 205 : 300) : 170;
   const maxW = garments ? (bottom ? 132 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
@@ -27,15 +27,19 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
   const width = box.w * scale, height = box.h * scale;
   const x = f ? 90 - (f.waistX + f.waistWidth / 2 - box.x) * scale : (cw - width) / 2;
   const y = garments ? 22 : ch - height - 5;
-  const shoulderW = f ? f.shoulderWidth * scale : Math.min(width * 0.78, 104);
-  const shoulderY = f ? 22 + (f.shoulderY - box.y) * scale : 29;
-  const hanger = bottom
-    ? 'M87 4c0-6 8-6 8 0 0 4-5 4-5 9v9M49 22h82M54 20v8m72-8v8'
-    : `M87 4c0-7 9-7 9 0 0 4-6 5-6 10L${90 - shoulderW / 2} ${shoulderY}h${shoulderW}L90 14`;
+  // The rear tip is hidden by the rod. The garment covers the lower stem.
+  const hanger = 'M90 1.5C93-1 96 1 96 4c0 4-6 6-6 11v19';
   return (
     <svg className={'item-img normalized-cutout ' + (garments ? 'garment-cutout' : 'object-cutout')} viewBox={`0 0 ${cw} ${ch}`}
       preserveAspectRatio={garments ? 'xMidYMin meet' : 'xMidYMax meet'} role="img" aria-label={it.name} data-normalized={it.seg}>
       <defs>
+        {garments && <linearGradient id={fid + '-silver'} x1="86" y1="0" x2="96" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#69727a" />
+          <stop offset=".34" stopColor="#f7fbff" />
+          <stop offset=".58" stopColor="#a1aab3" />
+          <stop offset=".8" stopColor="#edf3f8" />
+          <stop offset="1" stopColor="#69727a" />
+        </linearGradient>}
         <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
           <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
           <feGaussianBlur in="solid" stdDeviation="2.5" result="blur" />
@@ -55,7 +59,7 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
           </feMerge>
         </filter>
       </defs>
-      {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />}
+      {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke={`url(#${fid}-silver)`} strokeWidth="2" strokeLinecap="round" />}
       <g className="product-silhouette" data-outlined={selected} filter={`url(#${fid})`}>
         <svg x={x} y={y} width={width} height={height} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMin meet">
           <image href={it.src} width={W} height={H} />

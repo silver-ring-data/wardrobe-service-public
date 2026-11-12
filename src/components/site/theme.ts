@@ -8,7 +8,9 @@ const VARS = ['paper', 'surface', 'wall', 'ink', 'muted', 'line', 'wood', 'wood-
 export const THEMES: [string, string, string][] = [['natural', '아이보리 · 월넛', ''], ['gallery', '화이트 갤러리', 'gallery'], ['noir', '누아르 월넛', 'noir']];
 
 export function applyTheme(t: string) {
-  const s = document.documentElement.style;
+  const root = document.documentElement;
+  root.dataset.theme = t;
+  const s = root.style;
   for (const k of VARS) s.removeProperty('--' + k);
   for (const [k, v] of Object.entries(VARIANTS[t] || {})) s.setProperty('--' + k, v);
 }
