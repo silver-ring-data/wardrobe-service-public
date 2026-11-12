@@ -31,7 +31,7 @@ npm run dev
 
 `.env.local`을 비워두면 **로컬 모드**로 돌아:
 옷 목록은 `src/data/seed-items.json`, 이미지는 `public/local-assets/`(git 제외)에서 읽고, 편집·삭제는 브라우저에 저장돼.
-로컬 모드 이미지는 dev-notes의 `참조/wardrobe-service/screens/assets` 폴더를 `public/local-assets`로 복사하면 돼.
+`public/local-assets/`에는 고해상도 상품컷·원본 사진·매장 배경 원본이 있어 (PC에만, 418MB). Storage엔 압축본만 있으니 지우지 마.
 
 ## 데이터 작업
 
@@ -48,5 +48,6 @@ src/app/              페이지, 서버 액션(actions.ts)
 src/components/wardrobe/  옷장 화면 (Boutique, ListView, DetailPanel, StylingRoom …)
 src/components/site/      헤더, 룩북, 내 정보
 src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
+design/               원본 HTML 시안(screens/)·시안 스크립트(scripts/)·옛 논의 정리 (참고용)
 public/interiors/     매장 벽·선반 이미지
 ```
