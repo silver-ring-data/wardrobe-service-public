@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MOODS } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer, SiteHeader } from './SiteHeader';
@@ -10,7 +10,8 @@ const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠'
 type ProfileData = Record<string, string | string[]> & { moods?: string[]; avoid?: string[] };
 
 // 사이즈·취향·테마. Supabase 모드의 주인은 DB(profile)에 저장해 기기끼리 같게, 그 외엔 이 브라우저에 저장
-export function Profile() {
+/** account: 아래에 붙는 계정(로그아웃) 칸. 서버에서 잠금 여부를 보고 만든다 */
+export function Profile({ account }: { account?: ReactNode }) {
   const form = useRef<HTMLFormElement>(null);
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
@@ -110,6 +111,7 @@ export function Profile() {
           <p>자주 손이 가는 옷과<br />조금 더 입어보고 싶은 옷.<br />지금의 취향을 천천히 모아보세요.</p>
         </aside>
       </div>
+      {account}
     </main>
     <Footer />
     <div className="toast" role="status" aria-live="polite">{msg}</div>

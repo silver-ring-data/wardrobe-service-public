@@ -10,26 +10,26 @@
 }
 .card-photo {
   position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; margin-bottom: 6px; overflow: hidden;
-  background: radial-gradient(circle at 50% 45%, #fff, #efe8dd); border: 1px solid transparent; transition: border-color .15s;
+  background: radial-gradient(circle at 50% 45%, var(--white), var(--soft)); border: 1px solid transparent; transition: border-color .15s;
 }
 .card-photo > :is(img, svg) { width: 84%; height: 84%; object-fit: contain; filter: drop-shadow(0 8px 10px #3a28161f); }
-.card-button:hover .card-photo { border-color: #cdbfab; }
-.card-button:focus-visible { outline: 2px solid #3a2f25; outline-offset: 3px; }
+.card-button:hover .card-photo { border-color: var(--line); }
+.card-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .card-photo .in-look {
   position: absolute; top: 8px; right: 8px; padding: 2px 7px; font-style: normal; font-size: 10px;
-  color: #fff; background: #4f3f31;
+  color: var(--white); background: var(--wood);
 }
 .card-name {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-  font-size: 12.5px; line-height: 1.45; color: #2f261e; word-break: keep-all;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink); word-break: keep-all;
 }
-.card-note { font-size: 10.5px; color: #9a8a76; }
-.card-tags { font-size: 10.5px; line-height: 1.5; color: #5b4a39; word-break: keep-all; }
+.card-note { font-size: 10.5px; color: var(--muted); }
+.card-tags { font-size: 10.5px; line-height: 1.5; color: var(--wood); word-break: keep-all; }
 .card-tags .color-dot { display: inline-block; margin-right: 5px; vertical-align: -1px; }
 
 /* 목록 편집: 카드 왼쪽 위 체크, 고른 카드 강조 */
-.product-card .pick { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; background: #faf7f2e6; }
-.product-card.picked .card-photo { border-color: #4f3f31; background: #f1e6d6; }
+.product-card .pick { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; background: color-mix(in srgb, var(--white) 90%, transparent); }
+.product-card.picked .card-photo { border-color: var(--wood); background: var(--soft); }
 
 @media (max-width: 640px) {
   .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }

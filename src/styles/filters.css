@@ -1,8 +1,8 @@
 /* 툴바 필터: 아이콘을 누르면 아이콘 왼쪽으로 필터 칸이 한 줄로 펼쳐진다 (진열·목록 공통) */
-.filter-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--wood);color:#fff;font-size:10px}
+.filter-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--wood);color:var(--white);font-size:10px}
 .filter-bar {
   display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0;
-  max-width: min(860px, calc(100vw - var(--room-w, 0px) - 480px));
+  max-width: min(860px, calc(100vw - var(--room-w, 0px) - 250px));
   padding: 4px 6px 4px 10px; overflow-x: auto; scrollbar-width: thin;
   background: var(--paper, #f5f2ec);
   animation: filter-unfurl .28s cubic-bezier(.22, .7, .25, 1);
@@ -11,29 +11,29 @@
 @media (prefers-reduced-motion: reduce) { .filter-bar { animation: none; } }
 .filter-field {
   flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; margin: 0; padding: 0 11px 0 13px;
-  border: 1px solid #d8cdbd; border-radius: 15px; background: #fbf9f5; color: #5a4a3b;
+  border: 1px solid var(--line); border-radius: 15px; background: var(--white); color: var(--wood);
   font-size: 12px; white-space: nowrap; cursor: pointer;
 }
-.filter-field:hover, .filter-field[aria-expanded=true] { border-color: #b9a88f; }
-.filter-field[data-active=true] { background: #4d3b2c; border-color: #4d3b2c; color: #f6efe4; }
-.filter-field:focus-visible { outline: 2px solid #3a2f25; outline-offset: 2px; }
+.filter-field:hover, .filter-field[aria-expanded=true] { border-color: var(--wood-light); }
+.filter-field[data-active=true] { background: var(--wood); border-color: var(--wood); color: #f6efe4; }
+.filter-field:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .filter-field svg { flex: none; opacity: .7; }
 
 /* 칸 아래로 열리는 선택지 (여러 개 고르기) */
 .filter-pop {
   position: fixed; top: var(--top); left: var(--left); z-index: 95;
   width: 220px; max-height: min(60dvh, 420px); overflow-y: auto; padding: 8px 6px;
-  background: #faf7f2; border: 1px solid #d8cdbd; box-shadow: 0 14px 34px #2b1d1224;
+  background: var(--white); border: 1px solid var(--line); box-shadow: 0 14px 34px #2b1d1224;
 }
 .filter-pop fieldset { margin: 0; padding: 4px 0 6px; border: 0; }
-.filter-pop fieldset + fieldset { border-top: 1px solid #e6ddd0; }
-.filter-pop legend { padding: 4px 10px 2px; font-size: 10px; letter-spacing: .06em; color: #9a8a76; }
-.filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12px; color: #3a2f25; cursor: pointer; }
-.filter-option:hover { background: #f1ebe1; }
-.filter-option input { margin: 0; accent-color: #4d3b2c; }
+.filter-pop fieldset + fieldset { border-top: 1px solid var(--line); }
+.filter-pop legend { padding: 4px 10px 2px; font-size: 10px; letter-spacing: .06em; color: var(--muted); }
+.filter-option { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12px; color: var(--ink); cursor: pointer; }
+.filter-option:hover { background: var(--soft); }
+.filter-option input { margin: 0; accent-color: var(--wood); }
 .filter-swatch { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #0000001a; }
 .filter-pop-clear { display: block; margin: 6px 10px 2px auto; font-size: 11px; }
-.filter-summary { flex: none; margin-left: 4px; font-size: 11px; color: #8d8171; white-space: nowrap; }
+.filter-summary { flex: none; margin-left: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .filter-reset { flex: none; font-size: 11px; white-space: nowrap; }
 /* 펼친 동안 층 메뉴는 감춘다 */
 .boutique-controls[data-filter-open=true] .floor-nav { visibility: hidden; }
@@ -43,17 +43,19 @@ body[data-mode=list] .building-layout .list-sticky { position: static; }
 .list-tools { display: flex; justify-content: flex-end; align-items: center; gap: 12px; padding: 14px 0 4px; }
 .list-tools .list-count { margin: 0; padding: 0; }
 
-/* 검색: 툴바 왼쪽에 항상 보이는 입력칸 */
+/* 검색: 옷장 화면 헤더 오른쪽(로그아웃이 있던 자리)에 항상 보이는 입력칸 */
 .toolbar-search {
   display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px;
-  border: 1px solid #d8cdbd; border-radius: 17px; background: #fbf9f5; color: #8d8171;
+  border: 1px solid var(--line); border-radius: 17px; background: var(--white); color: var(--muted);
 }
-.toolbar-search:focus-within { border-color: #8d7a63; }
-.toolbar-search input { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-size: 12px; color: #3a2f25; outline: none; }
-@media (min-width: 1000px) {
-  .building-layout .toolbar-search { position: absolute; left: 20px; top: 50%; translate: 0 -50%; z-index: 2; width: 200px; }
-}
+.toolbar-search:focus-within { border-color: var(--wood-light); }
+.toolbar-search input { width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; background: none; font-size: 12px; color: var(--ink); outline: none; }
+#site-header .toolbar-search { width: 220px; height: 32px; }
 @media (max-width: 999px) {
-  .building-layout .toolbar-search { order: -1; width: 100%; margin-bottom: 2px; }
+  #site-header .toolbar-search { width: 150px; }
   .filter-bar { flex: 1 1 auto; max-width: none; }
 }
+
+/* 내 정보 아래 계정(로그아웃) */
+.profile-account { max-width: 720px; margin-top: 8px; }
+.profile-account form { margin-top: 12px; }

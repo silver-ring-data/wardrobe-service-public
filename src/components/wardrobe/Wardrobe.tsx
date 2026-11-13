@@ -272,7 +272,14 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   };
 
   return <>
-    <SiteHeader active={isWindow ? 'home' : 'wardrobe'} onFloor={f => changeFloor(f)} />
+    <SiteHeader active={isWindow ? 'home' : 'wardrobe'} onFloor={f => changeFloor(f)} side={
+      <label className="toolbar-search">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
+        <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
+          onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
+          onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
+      </label>
+    } />
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
       <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
         <nav className="floor-nav" id="floors" aria-label="층 선택">
@@ -280,13 +287,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
             <button key={f} className="floor-button" data-floor={f} aria-current={f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
           ))}
         </nav>
-        {/* 왼쪽: 검색 입력칸 (항상 보인다) */}
-        <label className="toolbar-search" inert={isWindow} aria-hidden={isWindow}>
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
-          <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
-            onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
-            onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
-        </label>
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
           {mode === 'list' ? <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} /> : (() => {

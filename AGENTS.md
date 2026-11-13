@@ -35,6 +35,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 아이템 탭 | 사진으로 알 수 없는 것만: 계절, 소재, 사이즈, 비침(있을 때), 굽 높이 |
 | 상세 정보 창 | 전체 속성. 색·무늬·핏처럼 사진으로 보이는 것, 용도·분위기처럼 AI에 전달하려고 적는 것도 여기서 본다 |
 
+## 테마
+
+내 정보에서 고르는 테마(아이보리·월넛 / 화이트 갤러리 / 누아르 월넛)는 CSS 변수만 바꾼다 (`src/components/site/theme.ts`).
+
+| 기준 | 내용 |
+|---|---|
+| 화면 색 | `var(--paper)` 바탕, `--surface`·`--soft` 면, `--white` 입력칸·카드, `--ink` 글자, `--muted` 보조 글자, `--line` 선, `--wood`·`--wood-light` 강조. 색을 직접 적으면 테마가 바뀌어도 따라오지 않는다 |
+| 예외 | 그림자·반투명 막, 나무색 버튼 위 밝은 글자(`#f6efe4`), 색상 견본 |
+| 예전 CSS | 색을 직접 적은 곳은 `src/styles/theme-bind.css`에서 변수로 덮어쓴다 |
+| 이미지 | 이미지 속 색은 테마를 따라가지 않는다. 그림을 새로 만들 때는 #16의 「테마 대응」 기준을 따른다 |
+
 ## 실행
 
 | 모드 | 방법 | 데이터 |
@@ -61,7 +72,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
 | `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 핵심 정보·코디)과 넓은 창(상세 정보·정보 수정) |
 | `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
-| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통) |
+| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통). 옷 검색은 헤더 오른쪽 |
+| `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
 
 ## 계획
 

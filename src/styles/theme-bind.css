@@ -1,0 +1,42 @@
+/* 테마 연결: 예전 CSS에 색을 직접 적은 곳을 테마 변수로 덮어쓴다 (가장 나중에 불러온다).
+   새 규칙에는 색을 직접 적지 말고 var(--paper|surface|white|ink|muted|line|wood|wood-light|soft)를 쓴다. */
+
+/* Styling room 패널 */
+body[data-page=wardrobe] .building-layout > .styling-panel,
+body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.building-layout .styling-panel .styling-heading { border-color: var(--line); }
+
+/* 목록 보기 바탕 · 편집 줄 */
+body[data-mode=list]:not(.is-showwindow) .interior-room { background: var(--paper); border-top-color: var(--line); }
+.interior-room .catalog-list, .list-sticky { background: var(--paper); }
+.list-edit-toggle { background: var(--white); color: var(--wood); border-color: var(--line); }
+.list-edit-toggle[aria-pressed=true] { background: var(--wood); border-color: var(--wood); color: #f6efe4; }
+.list-bulk { background: var(--soft); border-color: var(--line); color: var(--ink); }
+
+/* 툴바 */
+.mode-switch { background: var(--white); border-color: var(--line); }
+.tool-icon { color: var(--wood); }
+.tool-icon:hover, .tool-icon[aria-expanded=true] { background: var(--soft); }
+.boutique-controls .floor-button[aria-current=page] { color: var(--ink); }
+
+/* 글자 버튼 · 링크 */
+.text-button, .detail-link { color: var(--wood-light); }
+
+/* 상세 패널(모바일 시트) · 넓은 창 · 입력칸 */
+.detail-panel { background: var(--white); border-color: var(--line); color: var(--ink); }
+.detail-panel :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { background-color: var(--white); color: var(--ink); border-color: var(--line); }
+
+/* 옷 분석 창 사진칸 */
+.analyze-drop { background: var(--white); border-color: var(--line); }
+.analyze-drop:hover, .analyze-drop[data-drag=true] { background: var(--soft); }
+.analyze-drop[data-filled=true] { background: var(--white); }
+.detail-panel h2, .list-name { color: var(--ink); }
+.detail-facts dd, .detail-facts .fact-with-icon { color: var(--ink); }
+.list-bulk .picked-count { color: var(--muted); }
+.button.danger, .text-button.danger { color: #9b2f22; }
+html[data-theme=noir] :is(.button.danger, .text-button.danger) { color: #e3907c; border-color: #8a5a50; }
+
+/* 입력칸 (Styling room 메시지 · 옷 분석 링크 · 수정 화면) */
+.styling-chat-form input, .styling-chat-form input:disabled, .analyze-link input,
+.edit-form input:not([type=checkbox]), .edit-form select { background: var(--white); color: var(--ink); border-color: var(--line); }
+.detail-photo { background: radial-gradient(circle at 50% 45%, var(--white), var(--soft)); }

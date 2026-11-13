@@ -19,7 +19,7 @@
 | 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 하루 캐시 |
 | 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
 
-서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 헤더 오른쪽 `로그아웃`으로 쿠키를 지워.
+서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 내 정보 화면 아래 `로그아웃`으로 쿠키를 지운다.
 
 ## 실행
 
