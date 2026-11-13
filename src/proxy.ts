@@ -8,7 +8,8 @@ export async function proxy(req: NextRequest) {
   return NextResponse.redirect(url);
 }
 
-// 로그인 화면·정적 파일·매장 배경은 잠그지 않음
+// 로그인 화면·정적 파일·매장 배경은 잠그지 않음.
+// MCP(/mcp)와 OAuth(/oauth, /.well-known)는 쿠키 대신 각자 토큰·비밀번호로 확인한다.
 export const config = {
-  matcher: ['/((?!login|_next/static|_next/image|favicon.ico|interiors/).*)'],
+  matcher: ['/((?!login|mcp|oauth/|\\.well-known/|_next/static|_next/image|favicon.ico|interiors/).*)'],
 };
