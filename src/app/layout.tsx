@@ -1,5 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import '@/styles/boutique.css';
+import '@/styles/building.css';
+import '@/styles/ai.css';
+import '@/styles/filters.css';
+import '@/styles/attrs.css';
 
 export const metadata: Metadata = {
   title: { default: 'Maison Eun', template: '%s · Maison Eun' },

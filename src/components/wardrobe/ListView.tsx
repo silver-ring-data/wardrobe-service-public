@@ -1,10 +1,11 @@
 'use client';
-import { CATS, MOODS, SEASONS, TPOS, cat, colorOf, inSeason, isAttached, type Item } from '@/lib/wardrobe';
+import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
+import { AttrIcon, ColorDot } from './AttrIcon';
 import type { Api } from './types';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
-const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['formal', '포멀한 순'], ['name', '상품명순']];
+const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순']];
 
 /** 중복 의심: 직접 찍은 사진과 구매내역 상품이 같은 중분류·같은 색 */
 function dupIds(items: Item[]) {
@@ -27,7 +28,8 @@ export function listItems(api: Api) {
   const arr = api.items.filter(it => {
     const a = it.attrs;
     return cat(it.seg) && status(it)
-      && (f.floor === 'all' || cat(it.seg)![2] === +f.floor) && (f.seg === 'all' || it.seg === f.seg)
+      && (f.floor === 'all' || cat(it.seg)![2] === +f.floor) && (f.seg === 'all' || categoryGroup(it.seg).key === f.seg)
+      && (f.subtype === 'all' || itemSubtype(it) === f.subtype)
       && (f.season === 'all' || inSeason(a, f.season)) && (f.tpo === 'all' || String(a.tpo || '').includes(f.tpo))
       && (f.mood === 'all' || String(a.mood || '').includes(f.mood))
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
@@ -38,7 +40,6 @@ export function listItems(api: Api) {
     recent: (a, b) => String(b.bought_at || '').localeCompare(String(a.bought_at || '')) || byName(a, b),
     category: (a, b) => seg(a) - seg(b) || col(a).localeCompare(col(b), 'ko') || byName(a, b),
     color: (a, b) => col(a).localeCompare(col(b), 'ko') || byName(a, b),
-    formal: (a, b) => (+(b.attrs.formality || 0)) - (+(a.attrs.formality || 0)) || byName(a, b),
     name: byName,
   };
   return arr.sort(sorts[f.sort] || sorts.recent);
@@ -50,7 +51,8 @@ function Select({ api, k, label, options, all = true }: { api: Api; k: keyof Api
     <label><span>{label}</span>
       <select data-filter={k} value={f[k]} onChange={e => {
         const v = e.target.value, patch: Partial<Api['listFilter']> = { [k]: v };
-        if (k === 'floor' && f.seg !== 'all' && v !== 'all' && cat(f.seg)?.[2] !== +v) patch.seg = 'all';
+        if (k === 'floor' && f.seg !== 'all' && v !== 'all' && !CATS.some(([key, , floor]) => floor === +v && categoryGroup(key).key === f.seg)) patch.seg = 'all';
+        if (k === 'floor' || k === 'seg') patch.subtype = 'all';
         api.setListFilter(patch);
       }}>
         {all && <option value="all">전체</option>}
@@ -75,8 +77,14 @@ export function ListView({ api }: { api: Api }) {
       <div className="list-sticky">
         <div className="list-controls">
           <Select api={api} k="status" label="상태" options={Object.entries(STATUS)} all={false} />
-          <Select api={api} k="floor" label="층" options={[['2', '2F 의류'], ['3', '3F 슈즈 · 백'], ['4', '4F 액세서리']]} />
-          <Select api={api} k="seg" label="중분류" options={CATS.filter(c => f.floor === 'all' || c[2] === +f.floor).map(c => [c[0], c[1]])} />
+          <Select api={api} k="floor" label="층" options={ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])} />
+          <Select api={api} k="seg" label="중분류" options={[...new Map(CATS.filter(c => f.floor === 'all' || c[2] === +f.floor).map(([key]) => {
+            const group = categoryGroup(key);
+            return [group.key, group.label] as const;
+          }))]} />
+          <Select api={api} k="subtype" label="소분류" options={[['', '미분류'], ...[...new Set(CATS
+            .filter(([key, , floor]) => (f.floor === 'all' || floor === +f.floor) && (f.seg === 'all' || categoryGroup(key).key === f.seg))
+            .flatMap(([key]) => SUBTYPES[key]))].map((value): [string, string] => [value, value])]} />
           <Select api={api} k="season" label="계절" options={SEASONS.map(v => [v, v])} />
           <Select api={api} k="tpo" label="용도" options={TPOS.map(v => [v, v])} />
           <Select api={api} k="mood" label="분위기" options={MOODS.map(v => [v, v])} />
@@ -101,13 +109,13 @@ export function ListView({ api }: { api: Api }) {
               : <span className="bulk-note">수정·삭제는 바로 DB에 저장돼요</span>}
           </div>
         )}
-        <div className="list-head" aria-hidden="true">{edit && <span />}<span /><span>상품</span><span>색상</span><span>계절</span><span>용도</span><span>분위기</span><span>포멀도</span><span>소재</span></div>
+        <div className="list-head" aria-hidden="true">{edit && <span />}<span /><span>상품</span><span>색상</span><span>계절</span><span>용도</span><span>분위기</span><span>무늬</span><span>소재</span></div>
       </div>
       {arr.length ? (
         <ul className="product-list">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
-            const notes = [cat(it.seg)![1], isAttached(it) && '직접 찍은 사진', !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
+            const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), isAttached(it) && '직접 찍은 사진', !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
             return (
               <li key={it.id} className={pk ? 'picked' : undefined}>
                 {edit && <label className="pick"><input type="checkbox" data-pick={it.id} checked={pk} aria-label={`${it.name} 선택`} onChange={e => pick(it.id, e.target.checked)} /></label>}
@@ -115,10 +123,8 @@ export function ListView({ api }: { api: Api }) {
                   <span className="list-photo"><Photo it={it} /></span>
                   <span className="list-title"><span className="list-name">{it.name}{sel && <em className="in-look">담김</em>}</span><small>{notes}</small></span>
                   <span className="list-attrs">
-                    <Cell label="색상" value={colorOf(it)} /><Cell label="계절" value={a.season} /><Cell label="용도" value={a.tpo} /><Cell label="분위기" value={a.mood} />
-                    <span className="list-cell" data-label="포멀도">{a.formality
-                      ? <span className="formality" aria-label={`포멀도 ${a.formality} / 5`}>{'●'.repeat(+a.formality)}<b>{'●'.repeat(5 - +a.formality)}</b></span>
-                      : <i className="none">–</i>}</span>
+                    <span className="list-cell" data-label="색상">{colorOf(it) ? <span className="fact-with-icon"><ColorDot color={colorOf(it)} />{colorOf(it)}</span> : <i className="none">–</i>}</span><Cell label="계절" value={a.season} /><Cell label="용도" value={a.tpo} /><Cell label="분위기" value={a.mood} />
+                    <span className="list-cell" data-label="무늬">{a.pattern ? <span className="fact-with-icon"><AttrIcon k="pattern" v={a.pattern} size={18} />{a.pattern}</span> : <i className="none">–</i>}</span>
                     <Cell label="소재" value={a.material} />
                   </span>
                 </button>

@@ -1,16 +1,45 @@
 'use client';
-import { useEffect, useRef, type FormEvent } from 'react';
-import { CATS, MOODS, SEASONS, TPOS, cat, colorOf, inSeason } from '@/lib/wardrobe';
+import { CategoryFields } from './CategoryFields';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ITEM_FLOORS, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, itemSubtype } from '@/lib/wardrobe';
+import { stylingAttrs, stylingFields } from '@/lib/styling-fields';
+import { ATTR_OPTIONS, isMulti, optionValues, splitValues, type OptionKey } from '@/lib/attr-options';
+import { ColorPalette } from './ColorPalette';
+import { IconPicker } from './IconPicker';
+import { AttrIcon, ColorDot } from './AttrIcon';
+import { ICON_KEYS } from '@/lib/attr-icons';
+import type { ReactNode } from 'react';
 import { Photo } from './ProductImage';
 import type { Api } from './types';
 
-function Facts({ title, rows }: { title: string; rows: [string, string | undefined | null][] }) {
-  const shown = rows.filter((r): r is [string, string] => !!r[1]);
+
+const isOptionKey = (key: string): key is OptionKey => key in ATTR_OPTIONS;
+
+/** 선택지 하나 고르기. 목록에 없는 기존 값은 지우지 않도록 그대로 보여 준다 */
+function OptionSelect({ name, current, values }: { name: OptionKey; current?: string; values: readonly string[] }) {
+  const value = current?.trim() || '';
+  return (
+    <label className="coord-row">{ATTR_OPTIONS[name].label}
+      <select name={name} defaultValue={value}>
+        <option value="">-</option>
+        {value && !values.includes(value) && <option value={value}>{value} (목록에 없음)</option>}
+        {values.map(v => <option key={v} value={v}>{v}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/** 표시 값: 글자, 또는 [그림, 글자] */
+type FactValue = string | undefined | null | [ReactNode, string | undefined];
+const factText = (v: FactValue) => (Array.isArray(v) ? v[1] : v)?.trim() || '';
+
+function Facts({ title, rows, columns = false }: { title: string; columns?: boolean; rows: [string, FactValue][] }) {
+  const shown = rows.filter(([, value]) => factText(value));
   if (!shown.length) return null;
   return (
-    <dl className="detail-facts"><span className="facts-title">{title}</span>
-      {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-    </dl>
+    <section className="detail-facts" data-columns={columns}><h3 className="facts-title">{title}</h3><dl>
+      {shown.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) && factText(v) ? <span className="fact-with-icon">{v[0]}{v[1]}</span> : factText(v) || "-"}</dd></div>)}
+    </dl></section>
   );
 }
 
@@ -18,6 +47,8 @@ function Facts({ title, rows }: { title: string; rows: [string, string | undefin
 export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => void }) {
   const it = api.items.find(x => x.id === api.detail);
   const close = useRef<HTMLButtonElement>(null);
+  const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
+  const collapsed = it != null && collapsedItem === it.id;
   useEffect(() => { if (it) close.current?.focus({ preventScroll: true }); }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && api.detail != null && !document.querySelector('dialog[open]')) { e.preventDefault(); api.closeDetail(); } };
@@ -25,18 +56,25 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
     return () => document.removeEventListener('keydown', onKey);
   }, [api]);
   if (!it) return null;
-  const a = it.attrs, sel = api.isSelected(it.id), editing = api.editing === it.id;
+  const a = stylingAttrs(it), sel = api.isSelected(it.id), editing = api.editing === it.id;
+
+  const fields = stylingFields(it);
 
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget), seasons = d.getAll('season').map(String);
     api.saveEdit(it.id, {
       name: String(d.get('name')).trim(), seg: String(d.get('seg')), option: String(d.get('option') || '').trim(),
+      shop: String(d.get('shop') || '').trim(), bought_at: String(d.get('bought_at') || '') || null,
       attrs: {
         ...a,
-        color: String(d.get('color') || '').trim(), season: seasons.length === 4 ? '사계절' : seasons.join('·'),
+        ...Object.fromEntries(fields.map(([key]) => [key, isOptionKey(key) && isMulti(key) ? d.getAll(key).join(', ') : String(d.get(key) || '').trim()])),
+        subtype: String(d.get('subtype') || ''),
+        color: String(d.get('color') || '').trim(), point: String(d.get('point') || ''), pattern: String(d.get('pattern') || ''),
+        season: seasons.length === 4 ? '사계절' : seasons.join('·'),
         tpo: d.getAll('tpo').join(', '), mood: d.getAll('mood').slice(0, 2).join(', '),
-        formality: String(d.get('formality') || ''), material: String(d.get('material') || '').trim(),
+        formality: '', material: String(d.get('material') || '').trim(),
+        purchase_size: String(d.get('purchase_size') || '').trim(), notes: String(d.get('notes') || '').trim(),
       },
     });
     close.current?.focus();
@@ -47,30 +85,66 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
   ));
 
   return <>
-    <div className="detail-scrim" id="detail-scrim" onClick={api.closeDetail} />
-    <aside className="detail-panel" id="detail-panel" role="dialog" aria-modal="false" aria-labelledby="detail-title">
-      <div className="detail-sheet">
+    {!collapsed && <div className="detail-scrim" id="detail-scrim" onClick={api.closeDetail} />}
+    <aside className="detail-panel" id="detail-panel" role="dialog" aria-modal="false" aria-label={it.name} data-collapsed={collapsed}>
+      <button type="button" className="detail-toggle" aria-expanded={!collapsed} aria-controls="detail-body"
+        aria-label={collapsed ? '상세 정보 펼치기' : '상세 정보 접기'}
+        onClick={() => setCollapsedItem(collapsed ? null : it.id)}><span aria-hidden="true">&gt;&gt;</span></button>
+      <div className="detail-sheet" inert={collapsed}>
         <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
         <div id="detail-body">
           <figure className="detail-photo"><Photo it={it} /></figure>
-          <span className="eyebrow">{cat(it.seg)?.[3]}{it.hidden && ' · 삭제됨'}</span>
+          <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], categoryGroup(it.seg).label, itemSubtype(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
           <h2 id="detail-title">{it.name}</h2>
           {editing ? (
-            <form key={it.id} id="edit-form" className="edit-form" onSubmit={save}>
-              <label className="field">상품명<input name="name" defaultValue={it.name} required maxLength={100} /></label>
-              <label className="field">중분류<select name="seg" defaultValue={it.seg}>{CATS.map(c => <option key={c[0]} value={c[0]}>{c[1]}</option>)}</select></label>
-              <label className="field">구매 옵션<input name="option" defaultValue={it.option} maxLength={100} placeholder="예: 블랙 / FREE" /></label>
-              <label className="field">색상<input name="color" defaultValue={colorOf(it)} maxLength={30} placeholder="예: 아이보리" /></label>
-              <fieldset><legend>계절</legend>{chips('season', SEASONS, v => inSeason(a, v))}</fieldset>
-              <fieldset><legend>용도</legend>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</fieldset>
-              <fieldset><legend>분위기 · 최대 2개</legend>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</fieldset>
-              <label className="field">포멀도<select name="formality" defaultValue={a.formality || ''}><option value="">없음</option>{[1, 2, 3, 4, 5].map(n => <option key={n}>{n}</option>)}</select></label>
-              <label className="field">소재<input name="material" defaultValue={a.material || ''} maxLength={60} /></label>
-              <div className="edit-actions"><button type="submit" className="button primary">저장</button><button type="button" className="button" data-cancel-edit onClick={() => api.setEditing(null)}>취소</button></div>
+            <form key={it.id} id="edit-form" className="edit-form edit-3col" onSubmit={save}>
+              {/* 1열: 기본 · 구매 정보 */}
+              <div className="edit-col">
+                <label className="field">상품명<input name="name" defaultValue={it.name} required maxLength={100} /></label>
+                <div className="detail-edit-grid detail-edit-categories"><CategoryFields initialSeg={it.seg} initialSubtype={itemSubtype(it)} /></div>
+                <div className="edit-purchase">
+                  <label className="field">구매 옵션<input name="option" defaultValue={it.option} maxLength={100} /></label>
+                  <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size || ''} maxLength={60} /></label>
+                  <label className="field">마켓<input name="shop" defaultValue={it.shop} maxLength={100} /></label>
+                  <label className="field">구매일<input type="date" name="bought_at" defaultValue={it.bought_at?.slice(0, 10)} /></label>
+                </div>
+                <label className="field">비고<textarea name="notes" defaultValue={a.notes || ''} maxLength={500} rows={2} /></label>
+                <div className="edit-actions"><button type="submit" className="button primary">저장</button><button type="button" className="button" data-cancel-edit onClick={() => api.setEditing(null)}>취소</button></div>
+              </div>
+              {/* 2열: 색 · 소재 · 스타일 */}
+              <div className="edit-col coord-edit">
+                <h3 className="facts-title">색 · 소재 · 스타일</h3>
+                <ColorPalette name="color" label="색상" current={colorOf(it)} />
+                <ColorPalette name="point" label="포인트" current={a.point} />
+                <div className="coord-grid">
+                  <OptionSelect name="material" current={a.material} values={optionValues('material', it)} />
+                  {fields.filter(([key]) => !(isOptionKey(key) && (isMulti(key) || ICON_KEYS.includes(key)))).map(([key, label]) => isOptionKey(key)
+                    ? <OptionSelect key={key} name={key} current={a[key]} values={optionValues(key, it)} />
+                    : <label className="coord-row" key={key}>{label}<input name={key} defaultValue={a[key] || ''} maxLength={60} /></label>)}
+                </div>
+                <div className="coord-chips">
+                  <fieldset><legend>계절</legend><div>{chips('season', SEASONS, v => inSeason(a, v))}</div></fieldset>
+                  <fieldset><legend>용도</legend><div>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</div></fieldset>
+                  <fieldset><legend>분위기 <small>최대 2개</small></legend><div>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</div></fieldset>
+                  {fields.filter(([key]) => isOptionKey(key) && isMulti(key)).map(([key, label]) => (
+                    <fieldset key={key}><legend>{label}</legend><div>{chips(key, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))}</div></fieldset>
+                  ))}
+                </div>
+              </div>
+              {/* 3열: 모양 (그림 버튼) */}
+              <div className="edit-col coord-edit">
+                <h3 className="facts-title">모양</h3>
+                <IconPicker name="pattern" it={it} current={a.pattern} values={optionValues('pattern', it)} />
+                {fields.filter(([key]) => isOptionKey(key) && ICON_KEYS.includes(key)).map(([key]) => (
+                  <IconPicker key={key} name={key as OptionKey} it={it} current={a[key]} values={optionValues(key as OptionKey, it)} />
+                ))}
+              </div>
             </form>
           ) : <>
-            <Facts title="코디 정보" rows={[['색상', [colorOf(it), a.point && '포인트 ' + a.point].filter(Boolean).join(' · ')], ['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['포멀도', a.formality && a.formality + ' / 5'], ['소재', a.material], ['기장', a.length], ['핏', a.fit]]} />
-            <Facts title="구매 정보" rows={[['구매 옵션', it.option], ['마켓', it.shop], ['구매일', it.bought_at]]} />
+            <Facts title="스타일" columns rows={[['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]]} />
+            <Facts title="색 · 소재" columns rows={[['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]]} />
+            <Facts title="모양" columns rows={fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]])} />
+            <Facts title="비고" rows={[[ "메모", a.notes ]]} />
             {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
             {!it.hidden && <>
               <button type="button" className={'button detail-add' + (sel ? '' : ' primary')} data-add={it.id} onClick={() => api.toggleSelection(it.id)}>{sel ? '코디에서 빼기' : '코디에 담기'}</button>

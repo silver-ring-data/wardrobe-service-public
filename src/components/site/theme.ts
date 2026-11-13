@@ -7,8 +7,15 @@ const VARIANTS: Record<string, Record<string, string>> = {
 const VARS = ['paper', 'surface', 'wall', 'ink', 'muted', 'line', 'wood', 'wood-light', 'metal', 'soft'];
 export const THEMES: [string, string, string][] = [['natural', '아이보리 · 월넛', ''], ['gallery', '화이트 갤러리', 'gallery'], ['noir', '누아르 월넛', 'noir']];
 
+/** 스타일링 룸의 손글씨 이름 메모 표시 여부. CSS가 html[data-notes]로 켜고 끈다. */
+export function applyNotes(on: boolean) {
+  document.documentElement.dataset.notes = on ? 'on' : 'off';
+}
+
 export function applyTheme(t: string) {
-  const s = document.documentElement.style;
+  const root = document.documentElement;
+  root.dataset.theme = t;
+  const s = root.style;
   for (const k of VARS) s.removeProperty('--' + k);
   for (const [k, v] of Object.entries(VARIANTS[t] || {})) s.setProperty('--' + k, v);
 }

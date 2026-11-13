@@ -6,7 +6,7 @@ export type Seg =
   | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
 
 export type Attrs = Partial<Record<
-  'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit',
+  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'material_detail' | 'total_length_cm' | 'heel_height' | 'lining' | 'thickness' | 'sheerness' | 'stretch' | 'country' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes',
   string
 >>;
 
@@ -41,16 +41,15 @@ export const CATS: [Seg, string, number, string][] = [
   ['top', '상의', 2, 'Tops'], ['bottom', '하의', 2, 'Bottoms'],
   ['heels', '힐 · 플랫', 3, 'Heels & flats'], ['casual', '부츠 · 스니커즈', 3, 'Boots & sneakers'],
   ['bigbag', '숄더 · 토트', 3, 'Shoulder bags'], ['minibag', '미니 · 클러치', 3, 'Small leather goods'],
-  ['jewel', '주얼리', 4, 'Jewelry'], ['eyewatch', '아이웨어 · 시계', 4, 'Eyewear & watches'],
-  ['belthat', '헤어 · 모자 · 벨트', 4, 'Finishing touches'], ['scarfleg', '스카프 · 레그웨어', 4, 'Scarves & legwear'],
+  ['jewel', '주얼리', 5, 'Jewelry'], ['eyewatch', '안경 · 시계', 4, 'Eyewear & watches'],
+  ['belthat', '모자 · 헤어 소품 · 벨트', 4, 'Hats, hair & belts'], ['scarfleg', '스카프 · 레그웨어', 4, 'Scarves & legwear'],
 ];
 export const cat = (k: string) => CATS.find(c => c[0] === k);
 export const floorOf = (it: Pick<Item, 'seg'>) => cat(it.seg)?.[2] ?? 0;
 
-export const MOODS = ['로맨틱', '미니멀', '클래식', '캐주얼', '오피스', '시크', '페미닌', '러블리'];
+export const MOODS = ['로맨틱', '미니멀', '클래식', '캐주얼', '오피스', '시크', '페미닌', '러블리', '스트릿'];
 export const SEASONS = ['봄', '여름', '가을', '겨울'];
 export const TPOS = ['데일리', '출근/오피스', '데이트', '하객/격식', '여행/휴양', '운동/홈웨어'];
-export const MAX_LOOK = 8;
 
 const COLOR_WORDS = ['빈티지연청', '연청', '중청', '진청', '흑청', '다크퍼플', '아쿠아블루', '스카이블루', '라이트블루', '네이비', '블루', '오프화이트', '화이트', '블랙', '아이보리', '크림', '라이트베이지', '베이지', '오트밀', '카멜', '브라운', '모카', '카키', '올리브', '그린', '민트', '연그레이', '그레이', '차콜', '핫핑크', '인디핑크', '핑크', '레드', '버건디', '와인', '퍼플', '라벤더', '옐로우', '오렌지', '실버', '골드', '데님', 'BLACK', 'WHITE', 'IVORY', 'BEIGE', 'GRAY', 'GREY', 'NAVY', 'PINK', 'BROWN'];
 const findColor = (v: string | null | undefined) => {
@@ -68,3 +67,36 @@ export const role = (it: Item): Role => ({
   outer: 'outer', dress: 'dress', top: 'top', bottom: 'bottom', heels: 'shoes', casual: 'shoes',
   bigbag: 'bag', minibag: 'bag', jewel: 'acc', eyewatch: 'acc', belthat: 'acc', scarfleg: 'acc',
 } as const)[it.seg];
+
+export const ITEM_FLOORS = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
+
+export const SUBTYPES: Record<Seg, readonly string[]> = {
+  outer: ['점퍼', '코트', '재킷', '패딩', '가디건', '베스트', '기타'],
+  dress: ['원피스', '세트', '점프슈트', '기타'],
+  top: ['티셔츠', '셔츠', '블라우스', '니트', '맨투맨', '후드', '민소매', '기타'],
+  bottom: ['팬츠', '데님', '스커트', '쇼츠', '기타'],
+  heels: ['힐', '플랫', '로퍼', '기타'],
+  casual: ['부츠', '스니커즈', '샌들', '슬리퍼', '기타'],
+  bigbag: ['숄더백', '토트백', '크로스백', '백팩', '기타'],
+  minibag: ['미니백', '클러치', '파우치', '기타'],
+  eyewatch: ['안경', '선글라스', '시계', '기타'],
+  belthat: ['모자', '헤어 소품', '벨트', '기타'],
+  scarfleg: ['스카프', '머플러', '양말', '스타킹', '레그워머', '기타'],
+  jewel: ['목걸이', '초커', '귀걸이', '귀찌', '이어커프', '반지', '팔찌', '기타'],
+};
+
+export function validSubtype(seg: Seg, value: string) {
+  return SUBTYPES[seg].includes(value) ? value : '';
+}
+
+export function categoryGroup(seg: Seg) {
+  if (seg === 'heels' || seg === 'casual') return { key: 'shoes', label: '슈즈' };
+  if (seg === 'bigbag' || seg === 'minibag') return { key: 'bags', label: '백' };
+  return { key: seg, label: cat(seg)![1] };
+}
+
+export function itemSubtype(it: Item) {
+  if (it.attrs.subtype) return it.attrs.subtype;
+  if (floorOf(it) !== 3) return '';
+  return SUBTYPES[it.seg].find(value => value !== '기타' && it.name.replace(/\s/g, '').includes(value)) || '';
+}

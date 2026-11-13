@@ -1,8 +1,9 @@
 import type { Item } from '@/lib/wardrobe';
+import type { BoutiqueFilter } from '@/lib/item-filter';
 
 export type Mode = 'boutique' | 'list';
-export type ListFilter = { floor: string; seg: string; season: string; tpo: string; mood: string; status: string; sort: string };
-export type Nav = { key: string; step: number; prev: Item[]; token: number } | null;
+export type ListFilter = { floor: string; seg: string; subtype: string; season: string; tpo: string; mood: string; status: string; sort: string };
+export type Nav = { key: string; step: number; token: number } | null;
 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {
@@ -11,9 +12,10 @@ export type Api = {
   floor: number;
   mode: Mode;
   query: string;
+  /** Boutique 진열 필터 (소분류·계절·용도·분위기·색 계열) */
+  boutiqueFilter: BoutiqueFilter;
   selection: number[];
   mood: string;
-  focus: number | null;
   detail: number | null;
   editing: number | null;
   expanded: string | null;
@@ -23,7 +25,7 @@ export type Api = {
   listEdit: boolean;
   picked: Set<number>;
   nav: Nav;
-  stage: { w: number; h: number };
+  stage: { w: number; h: number; fittingWidth: number };
   dragging: boolean;
   isSelected: (id: number) => boolean;
   openDetail: (id: number, trigger?: HTMLElement | null) => void;
@@ -40,7 +42,7 @@ export type Api = {
   setEditing: (id: number | null) => void;
   removeItems: (ids: number[]) => void;
   restoreItems: (ids: number[]) => void;
-  saveEdit: (id: number, patch: { name: string; seg: string; option: string; attrs: Item['attrs'] }) => void;
+  saveEdit: (id: number, patch: { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }) => void;
   exportEdits: () => void;
   changeCount: number;
   dataMode: 'supabase' | 'local';

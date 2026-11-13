@@ -36,7 +36,7 @@ export function Lookbook({ items, initialLooks, dataMode, readOnly = false }: { 
     <main className="lookbook">
       <div className="page-head">
         <div><span className="eyebrow">OUTFITS TO RETURN TO</span><h1>The lookbook</h1><p>저장한 코디 {looks.length}개</p></div>
-        <Link className="button" href="/wardrobe">+ 새 코디 만들기</Link>
+        {looks.length > 0 && <Link className="button" href="/wardrobe">+ 새 코디 만들기</Link>}
       </div>
       {looks.length ? (
         <div className="lookbook-grid">
@@ -59,7 +59,7 @@ export function Lookbook({ items, initialLooks, dataMode, readOnly = false }: { 
       ) : (
         <div className="empty"><p>마음에 드는 조합을 여기 모아두세요.</p><Link className="button primary" href="/wardrobe">첫 코디 만들기</Link></div>
       )}
-      <p className="prototype-note">{dataMode === 'local' ? '이 브라우저에 저장한 코디예요.' : '내 옷장 DB에 저장한 코디예요.'}</p>
+      {dataMode === 'local' && <p className="prototype-note">이 브라우저에 저장한 코디예요.</p>}
     </main>
     <Footer />
     <div className="toast" role="status" aria-live="polite">{msg}</div>

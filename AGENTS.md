@@ -41,15 +41,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `src/app/actions.ts` | 옷·룩북 서버 액션 |
 | `src/app/settings-actions.ts` | 내 정보·테마·칸 너비 (`profile.data`) |
+| `src/app/ai-actions.ts` | AI 서버 액션: 사진·링크 분석, 조합 추천, 살까 말까 (주인만) |
+| `src/lib/ai/` | Gemini 호출(`gemini.ts`), 비교·조합 규칙(`rules.ts`), 분석(`analyze.ts`), 링크 읽기 |
+| `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
+| `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
 | `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경) |
-| `src/components/wardrobe/` | 옷장 화면 (Boutique · ListView · DetailPanel · StylingRoom) |
+| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`), Styling room·크게 보기(`StylingRoom`), 옷 분석·등록·살까 말까(`AnalyzeDialog`). `Boutique`는 예전 한 층 화면으로 지금은 쓰지 않음 |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
+| `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
+| `PLAN.md` | 앞으로 할 일 |
 
-## 다음 할 일
+## 계획
 
-| 순서 | 내용 |
-|---|---|
-| 1 | Gemini 연결: 옷 등록 시 색·계절·분위기 등 자동 분류 |
-| 2 | 코디 추천 대화창 (`/api/chat` + 도구 호출) |
-| 3 | 비밀번호 시도 횟수 제한 |
+앞으로 할 일은 [`PLAN.md`](PLAN.md)에 모아 둔다. 새 계획이 생기면 다른 문서가 아니라 그 파일에 적는다.

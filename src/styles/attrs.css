@@ -1,0 +1,82 @@
+/* 정보 수정: 코디 정보 (색 팔레트 · 한 줄 선택 · 칩 행). 세로 공간을 적게 쓰도록 촘촘하게 둔다 */
+.coord-edit{display:grid;gap:10px}
+.color-palette{border:0;margin:0;padding:0;min-width:0}
+.color-palette legend{font-size:11px;color:var(--muted);padding:0;margin-bottom:6px}
+.color-palette legend b{font-weight:500;color:var(--ink);margin-left:6px}
+.swatches{display:flex;flex-wrap:wrap;gap:5px}
+.swatches label{position:relative;cursor:pointer}
+.swatches input{position:absolute;opacity:0;width:1px;height:1px}
+.swatches span{display:block;width:22px;height:22px;border-radius:50%;border:1px solid #0000001f;box-shadow:inset 0 0 0 1px #ffffff40}
+.swatches input:checked+span{outline:2px solid var(--wood);outline-offset:2px}
+.swatches input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
+.swatch-none span{background:linear-gradient(135deg,transparent 46%,#b9a99a 46% 54%,transparent 54%),var(--paper)}
+.swatch-legacy span{width:auto;height:22px;border-radius:11px;padding:0 9px;font-size:10px;line-height:20px;background:var(--soft);color:var(--muted)}
+.coord-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 18px}
+.coord-row{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px;font-size:11px;color:var(--muted)}
+.coord-row select,.coord-row input{min-height:32px;padding:4px 0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-size:12px;width:100%}
+.coord-chips{display:grid;gap:6px}
+.coord-chips fieldset{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:start;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.coord-chips legend{float:left;font-size:11px;color:var(--muted);padding:6px 0 0}
+.coord-chips legend small{display:block;font-size:9px}
+.coord-chips fieldset>div{display:flex;flex-wrap:wrap;gap:4px}
+.coord-chips .chip span{padding:4px 10px;font-size:11px}
+/* 상세 패널의 .detail-facts div(2열 그리드) 규칙을 덮어쓴다 */
+.coord-edit .swatches{display:flex;grid-template-columns:none;gap:5px}
+.coord-edit .coord-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 18px}
+.coord-edit .coord-chips{display:grid;grid-template-columns:none;gap:6px}
+.coord-edit .coord-chips fieldset>div{display:flex;grid-template-columns:none;flex-wrap:wrap;gap:4px}
+/* 팔레트도 칩 행처럼 이름표를 왼쪽에 붙여 한 줄로 둔다 */
+.coord-edit .color-palette{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px}
+.coord-edit .color-palette legend{float:left;margin:0;font-size:11px}
+.coord-edit .color-palette legend b{display:block;margin:2px 0 0;font-size:10px}
+/* 아이콘·색 견본 */
+.attr-icon{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.attr-icon .accent{stroke:var(--wood)}
+.attr-icon circle{fill:currentColor;stroke:none}
+.color-dot{display:inline-block;border-radius:50%;border:1px solid #0000002a;flex:none;vertical-align:-1px}
+.fact-with-icon{display:inline-flex;align-items:center;gap:6px}
+.dots{display:inline-flex;gap:3px}
+.coord-edit .icon-picker{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:start;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.coord-edit .icon-picker legend{float:left;font-size:11px;color:var(--muted);padding:14px 0 0}
+.coord-edit .icon-picker>div{display:flex;flex-wrap:wrap;gap:4px;grid-template-columns:none}
+.icon-option{position:relative;cursor:pointer}
+.icon-option input{position:absolute;opacity:0;width:1px;height:1px}
+.icon-option>span{display:grid;justify-items:center;gap:1px;width:54px;padding:4px 2px 3px;border:1px solid var(--line);color:var(--ink)}
+.icon-option small{font-size:9.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:50px}
+.icon-option input:checked+span{border-color:var(--wood);background:var(--soft)}
+.icon-option input:focus-visible+span{outline:2px solid var(--ink);outline-offset:1px}
+.icon-none{display:grid;place-items:center;width:30px;height:30px;font-style:normal;color:var(--muted)}
+
+/* ── 상세 패널 (PC): 보기·수정 모두 같은 높이. 수정은 3열로 나눠 스크롤 없이 한 화면에 */
+@media (min-width: 1000px) {
+  .detail-panel { height: min(78dvh, 700px); max-height: none; }
+  .detail-panel .edit-form.edit-3col {
+    display: grid; max-width: none; gap: 0 28px; align-items: start;
+    grid-template-columns: minmax(230px, .75fr) minmax(0, 1.1fr) minmax(0, 1.15fr);
+  }
+  .edit-3col .edit-col { display: grid; gap: 8px; min-width: 0; align-content: start; }
+  .edit-3col .edit-col + .edit-col { border-left: 1px solid var(--line); padding-left: 24px; }
+  .edit-3col .facts-title { margin: 0 0 2px; }
+  .edit-3col .field { margin: 0; gap: 3px; font-size: 10.5px; }
+  .detail-panel .edit-3col :is(input:not([type=checkbox]):not([type=radio]), select) { height: 32px; padding-top: 0; padding-bottom: 0; line-height: 30px; }
+  .edit-3col textarea { min-height: 0; height: 52px; }
+  .edit-3col .detail-edit-categories { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .edit-3col .detail-edit-categories > :first-child { grid-column: 1 / -1; }
+  .edit-3col .edit-purchase { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .edit-3col .edit-actions { margin-top: 4px; }
+  /* 촘촘하게: 견본·칩·그림 버튼을 줄인다 */
+  .edit-3col .color-palette, .edit-3col .coord-chips fieldset, .edit-3col .icon-picker { grid-template-columns: 52px minmax(0, 1fr); }
+  .edit-3col .coord-row { grid-template-columns: 52px minmax(0, 1fr); }
+  .edit-3col .swatches { gap: 4px; }
+  .edit-3col .swatches span { width: 18px; height: 18px; }
+  .edit-3col .swatch-legacy span { height: 18px; line-height: 16px; }
+  .edit-3col .coord-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 14px; }
+  .edit-3col .coord-chips { gap: 4px; }
+  .edit-3col .coord-chips .chip span { padding: 3px 8px; font-size: 10.5px; }
+  .edit-3col .coord-chips legend { padding-top: 4px; }
+  .edit-3col .icon-picker legend { padding-top: 10px; }
+  .edit-3col .icon-option > span { width: 44px; padding: 3px 1px 2px; }
+  .edit-3col .icon-option .attr-icon { width: 24px; height: 24px; }
+  .edit-3col .icon-option small { font-size: 9px; max-width: 42px; }
+  .edit-3col .icon-none { width: 24px; height: 24px; }
+}
