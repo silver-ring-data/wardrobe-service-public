@@ -164,11 +164,10 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   </>;
 
   if (docked) {
-    // 탭에는 고를 때 필요한 핵심 정보만 둔다
-    const color = colorOf(it);
+    // 탭에는 사진으로 알 수 없는 정보만 둔다. 색·무늬·핏(사진으로 보임), 용도·분위기(AI 전달용)는 상세 정보 창에서 본다
     const key = ([
-      ['색상', color && <><ColorDot color={color} /> {color}</>], ['소재', a.material], ['계절', a.season],
-      ['용도', a.tpo], ['분위기', a.mood], ['사이즈', a.purchase_size],
+      ['계절', a.season], ['소재', a.material], ['사이즈', a.purchase_size],
+      ['비침', a.sheerness !== '없음' && a.sheerness], ['굽 높이', a.heel_height],
     ] as [string, ReactNode][]).filter(([, v]) => v);
     return (
       <div className="detail-docked" aria-labelledby="detail-title">

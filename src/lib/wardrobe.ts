@@ -6,7 +6,7 @@ export type Seg =
   | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
 
 export type Attrs = Partial<Record<
-  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'material_detail' | 'total_length_cm' | 'heel_height' | 'lining' | 'thickness' | 'sheerness' | 'stretch' | 'country' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes',
+  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes',
   string
 >>;
 

@@ -1,7 +1,6 @@
 'use client';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
-import { ColorDot } from './AttrIcon';
 import type { Api } from './types';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
@@ -62,7 +61,7 @@ function Select({ api, k, label, options, all = true }: { api: Api; k: keyof Api
   );
 }
 
-/** List 모드: 바둑판 카드(사진·이름·색상·계절·분위기) + 목록 편집(선택 삭제·복원·내보내기).
+/** List 모드: 바둑판 카드(사진·이름·계절·소재) + 목록 편집(선택 삭제·복원·내보내기).
  * 카드에 요약이 보이므로 누르면 상세 정보 창을 바로 연다. 편집 중에는 카드를 눌러 선택한다 */
 export function ListView({ api }: { api: Api }) {
   const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status === 'deleted';
@@ -110,7 +109,7 @@ export function ListView({ api }: { api: Api }) {
       {arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
-            const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id), color = colorOf(it);
+            const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
             const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), isAttached(it) && '직접 찍은 사진', !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
             return (
               <li key={it.id} className={'product-card' + (pk ? ' picked' : '')}>
@@ -121,7 +120,7 @@ export function ListView({ api }: { api: Api }) {
                   <span className="card-photo"><Photo it={it} />{sel && <em className="in-look">담김</em>}</span>
                   <span className="card-name">{it.name}</span>
                   <small className="card-note">{notes}</small>
-                  <span className="card-tags"><ColorDot color={color} size={10} />{[color, a.season, a.mood].filter(Boolean).join(' · ')}</span>
+                  <span className="card-tags">{[a.season, a.material].filter(Boolean).join(' · ')}</span>
                 </button>
               </li>
             );
