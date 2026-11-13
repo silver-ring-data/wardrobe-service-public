@@ -1,7 +1,8 @@
 'use client';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
-import type { Api, ListFilter } from './types';
+import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
+import { anyOf } from '@/lib/item-filter';
 import { FilterBar, type FilterField } from './FilterBar';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
@@ -20,18 +21,18 @@ function dupIds(items: Item[]) {
 }
 
 export function listItems(api: Api) {
-  const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status === 'dup' ? dupIds(api.items) : null;
-  const status = (it: Item) => ({
-    all: !it.hidden, cutout: !it.hidden && it.prepared, nocutout: !it.hidden && !it.prepared, attached: !it.hidden && isAttached(it),
+  const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status.includes('dup') ? dupIds(api.items) : null;
+  const status = (it: Item, s: string) => ({
+    cutout: !it.hidden && it.prepared, nocutout: !it.hidden && !it.prepared, attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
-  } as Record<string, boolean>)[f.status] ?? !it.hidden;
+  } as Record<string, boolean>)[s] ?? false;
   const arr = api.items.filter(it => {
     const a = it.attrs;
-    return cat(it.seg) && status(it)
-      && (f.floor === 'all' || cat(it.seg)![2] === +f.floor) && (f.seg === 'all' || categoryGroup(it.seg).key === f.seg)
-      && (f.subtype === 'all' || itemSubtype(it) === f.subtype)
-      && (f.season === 'all' || inSeason(a, f.season)) && (f.tpo === 'all' || String(a.tpo || '').includes(f.tpo))
-      && (f.mood === 'all' || String(a.mood || '').includes(f.mood))
+    return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
+      && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
+      && anyOf(f.subtype, v => itemSubtype(it) === v)
+      && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
+      && anyOf(f.mood, v => String(a.mood || '').includes(v))
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
   const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, 'ko'), seg = (it: Item) => CATS.findIndex(c => c[0] === it.seg);
@@ -53,39 +54,40 @@ export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; 
 
 function listFields(api: Api) {
   const f = api.listFilter;
-  const set = (k: keyof ListFilter) => (v: string) => {
+  const set = (k: Exclude<keyof ListFilter, 'sort'>) => (v: string[]) => {
     const patch: Partial<ListFilter> = { [k]: v };
-    if (k === 'floor' && f.seg !== 'all' && v !== 'all' && !CATS.some(([key, , floor]) => floor === +v && categoryGroup(key).key === f.seg)) patch.seg = 'all';
-    if (k === 'floor' || k === 'seg') patch.subtype = 'all';
+    // 층을 바꾸면 그 층에 없는 중분류는 빼고, 소분류는 비운다
+    if (k === 'floor') patch.seg = f.seg.filter(g => !v.length || CATS.some(([key, , floor]) => v.includes(String(floor)) && categoryGroup(key).key === g));
+    if (k === 'floor' || k === 'seg') patch.subtype = [];
     api.setListFilter(patch);
   };
-  // all이 null이면 '전체'가 없는 칸 (정렬)
-  const field = (k: keyof ListFilter, label: string, options: [string, string][], all: string | null = 'all'): FilterField =>
-    ({ key: k, label, value: f[k], all: all ?? undefined, options, onChange: set(k) });
+  const field = (k: Exclude<keyof ListFilter, 'sort'>, label: string, options: [string, string][]): FilterField =>
+    ({ key: k, label, value: f[k], options, onChange: set(k) });
   const list = (values: readonly string[]): [string, string][] => values.map(v => [v, v]);
-  const fields = [
+  const floors = (floor: number) => !f.floor.length || f.floor.includes(String(floor));
+  const fields: FilterField[] = [
     field('status', '상태', Object.entries(STATUS).filter(([k]) => k !== 'all')),
     field('floor', '층', ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])),
-    field('seg', '중분류', [...new Map(CATS.filter(c => f.floor === 'all' || c[2] === +f.floor).map(([key]) => [categoryGroup(key).key, categoryGroup(key).label]))]),
+    field('seg', '중분류', [...new Map(CATS.filter(c => floors(c[2])).map(([key]) => [categoryGroup(key).key, categoryGroup(key).label]))]),
     field('subtype', '소분류', [['', '미분류'], ...list([...new Set(CATS
-      .filter(([key, , floor]) => (f.floor === 'all' || floor === +f.floor) && (f.seg === 'all' || categoryGroup(key).key === f.seg))
+      .filter(([key, , floor]) => floors(floor) && (!f.seg.length || f.seg.includes(categoryGroup(key).key)))
       .flatMap(([key]) => SUBTYPES[key]))])]),
     field('season', '계절', list(SEASONS)),
     field('tpo', '용도', list(TPOS)),
     field('mood', '분위기', list(MOODS)),
-    field('sort', '정렬', SORTS, null),
+    { key: 'sort', label: '정렬', value: [f.sort], options: SORTS, single: true, onChange: v => api.setListFilter({ sort: v[0] || 'recent' }) },
   ];
   return {
-    fields, active: fields.filter(x => x.all !== undefined && x.value !== x.all).length,
+    fields, active: fields.filter(x => !x.single && x.value.length).length,
     summary: `${listItems(api).length}개`,
-    reset: () => api.setListFilter({ floor: 'all', seg: 'all', subtype: 'all', season: 'all', tpo: 'all', mood: 'all', status: 'all' }),
+    reset: () => api.setListFilter({ ...EMPTY_LIST_FILTER, sort: f.sort }),
   };
 }
 
 /** List 모드: 바둑판 카드(사진·이름·계절·소재) + 목록 편집(선택 삭제·복원·내보내기).
  * 카드에 요약이 보이므로 누르면 상세 정보 창을 바로 연다. 편집 중에는 카드를 눌러 선택한다 */
 export function ListView({ api }: { api: Api }) {
-  const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status === 'deleted';
+  const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status.length === 1 && f.status[0] === 'deleted';
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
   const allPicked = arr.length > 0 && arr.every(x => api.picked.has(x.id));
   const pick = (id: number, on: boolean) => { const s = new Set(api.picked); if (on) s.add(id); else s.delete(id); api.setPicked(s); };

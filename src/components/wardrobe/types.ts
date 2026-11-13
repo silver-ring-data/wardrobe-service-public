@@ -2,7 +2,9 @@ import type { Item } from '@/lib/wardrobe';
 import type { BoutiqueFilter } from '@/lib/item-filter';
 
 export type Mode = 'boutique' | 'list';
-export type ListFilter = { floor: string; seg: string; subtype: string; season: string; tpo: string; mood: string; status: string; sort: string };
+/** 목록 필터. 정렬 외에는 여러 값을 고를 수 있고, 빈 배열은 전체 */
+export type ListFilter = { floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; status: string[]; sort: string };
+export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], status: [], sort: 'recent' };
 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {

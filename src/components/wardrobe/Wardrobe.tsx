@@ -12,7 +12,7 @@ import { SiteHeader } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
-import type { Api, ListFilter, Mode } from './types';
+import { EMPTY_LIST_FILTER, type Api, type ListFilter, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 const floorLabels = [[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
@@ -31,7 +31,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   // 처음엔 닫힌 상태로 그린다. 열린 채로 시작하면 모바일에서 첫 1초 동안 패널이 진열장 위를 덮어 옷이 눌리지 않는다
   const [stylingOpen, setStylingOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [boutiqueFilter, setBoutiqueFilter] = useState<BoutiqueFilter>(EMPTY_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
   const [selection, setSelection] = useState<number[]>([]);
@@ -41,7 +40,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [editing, setEditing] = useState<number | null>(null);
   const [expanded, setExpandedState] = useState<string | null>(null);
   const [offset, setOffsetMap] = useState<Record<string, number>>({});
-  const [listFilter, setListFilterState] = useState<ListFilter>({ floor: 'all', seg: 'all', subtype: 'all', season: 'all', tpo: 'all', mood: 'all', status: 'all', sort: 'recent' });
+  const [listFilter, setListFilterState] = useState<ListFilter>(EMPTY_LIST_FILTER);
   const [listEdit, setListEdit] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [stage, setStage] = useState({ w: 1440, h: 485 });
@@ -169,7 +168,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const setMode = (m: Mode) => {
     if (m === mode) return;
     writeLS(KEYS.mode, m); setModeState(m);
-    if (m === 'list') setListFilterState(f => ({ ...f, floor: floor > 1 ? String(floor) : 'all', seg: 'all', subtype: 'all' }));
+    if (m === 'list') setListFilterState(f => ({ ...f, floor: floor > 1 ? [String(floor)] : [], seg: [], subtype: [] }));
   };
 
   const persistLocal = (nextItems: Item[], nextEdits: Edits) => {
@@ -281,18 +280,15 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
             <button key={f} className="floor-button" data-floor={f} aria-current={f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
           ))}
         </nav>
-        {/* 오른쪽 아이콘: 검색(누르면 입력칸이 펼쳐진다) · 필터 · 보기 전환 · 옷 등록 */}
+        {/* 왼쪽: 검색 입력칸 (항상 보인다) */}
+        <label className="toolbar-search" inert={isWindow} aria-hidden={isWindow}>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
+          <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
+            onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
+            onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
+        </label>
+        {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
-          <div className="search tool-search" data-open={searchOpen || !!query}>
-            <button type="button" className="tool-icon" aria-label="옷 검색" title="옷 검색" aria-expanded={searchOpen || !!query}
-              onClick={() => { setSearchOpen(true); requestAnimationFrame(() => document.getElementById('search')?.focus()); }}>
-              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
-            </button>
-            <input id="search" type="search" aria-label="옷 검색어" placeholder="옷 검색" value={query}
-              onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
-              onBlur={() => { if (!query) setSearchOpen(false); }}
-              onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); setSearchOpen(false); } }} />
-          </div>
           {mode === 'list' ? <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} /> : (() => {
             const bar = boutiqueFields(visible, boutiqueFilter, f => { setBoutiqueFilter(f); setOffsetMap({}); });
             return <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={bar.fields} active={bar.active} summary={bar.summary} onReset={bar.reset} />;

@@ -65,3 +65,8 @@
   .detail-info .detail-link { display: inline-block; margin-top: 4px; }
   .detail-info .detail-manage { margin-top: 18px; }
 }
+
+/* Styling room은 진열·목록 모드에서 같게: 제목 24px, 「함께 입을 아이템」 줄 숨김, 코디 탭 위 여백 없음 */
+body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-heading h2 { font-size: 24px; }
+body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .selected-heading { display: none; }
+body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { margin-top: 0; }
