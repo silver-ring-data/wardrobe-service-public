@@ -1,7 +1,7 @@
 # Maison Eun · 옷장 서비스
 
 내 옷을 부티크처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
-지금은 **비공개 개발 중**이다. 앞으로 할 일은 [`PLAN.md`](PLAN.md)에 모아 둔다.
+지금은 **비공개 개발 중**이다. 앞으로 할 일은 [GitHub 이슈](https://github.com/silver-ring-data/wardrobe-service/issues)에 둔다.
 
 | 화면 | 경로 | 내용 |
 |---|---|---|

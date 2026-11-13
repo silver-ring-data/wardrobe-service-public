@@ -50,8 +50,23 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`), Styling room·크게 보기(`StylingRoom`), 옷 분석·등록·살까 말까(`AnalyzeDialog`). `Boutique`는 예전 한 층 화면으로 지금은 쓰지 않음 |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
-| `PLAN.md` | 앞으로 할 일 |
 
 ## 계획
 
-앞으로 할 일은 [`PLAN.md`](PLAN.md)에 모아 둔다. 새 계획이 생기면 다른 문서가 아니라 그 파일에 적는다.
+앞으로 할 일은 [GitHub 이슈](https://github.com/silver-ring-data/wardrobe-service/issues)에 둔다. 작업을 시작하기 전에 `gh issue list`로 확인하고, 새 계획은 문서가 아니라 이슈로 만든다.
+
+| 라벨 | 뜻 |
+|---|---|
+| `다음 할 일` · `후속 기능` · `그림 작업` · `정리` | 작업 종류 |
+| `담당: GPT` · `담당: Claude` | 누가 맡는지 (아래 역할 분담) |
+
+작업 PR 본문에 `closes #번호`를 적어 머지와 함께 이슈를 닫는다.
+
+## 역할 분담
+
+| 담당 | 맡는 일 |
+|---|---|
+| GPT | 디자인·감성: 그림·이미지 생성(진열장, 쇼윈도, 착샷), 색감·분위기, 화면 문구의 톤 |
+| Claude | 레이아웃·기능: 화면 구조와 배치, 상호작용, 서버 액션·데이터, AI 연결, 정리·배포 |
+
+둘에 걸친 작업(예: 사용법 안내)은 Claude가 구조를 만들고 GPT가 문구·연출을 다듬는다.
