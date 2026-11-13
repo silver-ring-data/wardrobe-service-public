@@ -43,11 +43,12 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   const name = String(form.get('name') || '').trim(), seg = String(form.get('seg') || ''), option = String(form.get('option') || '').trim();
   const sourceUrl = String(form.get('source_url') || '').trim();
   if (!name || !isSeg(seg)) return { ok: false, error: '이름과 카테고리를 확인해 주세요.' };
-  let body: Blob | Buffer, type: string;
+  let body: Blob | Buffer, type: string, source: 'photo' | 'link' = 'photo';
   if (file instanceof File && file.size) {
     if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) return { ok: false, error: '5MB 이하 PNG·JPG·WebP만 올릴 수 있어요.' };
     body = file; type = file.type;
   } else if (imageUrl) {
+    source = 'link';
     try { ({ buf: body, type } = await fetchProductImage(imageUrl)); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 등록해 주세요.' }; }
   } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
   const db = adminClient();
@@ -57,7 +58,7 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   if (up.error) return { ok: false, error: up.error.message };
   const attrs = { ...formAttrs(form.get('attrs')), subtype: validSubtype(seg, String(form.get('subtype') || '')) };
   const { data, error } = await db.from('clothes')
-    .insert({ seg, name, option, source: 'photo', source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', prepared: true, image: path, attrs: Object.fromEntries(Object.entries(attrs).filter(([, v]) => v)) })
+    .insert({ seg, name, option, source, source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', prepared: true, image: path, attrs: Object.fromEntries(Object.entries(attrs).filter(([, v]) => v)) })
     .select('id').single();
   return error ? { ok: false, error: error.message } : { ok: true, id: data.id, path };
 }

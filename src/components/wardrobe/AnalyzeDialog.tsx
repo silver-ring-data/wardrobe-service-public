@@ -118,14 +118,14 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           d.set('attrs', JSON.stringify(analysis?.attrs || {}));
           const r = await registerItem(d);
           if (!r.ok) return toast(r.error || '등록하지 못했어요.');
-          onAdded(blank({ ...base, id: r.id!, image: r.path!, src: source.preview }));
+          onAdded(blank({ ...base, id: r.id!, image: r.path!, src: source.preview, ...(source.kind === 'link' ? { source: 'link' as const, source_url: source.url } : {}) }));
         } else {
           let src = source.preview;
           if (source.kind === 'photo') {
             if (source.file.size > 2 * 1024 * 1024) return toast('브라우저 저장은 2MB 이하 사진만 돼요.');
             src = await dataUrl(source.file);
           }
-          const it = blank({ ...base, id: Date.now(), src, source_url: source.kind === 'link' ? source.url : null });
+          const it = blank({ ...base, id: Date.now(), src, ...(source.kind === 'link' ? { source: 'link' as const, source_url: source.url } : {}) });
           const list = readLS<Item[]>(KEYS.userItems, []);
           if (!writeLS(KEYS.userItems, [...list, it])) return toast('저장 공간이 부족해요. 사진 용량을 줄여 주세요.');
           onAdded(it);

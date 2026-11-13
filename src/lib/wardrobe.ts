@@ -60,7 +60,8 @@ const findColor = (v: string | null | undefined) => {
 export const colorOf = (it: Item) => ('color' in it.attrs ? it.attrs.color || '' : findColor(it.option) || findColor(it.name));
 
 export const inSeason = (a: Attrs, v: string) => !!a.season && (a.season.includes(v) || a.season.includes('사계절'));
-export const isAttached = (it: Item) => it.source === 'photo';
+/** 직접 등록한 옷 (사진·쇼핑몰 링크). 에이블리 구매내역에서 가져온 옷이 아니다 */
+export const isAttached = (it: Item) => it.source !== 'ably';
 
 export type Role = 'outer' | 'dress' | 'top' | 'bottom' | 'shoes' | 'bag' | 'acc';
 export const role = (it: Item): Role => ({
