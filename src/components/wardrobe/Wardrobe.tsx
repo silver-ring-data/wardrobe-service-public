@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { cat, colorOf, floorOf, type Item } from '@/lib/wardrobe';
 import { Building } from './Building';
@@ -18,6 +18,11 @@ type Edits = Record<number, { name: string; seg: string; option: string; shop?: 
 const floorLabels = [[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([1-5])$/)?.[1] || fallback);
+
+// PC 2단 화면(1000px 이상)에서는 상세를 Styling room 아래 칸에 넣는다
+const WIDE = '(min-width: 1000px)';
+const onWide = (cb: () => void) => { const m = matchMedia(WIDE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
+const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matches, () => false);
 
 export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
@@ -251,6 +256,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const q = query.toLowerCase();
   const boutiqueList = visible.filter(it => floorOf(it) === floor && (q ? [it.name, it.option, it.shop, colorOf(it), ...Object.values(it.attrs)].some(v => String(v || '').toLowerCase().includes(q)) : it.prepared));
   const isWindow = false;
+  const docked = useWide() && !isWindow;
 
   const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
     const ids = r.items.map(x => x.id);
@@ -306,14 +312,15 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         </p>
       </section>
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} aria-label={stylingOpen ? "Styling Room 닫기" : "Styling Room 열기"} onClick={toggleStyling}>{stylingOpen ? ">>" : "<<"}</button>}
-      <StylingRoom api={api} setMood={setMood} onSave={saveToLookbook} avoid={avoid} inert={isWindow || !stylingOpen} />
+      <StylingRoom api={api} setMood={setMood} onSave={saveToLookbook} avoid={avoid} inert={isWindow || !stylingOpen}
+        detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast}
       onAdded={it => {
       setItems(list => [...list, it]); setListFilterState(f => f); setExpandedState(null);
       changeFloor(cat(it.seg)![2]);
     }} />
-    <DetailPanel api={api} toast={toast} />
+    {!docked && <DetailPanel api={api} toast={toast} />}
     <div className="toast" id="toast" role="status" aria-live="polite">
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>

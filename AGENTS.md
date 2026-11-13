@@ -47,9 +47,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
 | `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경) |
-| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`), Styling room·크게 보기(`StylingRoom`), 옷 분석·등록·살까 말까(`AnalyzeDialog`) |
+| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래 탭), Styling room·크게 보기(`StylingRoom`), 옷 분석·등록·살까 말까(`AnalyzeDialog`) |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
+| `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 상세·코디)과 정보 수정 창 |
 
 ## 계획
 

@@ -44,18 +44,24 @@ function Facts({ title, rows, columns = false }: { title: string; columns?: bool
 }
 
 /** 상품 상세: PC 오른쪽 패널 / 모바일 아래 시트. 열고 닫는 것만으로는 담긴 상태가 바뀌지 않는다 */
-export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => void }) {
+/** docked: PC에서 Styling room 아래 칸에 넣는다. 수정은 넓은 창으로 띄운다 */
+export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (m: string) => void; docked?: boolean }) {
   const it = api.items.find(x => x.id === api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
   const collapsed = it != null && collapsedItem === it.id;
-  useEffect(() => { if (it) close.current?.focus({ preventScroll: true }); }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!it) return;
+    close.current?.focus({ preventScroll: true });
+    // 도킹 상태에서는 새 옷을 고를 때 탭 내용을 맨 위부터 보여 준다
+    if (docked) close.current?.closest('.room-tabpanel')?.scrollTo({ top: 0 });
+  }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && api.detail != null && !document.querySelector('dialog[open]')) { e.preventDefault(); api.closeDetail(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [api]);
-  if (!it) return null;
+  if (!it) return docked ? <p className="detail-empty">왼쪽 진열장에서 옷을 누르면 여기에 정보가 보여요.</p> : null;
   const a = stylingAttrs(it), sel = api.isSelected(it.id), editing = api.editing === it.id;
 
   const fields = stylingFields(it);
@@ -84,19 +90,12 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
       onChange={e => { if (name === 'mood' && e.target.checked && e.target.form!.querySelectorAll('input[name=mood]:checked').length > 2) { e.target.checked = false; toast('분위기는 최대 2개까지 고를 수 있어요.'); } }} /><span>{v}</span></label>
   ));
 
-  return <>
-    {!collapsed && <div className="detail-scrim" id="detail-scrim" onClick={api.closeDetail} />}
-    <aside className="detail-panel" id="detail-panel" role="dialog" aria-modal="false" aria-label={it.name} data-collapsed={collapsed}>
-      <button type="button" className="detail-toggle" aria-expanded={!collapsed} aria-controls="detail-body"
-        aria-label={collapsed ? '상세 정보 펼치기' : '상세 정보 접기'}
-        onClick={() => setCollapsedItem(collapsed ? null : it.id)}><span aria-hidden="true">&gt;&gt;</span></button>
-      <div className="detail-sheet" inert={collapsed}>
-        <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
-        <div id="detail-body">
+  const head = <>
           <figure className="detail-photo"><Photo it={it} /></figure>
           <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], categoryGroup(it.seg).label, itemSubtype(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
           <h2 id="detail-title">{it.name}</h2>
-          {editing ? (
+  </>;
+  const form = (
             <form key={it.id} id="edit-form" className="edit-form edit-3col" onSubmit={save}>
               {/* 1열: 기본 · 구매 정보 */}
               <div className="edit-col">
@@ -140,7 +139,8 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
                 ))}
               </div>
             </form>
-          ) : <>
+  );
+  const view = <>
             <Facts title="스타일" columns rows={[['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]]} />
             <Facts title="색 · 소재" columns rows={[['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]]} />
             <Facts title="모양" columns rows={fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]])} />
@@ -156,9 +156,39 @@ export function DetailPanel({ api, toast }: { api: Api; toast: (m: string) => vo
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}
             </div>}
-          </>}
-        </div>
+  </>;
+
+  if (docked) return (
+    <div className="detail-docked" aria-labelledby="detail-title">
+      <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
+      <div id="detail-body">{head}{view}</div>
+      {editing && <EditDialog name={it.name} onClose={() => api.setEditing(null)}>{form}</EditDialog>}
+    </div>
+  );
+
+  return <>
+    {!collapsed && <div className="detail-scrim" id="detail-scrim" onClick={api.closeDetail} />}
+    <aside className="detail-panel" id="detail-panel" role="dialog" aria-modal="false" aria-label={it.name} data-collapsed={collapsed}>
+      <button type="button" className="detail-toggle" aria-expanded={!collapsed} aria-controls="detail-body"
+        aria-label={collapsed ? '상세 정보 펼치기' : '상세 정보 접기'}
+        onClick={() => setCollapsedItem(collapsed ? null : it.id)}><span aria-hidden="true">&gt;&gt;</span></button>
+      <div className="detail-sheet" inert={collapsed}>
+        <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
+        <div id="detail-body">{head}{editing ? form : view}</div>
       </div>
     </aside>
   </>;
+}
+
+/** PC 정보 수정 창. 3열 수정 화면이 들어가도록 넓게 띄운다 */
+function EditDialog({ name, onClose, children }: { name: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
+  return (
+    <dialog ref={ref} className="detail-panel detail-edit-dialog" aria-label={name + ' 정보 수정'} onClose={onClose}>
+      <div className="dialog-top"><div><span className="eyebrow">EDIT</span><h2>{name}</h2></div>
+        <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button></div>
+      {children}
+    </dialog>
+  );
 }
