@@ -1,10 +1,10 @@
 'use server';
-// 내 정보·테마·칸 너비·스타일링 룸 메모 표시를 profile 테이블 한 행(data jsonb)에 저장해 기기끼리 맞춘다.
+// 내 정보·테마·스타일링 룸 메모 표시를 profile 테이블 한 행(data jsonb)에 저장해 기기끼리 맞춘다.
 import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
 import { getRole } from '@/lib/auth-server';
 import type { Role } from '@/lib/auth';
 
-export type Settings = { profile?: Record<string, unknown>; theme?: string; bays?: Record<number, number[]>; notes?: boolean };
+export type Settings = { profile?: Record<string, unknown>; theme?: string; notes?: boolean };
 /** sync: DB에 저장 가능 (주인 + Supabase 모드) */
 export type LoadedSettings = { role: Role; sync: boolean; data: Settings };
 
@@ -19,13 +19,13 @@ export async function loadSettings(): Promise<LoadedSettings | null> {
   if (!supabaseEnabled()) return { role, sync: false, data: {} };
   const d = (await readRow())?.data ?? {};
   // 구경용은 사이즈 같은 개인 정보는 빼고 화면 설정만
-  return role === 'owner' ? { role, sync: true, data: d } : { role, sync: false, data: { theme: d.theme, bays: d.bays, notes: d.notes } };
+  return role === 'owner' ? { role, sync: true, data: d } : { role, sync: false, data: { theme: d.theme, notes: d.notes } };
 }
 
 export async function saveSettings(patch: Settings): Promise<{ ok: boolean; error?: string }> {
   if (!supabaseEnabled()) return { ok: false };
   if ((await getRole()) !== 'owner') return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  const keys = ['profile', 'theme', 'bays', 'notes'] as const;
+  const keys = ['profile', 'theme', 'notes'] as const;
   const clean = Object.fromEntries(keys.filter(k => k in patch).map(k => [k, patch[k]]));
   const db = adminClient(), row = await readRow();
   const data = { ...(row?.data ?? {}), ...clean }, updated_at = new Date().toISOString();

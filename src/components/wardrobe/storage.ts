@@ -3,7 +3,6 @@
 export const KEYS = {
   selection: 'maison-selection-v2',
   mode: 'maison-mode-v1',
-  bays: 'maison-bay-widths-v1',
   edits: 'maison-edits-v1',
   hidden: 'maison-hidden-v1',
   looks: 'maison-looks-v2',

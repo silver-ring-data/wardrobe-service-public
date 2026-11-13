@@ -9,10 +9,10 @@ import { AnalyzeDialog } from './AnalyzeDialog';
 import { FilterMenu } from './FilterMenu';
 import { EMPTY_FILTER, type BoutiqueFilter } from '@/lib/item-filter';
 import { SiteHeader } from '@/components/site/SiteHeader';
-import { getSettings, putSettings } from '@/components/site/settings';
+import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
-import type { Api, ListFilter, Mode, Nav } from './types';
+import type { Api, ListFilter, Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 const floorLabels = [[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
@@ -34,13 +34,10 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [editing, setEditing] = useState<number | null>(null);
   const [expanded, setExpandedState] = useState<string | null>(null);
   const [offset, setOffsetMap] = useState<Record<string, number>>({});
-  const [bayWidths, setBayWidthsState] = useState<Record<number, number[]>>({});
   const [listFilter, setListFilterState] = useState<ListFilter>({ floor: 'all', seg: 'all', subtype: 'all', season: 'all', tpo: 'all', mood: 'all', status: 'all', sort: 'recent' });
   const [listEdit, setListEdit] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
-  const [nav, setNav] = useState<Nav>(null);
-  const [stage, setStage] = useState({ w: 1440, h: 485, fittingWidth: 1440 });
-  const [dragging, setDragging] = useState(false);
+  const [stage, setStage] = useState({ w: 1440, h: 485 });
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   const [avoid, setAvoid] = useState<string[]>([]);
@@ -48,9 +45,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const registerRef = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const bayRef = useRef<Record<number, number[]>>({});
-  const syncSettings = useRef(false);
-  const baySave = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     setToast({ msg, undo });
@@ -64,17 +58,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setFloor(floorFromHash(initialFloor));
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
-    const localBays = readLS<Record<number, number[]>>(KEYS.bays, {});
-    bayRef.current = localBays; setBayWidthsState(localBays);
     const applyProfile = (p: { moods?: string[]; avoid?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); setAvoid(p.avoid || []); };
     applyProfile(readLS(KEYS.profile, {}));
-    // DB에 저장된 칸 너비·내 정보로 맞춘다. 주인은 DB가 기준, 구경용은 이 브라우저에 값이 없을 때만
+    // 주인은 DB에 저장된 내 정보(무드·피할 스타일)로 맞춘다
     getSettings().then(s => {
-      if (!s) return;
-      syncSettings.current = s.sync;
-      const bays = s.data.bays;
-      if (bays && (s.sync || !Object.keys(localBays).length)) { bayRef.current = bays; setBayWidthsState(bays); writeLS(KEYS.bays, bays); }
-      if (s.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[]; avoid?: string[] });
+      if (s?.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[]; avoid?: string[] });
     });
     let list = initialItems;
     if (dataMode === 'local') {
@@ -99,30 +87,19 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     b.classList.remove('is-showwindow');
     b.classList.toggle('detail-open', detail != null);
   }, [floor, mode, detail]);
-  // 좁은 화면에서 쇼윈도는 가로로 넘치니, 처음엔 가운데(마네킹)를 보여준다
-  useEffect(() => {
-    if (floor !== 1) return;
-    const room = document.querySelector<HTMLElement>('.interior-room');
-    if (room && room.scrollWidth > room.clientWidth) room.scrollLeft = (room.scrollWidth - room.clientWidth) / 2;
-  }, [floor]);
   useEffect(() => () => {
     const b = document.body;
     for (const k of ['page', 'floor', 'mode']) delete b.dataset[k];
-    b.classList.remove('is-showwindow', 'detail-open', 'is-resizing');
+    b.classList.remove('is-showwindow', 'detail-open');
   }, []);
 
-  // 진열 벽 크기 (3F 아치 열 수·2F 옷 크기 보정에 씀)
+  // 진열 영역 크기 (피팅 영역 여백 계산에 씀)
   useEffect(() => {
     const el = stageRef.current;
     if (!el || !window.ResizeObserver) return;
     const ro = new ResizeObserver(() => setStage(s => {
       const w = Math.round(el.clientWidth), h = Math.round(el.clientHeight);
-      const layout = el.closest<HTMLElement>('.wardrobe-layout');
-      const panel = layout?.querySelector<HTMLElement>('#styling-panel');
-      const fittingWidth = floor === 2 && layout && panel && window.matchMedia('(min-width: 1000px)').matches
-        ? Math.max(parseFloat(getComputedStyle(el).minWidth) || 0, layout.clientWidth - panel.offsetWidth)
-        : w;
-      return s.w === w && s.h === h && s.fittingWidth === fittingWidth ? s : { w, h, fittingWidth };
+      return s.w === w && s.h === h ? s : { w, h };
     }));
     ro.observe(el);
     return () => ro.disconnect();
@@ -202,8 +179,8 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const toggleStyling = () => setStylingOpen(open => !open);
 
   const api: Api = {
-    items, visible, floor, mode, query, boutiqueFilter, selection, mood, detail, editing, expanded, offset, bayWidths,
-    listFilter, listEdit, picked, nav, stage, dragging, dataMode, readOnly,
+    items, visible, floor, mode, query, boutiqueFilter, selection, mood, detail, editing, expanded, offset,
+    listFilter, listEdit, picked, stage, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
     openDetail: (id, trigger) => {
@@ -227,31 +204,14 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     },
     setExpanded: key => {
       setExpandedState(key);
-      requestAnimationFrame(() => {
-        const room = document.querySelector('.interior-room');
-        if (room) room.scrollLeft = 0;
-        if (floor !== 2 && !reduceMotion()) stageRef.current?.animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
-        document.querySelector<HTMLElement>(key ? `#store-content [data-expand="${key}"]` : '#store-content .wall-lettering')?.focus({ preventScroll: true });
-      });
+      if (key) requestAnimationFrame(() => document.querySelector<HTMLElement>(`#store-content [data-expand="${key}"]`)?.focus({ preventScroll: true }));
     },
     moveRack: (key, step, total, capacity) => {
       const max = Math.max(0, Math.ceil(total / capacity) - 1) * capacity;
       const cur = Math.floor((offset[key] || 0) / capacity) * capacity, next = Math.max(0, Math.min(max, cur + step * capacity));
       if (next === cur) return;
-      setNav(nav => ({ key, step, token: (nav?.token ?? 0) + 1 }));
       setOffsetMap(o => ({ ...o, [key]: next }));
     },
-    setOffset: (key, v) => setOffsetMap(o => ({ ...o, [key]: v })),
-    setBayWidths: (f, fr, persist) => {
-      const next = { ...bayRef.current };
-      if (fr) next[f] = fr; else delete next[f];
-      bayRef.current = next; setBayWidthsState(next);
-      if (!persist) return;
-      writeLS(KEYS.bays, next);
-      // 방향키로 연달아 움직여도 멈춘 뒤 한 번만 저장
-      if (syncSettings.current) { clearTimeout(baySave.current); baySave.current = setTimeout(() => putSettings({ bays: bayRef.current }), 800); }
-    },
-    setDragging,
     setListFilter: patch => setListFilterState(f => ({ ...f, ...patch })),
     setListEdit,
     setPicked,
