@@ -6,7 +6,7 @@ import { COLORS, COLOR_SWATCH } from '@/lib/attr-options';
 import { CATS, MOODS, SEASONS, TPOS, categoryGroup, colorOf, itemSubtype, type Item } from '@/lib/wardrobe';
 
 /** Boutique 진열 필터. 조건에 맞지 않는 옷은 진열에서 숨긴다 */
-export function FilterMenu({ items, value, onChange }: { items: Item[]; value: BoutiqueFilter; onChange: (f: BoutiqueFilter) => void }) {
+export function FilterMenu({ items, value, onChange, icon = false }: { items: Item[]; value: BoutiqueFilter; onChange: (f: BoutiqueFilter) => void; icon?: boolean }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -43,8 +43,9 @@ export function FilterMenu({ items, value, onChange }: { items: Item[]; value: B
 
   return (
     <div className="filter-menu" ref={box}>
-      <button type="button" className="button" aria-expanded={open} aria-controls="filter-panel" onClick={e => toggle(e.currentTarget)}>
-        필터{n > 0 && <span className="filter-count">{n}</span>}
+      <button type="button" className={icon ? 'tool-icon' : 'button'} aria-label={icon ? '필터' : undefined} title={icon ? '필터' : undefined} aria-expanded={open} aria-controls="filter-panel" onClick={e => toggle(e.currentTarget)}>
+        {icon ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" stroke="currentColor" strokeWidth="1.3" fill="none" /><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" strokeWidth="1.3" /><circle cx="10" cy="17" r="2" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg> : '필터'}
+        {n > 0 && <span className="filter-count">{n}</span>}
       </button>
       {open && createPortal(<div ref={panel} className="filter-panel" id="filter-panel" role="group" aria-label="진열 필터" style={pos ? { '--top': pos.top + 'px', '--left': pos.left + 'px' } as CSSProperties : undefined}>
         <label className="field">소분류

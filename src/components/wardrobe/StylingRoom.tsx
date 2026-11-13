@@ -1,6 +1,7 @@
 'use client';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { MOODS, cat, role, type Item, type Role } from '@/lib/wardrobe';
+import { createPortal } from 'react-dom';
 import { recommendLooks } from '@/app/ai-actions';
 import type { LookSuggestion } from '@/lib/ai/types';
 import { Photo } from './ProductImage';
@@ -83,6 +84,7 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
   const [looks, setLooks] = useState<LookSuggestion[]>([]);
   const [lookIndex, setLookIndex] = useState(0);
   const [thinking, setThinking] = useState(false);
+  const [board, setBoard] = useState(false);
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -134,25 +136,9 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
       <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p></div>
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
-        <div className="fitting-room" id="selected-list" style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
-          {!occupied.length && <p className="muted fitting-empty">코디에 담은 아이템이 여기에 보여요.</p>}
-          {occupied.map(({ slot, items }) => {
-            const [label, x, y, width, height, layer] = fittingZones[slot];
-            return (
-              <section key={slot} className="fitting-slot" data-slot={slot} aria-label={label} style={{ left: x + "%", top: ((y - top + 4) / heightPercent * 100) + "%", width: width + "%", "--zone-space": ((100 - x - width) / width * 100) + "%", "--item-height": (height * 150 / 106) + "cqw", zIndex: layer } as CSSProperties}>
-                <span className="sr-only">{label}</span>
-                <ul>
-                  {items.map((it, index) => (
-                    <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length } as CSSProperties}>
-                      <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
-                        onClick={e => api.openDetail(it.id, e.currentTarget)}><Photo it={it} /></button>
-                      <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
+        <div className="fitting-stage">
+          <FittingRoom api={api} occupied={occupied} top={top} heightPercent={heightPercent} id="selected-list" />
+          {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}
         </div>
       </section>
       <div className="styling-actions">
@@ -164,6 +150,15 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
         </div>
         <p className="prototype-note">담은 옷을 기준으로 AI가 내 옷장에서 어울리는 조합을 골라요.</p>
       </div>
+      {/* 코디 상담 대화창 자리. 실제 대화는 /api/chat 작업에서 연결한다. */}
+      <section className="styling-chat" aria-label="코디 상담">
+        <p className="styling-chat-empty">원하는 분위기나 일정을 알려 주시면 내 옷장에서 코디를 함께 골라 드려요. 대화 기능은 준비 중이에요.</p>
+        <form className="styling-chat-form" onSubmit={e => e.preventDefault()}>
+          <input type="text" aria-label="코디 상담 메시지" placeholder="예: 주말 전시회에 입을 코디" disabled />
+          <button type="submit" className="button" disabled>보내기</button>
+        </form>
+      </section>
+      {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">
       <div className="dialog-top"><div><span className="eyebrow">THE OUTFIT</span><h2 id="look-dialog-title">Your next look</h2></div>
@@ -181,4 +176,79 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
       </div>
     </dialog>
   </>;
+}
+
+type Occupied = { slot: FittingSlot; items: Item[] }[];
+
+/** 담은 옷을 몸의 위치대로 겹쳐 놓는 피팅 영역. 패널과 크게 보기 화면이 함께 쓴다. */
+function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api: Api; occupied: Occupied; top: number; heightPercent: number; id?: string; readOnly?: boolean }) {
+  return <div className="fitting-room" id={id} style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+    {!occupied.length && <p className="muted fitting-empty">코디에 담은 아이템이 여기에 보여요.</p>}
+    {occupied.map(({ slot, items }) => {
+      const [label, x, y, width, height, layer] = fittingZones[slot];
+      return (
+        <section key={slot} className="fitting-slot" data-slot={slot} aria-label={label} style={{ left: x + "%", top: ((y - top + 4) / heightPercent * 100) + "%", width: width + "%", "--zone-space": ((100 - x - width) / width * 100) + "%", "--item-height": (height * 150 / 106) + "cqw", zIndex: layer } as CSSProperties}>
+          <span className="sr-only">{label}</span>
+          <ul>
+            {items.map((it, index) => (
+              <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length } as CSSProperties}>
+                <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
+                  onClick={e => api.openDetail(it.id, e.currentTarget)}><Photo it={it} /></button>
+                {!readOnly && <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      );
+    })}
+  </div>;
+}
+
+/** 크게 보기: 매장 영역 위에 코디를 크게 펼치고, 옷마다 실제 놓인 높이에 손글씨 이름과 화살표를 단다. */
+function FlatLay({ api, occupied, top, heightPercent, onClose }: { api: Api; occupied: Occupied; top: number; heightPercent: number; onClose: () => void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => { close.current?.focus(); }, []);
+  const ratio = 106 / (150 * heightPercent / 100);   // 피팅 영역의 가로/세로
+  const gutter = 0.5;                                  // 양옆 메모 칸 폭 (피팅 영역 폭 대비)
+  const total = 1 + gutter * 2, fx = gutter / total * 100, fw = 100 / total;
+  const vbW = 100 * total * ratio;                     // 화면 비율과 같은 viewBox라 화살표가 찌그러지지 않는다
+  const notes = occupied.flatMap(({ slot, items }) => {
+    const [, x, y, width, height] = fittingZones[slot];
+    const side: 'left' | 'right' = x + width / 2 < 50 ? 'left' : 'right';
+    return items.map((it, i) => ({
+      it, side,
+      ax: fx + (side === 'left' ? x + width * 0.2 : x + width * 0.8) / 100 * fw,
+      ay: Math.min(97, ((y - top + 4) + height / 2) / heightPercent * 100 + i * 4),
+      at: 0,
+    }));
+  });
+  for (const side of ['left', 'right'] as const) {
+    const list = notes.filter(n => n.side === side).sort((a, b) => a.ay - b.ay);
+    const gap = Math.min(9, 94 / Math.max(1, list.length));
+    list.forEach((n, i) => { n.at = Math.max(3, n.ay, i ? list[i - 1].at + gap : 3); });
+    for (let i = list.length - 1; i >= 0; i--) list[i].at = Math.min(list[i].at, i === list.length - 1 ? 97 : list[i + 1].at - gap);
+  }
+  const X = (v: number) => v / 100 * vbW;
+  // 패널이 고정 위치의 기준이 되지 않도록 body에 그린다
+  return createPortal(<section className="flatlay" role="dialog" aria-label="코디 크게 보기" onKeyDown={e => { if (e.key === 'Escape') onClose(); }}>
+    <header>
+      <h3>Your look <small>{notes.length}점</small></h3>
+      <button ref={close} type="button" className="flatlay-close" onClick={onClose}>닫기</button>
+    </header>
+    <div className="flatlay-stage" style={{ '--r': total * ratio, '--fx': fx + '%', '--fw': fw + '%' } as CSSProperties}>
+      <FittingRoom api={api} occupied={occupied} top={top} heightPercent={heightPercent} readOnly />
+      <svg className="flatlay-arrows" viewBox={`0 0 ${vbW} 100`} preserveAspectRatio="none" aria-hidden="true">
+        {notes.map(n => {
+          const sx = X(n.side === 'left' ? fx - 1 : fx + fw + 1), ex = X(n.ax), dir = n.side === 'left' ? 1 : -1;
+          const mx = (sx + ex) / 2, my = Math.min(n.at, n.ay) - 4;
+          const ang = Math.atan2(n.ay - my, ex - mx), h = 2.2;
+          const head = `M${ex - h * Math.cos(ang - 0.5)} ${n.ay - h * Math.sin(ang - 0.5)} L${ex} ${n.ay} L${ex - h * Math.cos(ang + 0.5)} ${n.ay - h * Math.sin(ang + 0.5)}`;
+          return <g key={n.it.id} data-dir={dir}><path d={`M${sx} ${n.at} Q ${mx} ${my} ${ex} ${n.ay}`} /><path d={head} /></g>;
+        })}
+      </svg>
+      <ul className="flatlay-notes" aria-hidden="true">
+        {notes.map(n => <li key={n.it.id} data-side={n.side} style={{ top: n.at + '%' }}>{n.it.name}</li>)}
+      </ul>
+    </div>
+  </section>, document.body);
 }

@@ -2,7 +2,7 @@
 // AI 기능 (① 이해 · ② 판단). 무료 사용량을 지키기 위해 주인만 쓸 수 있다.
 import { isOwner } from '@/lib/auth-server';
 import { getItems } from '@/lib/data';
-import { role, type Item, type Role } from '@/lib/wardrobe';
+import { CATS, role, type Attrs, type Item, type Role, type Seg } from '@/lib/wardrobe';
 import { analyze } from '@/lib/ai/analyze';
 import { AiError, aiEnabled, generateJson, imagePart, type Part } from '@/lib/ai/gemini';
 import { readProductLink } from '@/lib/ai/product-link';
@@ -27,6 +27,20 @@ async function analyzeForm(form: FormData): Promise<Analysis> {
     return { ...result, image_url: page.image_url, source_url: page.url };
   }
   throw new AiError('사진이나 링크를 넣어 주세요.');
+}
+
+/** 화면이 이미 분석해 넘긴 값(JSON). 정해진 모양의 짧은 문자열만 받고, 아니면 null */
+function givenAnalysis(raw: FormDataEntryValue | null): Analysis | null {
+  if (typeof raw !== 'string' || !raw) return null;
+  try {
+    const o = JSON.parse(raw) as Record<string, unknown>;
+    const seg = String(o.seg || ''), name = String(o.name || '').trim().slice(0, 100);
+    if (!CATS.some(c => c[0] === seg) || !name) return null;
+    const attrs = Object.fromEntries(Object.entries((o.attrs as Record<string, unknown>) || {})
+      .filter(([, v]) => typeof v === 'string').map(([k, v]) => [k.slice(0, 40), (v as string).slice(0, 300)])) as Attrs;
+    const https = (v: unknown) => typeof v === 'string' && /^https:\/\//.test(v) ? v.slice(0, 1000) : undefined;
+    return { seg: seg as Seg, name, option: String(o.option || '').slice(0, 100), attrs, image_url: https(o.image_url), source_url: https(o.source_url) };
+  } catch { return null; }
 }
 
 /** ① 옷 등록용 분석 */
@@ -96,7 +110,8 @@ export async function recommendLooks(selection: number[], ctx: { mood?: string; 
 export async function judgePurchase(form: FormData): Promise<AiResult<{ judgement: PurchaseJudgement }>> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
-    const analysis = await analyzeForm(form);
+    // 옷 분석 창에서 이미 분석했다면 그 값을 쓰고 AI를 다시 부르지 않는다
+    const analysis = givenAnalysis(form.get('analysis')) ?? await analyzeForm(form);
     const { items } = await getItems();
     const candidate: Item = {
       id: -1, seg: analysis.seg, name: analysis.name, option: analysis.option, shop: '', bought_at: null, source: 'link',

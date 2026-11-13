@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <filter id="ink" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" values="0 0 0 0 .42  0 0 0 0 .33  0 0 0 0 .24  -.638 -.644 -.118 0 1.29" result="ink"/>
+    <feComposite in="ink" in2="SourceGraphic" operator="in"/>
+  </filter>
+</svg>

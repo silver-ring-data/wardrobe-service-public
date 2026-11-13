@@ -4,7 +4,7 @@ import { MOODS } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer, SiteHeader } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
-import { THEMES, applyTheme } from './theme';
+import { THEMES, applyNotes, applyTheme } from './theme';
 
 const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
 type ProfileData = Record<string, string | string[]> & { moods?: string[]; avoid?: string[] };
@@ -15,6 +15,7 @@ export function Profile() {
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [theme, setTheme] = useState('natural');
+  const [notes, setNotes] = useState(true);
   const [msg, setMsg] = useState('');
   const [store, setStore] = useState<'sync' | 'guest' | 'local'>('local');
 
@@ -28,12 +29,13 @@ export function Profile() {
     document.body.dataset.page = 'profile';
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 저장값 복원 */
     fill(readLS<ProfileData>(KEYS.profile, {}));
-    try { setTheme(localStorage.getItem(KEYS.theme) || 'natural'); } catch { /* 무시 */ }
+    try { setTheme(localStorage.getItem(KEYS.theme) || 'natural'); setNotes(localStorage.getItem(KEYS.notes) !== 'off'); } catch { /* 무시 */ }
     /* eslint-enable react-hooks/set-state-in-effect */
     getSettings().then(s => {
       if (!s) return;
       setStore(s.sync ? 'sync' : s.role === 'guest' ? 'guest' : 'local');
       if (s.data.theme) setTheme(s.data.theme);
+      if (typeof s.data.notes === 'boolean') setNotes(s.data.notes);
       if (s.sync && s.data.profile) { fill(s.data.profile as ProfileData); writeLS(KEYS.profile, s.data.profile); }
     });
   }, []);
@@ -46,10 +48,10 @@ export function Profile() {
     e.preventDefault();
     const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid };
     writeLS(KEYS.profile, data);
-    try { localStorage.setItem(KEYS.theme, theme); } catch { /* 무시 */ }
+    try { localStorage.setItem(KEYS.theme, theme); localStorage.setItem(KEYS.notes, notes ? 'on' : 'off'); } catch { /* 무시 */ }
     if (store !== 'sync') return setMsg('내 정보와 화면 테마를 이 브라우저에 저장했어요.');
     setMsg('저장하는 중…');
-    putSettings({ profile: data, theme }).then(ok => setMsg(ok ? '내 정보와 화면 테마를 저장했어요. 다른 기기에서도 같아요.' : '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+    putSettings({ profile: data, theme, notes }).then(ok => setMsg(ok ? '내 정보와 화면 테마를 저장했어요. 다른 기기에서도 같아요.' : '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
   };
 
   return <>
@@ -85,6 +87,14 @@ export function Profile() {
                 <button key={key} type="button" className="theme-choice" aria-pressed={theme === key} onClick={() => { setTheme(key); applyTheme(key); }}>
                   <span className={'swatch ' + cls} style={{ display: 'block' }} /><span className="theme-label">{name}</span>
                 </button>
+              ))}
+            </div>
+          </section>
+          <section className="form-section">
+            <h2>스타일링 룸 메모</h2><p>코디를 크게 볼 때 옷마다 이름을 손글씨로 적어 보여줘요.</p>
+            <div className="moods">
+              {([[true, '보이기'], [false, '숨기기']] as const).map(([v, label]) => (
+                <button key={label} type="button" className="mood" aria-pressed={notes === v} onClick={() => { setNotes(v); applyNotes(v); }}>{label}</button>
               ))}
             </div>
           </section>

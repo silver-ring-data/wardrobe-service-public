@@ -10,6 +10,7 @@ export const KEYS = {
   userItems: 'maison-items-v2',
   profile: 'maison-profile-v2',
   theme: 'boutique-theme',
+  notes: 'maison-notes-v1',
 } as const;
 
 export function readLS<T>(key: string, fallback: T): T {

@@ -52,3 +52,19 @@ export async function readProductLink(raw: string): Promise<ProductPage> {
   }
   return page;
 }
+
+/** 상품 이미지 주소에서 사진을 받아 온다. 공개 https 주소, PNG·JPG·WebP, 5MB 이하만 받는다. */
+export async function fetchProductImage(raw: string): Promise<{ type: string; buf: Buffer }> {
+  const url = publicUrl(raw);
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10_000) });
+  } catch {
+    throw new AiError('상품 사진을 받아 오지 못했어요.');
+  }
+  const type = res.headers.get('content-type')?.split(';')[0] || '';
+  if (!res.ok || !/^image\/(png|jpeg|webp)$/.test(type)) throw new AiError('상품 사진 형식을 읽지 못했어요.');
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > 5 * 1024 * 1024) throw new AiError('상품 사진이 너무 커요.');
+  return { type, buf };
+}
