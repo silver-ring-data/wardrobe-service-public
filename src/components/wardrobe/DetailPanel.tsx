@@ -50,7 +50,6 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
   const collapsed = it != null && collapsedItem === it.id;
-  const [infoFor, setInfoFor] = useState<number | null>(null);
   useEffect(() => {
     if (!it) return;
     close.current?.focus({ preventScroll: true });
@@ -179,15 +178,15 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
           {key.length > 0 && <dl className="detail-key">{key.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
           {addButton}
           <div className="detail-more">
-            <button type="button" className="text-button" data-detail-info onClick={() => setInfoFor(it.id)}>상세 정보</button>
+            <button type="button" className="text-button" data-detail-info onClick={() => api.setInfo(true)}>상세 정보</button>
             {!api.readOnly && <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>}
             {it.source_url && <a className="text-button" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 <span aria-hidden="true">↗</span></a>}
           </div>
         </div>
         {editing
           ? <WideDialog className="detail-edit-dialog" eyebrow="EDIT" title={it.name} label={it.name + ' 정보 수정'} onClose={() => api.setEditing(null)}>{form}</WideDialog>
-          : infoFor === it.id && (
-            <WideDialog className="detail-info-dialog" eyebrow={[categoryGroup(it.seg).label, itemSubtype(it)].filter(Boolean).join(' / ')} title={it.name} label={it.name + ' 상세 정보'} onClose={() => setInfoFor(null)}>
+          : api.info && (
+            <WideDialog className="detail-info-dialog" eyebrow={[categoryGroup(it.seg).label, itemSubtype(it)].filter(Boolean).join(' / ')} title={it.name} label={it.name + ' 상세 정보'} onClose={() => api.setInfo(false)}>
               <div className="detail-info">
                 <figure className="detail-photo"><Photo it={it} /></figure>
                 <div>{facts}{manage}</div>

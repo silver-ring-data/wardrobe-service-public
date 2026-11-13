@@ -36,6 +36,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [selection, setSelection] = useState<number[]>([]);
   const [mood, setMood] = useState('로맨틱');
   const [detail, setDetail] = useState<number | null>(null);
+  const [info, setInfo] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [expanded, setExpandedState] = useState<string | null>(null);
   const [offset, setOffsetMap] = useState<Record<string, number>>({});
@@ -184,17 +185,18 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const toggleStyling = () => setStylingOpen(open => !open);
 
   const api: Api = {
-    items, visible, floor, mode, query, boutiqueFilter, selection, mood, detail, editing, expanded, offset,
+    items, visible, floor, mode, query, boutiqueFilter, selection, mood, detail, editing, info, expanded, offset,
     listFilter, listEdit, picked, stage, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
-    openDetail: (id, trigger) => {
+    openDetail: (id, trigger, opts) => {
       returnTo.current = trigger ? { item: trigger.dataset.item, detail: trigger.dataset.detail } : null;
-      setDetail(id); setEditing(null);
+      setDetail(id); setEditing(null); setInfo(!!opts?.info);
     },
+    setInfo,
     closeDetail: () => {
       if (detail == null) return;
-      setDetail(null); setEditing(null);
+      setDetail(null); setEditing(null); setInfo(false);
       const back = returnTo.current;
       requestAnimationFrame(() => {
         const el = back?.item ? document.querySelector<HTMLElement>(`#store-content [data-item="${back.item}"]`) : back?.detail ? document.querySelector<HTMLElement>(`#selected-list [data-detail="${back.detail}"]`) : null;

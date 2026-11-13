@@ -17,6 +17,8 @@ export type Api = {
   mood: string;
   detail: number | null;
   editing: number | null;
+  /** PC: 상세 정보 창이 열려 있는지 (상세 대상은 detail) */
+  info: boolean;
   expanded: string | null;
   offset: Record<string, number>;
   listFilter: ListFilter;
@@ -24,7 +26,9 @@ export type Api = {
   picked: Set<number>;
   stage: { w: number; h: number };
   isSelected: (id: number) => boolean;
-  openDetail: (id: number, trigger?: HTMLElement | null) => void;
+  /** opts.info: 목록처럼 이미 요약이 보이는 곳에서는 상세 정보 창까지 바로 연다 */
+  openDetail: (id: number, trigger?: HTMLElement | null, opts?: { info?: boolean }) => void;
+  setInfo: (open: boolean) => void;
   closeDetail: () => void;
   toggleSelection: (id: number) => void;
   setExpanded: (key: string | null) => void;

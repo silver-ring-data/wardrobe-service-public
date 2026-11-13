@@ -1,7 +1,7 @@
 'use client';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
-import { AttrIcon, ColorDot } from './AttrIcon';
+import { ColorDot } from './AttrIcon';
 import type { Api } from './types';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
@@ -62,11 +62,8 @@ function Select({ api, k, label, options, all = true }: { api: Api; k: keyof Api
   );
 }
 
-const Cell = ({ label, value }: { label: string; value?: string }) => (
-  <span className="list-cell" data-label={label}>{value || <i className="none">–</i>}</span>
-);
-
-/** List 모드: 한 행에 한 상품, 코디에 필요한 정보 + 목록 편집(선택 삭제·복원·내보내기) */
+/** List 모드: 바둑판 카드(사진·이름·색상·계절·분위기) + 목록 편집(선택 삭제·복원·내보내기).
+ * 카드에 요약이 보이므로 누르면 상세 정보 창을 바로 연다. 편집 중에는 카드를 눌러 선택한다 */
 export function ListView({ api }: { api: Api }) {
   const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status === 'deleted';
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
@@ -109,24 +106,22 @@ export function ListView({ api }: { api: Api }) {
               : <span className="bulk-note">수정·삭제는 바로 DB에 저장돼요</span>}
           </div>
         )}
-        <div className="list-head" aria-hidden="true">{edit && <span />}<span /><span>상품</span><span>색상</span><span>계절</span><span>용도</span><span>분위기</span><span>무늬</span><span>소재</span></div>
       </div>
       {arr.length ? (
-        <ul className="product-list">
+        <ul className="product-grid">
           {arr.map(it => {
-            const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
+            const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id), color = colorOf(it);
             const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), isAttached(it) && '직접 찍은 사진', !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
             return (
-              <li key={it.id} className={pk ? 'picked' : undefined}>
+              <li key={it.id} className={'product-card' + (pk ? ' picked' : '')}>
                 {edit && <label className="pick"><input type="checkbox" data-pick={it.id} checked={pk} aria-label={`${it.name} 선택`} onChange={e => pick(it.id, e.target.checked)} /></label>}
-                <button type="button" className="list-row" data-item={it.id} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기${sel ? ' · 코디에 담김' : ''}`} onClick={e => api.openDetail(it.id, e.currentTarget)}>
-                  <span className="list-photo"><Photo it={it} /></span>
-                  <span className="list-title"><span className="list-name">{it.name}{sel && <em className="in-look">담김</em>}</span><small>{notes}</small></span>
-                  <span className="list-attrs">
-                    <span className="list-cell" data-label="색상">{colorOf(it) ? <span className="fact-with-icon"><ColorDot color={colorOf(it)} />{colorOf(it)}</span> : <i className="none">–</i>}</span><Cell label="계절" value={a.season} /><Cell label="용도" value={a.tpo} /><Cell label="분위기" value={a.mood} />
-                    <span className="list-cell" data-label="무늬">{a.pattern ? <span className="fact-with-icon"><AttrIcon k="pattern" v={a.pattern} size={18} />{a.pattern}</span> : <i className="none">–</i>}</span>
-                    <Cell label="소재" value={a.material} />
-                  </span>
+                <button type="button" className="card-button" data-item={it.id} aria-haspopup={edit ? undefined : 'dialog'}
+                  aria-label={edit ? `${it.name} ${pk ? '선택 해제' : '선택'}` : `${it.name} 상세 정보${sel ? ' · 코디에 담김' : ''}`}
+                  onClick={e => (edit ? pick(it.id, !pk) : api.openDetail(it.id, e.currentTarget, { info: true }))}>
+                  <span className="card-photo"><Photo it={it} />{sel && <em className="in-look">담김</em>}</span>
+                  <span className="card-name">{it.name}</span>
+                  <small className="card-note">{notes}</small>
+                  <span className="card-tags"><ColorDot color={color} size={10} />{[color, a.season, a.mood].filter(Boolean).join(' · ')}</span>
                 </button>
               </li>
             );
