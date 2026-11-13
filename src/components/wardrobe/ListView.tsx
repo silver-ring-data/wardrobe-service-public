@@ -1,7 +1,8 @@
 'use client';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
-import type { Api } from './types';
+import type { Api, ListFilter } from './types';
+import { FilterBar, type FilterField } from './FilterBar';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
 const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순']];
@@ -44,21 +45,41 @@ export function listItems(api: Api) {
   return arr.sort(sorts[f.sort] || sorts.recent);
 }
 
-function Select({ api, k, label, options, all = true }: { api: Api; k: keyof Api['listFilter']; label: string; options: [string, string][]; all?: boolean }) {
+/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 정렬 */
+export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; onOpen: (open: boolean) => void }) {
+  const b = listFields(api);
+  return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
+}
+
+function listFields(api: Api) {
   const f = api.listFilter;
-  return (
-    <label><span>{label}</span>
-      <select data-filter={k} value={f[k]} onChange={e => {
-        const v = e.target.value, patch: Partial<Api['listFilter']> = { [k]: v };
-        if (k === 'floor' && f.seg !== 'all' && v !== 'all' && !CATS.some(([key, , floor]) => floor === +v && categoryGroup(key).key === f.seg)) patch.seg = 'all';
-        if (k === 'floor' || k === 'seg') patch.subtype = 'all';
-        api.setListFilter(patch);
-      }}>
-        {all && <option value="all">전체</option>}
-        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-      </select>
-    </label>
-  );
+  const set = (k: keyof ListFilter) => (v: string) => {
+    const patch: Partial<ListFilter> = { [k]: v };
+    if (k === 'floor' && f.seg !== 'all' && v !== 'all' && !CATS.some(([key, , floor]) => floor === +v && categoryGroup(key).key === f.seg)) patch.seg = 'all';
+    if (k === 'floor' || k === 'seg') patch.subtype = 'all';
+    api.setListFilter(patch);
+  };
+  // all이 null이면 '전체'가 없는 칸 (정렬)
+  const field = (k: keyof ListFilter, label: string, options: [string, string][], all: string | null = 'all'): FilterField =>
+    ({ key: k, label, value: f[k], all: all ?? undefined, options, onChange: set(k) });
+  const list = (values: readonly string[]): [string, string][] => values.map(v => [v, v]);
+  const fields = [
+    field('status', '상태', Object.entries(STATUS).filter(([k]) => k !== 'all')),
+    field('floor', '층', ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])),
+    field('seg', '중분류', [...new Map(CATS.filter(c => f.floor === 'all' || c[2] === +f.floor).map(([key]) => [categoryGroup(key).key, categoryGroup(key).label]))]),
+    field('subtype', '소분류', [['', '미분류'], ...list([...new Set(CATS
+      .filter(([key, , floor]) => (f.floor === 'all' || floor === +f.floor) && (f.seg === 'all' || categoryGroup(key).key === f.seg))
+      .flatMap(([key]) => SUBTYPES[key]))])]),
+    field('season', '계절', list(SEASONS)),
+    field('tpo', '용도', list(TPOS)),
+    field('mood', '분위기', list(MOODS)),
+    field('sort', '정렬', SORTS, null),
+  ];
+  return {
+    fields, active: fields.filter(x => x.all !== undefined && x.value !== x.all).length,
+    summary: `${listItems(api).length}개`,
+    reset: () => api.setListFilter({ floor: 'all', seg: 'all', subtype: 'all', season: 'all', tpo: 'all', mood: 'all', status: 'all' }),
+  };
 }
 
 /** List 모드: 바둑판 카드(사진·이름·계절·소재) + 목록 편집(선택 삭제·복원·내보내기).
@@ -71,25 +92,12 @@ export function ListView({ api }: { api: Api }) {
   return (
     <div id="store-content" className={'catalog-list' + (edit ? ' is-editing' : '')}>
       <div className="list-sticky">
-        <div className="list-controls">
-          <Select api={api} k="status" label="상태" options={Object.entries(STATUS)} all={false} />
-          <Select api={api} k="floor" label="층" options={ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])} />
-          <Select api={api} k="seg" label="중분류" options={[...new Map(CATS.filter(c => f.floor === 'all' || c[2] === +f.floor).map(([key]) => {
-            const group = categoryGroup(key);
-            return [group.key, group.label] as const;
-          }))]} />
-          <Select api={api} k="subtype" label="소분류" options={[['', '미분류'], ...[...new Set(CATS
-            .filter(([key, , floor]) => (f.floor === 'all' || floor === +f.floor) && (f.seg === 'all' || categoryGroup(key).key === f.seg))
-            .flatMap(([key]) => SUBTYPES[key]))].map((value): [string, string] => [value, value])]} />
-          <Select api={api} k="season" label="계절" options={SEASONS.map(v => [v, v])} />
-          <Select api={api} k="tpo" label="용도" options={TPOS.map(v => [v, v])} />
-          <Select api={api} k="mood" label="분위기" options={MOODS.map(v => [v, v])} />
-          <Select api={api} k="sort" label="정렬" options={SORTS} all={false} />
+        {!api.readOnly && <div className="list-tools">
           <span className="list-count">{arr.length}개</span>
-          {!api.readOnly && <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
+          <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
             {edit ? '편집 끝내기' : '목록 편집'}
-          </button>}
-        </div>
+          </button>
+        </div>}
         {edit && (
           <div className="list-bulk">
             <label className="pick-all"><input type="checkbox" data-pick-all checked={allPicked}

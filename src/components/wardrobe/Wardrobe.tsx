@@ -4,9 +4,9 @@ import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { cat, colorOf, floorOf, type Item } from '@/lib/wardrobe';
 import { Building } from './Building';
 import { DetailPanel } from './DetailPanel';
-import { ListView } from './ListView';
+import { ListView, ListFilterBar } from './ListView';
 import { AnalyzeDialog } from './AnalyzeDialog';
-import { FilterMenu } from './FilterMenu';
+import { FilterBar, boutiqueFields } from './FilterBar';
 import { EMPTY_FILTER, type BoutiqueFilter } from '@/lib/item-filter';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
@@ -33,6 +33,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [boutiqueFilter, setBoutiqueFilter] = useState<BoutiqueFilter>(EMPTY_FILTER);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [selection, setSelection] = useState<number[]>([]);
   const [mood, setMood] = useState('로맨틱');
   const [detail, setDetail] = useState<number | null>(null);
@@ -274,7 +275,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   return <>
     <SiteHeader active={isWindow ? 'home' : 'wardrobe'} onFloor={f => changeFloor(f)} />
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
-      <section className="boutique-controls" aria-label="옷장 메뉴">
+      <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
         <nav className="floor-nav" id="floors" aria-label="층 선택">
           {floorLabels.map(([f, label]) => (
             <button key={f} className="floor-button" data-floor={f} aria-current={f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
@@ -292,7 +293,10 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
               onBlur={() => { if (!query) setSearchOpen(false); }}
               onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); setSearchOpen(false); } }} />
           </div>
-          {mode === 'boutique' && <FilterMenu icon items={visible} value={boutiqueFilter} onChange={f => { setBoutiqueFilter(f); setOffsetMap({}); }} />}
+          {mode === 'list' ? <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} /> : (() => {
+            const bar = boutiqueFields(visible, boutiqueFilter, f => { setBoutiqueFilter(f); setOffsetMap({}); });
+            return <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={bar.fields} active={bar.active} summary={bar.summary} onReset={bar.reset} />;
+          })()}
           <div className="mode-switch tool-modes" role="group" aria-label="보기 방식">
             <button type="button" data-mode="boutique" aria-pressed={mode === 'boutique'} aria-label="진열 보기" title="진열 보기" onClick={() => setMode('boutique')}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>

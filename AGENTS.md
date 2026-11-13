@@ -61,6 +61,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
 | `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 핵심 정보·코디)과 넓은 창(상세 정보·정보 수정) |
 | `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
+| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통) |
 
 ## 계획
 

@@ -38,7 +38,6 @@
 /* 목록 모드에서는 층 단위 스크롤 스냅을 쓰지 않고, 필터 줄은 상단 메뉴 바로 아래에 붙인다 */
 html:has(body[data-mode=list]) { scroll-snap-type: none; }
 @media (min-width: 1000px) {
-  body[data-mode=list] .building-layout .list-sticky { top: calc(var(--building-header) + var(--building-menu)); z-index: 30; }
   /* Styling room 마네킹 크기는 진열 모드와 같게 */
   body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room {
     width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150))); min-height: 0; margin: 6px auto 0;
