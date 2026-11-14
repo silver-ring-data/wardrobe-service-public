@@ -202,3 +202,13 @@
 .shopping-bag > :not(summary){margin:0 18px 18px}
 .shopping-bag .ai-verdict{border-top:0;padding-top:0}
 @media(max-width:600px){.hangtag-head{grid-template-columns:60px minmax(0,1fr)}.hangtag{width:60px}.tag-stamp{grid-column:1/-1;justify-self:end}}
+
+/* 새 요청 창: 요청 종류 · 살까 말까 입력 · 함께 맡긴 옷 사진 */
+.compose-kinds{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-6px 0 16px}
+.purchase-pick{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:end}
+.purchase-photo{display:grid;place-items:center;width:120px;height:150px;border:1px dashed var(--line);background:var(--surface);cursor:pointer;font-size:12px;color:var(--muted)}
+.purchase-photo img{width:100%;height:100%;object-fit:contain}
+.purchase-pick .field{margin:0}
+.tag-items{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 0}
+.tag-items button{display:block;padding:0;border:1px solid var(--line);background:var(--surface);cursor:zoom-in}
+.tag-items img,.tag-items .ai-thumb-empty{width:44px;height:54px;object-fit:contain;display:block}

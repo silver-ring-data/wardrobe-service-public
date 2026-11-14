@@ -6,7 +6,7 @@ import { imgUrl } from '@/lib/data';
 import { createJob, deleteJob, getAiState, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
 import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
-import { fetchProductImage } from '@/lib/ai/product-link';
+import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -42,15 +42,23 @@ export async function listAiJobs(): Promise<JobView[]> {
 export async function requestPurchase(form: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const str = (k: string) => String(form.get(k) || '').trim();
-  const file = form.get('image'), imageUrl = str('image_url'), sourceUrl = str('source_url');
+  const file = form.get('image');
+  let imageUrl = str('image_url'), sourceUrl = str('source_url'), name = str('name');
   try {
     let image: { buf: Blob | Buffer; type: string } | undefined;
+    // 링크만 넣었으면 상품 페이지에서 대표 사진과 상품명을 읽어 온다
+    if (!(file instanceof File && file.size) && !imageUrl && sourceUrl) {
+      try {
+        const page = await readProductLink(sourceUrl);
+        imageUrl = page.image_url || ''; sourceUrl = page.url; name ||= page.title.slice(0, 100);
+      } catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크를 읽지 못했어요.' }; }
+    }
     if (file instanceof File && file.size) image = { buf: file, type: file.type };
     else if (imageUrl) {
       try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.' }; }
     } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
     const id = await createJob('purchase', {
-      name: str('name').slice(0, 100), memo: str('memo').slice(0, 300),
+      name: name.slice(0, 100), memo: str('memo').slice(0, 300),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '',
     }, image);
     return { ok: true, id };

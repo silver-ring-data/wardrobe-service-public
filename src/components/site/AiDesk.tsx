@@ -3,12 +3,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { chooseModelFace, deleteAiJob, requestModelSamples, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
+import { chooseModelFace, deleteAiJob, requestModelSamples, requestOutfit, requestPurchase, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
 import type { LookImageResult, ModelSamplesResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
+import { shrinkPhoto } from '@/components/wardrobe/shrink';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot, type ShotTarget } from './LookShot';
 import { Footer, SiteHeader } from './SiteHeader';
@@ -178,6 +179,51 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
   );
 }
 
+/** 새 요청 · 살까 말까: 사려는 옷의 사진이나 쇼핑몰 링크와 메모 */
+function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState('');
+  const [link, setLink] = useState('');
+  const [memo, setMemo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const pick = (f?: File) => {
+    if (!f || !/^image\/(png|jpeg|webp)$/.test(f.type)) return;
+    setFile(f); setPreview(URL.createObjectURL(f)); setLink('');
+  };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const d = new FormData();
+      if (file) d.set('image', await shrinkPhoto(file)); else d.set('source_url', link.trim());
+      d.set('memo', memo.trim());
+      const r = await requestPurchase(d);
+      if (!r.ok) return onDone(r.error);
+      setFile(null); setPreview(''); setLink(''); setMemo('');
+      onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 「받은 제안」에 도착해요.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="letter-compose purchase-request" onSubmit={submit}>
+      <span className="eyebrow">SHOULD I BUY IT?</span>
+      <div className="purchase-pick">
+        <label className="purchase-photo" data-filled={!!preview}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {preview ? <img src={preview} alt="사려는 옷" /> : <span>＋ 사진</span>}
+          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
+        </label>
+        <label className="field">또는 쇼핑몰 링크
+          <input type="url" inputMode="url" placeholder="https://…" value={link} onChange={e => { setLink(e.target.value); setFile(null); setPreview(''); }} />
+        </label>
+      </div>
+      <label className="field">메모 (선택)
+        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 검정 스커트만 보고 판단해 주세요 / 출근용으로 고민 중이에요" />
+      </label>
+      <button className="button primary" type="submit" disabled={busy || (!file && !/^https:\/\//.test(link.trim()))}>{busy ? '남기는 중…' : '요청 남기기'}</button>
+    </form>
+  );
+}
+
 /** 컨시어지: AI 연결(컨시어지 응대) 상태, 새 요청, 받은 제안·진행 중인 요청 */
 export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; face: ModelFaceView }) {
   const router = useRouter();
@@ -196,6 +242,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
   const firstDone = inbox[0]?.id;
   const [tab, setTab] = useState<'inbox' | 'sent' | 'model'>(inbox.length || !sent.length ? 'inbox' : 'sent');
   const compose = useRef<HTMLDialogElement>(null);
+  const [kind, setKind] = useState<'outfit' | 'purchase'>('outfit');
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
@@ -264,7 +311,13 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
                   <div className="hangtag-body">
                     <span className="eyebrow">{KIND_LABEL[job.kind]} · {tagNo(job.id)}</span>
                     <p className="hangtag-subject">{subject}</p>
-                    {baseItems.length > 0 && <p className="muted">함께 맡긴 옷: {baseItems.map(it => it.name).join(', ')}</p>}
+                    {/* 함께 맡긴 옷은 사진으로 보여 주고, 누르면 상세를 연다 */}
+                    {baseItems.length > 0 && <ul className="tag-items" aria-label="함께 맡긴 옷">{baseItems.slice(0, 10).map(it => (
+                      <li key={it.id}><button type="button" title={it.name} aria-label={it.name + ' 상세 보기'} onClick={() => peek.open(it)}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
+                      </button></li>
+                    ))}</ul>}
                     {input.memo && <p className="muted">메모: {input.memo}</p>}
                     {input.source_url && <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a>}
                   </div>
@@ -347,8 +400,16 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
 
       {status.owner && (
         <dialog ref={compose} className="compose-dialog" aria-label="새 요청" onClick={e => { if (e.target === e.currentTarget) compose.current?.close(); }}>
-          <OutfitRequest byId={byId} onDone={m => { setMsg(m); setTab('sent'); compose.current?.close(); router.refresh(); }} />
-          <p className="muted post-hint">새 옷을 살까 말까는 옷장의 「새 옷 넣기」에서 사진이나 링크로 요청할 수 있어요.</p>
+          {/* 요청 종류: 코디 추천 / 살까 말까. 착샷은 룩북·코디 제안에서 요청한다 */}
+          <nav className="compose-kinds" aria-label="요청 종류">
+            {([['outfit', '코디 추천'], ['purchase', '살까 말까']] as const).map(([k, label]) => (
+              <button key={k} type="button" className="post-tab" aria-pressed={kind === k} onClick={() => setKind(k)}>{label}</button>
+            ))}
+          </nav>
+          {kind === 'outfit'
+            ? <OutfitRequest byId={byId} onDone={m => { setMsg(m); setTab('sent'); compose.current?.close(); router.refresh(); }} />
+            : <PurchaseRequest onDone={m => { setMsg(m); setTab('sent'); compose.current?.close(); router.refresh(); }} />}
+          <p className="muted post-hint">내 옷장에 새 옷을 등록하는 것은 옷장의 「새 옷 넣기」에서 해요. 착샷은 룩북이나 코디 제안에서 요청해요.</p>
           <div className="button-row"><button type="button" className="quiet" onClick={() => compose.current?.close()}>닫기</button></div>
         </dialog>
       )}
