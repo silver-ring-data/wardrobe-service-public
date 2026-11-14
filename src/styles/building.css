@@ -740,3 +740,6 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 문 글자: 두 문짝 사이 선에 글자가 갈리지 않게 작은 명패 위에 */
 .storefront .entrance-door span { padding: 6px 14px 7px; background: #f7f1e6f0; border: 1px solid #c9b79c; opacity: .9; }
 .storefront .entrance-door span { position: relative; z-index: 1; background: #f7f1e6; opacity: 1; color: #4a3b2e; }
+
+/* 목록(바둑판·표)은 아래쪽 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
+body[data-page=wardrobe][data-mode=list] .building-layout > .interior-room::after { display: none; }
