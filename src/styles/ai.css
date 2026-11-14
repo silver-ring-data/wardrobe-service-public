@@ -451,3 +451,6 @@
 .shot-request{gap:8px}
 .shot-request > .field{margin:0}
 .compose-dialog[data-kind=look]{max-width:none}
+/* 살롱: 쇼윈도에 건 룩 표시 */
+.window-badge{margin-left:10px;padding:1px 8px;border:1px solid var(--wood);border-radius:999px;font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--wood)}
+.look-card[data-window=true]{border-top-color:var(--wood)}
