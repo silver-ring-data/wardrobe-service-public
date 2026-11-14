@@ -700,3 +700,5 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .modular-building .building-products[data-slide=prev] { --from: -38%; }
 @keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .modular-building .building-products[data-slide] { animation: none; } }
+/* 옷봉 그림자: 옷 그림자와 같은 방향(오른쪽 아래)으로 뒤 벽에 흐릿하게 진다. 봉 그림 모양 그대로 지도록 drop-shadow를 쓴다 */
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { filter: drop-shadow(.25cqw .5cqw .12cqw #0d0704e6) drop-shadow(.45cqw .9cqw .35cqw #0d0704b3); }
