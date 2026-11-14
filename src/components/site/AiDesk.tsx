@@ -3,15 +3,19 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { deleteAiJob, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
+import { chooseModelFace, deleteAiJob, requestModelSamples, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
+import type { LookImageResult, ModelSamplesResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
+import { imgUrl } from '@/lib/img-url';
+import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { LookBoard, useItemPeek } from './LookBoard';
+import { useLookShot, type ShotTarget } from './LookShot';
 import { Footer, SiteHeader } from './SiteHeader';
 
 // AI 작업함은 우체국처럼 보인다: 요청은 「보낸 편지」, 결과는 「답장」, 상태는 우편 소인으로 표시한다.
-const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '코디 이미지' } as const;
+const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴' } as const;
+const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.label ?? key;
 const STATUS_LABEL = { pending: '발송 대기', running: '배달 중', done: '답장 도착', failed: '반송' } as const;
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 /** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 5분마다 확인한다 */
@@ -57,9 +61,9 @@ function PurchaseView({ r, byId, onOpen }: { r: PurchaseResult; byId: Map<number
   );
 }
 
-function OutfitView({ r, byId, owner, onSave, onOpen, onContinue }: {
+function OutfitView({ r, byId, owner, onSave, onOpen, onContinue, onShot }: {
   r: OutfitResult; byId: Map<number, Item>; owner: boolean;
-  onSave: (look: OutfitResult['looks'][number]) => void; onOpen: (it: Item) => void; onContinue: (ids: number[]) => void;
+  onSave: (look: OutfitResult['looks'][number]) => void; onOpen: (it: Item) => void; onContinue: (ids: number[]) => void; onShot: (t: ShotTarget) => void;
 }) {
   return <div className="letter-looks">{r.looks.map((look, i) => {
     const items = look.item_ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
@@ -72,10 +76,47 @@ function OutfitView({ r, byId, owner, onSave, onOpen, onContinue }: {
         <div className="button-row">
           <button className="text-link" onClick={() => onContinue(look.item_ids)}>옷장에서 이어 고르기</button>
           {owner && <button className="text-link" onClick={() => onSave(look)}>룩북에 저장</button>}
+          {owner && <button className="text-link" onClick={() => onShot({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
         </div>
       </section>
     );
   })}</div>;
+}
+
+/** 매장 모델: 지금 얼굴과 샘플 만들기 */
+function ModelDesk({ face, onDone }: { face: ModelFaceView; onDone: (msg: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const ask = async () => {
+    setBusy(true);
+    try {
+      const r = await requestModelSamples();
+      onDone(r.ok ? `얼굴 샘플 ${FACE_STYLES.length}종을 부탁했어요. 한 장에 1~2분씩 걸려요.` : r.error);
+    } finally { setBusy(false); }
+  };
+  return (
+    <section className="model-desk" aria-label="매장 모델">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {face ? <img src={face.src} alt="" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+      <div>
+        <span className="eyebrow">HOUSE MODEL</span>
+        <p>{face ? `매장 모델 · ${faceLabel(face.style)}` : '아직 매장 모델 얼굴이 없어요. 샘플을 만들어 하나를 골라 주세요.'}</p>
+        <p className="muted">얼굴 있는 AI 모델 착샷은 이 얼굴로 만들어요. 스타일: {FACE_STYLES.map(f => f.label).join(' · ')}</p>
+      </div>
+      <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? '부치는 중…' : face ? '샘플 다시 만들기' : '얼굴 샘플 만들기'}</button>
+    </section>
+  );
+}
+
+function SamplesView({ r, current, onChoose }: { r: ModelSamplesResult; current: string | null; onChoose: (image: string, style: string) => void }) {
+  return <ul className="face-samples">{r.samples.map(s => (
+    <li key={s.image} data-current={current === s.image}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={imgUrl(s.image)} alt={faceLabel(s.style) + ' 얼굴 샘플'} loading="lazy" />
+      <span>{faceLabel(s.style)}</span>
+      {current === s.image ? <small>지금 매장 모델</small>
+        : <button type="button" className="text-link" onClick={() => onChoose(s.image, s.style)}>이 얼굴로 정하기</button>}
+    </li>
+  ))}</ul>;
 }
 
 /** 편지 쓰기: 코디 추천 요청. 기준 옷은 Styling room에 담아 둔 옷(브라우저 저장)을 쓴다 */
@@ -115,11 +156,16 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
 }
 
 /** AI 작업함: AI 연결(우체부) 상태, 편지 쓰기, 우편함(보낸 편지와 답장) */
-export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs: JobView[]; items: Item[] }) {
+export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; face: ModelFaceView }) {
   const router = useRouter();
   const peek = useItemPeek();
-  const [enabled, setEnabled] = useState(status?.enabled ?? false);
   const [msg, setMsg] = useState('');
+  // 코디 추천 결과로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다
+  const shot = useLookShot(m => { setMsg(m); router.refresh(); }, async t => {
+    const r = await saveLook({ title: t.title, item_ids: t.item_ids, reason: '', mood: '' });
+    return r.ok && 'id' in r && r.id ? r.id : null;
+  });
+  const [enabled, setEnabled] = useState(status?.enabled ?? false);
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
@@ -163,6 +209,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요.');
   };
   const continueInWardrobe = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
+  const choose = (image: string, style: string) => act(() => chooseModelFace(image, style), `${faceLabel(style)} 얼굴을 매장 모델로 정했어요.`);
 
   return <>
     <SiteHeader active="ai" />
@@ -185,6 +232,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         )}
       </section>
 
+      {status.owner && <ModelDesk face={face} onDone={m => { setMsg(m); router.refresh(); }} />}
       {status.owner && <OutfitRequest byId={byId} onDone={m => { setMsg(m); router.refresh(); }} />}
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
@@ -192,11 +240,14 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
       {jobs.length ? (
         <ol className="mailbox">
           {jobs.map(job => {
-            const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[] };
-            const baseItems = (input.base_ids ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
-            // 코디 추천은 입력 사진이 없으므로 기준 옷 사진을 붙인다
+            const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string };
+            const baseItems = (input.base_ids ?? input.item_ids ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
+            // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
             const thumb = job.src || baseItems.find(it => it.src)?.src;
-            const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디') : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
+            const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
+              : job.kind === 'look_image' ? `${input.title || '코디'} · ${LOOK_MODELS.find(m => m.key === input.model)?.label ?? ''} · ${HAIRS.find(h => h.key === input.hair)?.label ?? ''}`
+              : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종 (${FACE_STYLES.map(f => f.label).join(' · ')})`
+              : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
             return (
               <li className="envelope" key={job.id} data-status={job.status}>
                 <div className="envelope-head">
@@ -219,7 +270,15 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
                   <div className="letter">
                     <p className="letter-salutation">답장 · {ago(job.updated_at)}</p>
                     {job.kind === 'purchase' && <PurchaseView r={job.result as PurchaseResult} byId={byId} onOpen={peek.open} />}
-                    {job.kind === 'outfit' && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={peek.open} onContinue={continueInWardrobe} />}
+                    {job.kind === 'outfit' && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={peek.open} onContinue={continueInWardrobe} onShot={shot.open} />}
+                    {job.kind === 'look_image' && (
+                      <figure className="look-shot-result">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={imgUrl((job.result as LookImageResult).image)} alt={(input.title || '코디') + ' 착샷'} loading="lazy" />
+                        {(job.result as LookImageResult).look_id && <figcaption><Link className="text-link" href="/lookbook">룩북에서 보기</Link></figcaption>}
+                      </figure>
+                    )}
+                    {job.kind === 'model_samples' && <SamplesView r={job.result as ModelSamplesResult} current={face?.image ?? null} onChoose={choose} />}
                   </div>
                 )}
                 {job.status === 'failed' && <p className="ai-status" data-state="error">반송 사유: {job.error}</p>}
@@ -240,6 +299,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         </div>
       )}
       {peek.dialog}
+      {shot.dialog}
     </main>
     <Footer />
   </>;
