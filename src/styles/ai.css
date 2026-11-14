@@ -178,3 +178,27 @@
 .compose-dialog{border:1px solid var(--line);background:var(--white);color:var(--ink);padding:24px;width:min(640px,calc(100vw - 32px));max-height:90dvh;overflow:auto}
 .compose-dialog::backdrop{background:#0000004d}
 .compose-dialog .letter-compose{border:0;padding:0;margin:0}
+
+/* 컨시어지: 요청은 행택 카드, 상태는 행택 도장, 제안은 쇼핑백 */
+.hangtag-card{position:relative;background:var(--white);border:1px solid var(--line);padding:20px 22px 16px}
+.hangtag-head{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:18px;align-items:start}
+.hangtag{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;width:76px;padding:20px 6px 8px;background:var(--paper);border:1px solid var(--line);clip-path:polygon(22% 0,78% 0,100% 13%,100% 100%,0 100%,0 13%);font-size:10px;letter-spacing:.08em;color:var(--muted)}
+.hangtag-hole{position:absolute;top:7px;left:50%;width:8px;height:8px;margin-left:-4px;border-radius:50%;border:1.5px solid var(--line);background:var(--white)}
+.hangtag img,.hangtag .ai-thumb-empty{width:60px;height:68px;object-fit:contain;background:var(--surface);display:block}
+.hangtag b{font-weight:500;color:var(--ink)}
+.hangtag-body p{margin:4px 0 0;font-size:12px}
+.hangtag-subject{font:20px 'Cormorant Garamond',serif!important;margin-top:6px!important}
+.tag-stamp{display:grid;justify-items:center;gap:2px;padding:6px 10px;border:1.5px solid currentColor;border-radius:3px;transform:rotate(-6deg);font-size:11px;color:var(--muted);white-space:nowrap}
+.tag-stamp small{font-size:9px;letter-spacing:.12em}
+.hangtag-card[data-status=running] .tag-stamp{color:var(--wood)}
+.hangtag-card[data-status=done] .tag-stamp{color:#3c6a52}
+.hangtag-card[data-status=failed] .tag-stamp{color:#a5402f}
+.hangtag-actions{display:flex;gap:16px;justify-content:flex-end;margin-top:8px}
+.shopping-bag{margin-top:16px;border:1px solid var(--line);background:var(--paper)}
+.shopping-bag summary{display:flex;align-items:center;gap:10px;padding:12px 16px;cursor:pointer;list-style:none;font-size:11px;letter-spacing:.1em;color:var(--ink)}
+.shopping-bag summary::-webkit-details-marker{display:none}
+.shopping-bag summary em{margin-left:auto;font-style:normal;font-size:11px;letter-spacing:0;color:var(--muted);border-bottom:1px solid currentColor}
+.shopping-bag[open] summary em{visibility:hidden}
+.shopping-bag > :not(summary){margin:0 18px 18px}
+.shopping-bag .ai-verdict{border-top:0;padding-top:0}
+@media(max-width:600px){.hangtag-head{grid-template-columns:60px minmax(0,1fr)}.hangtag{width:60px}.tag-stamp{grid-column:1/-1;justify-self:end}}

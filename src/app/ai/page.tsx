@@ -5,7 +5,7 @@ import { getAiStatus, getModelFaceView, listAiJobs } from '@/app/ai-job-actions'
 import { getItems } from '@/lib/data';
 import { AiDesk } from '@/components/site/AiDesk';
 
-export const metadata: Metadata = { title: '우편실' };
+export const metadata: Metadata = { title: '컨시어지' };
 
 async function AiData() {
   await connection();
@@ -14,5 +14,5 @@ async function AiData() {
 }
 
 export default function AiPage() {
-  return <Suspense fallback={<p className="route-loading" role="status">우편실을 여는 중…</p>}><AiData /></Suspense>;
+  return <Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData /></Suspense>;
 }

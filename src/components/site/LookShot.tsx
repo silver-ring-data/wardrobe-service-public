@@ -6,7 +6,7 @@ import { HAIRS, LOOK_MODELS } from '@/lib/look-options';
 export type ShotTarget = { look_id?: string; title: string; item_ids: number[] };
 
 /**
- * 착샷 만들기 창. 모델(4종, 「현재 나의 외형」은 개발 예정)과 헤어를 고르고 우편실에 요청을 넣는다.
+ * 착샷 만들기 창. 모델(4종, 「현재 나의 외형」은 개발 예정)과 헤어를 고르고 컨시어지에 요청을 넣는다.
  * prepare: 룩북에 아직 없는 코디는 요청 전에 저장해 look_id를 받아 온다 (착샷을 룩북에 붙이기 위해)
  */
 export function useLookShot(onDone: (msg: string) => void, prepare?: (t: ShotTarget) => Promise<string | null>) {
@@ -26,7 +26,7 @@ export function useLookShot(onDone: (msg: string) => void, prepare?: (t: ShotTar
       const r = await requestLookImage({ ...target, look_id: lookId, model, hair });
       if (!r.ok) return onDone(r.error);
       ref.current?.close();
-      onDone(`「${target.title}」 착샷을 요청했어요. 답장이 오면 우편실과 룩북에 붙어요.`);
+      onDone(`「${target.title}」 착샷을 요청했어요. 제안이 도착하면 컨시어지와 룩북에 붙어요.`);
     } finally { setBusy(false); }
   };
   const dialog = (
@@ -54,7 +54,7 @@ export function useLookShot(onDone: (msg: string) => void, prepare?: (t: ShotTar
         <p className="muted">이미지 생성은 구독 사용량을 써요. 한 장에 1~3분 걸려요.</p>
         <div className="button-row">
           <button type="button" className="quiet" onClick={() => ref.current?.close()}>닫기</button>
-          <button type="submit" className="button primary" disabled={busy}>{busy ? '부치는 중…' : '착샷 부탁하기'}</button>
+          <button type="submit" className="button primary" disabled={busy}>{busy ? '요청하는 중…' : '착샷 요청하기'}</button>
         </div>
       </form>
     </dialog>

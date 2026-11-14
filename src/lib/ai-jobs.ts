@@ -1,5 +1,5 @@
 import 'server-only';
-// 우편실과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+// 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
@@ -19,7 +19,7 @@ const JOB_IMAGE_PREFIX = 'products/jobs/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
 function db() {
-  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 우편실을 사용할 수 없습니다.');
+  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 컨시어지를 사용할 수 없습니다.');
   return adminClient();
 }
 
@@ -208,7 +208,7 @@ export function cleanModelSamples(raw: unknown): ModelSamplesResult {
   return { samples };
 }
 
-/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 편지를 지워도 다시 고를 수 있다 */
+/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 요청을 지워도 다시 고를 수 있다 */
 export async function getModelLibrary(): Promise<{ style: FaceStyle; image: string }[]> {
   const { data } = await db().from('app_state').select('value').eq('key', 'model_library').maybeSingle();
   const faces = ((data?.value ?? {}) as { faces?: { style: FaceStyle; image: string }[] }).faces ?? [];

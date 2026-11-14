@@ -151,10 +151,10 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
       </div>
       <p className="prototype-note">담은 옷을 기준으로 계절이 맞는 옷 중 무드 태그가 어울리는 조합을 골라요.</p>
     </div>
-    {/* 자유로운 코디 상담은 우편실(편지)과 ChatGPT(MCP)가 맡는다 */}
+    {/* 자유로운 코디 상담은 컨시어지(요청)와 ChatGPT(MCP)가 맡는다 */}
     <section className="styling-chat" aria-label="코디 상담">
-      <p className="styling-chat-empty">원하는 분위기나 일정이 있으면 우편실에 코디 편지를 부쳐 보세요. 담은 옷을 기준 옷으로 함께 보낼 수 있어요.</p>
-      <Link className="button" href="/ai">우편실로</Link>
+      <p className="styling-chat-empty">원하는 분위기나 일정이 있으면 컨시어지에 코디를 요청해 보세요. 담은 옷을 기준 옷으로 함께 보낼 수 있어요.</p>
+      <Link className="button" href="/ai">컨시어지로</Link>
     </section>
   </>;
 

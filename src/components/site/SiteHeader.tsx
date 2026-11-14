@@ -6,7 +6,7 @@ import { applyNotes, applyTheme } from './theme';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile' | 'settings';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
-const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '우편실'], ['lookbook', '/lookbook', '룩북']];
+const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '컨시어지'], ['lookbook', '/lookbook', '룩북']];
 // 내 정보·설정은 개인 화면이라 메뉴가 아니라 로고 옆 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
