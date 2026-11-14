@@ -646,3 +646,40 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
   box-shadow: none; filter: drop-shadow(0 .13cqw .1cqw #0005);
 }
 .modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: calc(53% - .9cqw); }
+
+/* ── 이름표 면 절반·층 띠 붙이기·칸 양쪽 화살표 (Claude, 2026-11-15) ──
+   간판 그림은 이름표 면의 빈 가운데를 잘라 높이를 절반으로 줄인 v5를 쓴다 (v4: 771px → v5: 694px, 면 154px → 77px).
+   그림이 층 전체에 늘어나므로 위로 늘린 높이(--sign-ext)도 6.5cqw → 2.5cqw로 줄인다 */
+.modular-building { --sign-ext: 2.5cqw; }
+.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene { margin-top: var(--sign-ext); }
+.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene::before {
+  top: calc(-1 * var(--sign-ext));
+  mask: linear-gradient(#000 0 0) top / 98% calc(var(--sign-ext) + 2.4cqw) no-repeat, url('/interiors/modular-frame-v1.webp') bottom / 100% calc(100% - var(--sign-ext)) no-repeat;
+}
+.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: calc(-1 * var(--sign-ext)); background-image: url('/interiors/modular-frame-signboard-v5.webp'); }
+/* 이름표: 면 안에 한 줄로 */
+.modular-building .building-category-labels { top: calc(.8cqw - var(--sign-ext)); height: 4cqw; font-size: clamp(12px, 1.3cqw, 16px); }
+.modular-building .building-category-labels > span { flex-direction: row; gap: 6px; }
+.modular-building .building-label { white-space: nowrap; }
+/* 이름표 옆 묶음 표시(1/2)는 글자만 */
+.modular-building .building-category-labels .building-pagination.is-count { gap: 4px; padding: 0 6px; background: none; color: var(--muted); font-size: 10px; }
+.modular-building .building-category-labels .building-pagination.is-count small { font-size: 9px; }
+/* 층 띠: 아래 간판과 붙이고, 진열장 틀 폭(양쪽 약 1%)에 맞춘다 */
+.modular-building .building-storey-join { width: 98.1%; margin: 0 auto -.6cqw; }
+/* 칸 넘기기: 칸 양쪽 끝 가운데 */
+.modular-building .bay-arrow {
+  position: absolute; top: 50%; z-index: 6; translate: 0 -50%;
+  display: grid; place-items: center; width: 26px; height: 26px; padding: 0 0 2px;
+  border: 0; border-radius: 50%; background: #2a1c10b3; color: #f3e7d3; font-size: 16px; line-height: 1; cursor: pointer;
+  opacity: .75; transition: opacity .15s, background .15s;
+}
+.modular-building .bay-arrow.is-prev { left: -4px; }
+.modular-building .bay-arrow.is-next { right: -4px; }
+.modular-building .building-bay:hover .bay-arrow, .modular-building .bay-arrow:focus-visible { opacity: 1; }
+.modular-building .bay-arrow:hover { background: #2a1c10e6; }
+.modular-building .bay-arrow:disabled { opacity: .2; cursor: default; }
+.modular-building .bay-arrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.modular-building .building-bay { pointer-events: none; }
+.modular-building .building-bay .bay-arrow { pointer-events: auto; }
+.modular-building .building-storey-join { width: 99.2%; margin-bottom: -1.2cqw; }
+.modular-building .building-category-labels { font-size: clamp(13px, 1.4cqw, 17px); }

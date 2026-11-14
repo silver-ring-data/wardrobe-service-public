@@ -106,12 +106,20 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
   const pager = (bay: (typeof bays)[number], prefix?: string) => {
     const { group, key, last, page, count } = paging[bay.key];
     if (last <= 0) return null;
-    return <span key={bay.key} className="building-pagination">
+    // 이름표 옆에는 몇 번째 묶음인지만 적고, 넘기기는 칸 양쪽 끝의 화살표로 한다
+    return <span key={bay.key} className="building-pagination is-count" aria-hidden="true">
       {prefix && <small>{prefix}</small>}
-      <button aria-label={`${bay.label} 이전`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, count)}>‹</button>
       <span>{page + 1}/{last + 1}</span>
-      <button aria-label={`${bay.label} 다음`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, count)}>›</button>
     </span>;
+  };
+  // 칸 양쪽 끝의 넘기기 화살표
+  const arrows = (bay: (typeof bays)[number]) => {
+    const { group, key, last, page, count } = paging[bay.key];
+    if (last <= 0) return null;
+    return <>
+      <button type="button" className="bay-arrow is-prev" aria-label={`${bay.label} 이전 (${page + 1}/${last + 1})`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, count)}>‹</button>
+      <button type="button" className="bay-arrow is-next" aria-label={`${bay.label} 다음 (${page + 1}/${last + 1})`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, count)}>›</button>
+    </>;
   };
   return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
     <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
@@ -148,6 +156,7 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
             <NormalizedImage it={it} garments={floorOf(it) === 2} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
           </button>)}
         </div>
+        {arrows(bay)}
       </section>;
     })}
     {focus && focus.floor === f && <FocusedBay api={api} bayKey={focus.key} items={items} />}
