@@ -3,13 +3,13 @@
 세션을 시작하면 이 파일부터 읽고 진행합니다. 끝낸 항목은 지우고, Claude에게 넘길 일은 `handoff/claude.md`에 적습니다.
 역할 분담·공통 규칙은 `AGENTS.md`를 따릅니다.
 
-마지막 갱신: 2026-11-15 (Claude, 컨시어지 개편·상태 도장)
+마지막 갱신: 2026-11-15 (Claude, 상단 메뉴·Styling room 정리)
 
 ## 작업 위치
 
 - 브랜치: `design/floor-transitions` (#35 디자인 + 최신 main 포함). #38(진열장 다듬기)이 머지되면 `git merge origin/main`으로 먼저 합칩니다 (building.css가 겹칩니다).
 - PR은 main 기준으로 올립니다. #35가 먼저 머지되면 새 작업만 차이로 보입니다.
-- 시작 전에 `git fetch` → `git merge origin/main`으로 최신 기능을 합칩니다.
+- 시작 전에 `git fetch` → `git merge origin/main`으로 최신 기능을 합칩니다. #40(컨시어지)·#42(Styling room·상단 메뉴)가 main에 있습니다. `building.css`·`ai.css`·`room-tabs.css` 끝부분이 많이 바뀌었으니 겹치면 main 쪽 구조를 살리고 그림·색만 얹어 주세요.
 
 ## 할 일
 
@@ -28,6 +28,12 @@
    - 관련 코드: `src/components/site/AiDesk.tsx`의 `postmark` 부분(마크업), `src/styles/ai.css` 끝의 `.postmark`·`.ai-desk .postmark` 규칙. 예전 우편실 시안의 `.postmark` 규칙이 같은 파일 앞쪽(55~59, 143~146줄 부근)에 남아 있어 뒤 규칙으로 덮고 있습니다. 정리해도 됩니다.
 
 ## 지켜 주세요
+
+- 화면 구조(Claude가 정한 것, 2026-11-15):
+  - 상단 메뉴는 루트 레이아웃에서 한 번만 그리고 모든 페이지에서 같습니다 (메뉴 정가운데, 오른쪽 PRIVATE WARDROBE). 페이지별로 상단 메뉴를 바꾸지 않습니다.
+  - 옷장: 옷 검색은 층 줄 왼쪽, Styling room은 상단 메뉴 아래에서 시작합니다.
+  - 채운 버튼(`.button.primary`)은 창 안의 보내기·확정(요청 남기기, 착샷 요청하기, 대기함에 넣기)에만 씁니다. 버튼 줄은 테두리 버튼입니다.
+  - 코디 배치(Styling room·크게 보기·컨시어지)는 옷장 진열과 같은 크기 기준(`FitPhoto`)이고, 상의·하의 가운데가 50%, 신발은 살짝 왼쪽입니다.
 
 - 기능 코드(`src/lib`, `src/app`의 로직, 서버 액션, `scripts/`)는 바꾸지 않습니다. CSS·그림·화면 문구만 바꿉니다. 로직 변경이 필요하면 `handoff/claude.md`에 적어 주세요.
 - 그림은 중간 시안을 커밋하지 않고 최종본만 커밋합니다 (그림 파일은 git 기록에 계속 남습니다).
