@@ -40,8 +40,22 @@ export function seasonsOverlap(a: Item, b: Item) {
   return !x || !y || [...x].some(v => y.has(v));
 }
 
-/** 함께 입을 수 있는지: 계절이 겹치는지로 본다 */
-export const compatible = (a: Item, b: Item) => seasonsOverlap(a, b);
+// 간절기(봄·가을) 옷은 유연하게 섞고, 한여름 옷과 한겨울 옷만 함께 입지 않는다.
+// - 여름 전용: 계절이 여름뿐 / 겨울 전용: 겨울뿐
+// - 추운 쪽: 겨울이 있고 봄·여름이 없음 / 더운 쪽: 여름이 있고 가을·겨울이 없음
+const only = (s: Set<string> | null, v: string) => !!s && s.size === 1 && s.has(v);
+const coldSide = (s: Set<string> | null) => !!s && s.has('겨울') && !s.has('봄') && !s.has('여름');
+const warmSide = (s: Set<string> | null) => !!s && s.has('여름') && !s.has('가을') && !s.has('겨울');
+
+/** 한여름 전용 옷과 추운 쪽 옷, 한겨울 전용 옷과 더운 쪽 옷은 함께 입을 수 없다 */
+export function seasonClash(a: Item, b: Item) {
+  const x = seasonSet(a.attrs.season), y = seasonSet(b.attrs.season);
+  return (only(x, '여름') && coldSide(y)) || (only(y, '여름') && coldSide(x))
+    || (only(x, '겨울') && warmSide(y)) || (only(y, '겨울') && warmSide(x));
+}
+
+/** 함께 입을 수 있는지: 한여름·한겨울이 부딪히지 않으면 된다 */
+export const compatible = (a: Item, b: Item) => !seasonClash(a, b);
 
 // 소분류가 비어 있는 옷(구매내역 import 등)은 상품명으로 추정한다. 앞의 규칙이 우선한다
 const NAME_SUBTYPES: [RegExp, string][] = [

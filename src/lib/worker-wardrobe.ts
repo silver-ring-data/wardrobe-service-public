@@ -15,3 +15,11 @@ export async function getAllItems(): Promise<Item[]> {
 export async function wardrobeBriefs() {
   return (await getAllItems()).filter(it => it.prepared).map(brief);
 }
+
+/** 코디 판단에 참고할 내 정보 (스타일 메모·선호 분위기·피하는 것·퍼스널 컬러·체형 메모). 사이즈 숫자는 넣지 않는다 */
+export async function styleProfile(): Promise<Record<string, unknown>> {
+  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
+  return Object.fromEntries(['style_note', 'moods', 'avoid', 'personal_color', 'body_note']
+    .map(k => [k, p[k]]).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
+}
