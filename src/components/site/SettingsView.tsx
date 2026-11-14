@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { KEYS } from '@/components/wardrobe/storage';
 import { getSettings, putSettings } from './settings';
 import { THEMES, applyNotes, applyTheme } from './theme';
-import { Footer, SiteHeader } from './SiteHeader';
+import { Footer } from './SiteHeader';
 
 /** 설정: 부티크 분위기(테마)·스타일링 룸 메모·계정. 고르면 바로 저장한다 */
 export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactNode }) {
@@ -37,7 +37,6 @@ export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactN
   const pickNotes = (v: boolean) => { setNotes(v); applyNotes(v); save({ notes: v }); };
 
   return <>
-    <SiteHeader active="settings" />
     <main className="profile-page settings-page">
       <div className="page-head"><div><span className="eyebrow">SETTINGS</span><h1>Settings</h1><p>옷장 화면을 내 취향대로 맞춰요. 고르면 바로 저장돼요.</p></div></div>
       <section className="form-section">

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MOODS } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
-import { Footer, SiteHeader } from './SiteHeader';
+import { Footer } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
 
 const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
@@ -49,7 +49,6 @@ export function Profile() {
   };
 
   return <>
-    <SiteHeader active="profile" />
     <main className="profile-page">
       <div className="page-head"><div><span className="eyebrow">A FEW THINGS ABOUT YOU</span><h1>Personal notes</h1><p>내 사이즈와 좋아하는 스타일을 남겨두세요.</p></div></div>
       <div className="profile-layout">

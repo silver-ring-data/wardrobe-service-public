@@ -13,7 +13,7 @@ import { AiConnection } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { KIND_ICON, KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest } from './ConciergeRequest';
-import { Footer, SiteHeader } from './SiteHeader';
+import { Footer } from './SiteHeader';
 import { FilterBar, type FilterField } from '@/components/wardrobe/FilterBar';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
@@ -105,7 +105,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   }, [busy, router]);
 
   if (!status) return <>
-    <SiteHeader active="ai" />
     <main className="lookbook ai-desk"><div className="empty"><p>컨시어지는 옷장 DB(Supabase)에 연결했을 때만 쓸 수 있어요.</p></div></main>
     <Footer />
   </>;
@@ -304,7 +303,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '보낸 요청', sent.length]];
 
   return <>
-    <SiteHeader active="ai" />
     <main className="ai-desk concierge">
       <div className="concierge-head">
         <div><span className="eyebrow">AT YOUR SERVICE</span><h1>Concierge</h1></div>
