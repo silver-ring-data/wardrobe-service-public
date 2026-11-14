@@ -295,7 +295,7 @@ function purchasePrompt(job: Job, wardrobe: Brief[]): string {
     '- pair_ids: 이 옷과 같이 입기 좋은 내 옷 id (계절이 맞는 것, 최대 8개). 목록에 있는 id만 쓴다',
     '- name: 이 옷의 짧은 한국어 이름 (주인이 적은 이름이 있으면 그대로). seg·subtype: 아래 분류 중 하나',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
-    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 목록에 없는 옷을 지어내지 않는다',
+    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
     '',
     '[주인이 남긴 정보]',
     `- 이름: ${job.input.name || '(없음)'}`,
