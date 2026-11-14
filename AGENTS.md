@@ -55,7 +55,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
 | PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 AI 작업함 요청과 상품컷 대기열을 처리. AI 작업함의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
-확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900, 모바일 390×844 둘 다 볼 것.
+확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900 기준으로 본다. **모바일은 당분간 고려하지 않는다** (2026-11-15 결정, #10 보류). 모바일 때문에 PC 화면을 바꾸지 않는다.
 
 ## 어디에 뭐가
 
