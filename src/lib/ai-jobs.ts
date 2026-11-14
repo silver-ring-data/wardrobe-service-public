@@ -1,0 +1,135 @@
+import 'server-only';
+// AI 작업함과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import type { Item } from '@/lib/wardrobe';
+
+export type JobKind = 'purchase' | 'outfit' | 'look_image';
+export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
+export type AiJob = {
+  id: number; kind: JobKind; status: JobStatus; input: Record<string, unknown>; image: string | null;
+  result: Record<string, unknown> | null; error: string; created_at: string; updated_at: string;
+};
+export type AiState = { enabled: boolean; worker_seen_at: string | null };
+
+export class JobError extends Error {}
+const JOB_IMAGE_PREFIX = 'products/jobs/';
+const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
+
+function db() {
+  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 AI 작업함을 사용할 수 없습니다.');
+  return adminClient();
+}
+
+// ── AI 연결 상태 ─────────────────────────────────────
+export async function getAiState(): Promise<AiState> {
+  const { data } = await db().from('app_state').select('value').eq('key', 'ai').maybeSingle();
+  const v = (data?.value ?? {}) as Partial<AiState>;
+  return { enabled: v.enabled !== false, worker_seen_at: v.worker_seen_at ?? null };
+}
+
+async function patchAiState(patch: Partial<AiState>) {
+  const next = { ...(await getAiState()), ...patch };
+  const { error } = await db().from('app_state').upsert({ key: 'ai', value: next, updated_at: new Date().toISOString() });
+  if (error) throw new JobError('AI 연결 상태를 저장하지 못했습니다: ' + error.message);
+  return next;
+}
+export const setAiEnabled = (enabled: boolean) => patchAiState({ enabled });
+/** PC 작업자가 확인할 때마다 시각을 남긴다 */
+export const touchWorker = () => patchAiState({ worker_seen_at: new Date().toISOString() });
+
+// ── 작업 ─────────────────────────────────────────────
+export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: { buf: Blob | Buffer; type: string }): Promise<number> {
+  const client = db();
+  let path: string | null = null;
+  if (image) {
+    if (!IMAGE_TYPE.test(image.type)) throw new JobError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
+    path = `${JOB_IMAGE_PREFIX}${Date.now()}.${image.type.split('/')[1].replace('jpeg', 'jpg')}`;
+    const up = await client.storage.from(BUCKET).upload(path, image.buf, { contentType: image.type });
+    if (up.error) throw new JobError('사진을 올리지 못했습니다: ' + up.error.message);
+  }
+  const { data, error } = await client.from('ai_jobs').insert({ kind, input, image: path }).select('id').single();
+  if (error) throw new JobError('작업을 저장하지 못했습니다: ' + error.message);
+  return data.id;
+}
+
+export async function listJobs(limit = 30): Promise<AiJob[]> {
+  const { data, error } = await db().from('ai_jobs').select('*').order('id', { ascending: false }).limit(limit);
+  if (error) throw new JobError('작업 목록을 불러오지 못했습니다: ' + error.message);
+  return data as AiJob[];
+}
+
+export async function pendingJobs(): Promise<AiJob[]> {
+  const { data, error } = await db().from('ai_jobs').select('*').eq('status', 'pending').order('id');
+  if (error) throw new JobError('대기 중인 작업을 불러오지 못했습니다: ' + error.message);
+  return data as AiJob[];
+}
+
+async function oneJob(id: number): Promise<AiJob> {
+  const { data, error } = await db().from('ai_jobs').select('*').eq('id', id).maybeSingle();
+  if (error || !data) throw new JobError(`작업 ${id}을 찾지 못했습니다.`);
+  return data as AiJob;
+}
+
+export async function jobImage(id: number): Promise<Blob> {
+  const job = await oneJob(id);
+  if (!job.image) throw new JobError('이 작업에는 사진이 없습니다.');
+  const { data, error } = await db().storage.from(BUCKET).download(job.image);
+  if (error || !data) throw new JobError('사진을 받지 못했습니다.');
+  return data;
+}
+
+/** 대기 → 처리 중. 이미 다른 곳에서 가져갔으면 false */
+export async function startJob(id: number): Promise<boolean> {
+  const { data, error } = await db().from('ai_jobs').update({ status: 'running', updated_at: new Date().toISOString() })
+    .eq('id', id).eq('status', 'pending').select('id');
+  if (error) throw new JobError('작업 상태를 바꾸지 못했습니다: ' + error.message);
+  return !!data?.length;
+}
+
+export async function finishJob(id: number, result: Record<string, unknown>) {
+  const { error } = await db().from('ai_jobs').update({ status: 'done', result, error: '', updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
+}
+
+export async function failJob(id: number, message: string) {
+  const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('실패 상태를 저장하지 못했습니다: ' + error.message);
+}
+
+/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 */
+export async function retryJob(id: number) {
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() })
+    .eq('id', id).in('status', ['failed', 'running']);
+  if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
+}
+
+export async function deleteJob(id: number) {
+  const job = await oneJob(id);
+  if (job.image) await db().storage.from(BUCKET).remove([job.image]);
+  const { error } = await db().from('ai_jobs').delete().eq('id', id);
+  if (error) throw new JobError('작업을 지우지 못했습니다: ' + error.message);
+}
+
+// ── 결과 검증 ────────────────────────────────────────
+export type PurchaseResult = {
+  name: string; seg: string; subtype: string;
+  verdict: 'buy' | 'think' | 'skip'; headline: string; reason: string;
+  duplicates: { id: number; level: 'same' | 'similar'; why: string }[];
+  pair_ids: number[];
+};
+
+/** PC 작업자가 보낸 살까 말까 결과에서 형식과 옷 id를 확인한다 (없는 옷 id는 버린다) */
+export function cleanPurchase(raw: unknown, owned: Pick<Item, 'id'>[]): PurchaseResult {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const ids = new Set(owned.map(it => it.id));
+  const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+  const verdict = ['buy', 'think', 'skip'].includes(String(o.verdict)) ? o.verdict as PurchaseResult['verdict'] : 'think';
+  const duplicates = (Array.isArray(o.duplicates) ? o.duplicates : []).map(d => d as Record<string, unknown>)
+    .filter(d => ids.has(Number(d.id))).slice(0, 8)
+    .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
+  const pair_ids = [...new Set((Array.isArray(o.pair_ids) ? o.pair_ids : []).map(Number).filter(id => ids.has(id)))].slice(0, 12);
+  return {
+    name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
+    verdict, headline: str(o.headline, 60), reason: str(o.reason, 600), duplicates, pair_ids,
+  };
+}
