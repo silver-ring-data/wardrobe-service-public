@@ -126,3 +126,31 @@
 .model-desk-ask select{min-height:44px;border:1px solid var(--line);background:var(--white);padding:0 10px;font-size:12px}
 @media(max-width:600px){.model-desk-ask{grid-column:1/-1}}
 .face-edit{display:flex;gap:6px;align-items:center}.face-edit input{flex:1;min-width:0;border:0;border-bottom:1px solid var(--line);background:transparent;font-size:11px;padding:4px 0}
+/* 매장 우편실: 아치 우표와 잉크 소인. 색은 선택한 테마를 따른다. */
+.ai-desk .page-head { border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.ai-desk .page-head h1 { color: var(--ink); }
+.ai-desk .page-head p { max-width: 46em; line-height: 1.9; color: var(--muted); }
+.ai-desk .letter-compose { position: relative; border-top: 3px double var(--line); box-shadow: 0 5px 16px #00000005; }
+.ai-desk .letter-compose > .eyebrow { min-height: 48px; display: flex; align-items: center; padding-right: 72px; letter-spacing: .2em; color: var(--wood); }
+.ai-desk .letter-compose::after { content: ''; position: absolute; top: 15px; right: 28px; width: 44px; height: 53px; background: var(--wood); mask: url('/interiors/postal-boutique.svg') center / contain no-repeat; opacity: .75; pointer-events: none; }
+.ai-desk .letter-compose textarea { color: var(--ink); }
+.ai-desk .letter-compose textarea::placeholder { color: var(--muted); opacity: .85; }
+.ai-desk .envelope { border-color: var(--line); box-shadow: 0 4px 12px #00000006; }
+.ai-desk .envelope::before { height: 3px; opacity: .65; }
+.ai-desk .stamp { position: relative; outline: 0; border: 1px dashed var(--wood-light); padding: 7px; background: var(--paper); box-shadow: inset 0 0 0 3px var(--white); }
+.ai-desk .stamp .ai-thumb-empty { background: var(--surface); position: relative; }
+.ai-desk .stamp .ai-thumb-empty::after { content: ''; position: absolute; inset: 5%; background: var(--wood); mask: url('/interiors/postal-boutique.svg') center / contain no-repeat; }
+.ai-desk .postmark { position: relative; border: 3px double currentColor; color: var(--muted); transform: rotate(-9deg); }
+.ai-desk .postmark::after { content: ''; position: absolute; width: 48px; height: 24px; top: 24px; right: calc(100% + 5px); background: currentColor; mask: url('/interiors/postal-waves.svg') center / contain no-repeat; opacity: .35; pointer-events: none; }
+.ai-desk .envelope[data-status=done] .postmark { color: var(--wood); }
+.ai-desk .envelope[data-status=failed] .postmark { color: var(--ink); border-style: dashed; }
+.ai-desk .letter { border-inline: 0; border-bottom: 0; border-top: 1px solid var(--line); background: var(--paper); line-height: 1.9; }
+.ai-desk .letter-salutation { color: var(--wood); letter-spacing: .12em; }
+.ai-desk .envelope-actions { padding-top: 12px; border-top: 1px solid var(--line); }
+.ai-desk .ai-connection-state[data-online=true]::before { background: var(--wood); }
+.ai-desk .empty { border: 1px dashed var(--line); background: var(--surface); padding: 32px; }
+.ai-desk .empty p { max-width: 40em; margin-inline: auto; line-height: 1.9; color: var(--muted); }
+@media (max-width: 600px) {
+  .ai-desk .postmark::after { width: 28px; right: calc(100% + 2px); opacity: .25; }
+  .ai-desk .letter-compose::after { right: 18px; }
+}

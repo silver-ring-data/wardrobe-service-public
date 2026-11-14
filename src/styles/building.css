@@ -132,94 +132,6 @@ body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { 
 .sketch-floor[data-floor] .building-bay,
 .sketch-floor[data-floor] .building-window { z-index: 1; }
 
-/* 외관 그림(maison-facade-v3.png)에서 층마다 잘라 쓸 위치. 값은 그림 원본 가로 866 기준이다. */
-.maison-building {
-  container-type: inline-size;
-}
-.maison-building::before,
-.sketch-floor-scene::before { content: none; }
-.sketch-floor[data-floor] {
-  display: block;
-  padding: 0;
-}
-.sketch-floor[data-floor] .sketch-floor-scene {
-  position: absolute;
-  inset: calc(var(--opening-offset) * 100cqw / 866) 0 auto;
-  width: 100%;
-  aspect-ratio: 866 / var(--opening-height);
-}
-.sketch-floor[data-floor="5"] { --opening-height: 292; }
-.sketch-floor[data-floor="4"] { --story-height: 308; --opening-offset: 20; --opening-height: 266; }
-.sketch-floor[data-floor="3"] { --story-height: 313; --opening-offset: 22; --opening-height: 265; }
-.sketch-floor[data-floor="2"] { --story-height: 360; --opening-offset: 27; --opening-height: 319; }
-.sketch-floor[data-floor="1"] { --story-height: 379; --opening-offset: 61; --opening-height: 277; }
-
-/* 층 외관(::after)과 진열장 안쪽(scene::before)을 같은 그림에서 잘라 그린다. */
-.maison-building {
-  background: none;
-}
-.sketch-floor[data-floor] {
-  height: calc(var(--story-height) * 100cqw / 866 + var(--floor-spacing));
-  isolation: isolate;
-}
-.sketch-floor[data-floor]::after {
-  content: '';
-  position: absolute;
-  inset: calc(var(--floor-spacing) / 2) 0 auto;
-  height: calc(var(--story-height) * 100cqw / 866);
-  border: 0;
-  background: url('/interiors/maison-facade-v3.png') center calc(var(--story-start) * -100cqw / 866) / 100% auto no-repeat;
-  pointer-events: none;
-  z-index: -1;
-}
-.sketch-floor[data-floor] .sketch-floor-scene {
-  inset-block-start: calc(var(--floor-spacing) / 2 + var(--opening-offset) * 100cqw / 866);
-  background: none;
-  clip-path: none;
-}
-.sketch-floor[data-floor] .sketch-floor-scene::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  height: auto;
-  background: url('/interiors/maison-facade-v3.png') center calc((var(--story-start) + var(--opening-offset)) * -100cqw / 866) / 100% auto no-repeat;
-  clip-path: inset(0 8%);
-  mix-blend-mode: normal;
-}
-.sketch-floor[data-floor="4"] { --story-start: 457; }
-.sketch-floor[data-floor="3"] { --story-start: 765; }
-.sketch-floor[data-floor="2"] { --story-start: 1078; }
-.sketch-floor[data-floor="1"] { --story-start: 1438; }
-
-/* 5층은 그림 맨 위 여백을 건너뛴다. */
-.sketch-floor[data-floor="5"] {
-  --story-start: 120;
-  --story-height: 337;
-  --opening-offset: 23;
-}
-
-/* 층 사이 틈에는 기둥 단면 그림을 이어 그린다. */
-.sketch-floor[data-floor] {
-  background: none;
-}
-.sketch-floor[data-floor]::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: url('/interiors/maison-column-section.png') center / 100% 100% no-repeat;
-  clip-path: polygon(3.7% 0, 7.6% 0, 7.6% 100%, 3.7% 100%, 3.7% 0, 92.5% 0, 96.4% 0, 96.4% 100%, 92.5% 100%, 92.5% 0);
-  mask-image: linear-gradient(#000 0 calc(var(--floor-spacing) / 2), transparent calc(var(--floor-spacing) / 2) calc(100% - var(--floor-spacing) / 2), #000 calc(100% - var(--floor-spacing) / 2));
-  pointer-events: none;
-  z-index: -2;
-}
-
-/* 건축선은 잉크 필터로 투명하게 그리고, 진열장 사진은 필터 없이 그 위에 둔다. */
-.sketch-floor[data-floor]::before,
-.sketch-floor[data-floor]::after {
-  filter: url('/interiors/maison-ink.svg#ink');
-  mix-blend-mode: normal;
-}
-
 .building-category-labels {
   position: absolute;
   inset: auto 0 calc(100% + 5px);
@@ -336,28 +248,6 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   .building-category-labels span { white-space: normal; text-align: center; line-height: 1.05; }
   /* 스타일링 룸 손잡이는 오른쪽 기둥 위에만 걸치도록 가늘게 만든다. */
   .building-layout .styling-toggle { width: 20px; min-width: 0; height: 56px; min-height: 0; padding: 0; font-size: 10px; letter-spacing: -.1em; border-radius: 6px 0 0 6px; opacity: .9; }
-}
-
-/* 임시: 2~5층 진열장 높이를 3층에 맞춘다. 그림은 세로로만 줄이고 상품 사진은 비율을 유지한다.
-   파사드 그림을 다시 만들면 이 블록을 지운다. (그림 원본 866×1815) */
-.sketch-floor[data-floor] { --k: 1; --facade-h: 1815; }
-.sketch-floor:is([data-floor="2"], [data-floor="4"], [data-floor="5"]) { --k: calc(313 / var(--story-height)); }
-.sketch-floor:is([data-floor="2"], [data-floor="4"], [data-floor="5"]) {
-  height: calc(var(--story-height) * var(--k) * 100cqw / 866 + var(--floor-spacing));
-}
-.sketch-floor:is([data-floor="2"], [data-floor="4"], [data-floor="5"])::after {
-  height: calc(var(--story-height) * var(--k) * 100cqw / 866);
-  background-size: 100% calc(var(--facade-h) * var(--k) * 100cqw / 866);
-  background-position: center calc(var(--story-start) * var(--k) * -100cqw / 866);
-}
-.sketch-floor:is([data-floor="2"], [data-floor="4"], [data-floor="5"]) .sketch-floor-scene {
-  inset-block-start: calc(var(--floor-spacing) / 2 + var(--opening-offset) * var(--k) * 100cqw / 866);
-  aspect-ratio: auto;
-  height: calc(var(--opening-height) * var(--k) * 100cqw / 866);
-}
-.sketch-floor:is([data-floor="2"], [data-floor="4"], [data-floor="5"]) .sketch-floor-scene::before {
-  background-size: 100% calc(var(--facade-h) * var(--k) * 100cqw / 866);
-  background-position: center calc((var(--story-start) + var(--opening-offset)) * var(--k) * -100cqw / 866);
 }
 
 /* 중분류 모아 보기: 이름표를 누르면 진열장 안에 그 칸만 크게 보여 준다. */
@@ -598,4 +488,74 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
   .analyze-drop { aspect-ratio: 4 / 3; }
   .analyze-actions { grid-template-columns: 1fr 1fr; }
   .analyze-actions .prototype-note { grid-column: 1 / -1; }
+}
+/* 조립식 외관: 테마색 벽 위에 투명 선화를 얹는다. */
+.modular-building { container-type: inline-size; --floor-spacing: 0px; padding-top: 16px; --facade-light: 1; background: var(--paper); }
+html[data-theme=noir] .modular-building { --facade-light: 1.65; }
+.modular-building .sketch-floor[data-floor] { display: block; height: auto; padding: 0; background: none; }
+.modular-building .sketch-floor[data-floor]::before,
+.modular-building .sketch-floor[data-floor]::after { content: none; }
+.modular-building .sketch-floor[data-floor] .sketch-floor-scene { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 3 / 1; background: none; isolation: isolate; }
+.modular-building .sketch-floor[data-floor] .sketch-floor-scene::before {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--wall);
+  mask: url('/interiors/modular-frame-v1.webp') center / 100% 100% no-repeat; filter: none;
+}
+.modular-building .sketch-floor-scene::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: url('/interiors/modular-frame-line-v2.webp') center / 100% 100% no-repeat;
+  filter: brightness(var(--facade-light));
+}
+.building-crown, .building-storey-join { position: relative; width: 100%; height: 8cqw; }
+.building-crown::before, .building-storey-join::before {
+  content: ''; position: absolute; inset: 0; background: var(--wall);
+  mask: url('/interiors/modular-cornice-v1.webp') center / 100% auto no-repeat;
+}
+.building-crown::after, .building-storey-join::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: url('/interiors/modular-cornice-line-v2.webp') center / 100% auto no-repeat;
+  filter: brightness(var(--facade-light));
+}
+.building-crown span, .building-storey-join span { position: absolute; top: 27%; left: 8%; right: 8%; z-index: 1; text-align: center; font: 400 clamp(9px, 1.6cqw, 20px)/1.2 'Cormorant Garamond', Georgia, serif; color: var(--ink); letter-spacing: .12em; }
+.building-crown span { text-transform: uppercase; letter-spacing: .25em; }
+.modular-compartment { position: absolute; top: 7%; height: 88%; background: url('/interiors/modular-cabinet-v1.webp') center / 100% 100% no-repeat; }
+.modular-building .sketch-floor[data-floor="2"] .modular-compartment { background-image: url('/interiors/modular-rectangle-v3.webp'); }
+.modular-building .sketch-floor[data-floor="3"] .modular-compartment { background-image: url('/interiors/modular-round-shelves-v3.webp'); }
+.modular-building .sketch-floor[data-floor="5"] .modular-compartment { background-image: url('/interiors/modular-jewelry-v1.webp'); }
+.cabinet-divider { position: absolute; top: 0; bottom: 0; right: -.5cqw; width: 1cqw; background: url('/interiors/modular-divider-v1.webp') center / 600% 100% no-repeat; z-index: 1; }
+.cabinet-rail { position: absolute; top: 25%; left: 5%; right: 5%; height: max(2px, .35cqw); background: linear-gradient(var(--metal), var(--wood), var(--metal)); box-shadow: 0 .25cqw .3cqw #0003; }
+.cabinet-shelf { position: absolute; top: 49%; left: 0; right: 0; height: .65cqw; background: linear-gradient(var(--wood-light), var(--wood)); box-shadow: 0 .5cqw .7cqw #0004; }
+.modular-building .building-category-labels { top: 0; bottom: auto; height: 7%; z-index: 4; color: var(--ink); font-size: clamp(7px, 1.25cqw, 16px); }
+.modular-building .building-label { padding: 0 .15em; }
+.modular-building .building-label:hover, .modular-building .building-label[aria-expanded=true] { color: var(--wood); text-decoration-color: var(--wood); }
+.modular-building .building-label:focus-visible { outline-color: var(--ink); }
+.modular-building .building-bay .building-products { padding: 2% 3%; box-sizing: border-box; }
+/* 2·3층은 그림 자체의 양쪽 테두리를 사용한다. */
+.modular-building .sketch-floor:is([data-floor="2"], [data-floor="3"]) .cabinet-divider { display: none; }
+.modular-building .sketch-floor[data-floor="3"] .cabinet-shelf { display: none; }
+.modular-building .sketch-floor[data-floor="2"] .cabinet-rail,
+.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { left: 4%; right: 4%; top: 13%; height: .25cqw; background: var(--metal); border-block: 1px solid var(--wood-light); box-shadow: 0 .15cqw .2cqw #0002; }
+.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: 57%; }
+.modular-building [data-bay=outer] .building-products, .modular-building [data-bay=dress] .building-products { top: 8%; height: 92%; }
+.modular-building [data-bay=top] .building-products { top: 16%; height: 84%; }
+.modular-building [data-bay=bottom] .building-products { top: 16%; height: 84%; }
+.modular-building [data-bay=earrings] .building-products { grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
+.modular-building [data-bay=necklaces] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.modular-building :is([data-bay=shoes], [data-bay=bags]) .building-products { grid-template-rows: 53fr 40fr; gap: 7% 3%; padding: 0 3%; height: 103%; }
+.modular-building .building-pagination { top: auto; bottom: -7%; margin: 0 auto; z-index: 5; }
+.modular-building [data-bay=top] .building-pagination { top: auto; bottom: -8%; margin: 0 auto; }
+.modular-building [data-bay=bottom] .building-pagination { margin: 0 auto; }
+.modular-building :is([data-bay=top], [data-bay=bottom]) .building-pagination::before { content: none; }
+.modular-building .building-focus { inset: 7% 6% 5%; z-index: 6; }
+.modular-building .sketch-floor .building-window.is-left, .modular-building .sketch-floor .building-window.is-right { top: 7%; width: 32%; height: 88%; }
+.modular-building .sketch-floor .building-window.is-left { left: 6%; }
+.modular-building .sketch-floor .building-window.is-right { left: 62%; }
+.modular-building .sketch-floor .building-window img { object-fit: cover; object-position: center; }
+.modular-building .building-door-glass { left: 38%; top: 5%; width: 24%; height: 91%; background: none; backdrop-filter: none; z-index: 2; }
+.modular-building .building-door-glass::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse, var(--surface), var(--wall)); mask: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; }
+.modular-building .building-door-glass::after { content: ''; position: absolute; inset: 0; background: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; filter: url('/interiors/modular-ink.svg#ink') brightness(var(--facade-light)); }
+/* 외관 경계가 숨지 않도록 종이색 페이드는 사용하지 않는다. */
+body[data-page=wardrobe] .building-layout > .interior-room::after, body[data-page=wardrobe] .building-layout .boutique-controls::after { content: none; }
+@media (max-width: 760px) {
+  .modular-building .building-pagination { font-size: 8px; gap: 2px; padding: 1px 3px; bottom: -11%; }
+  .modular-building .building-pagination button { width: 16px; height: 16px; font-size: 12px; }
 }

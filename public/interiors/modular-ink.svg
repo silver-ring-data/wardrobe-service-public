@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- 밝은 면은 투명하게, 윤곽은 중간 회갈색 잉크로 남긴다. -->
+  <filter id="ink" color-interpolation-filters="sRGB">
+    <feColorMatrix in="SourceGraphic" values="0 0 0 0 .46  0 0 0 0 .43  0 0 0 0 .39  -.4252 -1.4304 -.1444 0 1.8" result="lines"/>
+    <feComposite in="lines" in2="SourceGraphic" operator="in"/>
+  </filter>
+</svg>
