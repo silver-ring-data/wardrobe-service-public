@@ -1,4 +1,4 @@
-// 착샷 선택지 (모델·얼굴 스타일·헤어). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
+// 착샷 선택지 (모델·얼굴 스타일·헤어·배경). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
 // 결정 기록: GitHub 이슈 #4
 import type { Item } from './wardrobe';
 
@@ -35,6 +35,25 @@ export const HAIRS = [
 ] as const;
 export type Hair = (typeof HAIRS)[number]['key'];
 export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
+
+/** 착샷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
+export const BACKGROUNDS = [
+  { key: 'studio', label: '아이보리 스튜디오', prompt: '따뜻한 아이보리 스튜디오 배경, 부드러운 조명' },
+  { key: 'boutique', label: '부티크 매장', prompt: '나무 진열장과 따뜻한 조명이 있는 부티크 매장 안. 배경은 흐릿하게' },
+  { key: 'cafe', label: '카페', prompt: '햇살이 드는 조용한 카페 안. 배경은 흐릿하게' },
+  { key: 'street', label: '도심 거리', prompt: '차분한 유럽풍 도심 거리. 배경은 흐릿하게' },
+  { key: 'park', label: '공원', prompt: '초록 나무가 있는 공원 산책길. 배경은 흐릿하게' },
+  { key: 'beach', label: '바닷가', prompt: '맑은 날 바닷가 모래사장. 배경은 흐릿하게' },
+  { key: 'custom', label: '직접 적기' },
+] as const;
+export type Background = (typeof BACKGROUNDS)[number]['key'];
+export const isBackground = (v: string): v is Background => BACKGROUNDS.some(b => b.key === v);
+/** 착샷 프롬프트에 넣을 배경 설명 */
+export function backgroundPrompt(key?: string, note?: string): string {
+  if (key === 'custom' && note?.trim()) return `${note.trim()}. 인물과 옷이 주인공이 되도록 배경은 흐릿하게`;
+  const b = BACKGROUNDS.find(x => x.key === key && 'prompt' in x) ?? BACKGROUNDS[0];
+  return 'prompt' in b ? b.prompt : '';
+}
 
 /** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
 export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, 'auto'> {

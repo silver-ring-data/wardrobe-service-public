@@ -7,6 +7,7 @@ import '@/styles/attrs.css';
 import '@/styles/room-tabs.css';
 import '@/styles/catalog-grid.css';
 import '@/styles/theme-bind.css';
+import { SiteHeader } from '@/components/site/SiteHeader';
 
 export const metadata: Metadata = {
   title: { default: 'Maison Eun', template: '%s · Maison Eun' },
@@ -18,7 +19,8 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko">
-      <body>{children}</body>
+      {/* 상단 메뉴는 페이지를 옮겨도 그대로 둔다 */}
+      <body><SiteHeader />{children}</body>
     </html>
   );
 }

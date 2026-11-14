@@ -1,10 +1,10 @@
 'use client';
-import { forwardRef, useRef, useState, type FormEvent } from 'react';
+import { forwardRef, useEffect, useRef, useState, type FormEvent } from 'react';
 import { registerItem } from '@/app/actions';
-import { requestPurchase } from '@/app/ai-job-actions';
-import { judgePurchase, readLink as readLinkInfo } from '@/app/ai-actions';
-import type { Analysis, PurchaseJudgement, Thumb } from '@/lib/ai/types';
-import { cat, type Item, type Seg } from '@/lib/wardrobe';
+import { readLink as readLinkInfo } from '@/app/ai-actions';
+import { getAiStatus, type AiStatus } from '@/app/ai-job-actions';
+import { aiPresence } from '@/components/site/AiConnection';
+import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
 import { shrinkPhoto } from './shrink';
 import { KEYS, readLS, writeLS } from './storage';
@@ -12,28 +12,17 @@ import { KEYS, readLS, writeLS } from './storage';
 type Source = { kind: 'photo'; file: File; preview: string } | { kind: 'link'; url: string; preview: string };
 type LinkState = { status: 'idle' | 'busy' | 'error'; message?: string };
 
-const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
-function Thumbs({ items, caption }: { items: (Thumb & { why?: string[] })[]; caption?: (t: Thumb & { why?: string[] }) => string }) {
-  return <ul className="ai-thumbs">{items.map(t => (
-    <li key={t.id}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {t.src ? <img src={t.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
-      <span>{t.name}</span>{caption && <small>{caption(t)}</small>}
-    </li>
-  ))}</ul>;
-}
 
 const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
   const r = new FileReader(); r.onload = () => resolve(String(r.result)); r.onerror = reject; r.readAsDataURL(file);
 });
 
 /**
- * 새 옷 넣기. 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
+ * 새 옷 넣기 (등록만). 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
  * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
- * 살까 말까는 AI 작업함에 요청을 넣고, PC 작업자가 내 옷장과 비교해 결과를 남긴다.
- * (Supabase 없이 브라우저에만 저장하는 모드에서는 화면에서 고른 분류로 규칙 비교만 한다)
+ * 아직 내 옷이 아닌 옷의 살까 말까는 컨시어지의 「새 요청」에서 묻는다.
  */
 export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void }>(
   function AnalyzeDialog({ dataMode, onAdded, toast }, ref) {
@@ -46,8 +35,17 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const [linkState, setLinkState] = useState<LinkState>({ status: 'idle' });
     const [categoryVersion, resetCategory] = useState(0);
     const [busy, setBusy] = useState(false);
-    const [judging, setJudging] = useState(false);
-    const [verdict, setVerdict] = useState<PurchaseJudgement | null>(null);
+    // 상품컷은 PC의 컨시어지(AI 연결)가 만든다. 창을 열 때마다 상태를 읽어 언제 처리될지 안내한다
+    const [ai, setAi] = useState<{ status: AiStatus; at: number } | null>(null);
+    const checkAi = () => {
+      if (dataMode !== 'supabase' || (ai && Date.now() - ai.at < 30_000)) return;
+      getAiStatus().then(status => { if (status) setAi({ status, at: Date.now() }); }).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
+    useEffect(checkAi, []);
+    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 대기함에 넣어 두면 설정에서 AI 연결을 켤 때 상품컷으로 바꿔요.' }
+      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져 진열장에 걸려요.' }
+        : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);
     const fileInput = useRef<HTMLInputElement>(null);
     const form = useRef<HTMLFormElement>(null);
@@ -55,7 +53,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const reading = linkState.status === 'busy';
 
     const reset = () => {
-      setSource(null); setLink(''); setName(''); setOption(''); setMemo(''); setVerdict(null);
+      setSource(null); setLink(''); setName(''); setOption(''); setMemo('');
       setLinkState({ status: 'idle' }); request.current++; resetCategory(v => v + 1);
       if (fileInput.current) fileInput.current.value = '';
     };
@@ -64,7 +62,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       if (!file) return;
       if (!IMAGE_TYPE.test(file.type)) return toast('PNG·JPG·WebP 사진만 넣을 수 있어요.');
       request.current++;
-      setSource({ kind: 'photo', file, preview: URL.createObjectURL(file) }); setLink(''); setVerdict(null); setLinkState({ status: 'idle' });
+      setSource({ kind: 'photo', file, preview: URL.createObjectURL(file) }); setLink(''); setLinkState({ status: 'idle' });
     };
 
     // 링크에서 상품명과 대표 사진만 읽는다. 더 새로운 요청이 시작되면 이전 결과는 버린다.
@@ -72,7 +70,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       const url = link.trim();
       if (!url) return;
       const id = ++request.current;
-      setSource(null); setVerdict(null); setLinkState({ status: 'busy' });
+      setSource(null); setLinkState({ status: 'busy' });
       try {
         const r = await readLinkInfo(url);
         if (id !== request.current) return;
@@ -123,51 +121,13 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       } finally { setBusy(false); }
     };
 
-    // 살까 말까: AI 작업함에 요청을 넣는다. 결과는 AI 작업함에서 본다.
-    const askAi = async () => {
-      if (!source) return toast('사진이나 링크를 먼저 넣어 주세요.');
-      if (source.kind === 'link' && !source.preview) return toast('링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.');
-      setJudging(true);
-      try {
-        const d = new FormData();
-        if (source.kind === 'photo') d.set('image', await shrinkPhoto(source.file));
-        else { d.set('image_url', source.preview); d.set('source_url', source.url); }
-        d.set('name', name.trim()); d.set('memo', memo.trim());
-        const r = await requestPurchase(d);
-        if (!r.ok) return toast(r.error);
-        reset(); close(); toast('AI 작업함에 넣었어요. 결과는 AI 작업함에서 볼 수 있어요.');
-      } catch {
-        toast('요청을 넣지 못했어요. 잠시 후 다시 시도해 주세요.');
-      } finally { setJudging(false); }
-    };
-
-    // 브라우저 저장 모드의 살까 말까: 화면에서 고른 분류로 내 옷장과 비교한다.
-    const judge = async () => {
-      if (dataMode === 'supabase') return askAi();
-      const v = values();
-      if (!v.name) return toast('이름을 입력해 주세요.');
-      const merged: Analysis = {
-        seg: v.seg, name: v.name, option: v.option, attrs: { subtype: v.subtype },
-        ...(source?.kind === 'link' ? { source_url: source.url, image_url: source.preview || undefined } : {}),
-      };
-      setJudging(true); setVerdict(null);
-      try {
-        const d = new FormData();
-        d.set('analysis', JSON.stringify(merged));
-        const r = await judgePurchase(d);
-        if (r.ok) setVerdict(r.judgement); else toast(r.error);
-      } catch {
-        toast('판단하지 못했어요. 잠시 후 다시 시도해 주세요.');
-      } finally { setJudging(false); }
-    };
-
     const status = reading ? '링크를 읽고 있어요…'
       : linkState.status === 'error' ? linkState.message
       : dataMode === 'supabase' ? '사진이나 링크를 넣으면 PC 자동 등록이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
     return (
-      <dialog ref={ref} id="analyze-dialog" aria-labelledby="analyze-title">
+      <dialog ref={ref} id="analyze-dialog" aria-labelledby="analyze-title" onFocusCapture={checkAi}>
         <div className="dialog-top"><div><span className="eyebrow">NEW PIECE</span><h2 id="analyze-title">Read a piece</h2></div>
           <button className="close" aria-label="닫기" onClick={close}>×</button></div>
         <form ref={form} className="analyze-grid" onSubmit={save}>
@@ -205,31 +165,13 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
             )}
           </div>
           <div className="analyze-actions">
-            <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
+            <div className="analyze-notes">
+              {aiNote && <p className="ai-connection-state" data-online={aiNote.online}>{aiNote.text}</p>}
+              <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
+            </div>
             <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}</button>
-            <button className="button" type="button" disabled={judging || reading} onClick={judge}>{judging ? (dataMode === 'supabase' ? '요청을 넣는 중…' : '옷장과 비교하는 중…') : dataMode === 'supabase' ? '살까 말까 (AI에게)' : '살까 말까'}</button>
           </div>
         </form>
-        {verdict && (
-          <section className="ai-verdict" data-verdict={verdict.verdict} aria-live="polite">
-            <div className="ai-verdict-head">
-              <div>
-                <span className="ai-verdict-tag">{VERDICT_LABEL[verdict.verdict]}</span>
-                <h3>{verdict.headline}</h3>
-                <p className="muted">{verdict.analysis.name} · {cat(verdict.analysis.seg)?.[1]}{verdict.analysis.attrs.subtype ? ' · ' + verdict.analysis.attrs.subtype : ''}</p>
-              </div>
-            </div>
-            <p className="look-reason">{verdict.reason}</p>
-            <h4>겹치는 옷 {verdict.duplicates.length}벌</h4>
-            {verdict.duplicates.length
-              ? <Thumbs items={verdict.duplicates} caption={t => (t as PurchaseJudgement['duplicates'][number]).level === 'same' ? '거의 같음' : '비슷함'} />
-              : <p className="muted">비슷한 옷이 없어요.</p>}
-            <h4>같이 입을 수 있는 옷 {verdict.pairing.total}벌</h4>
-            <p className="muted">{verdict.pairing.byRole.map(r => `${r.label} ${r.count}`).join(' · ')}</p>
-            {verdict.pairing.samples.length > 0 && <Thumbs items={verdict.pairing.samples} />}
-            <p className="prototype-note">사기로 했다면 위의 ‘{dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}’를 눌러 주세요.</p>
-          </section>
-        )}
       </dialog>
     );
   });

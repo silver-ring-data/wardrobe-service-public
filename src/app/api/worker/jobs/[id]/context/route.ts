@@ -15,7 +15,10 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
     const all = await getAllItems();
     const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)
       .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, image: it!.image }));
-    const [body, face] = await Promise.all([bodyProfile(), getModelFace()]);
+    // 요청 때 고른 얼굴이 있으면 그 얼굴, 없으면 기본 얼굴
+    const chosen = job.input.face as { image?: unknown; style?: unknown } | undefined;
+    const [body, face] = await Promise.all([bodyProfile(),
+      chosen && typeof chosen.image === 'string' && typeof chosen.style === 'string' ? { image: chosen.image, style: chosen.style } : getModelFace()]);
     return NextResponse.json({ items, body, face });
   } catch (e) { return inboxFailure(e); }
 }

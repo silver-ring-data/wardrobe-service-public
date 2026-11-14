@@ -13,8 +13,6 @@
   .room-tablist button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .room-tabpanel { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 14px 24px 16px; overscroll-behavior: contain; }
   .room-tabpanel[hidden] { display: none; }
-  #room-panel-look:not([hidden]) { display: flex; flex-direction: column; gap: 14px; }
-  #room-panel-look .styling-chat { flex: 1 0 120px; }
 
   /* 크게 보기: Styling room 제목 줄 오른쪽 */
   .building-layout .styling-panel .styling-heading .fitting-zoom { position: static; margin-left: auto; }
@@ -70,3 +68,20 @@
 body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-heading h2 { font-size: 24px; }
 body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .selected-heading { display: none; }
 body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { margin-top: 0; }
+
+/* 코디 탭을 없애고, 피팅 영역 아래에 담은 옷으로 할 일(룩북 저장·컨시어지 요청)을 바로 둔다 */
+.room-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.room-actions .button { min-height: 40px; font-size: 12px; justify-content: center; text-align: center; }
+@media (min-width: 1000px) {
+  body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar:has(> .room-detail) { overflow: hidden; padding-bottom: 0; }
+  .room-detail { flex: 1 1 0; align-self: stretch; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 14px 24px 16px; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+}
+/* 컨시어지에 바로 부탁하기(코디 추천·착샷)가 있으면 세 칸 */
+.room-actions[data-ask=true] { grid-template-columns: 1.1fr 1fr 1fr; }
+.room-actions .button { gap: 6px; padding: 0 8px; }
+.room-actions .kind-icon { color: currentColor; }
+/* Styling room 할 일: 위에 룩북에 저장(한 줄), 아래에 「컨시어지에 부탁하기」 묶음 */
+.room-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.room-actions .room-save { width: 100%; }
+.room-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.room-ask .eyebrow { grid-column: 1 / -1; font-size: 9px; }

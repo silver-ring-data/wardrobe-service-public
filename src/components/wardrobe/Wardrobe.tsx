@@ -8,7 +8,7 @@ import { ListView, ListFilterBar } from './ListView';
 import { AnalyzeDialog } from './AnalyzeDialog';
 import { FilterBar, boutiqueFields } from './FilterBar';
 import { EMPTY_FILTER, type BoutiqueFilter } from '@/lib/item-filter';
-import { SiteHeader } from '@/components/site/SiteHeader';
+import { FLOOR_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
@@ -46,7 +46,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [stage, setStage] = useState({ w: 1440, h: 485 });
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
-  const [avoid, setAvoid] = useState<string[]>([]);
   const stageRef = useRef<HTMLDivElement>(null);
   const registerRef = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
@@ -64,11 +63,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setFloor(floorFromHash(initialFloor));
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
-    const applyProfile = (p: { moods?: string[]; avoid?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); setAvoid(p.avoid || []); };
+    const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
     applyProfile(readLS(KEYS.profile, {}));
     // 주인은 DB에 저장된 내 정보(무드·피할 스타일)로 맞춘다
     getSettings().then(s => {
-      if (s?.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[]; avoid?: string[] });
+      if (s?.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[] });
     });
     let list = initialItems;
     if (dataMode === 'local') {
@@ -133,6 +132,12 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     try { history.replaceState(null, '', '#floor-' + f); } catch { /* 무시 */ }
     document.getElementById('building-floor-' + f)?.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth', block: 'start' });
   }, []);
+  // 상단 메뉴의 로고·옷장 링크는 옷장 안에서 층 이동이 된다
+  useEffect(() => {
+    const go = (e: Event) => changeFloor(Number((e as CustomEvent<number>).detail));
+    window.addEventListener(FLOOR_EVENT, go);
+    return () => window.removeEventListener(FLOOR_EVENT, go);
+  }, [changeFloor]);
 
   useEffect(() => {
     if (mode !== 'boutique') return;
@@ -272,16 +277,15 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   };
 
   return <>
-    <SiteHeader active={isWindow ? 'home' : 'wardrobe'} onFloor={f => changeFloor(f)} side={
-      <label className="toolbar-search">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
-        <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
-          onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
-          onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
-      </label>
-    } />
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
       <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
+        {/* 옷 검색: 층 줄 왼쪽 */}
+        <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
+          <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
+            onChange={e => { setQuery(e.target.value.trim() ? e.target.value : ''); setOffsetMap({}); }}
+            onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
+        </label>
         <nav className="floor-nav" id="floors" aria-label="층 선택">
           {floorLabels.map(([f, label]) => (
             <button key={f} className="floor-button" data-floor={f} aria-current={f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
@@ -314,7 +318,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         </p>
       </section>
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} aria-label={stylingOpen ? "Styling Room 닫기" : "Styling Room 열기"} onClick={toggleStyling}>{stylingOpen ? ">>" : "<<"}</button>}
-      <StylingRoom api={api} setMood={setMood} onSave={saveToLookbook} avoid={avoid} inert={isWindow || !stylingOpen}
+      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast}
