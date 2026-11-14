@@ -212,3 +212,70 @@
 .tag-items{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;margin:8px 0 0}
 .tag-items button{display:block;padding:0;border:1px solid var(--line);background:var(--surface);cursor:zoom-in}
 .tag-items img,.tag-items .ai-thumb-empty{width:44px;height:54px;object-fit:contain;display:block}
+
+/* AI 연결 (설정·컨시어지 공통) */
+.ai-connection{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.ai-connection .ai-connection-state{margin:0;font-size:12px;color:var(--muted)}
+.ai-connection-state[data-online=true]::before{background:var(--wood)}
+.ai-connection[data-compact=true]{gap:12px}
+.ai-connection[data-compact=true] .ai-switch{min-height:34px;padding:6px 12px}
+
+/* ── 컨시어지: 메일함처럼 왼쪽 요청 목록, 오른쪽에 고른 요청을 펼친다. 한 화면 안에 들어가도록 높이를 고정한다 ── */
+.concierge{max-width:1340px;margin:0 auto;padding:22px 4% 0}
+.concierge-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.concierge-head h1{font:42px/1 'Cormorant Garamond',serif;font-weight:400;margin:6px 0 0}
+.concierge > .ai-status{margin:10px 0 0}
+.concierge-layout{display:grid;grid-template-columns:320px minmax(0,1fr);height:calc(100dvh - 190px);min-height:560px;border-bottom:1px solid var(--line)}
+.concierge-list{display:flex;flex-direction:column;gap:14px;min-height:0;padding:18px 20px 0 0;border-right:1px solid var(--line)}
+.concierge-list .post-compose{width:100%;gap:8px;min-height:46px;flex:none}
+/* 탭 모양은 Styling room 아래 탭과 같게 맞춘다 */
+.concierge-tabs,.compose-kinds{display:flex;gap:22px;border-bottom:1px solid var(--line);flex:none;margin:0}
+.concierge-tabs button,.compose-kinds button{position:relative;display:inline-flex;align-items:center;gap:6px;padding:10px 0 9px;border:0;background:none;cursor:pointer;font-size:12px;letter-spacing:.08em;color:var(--muted)}
+.concierge-tabs button[aria-selected=true],.compose-kinds button[aria-selected=true]{color:var(--ink)}
+.concierge-tabs button[aria-selected=true]::after,.compose-kinds button[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ink)}
+.concierge-tabs small{font-size:10px;min-width:16px;padding:0 4px;border-radius:999px;background:var(--wood);color:#f6efe4;text-align:center;letter-spacing:0}
+.concierge-empty{font-size:12px;color:var(--muted);margin:8px 0}
+.tag-list{list-style:none;margin:0 -20px 0 0;padding:0 0 16px;overflow-y:auto;flex:1 1 0;min-height:0;overscroll-behavior:contain}
+.tag-row{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:10px 20px 10px 10px;border:0;border-left:2px solid transparent;background:none;text-align:left;cursor:pointer;color:inherit}
+.tag-row:hover{background:color-mix(in srgb,var(--soft) 55%,transparent)}
+.tag-row[aria-current=true]{background:var(--soft);border-left-color:var(--wood)}
+.hangtag.is-mini{width:44px;padding:13px 3px 4px;gap:0}
+.hangtag.is-mini img,.hangtag.is-mini .ai-thumb-empty{width:36px;height:42px}
+.hangtag.is-mini .hangtag-hole{top:4px;width:6px;height:6px;margin-left:-3px;border-width:1px}
+.tag-row-text{display:grid;gap:3px;min-width:0}
+.tag-row-text small{font-size:10px;letter-spacing:.12em;color:var(--muted)}
+.tag-row-text b{font-weight:400;font-size:13px;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag-row-text em{font-style:normal;font-size:11px;color:var(--muted)}
+.tag-row-text em[data-status=running]{color:var(--wood)}
+.tag-row-text em[data-status=done]{color:#3c6a52}
+.tag-row-text em[data-status=failed]{color:#a5402f}
+.concierge-pane{min-height:0;overflow-y:auto;padding:20px 0 24px 28px;overscroll-behavior:contain}
+.concierge-pane .model-desk{margin:0}
+.concierge-blank{height:100%;display:grid;place-items:center;font-size:13px;color:var(--muted)}
+.pane-tag{display:grid;grid-template-columns:76px minmax(0,1fr) auto;gap:18px;align-items:start}
+.pane-tag .hangtag-subject{font:24px/1.3 'Cormorant Garamond','Noto Serif KR',serif;font-weight:400;margin:6px 0 0}
+.pane-letter[data-status=running] .tag-stamp{color:var(--wood)}
+.pane-letter[data-status=done] .tag-stamp{color:#3c6a52}
+.pane-letter[data-status=failed] .tag-stamp{color:#a5402f}
+.pane-actions{display:flex;gap:10px;align-items:center;margin-top:14px}
+.pane-actions .button{min-height:36px;padding:0 16px;font-size:12px}
+.pane-wait{margin:22px 0 0;padding:18px;border:1px dashed var(--line);font-size:12px;color:var(--muted);text-align:center}
+.pane-letter .shopping-bag{margin-top:20px;background:var(--paper)}
+.bag-band{display:flex;align-items:center;gap:10px;margin:0;padding:12px 16px;font-size:11px;letter-spacing:.1em;color:var(--ink);border-bottom:1px solid var(--line)}
+.pane-letter .shopping-bag > :not(.bag-band){margin:16px 18px 18px}
+/* 착샷: 사진은 펼친 칸 높이에 맞춰 세로로 크게, 행택과 제안 띠는 오른쪽 */
+.pane-letter.is-shot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:start}
+.pane-letter.is-shot .look-shot-result img{display:block;height:calc(100dvh - 234px);min-height:516px;width:auto;max-width:none;max-height:none}
+.pane-letter.is-shot .pane-side{display:grid;gap:18px;align-content:start}
+.pane-letter.is-shot .pane-tag{grid-template-columns:76px minmax(0,1fr)}
+.pane-letter.is-shot .tag-stamp{grid-column:2;justify-self:start;margin-top:4px}
+.pane-letter.is-shot .bag-band{border:1px solid var(--line)}
+/* 새 요청 창 */
+.compose-dialog .dialog-top{align-items:center;margin-bottom:16px}
+.compose-dialog .compose-kinds{flex:1}
+.compose-dialog .post-hint{margin:14px 0 0}
+/* 요청 삭제·다시 요청은 행택 오른쪽 아래에 붙여 제안이 한 줄이라도 더 보이게 한다 */
+.pane-letter:not(.is-shot) .pane-tag{position:relative}
+.pane-letter:not(.is-shot) .pane-actions{position:absolute;right:0;bottom:0;margin:0}
+/* 창을 열 때 첫 탭에 자동으로 가는 초점 테두리는 숨긴다 (선택 표시는 밑줄) */
+.compose-kinds button:focus{outline:none}

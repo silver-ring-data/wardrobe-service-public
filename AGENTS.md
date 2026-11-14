@@ -66,7 +66,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
 | `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
-| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 「새 요청」 버튼, 받은 제안·진행 중인 요청 폴더. 요청은 행택 카드, 제안은 쇼핑백으로 보인다. 살까 말까 등 AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
+| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 왼쪽 요청 목록(받은 제안·진행 중·매장 모델)과 오른쪽에 펼친 요청. 「새 요청」 창에서 코디 추천·살까 말까를 고른다. 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 설정과 컨시어지에 같이 둔다)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
@@ -74,10 +74,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경). `/mcp`·`/oauth`·`/.well-known`은 잠금에서 빼고 토큰으로 확인 |
 | `src/app/mcp/` · `src/lib/mcp/` | ChatGPT 연결용 MCP 서버. 도구 정의(`tools.ts`), 서명 토큰(`token.ts`), OAuth 공통(`oauth.ts`) |
 | `src/app/oauth/` · `src/app/.well-known/` | MCP 연결용 OAuth: 클라이언트 등록, 연결 허용 화면(주인 비밀번호), 토큰 발급, 메타데이터 |
-| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래 탭), Styling room·크게 보기(`StylingRoom`), 새 옷 넣기·살까 말까(`AnalyzeDialog`) |
+| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래), Styling room·크게 보기(`StylingRoom`, 피팅 영역 아래 룩북 저장·컨시어지 요청), 새 옷 넣기(`AnalyzeDialog`, 등록만) |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
-| `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 핵심 정보·코디)과 넓은 창(상세 정보·정보 수정) |
+| `src/styles/room-tabs.css` | PC Styling room 아래 아이템 정보·룩북 저장/컨시어지 요청 버튼과 넓은 창(상세 정보·정보 수정) |
 | `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
 | `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통). 옷 검색은 헤더 오른쪽 |
 | `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |

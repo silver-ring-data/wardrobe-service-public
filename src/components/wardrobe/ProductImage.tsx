@@ -15,7 +15,7 @@ export function Photo({ it, className }: { it: Item; className?: string }) {
  */
 /** ground: 선반에 놓인 물건(3층 신발·가방)만 바닥 접지 그림자를 그린다. 4·5층 소품·주얼리는 벽 그림자만 */
 export function NormalizedImage({ it, garments, selected, ground = false }: { it: Item; garments: boolean; selected: boolean; ground?: boolean }) {
-  // 주얼리 줄처럼 가는 실루엣은 흐리면 그림자가 사라지므로, 먼저 굵게 부풀린 뒤 흐린다
+  // 주얼리 줄처럼 가는 실루엣은 흐리면 그림자가 사라지므로, 조금 부풀린 뒤 넓게 흐린다
   const thin = it.seg === 'jewel';
   const fid = 'sil-' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const b = it.bounds;
@@ -24,8 +24,9 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
   const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
   const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
-  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : 170;
-  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
+  // 3층 신발·가방(ground)은 칸이 가로로 넓어 캔버스를 낮게 잡고 꽉 채워 크게 보이게 한다
+  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? 145 : 170;
+  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : ground ? 168 : 148, maxH = ch - (garments ? 27 : ground ? 6 : 12);
   // 허리 정보가 있는 옷(원피스 등)은 허리 폭으로 크기를 맞춘다. 원피스는 상의보다 작아 보여 더 크게 잡고, 칸 높이는 넘지 않게 한다
   const waist = it.seg === 'dress' ? 72 : 58;
   const scale = f ? Math.min(waist / f.waistWidth, maxH / box.h) : Math.min(maxW / box.w, maxH / box.h);
@@ -48,10 +49,11 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
         <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
           <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
           {/* 실사처럼 뭉뚱그린 그림자: 실루엣을 크게 흐려 뒤 벽에 비친 것처럼 둔다 (옷은 아래로, 물건은 살짝 위·옆으로) */}
-          {thin && <feMorphology in="solid" operator="dilate" radius="2.2" result="solid" />}
-          <feGaussianBlur in="solid" stdDeviation={garments ? 6 : thin ? 3.5 : 7} result="blur" />
-          <feOffset in="blur" dx={garments ? 12 : 11} dy={garments ? 14 : -6} result="offset" />
-          <feFlood floodColor="#100904" floodOpacity={garments ? '.7' : '.78'} />
+          {/* 주얼리는 연하고 흐릿하게: 또렷하면 그림자가 또 하나의 목걸이처럼 보인다 */}
+          {thin && <feMorphology in="solid" operator="dilate" radius="1" result="solid" />}
+          <feGaussianBlur in="solid" stdDeviation={garments ? 6 : thin ? 5 : 7} result="blur" />
+          <feOffset in="blur" dx={garments ? 12 : thin ? 5 : 11} dy={garments ? 14 : thin ? -2 : -6} result="offset" />
+          <feFlood floodColor="#100904" floodOpacity={garments ? '.7' : thin ? '.32' : '.78'} />
           <feComposite in2="offset" operator="in" result="shadow" />
           {selected && <>
             <feMorphology in="solid" operator="dilate" radius="1.7" result="expanded" />

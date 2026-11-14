@@ -46,7 +46,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [stage, setStage] = useState({ w: 1440, h: 485 });
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
-  const [avoid, setAvoid] = useState<string[]>([]);
   const stageRef = useRef<HTMLDivElement>(null);
   const registerRef = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
@@ -64,11 +63,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setFloor(floorFromHash(initialFloor));
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
-    const applyProfile = (p: { moods?: string[]; avoid?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); setAvoid(p.avoid || []); };
+    const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
     applyProfile(readLS(KEYS.profile, {}));
     // 주인은 DB에 저장된 내 정보(무드·피할 스타일)로 맞춘다
     getSettings().then(s => {
-      if (s?.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[]; avoid?: string[] });
+      if (s?.sync && s.data.profile) applyProfile(s.data.profile as { moods?: string[] });
     });
     let list = initialItems;
     if (dataMode === 'local') {
@@ -314,7 +313,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         </p>
       </section>
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} aria-label={stylingOpen ? "Styling Room 닫기" : "Styling Room 열기"} onClick={toggleStyling}>{stylingOpen ? ">>" : "<<"}</button>}
-      <StylingRoom api={api} setMood={setMood} onSave={saveToLookbook} avoid={avoid} inert={isWindow || !stylingOpen}
+      <StylingRoom api={api} onSave={saveToLookbook} inert={isWindow || !stylingOpen}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast}

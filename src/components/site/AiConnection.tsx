@@ -1,0 +1,51 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { setAiConnection, type AiStatus } from '@/app/ai-job-actions';
+
+/** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 5분마다 확인한다 */
+const ONLINE_MS = { on: 2 * 60_000, off: 7 * 60_000 };
+
+const ago = (iso: string, now: number) => {
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
+};
+
+/**
+ * AI 연결: PC 작업자(컨시어지) 응대 상태와 켜고 끄기.
+ * 상품컷 만들기(새 옷 넣기)와 컨시어지 요청이 모두 이 연결을 쓰므로 설정과 컨시어지에 같은 것을 둔다.
+ */
+export function AiConnection({ status, compact, onMessage }: { status: AiStatus; compact?: boolean; onMessage?: (msg: string) => void }) {
+  const router = useRouter();
+  const [enabled, setEnabled] = useState(status.enabled);
+  const [now, setNow] = useState(0);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 현재 시각으로 PC 상태를 계산한다
+  useEffect(() => { setNow(Date.now()); }, [status.worker_seen_at]);
+
+  const seen = status.worker_seen_at ? new Date(status.worker_seen_at).getTime() : 0;
+  const online = !!seen && now > 0 && now - seen < (status.enabled ? ONLINE_MS.on : ONLINE_MS.off);
+  const text = !seen ? '컨시어지가 아직 출근하지 않았어요. PC에서 npm run auto-register를 실행해 주세요.'
+    : !now ? '컨시어지 상태를 확인하는 중…'
+      : online ? `컨시어지 응대 중 · ${ago(status.worker_seen_at!, now)} 확인` : `컨시어지 자리 비움 · 마지막 응대 ${ago(status.worker_seen_at!, now)}`;
+
+  const toggle = async () => {
+    const next = !enabled;
+    setEnabled(next);
+    const r = await setAiConnection(next);
+    if (!r.ok) { setEnabled(!next); onMessage?.(r.error || '바꾸지 못했어요.'); return; }
+    onMessage?.(next ? 'AI 연결을 켰어요. 상품컷과 컨시어지 요청을 다음 확인 때부터 처리해요.' : 'AI 연결을 껐어요. 지금 준비 중인 일까지만 마치고 쉬어요.');
+    router.refresh();
+  };
+
+  return (
+    <div className="ai-connection" data-compact={!!compact}>
+      <p className="ai-connection-state" data-online={online}>{text}</p>
+      {status.owner && (
+        <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
+          <span className="ai-switch-track" aria-hidden="true"><span /></span>
+          AI 연결 {enabled ? '켜짐' : '꺼짐'}
+        </button>
+      )}
+    </div>
+  );
+}

@@ -6,7 +6,7 @@ import { THEMES, applyNotes, applyTheme } from './theme';
 import { Footer, SiteHeader } from './SiteHeader';
 
 /** 설정: 부티크 분위기(테마)·스타일링 룸 메모·계정. 고르면 바로 저장한다 */
-export function SettingsView({ account }: { account?: ReactNode }) {
+export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactNode }) {
   const [theme, setTheme] = useState('natural');
   const [notes, setNotes] = useState(true);
   const [sync, setSync] = useState(false);
@@ -58,6 +58,7 @@ export function SettingsView({ account }: { account?: ReactNode }) {
           ))}
         </div>
       </section>
+      {ai}
       {account}
     </main>
     <Footer />

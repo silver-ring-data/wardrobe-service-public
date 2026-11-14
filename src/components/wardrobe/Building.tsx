@@ -144,7 +144,7 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       const { group, key, page, count } = paging[bay.key];
       return <section key={key} className="building-bay" data-kind={bay.floor === 2 ? 'clothes' : 'objects'} data-bay={bay.key} aria-label={`${bay.floor}층 ${bay.label}`} style={{ left: positions[bay.key][0] + '%', top: positions[bay.key][1] + '%', width: positions[bay.key][2] + '%', height: positions[bay.key][3] + '%' } as CSSProperties}>
         <div className="building-products" style={{ '--capacity': count, ...slots[bay.key].style } as CSSProperties}>
-          {group.slice(page * count, (page + 1) * count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
+          {group.slice(page * count, (page + 1) * count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" data-active={api.detail === it.id} style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
             <NormalizedImage it={it} garments={floorOf(it) === 2} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
           </button>)}
         </div>
@@ -189,7 +189,7 @@ function FocusedBay({ api, bayKey, items }: { api: Api; bayKey: string; items: A
       <button type="button" className="building-focus-close" onClick={close}>전체 공간으로</button>
     </header>
     {group.length ? <div className="building-focus-grid">
-      {group.slice(page * capacity, (page + 1) * capacity).map(it => <button key={it.id} type="button" data-item={it.id} className="building-product" aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
+      {group.slice(page * capacity, (page + 1) * capacity).map(it => <button key={it.id} type="button" data-item={it.id} className="building-product" data-active={api.detail === it.id} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
         <NormalizedImage it={it} garments={garments} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
       </button>)}
     </div> : <p className="building-focus-empty">아직 이 칸에 진열한 옷이 없어요.</p>}
