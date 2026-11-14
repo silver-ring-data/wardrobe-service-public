@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cleanOutfit, cleanPurchase, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { attachLookImage, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -39,6 +39,18 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       const result = cleanOutfit(body.result, await getAllItems(), base);
       if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로 코디를 만들지 못했습니다.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, result);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'look_image') {
+      const job = await getJob(id);
+      const lookId = typeof job.input.look_id === 'string' ? job.input.look_id : undefined;
+      const result = cleanLookImage(body.result, lookId);
+      if (lookId) await attachLookImage(lookId, result.image);
+      await finishJob(id, result);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'model_samples') {
+      await finishJob(id, cleanModelSamples(body.result));
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: '알 수 없는 요청입니다.' }, { status: 400 });

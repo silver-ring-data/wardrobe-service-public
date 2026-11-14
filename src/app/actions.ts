@@ -4,6 +4,7 @@ import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
 import { isAuthed, isOwner } from '@/lib/auth-server';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
 import { addToInbox, InboxError } from '@/lib/inbox';
+import { imgUrl } from '@/lib/data';
 import { fetchProductImage } from '@/lib/ai/product-link';
 
 type Result = { ok: true } | { ok: false; local?: boolean; error?: string };
@@ -53,12 +54,13 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   }
 }
 
-export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string };
+/** image: 착샷 Storage 경로, src: 화면에서 쓸 주소 */
+export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string };
 
 export async function listLooks(): Promise<Look[] | null> {
   if (!supabaseEnabled() || !(await isAuthed())) return null;
-  const { data } = await adminClient().from('outfits').select('id,title,item_ids,reason,created_at').order('created_at', { ascending: false });
-  return (data as Look[]) ?? [];
+  const { data } = await adminClient().from('outfits').select('id,title,item_ids,reason,created_at,image').order('created_at', { ascending: false });
+  return ((data as Look[]) ?? []).map(l => ({ ...l, src: l.image ? imgUrl(l.image) : undefined }));
 }
 
 export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string }): Promise<Result & { id?: string }> {
