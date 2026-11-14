@@ -21,14 +21,20 @@ const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy:
 /** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 5분마다 확인한다 */
 const ONLINE_MS = { on: 2 * 60_000, off: 7 * 60_000 };
 
-const ago = (iso: string) => {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
+// 시각은 서버와 브라우저가 같은 글자를 내도록 한국 시간(UTC+9)으로 직접 만든다 (toLocaleString은 환경마다 「AM」·「오전」이 달라 화면이 어긋났다)
+const two = (n: number) => String(n).padStart(2, '0');
+const kst = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 9 * 3_600_000);
+  const md = `${two(d.getUTCMonth() + 1)}.${two(d.getUTCDate())}`;
+  return { md, full: `${d.getUTCFullYear()}.${md} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}` };
+};
+/** 몇 분 전. 브라우저 시각(now)을 받기 전(서버 렌더)에는 절대 시각을 보여 준다 */
+const ago = (iso: string, now: number) => {
+  if (!now) return kst(iso).full;
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
 };
-const postmark = (iso: string) => {
-  const d = new Date(iso);
-  return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
-};
+const postmark = (iso: string) => kst(iso).md;
 
 function Thumbs({ items, caption, onOpen }: { items: Item[]; caption?: (it: Item) => string; onOpen: (it: Item) => void }) {
   return <ul className="ai-thumbs">{items.map(it => (
@@ -229,7 +235,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
   const seen = status.worker_seen_at ? new Date(status.worker_seen_at).getTime() : 0;
   const online = !!seen && now > 0 && now - seen < (status.enabled ? ONLINE_MS.on : ONLINE_MS.off);
   const pcText = !seen ? '아직 우체부(PC)가 온 적 없어요. PC에서 npm run auto-register를 실행해 주세요.'
-    : online ? `우체부(PC) 근무 중 · ${ago(status.worker_seen_at!)} 들렀어요` : `우체부(PC)가 쉬고 있어요 · 마지막 방문 ${ago(status.worker_seen_at!)}`;
+    : online ? `우체부(PC) 근무 중 · ${ago(status.worker_seen_at!, now)} 들렀어요` : `우체부(PC)가 쉬고 있어요 · 마지막 방문 ${ago(status.worker_seen_at!, now)}`;
 
   const toggle = async () => {
     const next = !enabled;
@@ -302,13 +308,13 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
                     {input.memo && <p className="muted">추신: {input.memo}</p>}
                     {input.source_url && <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a>}
                   </div>
-                  <span className="postmark" title={new Date(job.created_at).toLocaleString('ko-KR')}>
+                  <span className="postmark" title={kst(job.created_at).full}>
                     <small>{postmark(job.created_at)}</small>{STATUS_LABEL[job.status]}
                   </span>
                 </div>
                 {job.status === 'done' && job.result && (
                   <div className="letter">
-                    <p className="letter-salutation">답장 · {ago(job.updated_at)}</p>
+                    <p className="letter-salutation">답장 · {ago(job.updated_at, now)}</p>
                     {job.kind === 'purchase' && <PurchaseView r={job.result as PurchaseResult} byId={byId} onOpen={peek.open} />}
                     {job.kind === 'outfit' && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={peek.open} onContinue={continueInWardrobe} onShot={shot.open} />}
                     {job.kind === 'look_image' && (
