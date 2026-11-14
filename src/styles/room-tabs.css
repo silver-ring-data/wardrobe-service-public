@@ -80,3 +80,8 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { mar
 .room-actions[data-ask=true] { grid-template-columns: 1.1fr 1fr 1fr; }
 .room-actions .button { gap: 6px; padding: 0 8px; }
 .room-actions .kind-icon { color: currentColor; }
+/* Styling room 할 일: 위에 룩북에 저장(한 줄), 아래에 「컨시어지에 부탁하기」 묶음 */
+.room-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.room-actions .room-save { width: 100%; }
+.room-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.room-ask .eyebrow { grid-column: 1 / -1; font-size: 9px; }

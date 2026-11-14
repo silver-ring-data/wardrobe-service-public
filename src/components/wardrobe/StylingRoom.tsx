@@ -99,16 +99,18 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
   const roomActions = (
-    <div className="room-actions" data-ask={canAsk}>
-      <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
-      {canAsk && <>
+    <div className="room-actions">
+      {/* 내가 하는 일(저장)과 컨시어지에 맡기는 일(추천·착샷)을 나눠 둔다 */}
+      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
+      {canAsk && <div className="room-ask">
+        <span className="eyebrow">컨시어지에 부탁하기</span>
         <button type="button" className="button" disabled={!chosen.length} onClick={() => request.open('outfit')}>
           <KindIcon kind="outfit" />코디 추천
         </button>
         <button type="button" className="button" disabled={chosen.length < 2} onClick={() => request.open('look')}>
           <KindIcon kind="look_image" />착샷
         </button>
-      </>}
+      </div>}
     </div>
   );
   return <>

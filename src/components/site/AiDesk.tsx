@@ -265,7 +265,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         </div>
         {status.owner && (
           <div className="pane-actions">
-            {ids && <button type="button" className="button primary" onClick={() => toStylingRoom(ids)}>Styling room에 담기</button>}
+            {ids && <button type="button" className="button" onClick={() => toStylingRoom(ids)}>Styling room에 담기</button>}
             {shotResult && (shotResult.look_id
               ? <Link className="button" href="/lookbook">룩북에서 보기</Link>
               : <button type="button" className="button" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
