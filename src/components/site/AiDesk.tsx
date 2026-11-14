@@ -199,8 +199,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   const shot = useLookShot(m => { setMsg(m); router.refresh(); }, prepareShot);
   // 진행 중: 접수·준비 중·다시 요청 필요 / 받은 제안: 제안 도착 (얼굴 샘플은 설정의 매장 모델에서 본다)
-  const sent = jobs.filter(j => j.status !== 'done'), inbox = jobs.filter(j => j.status === 'done' && j.kind !== 'model_samples');
-  const [tab, setTab] = useState<'inbox' | 'sent'>(inbox.length || !sent.length ? 'inbox' : 'sent');
+  // 받은 제안: 제안 도착 / 진행 중: PC 컨시어지가 지금 준비하는 요청 / 대기 중: 차례를 기다리는 요청과 다시 요청이 필요한 요청
+  const inbox = jobs.filter(j => j.status === 'done' && j.kind !== 'model_samples');
+  const running = jobs.filter(j => j.status === 'running');
+  const waiting = jobs.filter(j => j.status === 'pending' || j.status === 'failed');
+  const [tab, setTab] = useState<'inbox' | 'running' | 'waiting'>(inbox.length ? 'inbox' : running.length ? 'running' : waiting.length ? 'waiting' : 'inbox');
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
   // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
@@ -251,7 +254,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
-  const sentDone = (m: string) => { setMsg(m); setTab('sent'); setOpenId(null); compose.current?.close(); router.refresh(); };
+  const sentDone = (m: string) => { setMsg(m); setTab('waiting'); setOpenId(null); compose.current?.close(); router.refresh(); };
   const pickRow = (id: number) => { setOpenId(id); setLookIdx(0); };
   const itemsOf = (ids: number[]) => ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
 
@@ -371,7 +374,9 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <div className="pane-note">
           {job.status === 'failed'
             ? <p className="ai-status" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
-            : <p className="pane-wait">컨시어지가 제안을 준비하고 있어요. 도착하면 「받은 제안」으로 옮겨져요.</p>}
+            : <p className="pane-wait">{job.status === 'running'
+              ? '컨시어지가 지금 제안을 준비하고 있어요. 도착하면 「받은 제안」으로 옮겨져요.'
+              : status.enabled ? '차례를 기다리고 있어요. 앞의 요청을 마치면 준비를 시작해요.' : '차례를 기다리고 있어요. AI 연결이 꺼져 있어 설정에서 켜면 시작해요.'}</p>}
         </div>
       </div>;
     }
@@ -408,7 +413,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}{foot}</article>;
   };
 
-  const folder = tab === 'sent' ? sent : inbox;
+  const folder = tab === 'running' ? running : tab === 'waiting' ? waiting : inbox;
   const kindsInFolder = [...new Set(folder.map(j => j.kind))];
   const stylists = [...new Set(folder.map(stylistOf))];
   const days = PERIODS.find(p => p[0] === period)?.[2] ?? 0;
@@ -428,7 +433,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     ...(stylists.length > 1 ? [{ key: 'stylist', label: '스타일리스트', value: stylist, options: stylists.map(n => [n, n] as [string, string]), onChange: pick(setStylist) }] : []),
     { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
   ];
-  const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '진행 중', sent.length]];
+  const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['running', '진행 중', running.length], ['waiting', '대기 중', waiting.length]];
   const kinds: [Kind, string][] = [['outfit', '코디 추천'], ['look', '착샷'], ['purchase', '살까 말까']];
 
   return <>
@@ -460,12 +465,12 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           </div>
           {list.length
             ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
-            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'sent' ? '진행 중인 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
+            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'running' ? '지금 준비 중인 요청이 없어요.' : tab === 'waiting' ? '기다리는 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
         </aside>
 
         <section className="concierge-pane" aria-label="펼친 요청">
           {current ? opened(current)
-            : <div className="concierge-blank"><p>{tab === 'sent' ? '「새 요청」으로 코디·착샷·살까 말까를 부탁해 보세요.' : '제안이 도착하면 여기에서 펼쳐 볼 수 있어요.'}</p></div>}
+            : <div className="concierge-blank"><p>{tab !== 'inbox' ? '「새 요청」으로 코디·착샷·살까 말까를 부탁해 보세요.' : '제안이 도착하면 여기에서 펼쳐 볼 수 있어요.'}</p></div>}
         </section>
       </div>
 
