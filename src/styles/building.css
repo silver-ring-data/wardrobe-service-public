@@ -735,3 +735,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .storefront .entrance-door { pointer-events: auto; }
 /* 문 글자는 손잡이 위(문 윗부분)에 */
 .storefront .entrance-door { place-items: start center; padding: 6.5cqw 0 0; }
+.entrance-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.entrance-choice b { font-size: 22px; }
+/* 문 글자: 두 문짝 사이 선에 글자가 갈리지 않게 작은 명패 위에 */
+.storefront .entrance-door span { padding: 6px 14px 7px; background: #f7f1e6f0; border: 1px solid #c9b79c; opacity: .9; }

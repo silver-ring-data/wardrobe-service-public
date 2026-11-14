@@ -35,7 +35,7 @@ export function Entrance({ looks, showcase = [] }: { looks: Look[]; showcase?: s
           </div>
         </section>
       </div>
-      {/* 들어와서 고르기: 옷을 먼저 구경할지, 컨시어지 데스크에서 상담할지 */}
+      {/* 들어와서 고르기: 옷을 먼저 구경할지, 컨시어지 데스크에서 상담할지, 살롱에서 남겨 둔 룩을 볼지 */}
       <nav className="entrance-choices" aria-label="어디로 갈까요">
         <Link href="/wardrobe" className="entrance-choice">
           <span className="eyebrow">THE BOUTIQUE</span>
@@ -46,6 +46,11 @@ export function Entrance({ looks, showcase = [] }: { looks: Look[]; showcase?: s
           <span className="eyebrow">CONCIERGE DESK</span>
           <b>컨시어지에게 상담받기</b>
           <small>오늘의 코디, 착샷, 살까 말까를 부탁해요.</small>
+        </Link>
+        <Link href="/lookbook" className="entrance-choice">
+          <span className="eyebrow">THE SALON</span>
+          <b>살롱에서 룩 펼쳐 보기</b>
+          <small>남겨 둔 룩을 넘겨 보고, 쇼윈도에 걸 룩을 골라요.</small>
         </Link>
       </nav>
     </main>
