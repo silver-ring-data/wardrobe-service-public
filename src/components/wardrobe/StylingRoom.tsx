@@ -98,6 +98,10 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
   const top = Math.min(...occupied.map(({ slot }) => fittingZones[slot][2]));
   const bottom = Math.max(...occupied.map(({ slot }) => fittingZones[slot][2] + fittingZones[slot][4]));
   const heightPercent = occupied.length ? Math.max(24, bottom - top + 8) : 16;
+  // 패널의 피팅 영역은 담은 옷과 상관없이 전신 크기로 고정한다 (크게 보기는 담은 옷에 맞춘다)
+  const zones = Object.values(fittingZones);
+  const fixedTop = Math.min(...zones.map(z => z[2]));
+  const fixedHeight = Math.max(...zones.map(z => z[2] + z[4])) - fixedTop + 8;
 
   const fromLook = (look: LookSuggestion): Result => ({
     items: look.item_ids.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x),
@@ -163,7 +167,7 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
         <div className="fitting-stage">
-          <FittingRoom api={api} occupied={occupied} top={top} heightPercent={heightPercent} id="selected-list" />
+          <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
         </div>
       </section>
       {detail ? (

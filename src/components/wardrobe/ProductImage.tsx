@@ -13,7 +13,10 @@ export function Photo({ it, className }: { it: Item; className?: string }) {
  * 진열용 상품컷: 투명 여백을 잘라 같은 캔버스 크기로 맞추고, 그림자와 (담긴 상품만) 실루엣 외곽선을 그린다.
  * 원피스는 허리 너비를 58 단위로 맞춰 옷끼리 크기를 비슷하게 보정한다.
  */
-export function NormalizedImage({ it, garments, selected }: { it: Item; garments: boolean; selected: boolean }) {
+/** ground: 선반에 놓인 물건(3층 신발·가방)만 바닥 접지 그림자를 그린다. 4·5층 소품·주얼리는 벽 그림자만 */
+export function NormalizedImage({ it, garments, selected, ground = false }: { it: Item; garments: boolean; selected: boolean; ground?: boolean }) {
+  // 주얼리 줄처럼 가는 실루엣은 흐리면 그림자가 사라지므로, 먼저 굵게 부풀린 뒤 흐린다
+  const thin = it.seg === 'jewel';
   const fid = 'sil-' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const b = it.bounds;
   if (!b || !it.src) return <Photo it={it} className="item-img" />;
@@ -21,9 +24,11 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
   const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
   const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
-  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 205 : 300) : 170;
-  const maxW = garments ? (bottom ? 132 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
-  const scale = f ? 58 / f.waistWidth : Math.min(maxW / box.w, maxH / box.h);
+  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : 170;
+  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
+  // 허리 정보가 있는 옷(원피스 등)은 허리 폭으로 크기를 맞춘다. 원피스는 상의보다 작아 보여 더 크게 잡고, 칸 높이는 넘지 않게 한다
+  const waist = it.seg === 'dress' ? 72 : 58;
+  const scale = f ? Math.min(waist / f.waistWidth, maxH / box.h) : Math.min(maxW / box.w, maxH / box.h);
   const width = box.w * scale, height = box.h * scale;
   const x = f ? 90 - (f.waistX + f.waistWidth / 2 - box.x) * scale : (cw - width) / 2;
   const y = garments ? 22 : ch - height - 5;
@@ -42,9 +47,11 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
         </linearGradient>}
         <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
           <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
-          <feGaussianBlur in="solid" stdDeviation="2.5" result="blur" />
-          <feOffset in="blur" dx="5" dy="8" result="offset" />
-          <feFlood floodColor="#291b10" floodOpacity=".32" />
+          {/* 실사처럼 뭉뚱그린 그림자: 실루엣을 크게 흐려 뒤 벽에 비친 것처럼 둔다 (옷은 아래로, 물건은 살짝 위·옆으로) */}
+          {thin && <feMorphology in="solid" operator="dilate" radius="2.2" result="solid" />}
+          <feGaussianBlur in="solid" stdDeviation={garments ? 6 : thin ? 3.5 : 7} result="blur" />
+          <feOffset in="blur" dx={garments ? 12 : 11} dy={garments ? 14 : -6} result="offset" />
+          <feFlood floodColor="#100904" floodOpacity={garments ? '.7' : '.78'} />
           <feComposite in2="offset" operator="in" result="shadow" />
           {selected && <>
             <feMorphology in="solid" operator="dilate" radius="1.7" result="expanded" />
@@ -58,7 +65,14 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
+        {ground && <radialGradient id={fid + '-ground'}>
+          <stop offset="0" stopColor="#1d120a" stopOpacity=".65" />
+          <stop offset=".6" stopColor="#1d120a" stopOpacity=".25" />
+          <stop offset="1" stopColor="#1d120a" stopOpacity="0" />
+        </radialGradient>}
       </defs>
+      {/* 바닥(선반)에 닿는 접지 그림자 */}
+      {ground && <ellipse cx={x + width / 2} cy={y + height - 1} rx={width * 0.55} ry={Math.max(3, height * 0.07)} fill={`url(#${fid}-ground)`} />}
       {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke={`url(#${fid}-silver)`} strokeWidth="2" strokeLinecap="round" />}
       <g className="product-silhouette" data-outlined={selected} filter={`url(#${fid})`}>
         <svg x={x} y={y} width={width} height={height} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMin meet">
