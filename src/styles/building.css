@@ -739,3 +739,4 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .entrance-choice b { font-size: 22px; }
 /* 문 글자: 두 문짝 사이 선에 글자가 갈리지 않게 작은 명패 위에 */
 .storefront .entrance-door span { padding: 6px 14px 7px; background: #f7f1e6f0; border: 1px solid #c9b79c; opacity: .9; }
+.storefront .entrance-door span { position: relative; z-index: 1; background: #f7f1e6; opacity: 1; color: #4a3b2e; }
