@@ -1,0 +1,565 @@
+// PC AI 작업자 (PC에서 실행: npm run auto-register)
+//
+// 0. 앱 「AI 작업함」의 AI 연결이 꺼져 있으면 처리하지 않고 5분마다 확인만 한다 (지금 하던 작업은 마친다).
+//    AI 작업함의 요청(살까 말까 등)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
+//
+// 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
+//    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
+// 2. 대기열(앱 등록 창·ChatGPT·감시 폴더에서 들어온 옷)을 하나씩 가져와
+//    Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
+// 3. 실패한 옷은 실패/<id>/ 에 원본·결과·사유를 남기고 다시 시도하지 않는다.
+//    다시 하려면 그 폴더를 지우면 된다.
+import { spawn, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
+import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
+import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
+import { autoHair, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
+import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
+
+// ── 설정 ─────────────────────────────────────────────
+function loadEnv() {
+  const file = path.resolve('.env.local');
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].trim();
+  }
+}
+loadEnv();
+const TOKEN = process.env.INBOX_TOKEN || '';
+const BASE = (process.env.AUTO_REGISTER_URL || '').replace(/\/+$/, '');
+const DIR = process.env.AUTO_REGISTER_DIR || '';
+if (TOKEN.length < 32 || !/^https?:\/\//.test(BASE) || !DIR) {
+  console.error('.env.local에 INBOX_TOKEN(32자 이상), AUTO_REGISTER_URL, AUTO_REGISTER_DIR를 설정해 주세요.');
+  process.exit(1);
+}
+const POLL_MS = 15_000;
+/** AI 연결이 꺼져 있을 때 확인 간격 */
+const IDLE_MS = 5 * 60_000;
+const STEP_TIMEOUT = 8 * 60_000;
+const ONCE = process.argv.includes('--once');
+const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
+const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패');
+const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+
+const log = (...a: unknown[]) => console.log(new Date().toLocaleTimeString('ko-KR'), ...a);
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// ── 서버 ─────────────────────────────────────────────
+async function api(pathname: string, init: RequestInit = {}) {
+  const res = await fetch(BASE + pathname, { ...init, headers: { ...init.headers, Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({})) as { error?: string };
+    throw new Error(`${pathname} ${res.status}: ${body.error || res.statusText}`);
+  }
+  return res;
+}
+type Pending = { id: number; seg: Seg; name: string; option: string; source: string; source_url: string | null; attrs: Record<string, string> };
+
+// ── Codex ────────────────────────────────────────────
+let codexBin: [string, string[]] | null = null;
+function codexCommand(): [string, string[]] {
+  if (codexBin) return codexBin;
+  if (process.env.CODEX_BIN) return (codexBin = [process.env.CODEX_BIN, []]);
+  if (process.platform === 'win32') {
+    // Windows에서는 .cmd를 셸 없이 실행할 수 없어 Codex의 JS 진입점을 node로 직접 실행한다
+    const js = path.join(execSync('npm root -g').toString().trim(), '@openai', 'codex', 'bin', 'codex.js');
+    if (existsSync(js)) return (codexBin = [process.execPath, [js]]);
+  }
+  return (codexBin = ['codex', []]);
+}
+
+/** codex exec 한 번. 프롬프트는 stdin으로 넘긴다 (인자로 넘기면 멈추는 경우가 있다) */
+function codex(args: string[], prompt: string, cwd: string): Promise<string> {
+  const [bin, pre] = codexCommand();
+  // API 키가 잡혀 있으면 구독 대신 API 요금으로 처리되므로 지운다
+  const env = { ...process.env };
+  delete env.OPENAI_API_KEY;
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, [...pre, 'exec', '--skip-git-repo-check', '--ephemeral', '-s', 'workspace-write', '-C', cwd, ...args, '-'], { cwd, env, windowsHide: true });
+    let out = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { out += d; });
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Codex 응답 시간이 초과되었습니다.')); }, STEP_TIMEOUT);
+    child.on('error', e => { clearTimeout(timer); reject(e); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out);
+      else reject(new Error(`Codex 실패 (${code}): ${out.slice(-500)}`));
+    });
+    child.stdin.end(prompt);
+  });
+}
+
+/** 정해진 JSON 형식으로 답을 받는다 */
+async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
+  const schemaFile = path.join(cwd, `${name}.schema.json`), outFile = path.join(cwd, `${name}.json`);
+  writeFileSync(schemaFile, JSON.stringify(schema));
+  rmSync(outFile, { force: true });
+  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd);
+  return JSON.parse(readFileSync(outFile, 'utf8')) as T;
+}
+
+// ── 분석 ─────────────────────────────────────────────
+type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; review_reason: string };
+
+const ALL_SUBTYPES = [...new Set(Object.values(SUBTYPES).flat())];
+const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, 'notes'];
+const ANALYSIS_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'review_reason'],
+  properties: {
+    seg: { type: 'string', enum: CATS.map(c => c[0]) },
+    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+    name: { type: 'string' },
+    option: { type: 'string' },
+    attrs: {
+      type: 'object', additionalProperties: false, required: ATTR_KEYS,
+      properties: Object.fromEntries(ATTR_KEYS.map(k => [k, { type: 'string' }])),
+    },
+    details: { type: 'array', items: { type: 'string' } },
+    review_reason: { type: 'string' },
+  },
+};
+
+function analysisPrompt(p: Pending): string {
+  const memo = p.attrs.notes || '';
+  const known = Object.entries(p.attrs).filter(([k, v]) => k !== 'notes' && v).map(([k, v]) => `${k}=${v}`).join(', ');
+  return [
+    '첨부 사진의 옷(또는 잡화)을 개인 옷장 앱 규칙대로 분류해 JSON으로만 답한다.',
+    '',
+    '[분류]',
+    ...CATS.map(([seg, label, floor]) => `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 하나`),
+    '- 셋업은 같은 원단·디자인으로 맞춘 상하의(조끼와 하의 포함)를 함께 산 경우만이다. 상품명의 「세트」만 보고 셋업으로 정하지 않는다.',
+    '- 셔츠와 조끼처럼 겹쳐 입는 구성을 한 상품으로 산 경우는 하나의 상품으로 보고, 겉에 보이는 옷 기준으로 분류한다.',
+    '- 옷과 함께 판매된 벨트 등 부속품은 따로 분류하지 않고 본품의 디테일로 본다.',
+    '',
+    '[속성] 아래 선택지 안의 값만 쓴다. 판단할 수 없으면 빈 문자열. 여러 개는 쉼표로 구분한다. 선택지에 없는 내용은 notes에 짧게 적는다.',
+    '- season은 비우지 않는다. 사진만으로 확실하지 않아도 소재·두께·소매·비침으로 입을 계절을 추정한다 (코디 추천이 계절로 옷을 고르기 때문이다).',
+    ...OPTION_KEYS.map(k => `- ${k} (${ATTR_OPTIONS[k].label}${isMulti(k) ? ', 여러 개' : ''}): ${ATTR_OPTIONS[k].values.join(', ')}`),
+    '- heel_height: 굽 높이(예: 7cm), set_pieces: 셋업 구성(예: 조끼, 스커트), purchase_size: 구매 사이즈. 모르면 빈 문자열',
+    '',
+    '[나머지 항목]',
+    '- name: 이미 있는 상품명이 있으면 그대로 쓰고, 없으면 「색 + 특징 + 종류」의 짧은 한국어 이름을 만든다.',
+    '- option: 이미 있는 구매 옵션이 있으면 그대로, 없으면 「색 / 사이즈」(사이즈를 모르면 색만).',
+    '- details: 상품컷을 만들 때 꼭 보존해야 할 이 상품만의 디자인 디테일 (단추 수, 버클 모양, 끈의 유무와 위치, 스티치 등). 짧은 한국어 문장 2~6개. 사진 속 상태(옷걸이에 걸려 처짐, 끈이 풀려 늘어짐, 접힘, 구김)는 디자인이 아니므로 적지 않는다.',
+    '- review_reason: 사진만으로 대상 상품을 정할 수 없을 때(여러 상품이 섞여 무엇을 등록할지 모름, 상품이 대부분 가려짐 등)만 이유를 적는다. 그 밖에는 빈 문자열.',
+    '',
+    '[지금 알고 있는 정보]',
+    `- 상품명: ${p.name === '상품컷 대기 중인 옷' ? '(없음)' : p.name}`,
+    `- 구매 옵션: ${p.option || '(없음)'}`,
+    `- 등록할 때 고른 분류: seg=${p.seg}${p.attrs.subtype ? `, subtype=${p.attrs.subtype}` : ''} (대략 고른 값일 수 있다)`,
+    ...(known ? [`- 이미 적힌 속성: ${known}`] : []),
+    ...(memo ? [`- 주인 메모 (가장 우선한다): ${memo}`] : []),
+    ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
+  ].join('\n');
+}
+
+// ── 상품컷 ───────────────────────────────────────────
+/** 투명 배경과 여백을 직접 확인한다. 문제가 있으면 고칠 점을 돌려준다 */
+async function localCheck(file: string): Promise<string[]> {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height, alpha = (x: number, y: number) => data[(y * W + x) * 4 + 3];
+  const problems: string[] = [];
+  if ([alpha(2, 2), alpha(W - 3, 2), alpha(2, H - 3), alpha(W - 3, H - 3)].some(a => a > 20)) problems.push('배경이 투명하지 않다. 진짜 투명 알파 배경으로 만든다.');
+  let minX = W, maxX = 0, minY = H, maxY = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (alpha(x, y) > 20) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const edge = Math.min(minX, minY, W - 1 - maxX, H - 1 - maxY) / Math.min(W, H);
+  if (edge < 0.02) problems.push('상품이 캔버스 가장자리에 닿아 잘렸다. 여백 약 10%를 둔다.');
+  return problems;
+}
+
+async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[] }> {
+  let fix: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const out = path.join(work, `cut-${attempt}.png`);
+    log(`  상품컷 생성 ${attempt}차`);
+    await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work);
+    if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
+    const local = await localCheck(out);
+    const review = local.length ? { pass: false, problems: local }
+      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [original, out], {
+        type: 'object', additionalProperties: false, required: ['pass', 'problems'],
+        properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+      }, work, `review-${attempt}`);
+    if (review.pass) return { cut: out, problems: [] };
+    log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    fix = review.problems;
+  }
+  return { cut: '', problems: fix };
+}
+
+// ── 대기열 처리 ──────────────────────────────────────
+function fail(id: number, reason: string, work: string) {
+  const dest = path.join(FAILED, String(id));
+  rmSync(dest, { recursive: true, force: true });
+  renameSync(work, dest);
+  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n이 폴더를 지우면 다음 실행 때 다시 시도합니다.\n');
+  log(`  실패 → ${dest}: ${reason}`);
+}
+
+async function processOne(p: Pending) {
+  log(`#${p.id} ${p.name} 처리 시작`);
+  const work = path.join(WORK, String(p.id));
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  try {
+    const res = await api(`/api/inbox/${p.id}`);
+    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+    const original = path.join(work, 'original' + ext);
+    writeFileSync(original, Buffer.from(await res.arrayBuffer()));
+
+    log('  분석');
+    const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
+    if (a.review_reason.trim()) return fail(p.id, `분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 넣어 주세요.`, work);
+
+    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
+    const { cut, problems } = await makeCut(piece, original, work);
+    if (!cut) return fail(p.id, `상품컷 검수 불통과: ${problems.join(' / ')}`, work);
+
+    const form = new FormData();
+    form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
+    form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
+    const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
+    log(`#${p.id} 완료: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
+    rmSync(work, { recursive: true, force: true });
+  } catch (e) {
+    fail(p.id, e instanceof Error ? e.message : String(e), work);
+  }
+}
+
+// ── 감시 폴더 → 대기열 ───────────────────────────────
+const sizes = new Map<string, number>();
+async function intakeFolder() {
+  for (const f of readdirSync(DIR)) {
+    if (!IMAGE_EXT.test(f)) continue;
+    const file = path.join(DIR, f);
+    const size = statSync(file).size;
+    // 복사가 끝났는지: 크기가 한 번 더 같게 보일 때 올린다
+    if (sizes.get(f) !== size) { sizes.set(f, size); continue; }
+    sizes.delete(f);
+    const txtFile = file.replace(IMAGE_EXT, '.txt');
+    const txt = existsSync(txtFile) ? readFileSync(txtFile, 'utf8') : '';
+    const url = txt.match(/https:\/\/\S+/)?.[0] || '';
+    const memo = txt.replace(url, '').trim();
+    const form = new FormData();
+    form.set('image', new Blob([readFileSync(file)], { type: MIME[path.extname(f).toLowerCase()] }), f);
+    if (url) form.set('source_url', url);
+    if (memo) form.set('memo', memo);
+    try {
+      const { id } = await (await api('/api/inbox', { method: 'POST', body: form })).json() as { id: number };
+      renameSync(file, path.join(UPLOADED, `${id}-${f}`));
+      if (txt) renameSync(txtFile, path.join(UPLOADED, `${id}-${path.basename(txtFile)}`));
+      log(`폴더 → 대기열 #${id}: ${f}`);
+    } catch (e) {
+      log(`폴더 사진을 올리지 못했습니다 (${f}): ${e instanceof Error ? e.message : e}`);
+    }
+  }
+}
+
+// ── AI 작업함: 살까 말까 ─────────────────────────────
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; styles?: string[]; edits?: { style: string; image: string; change: string }[] }; has_image: boolean };
+type Brief = Record<string, unknown> & { id: number };
+
+const PURCHASE_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['name', 'seg', 'subtype', 'verdict', 'headline', 'reason', 'duplicates', 'pair_ids'],
+  properties: {
+    name: { type: 'string' },
+    seg: { type: 'string', enum: CATS.map(c => c[0]) },
+    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+    verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
+    headline: { type: 'string' },
+    reason: { type: 'string' },
+    duplicates: {
+      type: 'array', items: {
+        type: 'object', additionalProperties: false, required: ['id', 'level', 'why'],
+        properties: { id: { type: 'integer' }, level: { type: 'string', enum: ['same', 'similar'] }, why: { type: 'string' } },
+      },
+    },
+    pair_ids: { type: 'array', items: { type: 'integer' } },
+  },
+};
+
+function purchasePrompt(job: Job, wardrobe: Brief[]): string {
+  return [
+    '너는 개인 옷장 조언자다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고 JSON으로만 답한다.',
+    '',
+    '[판단 기준]',
+    '- skip: 거의 같은 옷(같은 종류·비슷한 색·비슷한 형태)이 이미 있다',
+    '- think: 비슷한 옷이 있거나, 같이 입을 수 있는 옷이 3벌 미만이다',
+    '- buy: 겹치는 옷이 없고 같이 입을 옷이 충분하다',
+    '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
+    '- pair_ids: 이 옷과 같이 입기 좋은 내 옷 id (계절이 맞는 것, 최대 8개). 목록에 있는 id만 쓴다',
+    '- name: 이 옷의 짧은 한국어 이름 (주인이 적은 이름이 있으면 그대로). seg·subtype: 아래 분류 중 하나',
+    ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
+    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    '',
+    '[주인이 남긴 정보]',
+    `- 이름: ${job.input.name || '(없음)'}`,
+    ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
+    ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+// ── AI 작업함: 코디 추천 ─────────────────────────────
+const OUTFIT_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['looks'],
+  properties: {
+    looks: {
+      type: 'array', items: {
+        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids'],
+        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+      },
+    },
+  },
+};
+
+function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const base = (job.input.base_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
+  const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  return [
+    '너는 개인 옷장의 스타일리스트다. 아래 내 옷장 목록에 있는 옷만 써서 서로 다른 코디 3개를 만들고 JSON으로만 답한다.',
+    '',
+    '[규칙]',
+    '- item_ids에는 목록에 있는 id만 쓴다. 기준 옷이 있으면 모든 코디에 넣는다',
+    '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나는 꼭 넣는다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
+    '- 계절(season): 간절기(봄·가을) 옷은 유연하게 섞어도 된다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음)은 한 코디에 함께 넣지 않고, 겨울 전용 옷과 여름 옷(여름이 있고 가을·겨울이 없음)도 함께 넣지 않는다',
+    `- 오늘은 ${today}이다. 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
+    '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
+    '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
+    '- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
+    '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
+    '',
+    '[요청]',
+    job.input.request || '(따로 없음. 기준 옷을 살리는 코디)',
+    ...(base.length ? ['', '[기준 옷]', JSON.stringify(base)] : []),
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+// ── AI 작업함: 매장 모델 얼굴 · 착샷 ─────────────────
+const EXT: Record<string, string> = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg' };
+
+/** Storage 파일을 참고 이미지로 받아 둔다 */
+async function download(storagePath: string, dest: string): Promise<string> {
+  const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath));
+  const file = dest + (EXT[res.headers.get('content-type') || ''] || '.png');
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
+}
+
+/** 만든 이미지를 서버에 올리고 Storage 경로를 받는다 */
+async function upload(jobId: number, file: string, folder: 'looks' | 'models'): Promise<string> {
+  const form = new FormData();
+  form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
+  form.set('folder', folder);
+  const { path: stored } = await (await api(`/api/worker/jobs/${jobId}/upload`, { method: 'POST', body: form })).json() as { path: string };
+  return stored;
+}
+
+/** 이미지 하나를 만든다. 지정한 경로에 파일이 없으면 실패로 본다 */
+async function imagegen(prompt: string, refs: string[], out: string, work: string) {
+  await codex(refs.flatMap(r => ['-i', r]), prompt, work);
+  if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
+}
+
+const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예인을 닮게 하지 않는다. 과한 노출이나 성적인 연출, 글자·로고·워터마크는 넣지 않는다.';
+
+async function processModelSamples(job: Job, work: string) {
+  const samples: { style: string; image: string }[] = [];
+  // 얼굴 고치기: 보관함의 얼굴을 참고 이미지로 넘겨 적은 부분만 바꾼다
+  for (const [i, e] of (job.input.edits ?? []).entries()) {
+    log(`  얼굴 고치기: ${e.change}`);
+    const ref = await download(e.image, path.join(work, `base-${i}`));
+    const out = path.join(work, `edit-${i}.png`).replace(/\\/g, '/');
+    await imagegen([
+      `$imagegen 스킬로 첨부한 사진을 편집해. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+      '', '첨부 사진과 같은 사람이다. 옷·머리·조명·배경·구도·표정·피부 톤·얼굴형은 그대로 두고 아래만 바꾼다.', SAFE_PERSON,
+      `바꿀 점: ${e.change}`,
+      '바꾸는 정도는 자연스럽고 조금만. 그 밖의 이목구비는 원본과 같게 둔다. 사진처럼 사실적으로, 원본과 같은 비율.',
+    ].join('\n'), [ref], out, work);
+    samples.push({ style: e.style, image: await upload(job.id, out, 'models') });
+  }
+  if (job.input.edits?.length) return { samples };
+  // 요청에 스타일이 있으면 그 스타일만 만든다 (특정 스타일만 다시 만들 때)
+  for (const f of FACE_STYLES.filter(f => !job.input.styles?.length || job.input.styles.includes(f.key))) {
+    log(`  얼굴 샘플: ${f.label}`);
+    const out = path.join(work, `face-${f.key}.png`).replace(/\\/g, '/');
+    await imagegen([
+      `$imagegen 스킬로 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+      '', 'Maison Eun 옷장 앱의 매장 모델 얼굴 샘플 사진. 20대 한국인 여성 패션 모델.', SAFE_PERSON,
+      `얼굴 분위기: ${f.label} — ${f.face}. (${f.vibe}. 이 옷은 입히지 않고 분위기 설명에만 쓴다)`,
+      '구도: 가슴 위 상반신, 정면, 카메라를 본다. 흰색 무지 라운드넥 티셔츠. 머리는 어깨 아래 긴 생머리를 자연스럽게 풀어 내린다.',
+      '조명은 부드러운 스튜디오 자연광, 배경은 따뜻한 아이보리 단색. 사진처럼 사실적으로, 세로 4:5.',
+      '다른 스타일 샘플과 비교할 수 있도록 옷·조명·구도·배경은 바꾸지 않고 얼굴 분위기만 다르게 한다.',
+    ].join('\n'), [], out, work);
+    samples.push({ style: f.key, image: await upload(job.id, out, 'models') });
+  }
+  return { samples };
+}
+
+type ShotContext = {
+  items: { id: number; name: string; role: string; subtype: string; color?: string; image: string }[];
+  body: Record<string, unknown>; face: { image: string; style: string } | null;
+};
+
+function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[]): string {
+  const b = ctx.body;
+  const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
+  const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
+  const hair = HAIRS.find(h => h.key === hairKey);
+  const model = job.input.model === 'mannequin'
+    ? '부티크 진열용 무광 아이보리 마네킹. 이목구비 없는 매끈한 머리, 표준 체형, 받침대가 보인다. 헤어 소품이 있으면 마네킹 머리에 단다.'
+    : [
+      job.input.model === 'faceless'
+        ? '얼굴이 보이지 않는 AI 모델. 코 아래부터만 화면에 들어오게 자른다. 헤어 소품이 있으면 소품이 보이도록 머리를 살짝 돌린 옆모습으로 한다.'
+        : `마지막 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
+      body ? `체형은 ${body}에 맞춘 자연스러운 비율.` : '자연스러운 표준 체형.',
+      hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
+    ].join(' ');
+  return [
+    `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+    '', '[참고 이미지]',
+    ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
+    ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 따뜻한 아이보리 스튜디오 배경, 부드러운 조명, 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[모델]', model,
+    '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
+    '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
+    ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
+  ].join('\n');
+}
+
+async function processLookImage(job: Job, work: string) {
+  const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as ShotContext;
+  if (ctx.items.length < 2) throw new Error('상품컷이 있는 옷이 두 벌 이상 필요합니다.');
+  const refs: string[] = [];
+  for (const it of ctx.items) refs.push(await download(it.image, path.join(work, `item-${it.id}`)));
+  const hasFace = job.input.model === 'face' || !job.input.model;
+  if (hasFace) {
+    if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. AI 작업함에서 먼저 골라 주세요.');
+    refs.push(await download(ctx.face.image, path.join(work, 'face')));
+  }
+  let fix: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
+    log(`  착샷 생성 ${attempt}차`);
+    await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    const review = await codexJson<{ pass: boolean; problems: string[] }>([
+      `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
+      '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
+      '- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다',
+      '- 전신이 잘리지 않고 보인다. 손·발·자세가 심하게 어색하지 않다',
+      ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
+      '- 글자·로고·워터마크가 없다',
+      '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
+    ].join('\n'), [...refs, out], {
+      type: 'object', additionalProperties: false, required: ['pass', 'problems'],
+      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+    }, work, `shot-review-${attempt}`);
+    if (review.pass) return { image: await upload(job.id, out, 'looks') };
+    log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    fix = review.problems;
+  }
+  throw new Error(`착샷 검수 불통과: ${fix.join(' / ')}`);
+}
+
+async function processJob(job: Job) {
+  const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
+  if (!ok) return;
+  const work = path.join(WORK, `job-${job.id}`);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    if (job.kind === 'model_samples' || job.kind === 'look_image') {
+      log(`작업 #${job.id} ${job.kind === 'look_image' ? '착샷' : '매장 모델 얼굴 샘플'} 시작`);
+      const result = job.kind === 'look_image' ? await processLookImage(job, work) : await processModelSamples(job, work);
+      await post({ action: 'done', kind: job.kind, result });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
+    if (job.kind === 'outfit') {
+      log(`작업 #${job.id} 코디 추천 시작`);
+      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const result = await codexJson<{ looks: { title: string }[] }>(outfitPrompt(job, items, style), [], OUTFIT_SCHEMA, work, 'outfit');
+      await post({ action: 'done', kind: 'outfit', result });
+      log(`작업 #${job.id} 완료: ${result.looks.map(l => l.title).join(' / ')}`);
+      return;
+    }
+    if (job.kind !== 'purchase') throw new Error('아직 처리할 수 없는 종류의 작업입니다.');
+    log(`작업 #${job.id} 살까 말까 시작`);
+    if (!job.has_image) throw new Error('사진이 없는 요청입니다.');
+    const res = await api(`/api/worker/jobs/${job.id}`);
+    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+    const photo = path.join(work, 'photo' + ext);
+    writeFileSync(photo, Buffer.from(await res.arrayBuffer()));
+    const { items } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[] };
+    const result = await codexJson<Record<string, unknown>>(purchasePrompt(job, items), [photo], PURCHASE_SCHEMA, work, 'purchase');
+    await post({ action: 'done', kind: 'purchase', result });
+    log(`작업 #${job.id} 완료: ${result.headline}`);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    log(`작업 #${job.id} 실패: ${message}`);
+    await post({ action: 'fail', error: message }).catch(() => {});
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** AI 연결이 켜져 있는지 확인하고 마지막 확인 시각을 남긴다 */
+async function aiEnabled(): Promise<boolean> {
+  const { enabled } = await (await api('/api/worker')).json() as { enabled: boolean };
+  return enabled;
+}
+
+/** 작업함 요청 → 상품컷 대기열 순으로 하나씩 처리한다. 하나 끝날 때마다 AI 연결을 다시 확인한다 */
+async function processAll() {
+  const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
+  for (const job of jobs) {
+    await processJob(job);
+    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
+  }
+  const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
+  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) {
+    await processOne(p);
+    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
+  }
+}
+
+async function main() {
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
+  // 이전 실행에서 남은 작업 폴더는 지운다
+  for (const d of readdirSync(WORK)) rmSync(path.join(WORK, d), { recursive: true, force: true });
+  let wasEnabled: boolean | null = null;
+  for (;;) {
+    let enabled = false;
+    try {
+      // 폴더 사진을 대기열에 올리는 것은 AI를 쓰지 않으므로 AI 연결과 상관없이 한다
+      await intakeFolder();
+      // 한 번만 실행할 때는 복사 완료 확인을 기다렸다가 폴더 사진까지 올린 뒤 처리한다
+      if (ONCE) { await sleep(1500); await intakeFolder(); }
+      enabled = await aiEnabled();
+      if (enabled !== wasEnabled) log(enabled ? 'AI 연결 켜짐: 대기 중인 요청을 처리합니다.' : 'AI 연결 꺼짐: 5분마다 확인만 합니다.');
+      wasEnabled = enabled;
+      if (enabled) await processAll();
+    } catch (e) { log('서버 확인 실패:', e instanceof Error ? e.message : e); }
+    if (ONCE) break;
+    await sleep(enabled ? POLL_MS : IDLE_MS);
+  }
+}
+
+main();

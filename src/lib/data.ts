@@ -9,8 +9,8 @@ export type DataMode = 'supabase' | 'local';
 // Supabase가 없으면 src/data/seed-items.json + public/local-assets 이미지로 돈다.
 const localSrc = (it: Item) => (it.image ? `/local-assets/${it.image}` : it.thumb_url || undefined);
 
-/** 상품컷 고정 주소 (src/app/img). 서명 URL과 달리 매번 같아서 브라우저가 캐시한다 */
-export const imgUrl = (path: string) => '/img/' + path.split('/').map(encodeURIComponent).join('/');
+import { imgUrl } from './img-url';
+export { imgUrl };
 
 export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
   if (!supabaseEnabled()) {

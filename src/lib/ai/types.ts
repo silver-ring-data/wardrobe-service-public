@@ -1,7 +1,7 @@
-// AI 서버 액션이 화면에 돌려주는 형태. 화면과 서버가 같이 쓴다.
+// 옷장 판단 서버 액션(ai-actions)이 화면에 돌려주는 형태. 화면과 서버가 같이 쓴다.
 import type { Attrs, Seg } from '@/lib/wardrobe';
 
-/** 사진·링크 분석 결과 (저장 전 후보) */
+/** 살까 말까에 넘기는 새 옷 정보 (화면에서 고른 분류·속성) */
 export type Analysis = {
   seg: Seg;
   name: string;
@@ -11,6 +11,9 @@ export type Analysis = {
   image_url?: string;
   source_url?: string;
 };
+
+/** 링크에서 읽은 상품명·대표 사진 */
+export type LinkInfo = { name: string; image_url?: string; source_url: string };
 
 export type Thumb = { id: number; name: string; src?: string };
 

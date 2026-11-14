@@ -1,0 +1,68 @@
+'use client';
+import { useRef, useState, type CSSProperties } from 'react';
+import { cat, itemSubtype, type Item } from '@/lib/wardrobe';
+import { Photo } from '@/components/wardrobe/ProductImage';
+import { fittingSlot, fittingZones, type FittingSlot } from '@/components/wardrobe/StylingRoom';
+
+/**
+ * 코디를 Styling room처럼 몸의 위치대로 겹쳐 보여 준다 (배치 기준은 Styling room과 같다).
+ * 옷을 누르면 상세를 연다.
+ */
+export function LookBoard({ items, onOpen }: { items: Item[]; onOpen: (it: Item) => void }) {
+  const occupied = (Object.keys(fittingZones) as FittingSlot[])
+    .map(slot => ({ slot, items: items.filter(item => fittingSlot(item) === slot) }))
+    .filter(({ items }) => items.length);
+  if (!occupied.length) return null;
+  const top = Math.min(...occupied.map(({ slot }) => fittingZones[slot][2]));
+  const bottom = Math.max(...occupied.map(({ slot }) => fittingZones[slot][2] + fittingZones[slot][4]));
+  const heightPercent = Math.max(24, bottom - top + 8);
+  return (
+    <div className="look-board" style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+      {occupied.map(({ slot, items: list }) => {
+        const [label, x, y, width, height, layer] = fittingZones[slot];
+        return (
+          <section key={slot} className="fitting-slot" data-slot={slot} aria-label={label} style={{
+            left: x + '%', top: ((y - top + 4) / heightPercent * 100) + '%', width: width + '%',
+            '--zone-space': ((100 - x - width) / width * 100) + '%', '--item-height': (height * 150 / 106) + 'cqw', zIndex: layer,
+          } as CSSProperties}>
+            <ul>
+              {list.map((it, index) => (
+                <li key={it.id} title={it.name} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
+                  <button type="button" className="selected-open" aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
+                    <Photo it={it} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 옷 하나의 간단한 상세 (AI 작업함에서 코디 속 옷을 눌렀을 때) */
+export function useItemPeek() {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [item, setItem] = useState<Item | null>(null);
+  const open = (it: Item) => { setItem(it); requestAnimationFrame(() => ref.current?.showModal()); };
+  const a = item?.attrs ?? {};
+  const facts = item ? ([
+    ['분류', [cat(item.seg)?.[1], itemSubtype(item)].filter(Boolean).join(' · ')],
+    ['색', [a.color, a.point].filter(Boolean).join(' · ')], ['계절', a.season], ['소재', a.material],
+    ['핏 · 기장', [a.fit, a.length].filter(Boolean).join(' · ')], ['분위기', a.mood], ['용도', a.tpo], ['옵션', item.option],
+  ] as [string, string | undefined][]).filter(([, v]) => v) : [];
+  const dialog = (
+    <dialog ref={ref} className="item-peek" aria-label={item?.name ?? '옷 상세'} onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
+      {item && <>
+        <div className="item-peek-photo"><Photo it={item} /></div>
+        <div className="item-peek-info">
+          <h3>{item.name}</h3>
+          <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <button type="button" className="text-link" onClick={() => ref.current?.close()}>닫기</button>
+        </div>
+      </>}
+    </dialog>
+  );
+  return { open, dialog };
+}

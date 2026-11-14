@@ -4,9 +4,9 @@ import { useEffect, type ReactNode } from 'react';
 import { getSettings } from './settings';
 import { applyNotes, applyTheme } from './theme';
 
-export type Page = 'home' | 'wardrobe' | 'lookbook' | 'profile';
+export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
-const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['lookbook', '/lookbook', '룩북'], ['profile', '/profile', '내 정보']];
+const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['lookbook', '/lookbook', '룩북'], ['ai', '/ai', 'AI 작업함'], ['profile', '/profile', '내 정보']];
 
 /** 상단 메뉴. 옷장 화면 안에서는 쇼윈도·옷장 링크가 페이지 이동 대신 층 이동이 된다.
  * side: 오른쪽 자리 (옷장 화면은 옷 검색). 로그아웃은 내 정보 화면 아래에 있다 */

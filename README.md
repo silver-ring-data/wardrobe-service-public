@@ -21,6 +21,15 @@
 
 서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 내 정보 화면 아래 `로그아웃`으로 쿠키를 지운다.
 
+### ChatGPT 연결 (MCP)
+
+ChatGPT에서 옷장을 조회하고 옷·코디를 등록할 수 있도록 `/mcp`에 MCP 서버를 둔다.
+
+- 연결: ChatGPT → 플러그인 → `+` → 사용자 지정 MCP 서버 추가. 서버 URL은 `https://<배포 주소>/mcp`, 인증은 OAuth.
+- 연결할 때 사이트의 연결 허용 화면에서 주인 비밀번호(`APP_PASSWORD`)를 확인한다. 구경 비밀번호로는 연결할 수 없다.
+- 토큰은 DB에 저장하지 않는 서명 토큰이다. `APP_PASSWORD`를 바꾸면 발급된 토큰이 모두 무효가 되어 다시 연결해야 한다.
+- 도구: 읽기(`get_wardrobe_schema`, `search_items`, `get_item`, `list_looks`, `read_product_link`), 쓰기(`register_item`, `update_item`, `save_look`). 삭제 도구는 두지 않는다.
+
 ## 실행
 
 ```bash
@@ -44,8 +53,8 @@ npm run dev
 ## 폴더
 
 ```
-src/app/              페이지, 서버 액션(actions.ts)
-src/components/wardrobe/  옷장 화면 (Boutique, ListView, DetailPanel, StylingRoom …)
+src/app/              페이지, 서버 액션(actions.ts), MCP(mcp/)·OAuth(oauth/, .well-known/)
+src/components/wardrobe/  옷장 화면 (Building, ListView, DetailPanel, StylingRoom …)
 src/components/site/      헤더, 룩북, 내 정보
 src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
 public/interiors/     매장 벽·선반 이미지

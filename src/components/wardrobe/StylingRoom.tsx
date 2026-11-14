@@ -10,7 +10,7 @@ import type { Api } from './types';
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이(상의 목 부분 위) → 옷 순서로 쌓는다.
 // 피팅룸은 패널 높이 안에 들어가야 해서 세로로 길어질수록 전부 작아진다. 그래서 세로 간격은 촘촘하게, 아이템은 크게 잡는다.
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
-const fittingZones = {
+export const fittingZones = {
   hat: ['머리', 44, 0, 26, 12, 7],
   hair: ['헤어 소품', 18, 4, 15, 8, 8],
   eyes: ['눈', 39, 7, 22, 6, 8],
@@ -20,7 +20,7 @@ const fittingZones = {
   scarf: ['목과 어깨', 74, 48, 26, 38, 7],
   outer: ['아우터', 4, 8, 54, 74, 3],
   top: ['상의', 29, 10, 52, 46, 5],
-  dress: ['원피스 · 세트', 27, 10, 54, 82, 4],
+  dress: ['원피스 · 셋업', 27, 10, 54, 82, 4],
   belt: ['허리', 34, 46, 30, 9, 7],
   bottom: ['하의', 32, 35, 44, 41, 4],
   legwear: ['레그웨어', 36, 57, 36, 15, 1],
@@ -33,7 +33,7 @@ const fittingZones = {
   acc: ['소품', 70, 30, 19, 13, 8],
 } as const;
 
-type FittingSlot = keyof typeof fittingZones;
+export type FittingSlot = keyof typeof fittingZones;
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', '헤어 소품': 'hair', 안경: 'eyes', 선글라스: 'eyes',
@@ -43,7 +43,7 @@ const subtypeZones: Partial<Record<string, FittingSlot>> = {
   시계: 'wrist', 팔찌: 'wrist', 반지: 'hand',
 };
 
-function fittingSlot(item: Item): FittingSlot {
+export function fittingSlot(item: Item): FittingSlot {
   const subtype = String(item.attrs.subtype ?? '').trim();
   const itemRole = role(item);
   if (itemRole === 'acc' && (subtype === '스타킹' || /착시\s*스타킹|타이츠|\btights\b/i.test(item.name))) return 'tights';
@@ -55,7 +55,7 @@ function fittingSlot(item: Item): FittingSlot {
 }
 type Result = { items: Item[]; added: number[]; reason: string };
 
-/** 규칙 조합: 비어 있는 역할(상하의·슈즈·백·액세서리)을 무드 태그 우선으로 채운다. AI를 쓸 수 없을 때(구경 모드 등) 쓴다 */
+/** 화면 규칙 조합: 비어 있는 역할(상하의·슈즈·백·액세서리)을 무드 태그 우선으로 채운다. 서버 조합을 쓸 수 없을 때(구경 모드 등) 쓴다 */
 function propose(api: Api, avoid: string[]): Result {
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
   const roles = new Set(chosen.map(role)), needs: Role[] = [];
@@ -71,7 +71,7 @@ function propose(api: Api, avoid: string[]): Result {
   }
   return {
     items: [...chosen, ...added], added: added.map(x => x.id),
-    reason: added.length ? `AI 제안을 받지 못해 태그로 조합했어요. ${api.mood} 무드를 먼저 참고하고, 비어 있던 ${added.map(x => cat(x.seg)?.[1]).join(' · ')}를 보유한 상품컷에서 골랐어요.` : '추가할 상품을 찾지 못해 고른 아이템만 모았어요.',
+    reason: added.length ? `태그로 조합했어요. ${api.mood} 무드를 먼저 참고하고, 비어 있던 ${added.map(x => cat(x.seg)?.[1]).join(' · ')}를 보유한 상품컷에서 골랐어요.` : '추가할 상품을 찾지 못해 고른 아이템만 모았어요.',
   };
 }
 
@@ -111,7 +111,7 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
       setTitle(api.mood + ' 코디');
       return dialog.current?.showModal();
     }
-    // AI 조합 (보유 옷 중 규칙으로 거른 후보 안에서만 고른다). 실패하면 화면의 규칙 조합으로 대신한다
+    // 서버 규칙 조합 (계절이 맞는 보유 옷 중 무드·용도 순). 실패하면 화면의 규칙 조합으로 대신한다
     setThinking(true);
     try {
       const r = api.readOnly ? null : await recommendLooks(api.selection, { mood: api.mood, avoid }).catch(() => null);
