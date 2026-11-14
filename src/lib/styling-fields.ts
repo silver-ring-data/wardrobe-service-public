@@ -6,7 +6,7 @@ const labels = {
   "detail": "디테일",
   "neckline": "넥라인",
   "sleeve": "소매",
-  "set_pieces": "세트 구성",
+  "set_pieces": "셋업 구성",
   "waist_rise": "허리 높이",
   "heel_height": "굽높이",
   "heel_shape": "굽 형태",
@@ -30,7 +30,7 @@ export function stylingFields(item: Item): [Field, string][] {
   const keys: Field[] = [];
   if (group === 'outer') keys.push('length', 'fit', 'detail');
   if (group === 'dress' || group === 'top') keys.push('length', 'fit', 'neckline', 'sleeve', 'sheerness', 'detail');
-  if (subtype === '세트') keys.push('set_pieces');
+  if (subtype === '셋업') keys.push('set_pieces');
   if (group === 'bottom') keys.push('length', 'waist_rise', 'fit', 'detail');
   if (group === 'shoes') {
     keys.push('heel_height', 'toe_shape', 'heel_shape');

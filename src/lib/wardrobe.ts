@@ -37,7 +37,7 @@ export type Item = {
 
 // [키, 한글 이름, 층, 영문 이름]
 export const CATS: [Seg, string, number, string][] = [
-  ['outer', '아우터', 2, 'Outerwear'], ['dress', '원피스 · 세트', 2, 'Dresses & sets'],
+  ['outer', '아우터', 2, 'Outerwear'], ['dress', '원피스 · 셋업', 2, 'Dresses & set-ups'],
   ['top', '상의', 2, 'Tops'], ['bottom', '하의', 2, 'Bottoms'],
   ['heels', '힐 · 플랫', 3, 'Heels & flats'], ['casual', '부츠 · 스니커즈', 3, 'Boots & sneakers'],
   ['bigbag', '숄더 · 토트', 3, 'Shoulder bags'], ['minibag', '미니 · 클러치', 3, 'Small leather goods'],
@@ -73,7 +73,7 @@ export const ITEM_FLOORS = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소
 
 export const SUBTYPES: Record<Seg, readonly string[]> = {
   outer: ['점퍼', '코트', '재킷', '패딩', '가디건', '베스트', '기타'],
-  dress: ['원피스', '세트', '점프슈트', '기타'],
+  dress: ['원피스', '셋업', '점프슈트', '기타'],
   top: ['티셔츠', '셔츠', '블라우스', '니트', '맨투맨', '후드', '민소매', '기타'],
   bottom: ['팬츠', '데님', '스커트', '쇼츠', '기타'],
   heels: ['힐', '플랫', '로퍼', '기타'],
