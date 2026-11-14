@@ -1,0 +1,27 @@
+// 외부(ChatGPT·자동 등록)에서 받은 속성 중 정해진 선택지에 맞는 값만 남긴다.
+// 브라우저·서버·자동 등록 스크립트가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
+import { ATTR_OPTIONS, isMulti, joinValues, optionValues, type OptionKey } from './attr-options';
+import type { Item } from './wardrobe';
+
+export const OPTION_KEYS = Object.keys(ATTR_OPTIONS) as OptionKey[];
+
+/** 선택지 밖 값은 dropped로 돌려준다. 빈 문자열은 삭제 표시로 둔다 */
+export function cleanAttrs(input: Record<string, string | undefined>, ctx: Pick<Item, 'seg' | 'name' | 'attrs'>) {
+  const out: Record<string, string> = {}, dropped: string[] = [];
+  for (const [key, raw] of Object.entries(input)) {
+    if (raw === undefined) continue;
+    const value = raw.trim();
+    if (key === 'notes') { out.notes = value.slice(0, 300); continue; }
+    if (!OPTION_KEYS.includes(key as OptionKey)) { dropped.push(key); continue; }
+    if (!value) { out[key] = ''; continue; }
+    const k = key as OptionKey, allowed = optionValues(k, ctx);
+    if (isMulti(k)) {
+      const parts = value === '사계절' && k === 'season' ? [...allowed] : value.split(/[,·]/).map(s => s.trim());
+      const kept = allowed.filter(v => parts.includes(v));
+      if (kept.length) out[k] = joinValues(k, kept);
+      if (kept.length < parts.length) dropped.push(`${k}=${parts.filter(p => !kept.includes(p)).join('/')}`);
+    } else if (allowed.includes(value)) out[k] = value;
+    else dropped.push(`${k}=${value}`);
+  }
+  return { attrs: out, dropped };
+}
