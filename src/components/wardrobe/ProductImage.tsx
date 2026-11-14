@@ -42,9 +42,10 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
         </linearGradient>}
         <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
           <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
-          <feGaussianBlur in="solid" stdDeviation="2.5" result="blur" />
-          <feOffset in="blur" dx="5" dy="8" result="offset" />
-          <feFlood floodColor="#291b10" floodOpacity=".32" />
+          {/* 실사처럼 뭉뚱그린 그림자: 실루엣을 크게 흐려 뒤 벽에 비친 것처럼 둔다 (옷은 아래로, 물건은 살짝 위·옆으로) */}
+          <feGaussianBlur in="solid" stdDeviation={garments ? 5 : 7} result="blur" />
+          <feOffset in="blur" dx={garments ? 6 : 5} dy={garments ? 9 : -2} result="offset" />
+          <feFlood floodColor="#291b10" floodOpacity={garments ? '.3' : '.34'} />
           <feComposite in2="offset" operator="in" result="shadow" />
           {selected && <>
             <feMorphology in="solid" operator="dilate" radius="1.7" result="expanded" />
@@ -58,7 +59,14 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
             <feMergeNode in="SourceGraphic" />
           </feMerge>
         </filter>
+        {!garments && <radialGradient id={fid + '-ground'}>
+          <stop offset="0" stopColor="#1d120a" stopOpacity=".5" />
+          <stop offset=".6" stopColor="#1d120a" stopOpacity=".18" />
+          <stop offset="1" stopColor="#1d120a" stopOpacity="0" />
+        </radialGradient>}
       </defs>
+      {/* 바닥(선반)에 닿는 접지 그림자 */}
+      {!garments && <ellipse cx={x + width / 2} cy={y + height - 1} rx={width * 0.55} ry={Math.max(3, height * 0.07)} fill={`url(#${fid}-ground)`} />}
       {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke={`url(#${fid}-silver)`} strokeWidth="2" strokeLinecap="round" />}
       <g className="product-silhouette" data-outlined={selected} filter={`url(#${fid})`}>
         <svg x={x} y={y} width={width} height={height} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMin meet">

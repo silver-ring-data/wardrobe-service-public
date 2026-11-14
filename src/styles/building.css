@@ -553,9 +553,29 @@ html[data-theme=noir] .modular-building { --facade-light: 1.65; }
 .modular-building .building-door-glass { left: 38%; top: 5%; width: 24%; height: 91%; background: none; backdrop-filter: none; z-index: 2; }
 .modular-building .building-door-glass::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse, var(--surface), var(--wall)); mask: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; }
 .modular-building .building-door-glass::after { content: ''; position: absolute; inset: 0; background: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; filter: url('/interiors/modular-ink.svg#ink') brightness(var(--facade-light)); }
-/* 외관 경계가 숨지 않도록 종이색 페이드는 사용하지 않는다. */
-body[data-page=wardrobe] .building-layout > .interior-room::after, body[data-page=wardrobe] .building-layout .boutique-controls::after { content: none; }
 @media (max-width: 760px) {
   .modular-building .building-pagination { font-size: 8px; gap: 2px; padding: 1px 3px; bottom: -11%; }
   .modular-building .building-pagination button { width: 16px; height: 16px; font-size: 12px; }
 }
+
+/* ── 레이아웃 다듬기 (Claude) ───────────────────────── */
+/* 층 위아래 페이드: 지금 보는 층에 눈이 가도록 되살리되, 외관 경계가 덜 가려지게 낮게 둔다 */
+body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bottom: 120px; }
+/* 진열장이 건물 벽에 들어가 있는 것처럼: 진열장 테두리 바깥에 네모난 그림자, 안쪽 윗부분에 벽이 드리운 그림자 */
+.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene::after {
+  content: ''; position: absolute; left: 6%; width: 88%; top: 7%; height: 88%; pointer-events: none;
+  box-shadow: 0 0 0 .12cqw #2a1c1040, 0 .45cqw 1.4cqw .15cqw #2a1c1055, inset 0 1.1cqw 1.4cqw -.6cqw #1a0f0866, inset 0 0 .9cqw #1a0f0833;
+}
+/* 3층 신발·가방은 선반 면에 닿도록 조금 내린다 */
+.modular-building [data-floor="3"] .building-bay { translate: 0 1.6%; }
+/* 클릭은 보이는 상품 영역에서만 받는다. 옷은 칸 안에서 서로 겹쳐 있어, 투명한 버튼 영역이 옆 옷의 클릭을 가로챘다 */
+.modular-building .building-product { pointer-events: none; }
+.modular-building .building-product :is(.product-silhouette, img.item-img, .photo-missing) { pointer-events: auto; }
+/* 칸 넘기기는 칸 이름표 바로 뒤에 붙인다. 상품을 가리지 않는다 */
+.modular-building .building-category-labels span.building-pagers { position: static; height: auto; width: auto; display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+.modular-building .building-category-labels span.building-pagers:empty { display: none; }
+.modular-building .building-category-labels .building-pagination { position: static; pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; height: auto; margin: 0; padding: 0 4px; border-radius: 999px; background: #2a1c10cc; color: #f3e7d3; font: 10px/1.6 'Noto Sans KR', sans-serif; letter-spacing: .02em; translate: none; }
+.modular-building .building-category-labels .building-pagination span { position: static; height: auto; display: inline; }
+.modular-building .building-category-labels .building-pagination small { font-size: 9px; padding-left: 2px; opacity: .85; }
+.modular-building .building-category-labels .building-pagination button { width: 16px; height: 16px; font-size: 12px; line-height: 1; color: inherit; background: transparent; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
+.modular-building .building-category-labels .building-pagination button:disabled { opacity: .3; cursor: default; }

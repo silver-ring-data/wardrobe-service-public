@@ -54,6 +54,8 @@ function layoutBays(items: Api['visible']) {
   return { positions, compartments };
 }
 
+const floorNames: Record<number, string> = { 1: 'The Showwindow', 2: 'Clothing', 3: 'Shoes & Bags', 4: 'Accessories', 5: 'Jewelry' };
+
 const englishLabels: Record<string, string> = {
   outer: 'Outerwear', dress: 'Dresses & Sets', top: 'Tops & Bottoms',
   shoes: 'Shoes', bags: 'Bags', hats: 'Hats', hair: 'Hair Accessories',
@@ -67,10 +69,28 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
   const q = api.query.toLowerCase();
   const items = api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q)));
   const focus = bays.find(bay => bay.key === api.expanded && englishLabels[bay.key]);
+  // 칸별 상품과 페이지. 칸 넘기기는 칸 이름표 옆에 붙여 상품을 가리지 않는다
+  const paging = Object.fromEntries(bays.map(bay => {
+    const group = items.filter(it => bay.segs.includes(it.seg) && (!bay.types || bay.types.includes(it.attrs.subtype || '')));
+    const key = 'building-' + bay.key, last = Math.max(0, Math.ceil(group.length / bay.count) - 1);
+    return [bay.key, { group, key, last, page: Math.min(last, Math.floor((api.offset[key] || 0) / bay.count)) }];
+  }));
+  const pager = (bay: (typeof bays)[number], prefix?: string) => {
+    const { group, key, last, page } = paging[bay.key];
+    if (last <= 0) return null;
+    return <span key={bay.key} className="building-pagination">
+      {prefix && <small>{prefix}</small>}
+      <button aria-label={`${bay.label} 이전`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, bay.count)}>‹</button>
+      <span>{page + 1}/{last + 1}</span>
+      <button aria-label={`${bay.label} 다음`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, bay.count)}>›</button>
+    </span>;
+  };
   return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
     <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
     {[5,4,3,2,1].map(f => <section className="sketch-floor" id={'building-floor-' + f} key={f} data-floor={f}>
-      <h2>{f}F <span>{({1:'The Showwindow',2:'Clothing',3:'Shoes & Bags',4:'Accessories',5:'Jewelry'} as Record<number,string>)[f]}</span></h2>
+      <h2>{f}F <span>{floorNames[f]}</span></h2>
+      {/* 층 소개 띠는 그 층 맨 위에 둔다. 층으로 스냅하면 자기 층 이름이 함께 보인다 (5층은 위에 건물 이름 띠가 있다) */}
+      {f < 5 && <div className="building-storey-join" aria-hidden="true"><span>{f}F · {floorNames[f]}</span></div>}
       <div className="sketch-floor-scene">
       {compartments.filter(c => c.floor === f).map(c => <div key={c.key} className="modular-compartment" data-cabinet={c.key} aria-hidden="true" style={{ left: c.left + '%', width: c.width + '%' }}>
         <i className="cabinet-divider" />
@@ -84,21 +104,20 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
             <button type="button" className="building-label" data-expand={bay.key} aria-expanded={api.expanded === bay.key} title={`${englishLabels[bay.key]}만 모아 보기`} onClick={() => { api.setExpanded(api.expanded === bay.key ? null : bay.key); document.getElementById('building-floor-' + f)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
               {englishLabels[bay.key]}
             </button>
+            <span className="building-pagers">
+              {(labelGroups[bay.key] || [bay.key]).map(k => bays.find(b => b.key === k)!).map(b => pager(b, labelGroups[bay.key] ? b.label : undefined))}
+            </span>
           </span>;
         })}
       </div>
       {bays.filter(bay => bay.floor === f).map(bay => {
-      const group = items.filter(it => bay.segs.includes(it.seg) && (!bay.types || bay.types.includes(it.attrs.subtype || '')));
-      const key = 'building-' + bay.key;
-      const last = Math.max(0, Math.ceil(group.length / bay.count) - 1);
-      const page = Math.min(last, Math.floor((api.offset[key] || 0) / bay.count));
+      const { group, key, page } = paging[bay.key];
       return <section key={key} className="building-bay" data-kind={bay.floor === 2 ? 'clothes' : 'objects'} data-bay={bay.key} aria-label={`${bay.floor}층 ${bay.label}`} style={{ left: positions[bay.key][0] + '%', top: positions[bay.key][1] + '%', width: positions[bay.key][2] + '%', height: positions[bay.key][3] + '%' } as CSSProperties}>
         <div className="building-products" style={{ '--capacity': bay.count, '--columns': bay.key === 'shoes' || bay.key === 'bags' ? 4 : 3 } as CSSProperties}>
           {group.slice(page * bay.count, (page + 1) * bay.count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
             <NormalizedImage it={it} garments={floorOf(it) === 2} selected={api.isSelected(it.id)} />
           </button>)}
         </div>
-        {last > 0 && <div className="building-pagination"><button aria-label={`${bay.label} 이전`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, bay.count)}>‹</button><span>{page + 1}/{last + 1}</span><button aria-label={`${bay.label} 다음`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, bay.count)}>›</button></div>}
       </section>;
     })}
     {focus && focus.floor === f && <FocusedBay api={api} bayKey={focus.key} items={items} />}
@@ -115,7 +134,6 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       <div className="building-door-glass" aria-hidden="true" />
     </>}
       </div>
-      {f > 1 && <div className="building-storey-join" aria-hidden="true"><span>{f - 1}F · {({1: 'The Showwindow', 2: 'Clothing', 3: 'Shoes & Bags', 4: 'Accessories'} as Record<number, string>)[f - 1]}</span></div>}
     </section>)}
   </div>;
 }
