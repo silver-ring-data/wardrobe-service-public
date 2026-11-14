@@ -170,8 +170,20 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
     {focus && focus.floor === f && <FocusedBay api={api} bayKey={focus.key} items={items} />}
       </div>
     </section>)}
+    {/* 1층 외관: 2층 아래가 땅에 닿아 보이도록 그림으로만 둔다. 층 이동·스크롤 대상이 아니다 (실제 1층은 입구 화면) */}
+    <section className="sketch-floor is-ground" data-floor={1} aria-hidden="true">
+      <div className="sketch-floor-scene">
+        {GROUND_WINDOWS.map((src, i) => <div key={src} className={'building-window ' + (i ? 'is-right' : 'is-left')}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" loading="lazy" />
+        </div>)}
+        <div className="building-door-glass" />
+      </div>
+    </section>
   </div>;
 }
+
+const GROUND_WINDOWS = ['/interiors/modular-window-left-v1.webp', '/interiors/modular-window-right-v1.webp'];
 
 // 이름표 하나가 여러 칸을 함께 가리키는 경우 (상의·하의, 팔찌·반지)
 const labelGroups: Record<string, string[]> = { top: ['top', 'bottom'], bracelets: ['bracelets', 'jewelry'] };

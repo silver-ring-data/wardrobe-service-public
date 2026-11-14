@@ -60,7 +60,10 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   // 처음 열 때 브라우저 저장값 복원 (서버 렌더와 어긋나지 않게 마운트 후에)
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
-    setFloor(floorFromHash(initialFloor));
+    const startFloor = floorFromHash(initialFloor);
+    setFloor(startFloor);
+    // 옷장은 2층(의류)에서 시작한다. 건물 맨 위(5층)가 아니라 시작 층으로 바로 내려가 둔다
+    requestAnimationFrame(() => document.getElementById('building-floor-' + startFloor)?.scrollIntoView({ behavior: 'instant', block: 'start' }));
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
     const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
@@ -123,7 +126,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         if (entry.isIntersecting) setFloor(Number((entry.target as HTMLElement).dataset.floor));
       }
     }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
-    document.querySelectorAll('.sketch-floor').forEach(el => observer.observe(el));
+    document.querySelectorAll('.sketch-floor:not(.is-ground)').forEach(el => observer.observe(el));
     return () => observer.disconnect();
   }, [mode]);
 
@@ -155,7 +158,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
       lastWheel = now;
       if (continuing || now - lastMove < 480) return;
 
-      const sections = Array.from(document.querySelectorAll<HTMLElement>('.sketch-floor'));
+      const sections = Array.from(document.querySelectorAll<HTMLElement>('.sketch-floor:not(.is-ground)'));
       const current = sections.reduce((nearest, section) => {
         const distance = (element: HTMLElement) => Math.abs(element.getBoundingClientRect().top - parseFloat(getComputedStyle(element).scrollMarginTop));
         return distance(section) < distance(nearest) ? section : nearest;

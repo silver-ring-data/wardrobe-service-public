@@ -77,7 +77,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/app/mcp/` · `src/lib/mcp/` | ChatGPT 연결용 MCP 서버. 도구 정의(`tools.ts`), 서명 토큰(`token.ts`), OAuth 공통(`oauth.ts`) |
 | `src/app/oauth/` · `src/app/.well-known/` | MCP 연결용 OAuth: 클라이언트 등록, 연결 허용 화면(주인 비밀번호), 토큰 발급, 메타데이터 |
 | `src/app/page.tsx` · `src/components/site/Entrance.tsx` | 첫 화면 = 매장 입구(1층 외관). 쇼윈도에 살롱(룩북)에서 고른 룩(`app_state` key `showcase`, 최대 2개)을 걸고 모자라면 최근 착샷으로 채우며, 문(부티크=옷장)과 컨시어지 데스크 중에 고른다 |
-| `src/components/wardrobe/` | 옷장 화면: 2~5층 건물 진열(`Building`, 1층은 입구로 옮김), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래), Styling room·크게 보기(`StylingRoom`, 피팅 영역 아래 룩북 저장·컨시어지 요청), 새 옷 넣기(`AnalyzeDialog`, 등록만) |
+| `src/components/wardrobe/` | 옷장 화면: 2~5층 건물 진열(`Building`, 2층에서 시작. 1층은 입구로 옮기고 2층 아래에 외관 그림만 둔다), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래), Styling room·크게 보기(`StylingRoom`, 피팅 영역 아래 룩북 저장·컨시어지 요청), 새 옷 넣기(`AnalyzeDialog`, 등록만) |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
 | `src/styles/room-tabs.css` | PC Styling room 아래 아이템 정보·룩북 저장/컨시어지 요청 버튼과 넓은 창(상세 정보·정보 수정) |
