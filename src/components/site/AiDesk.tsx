@@ -5,12 +5,14 @@ import { useEffect, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { deleteAiJob, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
-import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import type { Item } from '@/lib/wardrobe';
+import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
+import { LookBoard, useItemPeek } from './LookBoard';
 import { Footer, SiteHeader } from './SiteHeader';
 
+// AI 작업함은 우체국처럼 보인다: 요청은 「보낸 편지」, 결과는 「답장」, 상태는 우편 소인으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '코디 이미지' } as const;
-const STATUS_LABEL = { pending: '대기', running: '처리 중', done: '완료', failed: '실패' } as const;
+const STATUS_LABEL = { pending: '발송 대기', running: '배달 중', done: '답장 도착', failed: '반송' } as const;
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 /** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 5분마다 확인한다 */
 const ONLINE_MS = { on: 2 * 60_000, off: 7 * 60_000 };
@@ -19,50 +21,56 @@ const ago = (iso: string) => {
   const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60_000));
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
 };
+const postmark = (iso: string) => {
+  const d = new Date(iso);
+  return `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`;
+};
 
-function Thumbs({ items, caption }: { items: Item[]; caption?: (it: Item) => string }) {
+function Thumbs({ items, caption, onOpen }: { items: Item[]; caption?: (it: Item) => string; onOpen: (it: Item) => void }) {
   return <ul className="ai-thumbs">{items.map(it => (
     <li key={it.id}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+      <button type="button" className="ai-thumb-open" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+      </button>
       <span>{it.name}</span>{caption && <small>{caption(it)}</small>}
     </li>
   ))}</ul>;
 }
 
-function PurchaseView({ r, byId }: { r: PurchaseResult; byId: Map<number, Item> }) {
+function PurchaseView({ r, byId, onOpen }: { r: PurchaseResult; byId: Map<number, Item>; onOpen: (it: Item) => void }) {
   const dups = r.duplicates.map(d => ({ d, it: byId.get(d.id) })).filter((x): x is { d: PurchaseResult['duplicates'][number]; it: Item } => !!x.it);
   const pairs = r.pair_ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
   return (
     <div className="ai-verdict" data-verdict={r.verdict}>
       <span className="ai-verdict-tag">{VERDICT_LABEL[r.verdict]}</span>
-      <h3 className="ai-job-headline">{r.headline}</h3>
-      <p className="look-reason">{r.reason}</p>
+      <h3 className="letter-title">{r.headline}</h3>
+      <p className="letter-body">{r.reason}</p>
       <h4>겹치는 옷 {dups.length}벌</h4>
-      {dups.length ? <Thumbs items={dups.map(x => x.it)} caption={it => {
+      {dups.length ? <Thumbs items={dups.map(x => x.it)} onOpen={onOpen} caption={it => {
         const d = dups.find(x => x.it === it)!.d;
         return `${d.level === 'same' ? '거의 같음' : '비슷함'} · ${d.why}`;
       }} /> : <p className="muted">비슷한 옷이 없어요.</p>}
       <h4>같이 입을 수 있는 옷 {pairs.length}벌</h4>
-      {pairs.length > 0 && <Thumbs items={pairs} />}
+      {pairs.length > 0 && <Thumbs items={pairs} onOpen={onOpen} />}
     </div>
   );
 }
 
-function OutfitView({ r, byId, owner, onSave, onOpen }: {
+function OutfitView({ r, byId, owner, onSave, onOpen, onContinue }: {
   r: OutfitResult; byId: Map<number, Item>; owner: boolean;
-  onSave: (look: OutfitResult['looks'][number]) => void; onOpen: (ids: number[]) => void;
+  onSave: (look: OutfitResult['looks'][number]) => void; onOpen: (it: Item) => void; onContinue: (ids: number[]) => void;
 }) {
-  return <div className="ai-looks">{r.looks.map((look, i) => {
+  return <div className="letter-looks">{r.looks.map((look, i) => {
     const items = look.item_ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
     return (
-      <section className="ai-look" key={i}>
+      <section className="letter-look" key={i}>
         <span className="eyebrow">LOOK {String(i + 1).padStart(2, '0')}</span>
-        <h3 className="ai-job-headline">{look.title}</h3>
-        <p className="look-reason">{look.reason}</p>
-        <Thumbs items={items} />
+        <h3 className="letter-title">{look.title}</h3>
+        <LookBoard items={items} onOpen={onOpen} />
+        <p className="letter-body">{look.reason}</p>
         <div className="button-row">
-          <button className="text-link" onClick={() => onOpen(look.item_ids)}>옷장에서 이어 고르기</button>
+          <button className="text-link" onClick={() => onContinue(look.item_ids)}>옷장에서 이어 고르기</button>
           {owner && <button className="text-link" onClick={() => onSave(look)}>룩북에 저장</button>}
         </div>
       </section>
@@ -70,7 +78,7 @@ function OutfitView({ r, byId, owner, onSave, onOpen }: {
   })}</div>;
 }
 
-/** 코디 추천 요청 칸. 기준 옷은 Styling room에 담아 둔 옷(브라우저 저장)을 쓴다 */
+/** 편지 쓰기: 코디 추천 요청. 기준 옷은 Styling room에 담아 둔 옷(브라우저 저장)을 쓴다 */
 function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
   const [text, setText] = useState('');
   const [useBase, setUseBase] = useState(true);
@@ -86,29 +94,30 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
       const r = await requestOutfit(text, useBase ? base : []);
       if (!r.ok) return onDone(r.error);
       setText('');
-      onDone('코디 추천을 요청했어요. PC가 처리하면 아래에 결과가 떠요.');
+      onDone('편지를 부쳤어요. PC의 AI 스타일리스트가 답장을 보내면 아래 우편함에 도착해요.');
     } finally { setBusy(false); }
   };
   return (
-    <form className="ai-request" onSubmit={submit}>
-      <span className="eyebrow">ASK FOR A LOOK</span>
-      <label className="field">어떤 코디가 필요해요?
-        <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 카페, 단정하면서 편하게 / 비 오는 날 출근룩" />
+    <form className="letter-compose" onSubmit={submit}>
+      <span className="eyebrow">WRITE A LETTER</span>
+      <label className="field">AI 스타일리스트에게 · 어떤 코디가 필요해요?
+        <textarea rows={3} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 카페, 단정하면서 편하게 / 비 오는 날 출근룩" />
       </label>
       {baseItems.length > 0 && (
-        <label className="ai-request-base">
+        <label className="letter-enclosed">
           <input type="checkbox" checked={useBase} onChange={e => setUseBase(e.target.checked)} />
-          Styling room에 담은 {baseItems.length}벌을 꼭 넣기 <span className="muted">({baseItems.map(it => it.name).join(', ').slice(0, 60)})</span>
+          동봉: Styling room에 담은 {baseItems.length}벌을 꼭 넣기 <span className="muted">({baseItems.map(it => it.name).join(', ').slice(0, 60)})</span>
         </label>
       )}
-      <button className="button primary" type="submit" disabled={busy || (!text.trim() && !(useBase && baseItems.length))}>{busy ? '요청하는 중…' : '코디 추천 요청'}</button>
+      <button className="button primary" type="submit" disabled={busy || (!text.trim() && !(useBase && baseItems.length))}>{busy ? '부치는 중…' : '편지 부치기'}</button>
     </form>
   );
 }
 
-/** AI 작업함: AI 연결 스위치, PC 상태, 넣어 둔 요청과 결과 */
+/** AI 작업함: AI 연결(우체부) 상태, 편지 쓰기, 우편함(보낸 편지와 답장) */
 export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs: JobView[]; items: Item[] }) {
   const router = useRouter();
+  const peek = useItemPeek();
   const [enabled, setEnabled] = useState(status?.enabled ?? false);
   const [msg, setMsg] = useState('');
   const [now, setNow] = useState(0);
@@ -133,15 +142,15 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
 
   const seen = status.worker_seen_at ? new Date(status.worker_seen_at).getTime() : 0;
   const online = !!seen && now > 0 && now - seen < (status.enabled ? ONLINE_MS.on : ONLINE_MS.off);
-  const pcText = !seen ? 'PC가 아직 연결된 적 없어요. PC에서 npm run auto-register를 실행해 주세요.'
-    : online ? `PC 연결됨 · ${ago(status.worker_seen_at!)} 확인` : `PC가 꺼져 있어요 · 마지막 확인 ${ago(status.worker_seen_at!)}`;
+  const pcText = !seen ? '아직 우체부(PC)가 온 적 없어요. PC에서 npm run auto-register를 실행해 주세요.'
+    : online ? `우체부(PC) 근무 중 · ${ago(status.worker_seen_at!)} 들렀어요` : `우체부(PC)가 쉬고 있어요 · 마지막 방문 ${ago(status.worker_seen_at!)}`;
 
   const toggle = async () => {
     const next = !enabled;
     setEnabled(next);
     const r = await setAiConnection(next);
     if (!r.ok) { setEnabled(!next); return setMsg(r.error); }
-    setMsg(next ? 'AI 연결을 켰어요. PC가 다음 확인 때부터 처리해요.' : 'AI 연결을 껐어요. 지금 하던 작업까지만 마치고 멈춰요.');
+    setMsg(next ? 'AI 연결을 켰어요. 우체부가 다음에 들를 때부터 배달해요.' : 'AI 연결을 껐어요. 지금 배달 중인 편지까지만 전하고 쉬어요.');
     router.refresh();
   };
   const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
@@ -153,20 +162,20 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
     setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요.');
   };
-  const openInWardrobe = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
+  const continueInWardrobe = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
 
   return <>
     <SiteHeader active="ai" />
     <main className="lookbook ai-desk">
       <div className="page-head">
-        <div><span className="eyebrow">AI ATELIER</span><h1>AI 작업함</h1><p>넣어 둔 요청을 PC의 ChatGPT(Codex)가 차례로 처리해요.</p></div>
+        <div><span className="eyebrow">MAISON EUN · POST ROOM</span><h1>AI 작업함</h1><p>편지를 부치면 PC의 AI 스타일리스트가 답장을 보내요.</p></div>
       </div>
 
-      <section className="ai-connection" aria-label="AI 연결">
+      <section className="post-office" aria-label="AI 연결">
         <div>
           <span className="eyebrow">AI CONNECTION</span>
           <p className="ai-connection-state" data-online={online}>{pcText}</p>
-          <p className="muted">상품컷 대기 {status.inbox}벌 · 처리할 요청 {jobs.filter(j => j.status === 'pending').length}건</p>
+          <p className="muted">상품컷 대기 {status.inbox}벌 · 배달 기다리는 편지 {jobs.filter(j => j.status === 'pending').length}통</p>
         </div>
         {status.owner && (
           <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
@@ -175,37 +184,49 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           </button>
         )}
       </section>
+
       {status.owner && <OutfitRequest byId={byId} onDone={m => { setMsg(m); router.refresh(); }} />}
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
+      <h2 className="mailbox-title"><span className="eyebrow">MAILBOX</span>우편함</h2>
       {jobs.length ? (
-        <ol className="ai-jobs">
+        <ol className="mailbox">
           {jobs.map(job => {
             const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[] };
-            const baseNames = (input.base_ids ?? []).map(id => byId.get(id)?.name).filter(Boolean).join(', ');
-            // 코디 추천은 입력 사진이 없으므로 기준 옷 사진을 보여 준다
-            const thumb = job.src || (input.base_ids ?? []).map(id => byId.get(id)?.src).find(Boolean);
+            const baseItems = (input.base_ids ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
+            // 코디 추천은 입력 사진이 없으므로 기준 옷 사진을 붙인다
+            const thumb = job.src || baseItems.find(it => it.src)?.src;
+            const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디') : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
             return (
-              <li className="ai-job" key={job.id} data-status={job.status}>
-                <div className="ai-job-head">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
-                  <div>
-                    <span className="eyebrow">{KIND_LABEL[job.kind]} · {ago(job.created_at)}</span>
-                    <p className="ai-job-title">{job.kind === 'outfit' ? (input.request || '기준 옷으로 코디') : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷'}</p>
-                    {baseNames && <p className="muted">기준 옷: {baseNames}</p>}
-                    {input.memo && <p className="muted">메모: {input.memo}</p>}
+              <li className="envelope" key={job.id} data-status={job.status}>
+                <div className="envelope-head">
+                  <span className="stamp" aria-hidden="true">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
+                  </span>
+                  <div className="envelope-address">
+                    <span className="eyebrow">{KIND_LABEL[job.kind]} · 받는 사람 AI 스타일리스트</span>
+                    <p className="envelope-subject">{subject}</p>
+                    {baseItems.length > 0 && <p className="muted">동봉: {baseItems.map(it => it.name).join(', ')}</p>}
+                    {input.memo && <p className="muted">추신: {input.memo}</p>}
                     {input.source_url && <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a>}
                   </div>
-                  <span className="ai-job-status">{STATUS_LABEL[job.status]}</span>
+                  <span className="postmark" title={new Date(job.created_at).toLocaleString('ko-KR')}>
+                    <small>{postmark(job.created_at)}</small>{STATUS_LABEL[job.status]}
+                  </span>
                 </div>
-                {job.status === 'done' && job.kind === 'purchase' && job.result && <PurchaseView r={job.result as PurchaseResult} byId={byId} />}
-                {job.status === 'done' && job.kind === 'outfit' && job.result && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={openInWardrobe} />}
-                {job.status === 'failed' && <p className="ai-status" data-state="error">{job.error}</p>}
+                {job.status === 'done' && job.result && (
+                  <div className="letter">
+                    <p className="letter-salutation">답장 · {ago(job.updated_at)}</p>
+                    {job.kind === 'purchase' && <PurchaseView r={job.result as PurchaseResult} byId={byId} onOpen={peek.open} />}
+                    {job.kind === 'outfit' && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={peek.open} onContinue={continueInWardrobe} />}
+                  </div>
+                )}
+                {job.status === 'failed' && <p className="ai-status" data-state="error">반송 사유: {job.error}</p>}
                 {status.owner && (
-                  <div className="button-row">
-                    {(job.status === 'failed' || job.status === 'running') && <button className="text-link" onClick={() => act(() => retryAiJob(job.id), '다시 대기에 넣었어요.')}>다시 시도</button>}
-                    {job.status !== 'running' && <button className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>삭제</button>}
+                  <div className="button-row envelope-actions">
+                    {(job.status === 'failed' || job.status === 'running') && <button className="text-link" onClick={() => act(() => retryAiJob(job.id), '다시 부쳤어요.')}>다시 부치기</button>}
+                    {job.status !== 'running' && <button className="quiet" onClick={() => act(() => deleteAiJob(job.id), '편지를 버렸어요.')}>버리기</button>}
                   </div>
                 )}
               </li>
@@ -214,10 +235,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         </ol>
       ) : (
         <div className="empty">
-          <p>아직 넣은 요청이 없어요. 위에서 코디 추천을 요청하거나, 옷장의 「새 옷 넣기」에서 「살까 말까」를 눌러 보세요.</p>
+          <p>우편함이 비어 있어요. 위에서 코디 추천 편지를 쓰거나, 옷장의 「새 옷 넣기」에서 「살까 말까」를 물어보세요.</p>
           <Link className="button primary" href="/wardrobe">옷장으로</Link>
         </div>
       )}
+      {peek.dialog}
     </main>
     <Footer />
   </>;

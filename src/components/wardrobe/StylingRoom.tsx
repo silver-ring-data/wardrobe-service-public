@@ -10,7 +10,7 @@ import type { Api } from './types';
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이(상의 목 부분 위) → 옷 순서로 쌓는다.
 // 피팅룸은 패널 높이 안에 들어가야 해서 세로로 길어질수록 전부 작아진다. 그래서 세로 간격은 촘촘하게, 아이템은 크게 잡는다.
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
-const fittingZones = {
+export const fittingZones = {
   hat: ['머리', 44, 0, 26, 12, 7],
   hair: ['헤어 소품', 18, 4, 15, 8, 8],
   eyes: ['눈', 39, 7, 22, 6, 8],
@@ -33,7 +33,7 @@ const fittingZones = {
   acc: ['소품', 70, 30, 19, 13, 8],
 } as const;
 
-type FittingSlot = keyof typeof fittingZones;
+export type FittingSlot = keyof typeof fittingZones;
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', '헤어 소품': 'hair', 안경: 'eyes', 선글라스: 'eyes',
@@ -43,7 +43,7 @@ const subtypeZones: Partial<Record<string, FittingSlot>> = {
   시계: 'wrist', 팔찌: 'wrist', 반지: 'hand',
 };
 
-function fittingSlot(item: Item): FittingSlot {
+export function fittingSlot(item: Item): FittingSlot {
   const subtype = String(item.attrs.subtype ?? '').trim();
   const itemRole = role(item);
   if (itemRole === 'acc' && (subtype === '스타킹' || /착시\s*스타킹|타이츠|\btights\b/i.test(item.name))) return 'tights';
