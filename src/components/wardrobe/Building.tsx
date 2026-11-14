@@ -92,6 +92,8 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       {/* 층 소개 띠는 그 층 맨 위에 둔다. 층으로 스냅하면 자기 층 이름이 함께 보인다 (5층은 위에 건물 이름 띠가 있다) */}
       {f < 5 && <div className="building-storey-join" aria-hidden="true"><span>{f}F · {floorNames[f]}</span></div>}
       <div className="sketch-floor-scene">
+      {/* 진열장이 건물 벽에 들어가 있는 그림자. 외관 벽 위, 외관 선 아래에 그린다 */}
+      {f > 1 && <i className="cabinet-recess" aria-hidden="true" />}
       {compartments.filter(c => c.floor === f).map(c => <div key={c.key} className="modular-compartment" data-cabinet={c.key} aria-hidden="true" style={{ left: c.left + '%', width: c.width + '%' }}>
         <i className="cabinet-divider" />
         {['outer', 'dress', 'top'].includes(c.key) && <i className="cabinet-rail" />}
