@@ -632,7 +632,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
   top: -6.5cqw;
   mask: linear-gradient(#000 0 0) top / 98% 19% no-repeat, url('/interiors/modular-frame-v1.webp') bottom / 100% calc(100% - 6.5cqw) no-repeat;
 }
-.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: -6.5cqw; background-image: url('/interiors/modular-frame-signboard-v4.webp'); }
+.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: -6.5cqw; background-image: url('/interiors/modular-frame-signboard-v5.webp'); }
 .modular-building .building-category-labels { top: -6.5cqw; height: 8.5cqw; font-size: clamp(16px, 1.7cqw, 20px); }
 .modular-building .building-category-labels > span { top: 0; bottom: auto; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
 .modular-building .building-label { line-height: 1.15; text-wrap: balance; }
@@ -642,7 +642,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 양끝 고정구까지 포함한 금속 봉. 봉 중심을 옷걸이 높이에 둔다. */
 .modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) {
   left: 0; right: 0; top: calc(13% - .9cqw); height: 1.8cqw;
-  border: 0; background: url('/interiors/modular-brass-rail-v4.webp') center / 100% 100% no-repeat;
+  border: 0; background: url('/interiors/modular-brass-rail-v5.webp') left center / auto 100% repeat-x;
   box-shadow: none; filter: drop-shadow(0 .13cqw .1cqw #0005);
 }
 .modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: calc(53% - .9cqw); }
@@ -683,3 +683,11 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .modular-building .building-bay .bay-arrow { pointer-events: auto; }
 .modular-building .building-storey-join { width: 99.2%; margin-bottom: -1.2cqw; }
 .modular-building .building-category-labels { font-size: clamp(13px, 1.4cqw, 17px); }
+/* 옷봉: 양끝 고정구 없이 가운데 결을 가로로 이어 붙인다 (늘리지 않아 칸 폭이 달라도 굵기·결이 같다) */
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) {
+  background: url('/interiors/modular-brass-rail-v5.webp') left center / auto 100% repeat-x;
+}
+/* 층 띠: 위층 진열장 틀에도 붙인다 */
+.modular-building .building-storey-join { margin-top: -1.2cqw; }
+/* 옷봉은 칸마다 양쪽 벽 안쪽에서 끝난다 (칸 사이 기둥 위로 이어지지 않게) */
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .9cqw; right: 1.4cqw; z-index: 0; }
