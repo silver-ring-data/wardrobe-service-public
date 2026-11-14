@@ -104,7 +104,7 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
     return [bay.key, { group, key, last, count, page: Math.min(last, Math.floor((api.offset[key] || 0) / count)) }];
   }));
   const pager = (bay: (typeof bays)[number], prefix?: string) => {
-    const { group, key, last, page, count } = paging[bay.key];
+    const { last, page } = paging[bay.key];
     if (last <= 0) return null;
     // 이름표 옆에는 몇 번째 묶음인지만 적고, 넘기기는 칸 양쪽 끝의 화살표로 한다
     return <span key={bay.key} className="building-pagination is-count" aria-hidden="true">
