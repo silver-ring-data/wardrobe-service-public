@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { chooseModelFace, deleteAiJob, requestModelSamples, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
+import { chooseModelFace, deleteAiJob, requestFaceEdit, requestModelSamples, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
 import type { LookImageResult, ModelSamplesResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
@@ -115,14 +115,38 @@ function ModelDesk({ face, onDone, onChoose }: { face: ModelFaceView; onDone: (m
       {library.length > 0 && (
         <details className="face-library">
           <summary>얼굴 보관함 {library.length}장 · 눌러서 바꾸기</summary>
-          <SamplesView r={{ samples: library.map(f => ({ style: f.style as ModelSamplesResult['samples'][number]['style'], image: f.image })) }} current={current?.image ?? null} onChoose={onChoose} />
+          <SamplesView r={{ samples: library.map(f => ({ style: f.style as ModelSamplesResult['samples'][number]['style'], image: f.image })) }} current={current?.image ?? null} onChoose={onChoose} onDone={onDone} />
         </details>
       )}
     </section>
   );
 }
 
-function SamplesView({ r, current, onChoose }: { r: ModelSamplesResult; current: string | null; onChoose: (image: string, style: string) => void }) {
+/** 얼굴 고치기: 바꿀 점만 적으면 같은 얼굴에서 그 부분만 바꾼다 */
+function FaceEdit({ image, style, onDone }: { image: string; style: string; onDone: (msg: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return <button type="button" className="quiet" onClick={() => setOpen(true)}>고치기</button>;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await requestFaceEdit(image, style, text);
+      if (!r.ok) return onDone(r.error);
+      setOpen(false); setText('');
+      onDone('얼굴 고치기를 부탁했어요. 고친 얼굴은 보관함에 새로 추가돼요.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="face-edit" onSubmit={submit}>
+      <input aria-label="바꿀 점" maxLength={200} value={text} onChange={e => setText(e.target.value)} placeholder="예: 입술만 조금 더 도톰하게" />
+      <button type="submit" className="text-link" disabled={busy || !text.trim()}>{busy ? '…' : '부탁'}</button>
+    </form>
+  );
+}
+
+function SamplesView({ r, current, onChoose, onDone }: { r: ModelSamplesResult; current: string | null; onChoose: (image: string, style: string) => void; onDone?: (msg: string) => void }) {
   return <ul className="face-samples">{r.samples.map(s => (
     <li key={s.image} data-current={current === s.image}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -130,6 +154,7 @@ function SamplesView({ r, current, onChoose }: { r: ModelSamplesResult; current:
       <span>{faceLabel(s.style)}</span>
       {current === s.image ? <small>지금 매장 모델</small>
         : <button type="button" className="text-link" onClick={() => onChoose(s.image, s.style)}>이 얼굴로 정하기</button>}
+      {onDone && <FaceEdit image={s.image} style={s.style} onDone={onDone} />}
     </li>
   ))}</ul>;
 }

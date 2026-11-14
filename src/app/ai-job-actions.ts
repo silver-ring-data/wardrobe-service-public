@@ -91,6 +91,15 @@ export async function requestModelSamples(styles?: string[]): Promise<Result & {
   try { return { ok: true, id: await createJob('model_samples', { styles: keys }) }; } catch (e) { return failure(e); }
 }
 
+/** 보관함의 얼굴 하나를 고쳐 달라고 한다. 같은 얼굴에서 적은 부분만 바꾼 새 샘플이 보관함에 추가된다 */
+export async function requestFaceEdit(image: string, style: string, change: string): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const text = change.trim().slice(0, 200);
+  if (!text) return { ok: false, error: '바꿀 점을 적어 주세요.' };
+  if (!image.startsWith('products/models/') || !FACE_STYLES.some(f => f.key === style)) return { ok: false, error: '고칠 수 없는 얼굴이에요.' };
+  try { return { ok: true, id: await createJob('model_samples', { edits: [{ style, image, change: text }] }) }; } catch (e) { return failure(e); }
+}
+
 /** 샘플 중 하나를 매장 모델 얼굴로 정한다 */
 export async function chooseModelFace(image: string, style: string): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
