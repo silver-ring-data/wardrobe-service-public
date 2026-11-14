@@ -62,8 +62,6 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
     const startFloor = floorFromHash(initialFloor);
     setFloor(startFloor);
-    // 옷장은 2층(의류)에서 시작한다. 건물 맨 위(5층)가 아니라 시작 층으로 바로 내려가 둔다
-    requestAnimationFrame(() => document.getElementById('building-floor-' + startFloor)?.scrollIntoView({ behavior: 'instant', block: 'start' }));
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
     const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
@@ -112,6 +110,21 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     ro.observe(el);
     return () => ro.disconnect();
   }, [floor, mode, expanded]);
+
+  // 옷장은 2층(의류)에서 시작한다. 페이지 이동 뒤 맨 위로 올리는 동작, 글꼴·그림이 늦게 들어와 높이가 바뀌는 것보다
+  // 늦게도 맞추도록 몇 번 다시 맞추고, 사용자가 먼저 움직이면 멈춘다
+  useEffect(() => {
+    const target = floorFromHash(initialFloor);
+    try { history.scrollRestoration = 'manual'; } catch { /* 무시 */ }
+    let stopped = false;
+    const stop = () => { stopped = true; };
+    const snap = () => { if (!stopped) document.getElementById('building-floor-' + target)?.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    const timers = [0, 120, 400, 900, 1600].map(ms => setTimeout(() => requestAnimationFrame(snap), ms));
+    document.fonts?.ready.then(() => requestAnimationFrame(snap));
+    const events = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
+    events.forEach(e => window.addEventListener(e, stop, { once: true, passive: true }));
+    return () => { stop(); timers.forEach(clearTimeout); events.forEach(e => window.removeEventListener(e, stop)); try { history.scrollRestoration = 'auto'; } catch { /* 무시 */ } };
+  }, [initialFloor]);
 
   useEffect(() => {
     const onHash = () => /^#floor-[1-5]$/.test(location.hash) && setFloor(floorFromHash(floor));
