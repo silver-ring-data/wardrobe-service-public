@@ -9,8 +9,8 @@ import type { Api } from './types';
 const bays = [
   { key: 'outer', label: '아우터', floor: 2, x: 18, y: 59.8, w: 18, h: 9.4, count: 5, segs: ['outer'] },
   { key: 'dress', label: '드레스 · 셋업', floor: 2, x: 41, y: 59.8, w: 18, h: 9.4, count: 5, segs: ['dress'] },
-  { key: 'top', label: '상의', floor: 2, x: 65, y: 59.8, w: 17, h: 4.6, count: 5, segs: ['top'] },
-  { key: 'bottom', label: '하의', floor: 2, x: 65, y: 64.5, w: 17, h: 4.7, count: 5, segs: ['bottom'] },
+  { key: 'top', label: '상의', floor: 2, x: 65, y: 59.8, w: 17, h: 4.6, count: 8, segs: ['top'] },
+  { key: 'bottom', label: '하의', floor: 2, x: 65, y: 64.5, w: 17, h: 4.7, count: 8, segs: ['bottom'] },
   { key: 'shoes', label: '슈즈', floor: 3, x: 16.5, y: 43.5, w: 31.5, h: 10.6, count: 8, segs: ['heels', 'casual'] },
   { key: 'bags', label: '백', floor: 3, x: 53.5, y: 43.5, w: 30.5, h: 10.6, count: 8, segs: ['bigbag', 'minibag'] },
   {"key":"hats","label":"모자","floor":4,"x":18,"y":31,"w":10,"h":8,"count":3,"segs":["belthat"],"types":["모자"]},

@@ -24,9 +24,11 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
   const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
   const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
-  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 205 : 300) : 170;
-  const maxW = garments ? (bottom ? 132 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
-  const scale = f ? 58 / f.waistWidth : Math.min(maxW / box.w, maxH / box.h);
+  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : 170;
+  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : 148, maxH = ch - (garments ? 27 : 12);
+  // 허리 정보가 있는 옷(원피스 등)은 허리 폭으로 크기를 맞춘다. 원피스는 상의보다 작아 보여 더 크게 잡고, 칸 높이는 넘지 않게 한다
+  const waist = it.seg === 'dress' ? 72 : 58;
+  const scale = f ? Math.min(waist / f.waistWidth, maxH / box.h) : Math.min(maxW / box.w, maxH / box.h);
   const width = box.w * scale, height = box.h * scale;
   const x = f ? 90 - (f.waistX + f.waistWidth / 2 - box.x) * scale : (cw - width) / 2;
   const y = garments ? 22 : ch - height - 5;
