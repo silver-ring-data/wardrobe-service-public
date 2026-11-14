@@ -94,6 +94,12 @@ export async function finishJob(id: number, result: Record<string, unknown>) {
   if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
 }
 
+/** 끝난 작업의 결과만 고친다 (도착 시각은 그대로) */
+export async function setJobResult(id: number, result: Record<string, unknown>) {
+  const { error } = await db().from('ai_jobs').update({ result }).eq('id', id);
+  if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
+}
+
 export async function failJob(id: number, message: string) {
   const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('실패 상태를 저장하지 못했습니다: ' + error.message);
@@ -166,7 +172,8 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────
 export type ModelFace = { image: string; style: FaceStyle } | null;
-export type LookImageResult = { image: string; look_id?: string };
+/** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
+export type LookImageResult = { image: string; look_id?: string; comment?: string };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
 /** 지금 정해 둔 매장 모델 얼굴 (app_state key 'model') */
@@ -196,7 +203,8 @@ export async function saveJobImage(id: number, buf: Buffer, folder: 'looks' | 'm
 export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
   const image = String((raw as { image?: unknown })?.image ?? '');
   if (!image.startsWith('products/looks/')) throw new JobError('착샷 이미지 경로가 올바르지 않습니다.');
-  return { image, ...(lookId ? { look_id: lookId } : {}) };
+  const comment = String((raw as { comment?: unknown })?.comment ?? '').trim().slice(0, 200);
+  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}) };
 }
 
 export function cleanModelSamples(raw: unknown): ModelSamplesResult {

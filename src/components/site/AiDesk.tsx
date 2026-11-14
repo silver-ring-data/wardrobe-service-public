@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { deleteAiJob, requestOutfit, requestPurchase, retryAiJob, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { deleteAiJob, requestOutfit, requestPurchase, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { LookImageResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
@@ -272,61 +272,49 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     const { input, baseItems, subject, detail } = describe(job);
     const done = job.status === 'done' && job.result;
     const shotResult = done && job.kind === 'look_image' ? job.result as LookImageResult : null;
+    const outfit = done && job.kind === 'outfit' ? (job.result as OutfitResult).looks : null;
+    const look = outfit?.[Math.min(lookIdx, outfit.length - 1)];
+    // Styling room처럼 몸 위치대로 놓은 옷. 누르면 상세를 연다
+    const board = (list: Item[]) => list.length ? <LookBoard items={list} onOpen={peek.open} full /> : null;
+
+    // 위: 무엇을 맡겼는지(행택 내용)와 상태 도장
     const head = (
       <header className="pane-head">
         <div>
-          <span className="eyebrow">{KIND_LABEL[job.kind]} · {tagNo(job.id)}{done && <> · MAISON EUN 제안 도착 {ago(job.updated_at, now)}</>}</span>
+          <span className="eyebrow">{KIND_LABEL[job.kind]} · {tagNo(job.id)}</span>
           <h2>{subject}</h2>
-          {(detail || input.memo || input.source_url) && <p className="pane-meta">
-            {detail}{detail && input.memo && ' · '}{input.memo && <>메모: {input.memo}</>}
-            {input.source_url && <> <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a></>}
-          </p>}
         </div>
         <span className="tag-stamp" title={kst(job.created_at).full}>
           <small>{STATUS_STAMP[job.status]} · {kst(job.created_at).md}</small>{STATUS_LABEL[job.status]}
         </span>
-        {status.owner && (
-          <div className="pane-actions">
-            {/* 착샷은 사진과 옷을 크게 두려고 버튼을 제목 줄에 둔다 */}
-            {shotResult && <button type="button" className="button" onClick={() => toStylingRoom(baseItems.map(it => it.id))}>Styling room에 담기</button>}
-            {shotResult?.look_id && <Link className="button" href="/lookbook">룩북에서 보기</Link>}
-            {(job.status === 'failed' || job.status === 'running') && <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>}
-            {job.status !== 'running' && <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>}
-          </div>
-        )}
       </header>
     );
-    // Styling room처럼 몸 위치대로 놓은 옷. 누르면 상세를 연다
-    const board = (list: Item[]) => list.length ? <LookBoard items={list} onOpen={peek.open} full /> : null;
 
     let body: React.ReactNode = null;
     if (shotResult) {
-      // 착샷 옆에 입힌 옷을 Styling room처럼 놓는다. 옷을 누르면 상세를 연다
+      // 착샷과 입힌 옷을 같은 높이로 나란히 둔다
       body = <div className="pane-body is-shot">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="pane-shot" src={imgUrl(shotResult.image)} alt={subject + ' 착샷'} />
         {board(baseItems)}
       </div>;
-    } else if (done && job.kind === 'outfit') {
-      const looks = (job.result as OutfitResult).looks;
-      const look = looks[Math.min(lookIdx, looks.length - 1)];
+    } else if (outfit) {
       const list = look ? itemsOf(look.item_ids) : [];
       body = <div className="pane-body is-outfit">
         {board(list)}
         <div className="pane-note">
-          {looks.length > 1 && <nav className="look-tabs" role="tablist" aria-label="제안 코디">{looks.map((l, i) => (
+          {outfit.length > 1 && <nav className="look-tabs" role="tablist" aria-label="제안 코디">{outfit.map((l, i) => (
             <button key={i} type="button" role="tab" aria-selected={l === look} onClick={() => setLookIdx(i)}>LOOK {String(i + 1).padStart(2, '0')}</button>
           ))}</nav>}
-          {look && <>
-            <h3 className="letter-title">{look.title}</h3>
-            <p className="letter-body">{look.reason}</p>
-            {/* Styling room과 이어지도록: 담아서 이어 고르기 → 저장 → 착샷 */}
-            {status.owner && <div className="pane-buttons">
-              <button type="button" className="button primary" onClick={() => toStylingRoom(look.item_ids)}>Styling room에 담기</button>
-              <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>
-              <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>
-            </div>}
-          </>}
+          {look && <h3 className="letter-title">{look.title}</h3>}
+          {/* 이 코디에 쓴 옷 목록. 누르면 상세를 연다 */}
+          {list.length > 0 && <ul className="look-items">{list.map(it => (
+            <li key={it.id}><button type="button" onClick={() => peek.open(it)}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
+              <span>{it.name}</span>
+            </button></li>
+          ))}</ul>}
         </div>
       </div>;
     } else if (done && job.kind === 'purchase') {
@@ -339,7 +327,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <div className="pane-note ai-verdict" data-verdict={r.verdict}>
           <span className="ai-verdict-tag">{VERDICT_LABEL[r.verdict]}</span>
           <h3 className="letter-title">{r.headline}</h3>
-          <p className="letter-body">{r.reason}</p>
           <h4>겹치는 옷 {dups.length}벌</h4>
           {dups.length ? <Thumbs items={dups.map(x => x.it)} onOpen={peek.open} caption={it => {
             const d = dups.find(x => x.it === it)!.d;
@@ -358,11 +345,39 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           {job.status === 'failed'
             ? <p className="ai-status" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
             : <p className="pane-wait">컨시어지가 제안을 준비하고 있어요. 도착하면 「받은 제안」으로 옮겨져요.</p>}
-          {baseItems.length > 0 && <p className="muted">함께 맡긴 옷 {baseItems.length}벌</p>}
         </div>
       </div>;
     }
-    return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}</article>;
+
+    // 아래: 누가 보냈는지(from)와 스타일리스트 한마디, 요청 조건, 할 일 버튼
+    const comment = shotResult?.comment || look?.reason || (done && job.kind === 'purchase' ? (job.result as PurchaseResult).reason : '');
+    const conditions = [detail, input.memo && `메모: ${input.memo}`].filter(Boolean).join(' · ');
+    const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids;
+    const foot = (
+      <footer className="pane-foot">
+        <div className="pane-from">
+          {/* 지금은 Maison Eun 컨시어지 한 명. 스타일리스트가 늘면 보낸 사람이 바뀐다 */}
+          {done && <span className="eyebrow">FROM · MAISON EUN · {ago(job.updated_at, now)}</span>}
+          {comment && <p className="pane-comment">{comment}</p>}
+          {(conditions || input.source_url) && <p className="pane-meta">
+            요청 조건 · {conditions}{input.source_url && <> <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a></>}
+          </p>}
+        </div>
+        {status.owner && (
+          <div className="pane-actions">
+            {ids && <button type="button" className="button primary" onClick={() => toStylingRoom(ids)}>Styling room에 담기</button>}
+            {shotResult && (shotResult.look_id
+              ? <Link className="button" href="/lookbook">룩북에서 보기</Link>
+              : <button type="button" className="button" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
+            {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
+            {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
+            {(job.status === 'failed' || job.status === 'running') && <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>}
+            {job.status !== 'running' && <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>}
+          </div>
+        )}
+      </footer>
+    );
+    return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}{foot}</article>;
   };
 
   const list = tab === 'sent' ? sent : inbox;

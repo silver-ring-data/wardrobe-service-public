@@ -328,3 +328,20 @@
 .model-settings .model-desk{margin:0}
 .pane-head .pane-actions{display:flex;gap:8px;align-items:center}
 .pane-head .pane-actions .button{min-height:36px;padding:0 14px;font-size:12px}
+/* 펼친 요청 아래: 보낸 사람·한마디·요청 조건 | 할 일 버튼 */
+.pane-foot{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:end;padding-top:12px;border-top:1px solid var(--line)}
+.pane-from{display:grid;gap:4px;min-width:0}
+.pane-from .eyebrow{font-size:9px;color:var(--wood)}
+.pane-comment{margin:0;font:15px/1.6 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pane-foot .pane-meta{margin:0}
+.pane-foot .pane-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.pane-foot .pane-actions .button{min-height:38px;padding:0 16px;font-size:12px}
+.pane-head{padding-bottom:10px}
+.pane-letter{gap:12px}
+/* 착샷과 옷 배치는 같은 높이로 */
+.pane-body.is-shot{grid-template-columns:auto auto;justify-content:start;align-items:stretch}
+.pane-body.is-shot > *{height:100%}
+.look-items{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:2px}
+.look-items button{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px 8px;border:0;background:none;text-align:left;font-size:13px;color:var(--ink);cursor:zoom-in}
+.look-items button:hover{background:var(--soft)}
+.look-items img,.look-items .ai-thumb-empty{width:40px;height:48px;object-fit:contain;background:var(--surface);border:1px solid var(--line)}

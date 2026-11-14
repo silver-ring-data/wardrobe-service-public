@@ -458,7 +458,7 @@ async function processLookImage(job: Job, work: string) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
     await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
-    const review = await codexJson<{ pass: boolean; problems: string[] }>([
+    const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
       `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
       '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
       '- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다',
@@ -466,11 +466,12 @@ async function processLookImage(job: Job, work: string) {
       ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
+      'comment에는 매장 스타일리스트로서 이 코디의 포인트를 손님에게 건네는 한마디를 1~2문장 존댓말로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지).',
     ].join('\n'), [...refs, out], {
-      type: 'object', additionalProperties: false, required: ['pass', 'problems'],
-      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+      type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
+      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
     }, work, `shot-review-${attempt}`);
-    if (review.pass) return { image: await upload(job.id, out, 'looks') };
+    if (review.pass) return { image: await upload(job.id, out, 'looks'), comment: review.comment };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
     fix = review.problems;
   }

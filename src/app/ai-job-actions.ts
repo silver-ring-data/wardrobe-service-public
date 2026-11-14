@@ -3,7 +3,8 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
-import { createJob, deleteJob, getAiState, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
+import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setJobResult, setModelFace, type AiJob, type LookImageResult } from '@/lib/ai-jobs';
+import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
@@ -93,6 +94,24 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
+/** 룩북에 아직 없는 착샷을 룩북에 저장한다 (코디 옷·착샷·스타일리스트 한마디). 이미 있으면 그 코디를 돌려준다 */
+export async function saveShotToLookbook(jobId: number): Promise<Result & { id?: string }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const job = await getJob(jobId);
+    const r = job.result as LookImageResult | null;
+    if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착샷이 없어요.' };
+    if (r.look_id) return { ok: true, id: r.look_id };
+    const input = job.input as { title?: string; item_ids?: number[] };
+    const { data, error } = await adminClient().from('outfits')
+      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: input.item_ids ?? [], reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
+    if (error) return { ok: false, error: error.message };
+    await attachLookImage(data.id, r.image);
+    await setJobResult(jobId, { ...r, look_id: data.id });
+    return { ok: true, id: data.id };
   } catch (e) { return failure(e); }
 }
 
