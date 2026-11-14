@@ -26,7 +26,7 @@ const pageOf = (path: string): Page | null =>
  */
 export function SiteHeader() {
   const active = pageOf(usePathname() ?? '');
-  const onWardrobe = active === 'home' || active === 'wardrobe';
+  const onWardrobe = active === 'wardrobe';
   const toFloor = (e: React.MouseEvent, floor: number) => {
     if (!onWardrobe) return;
     e.preventDefault();
@@ -54,7 +54,7 @@ export function SiteHeader() {
   return (
     <header className="topbar" id="site-header">
       <div className="topbar-start">
-        <Link className="brand" href="/" onClick={e => toFloor(e, 1)}>MAISON EUN</Link>
+        <Link className="brand" href="/">MAISON EUN</Link>
         <span className="topbar-icons">
           {ICONS.map(([p, href, label, d]) => (
             <Link key={p} href={href} className="topbar-icon" aria-label={label} title={label} aria-current={active === p ? 'page' : undefined}>
@@ -65,7 +65,7 @@ export function SiteHeader() {
       </div>
       <nav aria-label="주 메뉴">
         {LINKS.map(([p, href, label]) => (
-          <Link key={p} href={href} aria-current={active === p || (p === 'wardrobe' && active === 'home') ? 'page' : undefined}
+          <Link key={p} href={href} aria-current={active === p ? 'page' : undefined}
             onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{label}</Link>
         ))}
       </nav>

@@ -15,9 +15,9 @@ import { KEYS, readLS, writeLS } from './storage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
-const floorLabels = [[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
+const floorLabels = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([1-5])$/)?.[1] || fallback);
+const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([2-5])$/)?.[1] || fallback);
 
 // PC 2단 화면(1000px 이상)에서는 상세를 Styling room 아래 칸에 넣는다
 const WIDE = '(min-width: 1000px)';
@@ -161,7 +161,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         return distance(section) < distance(nearest) ? section : nearest;
       });
       const next = Number(current.dataset.floor) - Math.sign(event.deltaY);
-      if (next < 1 || next > 5) return;
+      if (next < 2 || next > 5) return;   // 1층(쇼윈도)은 입구 화면으로 옮겼다
       lastMove = now;
       changeFloor(next);
     };

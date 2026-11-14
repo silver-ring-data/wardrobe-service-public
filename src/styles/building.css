@@ -702,3 +702,36 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .modular-building .building-products[data-slide] { animation: none; } }
 /* 옷봉 그림자: 옷 그림자와 같은 방향(오른쪽 아래)으로 뒤 벽에 흐릿하게 진다. 봉 그림 모양 그대로 지도록 drop-shadow를 쓴다 */
 .modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { filter: drop-shadow(.25cqw .5cqw .12cqw #0d0704e6) drop-shadow(.45cqw .9cqw .35cqw #0d0704b3); }
+
+/* ── 매장 입구(첫 화면): 1층 외관 + 고르기 ── */
+.entrance { max-width: 1180px; margin: 0 auto; padding: 18px 4% 40px; }
+.storefront { container-type: inline-size; }
+.storefront .sketch-floor { scroll-margin: 0; }
+.storefront .building-crown span { font-size: clamp(14px, 2.2cqw, 26px); }
+/* 쇼윈도에 건 착샷: 창 안을 채우고, 아래에 작은 명패 */
+.storefront .building-window[data-shot=true] img { object-fit: cover; object-position: center 18%; }
+.storefront .building-window[data-shot=true]::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 2.5cqw #2a1c1066; pointer-events: none; }
+.storefront .window-plate {
+  position: absolute; left: 50%; bottom: 5%; translate: -50% 0; z-index: 2; display: grid; justify-items: center; gap: 2px;
+  padding: 6px 14px; background: #f7f1e6e6; border: 1px solid #c9b79c; color: var(--ink); font: 13px/1.3 'Cormorant Garamond', 'Noto Serif KR', serif; white-space: nowrap;
+}
+.storefront .window-plate small { font: 9px 'Noto Sans KR', sans-serif; letter-spacing: .2em; color: var(--wood); }
+/* 가운데 문: 누르면 부티크로 */
+.storefront .entrance-door { display: grid; place-items: end center; padding-bottom: 6cqw; text-decoration: none; cursor: pointer; transition: background .2s; z-index: 3; }
+.storefront .entrance-door span { display: grid; justify-items: center; gap: 4px; font: 500 clamp(12px, 1.4cqw, 17px) 'Cormorant Garamond', serif; letter-spacing: .35em; color: var(--ink); opacity: .75; transition: opacity .2s; }
+.storefront .entrance-door small { font: 11px 'Noto Sans KR', sans-serif; letter-spacing: .05em; }
+.storefront .entrance-door:hover { background: linear-gradient(#f8ecd666, #ecd9bd99); }
+.storefront .entrance-door:hover span { opacity: 1; }
+/* 아래: 부티크 / 컨시어지 고르기 */
+.entrance-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+.entrance-choice { display: grid; gap: 6px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); text-decoration: none; transition: border-color .15s, background .15s; }
+.entrance-choice b { font: 400 24px 'Cormorant Garamond', 'Noto Serif KR', serif; }
+.entrance-choice small { font-size: 12px; color: var(--muted); }
+.entrance-choice:hover { border-color: var(--wood-light); background: var(--soft); }
+/* 외관 벽·선 층(z 2~3) 위에서 문과 명패를 누를 수 있게 */
+.storefront .entrance-door { z-index: 5; }
+.storefront .building-window { z-index: 4; }
+.storefront .sketch-floor-scene::before { pointer-events: none; }
+.storefront .entrance-door { pointer-events: auto; }
+/* 문 글자는 손잡이 위(문 윗부분)에 */
+.storefront .entrance-door { place-items: start center; padding: 6.5cqw 0 0; }
