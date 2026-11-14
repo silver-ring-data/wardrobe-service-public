@@ -426,3 +426,22 @@
 .shot-face-list span{font-size:10px}
 .look-shot-models label{padding:8px 10px}
 .compose-dialog .shot-form{grid-template-columns:minmax(0,1fr)}
+/* 새 요청 세 가지: 아이콘 타일 버튼 */
+.request-tiles{display:grid;gap:8px;flex:none}
+.request-tiles .eyebrow{font-size:9px}
+.request-tiles > div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.request-tile{display:grid;justify-items:center;align-content:center;gap:4px;min-height:104px;padding:12px 8px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink);cursor:pointer;text-align:center;transition:background .15s,border-color .15s,color .15s}
+.request-tile svg{color:var(--wood);margin-bottom:2px}
+.request-tile b{font-size:14px;font-weight:500}
+.request-tile small{font-size:10px;line-height:1.4;color:var(--muted)}
+.request-tile:hover{background:var(--wood);border-color:var(--wood);color:#f6efe4}
+.request-tile:hover svg,.request-tile:hover small{color:#f6efe4}
+.request-tile:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+/* 요청 창 제목: 고른 요청 종류 */
+.compose-title{display:flex;align-items:center;gap:10px;margin:0;font:26px 'Cormorant Garamond','Noto Serif KR',serif}
+.compose-title svg{color:var(--wood)}
+.compose-title small{font:12px 'Noto Sans KR',sans-serif;color:var(--muted);margin-left:4px}
+/* 창 제목이 요청 종류를 보여 주므로 안쪽의 영문 제목·편지 그림은 숨긴다 */
+.compose-dialog .letter-compose > .eyebrow{display:none}
+.compose-dialog .letter-compose::after{content:none}
+.compose-dialog .dialog-top{margin-bottom:20px}

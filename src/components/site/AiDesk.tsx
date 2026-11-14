@@ -437,7 +437,14 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
   ];
   const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '보낸 요청', sent.length]];
-  const kinds: [Kind, string][] = [['outfit', '코디 추천'], ['look', '착샷'], ['purchase', '살까 말까']];
+  // 새 요청 세 가지: 왼쪽 위 버튼으로 바로 그 요청 창을 연다
+  const kinds: { key: Kind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
+    { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
+    { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
+    { key: 'purchase', label: '살까 말까', note: '사기 전에 옷장과 비교', icon: 'purchase' },
+  ];
+  const openCompose = (k: Kind) => { setKind(k); compose.current?.showModal(); };
+  const kindNow = kinds.find(k => k.key === kind)!;
 
   return <>
     <SiteHeader active="ai" />
@@ -450,11 +457,18 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
 
       <div className="concierge-layout">
         <aside className="concierge-list" aria-label="요청함">
-          {status.owner && <button type="button" className="button primary post-compose" onClick={() => compose.current?.showModal()}>
-            {/* 행택 아이콘 */}
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12 12 4h7v7l-8 8-7-7Zm11.5-5.5h.01" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>
-            새 요청
-          </button>}
+          {status.owner && <section className="request-tiles" aria-label="새 요청">
+            <span className="eyebrow">NEW REQUEST</span>
+            <div>
+              {kinds.map(k => (
+                <button key={k.key} type="button" className="request-tile" onClick={() => openCompose(k.key)}>
+                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={KIND_ICON[k.icon]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
+                  <b>{k.label}</b>
+                  <small>{k.note}</small>
+                </button>
+              ))}
+            </div>
+          </section>}
           <div className="concierge-toolbar">
             <nav className="concierge-tabs" role="tablist" aria-label="요청함 보기">
               {tabs.map(([k, label, n]) => (
@@ -478,19 +492,17 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
 
         <section className="concierge-pane" aria-label="펼친 요청">
           {current ? opened(current)
-            : <div className="concierge-blank"><p>{tab !== 'inbox' ? '「새 요청」으로 코디·착샷·살까 말까를 부탁해 보세요.' : '제안이 도착하면 여기에서 펼쳐 볼 수 있어요.'}</p></div>}
+            : <div className="concierge-blank"><p>{tab !== 'inbox' ? '왼쪽 위에서 코디 추천·착샷·살까 말까를 부탁해 보세요.' : '제안이 도착하면 여기에서 펼쳐 볼 수 있어요.'}</p></div>}
         </section>
       </div>
 
       {status.owner && (
-        <dialog ref={compose} className="compose-dialog" aria-label="새 요청" onClick={e => { if (e.target === e.currentTarget) compose.current?.close(); }}>
+        <dialog ref={compose} className="compose-dialog" aria-labelledby="compose-title" onClick={e => { if (e.target === e.currentTarget) compose.current?.close(); }}>
           <div className="dialog-top">
-            {/* 요청 종류: 코디 추천 / 착샷 / 살까 말까. 기준 옷은 Styling room에 담은 옷 */}
-            <nav className="compose-kinds" role="tablist" aria-label="요청 종류">
-              {kinds.map(([k, label]) => (
-                <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)}>{label}</button>
-              ))}
-            </nav>
+            <h2 id="compose-title" className="compose-title">
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={KIND_ICON[kindNow.icon]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
+              {kindNow.label}<small>{kindNow.note}</small>
+            </h2>
             <button type="button" className="close" aria-label="닫기" onClick={() => compose.current?.close()}>×</button>
           </div>
           {kind === 'outfit' && <OutfitRequest byId={byId} onDone={sentDone} />}
