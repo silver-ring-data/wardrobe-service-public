@@ -171,7 +171,9 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       </div>
     </section>)}
     {/* 1층 외관: 2층 아래가 땅에 닿아 보이도록 그림으로만 둔다. 층 이동·스크롤 대상이 아니다 (실제 1층은 입구 화면) */}
-    <section className="sketch-floor is-ground" data-floor={1} aria-hidden="true">
+    {/* data-floor를 1로 두지 않는다: 입구 화면(1층)과 달리 다른 층처럼 간판층과 간판 테두리를 얹는다 */}
+    <section className="sketch-floor is-ground" data-floor="ground" aria-hidden="true">
+      <div className="building-storey-join"><span>1F · {floorNames[1]}</span></div>
       <div className="sketch-floor-scene">
         {GROUND_WINDOWS.map((src, i) => <div key={src} className={'building-window ' + (i ? 'is-right' : 'is-left')}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
