@@ -1,11 +1,11 @@
 'use client';
-import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, itemSubtype, type Item } from '@/lib/wardrobe';
+import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { anyOf } from '@/lib/item-filter';
 import { FilterBar, type FilterField } from './FilterBar';
 
-const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', nocutout: '상품컷 없음', attached: '직접 찍은 사진', dup: '중복 의심', deleted: '삭제한 상품' };
+const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', pending: '상품컷 대기', nocutout: '상품컷 없음', attached: '직접 등록', dup: '중복 의심', deleted: '삭제한 상품' };
 const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순']];
 
 /** 중복 의심: 직접 찍은 사진과 구매내역 상품이 같은 중분류·같은 색 */
@@ -23,7 +23,7 @@ function dupIds(items: Item[]) {
 export function listItems(api: Api) {
   const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status.includes('dup') ? dupIds(api.items) : null;
   const status = (it: Item, s: string) => ({
-    cutout: !it.hidden && it.prepared, nocutout: !it.hidden && !it.prepared, attached: !it.hidden && isAttached(it),
+    cutout: !it.hidden && it.prepared, pending: !it.hidden && isPendingCut(it), nocutout: !it.hidden && !it.prepared && !isPendingCut(it), attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
   } as Record<string, boolean>)[s] ?? false;
   const arr = api.items.filter(it => {
@@ -120,7 +120,7 @@ export function ListView({ api }: { api: Api }) {
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
-            const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), isAttached(it) && '직접 찍은 사진', !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
+            const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), it.source === 'photo' && '직접 찍은 사진', it.source === 'link' && '링크 등록', isPendingCut(it) ? '상품컷 대기 중' : !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
             return (
               <li key={it.id} className={'product-card' + (pk ? ' picked' : '')}>
                 {edit && <label className="pick"><input type="checkbox" data-pick={it.id} checked={pk} aria-label={`${it.name} 선택`} onChange={e => pick(it.id, e.target.checked)} /></label>}

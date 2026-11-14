@@ -62,6 +62,8 @@ export const colorOf = (it: Item) => ('color' in it.attrs ? it.attrs.color || ''
 export const inSeason = (a: Attrs, v: string) => !!a.season && (a.season.includes(v) || a.season.includes('사계절'));
 /** 직접 등록한 옷 (사진·쇼핑몰 링크). 에이블리 구매내역에서 가져온 옷이 아니다 */
 export const isAttached = (it: Item) => it.source !== 'ably';
+/** 상품컷 대기열에서 자동 등록을 기다리는 옷 (원본만 products/inbox/에 있다) */
+export const isPendingCut = (it: Pick<Item, 'prepared' | 'image'>) => !it.prepared && !!it.image?.startsWith('products/inbox/');
 
 export type Role = 'outer' | 'dress' | 'top' | 'bottom' | 'shoes' | 'bag' | 'acc';
 export const role = (it: Item): Role => ({
