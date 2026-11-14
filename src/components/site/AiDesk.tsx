@@ -141,21 +141,27 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return { input, baseItems, thumb, subject, detail };
   };
 
-  // 왼쪽 목록의 행택 한 줄
-  const row = (job: JobView, active: boolean) => {
+  // 왼쪽 목록: 겹겹이 쌓인 종이 폴더. 탭에 요청 종류, 안에 클립으로 끼운 폴라로이드(맡긴 옷·착샷), 상태는 우표 도장.
+  // 진한 폴더와 밝은 폴더를 번갈아 두고, 탭도 왼쪽·오른쪽으로 엇갈린다
+  const row = (job: JobView, active: boolean, i: number) => {
     const { thumb, subject } = describe(job);
+    const shot = job.kind === 'look_image' && job.status === 'done' ? (job.result as LookImageResult | null)?.image : null;
+    const photo = shot ? imgUrl(shot) : thumb;
     return (
-      <li key={job.id}>
-        <button type="button" className="tag-row" aria-current={active || undefined} data-status={job.status} onClick={() => pickRow(job.id)}>
-          <span className="hangtag is-mini" aria-hidden="true">
-            <i className="hangtag-hole" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
-          </span>
-          <span className="tag-row-text">
-            <small className="kind-label" data-kind={job.kind}><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
-            <b>{subject}</b>
-            <em data-status={job.status}>{STATUS_LABEL[job.status]} · {ago(job.status === 'done' ? job.updated_at : job.created_at, now)}</em>
+      <li key={job.id} className="folder" data-tone={i % 2 ? 'light' : 'dark'} data-tab={i % 2 ? 'right' : 'left'}>
+        <button type="button" className="folder-button" aria-current={active || undefined} data-status={job.status} onClick={() => pickRow(job.id)}>
+          <span className="folder-tab"><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]}</span>
+          <span className="folder-body">
+            <span className="polaroid" aria-hidden="true">
+              <i className="paperclip" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
+            </span>
+            <span className="folder-text">
+              <small>{tagNo(job.id)} · {ago(job.status === 'done' ? job.updated_at : job.created_at, now)}</small>
+              <b>{subject}</b>
+            </span>
+            <span className="folder-stamp" data-status={job.status}>{STATUS_STAMP[job.status]}</span>
           </span>
         </button>
       </li>
@@ -336,11 +342,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
               onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
           </div>
           {list.length
-            ? <ol className="tag-list">{tab === 'inbox' ? list.map(job => row(job, job === current))
+            ? <ol className="tag-list folder-stack">{tab === 'inbox' ? list.map((job, i) => row(job, job === current, i))
               // 보낸 요청은 상태별로 묶는다: 진행 중 → 대기 중 → 실패
               : SENT_GROUPS.map(([label, statuses]) => {
                 const group = list.filter(j => (statuses as readonly string[]).includes(j.status));
-                return group.length ? [<li key={label} className="tag-group" data-group={statuses[0]}>{label} <small>{group.length}</small></li>, ...group.map(job => row(job, job === current))] : [];
+                return group.length ? [<li key={label} className="tag-group" data-group={statuses[0]}>{label} <small>{group.length}</small></li>, ...group.map((job, i) => row(job, job === current, i))] : [];
               })}</ol>
             : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'sent' ? '끝나지 않은 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
         </aside>
