@@ -1,4 +1,5 @@
 // 옷 속성 선택지. 정보 수정 화면·필터·AI 분석이 같이 쓴다. 여기 없는 세부 내용은 비고(notes)에 적는다.
+// 속성은 코디에 쓰는 것만 둔다 (옷 정보 분석이 목적이 아니다). 기준은 AGENTS.md 「옷 속성 기준」.
 import { MOODS, SEASONS, TPOS, categoryGroup, itemSubtype, type Item } from './wardrobe';
 
 /** 옷에 자주 쓰는 색만. 팔레트 순서대로 보여 준다 */

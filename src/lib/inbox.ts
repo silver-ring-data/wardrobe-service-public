@@ -4,7 +4,7 @@ import 'server-only';
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { cleanAttrs } from '@/lib/clean-attrs';
-import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
+import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 export const INBOX_PREFIX = 'products/inbox/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
@@ -14,7 +14,7 @@ const CUT_SIZE = 1200;
 
 export class InboxError extends Error {}
 export const isSeg = (s: string): s is Seg => CATS.some(c => c[0] === s);
-export const isPending = (it: Pick<Item, 'prepared' | 'image'>) => !it.prepared && !!it.image?.startsWith(INBOX_PREFIX);
+export const isPending = isPendingCut;
 
 function db() {
   if (!supabaseEnabled()) throw new InboxError('Supabase가 설정되지 않아 대기열을 사용할 수 없습니다.');

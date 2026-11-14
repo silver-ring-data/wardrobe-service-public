@@ -1,0 +1,46 @@
+/* 목록 보기: 바둑판 카드. 누르면 상세 정보 창을 연다 (편집 중에는 선택) */
+.product-grid {
+  list-style: none; margin: 0; padding: 18px 0 40px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 22px 16px;
+}
+.product-card { position: relative; min-width: 0; }
+.card-button {
+  display: grid; gap: 4px; width: 100%; padding: 0; border: 0; background: none;
+  text-align: left; color: inherit; cursor: pointer;
+}
+.card-photo {
+  position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; margin-bottom: 6px; overflow: hidden;
+  background: radial-gradient(circle at 50% 45%, var(--white), var(--soft)); border: 1px solid transparent; transition: border-color .15s;
+}
+.card-photo > :is(img, svg) { width: 84%; height: 84%; object-fit: contain; filter: drop-shadow(0 8px 10px #3a28161f); }
+.card-button:hover .card-photo { border-color: var(--line); }
+.card-button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.card-photo .in-look {
+  position: absolute; top: 8px; right: 8px; padding: 2px 7px; font-style: normal; font-size: 10px;
+  color: var(--white); background: var(--wood);
+}
+.card-name {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: 12.5px; line-height: 1.45; color: var(--ink); word-break: keep-all;
+}
+.card-note { font-size: 10.5px; color: var(--muted); }
+.card-tags { font-size: 10.5px; line-height: 1.5; color: var(--wood); word-break: keep-all; }
+.card-tags .color-dot { display: inline-block; margin-right: 5px; vertical-align: -1px; }
+
+/* 목록 편집: 카드 왼쪽 위 체크, 고른 카드 강조 */
+.product-card .pick { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; background: color-mix(in srgb, var(--white) 90%, transparent); }
+.product-card.picked .card-photo { border-color: var(--wood); background: var(--soft); }
+
+@media (max-width: 640px) {
+  .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; }
+}
+
+/* 목록 모드에서는 층 단위 스크롤 스냅을 쓰지 않고, 필터 줄은 상단 메뉴 바로 아래에 붙인다 */
+html:has(body[data-mode=list]) { scroll-snap-type: none; }
+@media (min-width: 1000px) {
+  /* Styling room 마네킹 크기는 진열 모드와 같게 */
+  body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room {
+    width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150))); min-height: 0; margin: 6px auto 0;
+  }
+  body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room:has(> .fitting-empty) { width: 100%; aspect-ratio: auto !important; height: 150px; }
+}

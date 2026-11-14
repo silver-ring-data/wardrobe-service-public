@@ -1,7 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { logout } from '@/app/login/actions';
+import { useEffect, type ReactNode } from 'react';
 import { getSettings } from './settings';
 import { applyNotes, applyTheme } from './theme';
 
@@ -9,8 +8,9 @@ export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
 const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['lookbook', '/lookbook', '룩북'], ['ai', '/ai', 'AI 작업함'], ['profile', '/profile', '내 정보']];
 
-/** 상단 메뉴. 옷장 화면 안에서는 쇼윈도·옷장 링크가 페이지 이동 대신 층 이동이 된다. */
-export function SiteHeader({ active, onFloor }: { active: Page; onFloor?: (floor: number) => void }) {
+/** 상단 메뉴. 옷장 화면 안에서는 쇼윈도·옷장 링크가 페이지 이동 대신 층 이동이 된다.
+ * side: 오른쪽 자리 (옷장 화면은 옷 검색). 로그아웃은 내 정보 화면 아래에 있다 */
+export function SiteHeader({ active, onFloor, side }: { active: Page; onFloor?: (floor: number) => void; side?: ReactNode }) {
   useEffect(() => {
     // 브라우저에 기억해둔 테마를 먼저 칠하고, 저장된 값이 다르면 바꾼다
     try {
@@ -38,10 +38,7 @@ export function SiteHeader({ active, onFloor }: { active: Page; onFloor?: (floor
             onClick={e => { if (onFloor && (p === 'home' || p === 'wardrobe')) { e.preventDefault(); onFloor(p === 'home' ? 1 : 2); } }}>{label}</Link>
         ))}
       </nav>
-      <div className="topbar-side">
-        <span className="account">PRIVATE WARDROBE</span>
-        <form action={logout} className="logout"><button type="submit">로그아웃</button></form>
-      </div>
+      <div className="topbar-side">{side ?? <span className="account">PRIVATE WARDROBE</span>}</div>
     </header>
   );
 }

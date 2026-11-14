@@ -6,7 +6,7 @@ export type Seg =
   | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
 
 export type Attrs = Partial<Record<
-  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'material_detail' | 'total_length_cm' | 'heel_height' | 'lining' | 'thickness' | 'sheerness' | 'stretch' | 'country' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes',
+  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes',
   string
 >>;
 
@@ -62,6 +62,8 @@ export const colorOf = (it: Item) => ('color' in it.attrs ? it.attrs.color || ''
 export const inSeason = (a: Attrs, v: string) => !!a.season && (a.season.includes(v) || a.season.includes('사계절'));
 /** 직접 등록한 옷 (사진·쇼핑몰 링크). 에이블리 구매내역에서 가져온 옷이 아니다 */
 export const isAttached = (it: Item) => it.source !== 'ably';
+/** 상품컷 대기열에서 자동 등록을 기다리는 옷 (원본만 products/inbox/에 있다) */
+export const isPendingCut = (it: Pick<Item, 'prepared' | 'image'>) => !it.prepared && !!it.image?.startsWith('products/inbox/');
 
 export type Role = 'outer' | 'dress' | 'top' | 'bottom' | 'shoes' | 'bag' | 'acc';
 export const role = (it: Item): Role => ({

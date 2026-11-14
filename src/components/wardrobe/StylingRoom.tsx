@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MOODS, cat, role, type Item, type Role } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { recommendLooks } from '@/app/ai-actions';
@@ -75,8 +75,9 @@ function propose(api: Api, avoid: string[]): Result {
   };
 }
 
-export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
-  api: Api; setMood: (m: string) => void; onSave: (title: string, r: Result) => Promise<void>; avoid: string[]; inert: boolean;
+/** detail이 있으면(PC) 마네킹 아래를 탭으로 나눠 아이템 상세와 코디 만들기를 번갈아 보여 준다 */
+export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
+  api: Api; setMood: (m: string) => void; onSave: (title: string, r: Result) => Promise<void>; avoid: string[]; inert: boolean; detail?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -85,6 +86,10 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
   const [lookIndex, setLookIndex] = useState(0);
   const [thinking, setThinking] = useState(false);
   const [board, setBoard] = useState(false);
+  // 새 옷을 고르면 아이템 탭으로 넘어간다. 같은 옷을 보는 동안에는 사용자가 고른 탭을 유지한다
+  const [pick, setPick] = useState<{ tab: 'item' | 'look'; at: number | null }>({ tab: 'look', at: null });
+  const tab = api.detail != null && api.detail !== pick.at ? 'item' : pick.tab;
+  const choose = (t: 'item' | 'look') => setPick({ tab: t, at: api.detail });
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -131,33 +136,48 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
+  const lookTools = <>
+    <div className="styling-actions">
+      <span className="eyebrow">MOOD</span>
+      <div className="moods" id="moods">{MOODS.slice(0, 6).map(m => <button key={m} className="mood" aria-pressed={api.mood === m} onClick={() => setMood(m)}>{m}</button>)}</div>
+      <div className="button-row">
+        <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={() => show('manual')}>코디 만들기</button>
+        <button className="button" id="recommend" disabled={!chosen.length || thinking} onClick={() => show('recommend')}>{thinking ? '고르는 중…' : '조합 제안'}</button>
+      </div>
+      <p className="prototype-note">담은 옷을 기준으로 AI가 내 옷장에서 어울리는 조합을 골라요.</p>
+    </div>
+    {/* 코디 상담 대화창 자리. 실제 대화는 /api/chat 작업에서 연결한다. */}
+    <section className="styling-chat" aria-label="코디 상담">
+      <p className="styling-chat-empty">원하는 분위기나 일정을 알려 주시면 내 옷장에서 코디를 함께 골라 드려요. 대화 기능은 준비 중이에요.</p>
+      <form className="styling-chat-form" onSubmit={e => e.preventDefault()}>
+        <input type="text" aria-label="코디 상담 메시지" placeholder="예: 주말 전시회에 입을 코디" disabled />
+        <button type="submit" className="button" disabled>보내기</button>
+      </form>
+    </section>
+  </>;
+
   return <>
     <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
-      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p></div>
+      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p>
+        {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}</div>
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
         <div className="fitting-stage">
           <FittingRoom api={api} occupied={occupied} top={top} heightPercent={heightPercent} id="selected-list" />
-          {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}
         </div>
       </section>
-      <div className="styling-actions">
-        <span className="eyebrow">MOOD</span>
-        <div className="moods" id="moods">{MOODS.slice(0, 6).map(m => <button key={m} className="mood" aria-pressed={api.mood === m} onClick={() => setMood(m)}>{m}</button>)}</div>
-        <div className="button-row">
-          <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={() => show('manual')}>코디 만들기</button>
-          <button className="button" id="recommend" disabled={!chosen.length || thinking} onClick={() => show('recommend')}>{thinking ? '고르는 중…' : '조합 제안'}</button>
-        </div>
-        <p className="prototype-note">담은 옷을 기준으로 AI가 내 옷장에서 어울리는 조합을 골라요.</p>
-      </div>
-      {/* 코디 상담 대화창 자리. 실제 대화는 /api/chat 작업에서 연결한다. */}
-      <section className="styling-chat" aria-label="코디 상담">
-        <p className="styling-chat-empty">원하는 분위기나 일정을 알려 주시면 내 옷장에서 코디를 함께 골라 드려요. 대화 기능은 준비 중이에요.</p>
-        <form className="styling-chat-form" onSubmit={e => e.preventDefault()}>
-          <input type="text" aria-label="코디 상담 메시지" placeholder="예: 주말 전시회에 입을 코디" disabled />
-          <button type="submit" className="button" disabled>보내기</button>
-        </form>
-      </section>
+      {detail ? (
+        <section className="room-tabs">
+          <div className="room-tablist" role="tablist" aria-label="Styling room 보기">
+            {([['item', '아이템'], ['look', '코디']] as const).map(([key, label]) => (
+              <button key={key} type="button" role="tab" id={'room-tab-' + key} aria-controls={'room-panel-' + key} aria-selected={tab === key}
+                tabIndex={tab === key ? 0 : -1} onClick={() => choose(key)}>{label}</button>
+            ))}
+          </div>
+          <div className="room-tabpanel" role="tabpanel" id="room-panel-item" aria-labelledby="room-tab-item" hidden={tab !== 'item'}>{detail}</div>
+          <div className="room-tabpanel" role="tabpanel" id="room-panel-look" aria-labelledby="room-tab-look" hidden={tab !== 'look'}>{lookTools}</div>
+        </section>
+      ) : lookTools}
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">

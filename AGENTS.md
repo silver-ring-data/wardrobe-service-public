@@ -27,6 +27,26 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 주석·문서는 짧게, 한국어 | 주인 선호 |
 | 유료 API·로컬 LLM 쓰지 않기 | 무료 운영 원칙. AI 작업은 ChatGPT(Plus 구독)로 한다: 대화는 MCP로 옷장을 읽고 쓰고, 상품컷·분석은 PC 자동 등록이 Codex CLI(구독 로그인)로 만든다. 앱 안에서는 AI를 부르지 않는다 |
 
+## 옷 속성 기준
+
+| 기준 | 내용 |
+|---|---|
+| 목적 | 옷 정보 분석이 아니라 코디. 코디에 쓰지 않는 정보(총장, 혼용률, 제조국, 안감, 신축성, 두께·보온)는 두지 않는다 |
+| 선택지 | `src/lib/attr-options.ts` 목록만 쓴다. 목록 밖 내용은 비고(notes)에 적는다 |
+| 아이템 탭 | 사진으로 알 수 없는 것만: 계절, 소재, 사이즈, 비침(있을 때), 굽 높이 |
+| 상세 정보 창 | 전체 속성. 색·무늬·핏처럼 사진으로 보이는 것, 용도·분위기처럼 AI에 전달하려고 적는 것도 여기서 본다 |
+
+## 테마
+
+내 정보에서 고르는 테마(아이보리·월넛 / 화이트 갤러리 / 누아르 월넛)는 CSS 변수만 바꾼다 (`src/components/site/theme.ts`).
+
+| 기준 | 내용 |
+|---|---|
+| 화면 색 | `var(--paper)` 바탕, `--surface`·`--soft` 면, `--white` 입력칸·카드, `--ink` 글자, `--muted` 보조 글자, `--line` 선, `--wood`·`--wood-light` 강조. 색을 직접 적으면 테마가 바뀌어도 따라오지 않는다 |
+| 예외 | 그림자·반투명 막, 나무색 버튼 위 밝은 글자(`#f6efe4`), 색상 견본 |
+| 예전 CSS | 색을 직접 적은 곳은 `src/styles/theme-bind.css`에서 변수로 덮어쓴다 |
+| 이미지 | 이미지 속 색은 테마를 따라가지 않는다. 그림을 새로 만들 때는 #16의 「테마 대응」 기준을 따른다 |
+
 ## 실행
 
 | 모드 | 방법 | 데이터 |
@@ -50,13 +70,17 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
-| `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
+| `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (브라우저 30일, 상품컷은 Vercel CDN 1년 캐시) |
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경). `/mcp`·`/oauth`·`/.well-known`은 잠금에서 빼고 토큰으로 확인 |
 | `src/app/mcp/` · `src/lib/mcp/` | ChatGPT 연결용 MCP 서버. 도구 정의(`tools.ts`), 서명 토큰(`token.ts`), OAuth 공통(`oauth.ts`) |
 | `src/app/oauth/` · `src/app/.well-known/` | MCP 연결용 OAuth: 클라이언트 등록, 연결 허용 화면(주인 비밀번호), 토큰 발급, 메타데이터 |
-| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`), Styling room·크게 보기(`StylingRoom`), 옷 분석·등록·살까 말까(`AnalyzeDialog`) |
+| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래 탭), Styling room·크게 보기(`StylingRoom`), 새 옷 넣기·살까 말까(`AnalyzeDialog`) |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
+| `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 핵심 정보·코디)과 넓은 창(상세 정보·정보 수정) |
+| `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
+| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통). 옷 검색은 헤더 오른쪽 |
+| `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
 
 ## 계획
 
