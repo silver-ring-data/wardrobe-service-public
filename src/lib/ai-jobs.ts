@@ -1,6 +1,7 @@
 import 'server-only';
 // AI 작업함과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { seasonsOverlap } from '@/lib/ai/rules';
 import type { Item } from '@/lib/wardrobe';
 
 export type JobKind = 'purchase' | 'outfit' | 'look_image';
@@ -137,16 +138,21 @@ export function cleanPurchase(raw: unknown, owned: Pick<Item, 'id'>[]): Purchase
 export type OutfitLook = { title: string; reason: string; item_ids: number[] };
 export type OutfitResult = { looks: OutfitLook[] };
 
-/** 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다 */
-export function cleanOutfit(raw: unknown, owned: Pick<Item, 'id' | 'prepared'>[], baseIds: number[]): OutfitResult {
-  const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
+/**
+ * 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다.
+ * 기준 옷과 계절이 겹치지 않는 옷은 뺀다 (계절 정보가 없는 옷은 통과).
+ */
+export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): OutfitResult {
+  const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
+  const ids = new Set(byId.keys());
   const base = baseIds.filter(id => ids.has(id));
+  const fits = (id: number) => base.every(b => seasonsOverlap(byId.get(b)!, byId.get(id)!));
   const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
   const seen = new Set<string>();
   const looks: OutfitLook[] = [];
   for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
     const o = (l ?? {}) as Record<string, unknown>;
-    const picked = (Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id));
+    const picked = (Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id) && fits(id));
     const item_ids = [...new Set([...base, ...picked])].slice(0, 8);
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (item_ids.length < 2 || seen.has(key)) continue;
