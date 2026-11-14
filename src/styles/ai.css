@@ -354,3 +354,7 @@
 .pane-foot{grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;padding-top:0;border-top:0}
 .pane-foot .pane-actions{justify-content:flex-start}
 .pane-comment{-webkit-line-clamp:2}
+/* 버튼 줄을 더 위로: 아래 여백을 넓히고 사진·배치 높이를 그만큼 줄인다 */
+.concierge-pane{padding-bottom:72px}
+.pane-letter{gap:12px}
+.pane-foot{gap:10px}
