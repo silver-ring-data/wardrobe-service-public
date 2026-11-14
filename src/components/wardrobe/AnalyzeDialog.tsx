@@ -1,6 +1,7 @@
 'use client';
 import { forwardRef, useRef, useState, type FormEvent } from 'react';
 import { registerItem } from '@/app/actions';
+import { requestPurchase } from '@/app/ai-job-actions';
 import { judgePurchase, readLink as readLinkInfo } from '@/app/ai-actions';
 import type { Analysis, PurchaseJudgement, Thumb } from '@/lib/ai/types';
 import { cat, type Item, type Seg } from '@/lib/wardrobe';
@@ -31,7 +32,8 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 /**
  * 새 옷 넣기. 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
  * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
- * 살까 말까는 화면에서 고른 분류로 내 옷장과 비교한다.
+ * 살까 말까는 AI 작업함에 요청을 넣고, PC 작업자가 내 옷장과 비교해 결과를 남긴다.
+ * (Supabase 없이 브라우저에만 저장하는 모드에서는 화면에서 고른 분류로 규칙 비교만 한다)
  */
 export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void }>(
   function AnalyzeDialog({ dataMode, onAdded, toast }, ref) {
@@ -121,8 +123,27 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       } finally { setBusy(false); }
     };
 
-    // 살까 말까: 화면에서 고른 분류로 내 옷장과 비교한다.
+    // 살까 말까: AI 작업함에 요청을 넣는다. 결과는 AI 작업함에서 본다.
+    const askAi = async () => {
+      if (!source) return toast('사진이나 링크를 먼저 넣어 주세요.');
+      if (source.kind === 'link' && !source.preview) return toast('링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.');
+      setJudging(true);
+      try {
+        const d = new FormData();
+        if (source.kind === 'photo') d.set('image', await shrinkPhoto(source.file));
+        else { d.set('image_url', source.preview); d.set('source_url', source.url); }
+        d.set('name', name.trim()); d.set('memo', memo.trim());
+        const r = await requestPurchase(d);
+        if (!r.ok) return toast(r.error);
+        reset(); close(); toast('AI 작업함에 넣었어요. 결과는 AI 작업함에서 볼 수 있어요.');
+      } catch {
+        toast('요청을 넣지 못했어요. 잠시 후 다시 시도해 주세요.');
+      } finally { setJudging(false); }
+    };
+
+    // 브라우저 저장 모드의 살까 말까: 화면에서 고른 분류로 내 옷장과 비교한다.
     const judge = async () => {
+      if (dataMode === 'supabase') return askAi();
       const v = values();
       if (!v.name) return toast('이름을 입력해 주세요.');
       const merged: Analysis = {
@@ -186,7 +207,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           <div className="analyze-actions">
             <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
             <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}</button>
-            <button className="button" type="button" disabled={judging || reading} onClick={judge}>{judging ? '옷장과 비교하는 중…' : '살까 말까'}</button>
+            <button className="button" type="button" disabled={judging || reading} onClick={judge}>{judging ? (dataMode === 'supabase' ? '요청을 넣는 중…' : '옷장과 비교하는 중…') : dataMode === 'supabase' ? '살까 말까 (AI에게)' : '살까 말까'}</button>
           </div>
         </form>
         {verdict && (

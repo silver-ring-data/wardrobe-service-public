@@ -22,3 +22,28 @@
 .ai-thumbs img,.ai-thumb-empty{width:100%;height:96px;object-fit:contain;background:var(--surface);display:block}
 .ai-thumbs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-thumbs small{color:var(--muted)}
+
+/* AI 작업함 (/ai) */
+.ai-connection{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:8px}
+.ai-connection p{margin:6px 0 0;font-size:12px}
+.ai-connection-state::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--muted);vertical-align:1px}
+.ai-connection-state[data-online=true]::before{background:#3c6a52}
+.ai-switch{display:inline-flex;align-items:center;gap:12px;background:none;border:1px solid var(--line);padding:10px 16px;min-height:44px;font-size:12px;flex:none}
+.ai-switch-track{width:34px;height:18px;border-radius:9px;background:var(--line);position:relative;transition:background .2s}
+.ai-switch-track span{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--white);transition:transform .2s}
+.ai-switch[aria-pressed=true] .ai-switch-track{background:var(--wood)}
+.ai-switch[aria-pressed=true] .ai-switch-track span{transform:translateX(16px)}
+.ai-jobs{list-style:none;padding:0;margin:18px 0 0;display:grid;gap:16px}
+.ai-job{border:1px solid var(--line);background:var(--white);padding:18px}
+.ai-job-head{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:16px;align-items:start}
+.ai-job-head img,.ai-job-head .ai-thumb-empty{width:72px;height:90px;object-fit:contain;background:var(--surface);display:block}
+.ai-job-head p{margin:4px 0 0;font-size:12px}
+.ai-job-title{font-size:14px!important}
+.ai-job-status{font-size:10px;letter-spacing:.08em;padding:3px 8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.ai-job[data-status=running] .ai-job-status{color:var(--wood);border-color:var(--wood)}
+.ai-job[data-status=done] .ai-job-status{color:#3c6a52;border-color:currentColor}
+.ai-job[data-status=failed] .ai-job-status{color:#a5402f;border-color:currentColor}
+.ai-job .ai-verdict{margin-top:16px;padding-top:14px}
+.ai-job-headline{font:24px 'Cormorant Garamond',serif;margin:8px 0 4px}
+.ai-job .button-row{display:flex;gap:16px;justify-content:flex-end;margin-top:10px}
+@media(max-width:600px){.ai-connection{flex-direction:column;align-items:flex-start}.ai-job-head{grid-template-columns:56px minmax(0,1fr)}.ai-job-head img,.ai-job-head .ai-thumb-empty{width:56px;height:70px}.ai-job-status{grid-column:2;justify-self:start}}
