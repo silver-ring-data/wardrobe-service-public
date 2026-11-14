@@ -81,7 +81,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
 | `src/styles/room-tabs.css` | PC Styling room 아래 아이템 정보·룩북 저장/컨시어지 요청 버튼과 넓은 창(상세 정보·정보 수정) |
-| `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
+| `src/styles/catalog-grid.css` · `ListTable` | 목록 보기: 바둑판 카드, 표(한 줄에 한 벌, 속성 전체). 표의 열은 공통 속성 + 목록에 있는 중분류가 쓰는 속성(`styling-fields.ts`)의 합집합이고, 해당 없는 칸은 빗금, 비어 있는 칸은 「—」 |
 | `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록·컨시어지 공통). 옷 검색은 층 줄 왼쪽 |
 | `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
 

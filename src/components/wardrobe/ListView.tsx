@@ -4,6 +4,7 @@ import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { anyOf } from '@/lib/item-filter';
 import { FilterBar, type FilterField } from './FilterBar';
+import { ListTable } from './ListTable';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', pending: '상품컷 대기', nocutout: '상품컷 없음', attached: '직접 등록', dup: '중복 의심', deleted: '삭제한 상품' };
 const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순']];
@@ -84,7 +85,7 @@ function listFields(api: Api) {
   };
 }
 
-/** List 모드: 바둑판 카드(사진·이름·계절·소재) + 목록 편집(선택 삭제·복원·내보내기).
+/** List 모드: 바둑판 카드(사진·이름·계절·소재) 또는 표(속성 전체, `ListTable`) + 목록 편집(선택 삭제·복원·내보내기).
  * 카드에 요약이 보이므로 누르면 상세 정보 창을 바로 연다. 편집 중에는 카드를 눌러 선택한다 */
 export function ListView({ api }: { api: Api }) {
   const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status.length === 1 && f.status[0] === 'deleted';
@@ -116,7 +117,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
