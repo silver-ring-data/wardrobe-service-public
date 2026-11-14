@@ -89,8 +89,8 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
     <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
     {[5,4,3,2,1].map(f => <section className="sketch-floor" id={'building-floor-' + f} key={f} data-floor={f}>
       <h2>{f}F <span>{floorNames[f]}</span></h2>
-      {/* 층 소개 띠는 그 층 맨 위에 둔다. 층으로 스냅하면 자기 층 이름이 함께 보인다 (5층은 위에 건물 이름 띠가 있다) */}
-      {f < 5 && <div className="building-storey-join" aria-hidden="true"><span>{f}F · {floorNames[f]}</span></div>}
+      {/* 층 소개 띠는 그 층 맨 위에 둔다. 층으로 스냅하면 자기 층 이름이 함께 보인다 */}
+      <div className="building-storey-join" aria-hidden="true"><span>{f}F · {floorNames[f]}</span></div>
       <div className="sketch-floor-scene">
       {/* 진열장이 건물 벽에 들어가 있는 그림자. 외관 벽 위, 외관 선 아래에 그린다 */}
       {f > 1 && <i className="cabinet-recess" aria-hidden="true" />}
@@ -117,7 +117,7 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       return <section key={key} className="building-bay" data-kind={bay.floor === 2 ? 'clothes' : 'objects'} data-bay={bay.key} aria-label={`${bay.floor}층 ${bay.label}`} style={{ left: positions[bay.key][0] + '%', top: positions[bay.key][1] + '%', width: positions[bay.key][2] + '%', height: positions[bay.key][3] + '%' } as CSSProperties}>
         <div className="building-products" style={{ '--capacity': bay.count, '--columns': bay.key === 'shoes' || bay.key === 'bags' ? 4 : 3 } as CSSProperties}>
           {group.slice(page * bay.count, (page + 1) * bay.count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
-            <NormalizedImage it={it} garments={floorOf(it) === 2} selected={api.isSelected(it.id)} />
+            <NormalizedImage it={it} garments={floorOf(it) === 2} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
           </button>)}
         </div>
       </section>;
@@ -162,7 +162,7 @@ function FocusedBay({ api, bayKey, items }: { api: Api; bayKey: string; items: A
     </header>
     {group.length ? <div className="building-focus-grid">
       {group.slice(page * capacity, (page + 1) * capacity).map(it => <button key={it.id} type="button" data-item={it.id} className="building-product" aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
-        <NormalizedImage it={it} garments={garments} selected={api.isSelected(it.id)} />
+        <NormalizedImage it={it} garments={garments} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
       </button>)}
     </div> : <p className="building-focus-empty">아직 이 칸에 진열한 옷이 없어요.</p>}
     {last > 0 && <div className="building-focus-pages">
