@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { MOODS, cat, role, type Item, type Role } from '@/lib/wardrobe';
+import Link from 'next/link';
 import { createPortal } from 'react-dom';
 import { recommendLooks } from '@/app/ai-actions';
 import type { LookSuggestion } from '@/lib/ai/types';
@@ -98,6 +99,10 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
   const top = Math.min(...occupied.map(({ slot }) => fittingZones[slot][2]));
   const bottom = Math.max(...occupied.map(({ slot }) => fittingZones[slot][2] + fittingZones[slot][4]));
   const heightPercent = occupied.length ? Math.max(24, bottom - top + 8) : 16;
+  // 패널의 피팅 영역은 담은 옷과 상관없이 전신 크기로 고정한다 (크게 보기는 담은 옷에 맞춘다)
+  const zones = Object.values(fittingZones);
+  const fixedTop = Math.min(...zones.map(z => z[2]));
+  const fixedHeight = Math.max(...zones.map(z => z[2] + z[4])) - fixedTop + 8;
 
   const fromLook = (look: LookSuggestion): Result => ({
     items: look.item_ids.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x),
@@ -144,15 +149,12 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
         <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={() => show('manual')}>코디 만들기</button>
         <button className="button" id="recommend" disabled={!chosen.length || thinking} onClick={() => show('recommend')}>{thinking ? '고르는 중…' : '조합 제안'}</button>
       </div>
-      <p className="prototype-note">담은 옷을 기준으로 AI가 내 옷장에서 어울리는 조합을 골라요.</p>
+      <p className="prototype-note">담은 옷을 기준으로 계절이 맞는 옷 중 무드 태그가 어울리는 조합을 골라요.</p>
     </div>
-    {/* 코디 상담 대화창 자리. 실제 대화는 /api/chat 작업에서 연결한다. */}
+    {/* 자유로운 코디 상담은 AI 작업함(편지)과 ChatGPT(MCP)가 맡는다 */}
     <section className="styling-chat" aria-label="코디 상담">
-      <p className="styling-chat-empty">원하는 분위기나 일정을 알려 주시면 내 옷장에서 코디를 함께 골라 드려요. 대화 기능은 준비 중이에요.</p>
-      <form className="styling-chat-form" onSubmit={e => e.preventDefault()}>
-        <input type="text" aria-label="코디 상담 메시지" placeholder="예: 주말 전시회에 입을 코디" disabled />
-        <button type="submit" className="button" disabled>보내기</button>
-      </form>
+      <p className="styling-chat-empty">원하는 분위기나 일정이 있으면 AI 작업함에 코디 편지를 부쳐 보세요. 담은 옷을 기준 옷으로 함께 보낼 수 있어요.</p>
+      <Link className="button" href="/ai">AI 작업함으로</Link>
     </section>
   </>;
 
@@ -163,7 +165,7 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
         <div className="fitting-stage">
-          <FittingRoom api={api} occupied={occupied} top={top} heightPercent={heightPercent} id="selected-list" />
+          <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
         </div>
       </section>
       {detail ? (

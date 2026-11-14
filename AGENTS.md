@@ -55,7 +55,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
 | PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 AI 작업함 요청과 상품컷 대기열을 처리. AI 작업함의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
-확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900, 모바일 390×844 둘 다 볼 것.
+확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900 기준으로 본다. **모바일은 당분간 고려하지 않는다** (2026-11-15 결정, #10 보류). 모바일 때문에 PC 화면을 바꾸지 않는다.
 
 ## 어디에 뭐가
 
@@ -101,3 +101,15 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Claude | 레이아웃·기능: 화면 구조와 배치, 상호작용, 서버 액션·데이터, AI 연결, 정리·배포 |
 
 둘에 걸친 작업(예: 사용법 안내)은 Claude가 구조를 만들고 GPT가 문구·연출을 다듬는다.
+
+### 인수인계
+
+`AGENTS.md`는 세션을 시작할 때만 읽히므로, 서로 넘기는 일은 별도 파일에 적는다.
+
+| 파일 | 쓰는 쪽 → 읽는 쪽 |
+|---|---|
+| `handoff/gpt.md` | Claude → GPT |
+| `handoff/claude.md` | GPT → Claude |
+
+- 세션을 시작하면 자기 앞 인수인계 파일부터 읽고 진행한다. 끝낸 항목은 지우고 「마지막 갱신」 날짜를 고친다.
+- 상대에게 넘길 일(브랜치, 할 일, 지킬 점)이 생기면 채팅이 아니라 이 파일에 적고 커밋한다.
