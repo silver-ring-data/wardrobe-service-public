@@ -406,3 +406,7 @@
 .ai-desk .postmark{position:relative}
 .ai-desk .postmark::after{content:'';position:absolute;width:56px;height:28px;top:36px;right:calc(100% + 4px);background:var(--ink-c);mask:url('/interiors/postal-waves.svg') center / contain no-repeat;-webkit-mask:url('/interiors/postal-waves.svg') center / contain no-repeat;opacity:.45;pointer-events:none}
 .ai-desk .postmark{-webkit-mask:none;mask:none;opacity:.88}
+/* 한마디: 문장마다 한 줄 (최대 세 문장) */
+.pane-comment{display:grid;-webkit-line-clamp:unset;overflow:visible}
+.pane-comment span{display:block}
+.pane-comment span:nth-child(n+4){display:none}

@@ -385,7 +385,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <div className="pane-from">
           {/* 지금은 Maison Eun 컨시어지 한 명. 스타일리스트가 늘면 보낸 사람이 바뀐다 */}
           {done && <span className="eyebrow">FROM · {stylistOf(job)} · {ago(job.updated_at, now)}</span>}
-          {comment && <p className="pane-comment">{comment}</p>}
+          {/* 한마디는 문장마다 줄을 바꾼다 */}
+          {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}>{line}</span>)}</p>}
           {(conditions || input.source_url) && <p className="pane-meta">
             요청 조건 · {conditions}{input.source_url && <> <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a></>}
           </p>}
