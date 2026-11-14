@@ -358,3 +358,10 @@
 .concierge-pane{padding-bottom:72px}
 .pane-letter{gap:12px}
 .pane-foot{gap:10px}
+/* 왼쪽 목록 거르기: 종류 칩, 기간·스타일리스트·날짜순 */
+.concierge-filters{display:grid;gap:8px;flex:none}
+.concierge-kinds{display:flex;flex-wrap:wrap;gap:6px}
+.concierge-kinds .mood{min-height:28px;padding:0 10px;font-size:11px}
+.concierge-selects{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
+.concierge-selects select,.concierge-sort{min-height:30px;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:11px;padding:0 8px;min-width:0}
+.concierge-sort{cursor:pointer;white-space:nowrap}
