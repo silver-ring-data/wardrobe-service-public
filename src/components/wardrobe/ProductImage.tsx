@@ -43,9 +43,9 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
         <filter id={fid} x="-40%" y="-30%" width="180%" height="170%" colorInterpolationFilters="sRGB">
           <feComponentTransfer in="SourceAlpha" result="solid"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
           {/* 실사처럼 뭉뚱그린 그림자: 실루엣을 크게 흐려 뒤 벽에 비친 것처럼 둔다 (옷은 아래로, 물건은 살짝 위·옆으로) */}
-          <feGaussianBlur in="solid" stdDeviation={garments ? 5 : 7} result="blur" />
-          <feOffset in="blur" dx={garments ? 6 : 5} dy={garments ? 9 : -2} result="offset" />
-          <feFlood floodColor="#291b10" floodOpacity={garments ? '.3' : '.34'} />
+          <feGaussianBlur in="solid" stdDeviation={garments ? 6 : 7} result="blur" />
+          <feOffset in="blur" dx={garments ? 12 : 11} dy={garments ? 14 : -6} result="offset" />
+          <feFlood floodColor="#100904" floodOpacity={garments ? '.7' : '.78'} />
           <feComposite in2="offset" operator="in" result="shadow" />
           {selected && <>
             <feMorphology in="solid" operator="dilate" radius="1.7" result="expanded" />
@@ -60,8 +60,8 @@ export function NormalizedImage({ it, garments, selected }: { it: Item; garments
           </feMerge>
         </filter>
         {!garments && <radialGradient id={fid + '-ground'}>
-          <stop offset="0" stopColor="#1d120a" stopOpacity=".5" />
-          <stop offset=".6" stopColor="#1d120a" stopOpacity=".18" />
+          <stop offset="0" stopColor="#1d120a" stopOpacity=".65" />
+          <stop offset=".6" stopColor="#1d120a" stopOpacity=".25" />
           <stop offset="1" stopColor="#1d120a" stopOpacity="0" />
         </radialGradient>}
       </defs>
