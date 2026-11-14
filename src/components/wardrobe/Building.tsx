@@ -25,17 +25,34 @@ const bays = [
   {"key":"jewelry","label":"반지 · 기타","floor":5,"x":63,"y":23,"w":18,"h":4.5,"count":6,"segs":["jewel"],"types":["반지","기타",""]},
 ];
 
-// Percentages of the opening, measured against maison-facade-v3.png.
-const positions: Record<string, [number, number, number, number]> = {
-  outer: [9, 6, 26, 86], dress: [37.5, 6, 25, 86],
-  top: [65, 6, 26, 40], bottom: [65, 50, 26, 42],
-  shoes: [10, 10, 38, 82.5], bags: [52, 10, 38, 82.5],
-  hats: [9, 10, 13, 82], hair: [23.5, 10, 12, 82],
-  belts: [37, 8, 13, 72], eyes: [51.5, 8, 13, 72],
-  scarves: [65.5, 22, 12.5, 68], legwear: [80, 27, 11, 63],
-  necklaces: [10, 10, 25, 79], earrings: [38.5, 10, 23, 79],
-  bracelets: [65, 10, 25, 55], jewelry: [65, 73, 25, 17],
+// 필터와 무관한 보유량으로 칸 너비를 정한다.
+const floorGroups: Record<number, string[][]> = {
+  2: [['outer'], ['dress'], ['top', 'bottom']],
+  3: [['shoes'], ['bags']],
+  4: [['hats'], ['hair'], ['belts'], ['eyes'], ['scarves'], ['legwear']],
+  5: [['necklaces'], ['earrings'], ['bracelets', 'jewelry']],
 };
+function layoutBays(items: Api['visible']) {
+  const positions: Record<string, [number, number, number, number]> = {};
+  const compartments: { key: string; floor: number; left: number; width: number }[] = [];
+  for (const [floor, groups] of Object.entries(floorGroups)) {
+    const weights = groups.map(keys => Math.sqrt(2 + items.filter(it => keys.some(key => {
+      const bay = bays.find(b => b.key === key)!;
+      return bay.segs.includes(it.seg) && (!bay.types || bay.types.includes(it.attrs.subtype || ''));
+    })).length));
+    const total = weights.reduce((a, b) => a + b, 0);
+    let left = 6;
+    groups.forEach((keys, i) => {
+      const width = weights[i] / total * 88;
+      compartments.push({ key: keys[0], floor: Number(floor), left, width });
+      keys.forEach((key, row) => {
+        positions[key] = [left + 1, 12 + row * (78 / keys.length), width - 2, 78 / keys.length - 3];
+      });
+      left += width;
+    });
+  }
+  return { positions, compartments };
+}
 
 const englishLabels: Record<string, string> = {
   outer: 'Outerwear', dress: 'Dresses & Sets', top: 'Tops & Bottoms',
@@ -46,13 +63,20 @@ const englishLabels: Record<string, string> = {
 };
 
 export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTMLDivElement | null> }) {
+  const { positions, compartments } = layoutBays(api.visible.filter(it => it.prepared));
   const q = api.query.toLowerCase();
   const items = api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q)));
   const focus = bays.find(bay => bay.key === api.expanded && englishLabels[bay.key]);
-  return <div className="maison-building" id="store-content" ref={stageRef}>
+  return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
+    <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
     {[5,4,3,2,1].map(f => <section className="sketch-floor" id={'building-floor-' + f} key={f} data-floor={f}>
       <h2>{f}F <span>{({1:'The Showwindow',2:'Clothing',3:'Shoes & Bags',4:'Accessories',5:'Jewelry'} as Record<number,string>)[f]}</span></h2>
       <div className="sketch-floor-scene">
+      {compartments.filter(c => c.floor === f).map(c => <div key={c.key} className="modular-compartment" data-cabinet={c.key} aria-hidden="true" style={{ left: c.left + '%', width: c.width + '%' }}>
+        <i className="cabinet-divider" />
+        {['outer', 'dress', 'top'].includes(c.key) && <i className="cabinet-rail" />}
+        {['shoes', 'bags', 'top', 'bracelets'].includes(c.key) && <i className="cabinet-shelf" />}
+      </div>)}
       <div className="building-category-labels">
         {bays.filter(bay => bay.floor === f && englishLabels[bay.key]).map(bay => {
           const [left, , width] = positions[bay.key];
@@ -78,19 +102,20 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       </section>;
     })}
     {focus && focus.floor === f && <FocusedBay api={api} bayKey={focus.key} items={items} />}
-    {/* 쇼윈도 파노라마 한 장을 문 양쪽 창에 나눠 보여 준다. */}
+    {/* 좌우 쇼윈도와 가운데 문을 각각 배치한다. */}
     {f === 1 && <>
-      <div className="building-window is-left" aria-label="보유한 옷으로 꾸민 겨울 쇼윈도">
+      <div className="building-window is-left" aria-label="겨울 쇼윈도">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/interiors/showwindow-christmas-v1.webp" alt="보유 의류를 입은 겨울 쇼윈도 마네킹" />
+        <img src="/interiors/modular-window-left-v1.webp" alt="버건디와 핑크 코디의 겨울 쇼윈도" />
       </div>
       <div className="building-window is-right" aria-hidden="true">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/interiors/showwindow-christmas-v1.webp" alt="" />
+        <img src="/interiors/modular-window-right-v1.webp" alt="" />
       </div>
       <div className="building-door-glass" aria-hidden="true" />
     </>}
       </div>
+      {f > 1 && <div className="building-storey-join" aria-hidden="true"><span>{f - 1}F · {({1: 'The Showwindow', 2: 'Clothing', 3: 'Shoes & Bags', 4: 'Accessories'} as Record<number, string>)[f - 1]}</span></div>}
     </section>)}
   </div>;
 }

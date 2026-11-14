@@ -175,14 +175,14 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
       const r = await requestOutfit(text, useBase ? base : []);
       if (!r.ok) return onDone(r.error);
       setText('');
-      onDone('편지를 부쳤어요. PC의 AI 스타일리스트가 답장을 보내면 아래 우편함에 도착해요.');
+      onDone('편지를 부쳤어요. 답장이 준비되면 아래 우편함에 차곡차곡 놓아둘게요.');
     } finally { setBusy(false); }
   };
   return (
     <form className="letter-compose" onSubmit={submit}>
       <span className="eyebrow">WRITE A LETTER</span>
-      <label className="field">AI 스타일리스트에게 · 어떤 코디가 필요해요?
-        <textarea rows={3} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 카페, 단정하면서 편하게 / 비 오는 날 출근룩" />
+      <label className="field">스타일리스트에게 · 어떤 하루를 준비하고 있나요?
+        <textarea rows={3} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 전시회에 갈 거예요. 단정하지만 편안한 코디를 부탁해요." />
       </label>
       {baseItems.length > 0 && (
         <label className="letter-enclosed">
@@ -255,14 +255,14 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
     <SiteHeader active="ai" />
     <main className="lookbook ai-desk">
       <div className="page-head">
-        <div><span className="eyebrow">MAISON EUN · POST ROOM</span><h1>AI 작업함</h1><p>편지를 부치면 PC의 AI 스타일리스트가 답장을 보내요.</p></div>
+        <div><span className="eyebrow">MAISON EUN · POST ROOM</span><h1>AI 작업함</h1><p>입고 싶은 분위기와 하루의 계획을 적어 주세요. 내 옷장에서 찾은 코디를 답장에 담아드려요.</p></div>
       </div>
 
       <section className="post-office" aria-label="AI 연결">
         <div>
           <span className="eyebrow">AI CONNECTION</span>
           <p className="ai-connection-state" data-online={online}>{pcText}</p>
-          <p className="muted">상품컷 대기 {status.inbox}벌 · 배달 기다리는 편지 {jobs.filter(j => j.status === 'pending').length}통</p>
+          <p className="muted">상품컷 대기 {status.inbox}벌 · 답장 기다리는 편지 {jobs.filter(j => j.status === 'pending').length}통</p>
         </div>
         {status.owner && (
           <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
@@ -325,7 +325,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
                 {status.owner && (
                   <div className="button-row envelope-actions">
                     {(job.status === 'failed' || job.status === 'running') && <button className="text-link" onClick={() => act(() => retryAiJob(job.id), '다시 부쳤어요.')}>다시 부치기</button>}
-                    {job.status !== 'running' && <button className="quiet" onClick={() => act(() => deleteAiJob(job.id), '편지를 버렸어요.')}>버리기</button>}
+                    {job.status !== 'running' && <button className="quiet" onClick={() => act(() => deleteAiJob(job.id), '편지를 정리했어요.')}>편지 삭제</button>}
                   </div>
                 )}
               </li>
@@ -334,7 +334,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
         </ol>
       ) : (
         <div className="empty">
-          <p>우편함이 비어 있어요. 위에서 코디 추천 편지를 쓰거나, 옷장의 「새 옷 넣기」에서 「살까 말까」를 물어보세요.</p>
+          <p>아직 도착한 편지가 없어요. 위에서 첫 코디 편지를 부쳐보세요. 마음에 드는 새 옷은 옷장의 「살까 말까」로 함께 고민해요.</p>
           <Link className="button primary" href="/wardrobe">옷장으로</Link>
         </div>
       )}
