@@ -365,3 +365,15 @@
 .concierge-selects{display:grid;grid-template-columns:1fr 1fr auto;gap:6px}
 .concierge-selects select,.concierge-sort{min-height:30px;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:11px;padding:0 8px;min-width:0}
 .concierge-sort{cursor:pointer;white-space:nowrap}
+/* 요청 목록 위: 탭 오른쪽에 필터 아이콘, 펼치면 그 아래 줄에 옷장과 같은 필터 칸 */
+.concierge-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 4px;flex:none;border-bottom:1px solid var(--line)}
+.concierge-toolbar .concierge-tabs{flex:1;border-bottom:0}
+.concierge-toolbar .tool-icon{flex:none}
+.concierge-toolbar .filter-bar{order:3;flex:1 1 100%;max-width:none;flex-wrap:wrap;overflow:visible;padding:0 0 10px;background:none}
+/* 종류마다 아이콘 */
+.kind-label{display:inline-flex;align-items:center;gap:5px}
+.kind-icon{flex:none;color:var(--wood)}
+.tag-row[data-kind] .hangtag.is-mini{border-top-width:2px}
+.concierge-toolbar .filter-bar{gap:5px}
+.concierge-toolbar .filter-field{padding:0 9px 0 11px;font-size:11px}
+.concierge-toolbar .filter-summary{margin-left:2px}

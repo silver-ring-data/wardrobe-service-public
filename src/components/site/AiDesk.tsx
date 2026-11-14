@@ -14,6 +14,7 @@ import { AiConnection } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { ShotForm, useLookShot, type ShotTarget } from './LookShot';
 import { Footer, SiteHeader } from './SiteHeader';
+import { FilterBar, type FilterField } from '@/components/wardrobe/FilterBar';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴' } as const;
@@ -23,6 +24,16 @@ const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
 const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
+// 종류마다 다른 그림: 코디 추천(옷걸이), 착샷(카메라), 살까 말까(쇼핑백), 매장 모델 얼굴(얼굴)
+const KIND_ICON = {
+  outfit: 'M12 6a2 2 0 1 1 2 2c-1 .4-2 1-2 2v1M12 11 3.5 17.5c-.6.5-.3 1.5.5 1.5h16c.8 0 1.1-1 .5-1.5L12 11Z',
+  look_image: 'M4 8h3l2-2.5h6L17 8h3v11H4V8Zm8 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
+  purchase: 'M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
+  model_samples: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6',
+} as const;
+const KindIcon = ({ kind }: { kind: keyof typeof KIND_ICON }) => (
+  <svg className="kind-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={KIND_ICON[kind]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" /></svg>
+);
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
 // 시각은 서버와 브라우저가 같은 글자를 내도록 한국 시간(UTC+9)으로 직접 만든다 (toLocaleString은 환경마다 「AM」·「오전」이 달라 화면이 어긋났다)
@@ -187,10 +198,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
   // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
-  const [kindFilter, setKindFilter] = useState<'all' | JobView['kind']>('all');
-  const [period, setPeriod] = useState<(typeof PERIODS)[number][0]>('all');
-  const [stylist, setStylist] = useState('all');
-  const [oldest, setOldest] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [kindFilter, setKindFilter] = useState<string[]>([]);
+  const [period, setPeriod] = useState<string>('all');
+  const [stylist, setStylist] = useState<string[]>([]);
+  const [order, setOrder] = useState<string>('new');
   const compose = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<Kind>('outfit');
   const [now, setNow] = useState(0);
@@ -266,7 +278,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
             {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
           </span>
           <span className="tag-row-text">
-            <small>{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
+            <small className="kind-label" data-kind={job.kind}><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
             <b>{subject}</b>
             <em data-status={job.status}>{STATUS_LABEL[job.status]} · {ago(job.status === 'done' ? job.updated_at : job.created_at, now)}</em>
           </span>
@@ -289,7 +301,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     const head = (
       <header className="pane-head">
         <div>
-          <span className="eyebrow">{KIND_LABEL[job.kind]} · {tagNo(job.id)}</span>
+          <span className="eyebrow kind-label" data-kind={job.kind}><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</span>
           <h2>{subject}</h2>
         </div>
         <span className="tag-stamp" title={kst(job.created_at).full}>
@@ -391,14 +403,23 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const folder = tab === 'sent' ? sent : inbox;
   const kindsInFolder = [...new Set(folder.map(j => j.kind))];
   const stylists = [...new Set(folder.map(stylistOf))];
-  const days = PERIODS.find(p => p[0] === period)![2];
+  const days = PERIODS.find(p => p[0] === period)?.[2] ?? 0;
   const list = folder
-    .filter(j => kindFilter === 'all' || j.kind === kindFilter)
-    .filter(j => stylist === 'all' || stylistOf(j) === stylist)
+    .filter(j => !kindFilter.length || kindFilter.includes(j.kind))
+    .filter(j => !stylist.length || stylist.includes(stylistOf(j)))
     .filter(j => !days || !now || now - new Date(j.created_at).getTime() <= days * 86_400_000)
-    .sort((a, b) => (oldest ? 1 : -1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
+    .sort((a, b) => (order === 'old' ? 1 : -1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
   const current = list.find(j => j.id === openId) ?? list[0];
-  const filtered = kindFilter !== 'all' || period !== 'all' || stylist !== 'all';
+  const active = kindFilter.length + stylist.length + (period !== 'all' ? 1 : 0);
+  const filtered = active > 0;
+  const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOpenId(null); };
+  // 옷장과 같은 필터 막대: 종류(여러 개) · 기간 · 나열. 스타일리스트는 둘 이상일 때만 칸을 보인다
+  const fields: FilterField[] = [
+    { key: 'kind', label: '종류', value: kindFilter, options: kindsInFolder.map(k => [k, KIND_LABEL[k]]), onChange: pick(setKindFilter) },
+    { key: 'period', label: '기간', value: [period], single: true, options: PERIODS.map(([k, l]) => [k, l]), onChange: v => pick(setPeriod)(v[0] ?? 'all') },
+    ...(stylists.length > 1 ? [{ key: 'stylist', label: '스타일리스트', value: stylist, options: stylists.map(n => [n, n] as [string, string]), onChange: pick(setStylist) }] : []),
+    { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
+  ];
   const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '진행 중', sent.length]];
   const kinds: [Kind, string][] = [['outfit', '코디 추천'], ['look', '착샷'], ['purchase', '살까 말까']];
 
@@ -418,34 +439,17 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 12 12 4h7v7l-8 8-7-7Zm11.5-5.5h.01" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg>
             새 요청
           </button>}
-          <nav className="concierge-tabs" role="tablist" aria-label="요청함 보기">
-            {tabs.map(([k, label, n]) => (
-              <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter('all'); }}>
-                {label}{n > 0 && <small>{n}</small>}
-              </button>
-            ))}
-          </nav>
-          {folder.length > 0 && <div className="concierge-filters" aria-label="목록 거르기">
-            <div className="concierge-kinds">
-              {(['all', ...kindsInFolder] as const).map(k => (
-                <button key={k} type="button" className="mood" aria-pressed={kindFilter === k} onClick={() => { setKindFilter(k); setOpenId(null); }}>
-                  {k === 'all' ? '전체' : KIND_LABEL[k]}
+          <div className="concierge-toolbar">
+            <nav className="concierge-tabs" role="tablist" aria-label="요청함 보기">
+              {tabs.map(([k, label, n]) => (
+                <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter([]); }}>
+                  {label}{n > 0 && <small>{n}</small>}
                 </button>
               ))}
-            </div>
-            <div className="concierge-selects">
-              <select aria-label="기간" value={period} onChange={e => { setPeriod(e.target.value as typeof period); setOpenId(null); }}>
-                {PERIODS.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-              </select>
-              <select aria-label="스타일리스트" value={stylist} onChange={e => { setStylist(e.target.value); setOpenId(null); }}>
-                <option value="all">스타일리스트</option>
-                {stylists.map(name => <option key={name} value={name}>{name}</option>)}
-              </select>
-              <button type="button" className="concierge-sort" onClick={() => setOldest(v => !v)} aria-label={oldest ? '오래된 순으로 나열 중' : '최신 순으로 나열 중'}>
-                {oldest ? '오래된 순' : '최신 순'} ↕
-              </button>
-            </div>
-          </div>}
+            </nav>
+            {folder.length > 0 && <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={fields} active={active} summary={`${list.length}건`}
+              onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
+          </div>
           {list.length
             ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
             : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'sent' ? '진행 중인 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
