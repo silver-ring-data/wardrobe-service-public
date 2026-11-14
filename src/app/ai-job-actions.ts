@@ -3,7 +3,7 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
-import { createJob, deleteJob, getAiState, getModelFace, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
+import { createJob, deleteJob, getAiState, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
 import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage } from '@/lib/ai/product-link';
@@ -95,11 +95,14 @@ export async function chooseModelFace(image: string, style: string): Promise<Res
   try { await setModelFace({ image, style }); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-export type ModelFaceView = { image: string; style: string; src: string } | null;
+export type FaceView = { image: string; style: string; src: string };
+export type ModelFaceView = { current: FaceView | null; library: FaceView[] } | null;
+/** 지금 매장 모델 얼굴과 얼굴 보관함 */
 export async function getModelFaceView(): Promise<ModelFaceView> {
   if (!(await isOwner()) || !supabaseEnabled()) return null;
-  const face = await getModelFace();
-  return face ? { ...face, src: imgUrl(face.image) } : null;
+  const [face, library] = await Promise.all([getModelFace(), getModelLibrary()]);
+  const view = (f: { image: string; style: string }) => ({ ...f, src: imgUrl(f.image) });
+  return { current: face ? view(face) : null, library: library.map(view) };
 }
 
 export async function retryAiJob(id: number): Promise<Result> {

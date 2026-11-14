@@ -84,7 +84,8 @@ function OutfitView({ r, byId, owner, onSave, onOpen, onContinue, onShot }: {
 }
 
 /** 매장 모델: 지금 얼굴과 샘플 만들기 */
-function ModelDesk({ face, onDone }: { face: ModelFaceView; onDone: (msg: string) => void }) {
+function ModelDesk({ face, onDone, onChoose }: { face: ModelFaceView; onDone: (msg: string) => void; onChoose: (image: string, style: string) => void }) {
+  const current = face?.current ?? null, library = face?.library ?? [];
   const [busy, setBusy] = useState(false);
   const ask = async () => {
     setBusy(true);
@@ -96,13 +97,19 @@ function ModelDesk({ face, onDone }: { face: ModelFaceView; onDone: (msg: string
   return (
     <section className="model-desk" aria-label="매장 모델">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {face ? <img src={face.src} alt="" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+      {current ? <img src={current.src} alt="" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
       <div>
         <span className="eyebrow">HOUSE MODEL</span>
-        <p>{face ? `매장 모델 · ${faceLabel(face.style)}` : '아직 매장 모델 얼굴이 없어요. 샘플을 만들어 하나를 골라 주세요.'}</p>
+        <p>{current ? `매장 모델 · ${faceLabel(current.style)}` : '아직 매장 모델 얼굴이 없어요. 샘플을 만들어 하나를 골라 주세요.'}</p>
         <p className="muted">얼굴 있는 AI 모델 착샷은 이 얼굴로 만들어요. 스타일: {FACE_STYLES.map(f => f.label).join(' · ')}</p>
       </div>
-      <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? '부치는 중…' : face ? '샘플 다시 만들기' : '얼굴 샘플 만들기'}</button>
+      <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? '부치는 중…' : library.length ? '샘플 더 만들기' : '얼굴 샘플 만들기'}</button>
+      {library.length > 0 && (
+        <details className="face-library">
+          <summary>얼굴 보관함 {library.length}장 · 눌러서 바꾸기</summary>
+          <SamplesView r={{ samples: library.map(f => ({ style: f.style as ModelSamplesResult['samples'][number]['style'], image: f.image })) }} current={current?.image ?? null} onChoose={onChoose} />
+        </details>
+      )}
     </section>
   );
 }
@@ -232,7 +239,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
         )}
       </section>
 
-      {status.owner && <ModelDesk face={face} onDone={m => { setMsg(m); router.refresh(); }} />}
+      {status.owner && <ModelDesk face={face} onChoose={choose} onDone={m => { setMsg(m); router.refresh(); }} />}
       {status.owner && <OutfitRequest byId={byId} onDone={m => { setMsg(m); router.refresh(); }} />}
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
@@ -278,7 +285,7 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
                         {(job.result as LookImageResult).look_id && <figcaption><Link className="text-link" href="/lookbook">룩북에서 보기</Link></figcaption>}
                       </figure>
                     )}
-                    {job.kind === 'model_samples' && <SamplesView r={job.result as ModelSamplesResult} current={face?.image ?? null} onChoose={choose} />}
+                    {job.kind === 'model_samples' && <SamplesView r={job.result as ModelSamplesResult} current={face?.current?.image ?? null} onChoose={choose} />}
                   </div>
                 )}
                 {job.status === 'failed' && <p className="ai-status" data-state="error">반송 사유: {job.error}</p>}

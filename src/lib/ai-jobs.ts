@@ -208,6 +208,19 @@ export function cleanModelSamples(raw: unknown): ModelSamplesResult {
   return { samples };
 }
 
+/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 편지를 지워도 다시 고를 수 있다 */
+export async function getModelLibrary(): Promise<{ style: FaceStyle; image: string }[]> {
+  const { data } = await db().from('app_state').select('value').eq('key', 'model_library').maybeSingle();
+  const faces = ((data?.value ?? {}) as { faces?: { style: FaceStyle; image: string }[] }).faces ?? [];
+  return faces.filter(f => f.image?.startsWith('products/models/') && FACE_STYLES.some(s => s.key === f.style));
+}
+
+export async function addToModelLibrary(samples: { style: FaceStyle; image: string }[]) {
+  const faces = [...samples, ...(await getModelLibrary()).filter(f => !samples.some(s => s.image === f.image))].slice(0, 60);
+  const { error } = await db().from('app_state').upsert({ key: 'model_library', value: { faces }, updated_at: new Date().toISOString() });
+  if (error) throw new JobError('얼굴 보관함에 저장하지 못했습니다: ' + error.message);
+}
+
 /** 룩북 코디에 착샷을 붙인다 */
 export async function attachLookImage(lookId: string, image: string) {
   const { error } = await db().from('outfits').update({ image }).eq('id', lookId);

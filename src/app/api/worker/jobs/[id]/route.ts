@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { attachLookImage, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, attachLookImage, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -50,7 +50,9 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'model_samples') {
-      await finishJob(id, cleanModelSamples(body.result));
+      const result = cleanModelSamples(body.result);
+      await addToModelLibrary(result.samples);
+      await finishJob(id, result);
       return NextResponse.json({ ok: true });
     }
     return NextResponse.json({ error: '알 수 없는 요청입니다.' }, { status: 400 });
