@@ -383,3 +383,26 @@
 .tag-row{border-left:0;border-radius:12px;padding:10px 12px;transition:background .15s}
 .tag-row[aria-current=true]{background:var(--soft);box-shadow:inset 0 0 0 1px var(--line)}
 .tag-row[aria-current=true]{box-shadow:none}
+/* 상태 도장: 우편 소인처럼 이중 원, 영문 대문자, 살짝 기울고 잉크가 덜 묻은 느낌 */
+.postmark{--ink-c:var(--muted);flex:none;display:grid;place-items:center;align-content:center;gap:1px;width:88px;height:88px;border-radius:50%;
+  border:1.5px solid var(--ink-c);box-shadow:inset 0 0 0 3px var(--paper),inset 0 0 0 4px var(--ink-c);color:var(--ink-c);
+  transform:rotate(-12deg);opacity:.82;text-align:center;font-family:'Cormorant Garamond',serif;
+  -webkit-mask:radial-gradient(circle at 30% 70%,#000 55%,#000c 70%,#0009 100%);mask:radial-gradient(circle at 30% 70%,#000 55%,#000c 70%,#0009 100%)}
+.postmark small{font:600 7.5px/1.2 'Noto Sans KR',sans-serif;letter-spacing:.16em}
+.postmark b{font-size:15px;font-weight:600;letter-spacing:.08em;line-height:1.1;padding:3px 4px;border-top:1px solid currentColor;border-bottom:1px solid currentColor}
+.pane-letter[data-status=running] .postmark{--ink-c:var(--wood)}
+.pane-letter[data-status=done] .postmark{--ink-c:#3c6a52}
+.pane-letter[data-status=failed] .postmark{--ink-c:#a5402f}
+.pane-head{align-items:center}
+/* 도장 2차: 잉크 색이 보이도록 덜 흐리게, 글자가 원에 닿지 않게 키운다 */
+.postmark{width:100px;height:100px;opacity:.9;-webkit-mask:radial-gradient(circle at 28% 72%,#000 62%,#000e 80%,#000c 100%);mask:radial-gradient(circle at 28% 72%,#000 62%,#000e 80%,#000c 100%)}
+.postmark small{font-size:7px;letter-spacing:.14em}
+.postmark b{font-size:16px;padding:3px 6px}
+/* 예전 우편실 시안의 .ai-desk .postmark 규칙보다 우선한다 */
+.ai-desk .postmark{color:var(--ink-c);border:1.5px solid var(--ink-c);transform:rotate(-12deg);position:static}
+.ai-desk .postmark::before,.ai-desk .postmark::after{content:none}
+.ai-desk .postmark small{border:0;padding:0;margin:0}
+/* 소인 옆 물결 줄 (우표 소인처럼) */
+.ai-desk .postmark{position:relative}
+.ai-desk .postmark::after{content:'';position:absolute;width:56px;height:28px;top:36px;right:calc(100% + 4px);background:var(--ink-c);mask:url('/interiors/postal-waves.svg') center / contain no-repeat;-webkit-mask:url('/interiors/postal-waves.svg') center / contain no-repeat;opacity:.45;pointer-events:none}
+.ai-desk .postmark{-webkit-mask:none;mask:none;opacity:.88}

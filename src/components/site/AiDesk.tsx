@@ -19,7 +19,13 @@ import { FilterBar, type FilterField } from '@/components/wardrobe/FilterBar';
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴' } as const;
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
-const STATUS_STAMP = { pending: 'RECEIVED', running: 'IN PREPARATION', done: 'READY', failed: 'RETURNED' } as const;
+const STATUS_STAMP = { pending: 'RECEIVED', running: 'PREPARING', done: 'READY', failed: 'RETURNED' } as const;
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+/** 소인 날짜: 한국 시간 기준 「NOV 14 · 2026」 */
+const stampDate = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 9 * 3_600_000);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()} · ${d.getUTCFullYear()}`;
+};
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
@@ -304,8 +310,9 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           <span className="eyebrow kind-label" data-kind={job.kind}><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</span>
           <h2>{subject}</h2>
         </div>
-        <span className="tag-stamp" title={kst(job.created_at).full}>
-          <small>{STATUS_STAMP[job.status]} · {kst(job.created_at).md}</small>{STATUS_LABEL[job.status]}
+        {/* 우편 소인처럼 찍힌 상태 도장: 위에 매장 이름, 가운데 상태, 아래 날짜 (도착하면 도착일, 아니면 접수일) */}
+        <span className="postmark" role="img" aria-label={`${STATUS_LABEL[job.status]} · ${kst(done ? job.updated_at : job.created_at).full}`} title={STATUS_LABEL[job.status]}>
+          <small>MAISON EUN</small><b>{STATUS_STAMP[job.status]}</b><small>{stampDate(done ? job.updated_at : job.created_at)}</small>
         </span>
       </header>
     );
