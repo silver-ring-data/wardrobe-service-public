@@ -24,8 +24,9 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
   const box = { x: b.x * W, y: b.y * H, w: b.w * W, h: b.h * H };
   const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
-  // 3층 신발·가방(ground)은 칸이 가로로 넓어 캔버스를 낮게 잡고 꽉 채워 크게 보이게 한다
-  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? 145 : 170;
+  // 3층 신발은 옆으로 길어 캔버스를 낮게, 가방은 끈까지 세로로 길어 캔버스를 높게 잡아 칸을 꽉 채운다
+  const bag = it.seg === 'bigbag' || it.seg === 'minibag';
+  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? (bag ? 178 : 145) : 170;
   const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : ground ? 168 : 148, maxH = ch - (garments ? 27 : ground ? 6 : 12);
   // 허리 정보가 있는 옷(원피스 등)은 허리 폭으로 크기를 맞춘다. 원피스는 상의보다 작아 보여 더 크게 잡고, 칸 높이는 넘지 않게 한다
   const waist = it.seg === 'dress' ? 72 : 58;

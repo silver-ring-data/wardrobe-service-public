@@ -1,62 +1,93 @@
 'use client';
-import { useRef, useState } from 'react';
-import { requestLookImage } from '@/app/ai-job-actions';
-import { HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { useEffect, useRef, useState } from 'react';
+import { getModelFaceView, requestLookImage, type ModelFaceView } from '@/app/ai-job-actions';
+import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 
 export type ShotTarget = { look_id?: string; title: string; item_ids: number[] };
+type Prepare = (t: ShotTarget) => Promise<string | null>;
+
+const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.label ?? key;
 
 /**
- * 착샷 만들기 창. 모델(4종, 「현재 나의 외형」은 개발 예정)과 헤어를 고르고 컨시어지에 요청을 넣는다.
+ * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어.
+ * 착샷 만들기 창과 컨시어지 「새 요청 · 착샷」이 함께 쓴다.
  * prepare: 룩북에 아직 없는 코디는 요청 전에 저장해 look_id를 받아 온다 (착샷을 룩북에 붙이기 위해)
  */
-export function useLookShot(onDone: (msg: string) => void, prepare?: (t: ShotTarget) => Promise<string | null>) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [target, setTarget] = useState<ShotTarget | null>(null);
+export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTarget; onDone: (msg: string, ok: boolean) => void; prepare?: Prepare; onCancel?: () => void }) {
   const [model, setModel] = useState('face');
   const [hair, setHair] = useState('auto');
+  const [faces, setFaces] = useState<ModelFaceView>(null);
+  const [face, setFace] = useState('');
   const [busy, setBusy] = useState(false);
-  const open = (t: ShotTarget) => { setTarget(t); requestAnimationFrame(() => ref.current?.showModal()); };
+  // 얼굴 보관함을 읽어 기본 얼굴을 먼저 고른다
+  useEffect(() => {
+    getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {});
+  }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!target) return;
     setBusy(true);
     try {
       let lookId = target.look_id;
       if (!lookId && prepare) lookId = (await prepare(target)) ?? undefined;
-      const r = await requestLookImage({ ...target, look_id: lookId, model, hair });
-      if (!r.ok) return onDone(r.error);
-      ref.current?.close();
-      onDone(`「${target.title}」 착샷을 요청했어요. 제안이 도착하면 컨시어지와 룩북에 붙어요.`);
+      const r = await requestLookImage({ ...target, look_id: lookId, model, hair, ...(model === 'face' && face ? { face } : {}) });
+      if (!r.ok) return onDone(r.error, false);
+      onDone(`「${target.title}」 착샷을 요청했어요. 제안이 도착하면 컨시어지와 룩북에 붙어요.`, true);
     } finally { setBusy(false); }
   };
-  const dialog = (
-    <dialog ref={ref} className="look-shot" aria-labelledby="look-shot-title" onClick={e => { if (e.target === e.currentTarget) ref.current?.close(); }}>
-      <form onSubmit={submit}>
-        <span className="eyebrow">LOOK SHOT</span>
-        <h3 id="look-shot-title">{target?.title} 착샷 만들기</h3>
-        <fieldset className="look-shot-models">
-          <legend>누가 입을까요?</legend>
-          {LOOK_MODELS.map(m => {
-            const disabled = 'disabled' in m;
-            return (
-              <label key={m.key} data-disabled={disabled}>
-                <input type="radio" name="model" value={m.key} checked={model === m.key} disabled={disabled} onChange={() => setModel(m.key)} />
-                <span>{m.label}<small>{m.note}</small></span>
-              </label>
-            );
-          })}
+  const library = faces?.library ?? [];
+  return (
+    <form className="shot-form" onSubmit={submit}>
+      <fieldset className="look-shot-models">
+        <legend>누가 입을까요?</legend>
+        {LOOK_MODELS.map(m => {
+          const disabled = 'disabled' in m;
+          return (
+            <label key={m.key} data-disabled={disabled}>
+              <input type="radio" name="model" value={m.key} checked={model === m.key} disabled={disabled} onChange={() => setModel(m.key)} />
+              <span>{m.label}<small>{m.note}</small></span>
+            </label>
+          );
+        })}
+      </fieldset>
+      {model === 'face' && (
+        <fieldset className="shot-faces">
+          <legend>얼굴</legend>
+          {library.length ? <div className="shot-face-list">{library.map(f => (
+            <label key={f.image} title={faceLabel(f.style)}>
+              <input type="radio" name="face" value={f.image} checked={face === f.image} onChange={() => setFace(f.image)} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={f.src} alt="" loading="lazy" />
+              <span>{faceLabel(f.style)}{faces?.current?.image === f.image && <small> · 기본</small>}</span>
+            </label>
+          ))}</div> : <p className="muted">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 먼저 만들어 주세요.</p>}
         </fieldset>
-        <label className="field">헤어
-          <select value={hair} onChange={e => setHair(e.target.value)}>
-            {HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}
-          </select>
-        </label>
-        <p className="muted">이미지 생성은 구독 사용량을 써요. 한 장에 1~3분 걸려요.</p>
-        <div className="button-row">
-          <button type="button" className="quiet" onClick={() => ref.current?.close()}>닫기</button>
-          <button type="submit" className="button primary" disabled={busy}>{busy ? '요청하는 중…' : '착샷 요청하기'}</button>
-        </div>
-      </form>
+      )}
+      <label className="field">헤어
+        <select value={hair} onChange={e => setHair(e.target.value)}>
+          {HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}
+        </select>
+      </label>
+      <p className="muted">이미지 생성은 구독 사용량을 써요. 한 장에 1~3분 걸려요.</p>
+      <div className="button-row">
+        {onCancel && <button type="button" className="quiet" onClick={onCancel}>닫기</button>}
+        <button type="submit" className="button primary" disabled={busy || target.item_ids.length < 2 || (model === 'face' && !face)}>{busy ? '요청하는 중…' : '착샷 요청하기'}</button>
+      </div>
+    </form>
+  );
+}
+
+/** 착샷 만들기 창 (룩북·코디 제안에서 연다) */
+export function useLookShot(onDone: (msg: string) => void, prepare?: Prepare) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [target, setTarget] = useState<ShotTarget | null>(null);
+  const open = (t: ShotTarget) => { setTarget(t); requestAnimationFrame(() => ref.current?.showModal()); };
+  const close = () => ref.current?.close();
+  const dialog = (
+    <dialog ref={ref} className="look-shot" aria-labelledby="look-shot-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
+      <span className="eyebrow">LOOK SHOT</span>
+      <h3 id="look-shot-title">{target?.title} 착샷 만들기</h3>
+      {target && <ShotForm key={target.title + target.item_ids.join(',')} target={target} prepare={prepare} onCancel={close}
+        onDone={(m, ok) => { if (ok) close(); onDone(m); }} />}
     </dialog>
   );
   return { open, dialog };

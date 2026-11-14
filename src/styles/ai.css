@@ -274,8 +274,57 @@
 .compose-dialog .dialog-top{align-items:center;margin-bottom:16px}
 .compose-dialog .compose-kinds{flex:1}
 .compose-dialog .post-hint{margin:14px 0 0}
-/* 요청 삭제·다시 요청은 행택 오른쪽 아래에 붙여 제안이 한 줄이라도 더 보이게 한다 */
-.pane-letter:not(.is-shot) .pane-tag{position:relative}
-.pane-letter:not(.is-shot) .pane-actions{position:absolute;right:0;bottom:0;margin:0}
 /* 창을 열 때 첫 탭에 자동으로 가는 초점 테두리는 숨긴다 (선택 표시는 밑줄) */
 .compose-kinds button:focus{outline:none}
+/* 새 옷 넣기 창 아래: AI 연결 안내와 저장 안내 */
+.analyze-notes{display:grid;gap:4px;min-width:0}
+.analyze-notes .ai-connection-state{margin:0;font-size:12px;color:var(--ink)}
+.analyze-notes .prototype-note{margin:0}
+
+/* ── 컨시어지 2차: 제목은 작게, 펼친 칸은 스크롤 없이 제목 아래에 사진과 Styling room처럼 놓은 옷 ── */
+.concierge{padding-top:16px}
+.concierge-head{padding-bottom:10px}
+.concierge-head .eyebrow{font-size:9px}
+.concierge-head h1{font-size:28px;margin-top:2px}
+.concierge-layout{height:calc(100dvh - 150px);min-height:540px}
+.concierge-pane{overflow:hidden;display:flex;flex-direction:column;padding:16px 0 18px 26px}
+.pane-letter{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:14px}
+.pane-head{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px;align-items:start;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.pane-head h2{font:24px/1.3 'Cormorant Garamond','Noto Serif KR',serif;font-weight:400;margin:4px 0 0}
+.pane-meta{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.pane-head .tag-stamp{margin-top:2px}
+.pane-head .pane-actions{margin:0;align-self:center}
+.pane-body{flex:1 1 0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);gap:24px;align-items:stretch}
+.pane-body.is-shot{grid-template-columns:auto auto;justify-content:start}
+.pane-body:is(.is-outfit,.is-purchase,.is-waiting){grid-template-columns:auto minmax(0,1fr)}
+.pane-shot{display:block;height:100%;width:auto;max-width:100%;min-height:0;object-fit:contain;border:1px solid var(--line);background:var(--surface)}
+.pane-body.is-purchase .pane-shot{max-width:360px}
+/* Styling room 패널과 같은 점선 틀 */
+.look-board.is-full{height:100%;width:auto;max-width:none;margin:0;background:transparent;border:1px dashed #d8cdbd}
+.pane-note{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;align-content:start;font-size:13px;overscroll-behavior:contain}
+.pane-note p{margin:0}
+.pane-note .letter-title{margin:4px 0 0}
+.pane-note .letter-body{line-height:1.8;color:var(--ink)}
+.pane-note h4{margin:8px 0 0;font-size:12px;font-weight:500}
+.pane-note.ai-verdict{margin:0;border:0;padding:0}
+.pane-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.pane-buttons .button{min-height:38px;padding:0 16px;font-size:12px}
+.look-tabs{display:flex;gap:20px;border-bottom:1px solid var(--line)}
+.look-tabs button{position:relative;padding:8px 0;border:0;background:none;cursor:pointer;font-size:11px;letter-spacing:.14em;color:var(--muted)}
+.look-tabs button[aria-selected=true]{color:var(--ink)}
+.look-tabs button[aria-selected=true]::after{content:'';position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--ink)}
+/* 새 요청 · 착샷 */
+.shot-request .tag-items li > span{display:block;border:1px solid var(--line);background:var(--surface)}
+.shot-request .shot-form,.compose-dialog .letter-compose .tag-items{margin-top:4px}
+.shot-faces{border:0;padding:0;margin:0 0 8px}
+.shot-faces legend{font-size:11px;margin-bottom:6px}
+.shot-face-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.shot-face-list label{display:grid;gap:4px;font-size:11px;text-align:center;cursor:pointer}
+.shot-face-list input{position:absolute;opacity:0;pointer-events:none}
+.shot-face-list img{width:100%;aspect-ratio:4/5;object-fit:cover;border:1px solid var(--line);background:var(--surface)}
+.shot-face-list label:has(input:checked) img{outline:2px solid var(--wood);outline-offset:2px}
+.shot-face-list label:has(input:focus-visible) img{outline:2px solid var(--ink);outline-offset:2px}
+.model-settings{display:grid;gap:16px}
+.model-settings .model-desk{margin:0}
+.pane-head .pane-actions{display:flex;gap:8px;align-items:center}
+.pane-head .pane-actions .button{min-height:36px;padding:0 14px;font-size:12px}

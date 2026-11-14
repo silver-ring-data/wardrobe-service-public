@@ -6,18 +6,20 @@ import { fittingSlot, fittingZones, type FittingSlot } from '@/components/wardro
 
 /**
  * 코디를 Styling room처럼 몸의 위치대로 겹쳐 보여 준다 (배치 기준은 Styling room과 같다).
+ * full이면 Styling room 패널처럼 담은 옷과 상관없이 전신 크기 틀(점선 상자)로 그린다.
  * 옷을 누르면 상세를 연다.
  */
-export function LookBoard({ items, onOpen }: { items: Item[]; onOpen: (it: Item) => void }) {
+export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it: Item) => void; full?: boolean }) {
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
     .map(slot => ({ slot, items: items.filter(item => fittingSlot(item) === slot) }))
     .filter(({ items }) => items.length);
   if (!occupied.length) return null;
-  const top = Math.min(...occupied.map(({ slot }) => fittingZones[slot][2]));
-  const bottom = Math.max(...occupied.map(({ slot }) => fittingZones[slot][2] + fittingZones[slot][4]));
+  const zones = full ? Object.values(fittingZones) : occupied.map(({ slot }) => fittingZones[slot]);
+  const top = Math.min(...zones.map(z => z[2]));
+  const bottom = Math.max(...zones.map(z => z[2] + z[4]));
   const heightPercent = Math.max(24, bottom - top + 8);
   return (
-    <div className="look-board" style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+    <div className={'look-board' + (full ? ' is-full' : '')} style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
       {occupied.map(({ slot, items: list }) => {
         const [label, x, y, width, height, layer] = fittingZones[slot];
         return (

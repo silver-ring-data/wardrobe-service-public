@@ -450,7 +450,7 @@ async function processLookImage(job: Job, work: string) {
   for (const it of ctx.items) refs.push(await download(it.image, path.join(work, `item-${it.id}`)));
   const hasFace = job.input.model === 'face' || !job.input.model;
   if (hasFace) {
-    if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. AI 작업함에서 먼저 골라 주세요.');
+    if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. 설정의 매장 모델에서 먼저 골라 주세요.');
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
   let fix: string[] = [];

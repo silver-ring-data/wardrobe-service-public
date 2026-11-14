@@ -1,7 +1,9 @@
 'use client';
-import { forwardRef, useRef, useState, type FormEvent } from 'react';
+import { forwardRef, useEffect, useRef, useState, type FormEvent } from 'react';
 import { registerItem } from '@/app/actions';
 import { readLink as readLinkInfo } from '@/app/ai-actions';
+import { getAiStatus, type AiStatus } from '@/app/ai-job-actions';
+import { aiPresence } from '@/components/site/AiConnection';
 import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
 import { shrinkPhoto } from './shrink';
@@ -33,6 +35,17 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const [linkState, setLinkState] = useState<LinkState>({ status: 'idle' });
     const [categoryVersion, resetCategory] = useState(0);
     const [busy, setBusy] = useState(false);
+    // 상품컷은 PC의 컨시어지(AI 연결)가 만든다. 창을 열 때마다 상태를 읽어 언제 처리될지 안내한다
+    const [ai, setAi] = useState<{ status: AiStatus; at: number } | null>(null);
+    const checkAi = () => {
+      if (dataMode !== 'supabase' || (ai && Date.now() - ai.at < 30_000)) return;
+      getAiStatus().then(status => { if (status) setAi({ status, at: Date.now() }); }).catch(() => {});
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
+    useEffect(checkAi, []);
+    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 대기함에 넣어 두면 설정에서 AI 연결을 켤 때 상품컷으로 바꿔요.' }
+      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져 진열장에 걸려요.' }
+        : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);
     const fileInput = useRef<HTMLInputElement>(null);
     const form = useRef<HTMLFormElement>(null);
@@ -114,7 +127,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
     return (
-      <dialog ref={ref} id="analyze-dialog" aria-labelledby="analyze-title">
+      <dialog ref={ref} id="analyze-dialog" aria-labelledby="analyze-title" onFocusCapture={checkAi}>
         <div className="dialog-top"><div><span className="eyebrow">NEW PIECE</span><h2 id="analyze-title">Read a piece</h2></div>
           <button className="close" aria-label="닫기" onClick={close}>×</button></div>
         <form ref={form} className="analyze-grid" onSubmit={save}>
@@ -152,7 +165,10 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
             )}
           </div>
           <div className="analyze-actions">
-            <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
+            <div className="analyze-notes">
+              {aiNote && <p className="ai-connection-state" data-online={aiNote.online}>{aiNote.text}</p>}
+              <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
+            </div>
             <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}</button>
           </div>
         </form>

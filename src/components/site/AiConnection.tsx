@@ -11,22 +11,27 @@ const ago = (iso: string, now: number) => {
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
 };
 
-/**
- * AI 연결: PC 작업자(컨시어지) 응대 상태와 켜고 끄기.
- * 상품컷 만들기(새 옷 넣기)와 컨시어지 요청이 모두 이 연결을 쓰므로 설정과 컨시어지에 같은 것을 둔다.
- */
-export function AiConnection({ status, compact, onMessage }: { status: AiStatus; compact?: boolean; onMessage?: (msg: string) => void }) {
-  const router = useRouter();
-  const [enabled, setEnabled] = useState(status.enabled);
-  const [now, setNow] = useState(0);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 현재 시각으로 PC 상태를 계산한다
-  useEffect(() => { setNow(Date.now()); }, [status.worker_seen_at]);
-
+/** PC 작업자가 최근에 확인했는지와 그 설명 */
+export function aiPresence(status: AiStatus, now: number): { online: boolean; text: string } {
   const seen = status.worker_seen_at ? new Date(status.worker_seen_at).getTime() : 0;
   const online = !!seen && now > 0 && now - seen < (status.enabled ? ONLINE_MS.on : ONLINE_MS.off);
   const text = !seen ? '컨시어지가 아직 출근하지 않았어요. PC에서 npm run auto-register를 실행해 주세요.'
     : !now ? '컨시어지 상태를 확인하는 중…'
       : online ? `컨시어지 응대 중 · ${ago(status.worker_seen_at!, now)} 확인` : `컨시어지 자리 비움 · 마지막 응대 ${ago(status.worker_seen_at!, now)}`;
+  return { online, text };
+}
+
+/**
+ * AI 연결: PC 작업자(컨시어지) 응대 상태와 켜고 끄기.
+ * 상품컷 만들기(새 옷 넣기)와 컨시어지 요청이 모두 이 연결을 쓴다. 켜고 끄기는 설정에서만 하고(control), 다른 곳은 상태만 보여 준다.
+ */
+export function AiConnection({ status, control, onMessage }: { status: AiStatus; control?: boolean; onMessage?: (msg: string) => void }) {
+  const router = useRouter();
+  const [enabled, setEnabled] = useState(status.enabled);
+  const [now, setNow] = useState(0);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 현재 시각으로 PC 상태를 계산한다
+  useEffect(() => { setNow(Date.now()); }, [status.worker_seen_at]);
+  const { online, text } = aiPresence(status, now);
 
   const toggle = async () => {
     const next = !enabled;
@@ -38,9 +43,9 @@ export function AiConnection({ status, compact, onMessage }: { status: AiStatus;
   };
 
   return (
-    <div className="ai-connection" data-compact={!!compact}>
-      <p className="ai-connection-state" data-online={online}>{text}</p>
-      {status.owner && (
+    <div className="ai-connection">
+      <p className="ai-connection-state" data-online={online}>{text}{!control && !status.enabled && ' · AI 연결 꺼짐 (설정에서 켤 수 있어요)'}</p>
+      {control && status.owner && (
         <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
           <span className="ai-switch-track" aria-hidden="true"><span /></span>
           AI 연결 {enabled ? '켜짐' : '꺼짐'}

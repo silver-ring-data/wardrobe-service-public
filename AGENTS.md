@@ -66,7 +66,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
 | `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
-| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 왼쪽 요청 목록(받은 제안·진행 중·매장 모델)과 오른쪽에 펼친 요청. 「새 요청」 창에서 코디 추천·살까 말까를 고른다. 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 설정과 컨시어지에 같이 둔다)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
+| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 왼쪽 요청 목록(받은 제안·진행 중)과 오른쪽에 펼친 요청(스크롤 없이 사진 옆에 Styling room처럼 옷을 놓는다). 「새 요청」 창에서 코디 추천·착샷·살까 말까를 고른다. 매장 모델 얼굴 보관함은 설정(`ModelDesk`), 착샷마다 쓸 얼굴은 착샷 요청에서 고른다(`ShotForm`). 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 켜고 끄기는 설정에서만, 컨시어지·새 옷 넣기는 상태만)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |

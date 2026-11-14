@@ -595,5 +595,6 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 .modular-building .building-product[data-active=true] { z-index: 11; }
 .modular-building .building-product[data-active=true] .item-img { translate: 0 -6%; }
 @media (prefers-reduced-motion: reduce) { .modular-building .building-product .item-img { transition: none; } }
-/* 3층 신발·가방은 칸 간격을 유지한 채 바닥 기준으로 키운다 */
-.modular-building [data-floor="3"] .building-product .item-img { scale: 1.14; transform-origin: 50% 100%; }
+/* 3층 신발·가방은 칸 간격을 유지한 채 바닥 기준으로 키운다.
+   scale로 키우면 이미 그린 그림을 확대해 흐려지므로, 그림 영역 자체를 칸보다 크게 잡아 원래 해상도로 그린다 */
+.modular-building [data-floor="3"] .building-product .item-img { width: 116%; height: 116%; margin: -16% 0 0 -8%; }
