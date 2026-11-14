@@ -21,6 +21,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | secret 키·비밀번호를 코드·커밋·채팅에 넣지 않기 | `SUPABASE_SERVICE_ROLE_KEY` 하나로 DB·사진 전부 읽고 지울 수 있음 |
 | Supabase 키는 서버(서버 액션·route)에서만 | 브라우저로 나가면 안 됨 |
 | 쓰기 서버 액션은 `isOwner()` 확인 유지 | 구경용(`GUEST_PASSWORD`)은 보기만 |
+| 화면 작업·자동 테스트는 로컬 모드(키 없음)로 | 운영 키로 띄우면 사진을 Supabase Storage에서 받아 무료 전송량(Cached Egress, 월 5GB)을 쓴다. 2026-11 개발 중 115%로 넘었다. Storage 경로는 덮어쓰지 않는다(`/img`가 같은 주소를 오래 캐시한다) |
 | 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/` 배경만 |
 | 디자인은 "명품 매장 인테리어" 톤 유지 | 현실 드레스룸 느낌 X |
 | 주석·문서는 짧게, 한국어 | 주인 선호 |
