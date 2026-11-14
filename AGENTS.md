@@ -71,6 +71,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
 | `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (브라우저 30일, 상품컷은 Vercel CDN 1년 캐시) |
+| `src/components/site/SiteHeader.tsx` | 상단 메뉴. 루트 레이아웃(`src/app/layout.tsx`)에서 한 번만 그려 페이지를 옮겨도 그대로다. 옷장 안의 로고·옷장 링크는 층 이동(`maison:floor` 이벤트) |
+| `src/components/site/ConciergeRequest.tsx` | 컨시어지 새 요청 창(코디 추천·착샷·살까 말까). 컨시어지와 Styling room이 같이 쓴다 |
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경). `/mcp`·`/oauth`·`/.well-known`은 잠금에서 빼고 토큰으로 확인 |
 | `src/app/mcp/` · `src/lib/mcp/` | ChatGPT 연결용 MCP 서버. 도구 정의(`tools.ts`), 서명 토큰(`token.ts`), OAuth 공통(`oauth.ts`) |
 | `src/app/oauth/` · `src/app/.well-known/` | MCP 연결용 OAuth: 클라이언트 등록, 연결 허용 화면(주인 비밀번호), 토큰 발급, 메타데이터 |
@@ -79,7 +81,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
 | `src/styles/room-tabs.css` | PC Styling room 아래 아이템 정보·룩북 저장/컨시어지 요청 버튼과 넓은 창(상세 정보·정보 수정) |
 | `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
-| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통). 옷 검색은 헤더 오른쪽 |
+| `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록·컨시어지 공통). 옷 검색은 층 줄 왼쪽 |
 | `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
 
 ## 계획

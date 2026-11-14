@@ -7,7 +7,7 @@ import type { Item } from '@/lib/wardrobe';
 import { Photo } from '@/components/wardrobe/ProductImage';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useLookShot } from './LookShot';
-import { Footer, SiteHeader } from './SiteHeader';
+import { Footer } from './SiteHeader';
 
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
@@ -34,7 +34,6 @@ export function Lookbook({ items, initialLooks, dataMode, readOnly = false }: { 
   };
 
   return <>
-    <SiteHeader active="lookbook" />
     <main className="lookbook">
       <div className="page-head">
         <div><span className="eyebrow">OUTFITS TO RETURN TO</span><h1>The lookbook</h1><p>저장한 코디 {looks.length}개</p></div>

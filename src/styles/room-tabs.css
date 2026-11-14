@@ -76,3 +76,12 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { mar
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar:has(> .room-detail) { overflow: hidden; padding-bottom: 0; }
   .room-detail { flex: 1 1 0; align-self: stretch; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 14px 24px 16px; border-top: 1px solid var(--line); overscroll-behavior: contain; }
 }
+/* 컨시어지에 바로 부탁하기(코디 추천·착샷)가 있으면 세 칸 */
+.room-actions[data-ask=true] { grid-template-columns: 1.1fr 1fr 1fr; }
+.room-actions .button { gap: 6px; padding: 0 8px; }
+.room-actions .kind-icon { color: currentColor; }
+/* Styling room 할 일: 위에 룩북에 저장(한 줄), 아래에 「컨시어지에 부탁하기」 묶음 */
+.room-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.room-actions .room-save { width: 100%; }
+.room-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.room-ask .eyebrow { grid-column: 1 / -1; font-size: 9px; }

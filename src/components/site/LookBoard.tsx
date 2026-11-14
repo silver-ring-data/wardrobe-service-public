@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, type CSSProperties } from 'react';
 import { cat, itemSubtype, type Item } from '@/lib/wardrobe';
-import { Photo } from '@/components/wardrobe/ProductImage';
+import { FitPhoto, Photo } from '@/components/wardrobe/ProductImage';
 import { fittingSlot, fittingZones, type FittingSlot } from '@/components/wardrobe/StylingRoom';
 
 /**
@@ -31,7 +31,7 @@ export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it:
               {list.map((it, index) => (
                 <li key={it.id} title={it.name} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
                   <button type="button" className="selected-open" aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
-                    <Photo it={it} />
+                    <FitPhoto it={it} />
                   </button>
                 </li>
               ))}

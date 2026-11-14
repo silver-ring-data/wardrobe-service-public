@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { role, type Item } from '@/lib/wardrobe';
-import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { Photo } from './ProductImage';
+import { FitPhoto, Photo } from './ProductImage';
+import { KindIcon, useConciergeRequest } from '@/components/site/ConciergeRequest';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
@@ -22,7 +22,7 @@ export const fittingZones = {
   top: ['상의', 24, 10, 52, 46, 5],
   dress: ['원피스 · 셋업', 23, 10, 54, 82, 4],
   belt: ['허리', 29, 46, 30, 9, 7],
-  bottom: ['하의', 28, 35, 44, 41, 4],
+  bottom: ['하의', 24, 35, 52, 41, 4],   // 상의와 같은 폭: 옷장 진열처럼 한 벌 폭을 같게 둔다
   legwear: ['레그웨어', 31, 57, 36, 15, 1],
   tights: ['스타킹', 6, 36, 88, 41, 1],
   warmers: ['레그워머', 31, 57, 36, 15, 8],
@@ -60,13 +60,14 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onSave, inert, detail }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode;
+export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
   const [board, setBoard] = useState(false);
+  const request = useConciergeRequest(api.items, m => onMessage?.(m + ' 컨시어지에서 확인할 수 있어요.'));
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -94,11 +95,22 @@ export function StylingRoom({ api, onSave, inert, detail }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 담은 옷으로 할 수 있는 일: 룩북에 저장, 컨시어지에 코디 요청(담은 옷이 함께 맡겨진다)
+  // 담은 옷으로 할 수 있는 일: 룩북에 저장, 그리고 컨시어지에 바로 부탁하기(코디 추천·착샷).
+  // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
+  const canAsk = api.dataMode === 'supabase' && !api.readOnly;
   const roomActions = (
     <div className="room-actions">
-      <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
-      <Link className="button" href="/ai?new=outfit">컨시어지에 코디 요청</Link>
+      {/* 내가 하는 일(저장)과 컨시어지에 맡기는 일(추천·착샷)을 나눠 둔다 */}
+      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
+      {canAsk && <div className="room-ask">
+        <span className="eyebrow">컨시어지에 부탁하기</span>
+        <button type="button" className="button" disabled={!chosen.length} onClick={() => request.open('outfit')}>
+          <KindIcon kind="outfit" />코디 추천
+        </button>
+        <button type="button" className="button" disabled={chosen.length < 2} onClick={() => request.open('look')}>
+          <KindIcon kind="look_image" />착샷
+        </button>
+      </div>}
     </div>
   );
   return <>
@@ -131,6 +143,7 @@ export function StylingRoom({ api, onSave, inert, detail }: {
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>
     </dialog>
+    {request.dialog}
   </>;
 }
 
@@ -149,7 +162,7 @@ function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api:
             {items.map((it, index) => (
               <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length } as CSSProperties}>
                 <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
-                  onClick={e => api.openDetail(it.id, e.currentTarget)}><Photo it={it} /></button>
+                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} /></button>
                 {!readOnly && <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>}
               </li>
             ))}

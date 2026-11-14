@@ -601,3 +601,23 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 .modular-building [data-floor="3"] .building-product .item-img { position: relative; width: 116%; height: 116%; top: -16%; left: -8%; }
 /* 2층 옷은 옷봉에서 꺼내듯 더 높이 든다 */
 .modular-building [data-floor="2"] .building-product[data-active=true] .item-img { translate: 0 -11%; }
+/* 헤더는 모든 페이지에서 같은 폭·같은 자리: 메뉴를 정가운데에 두고, Styling room은 헤더 아래에서 시작한다
+   (옷장에서만 패널이 헤더 줄까지 올라와 헤더가 좁아지면, 페이지를 넘길 때 메뉴 위치가 흔들렸다) */
+@media (min-width: 1000px) {
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
+  .topbar .topbar-side { justify-self: end; }
+  body[data-page=wardrobe]:has(.building-layout) { padding-right: 0; }
+  body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout { padding-right: var(--room-w); }
+  body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
+    top: var(--building-header); height: calc(100dvh - var(--building-header));
+  }
+  .building-layout .styling-panel .styling-heading { min-height: 58px; }
+}
+/* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
+html { scrollbar-gutter: stable; }
+/* 옷 검색: 층 줄 왼쪽 (오른쪽 끝의 도구 아이콘과 짝) */
+.building-layout .building-search { position: absolute; left: 20px; top: 50%; translate: 0 -50%; z-index: 2; width: 200px; height: 32px; }
+.boutique-controls[data-filter-open=true] .building-search { visibility: hidden; }
+body.is-showwindow .building-layout .building-search { visibility: hidden; }
+/* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
+@media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }
