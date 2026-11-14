@@ -87,11 +87,13 @@ function OutfitView({ r, byId, owner, onSave, onOpen, onContinue, onShot }: {
 function ModelDesk({ face, onDone, onChoose }: { face: ModelFaceView; onDone: (msg: string) => void; onChoose: (image: string, style: string) => void }) {
   const current = face?.current ?? null, library = face?.library ?? [];
   const [busy, setBusy] = useState(false);
+  const [style, setStyle] = useState('all');
   const ask = async () => {
     setBusy(true);
     try {
-      const r = await requestModelSamples();
-      onDone(r.ok ? `얼굴 샘플 ${FACE_STYLES.length}종을 부탁했어요. 한 장에 1~2분씩 걸려요.` : r.error);
+      const r = await requestModelSamples(style === 'all' ? undefined : [style]);
+      const n = style === 'all' ? `${FACE_STYLES.length}종` : `「${faceLabel(style)}」 1장`;
+      onDone(r.ok ? `얼굴 샘플 ${n}을 부탁했어요. 한 장에 1~2분씩 걸려요.` : r.error);
     } finally { setBusy(false); }
   };
   return (
@@ -103,7 +105,13 @@ function ModelDesk({ face, onDone, onChoose }: { face: ModelFaceView; onDone: (m
         <p>{current ? `매장 모델 · ${faceLabel(current.style)}` : '아직 매장 모델 얼굴이 없어요. 샘플을 만들어 하나를 골라 주세요.'}</p>
         <p className="muted">얼굴 있는 AI 모델 착샷은 이 얼굴로 만들어요. 스타일: {FACE_STYLES.map(f => f.label).join(' · ')}</p>
       </div>
-      <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? '부치는 중…' : library.length ? '샘플 더 만들기' : '얼굴 샘플 만들기'}</button>
+      <div className="model-desk-ask">
+        <select aria-label="만들 얼굴 스타일" value={style} onChange={e => setStyle(e.target.value)}>
+          <option value="all">전체 {FACE_STYLES.length}종</option>
+          {FACE_STYLES.map(f => <option key={f.key} value={f.key}>{f.label}만</option>)}
+        </select>
+        <button type="button" className="button" disabled={busy} onClick={ask}>{busy ? '부치는 중…' : library.length ? '샘플 더 만들기' : '얼굴 샘플 만들기'}</button>
+      </div>
       {library.length > 0 && (
         <details className="face-library">
           <summary>얼굴 보관함 {library.length}장 · 눌러서 바꾸기</summary>

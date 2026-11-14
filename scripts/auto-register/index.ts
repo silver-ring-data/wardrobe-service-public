@@ -262,7 +262,7 @@ async function intakeFolder() {
 }
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
-type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string }; has_image: boolean };
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; styles?: string[] }; has_image: boolean };
 type Brief = Record<string, unknown> & { id: number };
 
 const PURCHASE_SCHEMA = {
@@ -380,7 +380,8 @@ const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예�
 
 async function processModelSamples(job: Job, work: string) {
   const samples: { style: string; image: string }[] = [];
-  for (const f of FACE_STYLES) {
+  // 요청에 스타일이 있으면 그 스타일만 만든다 (특정 스타일만 다시 만들 때)
+  for (const f of FACE_STYLES.filter(f => !job.input.styles?.length || job.input.styles.includes(f.key))) {
     log(`  얼굴 샘플: ${f.label}`);
     const out = path.join(work, `face-${f.key}.png`).replace(/\\/g, '/');
     await imagegen([

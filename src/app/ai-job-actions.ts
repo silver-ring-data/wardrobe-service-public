@@ -83,10 +83,12 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   } catch (e) { return failure(e); }
 }
 
-/** 매장 모델 얼굴 샘플 요청 (스타일별 1장씩) */
-export async function requestModelSamples(): Promise<Result & { id?: number }> {
+/** 매장 모델 얼굴 샘플 요청 (스타일별 1장씩). styles를 주면 그 스타일만 만든다 */
+export async function requestModelSamples(styles?: string[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { return { ok: true, id: await createJob('model_samples', { styles: FACE_STYLES.map(f => f.key) }) }; } catch (e) { return failure(e); }
+  const keys = FACE_STYLES.map(f => f.key).filter(k => !styles?.length || styles.includes(k));
+  if (!keys.length) return { ok: false, error: '고를 수 있는 스타일이 없어요.' };
+  try { return { ok: true, id: await createJob('model_samples', { styles: keys }) }; } catch (e) { return failure(e); }
 }
 
 /** 샘플 중 하나를 매장 모델 얼굴로 정한다 */

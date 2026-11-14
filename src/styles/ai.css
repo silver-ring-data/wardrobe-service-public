@@ -122,3 +122,6 @@
 .face-library{grid-column:1/-1;font-size:12px}
 .face-library summary{cursor:pointer;color:var(--muted);padding:4px 0}
 .face-library .face-samples{margin-top:12px;grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.model-desk-ask{display:flex;gap:8px;align-items:center}
+.model-desk-ask select{min-height:44px;border:1px solid var(--line);background:var(--white);padding:0 10px;font-size:12px}
+@media(max-width:600px){.model-desk-ask{grid-column:1/-1}}
