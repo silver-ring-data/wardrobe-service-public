@@ -29,7 +29,9 @@ const stampDate = (iso: string) => {
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
-const SENT_GROUPS = [['진행 중', ['running']], ['대기 중', ['pending']], ['실패 · 다시 요청 필요', ['failed']]] as const;
+// 요청함 폴더: 받은 제안, 그리고 보낸 요청 아래의 진행 중·대기 중·실패
+type FolderKey = 'inbox' | 'running' | 'waiting' | 'failed';
+const SENT_FOLDERS: [FolderKey, string, JobView['status']][] = [['running', '진행 중', 'running'], ['waiting', '대기 중', 'pending'], ['failed', '실패 · 다시 요청 필요', 'failed']];
 const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
@@ -70,8 +72,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   // 메일함처럼 둘로 나눈다. 받은 제안: 도착한 제안(결과를 보는 곳) / 보낸 요청: 아직 끝나지 않은 요청(진행 중·대기 중·실패로 묶어 보여 준다)
   const inbox = jobs.filter(j => j.status === 'done' && j.kind !== 'model_samples');
   const sent = jobs.filter(j => j.status !== 'done');
-  const failedCount = sent.filter(j => j.status === 'failed').length;
-  const [tab, setTab] = useState<'inbox' | 'sent'>(inbox.length || !sent.length ? 'inbox' : 'sent');
+  const byFolder: Record<FolderKey, JobView[]> = {
+    inbox, running: sent.filter(j => j.status === 'running'), waiting: sent.filter(j => j.status === 'pending'), failed: sent.filter(j => j.status === 'failed'),
+  };
+  const firstOpen = (['inbox', 'running', 'waiting', 'failed'] as FolderKey[]).find(k => byFolder[k].length) ?? 'inbox';
+  const [tab, setTab] = useState<FolderKey>(firstOpen);
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
   // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
@@ -83,7 +88,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
   // 요청을 남기면 보낸 요청을 보여 준다
-  const request = useConciergeRequest(items, m => { setMsg(m); setTab('sent'); setOpenId(null); router.refresh(); });
+  const request = useConciergeRequest(items, m => { setMsg(m); setTab('waiting'); setOpenId(null); router.refresh(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
 
   useEffect(() => { document.body.dataset.page = 'ai'; }, []);
@@ -282,7 +287,23 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}{foot}</article>;
   };
 
-  const folder = tab === 'sent' ? sent : inbox;
+  const folder = byFolder[tab];
+  // 폴더 한 권: 이름표(누르면 펼침)와 펼친 몸통(종이 목록)
+  const fileFolder = (k: FolderKey, label: string) => {
+    const open = tab === k;
+    const n = byFolder[k].length;
+    return (
+      <section key={k} className="file-folder" data-folder={k} data-open={open}>
+        <button type="button" className="file-tab" aria-expanded={open} onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter([]); }}>
+          {label}<small data-alert={k === 'failed' && n > 0}>{n}</small>
+        </button>
+        {open && <div className="file-body">
+          {list.length ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
+            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : k === 'inbox' ? '아직 받은 제안이 없어요.' : '없음'}</p>}
+        </div>}
+      </section>
+    );
+  };
   const kindsInFolder = [...new Set(folder.map(j => j.kind))];
   const stylists = [...new Set(folder.map(stylistOf))];
   const days = PERIODS.find(p => p[0] === period)?.[2] ?? 0;
@@ -291,7 +312,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     .filter(j => !stylist.length || stylist.includes(stylistOf(j)))
     .filter(j => !days || !now || now - new Date(j.created_at).getTime() <= days * 86_400_000)
     .sort((a, b) => (order === 'old' ? 1 : -1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
-  const ordered = tab === 'sent' ? SENT_GROUPS.flatMap(([, st]) => list.filter(j => (st as readonly string[]).includes(j.status))) : list;
+  const ordered = list;
   const current = ordered.find(j => j.id === openId) ?? ordered[0];
   const active = kindFilter.length + stylist.length + (period !== 'all' ? 1 : 0);
   const filtered = active > 0;
@@ -303,7 +324,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     ...(stylists.length > 1 ? [{ key: 'stylist', label: '스타일리스트', value: stylist, options: stylists.map(n => [n, n] as [string, string]), onChange: pick(setStylist) }] : []),
     { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
   ];
-  const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '보낸 요청', sent.length]];
 
   return <>
     <main className="ai-desk concierge">
@@ -327,32 +347,20 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
               ))}
             </div>
           </section>}
-          {/* 받은 제안 폴더 한 권, 보낸 요청 폴더 한 권. 고른 폴더가 앞으로 나오고 다른 폴더는 뒤에서 이름표만 보인다 */}
-          <section className="file-folder" data-tone={tab === 'inbox' ? 'dark' : 'light'}>
-            <div className="concierge-toolbar file-tabs">
-              <nav className="concierge-tabs" role="tablist" aria-label="요청함 보기">
-                {tabs.map(([k, label, n]) => (
-                  <button key={k} type="button" role="tab" className="file-tab" data-tone={k === 'inbox' ? 'dark' : 'light'} aria-selected={tab === k}
-                    onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter([]); }}>
-                    {label}{n > 0 && <small data-alert={k === 'sent' && failedCount > 0}>{n}</small>}
-                  </button>
-                ))}
-              </nav>
-              {folder.length > 0 && <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={fields} active={active} summary={`${list.length}건`}
-                onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
+          {/* 요청함: 세로로 쌓인 폴더. 고른 폴더만 펼쳐 종이(요청)가 보이고 나머지는 이름표만 보인다.
+              보낸 요청 아래에는 진행 중·대기 중·실패 폴더를 살짝 들여 둔다 */}
+          <div className="folder-toolbar">
+            <span className="eyebrow">요청함</span>
+            {folder.length > 0 && <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={fields} active={active} summary={`${list.length}건`}
+              onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
+          </div>
+          <div className="folder-stack">
+            {fileFolder('inbox', '받은 제안')}
+            <div className="folder-group" data-alert={byFolder.failed.length > 0}>
+              <span className="folder-group-label">보낸 요청 <small>{sent.length}</small></span>
+              {SENT_FOLDERS.map(([k, label]) => fileFolder(k, label))}
             </div>
-            <div className="file-body">
-              {tab === 'inbox'
-                ? (list.length ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
-                  : <p className="concierge-empty">{filtered ? '조건에 맞는 제안이 없어요.' : '아직 받은 제안이 없어요.'}</p>)
-                : <ol className="tag-list">{SENT_GROUPS.map(([label, statuses]) => {
-                  // 칸막이: 비어 있어도 늘 보여 요청이 어디에 들어가는지 알 수 있게 한다
-                  const group = list.filter(j => (statuses as readonly string[]).includes(j.status));
-                  return [<li key={label} className="tag-group" data-group={statuses[0]}>{label} <small>{group.length}</small></li>,
-                    ...(group.length ? group.map(job => row(job, job === current)) : [<li key={label + '-empty'} className="tag-group-empty">없음</li>])];
-                })}</ol>}
-            </div>
-          </section>
+          </div>
         </aside>
 
         <section className="concierge-pane" aria-label="펼친 요청">
