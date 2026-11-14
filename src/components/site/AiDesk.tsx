@@ -31,7 +31,7 @@ const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
 // 요청함 폴더: 받은 제안, 그리고 보낸 요청 아래의 진행 중·대기 중·실패
 type FolderKey = 'inbox' | 'running' | 'waiting' | 'failed';
-const SENT_FOLDERS: [FolderKey, string, JobView['status']][] = [['running', '진행 중', 'running'], ['waiting', '대기 중', 'pending'], ['failed', '실패 · 다시 요청 필요', 'failed']];
+const SENT_FOLDERS: [FolderKey, string, JobView['status']][] = [['running', '진행 중', 'running'], ['waiting', '대기 중', 'pending'], ['failed', '실패', 'failed']];
 const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
@@ -75,8 +75,14 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const byFolder: Record<FolderKey, JobView[]> = {
     inbox, running: sent.filter(j => j.status === 'running'), waiting: sent.filter(j => j.status === 'pending'), failed: sent.filter(j => j.status === 'failed'),
   };
-  const firstOpen = (['inbox', 'running', 'waiting', 'failed'] as FolderKey[]).find(k => byFolder[k].length) ?? 'inbox';
-  const [tab, setTab] = useState<FolderKey>(firstOpen);
+  const firstSub = (['running', 'waiting', 'failed'] as const).find(k => byFolder[k].length) ?? 'waiting';
+  const [outer, setOuter] = useState<'inbox' | 'sent'>(inbox.length || !sent.length ? 'inbox' : 'sent');
+  const [sub, setSub] = useState<'running' | 'waiting' | 'failed'>(firstSub);
+  const tab: FolderKey = outer === 'inbox' ? 'inbox' : sub;
+  const openFolder = (o: 'inbox' | 'sent', s2?: 'running' | 'waiting' | 'failed') => {
+    setOuter(o); if (s2) setSub(s2);
+    setOpenId(null); setLookIdx(0); setKindFilter([]);
+  };
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
   // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
@@ -88,7 +94,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
   // 요청을 남기면 보낸 요청을 보여 준다
-  const request = useConciergeRequest(items, m => { setMsg(m); setTab('waiting'); setOpenId(null); router.refresh(); });
+  const request = useConciergeRequest(items, m => { setMsg(m); setOuter('sent'); setSub('waiting'); setOpenId(null); router.refresh(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
 
   useEffect(() => { document.body.dataset.page = 'ai'; }, []);
@@ -288,21 +294,20 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
 
   const folder = byFolder[tab];
-  // 폴더 한 권: 이름표(누르면 펼침)와 펼친 몸통(종이 목록)
-  const fileFolder = (k: FolderKey, label: string) => {
-    const open = tab === k;
-    const n = byFolder[k].length;
-    return (
-      <section key={k} className="file-folder" data-folder={k} data-open={open}>
-        <button type="button" className="file-tab" aria-expanded={open} onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter([]); }}>
-          {label}<small data-alert={k === 'failed' && n > 0}>{n}</small>
-        </button>
-        {open && <div className="file-body">
-          {list.length ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
-            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : k === 'inbox' ? '아직 받은 제안이 없어요.' : '없음'}</p>}
-        </div>}
-      </section>
-    );
+  // 폴더 한 권: 이름표와 몸통. 몸통은 늘 그려 두고 높이만 바꿔 펼치고 접는다 (위아래로 미끄러지는 모션)
+  const fileFolder = (key: string, label: string, n: number, open: boolean, onOpen: () => void, children: React.ReactNode, alert = false) => (
+    <section key={key} className="file-folder" data-folder={key} data-open={open}>
+      <button type="button" className="file-tab" aria-expanded={open} onClick={onOpen}>
+        {label}<small data-alert={alert}>{n}</small>
+      </button>
+      <div className="file-body-wrap" inert={!open}><div className="file-body">{children}</div></div>
+    </section>
+  );
+  // 폴더 안 종이 목록 (펼친 폴더만 거르기·나열을 적용한다)
+  const sheets = (k: FolderKey) => {
+    const jobs = k === tab ? list : byFolder[k];
+    return jobs.length ? <ol className="tag-list">{jobs.map(job => row(job, job === current))}</ol>
+      : <p className="concierge-empty">{k === tab && filtered ? '조건에 맞는 요청이 없어요.' : k === 'inbox' ? '아직 받은 제안이 없어요.' : '없음'}</p>;
   };
   const kindsInFolder = [...new Set(folder.map(j => j.kind))];
   const stylists = [...new Set(folder.map(stylistOf))];
@@ -347,19 +352,21 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
               ))}
             </div>
           </section>}
-          {/* 요청함: 세로로 쌓인 폴더. 고른 폴더만 펼쳐 종이(요청)가 보이고 나머지는 이름표만 보인다.
-              보낸 요청 아래에는 진행 중·대기 중·실패 폴더를 살짝 들여 둔다 */}
+          {/* 요청함: 겹겹이 쌓인 폴더. 이름표를 누르면 그 폴더가 펼쳐지고 나머지는 이름표만 남는다 */}
           <div className="folder-toolbar">
             <span className="eyebrow">요청함</span>
             {folder.length > 0 && <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={fields} active={active} summary={`${list.length}건`}
               onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
           </div>
           <div className="folder-stack">
-            {fileFolder('inbox', '받은 제안')}
-            <div className="folder-group" data-alert={byFolder.failed.length > 0}>
-              <span className="folder-group-label">보낸 요청 <small>{sent.length}</small></span>
-              {SENT_FOLDERS.map(([k, label]) => fileFolder(k, label))}
-            </div>
+            {fileFolder('inbox', '받은 제안', inbox.length, outer === 'inbox', () => openFolder('inbox'), sheets('inbox'))}
+            {/* 보낸 요청 폴더 안에 진행 중·대기 중·실패 폴더를 겹쳐 둔다 */}
+            {fileFolder('sent', '보낸 요청', sent.length, outer === 'sent', () => openFolder('sent'), (
+              <div className="folder-stack is-inner">
+                {SENT_FOLDERS.map(([k, label]) => fileFolder(k, label, byFolder[k].length, outer === 'sent' && sub === k,
+                  () => openFolder('sent', k as 'running' | 'waiting' | 'failed'), sheets(k), k === 'failed' && byFolder[k].length > 0))}
+              </div>
+            ), byFolder.failed.length > 0)}
           </div>
         </aside>
 
