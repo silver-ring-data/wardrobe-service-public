@@ -331,7 +331,6 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
     width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150)));
     min-height: 0; margin: 6px auto 0;
   }
-  body[data-mode=boutique]:not(.is-showwindow) .building-layout .styling-panel .fitting-room:has(> .fitting-empty) { width: 100%; aspect-ratio: auto !important; height: 150px; }
   .building-layout .styling-panel .styling-actions { flex: none; }
   .styling-chat {
     flex: 1 0 150px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
@@ -582,10 +581,10 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 
 /* 2층: 그림자가 그림 영역 밖으로 잘리지 않게 한다 */
 .modular-building .normalized-cutout { overflow: visible; }
-/* 상의·하의는 한 칸에 8벌. 옷걸이에 촘촘히 겹쳐 건다 */
-.modular-building :is([data-bay=top], [data-bay=bottom]) .building-product { width: 30%; left: calc(var(--position) * 10%); }
 /* 하의 옷봉을 올리고, 그만큼 하의를 길게 늘어뜨린다 */
 .modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: 53%; }
 .modular-building [data-bay=bottom] .building-products { top: 7%; height: 101%; }
-/* 원피스 칸은 좁아 옷이 작게 보였다. 한 벌 영역을 넓혀 겹쳐 건다 */
-.modular-building [data-bay=dress] .building-product { width: 58%; left: calc(var(--position) * 10.5%); }
+/* 2층 옷: 한 벌 폭(--item-w)과 간격(--pitch)은 Building이 층 기준으로 계산해 넣는다 */
+.modular-building .building-bay[data-kind=clothes] .building-product { width: var(--item-w, 40%); left: calc(var(--position) * var(--pitch, 15%)); }
+/* Styling room 피팅 영역은 담은 옷이 없어도 같은 크기의 점선 상자로 둔다 */
+.building-layout .styling-panel .fitting-room { border: 1px dashed #d8cdbd; }

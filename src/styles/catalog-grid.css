@@ -42,5 +42,4 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
   body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room {
     width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150))); min-height: 0; margin: 6px auto 0;
   }
-  body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room:has(> .fitting-empty) { width: 100%; aspect-ratio: auto !important; height: 150px; }
 }

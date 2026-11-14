@@ -25,7 +25,33 @@ const bays = [
   {"key":"jewelry","label":"반지 · 기타","floor":5,"x":63,"y":23,"w":18,"h":4.5,"count":6,"segs":["jewel"],"types":["반지","기타",""]},
 ];
 
-// 필터와 무관한 보유량으로 칸 너비를 정한다.
+// 층마다 한 벌 폭과 간격을 정하고, 칸에 들어가는 수는 칸 너비에서 계산한다 (칸이 넓어지거나 좁아지면 자동으로 맞춰진다)
+// - 2층 옷: 상의 칸에 9벌이 들어가는 폭·간격이 기준. 한 벌 폭은 상의 칸의 30%.
+//   칸 너비는 칸마다 기본으로 거는 벌수(FLOOR2_BASE)가 이 간격으로 들어가도록 정한다
+// - 3층 신발·가방: 좁은 쪽 칸 한 줄에 5개가 들어가는 칸 폭이 기준, 두 줄
+const TOPS_PER_BAY = 9, ITEM_RATIO = 0.3, SHOES_PER_ROW = 5;
+const PITCH_RATIO = (1 - ITEM_RATIO) / (TOPS_PER_BAY - 1);
+const FLOOR2_BASE: Record<string, number> = { outer: 5, dress: 5, top: TOPS_PER_BAY };
+type Slots = { capacity: number; style: Record<string, string | number> };
+function bayCapacity(positions: Record<string, [number, number, number, number]>): Record<string, Slots> {
+  const wt = positions.top[2], itemW = wt * ITEM_RATIO, pitch = (wt - itemW) / (TOPS_PER_BAY - 1);
+  const cell = Math.min(positions.shoes[2], positions.bags[2]) / SHOES_PER_ROW;
+  return Object.fromEntries(bays.map(bay => {
+    const w = positions[bay.key][2];
+    if (bay.floor === 2) {
+      // 칸 사이 여백(2%)만큼 칸이 살짝 좁아지므로 간격의 30%까지는 들어가는 것으로 본다
+      const capacity = Math.max(1, Math.floor((w - itemW) / pitch + 0.3) + 1);
+      return [bay.key, { capacity, style: { '--item-w': itemW / w * 100 + '%', '--pitch': pitch / w * 100 + '%' } }];
+    }
+    if (bay.key === 'shoes' || bay.key === 'bags') {
+      const columns = Math.max(1, Math.floor(w / cell + 1e-6));
+      return [bay.key, { capacity: columns * 2, style: { '--columns': columns } }];
+    }
+    return [bay.key, { capacity: bay.count, style: { '--columns': 3 } }];
+  }));
+}
+
+// 칸 너비: 2층은 기본 벌수(FLOOR2_BASE)로, 나머지 층은 필터와 무관한 보유량으로 정한다.
 const floorGroups: Record<number, string[][]> = {
   2: [['outer'], ['dress'], ['top', 'bottom']],
   3: [['shoes'], ['bags']],
@@ -36,7 +62,7 @@ function layoutBays(items: Api['visible']) {
   const positions: Record<string, [number, number, number, number]> = {};
   const compartments: { key: string; floor: number; left: number; width: number }[] = [];
   for (const [floor, groups] of Object.entries(floorGroups)) {
-    const weights = groups.map(keys => Math.sqrt(2 + items.filter(it => keys.some(key => {
+    const weights = floor === '2' ? groups.map(keys => ITEM_RATIO + (FLOOR2_BASE[keys[0]] - 1) * PITCH_RATIO) : groups.map(keys => Math.sqrt(2 + items.filter(it => keys.some(key => {
       const bay = bays.find(b => b.key === key)!;
       return bay.segs.includes(it.seg) && (!bay.types || bay.types.includes(it.attrs.subtype || ''));
     })).length));
@@ -66,23 +92,25 @@ const englishLabels: Record<string, string> = {
 
 export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTMLDivElement | null> }) {
   const { positions, compartments } = layoutBays(api.visible.filter(it => it.prepared));
+  const slots = bayCapacity(positions);
   const q = api.query.toLowerCase();
   const items = api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q)));
   const focus = bays.find(bay => bay.key === api.expanded && englishLabels[bay.key]);
   // 칸별 상품과 페이지. 칸 넘기기는 칸 이름표 옆에 붙여 상품을 가리지 않는다
   const paging = Object.fromEntries(bays.map(bay => {
     const group = items.filter(it => bay.segs.includes(it.seg) && (!bay.types || bay.types.includes(it.attrs.subtype || '')));
-    const key = 'building-' + bay.key, last = Math.max(0, Math.ceil(group.length / bay.count) - 1);
-    return [bay.key, { group, key, last, page: Math.min(last, Math.floor((api.offset[key] || 0) / bay.count)) }];
+    const count = slots[bay.key].capacity;
+    const key = 'building-' + bay.key, last = Math.max(0, Math.ceil(group.length / count) - 1);
+    return [bay.key, { group, key, last, count, page: Math.min(last, Math.floor((api.offset[key] || 0) / count)) }];
   }));
   const pager = (bay: (typeof bays)[number], prefix?: string) => {
-    const { group, key, last, page } = paging[bay.key];
+    const { group, key, last, page, count } = paging[bay.key];
     if (last <= 0) return null;
     return <span key={bay.key} className="building-pagination">
       {prefix && <small>{prefix}</small>}
-      <button aria-label={`${bay.label} 이전`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, bay.count)}>‹</button>
+      <button aria-label={`${bay.label} 이전`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, count)}>‹</button>
       <span>{page + 1}/{last + 1}</span>
-      <button aria-label={`${bay.label} 다음`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, bay.count)}>›</button>
+      <button aria-label={`${bay.label} 다음`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, count)}>›</button>
     </span>;
   };
   return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
@@ -113,10 +141,10 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
         })}
       </div>
       {bays.filter(bay => bay.floor === f).map(bay => {
-      const { group, key, page } = paging[bay.key];
+      const { group, key, page, count } = paging[bay.key];
       return <section key={key} className="building-bay" data-kind={bay.floor === 2 ? 'clothes' : 'objects'} data-bay={bay.key} aria-label={`${bay.floor}층 ${bay.label}`} style={{ left: positions[bay.key][0] + '%', top: positions[bay.key][1] + '%', width: positions[bay.key][2] + '%', height: positions[bay.key][3] + '%' } as CSSProperties}>
-        <div className="building-products" style={{ '--capacity': bay.count, '--columns': bay.key === 'shoes' || bay.key === 'bags' ? 4 : 3 } as CSSProperties}>
-          {group.slice(page * bay.count, (page + 1) * bay.count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
+        <div className="building-products" style={{ '--capacity': count, ...slots[bay.key].style } as CSSProperties}>
+          {group.slice(page * count, (page + 1) * count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
             <NormalizedImage it={it} garments={floorOf(it) === 2} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
           </button>)}
         </div>
