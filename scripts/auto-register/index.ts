@@ -1,0 +1,278 @@
+// 상품컷 자동 등록 (PC에서 실행: npm run auto-register)
+//
+// 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
+//    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
+// 2. 대기열(앱 등록 창·ChatGPT·감시 폴더에서 들어온 옷)을 하나씩 가져와
+//    Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
+// 3. 실패한 옷은 실패/<id>/ 에 원본·결과·사유를 남기고 다시 시도하지 않는다.
+//    다시 하려면 그 폴더를 지우면 된다.
+import { spawn, execSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import sharp from 'sharp';
+import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
+import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
+import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
+import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
+
+// ── 설정 ─────────────────────────────────────────────
+function loadEnv() {
+  const file = path.resolve('.env.local');
+  if (!existsSync(file)) return;
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^([A-Z_]+)=(.*)$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].trim();
+  }
+}
+loadEnv();
+const TOKEN = process.env.INBOX_TOKEN || '';
+const BASE = (process.env.AUTO_REGISTER_URL || '').replace(/\/+$/, '');
+const DIR = process.env.AUTO_REGISTER_DIR || '';
+if (TOKEN.length < 32 || !/^https?:\/\//.test(BASE) || !DIR) {
+  console.error('.env.local에 INBOX_TOKEN(32자 이상), AUTO_REGISTER_URL, AUTO_REGISTER_DIR를 설정해 주세요.');
+  process.exit(1);
+}
+const POLL_MS = 15_000;
+const STEP_TIMEOUT = 8 * 60_000;
+const ONCE = process.argv.includes('--once');
+const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
+const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패');
+const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
+const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
+
+const log = (...a: unknown[]) => console.log(new Date().toLocaleTimeString('ko-KR'), ...a);
+const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+// ── 서버 ─────────────────────────────────────────────
+async function api(pathname: string, init: RequestInit = {}) {
+  const res = await fetch(BASE + pathname, { ...init, headers: { ...init.headers, Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({})) as { error?: string };
+    throw new Error(`${pathname} ${res.status}: ${body.error || res.statusText}`);
+  }
+  return res;
+}
+type Pending = { id: number; seg: Seg; name: string; option: string; source: string; source_url: string | null; attrs: Record<string, string> };
+
+// ── Codex ────────────────────────────────────────────
+let codexBin: [string, string[]] | null = null;
+function codexCommand(): [string, string[]] {
+  if (codexBin) return codexBin;
+  if (process.env.CODEX_BIN) return (codexBin = [process.env.CODEX_BIN, []]);
+  if (process.platform === 'win32') {
+    // Windows에서는 .cmd를 셸 없이 실행할 수 없어 Codex의 JS 진입점을 node로 직접 실행한다
+    const js = path.join(execSync('npm root -g').toString().trim(), '@openai', 'codex', 'bin', 'codex.js');
+    if (existsSync(js)) return (codexBin = [process.execPath, [js]]);
+  }
+  return (codexBin = ['codex', []]);
+}
+
+/** codex exec 한 번. 프롬프트는 stdin으로 넘긴다 (인자로 넘기면 멈추는 경우가 있다) */
+function codex(args: string[], prompt: string, cwd: string): Promise<string> {
+  const [bin, pre] = codexCommand();
+  // API 키가 잡혀 있으면 구독 대신 API 요금으로 처리되므로 지운다
+  const env = { ...process.env };
+  delete env.OPENAI_API_KEY;
+  return new Promise((resolve, reject) => {
+    const child = spawn(bin, [...pre, 'exec', '--skip-git-repo-check', '--ephemeral', '-s', 'workspace-write', '-C', cwd, ...args, '-'], { cwd, env, windowsHide: true });
+    let out = '';
+    child.stdout.on('data', d => { out += d; });
+    child.stderr.on('data', d => { out += d; });
+    const timer = setTimeout(() => { child.kill(); reject(new Error('Codex 응답 시간이 초과되었습니다.')); }, STEP_TIMEOUT);
+    child.on('error', e => { clearTimeout(timer); reject(e); });
+    child.on('close', code => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out);
+      else reject(new Error(`Codex 실패 (${code}): ${out.slice(-500)}`));
+    });
+    child.stdin.end(prompt);
+  });
+}
+
+/** 정해진 JSON 형식으로 답을 받는다 */
+async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
+  const schemaFile = path.join(cwd, `${name}.schema.json`), outFile = path.join(cwd, `${name}.json`);
+  writeFileSync(schemaFile, JSON.stringify(schema));
+  rmSync(outFile, { force: true });
+  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd);
+  return JSON.parse(readFileSync(outFile, 'utf8')) as T;
+}
+
+// ── 분석 ─────────────────────────────────────────────
+type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; review_reason: string };
+
+const ALL_SUBTYPES = [...new Set(Object.values(SUBTYPES).flat())];
+const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, 'notes'];
+const ANALYSIS_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'review_reason'],
+  properties: {
+    seg: { type: 'string', enum: CATS.map(c => c[0]) },
+    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+    name: { type: 'string' },
+    option: { type: 'string' },
+    attrs: {
+      type: 'object', additionalProperties: false, required: ATTR_KEYS,
+      properties: Object.fromEntries(ATTR_KEYS.map(k => [k, { type: 'string' }])),
+    },
+    details: { type: 'array', items: { type: 'string' } },
+    review_reason: { type: 'string' },
+  },
+};
+
+function analysisPrompt(p: Pending): string {
+  const memo = p.attrs.notes || '';
+  const known = Object.entries(p.attrs).filter(([k, v]) => k !== 'notes' && v).map(([k, v]) => `${k}=${v}`).join(', ');
+  return [
+    '첨부 사진의 옷(또는 잡화)을 개인 옷장 앱 규칙대로 분류해 JSON으로만 답한다.',
+    '',
+    '[분류]',
+    ...CATS.map(([seg, label, floor]) => `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 하나`),
+    '- 셋업은 같은 원단·디자인으로 맞춘 상하의(조끼와 하의 포함)를 함께 산 경우만이다. 상품명의 「세트」만 보고 셋업으로 정하지 않는다.',
+    '- 셔츠와 조끼처럼 겹쳐 입는 구성을 한 상품으로 산 경우는 하나의 상품으로 보고, 겉에 보이는 옷 기준으로 분류한다.',
+    '- 옷과 함께 판매된 벨트 등 부속품은 따로 분류하지 않고 본품의 디테일로 본다.',
+    '',
+    '[속성] 아래 선택지 안의 값만 쓴다. 판단할 수 없으면 빈 문자열. 여러 개는 쉼표로 구분한다. 선택지에 없는 내용은 notes에 짧게 적는다.',
+    ...OPTION_KEYS.map(k => `- ${k} (${ATTR_OPTIONS[k].label}${isMulti(k) ? ', 여러 개' : ''}): ${ATTR_OPTIONS[k].values.join(', ')}`),
+    '- heel_height: 굽 높이(예: 7cm), set_pieces: 셋업 구성(예: 조끼, 스커트), purchase_size: 구매 사이즈. 모르면 빈 문자열',
+    '',
+    '[나머지 항목]',
+    '- name: 이미 있는 상품명이 있으면 그대로 쓰고, 없으면 「색 + 특징 + 종류」의 짧은 한국어 이름을 만든다.',
+    '- option: 이미 있는 구매 옵션이 있으면 그대로, 없으면 「색 / 사이즈」(사이즈를 모르면 색만).',
+    '- details: 상품컷을 만들 때 꼭 보존해야 할 이 상품만의 디자인 디테일 (단추 수, 버클 모양, 끈의 유무와 위치, 스티치 등). 짧은 한국어 문장 2~6개. 사진 속 상태(옷걸이에 걸려 처짐, 끈이 풀려 늘어짐, 접힘, 구김)는 디자인이 아니므로 적지 않는다.',
+    '- review_reason: 사진만으로 대상 상품을 정할 수 없을 때(여러 상품이 섞여 무엇을 등록할지 모름, 상품이 대부분 가려짐 등)만 이유를 적는다. 그 밖에는 빈 문자열.',
+    '',
+    '[지금 알고 있는 정보]',
+    `- 상품명: ${p.name === '상품컷 대기 중인 옷' ? '(없음)' : p.name}`,
+    `- 구매 옵션: ${p.option || '(없음)'}`,
+    `- 등록할 때 고른 분류: seg=${p.seg}${p.attrs.subtype ? `, subtype=${p.attrs.subtype}` : ''} (대략 고른 값일 수 있다)`,
+    ...(known ? [`- 이미 적힌 속성: ${known}`] : []),
+    ...(memo ? [`- 주인 메모 (가장 우선한다): ${memo}`] : []),
+    ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
+  ].join('\n');
+}
+
+// ── 상품컷 ───────────────────────────────────────────
+/** 투명 배경과 여백을 직접 확인한다. 문제가 있으면 고칠 점을 돌려준다 */
+async function localCheck(file: string): Promise<string[]> {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height, alpha = (x: number, y: number) => data[(y * W + x) * 4 + 3];
+  const problems: string[] = [];
+  if ([alpha(2, 2), alpha(W - 3, 2), alpha(2, H - 3), alpha(W - 3, H - 3)].some(a => a > 20)) problems.push('배경이 투명하지 않다. 진짜 투명 알파 배경으로 만든다.');
+  let minX = W, maxX = 0, minY = H, maxY = 0;
+  for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (alpha(x, y) > 20) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  const edge = Math.min(minX, minY, W - 1 - maxX, H - 1 - maxY) / Math.min(W, H);
+  if (edge < 0.02) problems.push('상품이 캔버스 가장자리에 닿아 잘렸다. 여백 약 10%를 둔다.');
+  return problems;
+}
+
+async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[] }> {
+  let fix: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const out = path.join(work, `cut-${attempt}.png`);
+    log(`  상품컷 생성 ${attempt}차`);
+    await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work);
+    if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
+    const local = await localCheck(out);
+    const review = local.length ? { pass: false, problems: local }
+      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [original, out], {
+        type: 'object', additionalProperties: false, required: ['pass', 'problems'],
+        properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+      }, work, `review-${attempt}`);
+    if (review.pass) return { cut: out, problems: [] };
+    log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    fix = review.problems;
+  }
+  return { cut: '', problems: fix };
+}
+
+// ── 대기열 처리 ──────────────────────────────────────
+function fail(id: number, reason: string, work: string) {
+  const dest = path.join(FAILED, String(id));
+  rmSync(dest, { recursive: true, force: true });
+  renameSync(work, dest);
+  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n이 폴더를 지우면 다음 실행 때 다시 시도합니다.\n');
+  log(`  실패 → ${dest}: ${reason}`);
+}
+
+async function processOne(p: Pending) {
+  log(`#${p.id} ${p.name} 처리 시작`);
+  const work = path.join(WORK, String(p.id));
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  try {
+    const res = await api(`/api/inbox/${p.id}`);
+    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+    const original = path.join(work, 'original' + ext);
+    writeFileSync(original, Buffer.from(await res.arrayBuffer()));
+
+    log('  분석');
+    const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
+    if (a.review_reason.trim()) return fail(p.id, `분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 넣어 주세요.`, work);
+
+    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
+    const { cut, problems } = await makeCut(piece, original, work);
+    if (!cut) return fail(p.id, `상품컷 검수 불통과: ${problems.join(' / ')}`, work);
+
+    const form = new FormData();
+    form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
+    form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
+    const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
+    log(`#${p.id} 완료: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
+    rmSync(work, { recursive: true, force: true });
+  } catch (e) {
+    fail(p.id, e instanceof Error ? e.message : String(e), work);
+  }
+}
+
+// ── 감시 폴더 → 대기열 ───────────────────────────────
+const sizes = new Map<string, number>();
+async function intakeFolder() {
+  for (const f of readdirSync(DIR)) {
+    if (!IMAGE_EXT.test(f)) continue;
+    const file = path.join(DIR, f);
+    const size = statSync(file).size;
+    // 복사가 끝났는지: 크기가 한 번 더 같게 보일 때 올린다
+    if (sizes.get(f) !== size) { sizes.set(f, size); continue; }
+    sizes.delete(f);
+    const txtFile = file.replace(IMAGE_EXT, '.txt');
+    const txt = existsSync(txtFile) ? readFileSync(txtFile, 'utf8') : '';
+    const url = txt.match(/https:\/\/\S+/)?.[0] || '';
+    const memo = txt.replace(url, '').trim();
+    const form = new FormData();
+    form.set('image', new Blob([readFileSync(file)], { type: MIME[path.extname(f).toLowerCase()] }), f);
+    if (url) form.set('source_url', url);
+    if (memo) form.set('memo', memo);
+    try {
+      const { id } = await (await api('/api/inbox', { method: 'POST', body: form })).json() as { id: number };
+      renameSync(file, path.join(UPLOADED, `${id}-${f}`));
+      if (txt) renameSync(txtFile, path.join(UPLOADED, `${id}-${path.basename(txtFile)}`));
+      log(`폴더 → 대기열 #${id}: ${f}`);
+    } catch (e) {
+      log(`폴더 사진을 올리지 못했습니다 (${f}): ${e instanceof Error ? e.message : e}`);
+    }
+  }
+}
+
+async function processQueue() {
+  const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
+  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) await processOne(p);
+}
+
+async function main() {
+  log(`자동 등록 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
+  // 이전 실행에서 남은 작업 폴더는 지운다
+  for (const d of readdirSync(WORK)) rmSync(path.join(WORK, d), { recursive: true, force: true });
+  for (;;) {
+    try {
+      await intakeFolder();
+      // 한 번만 실행할 때는 복사 완료 확인을 기다렸다가 폴더 사진까지 올린 뒤 처리한다
+      if (ONCE) { await sleep(1500); await intakeFolder(); }
+      await processQueue();
+    } catch (e) { log('대기열 확인 실패:', e instanceof Error ? e.message : e); }
+    if (ONCE) break;
+    await sleep(POLL_MS);
+  }
+}
+
+main();

@@ -52,7 +52,7 @@ const NAME_SUBTYPES: [RegExp, string][] = [
   [/점퍼|바람막이|jumper/i, '점퍼'], [/베스트|조끼|vest/i, '베스트'],
   [/티셔츠|t-?shirt|\btee\b|반팔티/i, '티셔츠'], [/블라우스|blouse/i, '블라우스'], [/셔츠|shirt/i, '셔츠'], [/니트|스웨터|knit|sweater/i, '니트'],
   [/맨투맨|스웨트셔츠/i, '맨투맨'], [/후드|hood/i, '후드'], [/반팔|반소매|긴팔|골지/i, '티셔츠'],
-  [/점프\s*슈트|jumpsuit/i, '점프슈트'], [/세트|set\b/i, '세트'], [/원피스|dress/i, '원피스'],
+  [/점프\s*슈트|jumpsuit/i, '점프슈트'], [/셋업|set-?up/i, '셋업'], [/원피스|dress/i, '원피스'],
 ];
 export function guessSubtype(it: Item) {
   const known = itemSubtype(it);

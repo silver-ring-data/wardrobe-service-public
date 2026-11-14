@@ -5,13 +5,14 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
-import { ATTR_OPTIONS, isMulti, joinValues, optionValues, type OptionKey } from '@/lib/attr-options';
+import { ATTR_OPTIONS, isMulti } from '@/lib/attr-options';
+import { cleanAttrs, OPTION_KEYS } from '@/lib/clean-attrs';
+import { addToInbox } from '@/lib/inbox';
 import { CATS, SUBTYPES, cat, colorOf, floorOf, inSeason, validSubtype, type Attrs, type Item, type Seg } from '@/lib/wardrobe';
 import { fetchProductImage, readProductLink } from '@/lib/ai/product-link';
 
 const SEGS = CATS.map(c => c[0]) as [Seg, ...Seg[]];
 const SEG_HELP = CATS.map(c => `${c[0]}=${c[1]}`).join(', ');
-const OPTION_KEYS = Object.keys(ATTR_OPTIONS) as OptionKey[];
 const MAX_IMAGE = 1_000_000;
 
 const text = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data) }] });
@@ -26,27 +27,6 @@ function db() {
 const safe = <A,>(fn: (args: A) => Promise<CallToolResult>) => async (args: A) => {
   try { return await fn(args); } catch (e) { return fail(e instanceof Error ? e.message : '알 수 없는 오류가 발생했습니다.'); }
 };
-
-/** 입력 속성 중 정해진 선택지에 맞는 값만 남긴다. 빈 문자열은 삭제 표시로 둔다 */
-function cleanAttrs(input: Record<string, string | undefined>, ctx: Pick<Item, 'seg' | 'name' | 'attrs'>) {
-  const out: Record<string, string> = {}, dropped: string[] = [];
-  for (const [key, raw] of Object.entries(input)) {
-    if (raw === undefined) continue;
-    const value = raw.trim();
-    if (key === 'notes') { out.notes = value.slice(0, 300); continue; }
-    if (!OPTION_KEYS.includes(key as OptionKey)) { dropped.push(key); continue; }
-    if (!value) { out[key] = ''; continue; }
-    const k = key as OptionKey, allowed = optionValues(k, ctx);
-    if (isMulti(k)) {
-      const parts = value === '사계절' && k === 'season' ? [...allowed] : value.split(/[,·]/).map(s => s.trim());
-      const kept = allowed.filter(v => parts.includes(v));
-      if (kept.length) out[k] = joinValues(k, kept);
-      if (kept.length < parts.length) dropped.push(`${k}=${parts.filter(p => !kept.includes(p)).join('/')}`);
-    } else if (allowed.includes(value)) out[k] = value;
-    else dropped.push(`${k}=${value}`);
-  }
-  return { attrs: out, dropped };
-}
 
 const attrsShape: Record<string, z.ZodOptional<z.ZodString>> = Object.fromEntries([
   ...OPTION_KEYS.map(k => {
@@ -189,7 +169,7 @@ export function buildServer() {
 
   server.registerTool('register_item', {
     title: '옷 등록',
-    description: '새 옷을 옷장에 등록한다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다.',
+    description: '새 옷을 옷장에 등록한다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다. 사진은 상품컷 대기열에 들어가고, PC의 자동 등록이 규칙대로 상품컷을 만든 뒤 진열장에 표시된다.',
     inputSchema: {
       name: z.string().min(1).max(200).describe('상품명'),
       seg: z.enum(SEGS).describe(`중분류. ${SEG_HELP}`),
@@ -202,25 +182,16 @@ export function buildServer() {
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   }, safe(async (p) => {
-    const client = db();
     const sourceUrl = /^https:\/\//.test(p.source_url || '') ? p.source_url!.slice(0, 1000) : '';
     let imageUrl = p.image_url;
     if (!imageUrl && sourceUrl) imageUrl = (await readProductLink(sourceUrl)).image_url;
     if (!imageUrl) return fail('상품 사진이 필요합니다. image_url이나 대표 사진이 있는 source_url을 넣어 주세요.');
     const { buf, type } = await fetchProductImage(imageUrl);
-
-    const ctx = { seg: p.seg, name: p.name, attrs: { subtype: p.subtype } as Attrs };
-    const { attrs, dropped } = cleanAttrs(p.attrs ?? {}, ctx);
-    const subtype = validSubtype(p.seg, p.subtype || '');
-    const path = `products/user/${Date.now()}.${type.split('/')[1].replace('jpeg', 'jpg')}`;
-    const up = await client.storage.from(BUCKET).upload(path, buf, { contentType: type });
-    if (up.error) throw new Error('사진을 올리지 못했습니다: ' + up.error.message);
-    const { data, error } = await client.from('clothes').insert({
-      seg: p.seg, name: p.name.trim(), option: (p.option || '').trim(), shop: (p.shop || '').trim(), source: 'link', source_url: sourceUrl,
-      prepared: true, image: path, attrs: Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)),
-    }).select('id').single();
-    if (error) throw new Error('옷을 저장하지 못했습니다: ' + error.message);
-    return text({ ok: true, id: data.id, subtype: subtype || undefined, dropped: dropped.length ? dropped : undefined });
+    const r = await addToInbox({
+      image: { buf, type }, source: 'link', seg: p.seg, subtype: p.subtype, name: p.name, option: p.option, shop: p.shop,
+      source_url: sourceUrl, attrs: p.attrs ?? {},
+    });
+    return text({ ok: true, id: r.id, status: '상품컷 대기', dropped: r.dropped.length ? r.dropped : undefined });
   }));
 
   server.registerTool('update_item', {

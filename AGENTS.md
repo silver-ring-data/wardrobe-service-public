@@ -24,7 +24,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/` 배경만 |
 | 디자인은 "명품 매장 인테리어" 톤 유지 | 현실 드레스룸 느낌 X |
 | 주석·문서는 짧게, 한국어 | 주인 선호 |
-| 유료 API·로컬 LLM 쓰지 않기 | 무료 운영 원칙. AI 작업은 ChatGPT(Plus 구독)가 MCP로 옷장을 읽고 쓴다. 앱 안의 Gemini 연결은 정리 예정(#2) |
+| 유료 API·로컬 LLM 쓰지 않기 | 무료 운영 원칙. AI 작업은 ChatGPT(Plus 구독)로 한다: 대화는 MCP로 옷장을 읽고 쓰고, 상품컷·분석은 PC 자동 등록이 Codex CLI(구독 로그인)로 만든다. 앱 안에서는 AI를 부르지 않는다 |
 
 ## 실행
 
@@ -32,6 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 로컬 (키 없음) | `npm install` → `npm run dev` | `src/data/seed-items.json`, 편집은 브라우저 저장. 화면 작업은 이걸로 충분 |
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
+| 상품컷 자동 등록 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 대기열의 옷을 분석·상품컷 생성·검수 후 저장. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
 확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900, 모바일 390×844 둘 다 볼 것.
 
@@ -41,8 +42,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `src/app/actions.ts` | 옷·룩북 서버 액션 |
 | `src/app/settings-actions.ts` | 내 정보·테마·손글씨 메모 표시 (`profile.data`) |
-| `src/app/ai-actions.ts` | AI 서버 액션: 사진·링크 분석, 조합 추천, 살까 말까 (주인만) |
-| `src/lib/ai/` | Gemini 호출(`gemini.ts`), 비교·조합 규칙(`rules.ts`), 분석(`analyze.ts`), 링크 읽기 |
+| `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
+| `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
+| `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
+| `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
 | `src/app/img/[...path]/route.ts` | 상품컷 고정 주소 (하루 캐시) |
