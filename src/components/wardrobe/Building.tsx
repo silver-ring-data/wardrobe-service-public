@@ -1,5 +1,5 @@
 'use client';
-import type { CSSProperties, RefObject } from 'react';
+import { useState, type CSSProperties, type RefObject } from 'react';
 import { floorOf } from '@/lib/wardrobe';
 import { matchesFilter } from '@/lib/item-filter';
 import { NormalizedImage } from './ProductImage';
@@ -92,6 +92,8 @@ const englishLabels: Record<string, string> = {
 
 export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTMLDivElement | null> }) {
   const { positions, compartments } = layoutBays(api.visible.filter(it => it.prepared));
+  // 칸을 넘긴 방향 (다음 1 / 이전 -1). 옷이 그 방향에서 미끄러져 들어온다
+  const [slide, setSlide] = useState<Record<string, number>>({});
   const slots = bayCapacity(positions);
   const q = api.query.toLowerCase();
   const items = api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q)));
@@ -112,13 +114,17 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       <span>{page + 1}/{last + 1}</span>
     </span>;
   };
-  // 칸 양쪽 끝의 넘기기 화살표
+  // 칸 양쪽 끝의 넘기기 화살표. 화살표에 마우스를 올리면 넘길 묶음의 사진을 미리 받아 미끄러질 때 비어 보이지 않게 한다
   const arrows = (bay: (typeof bays)[number]) => {
     const { group, key, last, page, count } = paging[bay.key];
     if (last <= 0) return null;
+    const preload = (p: number) => {
+      if (p < 0 || p > last) return;
+      for (const it of group.slice(p * count, (p + 1) * count)) if (it.src) { const img = new Image(); img.src = it.src; }
+    };
     return <>
-      <button type="button" className="bay-arrow is-prev" aria-label={`${bay.label} 이전 (${page + 1}/${last + 1})`} disabled={page === 0} onClick={() => api.moveRack(key, -1, group.length, count)}>‹</button>
-      <button type="button" className="bay-arrow is-next" aria-label={`${bay.label} 다음 (${page + 1}/${last + 1})`} disabled={page === last} onClick={() => api.moveRack(key, 1, group.length, count)}>›</button>
+      <button type="button" className="bay-arrow is-prev" aria-label={`${bay.label} 이전 (${page + 1}/${last + 1})`} disabled={page === 0} onPointerEnter={() => preload(page - 1)} onFocus={() => preload(page - 1)} onClick={() => { setSlide(v => ({ ...v, [key]: -1 })); api.moveRack(key, -1, group.length, count); }}>‹</button>
+      <button type="button" className="bay-arrow is-next" aria-label={`${bay.label} 다음 (${page + 1}/${last + 1})`} disabled={page === last} onPointerEnter={() => preload(page + 1)} onFocus={() => preload(page + 1)} onClick={() => { setSlide(v => ({ ...v, [key]: 1 })); api.moveRack(key, 1, group.length, count); }}>›</button>
     </>;
   };
   return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
@@ -151,7 +157,8 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       {bays.filter(bay => bay.floor === f).map(bay => {
       const { group, key, page, count } = paging[bay.key];
       return <section key={key} className="building-bay" data-kind={bay.floor === 2 ? 'clothes' : 'objects'} data-bay={bay.key} aria-label={`${bay.floor}층 ${bay.label}`} style={{ left: positions[bay.key][0] + '%', top: positions[bay.key][1] + '%', width: positions[bay.key][2] + '%', height: positions[bay.key][3] + '%' } as CSSProperties}>
-        <div className="building-products" style={{ '--capacity': count, ...slots[bay.key].style } as CSSProperties}>
+        {/* 묶음이 바뀌면 다시 그려 넘긴 방향에서 미끄러져 들어오게 한다 */}
+        <div key={page} className="building-products" data-slide={slide[key] ? (slide[key] > 0 ? 'next' : 'prev') : undefined} style={{ '--capacity': count, ...slots[bay.key].style } as CSSProperties}>
           {group.slice(page * count, (page + 1) * count).map((it, i) => <button key={it.id} type="button" data-item={it.id} className="building-product" data-active={api.detail === it.id} style={{ '--position': i } as CSSProperties} aria-label={`${it.name} 상세 보기`} title={it.name} onClick={e => api.openDetail(it.id, e.currentTarget)}>
             <NormalizedImage it={it} garments={floorOf(it) === 2} ground={floorOf(it) === 3} selected={api.isSelected(it.id)} />
           </button>)}

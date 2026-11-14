@@ -691,3 +691,12 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .modular-building .building-storey-join { margin-top: -1.2cqw; }
 /* 옷봉은 칸마다 양쪽 벽 안쪽에서 끝난다 (칸 사이 기둥 위로 이어지지 않게) */
 .modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .9cqw; right: 1.4cqw; z-index: 0; }
+/* 옷봉 길이: 칸 사이 기둥 그림(오른쪽 끝 ±.5cqw)에 닿게 */
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .35cqw; right: .5cqw; }
+/* 칸 넘기기: 옷이 넘긴 방향에서 옷봉을 따라 미끄러져 들어온다 (진열장 안에서만 보이게 자른다) */
+.modular-building .building-bay[data-kind=clothes] { overflow: clip; overflow-clip-margin: 2cqw; }
+.modular-building .building-products[data-slide] { animation: rack-slide .42s cubic-bezier(.2,.75,.25,1); }
+.modular-building .building-products[data-slide=next] { --from: 38%; }
+.modular-building .building-products[data-slide=prev] { --from: -38%; }
+@keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .modular-building .building-products[data-slide] { animation: none; } }
