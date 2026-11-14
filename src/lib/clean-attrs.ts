@@ -4,6 +4,8 @@ import { ATTR_OPTIONS, isMulti, joinValues, optionValues, type OptionKey } from 
 import type { Item } from './wardrobe';
 
 export const OPTION_KEYS = Object.keys(ATTR_OPTIONS) as OptionKey[];
+/** 선택지 없이 짧은 글로 적는 속성 (굽 높이 7cm, 셋업 구성, 구매 사이즈 등) */
+export const FREE_KEYS = ['heel_height', 'set_pieces', 'purchase_size'] as const;
 
 /** 선택지 밖 값은 dropped로 돌려준다. 빈 문자열은 삭제 표시로 둔다 */
 export function cleanAttrs(input: Record<string, string | undefined>, ctx: Pick<Item, 'seg' | 'name' | 'attrs'>) {
@@ -12,6 +14,7 @@ export function cleanAttrs(input: Record<string, string | undefined>, ctx: Pick<
     if (raw === undefined) continue;
     const value = raw.trim();
     if (key === 'notes') { out.notes = value.slice(0, 300); continue; }
+    if ((FREE_KEYS as readonly string[]).includes(key)) { out[key] = value.slice(0, 60); continue; }
     if (!OPTION_KEYS.includes(key as OptionKey)) { dropped.push(key); continue; }
     if (!value) { out[key] = ''; continue; }
     const k = key as OptionKey, allowed = optionValues(k, ctx);
