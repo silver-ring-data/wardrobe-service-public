@@ -161,3 +161,20 @@
 .post-tab[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--wood)}
 .post-tab small{font-size:10px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--wood);color:#f6efe4;text-align:center}
 .post-hint{font-size:12px;margin:-2px 0 18px}
+
+/* 우편실 메일함 배치: 제목 오른쪽에 우체부 상태, 왼쪽에 편지 쓰기·폴더, 오른쪽에 편지 목록 */
+.post-head{align-items:flex-end}
+.post-head .post-office{border:0;background:none;padding:0;margin:0;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.post-head .post-office p{margin:0;font-size:12px}
+.post-layout{display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;align-items:start;margin-top:8px}
+.post-side{position:sticky;top:96px;display:flex;flex-direction:column;gap:18px}
+.post-compose{width:100%;gap:8px;min-height:48px}
+.post-folders{display:flex;flex-direction:column;gap:2px}
+.post-folder{display:flex;justify-content:space-between;align-items:center;background:none;border:0;border-left:2px solid transparent;padding:10px 12px;font-size:13px;color:var(--muted);text-align:left;cursor:pointer}
+.post-folder[aria-pressed=true]{color:var(--ink);border-left-color:var(--wood);background:var(--soft)}
+.post-folder small{font-size:10px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--wood);color:#f6efe4;text-align:center}
+.post-folder.is-sub{margin-top:12px;border-top:1px solid var(--line);padding-top:14px;font-size:12px}
+.post-content .model-desk{margin-top:0}
+.compose-dialog{border:1px solid var(--line);background:var(--white);color:var(--ink);padding:24px;width:min(640px,calc(100vw - 32px));max-height:90dvh;overflow:auto}
+.compose-dialog::backdrop{background:#0000004d}
+.compose-dialog .letter-compose{border:0;padding:0;margin:0}

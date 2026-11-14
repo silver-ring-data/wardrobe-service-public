@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { chooseModelFace, deleteAiJob, requestModelSamples, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView, type ModelFaceView } from '@/app/ai-job-actions';
 import type { LookImageResult, ModelSamplesResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
@@ -190,7 +190,9 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
   // 보낸 우편: 발송 대기·배달 중·반송 / 받은 우편: 답장 도착
   // 얼굴 샘플 답장은 HOUSE MODEL의 얼굴 보관함에서 보므로 받은 우편에는 두지 않는다 (받은 우편은 코디 위주)
   const sent = jobs.filter(j => j.status !== 'done'), inbox = jobs.filter(j => j.status === 'done' && j.kind !== 'model_samples');
-  const [tab, setTab] = useState<'compose' | 'sent' | 'inbox'>(inbox.length ? 'inbox' : 'compose');
+  // 폴더: 받은 우편 / 보낸 우편 / 매장 모델. 편지 쓰기는 폴더가 아니라 창으로 연다
+  const [tab, setTab] = useState<'inbox' | 'sent' | 'model'>(inbox.length || !sent.length ? 'inbox' : 'sent');
+  const compose = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
@@ -293,42 +295,53 @@ export function AiDesk({ status, jobs, items, face }: { status: AiStatus | null;
   return <>
     <SiteHeader active="ai" />
     <main className="lookbook ai-desk">
-      <div className="page-head">
+      <div className="page-head post-head">
         <div><span className="eyebrow">MAISON EUN · POST ROOM</span><h1>우편실</h1><p>입고 싶은 분위기와 하루의 계획을 적어 주세요. 내 옷장에서 찾은 코디를 답장에 담아드려요.</p></div>
-      </div>
-
-      <section className="post-office" aria-label="AI 연결">
-        <div>
-          <span className="eyebrow">AI CONNECTION</span>
+        {/* 우체부(PC 작업자) 상태와 AI 연결 */}
+        <section className="post-office" aria-label="AI 연결">
           <p className="ai-connection-state" data-online={online}>{pcText}</p>
-          <p className="muted">상품컷 대기 {status.inbox}벌 · 답장 기다리는 편지 {jobs.filter(j => j.status === 'pending').length}통</p>
-        </div>
-        {status.owner && (
-          <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
-            <span className="ai-switch-track" aria-hidden="true"><span /></span>
-            AI 연결 {enabled ? '켜짐' : '꺼짐'}
-          </button>
-        )}
-      </section>
-
-      <nav className="post-tabs" aria-label="우편실">
-        {([['compose', '우편 쓰기', 0], ['sent', '보낸 우편', sent.length], ['inbox', '받은 우편', inbox.length]] as const).map(([k, label, n]) => (
-          <button key={k} type="button" className="post-tab" aria-pressed={tab === k} onClick={() => setTab(k)}>
-            {label}{n > 0 && <small>{n}</small>}
-          </button>
-        ))}
-      </nav>
+          {status.owner && (
+            <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
+              <span className="ai-switch-track" aria-hidden="true"><span /></span>
+              AI 연결 {enabled ? '켜짐' : '꺼짐'}
+            </button>
+          )}
+        </section>
+      </div>
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
-      {tab === 'compose' && (status.owner ? <>
-        <OutfitRequest byId={byId} onDone={m => { setMsg(m); setTab('sent'); router.refresh(); }} />
-        <p className="muted post-hint">새 옷을 살까 말까는 옷장의 「새 옷 넣기」에서 사진이나 링크로 부칠 수 있어요.</p>
-        <ModelDesk face={face} onChoose={choose} onDone={m => { setMsg(m); setTab('sent'); router.refresh(); }} />
-      </> : <div className="empty"><p>구경 모드에서는 우편을 쓸 수 없어요.</p></div>)}
-      {tab !== 'compose' && ((tab === 'sent' ? sent : inbox).length
-        ? <ol className="mailbox">{(tab === 'sent' ? sent : inbox).map(letter)}</ol>
-        : <div className="empty"><p>{tab === 'sent' ? '보낸 우편이 없어요. 「우편 쓰기」에서 코디 편지를 부쳐 보세요.' : '아직 받은 우편이 없어요.'}</p>
-          <Link className="button primary" href="/wardrobe">옷장으로</Link></div>)}
+      <div className="post-layout">
+        {/* 메일함처럼: 편지 쓰기는 따로 눈에 띄는 버튼, 아래는 보는 폴더 */}
+        <aside className="post-side">
+          {status.owner && <button type="button" className="button primary post-compose" onClick={() => compose.current?.showModal()}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4Zm10-14 4 4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
+            편지 쓰기
+          </button>}
+          <nav className="post-folders" aria-label="우편함">
+            {([['inbox', '받은 우편', inbox.length], ['sent', '보낸 우편', sent.length]] as const).map(([k, label, n]) => (
+              <button key={k} type="button" className="post-folder" aria-pressed={tab === k} onClick={() => setTab(k)}>
+                <span>{label}</span>{n > 0 && <small>{n}</small>}
+              </button>
+            ))}
+            {status.owner && <button type="button" className="post-folder is-sub" aria-pressed={tab === 'model'} onClick={() => setTab('model')}><span>매장 모델</span></button>}
+          </nav>
+        </aside>
+
+        <section className="post-content" aria-label={tab === 'inbox' ? '받은 우편' : tab === 'sent' ? '보낸 우편' : '매장 모델'}>
+          {tab === 'model' && <ModelDesk face={face} onChoose={choose} onDone={m => { setMsg(m); setTab('sent'); router.refresh(); }} />}
+          {tab !== 'model' && ((tab === 'sent' ? sent : inbox).length
+            ? <ol className="mailbox">{(tab === 'sent' ? sent : inbox).map(letter)}</ol>
+            : <div className="empty"><p>{tab === 'sent' ? '보낸 우편이 없어요. 「편지 쓰기」로 코디 편지를 부쳐 보세요.' : '아직 받은 우편이 없어요.'}</p></div>)}
+        </section>
+      </div>
+
+      {status.owner && (
+        <dialog ref={compose} className="compose-dialog" aria-label="편지 쓰기" onClick={e => { if (e.target === e.currentTarget) compose.current?.close(); }}>
+          <OutfitRequest byId={byId} onDone={m => { setMsg(m); setTab('sent'); compose.current?.close(); router.refresh(); }} />
+          <p className="muted post-hint">새 옷을 살까 말까는 옷장의 「새 옷 넣기」에서 사진이나 링크로 부칠 수 있어요.</p>
+          <div className="button-row"><button type="button" className="quiet" onClick={() => compose.current?.close()}>닫기</button></div>
+        </dialog>
+      )}
       {peek.dialog}
       {shot.dialog}
     </main>
