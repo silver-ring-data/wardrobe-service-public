@@ -32,7 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 로컬 (키 없음) | `npm install` → `npm run dev` | `src/data/seed-items.json`, 편집은 브라우저 저장. 화면 작업은 이걸로 충분 |
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
-| 상품컷 자동 등록 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 대기열의 옷을 분석·상품컷 생성·검수 후 저장. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
+| PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 AI 작업함 요청과 상품컷 대기열을 처리. AI 작업함의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
 확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900, 모바일 390×844 둘 다 볼 것.
 
@@ -45,6 +45,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
 | `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
+| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | AI 작업함: 살까 말까 등 AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |

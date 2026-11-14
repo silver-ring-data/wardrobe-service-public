@@ -1,4 +1,7 @@
-// 상품컷 자동 등록 (PC에서 실행: npm run auto-register)
+// PC AI 작업자 (PC에서 실행: npm run auto-register)
+//
+// 0. 앱 「AI 작업함」의 AI 연결이 꺼져 있으면 처리하지 않고 5분마다 확인만 한다 (지금 하던 작업은 마친다).
+//    AI 작업함의 요청(살까 말까 등)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
 //
 // 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
 //    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
@@ -33,6 +36,8 @@ if (TOKEN.length < 32 || !/^https?:\/\//.test(BASE) || !DIR) {
   process.exit(1);
 }
 const POLL_MS = 15_000;
+/** AI 연결이 꺼져 있을 때 확인 간격 */
+const IDLE_MS = 5 * 60_000;
 const STEP_TIMEOUT = 8 * 60_000;
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
@@ -254,24 +259,121 @@ async function intakeFolder() {
   }
 }
 
-async function processQueue() {
+// ── AI 작업함: 살까 말까 ─────────────────────────────
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string }; has_image: boolean };
+type Brief = Record<string, unknown> & { id: number };
+
+const PURCHASE_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['name', 'seg', 'subtype', 'verdict', 'headline', 'reason', 'duplicates', 'pair_ids'],
+  properties: {
+    name: { type: 'string' },
+    seg: { type: 'string', enum: CATS.map(c => c[0]) },
+    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+    verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
+    headline: { type: 'string' },
+    reason: { type: 'string' },
+    duplicates: {
+      type: 'array', items: {
+        type: 'object', additionalProperties: false, required: ['id', 'level', 'why'],
+        properties: { id: { type: 'integer' }, level: { type: 'string', enum: ['same', 'similar'] }, why: { type: 'string' } },
+      },
+    },
+    pair_ids: { type: 'array', items: { type: 'integer' } },
+  },
+};
+
+function purchasePrompt(job: Job, wardrobe: Brief[]): string {
+  return [
+    '너는 개인 옷장 조언자다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고 JSON으로만 답한다.',
+    '',
+    '[판단 기준]',
+    '- skip: 거의 같은 옷(같은 종류·비슷한 색·비슷한 형태)이 이미 있다',
+    '- think: 비슷한 옷이 있거나, 같이 입을 수 있는 옷이 3벌 미만이다',
+    '- buy: 겹치는 옷이 없고 같이 입을 옷이 충분하다',
+    '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
+    '- pair_ids: 이 옷과 같이 입기 좋은 내 옷 id (계절이 맞는 것, 최대 8개). 목록에 있는 id만 쓴다',
+    '- name: 이 옷의 짧은 한국어 이름 (주인이 적은 이름이 있으면 그대로). seg·subtype: 아래 분류 중 하나',
+    ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
+    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 목록에 없는 옷을 지어내지 않는다',
+    '',
+    '[주인이 남긴 정보]',
+    `- 이름: ${job.input.name || '(없음)'}`,
+    ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
+    ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+async function processJob(job: Job) {
+  const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
+  if (!ok) return;
+  const work = path.join(WORK, `job-${job.id}`);
+  rmSync(work, { recursive: true, force: true });
+  mkdirSync(work, { recursive: true });
+  const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  try {
+    if (job.kind !== 'purchase') throw new Error('아직 처리할 수 없는 종류의 작업입니다.');
+    log(`작업 #${job.id} 살까 말까 시작`);
+    if (!job.has_image) throw new Error('사진이 없는 요청입니다.');
+    const res = await api(`/api/worker/jobs/${job.id}`);
+    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+    const photo = path.join(work, 'photo' + ext);
+    writeFileSync(photo, Buffer.from(await res.arrayBuffer()));
+    const { items } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[] };
+    const result = await codexJson<Record<string, unknown>>(purchasePrompt(job, items), [photo], PURCHASE_SCHEMA, work, 'purchase');
+    await post({ action: 'done', kind: 'purchase', result });
+    log(`작업 #${job.id} 완료: ${result.headline}`);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    log(`작업 #${job.id} 실패: ${message}`);
+    await post({ action: 'fail', error: message }).catch(() => {});
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/** AI 연결이 켜져 있는지 확인하고 마지막 확인 시각을 남긴다 */
+async function aiEnabled(): Promise<boolean> {
+  const { enabled } = await (await api('/api/worker')).json() as { enabled: boolean };
+  return enabled;
+}
+
+/** 작업함 요청 → 상품컷 대기열 순으로 하나씩 처리한다. 하나 끝날 때마다 AI 연결을 다시 확인한다 */
+async function processAll() {
+  const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
+  for (const job of jobs) {
+    await processJob(job);
+    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
+  }
   const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
-  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) await processOne(p);
+  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) {
+    await processOne(p);
+    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
+  }
 }
 
 async function main() {
-  log(`자동 등록 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
   // 이전 실행에서 남은 작업 폴더는 지운다
   for (const d of readdirSync(WORK)) rmSync(path.join(WORK, d), { recursive: true, force: true });
+  let wasEnabled: boolean | null = null;
   for (;;) {
+    let enabled = false;
     try {
+      // 폴더 사진을 대기열에 올리는 것은 AI를 쓰지 않으므로 AI 연결과 상관없이 한다
       await intakeFolder();
       // 한 번만 실행할 때는 복사 완료 확인을 기다렸다가 폴더 사진까지 올린 뒤 처리한다
       if (ONCE) { await sleep(1500); await intakeFolder(); }
-      await processQueue();
-    } catch (e) { log('대기열 확인 실패:', e instanceof Error ? e.message : e); }
+      enabled = await aiEnabled();
+      if (enabled !== wasEnabled) log(enabled ? 'AI 연결 켜짐: 대기 중인 요청을 처리합니다.' : 'AI 연결 꺼짐: 5분마다 확인만 합니다.');
+      wasEnabled = enabled;
+      if (enabled) await processAll();
+    } catch (e) { log('서버 확인 실패:', e instanceof Error ? e.message : e); }
     if (ONCE) break;
-    await sleep(POLL_MS);
+    await sleep(enabled ? POLL_MS : IDLE_MS);
   }
 }
 
