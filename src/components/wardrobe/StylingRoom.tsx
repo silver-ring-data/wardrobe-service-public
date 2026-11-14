@@ -1,37 +1,36 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { MOODS, cat, role, type Item, type Role } from '@/lib/wardrobe';
+import { role, type Item } from '@/lib/wardrobe';
 import Link from 'next/link';
 import { createPortal } from 'react-dom';
-import { recommendLooks } from '@/app/ai-actions';
-import type { LookSuggestion } from '@/lib/ai/types';
 import { Photo } from './ProductImage';
 import type { Api } from './types';
 
-// [이름, x%, y, 너비%, 높이, 겹침 순서]. 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이(상의 목 부분 위) → 옷 순서로 쌓는다.
+// [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
+// 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이(상의 목 부분 위) → 옷 순서로 쌓는다.
 // 피팅룸은 패널 높이 안에 들어가야 해서 세로로 길어질수록 전부 작아진다. 그래서 세로 간격은 촘촘하게, 아이템은 크게 잡는다.
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
 export const fittingZones = {
-  hat: ['머리', 44, 0, 26, 12, 7],
-  hair: ['헤어 소품', 18, 4, 15, 8, 8],
-  eyes: ['눈', 39, 7, 22, 6, 8],
-  ears: ['귀', 66, 7, 20, 13, 8],
-  choker: ['목', 45, 12, 19, 7, 9],
-  necklace: ['상의 목 부분', 42, 12, 26, 16, 9],
-  scarf: ['목과 어깨', 74, 48, 26, 38, 7],
-  outer: ['아우터', 4, 8, 54, 74, 3],
-  top: ['상의', 29, 10, 52, 46, 5],
-  dress: ['원피스 · 셋업', 27, 10, 54, 82, 4],
-  belt: ['허리', 34, 46, 30, 9, 7],
-  bottom: ['하의', 32, 35, 44, 41, 4],
-  legwear: ['레그웨어', 36, 57, 36, 15, 1],
-  tights: ['스타킹', 11, 36, 88, 41, 1],
-  warmers: ['레그워머', 36, 57, 36, 15, 8],
-  wrist: ['손목', 20, 58, 15, 10, 8],
-  hand: ['손', 20, 67, 14, 8, 8],
-  bag: ['하의 오른쪽', 67, 27, 26, 24, 6],
-  shoes: ['발끝', 25, 67, 44, 22, 7],
-  acc: ['소품', 70, 30, 19, 13, 8],
+  hat: ['머리', 39, 0, 26, 12, 7],
+  hair: ['헤어 소품', 13, 4, 15, 8, 8],
+  eyes: ['눈', 34, 7, 22, 6, 8],
+  ears: ['귀', 61, 7, 20, 13, 8],
+  choker: ['목', 40, 12, 19, 7, 9],
+  necklace: ['상의 목 부분', 37, 12, 26, 16, 9],
+  scarf: ['목과 어깨', 69, 48, 26, 38, 7],
+  outer: ['아우터', 0, 8, 54, 74, 3],
+  top: ['상의', 24, 10, 52, 46, 5],
+  dress: ['원피스 · 셋업', 23, 10, 54, 82, 4],
+  belt: ['허리', 29, 46, 30, 9, 7],
+  bottom: ['하의', 28, 35, 44, 41, 4],
+  legwear: ['레그웨어', 31, 57, 36, 15, 1],
+  tights: ['스타킹', 6, 36, 88, 41, 1],
+  warmers: ['레그워머', 31, 57, 36, 15, 8],
+  wrist: ['손목', 15, 58, 15, 10, 8],
+  hand: ['손', 15, 67, 14, 8, 8],
+  bag: ['하의 오른쪽', 62, 27, 26, 24, 6],
+  shoes: ['발끝', 23, 67, 44, 22, 7],
+  acc: ['소품', 65, 30, 19, 13, 8],
 } as const;
 
 export type FittingSlot = keyof typeof fittingZones;
@@ -56,41 +55,18 @@ export function fittingSlot(item: Item): FittingSlot {
 }
 type Result = { items: Item[]; added: number[]; reason: string };
 
-/** 화면 규칙 조합: 비어 있는 역할(상하의·슈즈·백·액세서리)을 무드 태그 우선으로 채운다. 서버 조합을 쓸 수 없을 때(구경 모드 등) 쓴다 */
-function propose(api: Api, avoid: string[]): Result {
-  const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
-  const roles = new Set(chosen.map(role)), needs: Role[] = [];
-  if (!roles.has('dress')) { if (!roles.has('top')) needs.push('top'); if (!roles.has('bottom')) needs.push('bottom'); }
-  for (const r of ['shoes', 'bag', 'acc'] as Role[]) if (!roles.has(r)) needs.push(r);
-  const terms: Record<string, string[]> = { '크롭 기장': ['크롭'], '미니 기장': ['미니'], '오버핏': ['오버핏'], '와이드 팬츠': ['와이드'], '오프숄더': ['오프숄더'] };
-  const pool = api.visible.filter(x => x.prepared && !chosen.includes(x) && !avoid.some(a => (terms[a] || [a]).some(t => x.name.includes(t))));
-  const added: Item[] = [];
-  for (const r of needs) {
-    const cands = pool.filter(x => role(x) === r && !added.includes(x));
-    const pick = cands.find(x => String(x.attrs.mood || '').includes(api.mood)) || cands[0];
-    if (pick) added.push(pick);
-  }
-  return {
-    items: [...chosen, ...added], added: added.map(x => x.id),
-    reason: added.length ? `태그로 조합했어요. ${api.mood} 무드를 먼저 참고하고, 비어 있던 ${added.map(x => cat(x.seg)?.[1]).join(' · ')}를 보유한 상품컷에서 골랐어요.` : '추가할 상품을 찾지 못해 고른 아이템만 모았어요.',
-  };
-}
-
-/** detail이 있으면(PC) 마네킹 아래를 탭으로 나눠 아이템 상세와 코디 만들기를 번갈아 보여 준다 */
-export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
-  api: Api; setMood: (m: string) => void; onSave: (title: string, r: Result) => Promise<void>; avoid: string[]; inert: boolean; detail?: ReactNode;
+/**
+ * Styling room: 담은 옷을 피팅 영역에 놓고, 바로 아래에 룩북 저장·컨시어지 요청을 둔다.
+ * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
+ * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
+ */
+export function StylingRoom({ api, onSave, inert, detail }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
-  const [looks, setLooks] = useState<LookSuggestion[]>([]);
-  const [lookIndex, setLookIndex] = useState(0);
-  const [thinking, setThinking] = useState(false);
   const [board, setBoard] = useState(false);
-  // 새 옷을 고르면 아이템 탭으로 넘어간다. 같은 옷을 보는 동안에는 사용자가 고른 탭을 유지한다
-  const [pick, setPick] = useState<{ tab: 'item' | 'look'; at: number | null }>({ tab: 'look', at: null });
-  const tab = api.detail != null && api.detail !== pick.at ? 'item' : pick.tab;
-  const choose = (t: 'item' | 'look') => setPick({ tab: t, at: api.detail });
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -104,35 +80,12 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
   const fixedTop = Math.min(...zones.map(z => z[2]));
   const fixedHeight = Math.max(...zones.map(z => z[2] + z[4])) - fixedTop + 8;
 
-  const fromLook = (look: LookSuggestion): Result => ({
-    items: look.item_ids.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x),
-    added: look.added, reason: look.reason,
-  });
-  const show = async (mode: 'manual' | 'recommend') => {
-    if ((mode === 'manual' && chosen.length < 2) || !chosen.length) return;
-    setLooks([]); setLookIndex(0);
-    if (mode === 'manual') {
-      setResult({ items: chosen, added: [], reason: '직접 고른 아이템으로 구성한 코디예요.' });
-      setTitle(api.mood + ' 코디');
-      return dialog.current?.showModal();
-    }
-    // 서버 규칙 조합 (계절이 맞는 보유 옷 중 무드·용도 순). 실패하면 화면의 규칙 조합으로 대신한다
-    setThinking(true);
-    try {
-      const r = api.readOnly ? null : await recommendLooks(api.selection, { mood: api.mood, avoid }).catch(() => null);
-      if (r?.ok && r.looks.length) {
-        setLooks(r.looks); setResult(fromLook(r.looks[0])); setTitle(r.looks[0].title);
-      } else {
-        const fallback = propose(api, avoid);
-        setResult(r && !r.ok ? { ...fallback, reason: fallback.reason + ` (${r.error})` } : fallback);
-        setTitle(api.mood + ' 코디');
-      }
-      dialog.current?.showModal();
-    } finally { setThinking(false); }
-  };
-  const nextLook = () => {
-    const i = (lookIndex + 1) % looks.length;
-    setLookIndex(i); setResult(fromLook(looks[i])); setTitle(looks[i].title);
+
+  const makeLook = () => {
+    if (chosen.length < 2) return;
+    setResult({ items: chosen, added: [], reason: '직접 고른 아이템으로 구성한 코디예요.' });
+    setTitle('나의 코디');
+    dialog.current?.showModal();
   };
   const replace = (old: Item) => {
     if (!result) return;
@@ -141,23 +94,13 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  const lookTools = <>
-    <div className="styling-actions">
-      <span className="eyebrow">MOOD</span>
-      <div className="moods" id="moods">{MOODS.slice(0, 6).map(m => <button key={m} className="mood" aria-pressed={api.mood === m} onClick={() => setMood(m)}>{m}</button>)}</div>
-      <div className="button-row">
-        <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={() => show('manual')}>코디 만들기</button>
-        <button className="button" id="recommend" disabled={!chosen.length || thinking} onClick={() => show('recommend')}>{thinking ? '고르는 중…' : '조합 제안'}</button>
-      </div>
-      <p className="prototype-note">담은 옷을 기준으로 계절이 맞는 옷 중 무드 태그가 어울리는 조합을 골라요.</p>
+  // 담은 옷으로 할 수 있는 일: 룩북에 저장, 컨시어지에 코디 요청(담은 옷이 함께 맡겨진다)
+  const roomActions = (
+    <div className="room-actions">
+      <button className="button primary" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
+      <Link className="button" href="/ai?new=outfit">컨시어지에 코디 요청</Link>
     </div>
-    {/* 자유로운 코디 상담은 AI 작업함(편지)과 ChatGPT(MCP)가 맡는다 */}
-    <section className="styling-chat" aria-label="코디 상담">
-      <p className="styling-chat-empty">원하는 분위기나 일정이 있으면 AI 작업함에 코디 편지를 부쳐 보세요. 담은 옷을 기준 옷으로 함께 보낼 수 있어요.</p>
-      <Link className="button" href="/ai">AI 작업함으로</Link>
-    </section>
-  </>;
-
+  );
   return <>
     <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
       <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p>
@@ -167,19 +110,11 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
         <div className="fitting-stage">
           <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
         </div>
+        {roomActions}
       </section>
-      {detail ? (
-        <section className="room-tabs">
-          <div className="room-tablist" role="tablist" aria-label="Styling room 보기">
-            {([['item', '아이템'], ['look', '코디']] as const).map(([key, label]) => (
-              <button key={key} type="button" role="tab" id={'room-tab-' + key} aria-controls={'room-panel-' + key} aria-selected={tab === key}
-                tabIndex={tab === key ? 0 : -1} onClick={() => choose(key)}>{label}</button>
-            ))}
-          </div>
-          <div className="room-tabpanel" role="tabpanel" id="room-panel-item" aria-labelledby="room-tab-item" hidden={tab !== 'item'}>{detail}</div>
-          <div className="room-tabpanel" role="tabpanel" id="room-panel-look" aria-labelledby="room-tab-look" hidden={tab !== 'look'}>{lookTools}</div>
-        </section>
-      ) : lookTools}
+      {detail && <section className="room-detail" aria-label="고른 아이템">
+        {detail}
+      </section>}
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">
@@ -192,7 +127,6 @@ export function StylingRoom({ api, setMood, onSave, avoid, inert, detail }: {
       ))}</div>
       <p className="look-reason">{result?.reason}</p>
       <div className="button-row">
-        {looks.length > 1 && <button className="button" onClick={nextLook}>다른 조합 ({lookIndex + 1}/{looks.length})</button>}
         {!api.readOnly && <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>룩북에 저장</button>}
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>

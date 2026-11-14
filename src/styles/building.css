@@ -588,3 +588,16 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 .modular-building .building-bay[data-kind=clothes] .building-product { width: var(--item-w, 40%); left: calc(var(--position) * var(--pitch, 15%)); }
 /* Styling room 피팅 영역은 담은 옷이 없어도 같은 크기의 점선 상자로 둔다 */
 .building-layout .styling-panel .fitting-room { border: 1px dashed #d8cdbd; }
+
+/* 옷을 고르면 진열장에서 꺼내듯 살짝 들어 올린다 (상세를 보는 동안 유지) */
+.modular-building .building-product .item-img { transition: translate .38s cubic-bezier(.2,.7,.2,1); }
+.modular-building .building-product:hover .item-img { translate: 0 -1.5%; }
+.modular-building .building-product[data-active=true] { z-index: 11; }
+.modular-building .building-product[data-active=true] .item-img { translate: 0 -6%; }
+@media (prefers-reduced-motion: reduce) { .modular-building .building-product .item-img { transition: none; } }
+/* 3층 신발·가방은 칸 간격을 유지한 채 바닥 기준으로 키운다.
+   scale로 키우면 이미 그린 그림을 확대해 흐려지므로, 그림 영역 자체를 칸보다 크게 잡아 원래 해상도로 그린다 */
+/* 바깥 여백(margin %)은 칸 폭 기준이라 칸 높이가 다른 위·아래 선반에서 어긋났다. top·left(%)는 칸 높이·폭 기준이라 바닥선이 그대로다 */
+.modular-building [data-floor="3"] .building-product .item-img { position: relative; width: 116%; height: 116%; top: -16%; left: -8%; }
+/* 2층 옷은 옷봉에서 꺼내듯 더 높이 든다 */
+.modular-building [data-floor="2"] .building-product[data-active=true] .item-img { translate: 0 -11%; }

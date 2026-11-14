@@ -1,5 +1,5 @@
 import 'server-only';
-// AI 작업함과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+// 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
@@ -19,7 +19,7 @@ const JOB_IMAGE_PREFIX = 'products/jobs/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
 function db() {
-  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 AI 작업함을 사용할 수 없습니다.');
+  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 컨시어지를 사용할 수 없습니다.');
   return adminClient();
 }
 
@@ -91,6 +91,12 @@ export async function startJob(id: number): Promise<boolean> {
 
 export async function finishJob(id: number, result: Record<string, unknown>) {
   const { error } = await db().from('ai_jobs').update({ status: 'done', result, error: '', updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
+}
+
+/** 끝난 작업의 결과만 고친다 (도착 시각은 그대로) */
+export async function setJobResult(id: number, result: Record<string, unknown>) {
+  const { error } = await db().from('ai_jobs').update({ result }).eq('id', id);
   if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
 }
 
@@ -166,7 +172,8 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────
 export type ModelFace = { image: string; style: FaceStyle } | null;
-export type LookImageResult = { image: string; look_id?: string };
+/** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
+export type LookImageResult = { image: string; look_id?: string; comment?: string };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
 /** 지금 정해 둔 매장 모델 얼굴 (app_state key 'model') */
@@ -196,7 +203,8 @@ export async function saveJobImage(id: number, buf: Buffer, folder: 'looks' | 'm
 export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
   const image = String((raw as { image?: unknown })?.image ?? '');
   if (!image.startsWith('products/looks/')) throw new JobError('착샷 이미지 경로가 올바르지 않습니다.');
-  return { image, ...(lookId ? { look_id: lookId } : {}) };
+  const comment = String((raw as { comment?: unknown })?.comment ?? '').trim().slice(0, 200);
+  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}) };
 }
 
 export function cleanModelSamples(raw: unknown): ModelSamplesResult {
@@ -208,7 +216,7 @@ export function cleanModelSamples(raw: unknown): ModelSamplesResult {
   return { samples };
 }
 
-/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 편지를 지워도 다시 고를 수 있다 */
+/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 요청을 지워도 다시 고를 수 있다 */
 export async function getModelLibrary(): Promise<{ style: FaceStyle; image: string }[]> {
   const { data } = await db().from('app_state').select('value').eq('key', 'model_library').maybeSingle();
   const faces = ((data?.value ?? {}) as { faces?: { style: FaceStyle; image: string }[] }).faces ?? [];

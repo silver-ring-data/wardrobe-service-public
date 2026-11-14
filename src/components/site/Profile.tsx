@@ -71,7 +71,7 @@ export function Profile() {
             <label className="field">퍼스널 컬러<select name="personal_color" defaultValue="모름">{['모름', '봄 웜', '여름 쿨', '가을 웜', '겨울 쿨'].map(s => <option key={s}>{s}</option>)}</select></label>
           </section>
           <section className="form-section">
-            <h2>피하고 싶은 스타일</h2><p>조합 제안에서 이름과 태그로 구분 가능한 항목을 제외해요.</p>
+            <h2>피하고 싶은 스타일</h2><p>컨시어지가 코디를 고를 때 이런 스타일은 피해요.</p>
             {chips(AVOID, avoid, setAvoid)}
           </section>
           <button className="button primary" type="submit">내 정보 저장</button>

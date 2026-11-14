@@ -1,12 +1,13 @@
 'use server';
-// AI 작업함 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
+// 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
-import { createJob, deleteJob, getAiState, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
-import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
+import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setJobResult, setModelFace, type AiJob, type LookImageResult } from '@/lib/ai-jobs';
+import { adminClient } from '@/lib/supabase/admin';
+import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
-import { fetchProductImage } from '@/lib/ai/product-link';
+import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -42,15 +43,23 @@ export async function listAiJobs(): Promise<JobView[]> {
 export async function requestPurchase(form: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const str = (k: string) => String(form.get(k) || '').trim();
-  const file = form.get('image'), imageUrl = str('image_url'), sourceUrl = str('source_url');
+  const file = form.get('image');
+  let imageUrl = str('image_url'), sourceUrl = str('source_url'), name = str('name');
   try {
     let image: { buf: Blob | Buffer; type: string } | undefined;
+    // 링크만 넣었으면 상품 페이지에서 대표 사진과 상품명을 읽어 온다
+    if (!(file instanceof File && file.size) && !imageUrl && sourceUrl) {
+      try {
+        const page = await readProductLink(sourceUrl);
+        imageUrl = page.image_url || ''; sourceUrl = page.url; name ||= page.title.slice(0, 100);
+      } catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크를 읽지 못했어요.' }; }
+    }
     if (file instanceof File && file.size) image = { buf: file, type: file.type };
     else if (imageUrl) {
       try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.' }; }
     } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
     const id = await createJob('purchase', {
-      name: str('name').slice(0, 100), memo: str('memo').slice(0, 300),
+      name: name.slice(0, 100), memo: str('memo').slice(0, 300),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '',
     }, image);
     return { ok: true, id };
@@ -67,19 +76,45 @@ export async function requestOutfit(request: string, baseIds: number[]): Promise
 }
 
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string }): Promise<Result & { id?: number }> {
+/** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
+  const background = p.background && isBackground(p.background) ? p.background : 'studio';
+  const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
+  if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
   const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
-    if (p.model === 'face' && !(await getModelFace())) return { ok: false, error: '먼저 AI 작업함에서 매장 모델 얼굴을 골라 주세요.' };
+    let face: { image: string; style: string } | null = null;
+    if (p.model === 'face') {
+      face = p.face ? (await getModelLibrary()).find(f => f.image === p.face) ?? null : await getModelFace();
+      if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
+    }
     const id = await createJob('look_image', {
-      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair,
+      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
+/** 룩북에 아직 없는 착샷을 룩북에 저장한다 (코디 옷·착샷·스타일리스트 한마디). 이미 있으면 그 코디를 돌려준다 */
+export async function saveShotToLookbook(jobId: number): Promise<Result & { id?: string }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const job = await getJob(jobId);
+    const r = job.result as LookImageResult | null;
+    if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착샷이 없어요.' };
+    if (r.look_id) return { ok: true, id: r.look_id };
+    const input = job.input as { title?: string; item_ids?: number[] };
+    const { data, error } = await adminClient().from('outfits')
+      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: input.item_ids ?? [], reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
+    if (error) return { ok: false, error: error.message };
+    await attachLookImage(data.id, r.image);
+    await setJobResult(jobId, { ...r, look_id: data.id });
+    return { ok: true, id: data.id };
   } catch (e) { return failure(e); }
 }
 

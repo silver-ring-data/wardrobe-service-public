@@ -53,7 +53,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 로컬 (키 없음) | `npm install` → `npm run dev` | `src/data/seed-items.json`, 편집은 브라우저 저장. 화면 작업은 이걸로 충분 |
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
-| PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 AI 작업함 요청과 상품컷 대기열을 처리. AI 작업함의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
+| PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 컨시어지(/ai) 요청과 상품컷 대기열을 처리. 컨시어지의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
 확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900 기준으로 본다. **모바일은 당분간 고려하지 않는다** (2026-11-15 결정, #10 보류). 모바일 때문에 PC 화면을 바꾸지 않는다.
 
@@ -66,7 +66,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
 | `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
-| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | AI 작업함: 살까 말까 등 AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
+| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 왼쪽 요청 목록(받은 제안·진행 중)과 오른쪽에 펼친 요청(스크롤 없이 사진 옆에 Styling room처럼 옷을 놓는다). 「새 요청」 창에서 코디 추천·착샷·살까 말까를 고른다. 매장 모델 얼굴 보관함은 설정(`ModelDesk`), 착샷마다 쓸 얼굴은 착샷 요청에서 고른다(`ShotForm`). 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 켜고 끄기는 설정에서만, 컨시어지·새 옷 넣기는 상태만)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
@@ -74,10 +74,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/proxy.ts` · `src/lib/auth*.ts` | 비밀번호 잠금 (주인/구경). `/mcp`·`/oauth`·`/.well-known`은 잠금에서 빼고 토큰으로 확인 |
 | `src/app/mcp/` · `src/lib/mcp/` | ChatGPT 연결용 MCP 서버. 도구 정의(`tools.ts`), 서명 토큰(`token.ts`), OAuth 공통(`oauth.ts`) |
 | `src/app/oauth/` · `src/app/.well-known/` | MCP 연결용 OAuth: 클라이언트 등록, 연결 허용 화면(주인 비밀번호), 토큰 발급, 메타데이터 |
-| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래 탭), Styling room·크게 보기(`StylingRoom`), 새 옷 넣기·살까 말까(`AnalyzeDialog`) |
+| `src/components/wardrobe/` | 옷장 화면: 5층 건물 진열(`Building`), 목록(`ListView`), 상세(`DetailPanel`, PC는 Styling room 아래), Styling room·크게 보기(`StylingRoom`, 피팅 영역 아래 룩북 저장·컨시어지 요청), 새 옷 넣기(`AnalyzeDialog`, 등록만) |
 | `src/styles/boutique.css` | 시안 CSS 합본. 뒤쪽 규칙이 최신 |
 | `src/styles/building.css` | 건물 화면·2단 레이아웃·크게 보기·옷 분석 창. 뒤쪽 규칙이 최신 |
-| `src/styles/room-tabs.css` | PC Styling room 아래 탭(아이템 핵심 정보·코디)과 넓은 창(상세 정보·정보 수정) |
+| `src/styles/room-tabs.css` | PC Styling room 아래 아이템 정보·룩북 저장/컨시어지 요청 버튼과 넓은 창(상세 정보·정보 수정) |
 | `src/styles/catalog-grid.css` | 목록 보기 바둑판 카드 |
 | `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록 공통). 옷 검색은 헤더 오른쪽 |
 | `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
