@@ -1,10 +1,12 @@
 import 'server-only';
 // AI 작업함과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import type { Item } from '@/lib/wardrobe';
 
-export type JobKind = 'purchase' | 'outfit' | 'look_image';
+export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
 export type AiJob = {
   id: number; kind: JobKind; status: JobStatus; input: Record<string, unknown>; image: string | null;
@@ -160,4 +162,67 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
     looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
   }
   return { looks: looks.slice(0, 3) };
+}
+
+// ── 착샷 · 매장 모델 ─────────────────────────────────
+export type ModelFace = { image: string; style: FaceStyle } | null;
+export type LookImageResult = { image: string; look_id?: string };
+export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
+
+/** 지금 정해 둔 매장 모델 얼굴 (app_state key 'model') */
+export async function getModelFace(): Promise<ModelFace> {
+  const { data } = await db().from('app_state').select('value').eq('key', 'model').maybeSingle();
+  const v = (data?.value ?? {}) as { image?: string; style?: string };
+  return v.image?.startsWith('products/models/') && FACE_STYLES.some(f => f.key === v.style) ? { image: v.image, style: v.style as FaceStyle } : null;
+}
+
+export async function setModelFace(face: { image: string; style: string }) {
+  if (!face.image.startsWith('products/models/') || !FACE_STYLES.some(f => f.key === face.style)) throw new JobError('고를 수 없는 얼굴입니다.');
+  const { error } = await db().from('app_state').upsert({ key: 'model', value: face, updated_at: new Date().toISOString() });
+  if (error) throw new JobError('매장 모델을 저장하지 못했습니다: ' + error.message);
+}
+
+/** PC 작업자가 만든 이미지를 WebP로 줄여 저장한다. 착샷은 긴 변 1600px, 얼굴 샘플은 1024px */
+export async function saveJobImage(id: number, buf: Buffer, folder: 'looks' | 'models'): Promise<string> {
+  await getJob(id);
+  const webp = await sharp(buf).rotate().resize(folder === 'looks' ? 1600 : 1024, folder === 'looks' ? 1600 : 1024, { fit: 'inside', withoutEnlargement: true })
+    .webp({ quality: 88 }).toBuffer();
+  const path = `products/${folder}/${id}-${Date.now()}.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('이미지를 올리지 못했습니다: ' + up.error.message);
+  return path;
+}
+
+export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
+  const image = String((raw as { image?: unknown })?.image ?? '');
+  if (!image.startsWith('products/looks/')) throw new JobError('착샷 이미지 경로가 올바르지 않습니다.');
+  return { image, ...(lookId ? { look_id: lookId } : {}) };
+}
+
+export function cleanModelSamples(raw: unknown): ModelSamplesResult {
+  const list = Array.isArray((raw as { samples?: unknown })?.samples) ? (raw as { samples: unknown[] }).samples : [];
+  const samples = list.map(x => x as { style?: string; image?: string })
+    .filter(x => FACE_STYLES.some(f => f.key === x.style) && String(x.image).startsWith('products/models/'))
+    .map(x => ({ style: x.style as FaceStyle, image: String(x.image) }));
+  if (!samples.length) throw new JobError('얼굴 샘플이 없습니다.');
+  return { samples };
+}
+
+/** 얼굴 보관함 (app_state key 'model_library'). 샘플을 만들 때마다 쌓여, 편지를 지워도 다시 고를 수 있다 */
+export async function getModelLibrary(): Promise<{ style: FaceStyle; image: string }[]> {
+  const { data } = await db().from('app_state').select('value').eq('key', 'model_library').maybeSingle();
+  const faces = ((data?.value ?? {}) as { faces?: { style: FaceStyle; image: string }[] }).faces ?? [];
+  return faces.filter(f => f.image?.startsWith('products/models/') && FACE_STYLES.some(s => s.key === f.style));
+}
+
+export async function addToModelLibrary(samples: { style: FaceStyle; image: string }[]) {
+  const faces = [...samples, ...(await getModelLibrary()).filter(f => !samples.some(s => s.image === f.image))].slice(0, 60);
+  const { error } = await db().from('app_state').upsert({ key: 'model_library', value: { faces }, updated_at: new Date().toISOString() });
+  if (error) throw new JobError('얼굴 보관함에 저장하지 못했습니다: ' + error.message);
+}
+
+/** 룩북 코디에 착샷을 붙인다 */
+export async function attachLookImage(lookId: string, image: string) {
+  const { error } = await db().from('outfits').update({ image }).eq('id', lookId);
+  if (error) throw new JobError('룩북에 착샷을 붙이지 못했습니다: ' + error.message);
 }

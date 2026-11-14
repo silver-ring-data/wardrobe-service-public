@@ -16,6 +16,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
+import { autoHair, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -261,7 +262,7 @@ async function intakeFolder() {
 }
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
-type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[] }; has_image: boolean };
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; styles?: string[]; edits?: { style: string; image: string; change: string }[] }; has_image: boolean };
 type Brief = Record<string, unknown> & { id: number };
 
 const PURCHASE_SCHEMA = {
@@ -349,6 +350,133 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
   ].join('\n');
 }
 
+// ── AI 작업함: 매장 모델 얼굴 · 착샷 ─────────────────
+const EXT: Record<string, string> = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg' };
+
+/** Storage 파일을 참고 이미지로 받아 둔다 */
+async function download(storagePath: string, dest: string): Promise<string> {
+  const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath));
+  const file = dest + (EXT[res.headers.get('content-type') || ''] || '.png');
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
+}
+
+/** 만든 이미지를 서버에 올리고 Storage 경로를 받는다 */
+async function upload(jobId: number, file: string, folder: 'looks' | 'models'): Promise<string> {
+  const form = new FormData();
+  form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
+  form.set('folder', folder);
+  const { path: stored } = await (await api(`/api/worker/jobs/${jobId}/upload`, { method: 'POST', body: form })).json() as { path: string };
+  return stored;
+}
+
+/** 이미지 하나를 만든다. 지정한 경로에 파일이 없으면 실패로 본다 */
+async function imagegen(prompt: string, refs: string[], out: string, work: string) {
+  await codex(refs.flatMap(r => ['-i', r]), prompt, work);
+  if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
+}
+
+const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예인을 닮게 하지 않는다. 과한 노출이나 성적인 연출, 글자·로고·워터마크는 넣지 않는다.';
+
+async function processModelSamples(job: Job, work: string) {
+  const samples: { style: string; image: string }[] = [];
+  // 얼굴 고치기: 보관함의 얼굴을 참고 이미지로 넘겨 적은 부분만 바꾼다
+  for (const [i, e] of (job.input.edits ?? []).entries()) {
+    log(`  얼굴 고치기: ${e.change}`);
+    const ref = await download(e.image, path.join(work, `base-${i}`));
+    const out = path.join(work, `edit-${i}.png`).replace(/\\/g, '/');
+    await imagegen([
+      `$imagegen 스킬로 첨부한 사진을 편집해. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+      '', '첨부 사진과 같은 사람이다. 옷·머리·조명·배경·구도·표정·피부 톤·얼굴형은 그대로 두고 아래만 바꾼다.', SAFE_PERSON,
+      `바꿀 점: ${e.change}`,
+      '바꾸는 정도는 자연스럽고 조금만. 그 밖의 이목구비는 원본과 같게 둔다. 사진처럼 사실적으로, 원본과 같은 비율.',
+    ].join('\n'), [ref], out, work);
+    samples.push({ style: e.style, image: await upload(job.id, out, 'models') });
+  }
+  if (job.input.edits?.length) return { samples };
+  // 요청에 스타일이 있으면 그 스타일만 만든다 (특정 스타일만 다시 만들 때)
+  for (const f of FACE_STYLES.filter(f => !job.input.styles?.length || job.input.styles.includes(f.key))) {
+    log(`  얼굴 샘플: ${f.label}`);
+    const out = path.join(work, `face-${f.key}.png`).replace(/\\/g, '/');
+    await imagegen([
+      `$imagegen 스킬로 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+      '', 'Maison Eun 옷장 앱의 매장 모델 얼굴 샘플 사진. 20대 한국인 여성 패션 모델.', SAFE_PERSON,
+      `얼굴 분위기: ${f.label} — ${f.face}. (${f.vibe}. 이 옷은 입히지 않고 분위기 설명에만 쓴다)`,
+      '구도: 가슴 위 상반신, 정면, 카메라를 본다. 흰색 무지 라운드넥 티셔츠. 머리는 어깨 아래 긴 생머리를 자연스럽게 풀어 내린다.',
+      '조명은 부드러운 스튜디오 자연광, 배경은 따뜻한 아이보리 단색. 사진처럼 사실적으로, 세로 4:5.',
+      '다른 스타일 샘플과 비교할 수 있도록 옷·조명·구도·배경은 바꾸지 않고 얼굴 분위기만 다르게 한다.',
+    ].join('\n'), [], out, work);
+    samples.push({ style: f.key, image: await upload(job.id, out, 'models') });
+  }
+  return { samples };
+}
+
+type ShotContext = {
+  items: { id: number; name: string; role: string; subtype: string; color?: string; image: string }[];
+  body: Record<string, unknown>; face: { image: string; style: string } | null;
+};
+
+function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[]): string {
+  const b = ctx.body;
+  const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
+  const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
+  const hair = HAIRS.find(h => h.key === hairKey);
+  const model = job.input.model === 'mannequin'
+    ? '부티크 진열용 무광 아이보리 마네킹. 이목구비 없는 매끈한 머리, 표준 체형, 받침대가 보인다. 헤어 소품이 있으면 마네킹 머리에 단다.'
+    : [
+      job.input.model === 'faceless'
+        ? '얼굴이 보이지 않는 AI 모델. 코 아래부터만 화면에 들어오게 자른다. 헤어 소품이 있으면 소품이 보이도록 머리를 살짝 돌린 옆모습으로 한다.'
+        : `마지막 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
+      body ? `체형은 ${body}에 맞춘 자연스러운 비율.` : '자연스러운 표준 체형.',
+      hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
+    ].join(' ');
+  return [
+    `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
+    '', '[참고 이미지]',
+    ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
+    ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 따뜻한 아이보리 스튜디오 배경, 부드러운 조명, 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[모델]', model,
+    '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
+    '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
+    ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
+  ].join('\n');
+}
+
+async function processLookImage(job: Job, work: string) {
+  const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as ShotContext;
+  if (ctx.items.length < 2) throw new Error('상품컷이 있는 옷이 두 벌 이상 필요합니다.');
+  const refs: string[] = [];
+  for (const it of ctx.items) refs.push(await download(it.image, path.join(work, `item-${it.id}`)));
+  const hasFace = job.input.model === 'face' || !job.input.model;
+  if (hasFace) {
+    if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. AI 작업함에서 먼저 골라 주세요.');
+    refs.push(await download(ctx.face.image, path.join(work, 'face')));
+  }
+  let fix: string[] = [];
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
+    log(`  착샷 생성 ${attempt}차`);
+    await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    const review = await codexJson<{ pass: boolean; problems: string[] }>([
+      `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
+      '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
+      '- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다',
+      '- 전신이 잘리지 않고 보인다. 손·발·자세가 심하게 어색하지 않다',
+      ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
+      '- 글자·로고·워터마크가 없다',
+      '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
+    ].join('\n'), [...refs, out], {
+      type: 'object', additionalProperties: false, required: ['pass', 'problems'],
+      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
+    }, work, `shot-review-${attempt}`);
+    if (review.pass) return { image: await upload(job.id, out, 'looks') };
+    log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    fix = review.problems;
+  }
+  throw new Error(`착샷 검수 불통과: ${fix.join(' / ')}`);
+}
+
 async function processJob(job: Job) {
   const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
   if (!ok) return;
@@ -357,6 +485,13 @@ async function processJob(job: Job) {
   mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    if (job.kind === 'model_samples' || job.kind === 'look_image') {
+      log(`작업 #${job.id} ${job.kind === 'look_image' ? '착샷' : '매장 모델 얼굴 샘플'} 시작`);
+      const result = job.kind === 'look_image' ? await processLookImage(job, work) : await processModelSamples(job, work);
+      await post({ action: 'done', kind: job.kind, result });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
     if (job.kind === 'outfit') {
       log(`작업 #${job.id} 코디 추천 시작`);
       const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };

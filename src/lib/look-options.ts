@@ -1,0 +1,48 @@
+// 착샷 선택지 (모델·얼굴 스타일·헤어). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
+// 결정 기록: GitHub 이슈 #4
+import type { Item } from './wardrobe';
+
+export const LOOK_MODELS = [
+  { key: 'face', label: '얼굴 있는 AI 모델', note: '매장 모델 얼굴 + 내 체형' },
+  { key: 'faceless', label: '얼굴 없는 AI 모델', note: '내 체형, 얼굴은 보이지 않게' },
+  { key: 'mannequin', label: '매장 마네킹', note: '진열 분위기, 표준 체형' },
+  { key: 'me', label: '현재 나의 외형', note: '개발 예정', disabled: true },
+] as const;
+export type LookModel = (typeof LOOK_MODELS)[number]['key'];
+export const isLookModel = (v: string): v is LookModel => LOOK_MODELS.some(m => m.key === v && !('disabled' in m));
+
+/** 매장 모델 얼굴 스타일. vibe는 분위기 설명에만 쓰고 샘플에 그 옷을 입히지 않는다 */
+export const FACE_STYLES = [
+  { key: 'pure', label: '청순', face: '맑은 피부, 차분하고 부드러운 눈매, 은은한 미소', vibe: '하늘하늘한 원피스가 어울리는 분위기' },
+  { key: 'cute', label: '귀염', face: '앳된 얼굴형, 조금 큰 동그란 눈, 눈 사이가 살짝 먼 편, 짧은 중안부(눈 아래부터 윗입술까지), 통통한 볼, 사랑스러운 표정', vibe: '테니스 스커트와 리본이 어울리는 분위기' },
+  { key: 'lively', label: '발랄', face: '활짝 웃는 표정, 햇볕을 받은 건강한 혈색, 생기 있는 눈빛', vibe: '멜빵·데님·스니커즈, 오버핏 맨투맨과 와이드 팬츠 같은 스트리트 캐주얼이 어울리는 분위기' },
+  { key: 'chic', label: '시크', face: '또렷한 이목구비, 곧은 눈썹, 절제된 표정', vibe: '테일러드 재킷과 정장이 어울리는 분위기' },
+  { key: 'sexy', label: '섹시', face: '살짝 올라간 눈꼬리, 깊은 눈빛, 도톰하고 볼륨 있는 입술, 자연스럽고 따뜻한 피부 톤, 성숙한 인상 (얼굴 분위기로만 표현)', vibe: '리조트웨어가 어울리는 분위기' },
+  { key: 'elegant', label: '우아', face: '단정하고 성숙한 인상, 고운 얼굴선, 차분한 미소', vibe: '한복이 어울리는 분위기' },
+] as const;
+export type FaceStyle = (typeof FACE_STYLES)[number]['key'];
+export const DEFAULT_FACE_STYLE: FaceStyle = 'pure';
+
+export const HAIRS = [
+  { key: 'auto', label: '자동 (헤어 소품에 맞춤)' },
+  { key: 'straight', label: '긴 생머리', prompt: '어깨 아래로 내려오는 긴 생머리를 자연스럽게 풀어 내림' },
+  { key: 'wave', label: '웨이브', prompt: '어깨 아래 길이의 부드러운 웨이브' },
+  { key: 'bob', label: '단발', prompt: '턱선 길이의 단발' },
+  { key: 'half', label: '반묶음', prompt: '윗머리만 뒤로 모아 묶은 반묶음, 아랫머리는 풀어 내림' },
+  { key: 'ponytail', label: '포니테일', prompt: '뒤통수 중간 높이로 묶은 포니테일' },
+  { key: 'updo', label: '업두 · 번', prompt: '뒤로 모아 올린 업두(번)' },
+  { key: 'braids', label: '양갈래 땋기', prompt: '앞가르마를 타고 양쪽으로 땋아 내린 머리' },
+] as const;
+export type Hair = (typeof HAIRS)[number]['key'];
+export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
+
+/** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
+export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, 'auto'> {
+  const text = items.filter(it => it.attrs.subtype === '헤어 소품' || /헤어|리본|핀|집게|곱창|스크런치|머리끈/.test(it.name))
+    .map(it => it.name).join(' ');
+  if (!text) return 'straight';
+  if (/헤어\s*밴드|머리띠/.test(text)) return 'straight';
+  if (/집게/.test(text)) return 'updo';
+  if (/곱창|스크런치|머리끈/.test(text)) return 'ponytail';
+  return 'half';
+}

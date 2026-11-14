@@ -3,7 +3,8 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
-import { createJob, deleteJob, getAiState, JobError, listJobs, retryJob, setAiEnabled, type AiJob } from '@/lib/ai-jobs';
+import { createJob, deleteJob, getAiState, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setModelFace, type AiJob } from '@/lib/ai-jobs';
+import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage } from '@/lib/ai/product-link';
 
@@ -63,6 +64,56 @@ export async function requestOutfit(request: string, baseIds: number[]): Promise
   const base_ids = [...new Set(baseIds.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
   if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
+}
+
+/** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string }): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
+  if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
+  const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
+  if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
+  try {
+    if (p.model === 'face' && !(await getModelFace())) return { ok: false, error: '먼저 AI 작업함에서 매장 모델 얼굴을 골라 주세요.' };
+    const id = await createJob('look_image', {
+      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair,
+      ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
+    });
+    return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
+/** 매장 모델 얼굴 샘플 요청 (스타일별 1장씩). styles를 주면 그 스타일만 만든다 */
+export async function requestModelSamples(styles?: string[]): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const keys = FACE_STYLES.map(f => f.key).filter(k => !styles?.length || styles.includes(k));
+  if (!keys.length) return { ok: false, error: '고를 수 있는 스타일이 없어요.' };
+  try { return { ok: true, id: await createJob('model_samples', { styles: keys }) }; } catch (e) { return failure(e); }
+}
+
+/** 보관함의 얼굴 하나를 고쳐 달라고 한다. 같은 얼굴에서 적은 부분만 바꾼 새 샘플이 보관함에 추가된다 */
+export async function requestFaceEdit(image: string, style: string, change: string): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const text = change.trim().slice(0, 200);
+  if (!text) return { ok: false, error: '바꿀 점을 적어 주세요.' };
+  if (!image.startsWith('products/models/') || !FACE_STYLES.some(f => f.key === style)) return { ok: false, error: '고칠 수 없는 얼굴이에요.' };
+  try { return { ok: true, id: await createJob('model_samples', { edits: [{ style, image, change: text }] }) }; } catch (e) { return failure(e); }
+}
+
+/** 샘플 중 하나를 매장 모델 얼굴로 정한다 */
+export async function chooseModelFace(image: string, style: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await setModelFace({ image, style }); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+export type FaceView = { image: string; style: string; src: string };
+export type ModelFaceView = { current: FaceView | null; library: FaceView[] } | null;
+/** 지금 매장 모델 얼굴과 얼굴 보관함 */
+export async function getModelFaceView(): Promise<ModelFaceView> {
+  if (!(await isOwner()) || !supabaseEnabled()) return null;
+  const [face, library] = await Promise.all([getModelFace(), getModelLibrary()]);
+  const view = (f: { image: string; style: string }) => ({ ...f, src: imgUrl(f.image) });
+  return { current: face ? view(face) : null, library: library.map(view) };
 }
 
 export async function retryAiJob(id: number): Promise<Result> {

@@ -1,0 +1,19 @@
+import { NextResponse } from 'next/server';
+import { saveJobImage } from '@/lib/ai-jobs';
+import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
+
+// PC 작업자가 만든 이미지(착샷·얼굴 샘플)를 올린다. 돌려준 경로를 결과에 넣는다
+export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/upload'>) {
+  if (!inboxAuthorized(req)) return unauthorized();
+  const id = Number((await ctx.params).id);
+  if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
+  try {
+    const form = await req.formData();
+    const file = form.get('image'), folder = form.get('folder');
+    if (!(file instanceof File) || !/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
+      return NextResponse.json({ error: '20MB 이하 PNG·JPG·WebP만 받습니다.' }, { status: 400 });
+    }
+    if (folder !== 'looks' && folder !== 'models') return NextResponse.json({ error: 'folder가 올바르지 않습니다.' }, { status: 400 });
+    return NextResponse.json({ path: await saveJobImage(id, Buffer.from(await file.arrayBuffer()), folder) });
+  } catch (e) { return inboxFailure(e); }
+}

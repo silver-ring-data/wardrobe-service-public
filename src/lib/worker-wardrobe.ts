@@ -23,3 +23,10 @@ export async function styleProfile(): Promise<Record<string, unknown>> {
   return Object.fromEntries(['style_note', 'moods', 'avoid', 'personal_color', 'body_note']
     .map(k => [k, p[k]]).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
 }
+
+/** 착샷 모델 체형에 쓰는 내 정보 (키·상의 사이즈·허리·신발·체형 메모) */
+export async function bodyProfile(): Promise<Record<string, unknown>> {
+  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
+  return Object.fromEntries(['height', 'top_size', 'waist', 'shoe', 'body_note'].map(k => [k, p[k]]).filter(([, v]) => v !== undefined && v !== ''));
+}
