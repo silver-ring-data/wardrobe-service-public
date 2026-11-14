@@ -2,8 +2,10 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { deleteAiJob, retryAiJob, setAiConnection, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { PurchaseResult } from '@/lib/ai-jobs';
+import { saveLook } from '@/app/actions';
+import { deleteAiJob, requestOutfit, retryAiJob, setAiConnection, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import type { OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
+import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import type { Item } from '@/lib/wardrobe';
 import { Footer, SiteHeader } from './SiteHeader';
 
@@ -44,6 +46,63 @@ function PurchaseView({ r, byId }: { r: PurchaseResult; byId: Map<number, Item> 
       <h4>같이 입을 수 있는 옷 {pairs.length}벌</h4>
       {pairs.length > 0 && <Thumbs items={pairs} />}
     </div>
+  );
+}
+
+function OutfitView({ r, byId, owner, onSave, onOpen }: {
+  r: OutfitResult; byId: Map<number, Item>; owner: boolean;
+  onSave: (look: OutfitResult['looks'][number]) => void; onOpen: (ids: number[]) => void;
+}) {
+  return <div className="ai-looks">{r.looks.map((look, i) => {
+    const items = look.item_ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
+    return (
+      <section className="ai-look" key={i}>
+        <span className="eyebrow">LOOK {String(i + 1).padStart(2, '0')}</span>
+        <h3 className="ai-job-headline">{look.title}</h3>
+        <p className="look-reason">{look.reason}</p>
+        <Thumbs items={items} />
+        <div className="button-row">
+          <button className="text-link" onClick={() => onOpen(look.item_ids)}>옷장에서 이어 고르기</button>
+          {owner && <button className="text-link" onClick={() => onSave(look)}>룩북에 저장</button>}
+        </div>
+      </section>
+    );
+  })}</div>;
+}
+
+/** 코디 추천 요청 칸. 기준 옷은 Styling room에 담아 둔 옷(브라우저 저장)을 쓴다 */
+function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
+  const [text, setText] = useState('');
+  const [useBase, setUseBase] = useState(true);
+  const [base, setBase] = useState<number[]>([]);
+  const [busy, setBusy] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 브라우저에 담아 둔 옷을 읽는다
+  useEffect(() => { setBase(readLS<number[]>(KEYS.selection, []).filter(id => byId.has(id))); }, [byId]);
+  const baseItems = base.map(id => byId.get(id)).filter((x): x is Item => !!x);
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const r = await requestOutfit(text, useBase ? base : []);
+      if (!r.ok) return onDone(r.error);
+      setText('');
+      onDone('코디 추천을 요청했어요. PC가 처리하면 아래에 결과가 떠요.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="ai-request" onSubmit={submit}>
+      <span className="eyebrow">ASK FOR A LOOK</span>
+      <label className="field">어떤 코디가 필요해요?
+        <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 카페, 단정하면서 편하게 / 비 오는 날 출근룩" />
+      </label>
+      {baseItems.length > 0 && (
+        <label className="ai-request-base">
+          <input type="checkbox" checked={useBase} onChange={e => setUseBase(e.target.checked)} />
+          Styling room에 담은 {baseItems.length}벌을 꼭 넣기 <span className="muted">({baseItems.map(it => it.name).join(', ').slice(0, 60)})</span>
+        </label>
+      )}
+      <button className="button primary" type="submit" disabled={busy || (!text.trim() && !(useBase && baseItems.length))}>{busy ? '요청하는 중…' : '코디 추천 요청'}</button>
+    </form>
   );
 }
 
@@ -90,6 +149,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     setMsg(r.ok ? done : r.error || '처리하지 못했어요.');
     router.refresh();
   };
+  const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
+    const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
+    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요.');
+  };
+  const openInWardrobe = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
 
   return <>
     <SiteHeader active="ai" />
@@ -111,26 +175,32 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           </button>
         )}
       </section>
+      {status.owner && <OutfitRequest byId={byId} onDone={m => { setMsg(m); router.refresh(); }} />}
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
       {jobs.length ? (
         <ol className="ai-jobs">
           {jobs.map(job => {
-            const input = job.input as { name?: string; memo?: string; source_url?: string };
+            const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[] };
+            const baseNames = (input.base_ids ?? []).map(id => byId.get(id)?.name).filter(Boolean).join(', ');
+            // 코디 추천은 입력 사진이 없으므로 기준 옷 사진을 보여 준다
+            const thumb = job.src || (input.base_ids ?? []).map(id => byId.get(id)?.src).find(Boolean);
             return (
               <li className="ai-job" key={job.id} data-status={job.status}>
                 <div className="ai-job-head">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {job.src ? <img src={job.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+                  {thumb ? <img src={thumb} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
                   <div>
                     <span className="eyebrow">{KIND_LABEL[job.kind]} · {ago(job.created_at)}</span>
-                    <p className="ai-job-title">{input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷'}</p>
+                    <p className="ai-job-title">{job.kind === 'outfit' ? (input.request || '기준 옷으로 코디') : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷'}</p>
+                    {baseNames && <p className="muted">기준 옷: {baseNames}</p>}
                     {input.memo && <p className="muted">메모: {input.memo}</p>}
                     {input.source_url && <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a>}
                   </div>
                   <span className="ai-job-status">{STATUS_LABEL[job.status]}</span>
                 </div>
                 {job.status === 'done' && job.kind === 'purchase' && job.result && <PurchaseView r={job.result as PurchaseResult} byId={byId} />}
+                {job.status === 'done' && job.kind === 'outfit' && job.result && <OutfitView r={job.result as OutfitResult} byId={byId} owner={status.owner} onSave={saveToLookbook} onOpen={openInWardrobe} />}
                 {job.status === 'failed' && <p className="ai-status" data-state="error">{job.error}</p>}
                 {status.owner && (
                   <div className="button-row">
@@ -144,7 +214,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         </ol>
       ) : (
         <div className="empty">
-          <p>아직 넣은 요청이 없어요. 옷장의 「새 옷 넣기」에서 사진이나 링크를 넣고 「살까 말까」를 눌러 보세요.</p>
+          <p>아직 넣은 요청이 없어요. 위에서 코디 추천을 요청하거나, 옷장의 「새 옷 넣기」에서 「살까 말까」를 눌러 보세요.</p>
           <Link className="button primary" href="/wardrobe">옷장으로</Link>
         </div>
       )}

@@ -260,7 +260,7 @@ async function intakeFolder() {
 }
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
-type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string }; has_image: boolean };
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[] }; has_image: boolean };
 type Brief = Record<string, unknown> & { id: number };
 
 const PURCHASE_SCHEMA = {
@@ -307,6 +307,45 @@ function purchasePrompt(job: Job, wardrobe: Brief[]): string {
   ].join('\n');
 }
 
+// ── AI 작업함: 코디 추천 ─────────────────────────────
+const OUTFIT_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['looks'],
+  properties: {
+    looks: {
+      type: 'array', items: {
+        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids'],
+        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+      },
+    },
+  },
+};
+
+function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const base = (job.input.base_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
+  const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+  return [
+    '너는 개인 옷장의 스타일리스트다. 아래 내 옷장 목록에 있는 옷만 써서 서로 다른 코디 3개를 만들고 JSON으로만 답한다.',
+    '',
+    '[규칙]',
+    '- item_ids에는 목록에 있는 id만 쓴다. 기준 옷이 있으면 모든 코디에 넣는다',
+    '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나는 꼭 넣는다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
+    `- 오늘은 ${today}이다. 계절(season)이 맞지 않는 옷은 쓰지 않는다`,
+    '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
+    '- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
+    '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
+    '',
+    '[요청]',
+    job.input.request || '(따로 없음. 기준 옷을 살리는 코디)',
+    ...(base.length ? ['', '[기준 옷]', JSON.stringify(base)] : []),
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
 async function processJob(job: Job) {
   const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
   if (!ok) return;
@@ -315,6 +354,14 @@ async function processJob(job: Job) {
   mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    if (job.kind === 'outfit') {
+      log(`작업 #${job.id} 코디 추천 시작`);
+      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const result = await codexJson<{ looks: { title: string }[] }>(outfitPrompt(job, items, style), [], OUTFIT_SCHEMA, work, 'outfit');
+      await post({ action: 'done', kind: 'outfit', result });
+      log(`작업 #${job.id} 완료: ${result.looks.map(l => l.title).join(' / ')}`);
+      return;
+    }
     if (job.kind !== 'purchase') throw new Error('아직 처리할 수 없는 종류의 작업입니다.');
     log(`작업 #${job.id} 살까 말까 시작`);
     if (!job.has_image) throw new Error('사진이 없는 요청입니다.');

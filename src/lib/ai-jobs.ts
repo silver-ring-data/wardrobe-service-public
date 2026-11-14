@@ -64,14 +64,14 @@ export async function pendingJobs(): Promise<AiJob[]> {
   return data as AiJob[];
 }
 
-async function oneJob(id: number): Promise<AiJob> {
+export async function getJob(id: number): Promise<AiJob> {
   const { data, error } = await db().from('ai_jobs').select('*').eq('id', id).maybeSingle();
   if (error || !data) throw new JobError(`작업 ${id}을 찾지 못했습니다.`);
   return data as AiJob;
 }
 
 export async function jobImage(id: number): Promise<Blob> {
-  const job = await oneJob(id);
+  const job = await getJob(id);
   if (!job.image) throw new JobError('이 작업에는 사진이 없습니다.');
   const { data, error } = await db().storage.from(BUCKET).download(job.image);
   if (error || !data) throw new JobError('사진을 받지 못했습니다.');
@@ -104,7 +104,7 @@ export async function retryJob(id: number) {
 }
 
 export async function deleteJob(id: number) {
-  const job = await oneJob(id);
+  const job = await getJob(id);
   if (job.image) await db().storage.from(BUCKET).remove([job.image]);
   const { error } = await db().from('ai_jobs').delete().eq('id', id);
   if (error) throw new JobError('작업을 지우지 못했습니다: ' + error.message);
@@ -132,4 +132,26 @@ export function cleanPurchase(raw: unknown, owned: Pick<Item, 'id'>[]): Purchase
     name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
     verdict, headline: str(o.headline, 60), reason: str(o.reason, 600), duplicates, pair_ids,
   };
+}
+
+export type OutfitLook = { title: string; reason: string; item_ids: number[] };
+export type OutfitResult = { looks: OutfitLook[] };
+
+/** 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다 */
+export function cleanOutfit(raw: unknown, owned: Pick<Item, 'id' | 'prepared'>[], baseIds: number[]): OutfitResult {
+  const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
+  const base = baseIds.filter(id => ids.has(id));
+  const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+  const seen = new Set<string>();
+  const looks: OutfitLook[] = [];
+  for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
+    const o = (l ?? {}) as Record<string, unknown>;
+    const picked = (Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id));
+    const item_ids = [...new Set([...base, ...picked])].slice(0, 8);
+    const key = [...item_ids].sort((a, b) => a - b).join(',');
+    if (item_ids.length < 2 || seen.has(key)) continue;
+    seen.add(key);
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+  }
+  return { looks: looks.slice(0, 3) };
 }

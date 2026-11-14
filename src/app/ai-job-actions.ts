@@ -56,6 +56,15 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
   } catch (e) { return failure(e); }
 }
 
+/** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
+export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const text = request.trim().slice(0, 300);
+  const base_ids = [...new Set(baseIds.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
+  if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
+  try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
+}
+
 export async function retryAiJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id); return { ok: true }; } catch (e) { return failure(e); }

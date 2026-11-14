@@ -47,3 +47,9 @@
 .ai-job-headline{font:24px 'Cormorant Garamond',serif;margin:8px 0 4px}
 .ai-job .button-row{display:flex;gap:16px;justify-content:flex-end;margin-top:10px}
 @media(max-width:600px){.ai-connection{flex-direction:column;align-items:flex-start}.ai-job-head{grid-template-columns:56px minmax(0,1fr)}.ai-job-head img,.ai-job-head .ai-thumb-empty{width:56px;height:70px}.ai-job-status{grid-column:2;justify-self:start}}
+.ai-request{display:grid;gap:10px;padding:20px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+.ai-request .field{margin:0}
+.ai-request-base{display:flex;gap:8px;align-items:baseline;font-size:12px}
+.ai-request .button{justify-self:start}
+.ai-looks{display:grid;gap:18px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ai-look .button-row{justify-content:flex-start}
