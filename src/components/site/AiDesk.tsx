@@ -6,7 +6,7 @@ import { saveLook } from '@/app/actions';
 import { deleteAiJob, requestOutfit, requestPurchase, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { LookImageResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
-import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
@@ -29,6 +29,7 @@ const stampDate = (iso: string) => {
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
+const SENT_GROUPS = [['진행 중', ['running']], ['대기 중', ['pending']], ['실패 · 다시 요청 필요', ['failed']]] as const;
 const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
 // 종류마다 다른 그림: 코디 추천(옷걸이), 착샷(카메라), 살까 말까(쇼핑백), 매장 모델 얼굴(얼굴)
 const KIND_ICON = {
@@ -199,11 +200,11 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   const shot = useLookShot(m => { setMsg(m); router.refresh(); }, prepareShot);
   // 진행 중: 접수·준비 중·다시 요청 필요 / 받은 제안: 제안 도착 (얼굴 샘플은 설정의 매장 모델에서 본다)
-  // 받은 제안: 제안 도착 / 진행 중: PC 컨시어지가 지금 준비하는 요청 / 대기 중: 차례를 기다리는 요청과 다시 요청이 필요한 요청
+  // 메일함처럼 둘로 나눈다. 받은 제안: 도착한 제안(결과를 보는 곳) / 보낸 요청: 아직 끝나지 않은 요청(진행 중·대기 중·실패로 묶어 보여 준다)
   const inbox = jobs.filter(j => j.status === 'done' && j.kind !== 'model_samples');
-  const running = jobs.filter(j => j.status === 'running');
-  const waiting = jobs.filter(j => j.status === 'pending' || j.status === 'failed');
-  const [tab, setTab] = useState<'inbox' | 'running' | 'waiting'>(inbox.length ? 'inbox' : running.length ? 'running' : waiting.length ? 'waiting' : 'inbox');
+  const sent = jobs.filter(j => j.status !== 'done');
+  const failedCount = sent.filter(j => j.status === 'failed').length;
+  const [tab, setTab] = useState<'inbox' | 'sent'>(inbox.length || !sent.length ? 'inbox' : 'sent');
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
   // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
@@ -254,13 +255,13 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
-  const sentDone = (m: string) => { setMsg(m); setTab('waiting'); setOpenId(null); compose.current?.close(); router.refresh(); };
+  const sentDone = (m: string) => { setMsg(m); setTab('sent'); setOpenId(null); compose.current?.close(); router.refresh(); };
   const pickRow = (id: number) => { setOpenId(id); setLookIdx(0); };
   const itemsOf = (ids: number[]) => ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; face?: { style?: string } };
+    const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
     const thumb = job.src || baseItems.find(it => it.src)?.src;
@@ -270,7 +271,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
       : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종`
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     const detail = job.kind === 'look_image'
-      ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label].filter(Boolean).join(' · ')
+      ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
+        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`].filter(Boolean).join(' · ')
       : '';
     return { input, baseItems, thumb, subject, detail };
   };
@@ -413,7 +415,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}{foot}</article>;
   };
 
-  const folder = tab === 'running' ? running : tab === 'waiting' ? waiting : inbox;
+  const folder = tab === 'sent' ? sent : inbox;
   const kindsInFolder = [...new Set(folder.map(j => j.kind))];
   const stylists = [...new Set(folder.map(stylistOf))];
   const days = PERIODS.find(p => p[0] === period)?.[2] ?? 0;
@@ -422,7 +424,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     .filter(j => !stylist.length || stylist.includes(stylistOf(j)))
     .filter(j => !days || !now || now - new Date(j.created_at).getTime() <= days * 86_400_000)
     .sort((a, b) => (order === 'old' ? 1 : -1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
-  const current = list.find(j => j.id === openId) ?? list[0];
+  const ordered = tab === 'sent' ? SENT_GROUPS.flatMap(([, st]) => list.filter(j => (st as readonly string[]).includes(j.status))) : list;
+  const current = ordered.find(j => j.id === openId) ?? ordered[0];
   const active = kindFilter.length + stylist.length + (period !== 'all' ? 1 : 0);
   const filtered = active > 0;
   const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOpenId(null); };
@@ -433,7 +436,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     ...(stylists.length > 1 ? [{ key: 'stylist', label: '스타일리스트', value: stylist, options: stylists.map(n => [n, n] as [string, string]), onChange: pick(setStylist) }] : []),
     { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
   ];
-  const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['running', '진행 중', running.length], ['waiting', '대기 중', waiting.length]];
+  const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '보낸 요청', sent.length]];
   const kinds: [Kind, string][] = [['outfit', '코디 추천'], ['look', '착샷'], ['purchase', '살까 말까']];
 
   return <>
@@ -456,7 +459,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
             <nav className="concierge-tabs" role="tablist" aria-label="요청함 보기">
               {tabs.map(([k, label, n]) => (
                 <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setOpenId(null); setLookIdx(0); setKindFilter([]); }}>
-                  {label}{n > 0 && <small>{n}</small>}
+                  {label}{n > 0 && <small data-alert={k === 'sent' && failedCount > 0}>{n}</small>}
                 </button>
               ))}
             </nav>
@@ -464,8 +467,13 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
               onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
           </div>
           {list.length
-            ? <ol className="tag-list">{list.map(job => row(job, job === current))}</ol>
-            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'running' ? '지금 준비 중인 요청이 없어요.' : tab === 'waiting' ? '기다리는 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
+            ? <ol className="tag-list">{tab === 'inbox' ? list.map(job => row(job, job === current))
+              // 보낸 요청은 상태별로 묶는다: 진행 중 → 대기 중 → 실패
+              : SENT_GROUPS.map(([label, statuses]) => {
+                const group = list.filter(j => (statuses as readonly string[]).includes(j.status));
+                return group.length ? [<li key={label} className="tag-group" data-group={statuses[0]}>{label} <small>{group.length}</small></li>, ...group.map(job => row(job, job === current))] : [];
+              })}</ol>
+            : <p className="concierge-empty">{filtered ? '조건에 맞는 요청이 없어요.' : tab === 'sent' ? '끝나지 않은 요청이 없어요.' : '아직 받은 제안이 없어요.'}</p>}
         </aside>
 
         <section className="concierge-pane" aria-label="펼친 요청">

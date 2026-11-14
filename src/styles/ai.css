@@ -410,3 +410,19 @@
 .pane-comment{display:grid;-webkit-line-clamp:unset;overflow:visible}
 .pane-comment span{display:block}
 .pane-comment span:nth-child(n+4){display:none}
+/* 보낸 요청 묶음 제목 (진행 중 · 대기 중 · 실패) */
+.tag-group{list-style:none;padding:14px 12px 4px;font-size:10px;letter-spacing:.12em;color:var(--muted)}
+.tag-group:first-child{padding-top:6px}
+.tag-group small{font-size:10px;margin-left:4px}
+.tag-group[data-group=running]{color:var(--wood)}
+.tag-group[data-group=failed]{color:#a5402f}
+.concierge-tabs small[data-alert=true]{background:#a5402f}
+/* 착샷 요청: 두 칸으로 나눠 창 하나에 다 보이게 한다 */
+.look-shot{width:min(820px,calc(100vw - 32px))}
+.shot-form{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:0 28px;align-items:start}
+.shot-how{display:grid;gap:4px;align-content:start}
+.shot-how .button-row{margin-top:8px;justify-content:flex-end}
+.shot-face-list{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.shot-face-list span{font-size:10px}
+.look-shot-models label{padding:8px 10px}
+.compose-dialog .shot-form{grid-template-columns:minmax(0,1fr)}

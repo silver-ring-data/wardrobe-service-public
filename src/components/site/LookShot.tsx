@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { getModelFaceView, requestLookImage, type ModelFaceView } from '@/app/ai-job-actions';
-import { FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 
 export type ShotTarget = { look_id?: string; title: string; item_ids: number[] };
 type Prepare = (t: ShotTarget) => Promise<string | null>;
@@ -9,13 +9,15 @@ type Prepare = (t: ShotTarget) => Promise<string | null>;
 const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.label ?? key;
 
 /**
- * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어.
+ * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어, 배경(직접 적기 가능).
  * 착샷 만들기 창과 컨시어지 「새 요청 · 착샷」이 함께 쓴다.
  * prepare: 룩북에 아직 없는 코디는 요청 전에 저장해 look_id를 받아 온다 (착샷을 룩북에 붙이기 위해)
  */
 export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTarget; onDone: (msg: string, ok: boolean) => void; prepare?: Prepare; onCancel?: () => void }) {
   const [model, setModel] = useState('face');
   const [hair, setHair] = useState('auto');
+  const [background, setBackground] = useState('studio');
+  const [backgroundNote, setBackgroundNote] = useState('');
   const [faces, setFaces] = useState<ModelFaceView>(null);
   const [face, setFace] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTa
     try {
       let lookId = target.look_id;
       if (!lookId && prepare) lookId = (await prepare(target)) ?? undefined;
-      const r = await requestLookImage({ ...target, look_id: lookId, model, hair, ...(model === 'face' && face ? { face } : {}) });
+      const r = await requestLookImage({ ...target, look_id: lookId, model, hair, background, background_note: backgroundNote, ...(model === 'face' && face ? { face } : {}) });
       if (!r.ok) return onDone(r.error, false);
       onDone(`「${target.title}」 착샷을 요청했어요. 제안이 도착하면 컨시어지와 룩북에 붙어요.`, true);
     } finally { setBusy(false); }
@@ -37,6 +39,8 @@ export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTa
   const library = faces?.library ?? [];
   return (
     <form className="shot-form" onSubmit={submit}>
+      {/* 왼쪽: 누가 입을지(모델·얼굴) / 오른쪽: 어떻게 찍을지(헤어·배경)와 요청 */}
+      <div className="shot-who">
       <fieldset className="look-shot-models">
         <legend>누가 입을까요?</legend>
         {LOOK_MODELS.map(m => {
@@ -62,15 +66,26 @@ export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTa
           ))}</div> : <p className="muted">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 먼저 만들어 주세요.</p>}
         </fieldset>
       )}
+      </div>
+      <div className="shot-how">
       <label className="field">헤어
         <select value={hair} onChange={e => setHair(e.target.value)}>
           {HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}
         </select>
       </label>
+      <label className="field">배경
+        <select value={background} onChange={e => setBackground(e.target.value)}>
+          {BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}
+        </select>
+      </label>
+      {background === 'custom' && <label className="field">원하는 배경
+        <input value={backgroundNote} maxLength={80} placeholder="예: 벚꽃이 핀 한강 산책로, 해 질 녘" onChange={e => setBackgroundNote(e.target.value)} />
+      </label>}
       <p className="muted">이미지 생성은 구독 사용량을 써요. 한 장에 1~3분 걸려요.</p>
       <div className="button-row">
         {onCancel && <button type="button" className="quiet" onClick={onCancel}>닫기</button>}
-        <button type="submit" className="button primary" disabled={busy || target.item_ids.length < 2 || (model === 'face' && !face)}>{busy ? '요청하는 중…' : '착샷 요청하기'}</button>
+        <button type="submit" className="button primary" disabled={busy || target.item_ids.length < 2 || (model === 'face' && !face) || (background === 'custom' && !backgroundNote.trim())}>{busy ? '요청하는 중…' : '착샷 요청하기'}</button>
+      </div>
       </div>
     </form>
   );

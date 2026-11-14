@@ -16,7 +16,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -262,7 +262,7 @@ async function intakeFolder() {
 }
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
-type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; styles?: string[]; edits?: { style: string; image: string; change: string }[] }; has_image: boolean };
+type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; styles?: string[]; edits?: { style: string; image: string; change: string }[] }; has_image: boolean };
 type Brief = Record<string, unknown> & { id: number };
 
 const PURCHASE_SCHEMA = {
@@ -435,7 +435,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 따뜻한 아이보리 스튜디오 배경, 부드러운 조명, 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',

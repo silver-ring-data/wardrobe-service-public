@@ -5,7 +5,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
 import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setJobResult, setModelFace, type AiJob, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
-import { FACE_STYLES, isHair, isLookModel } from '@/lib/look-options';
+import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 
@@ -77,10 +77,13 @@ export async function requestOutfit(request: string, baseIds: number[]): Promise
 
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
+  const background = p.background && isBackground(p.background) ? p.background : 'studio';
+  const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
+  if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
   const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
@@ -90,7 +93,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
     const id = await createJob('look_image', {
-      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, ...(face ? { face } : {}),
+      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
