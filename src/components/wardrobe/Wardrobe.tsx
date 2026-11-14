@@ -313,7 +313,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         </p>
       </section>
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} aria-label={stylingOpen ? "Styling Room 닫기" : "Styling Room 열기"} onClick={toggleStyling}>{stylingOpen ? ">>" : "<<"}</button>}
-      <StylingRoom api={api} onSave={saveToLookbook} inert={isWindow || !stylingOpen}
+      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast}

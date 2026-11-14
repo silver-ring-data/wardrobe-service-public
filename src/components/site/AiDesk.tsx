@@ -1,18 +1,18 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { deleteAiJob, requestOutfit, requestPurchase, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { deleteAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { LookImageResult, OutfitResult, PurchaseResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import type { Item } from '@/lib/wardrobe';
-import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
-import { shrinkPhoto } from '@/components/wardrobe/shrink';
+import { KEYS, writeLS } from '@/components/wardrobe/storage';
 import { AiConnection } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
-import { ShotForm, useLookShot, type ShotTarget } from './LookShot';
+import { useLookShot } from './LookShot';
+import { KIND_ICON, KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest } from './ConciergeRequest';
 import { Footer, SiteHeader } from './SiteHeader';
 import { FilterBar, type FilterField } from '@/components/wardrobe/FilterBar';
 
@@ -31,16 +31,6 @@ const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
 const SENT_GROUPS = [['진행 중', ['running']], ['대기 중', ['pending']], ['실패 · 다시 요청 필요', ['failed']]] as const;
 const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
-// 종류마다 다른 그림: 코디 추천(옷걸이), 착샷(카메라), 살까 말까(쇼핑백), 매장 모델 얼굴(얼굴)
-const KIND_ICON = {
-  outfit: 'M12 6a2 2 0 1 1 2 2c-1 .4-2 1-2 2v1M12 11 3.5 17.5c-.6.5-.3 1.5.5 1.5h16c.8 0 1.1-1 .5-1.5L12 11Z',
-  look_image: 'M4 8h3l2-2.5h6L17 8h3v11H4V8Zm8 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
-  purchase: 'M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
-  model_samples: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6',
-} as const;
-const KindIcon = ({ kind }: { kind: keyof typeof KIND_ICON }) => (
-  <svg className="kind-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={KIND_ICON[kind]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" /></svg>
-);
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
 // 시각은 서버와 브라우저가 같은 글자를 내도록 한국 시간(UTC+9)으로 직접 만든다 (toLocaleString은 환경마다 「AM」·「오전」이 달라 화면이 어긋났다)
@@ -69,135 +59,12 @@ function Thumbs({ items, caption, onOpen }: { items: Item[]; caption?: (it: Item
   ))}</ul>;
 }
 
-/** Styling room에 담아 둔 옷 (브라우저 저장). 새 요청의 기준 옷이 된다 */
-function useSelection(byId: Map<number, Item>) {
-  const [ids, setIds] = useState<number[]>([]);
-  // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 브라우저에 담아 둔 옷을 읽는다
-  useEffect(() => { setIds(readLS<number[]>(KEYS.selection, []).filter(id => byId.has(id))); }, [byId]);
-  return ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
-}
-
-/** 새 요청 · 코디 추천: 어떤 하루인지 적고, Styling room에 담은 옷을 함께 맡긴다 */
-function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
-  const [text, setText] = useState('');
-  const [useBase, setUseBase] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const baseItems = useSelection(byId);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const r = await requestOutfit(text, useBase ? baseItems.map(it => it.id) : []);
-      if (!r.ok) return onDone(r.error);
-      setText('');
-      onDone('요청을 남겼어요. 제안이 준비되면 「받은 제안」에 도착해요.');
-    } finally { setBusy(false); }
-  };
-  return (
-    <form className="letter-compose" onSubmit={submit}>
-      <span className="eyebrow">NEW REQUEST</span>
-      <label className="field">컨시어지에게 · 어떤 하루를 준비하고 있나요?
-        <textarea rows={3} maxLength={300} value={text} onChange={e => setText(e.target.value)} placeholder="예: 주말 전시회에 갈 거예요. 단정하지만 편안한 코디를 부탁해요." />
-      </label>
-      {baseItems.length > 0 && (
-        <label className="letter-enclosed">
-          <input type="checkbox" checked={useBase} onChange={e => setUseBase(e.target.checked)} />
-          함께 맡김: Styling room에 담은 {baseItems.length}벌을 꼭 넣기
-        </label>
-      )}
-      {baseItems.length > 0 && <SelectionThumbs items={baseItems} />}
-      <button className="button primary" type="submit" disabled={busy || (!text.trim() && !(useBase && baseItems.length))}>{busy ? '남기는 중…' : '요청 남기기'}</button>
-    </form>
-  );
-}
-
-function SelectionThumbs({ items }: { items: Item[] }) {
-  return <ul className="tag-items" aria-label="Styling room에 담은 옷">{items.slice(0, 12).map(it => (
-    // eslint-disable-next-line @next/next/no-img-element
-    <li key={it.id} title={it.name}><span>{it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}</span></li>
-  ))}</ul>;
-}
-
-/** 새 요청 · 착샷: Styling room에 담은 옷으로 모델·얼굴·헤어를 골라 착샷을 부탁한다 */
-function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDone: (msg: string) => void; prepare: (t: ShotTarget) => Promise<string | null> }) {
-  const chosen = useSelection(byId);
-  const [title, setTitle] = useState('Styling room 코디');
-  const [error, setError] = useState('');
-  if (chosen.length < 2) return (
-    <div className="letter-compose">
-      <span className="eyebrow">LOOK SHOT</span>
-      <p className="muted">착샷은 Styling room에 담은 옷으로 만들어요. 옷장에서 두 벌 이상 담아 주세요.</p>
-      <Link className="button" href="/wardrobe">옷장으로</Link>
-    </div>
-  );
-  return (
-    <div className="letter-compose shot-request">
-      <span className="eyebrow">LOOK SHOT</span>
-      <label className="field">코디 이름<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} /></label>
-      <SelectionThumbs items={chosen} />
-      {error && <p className="ai-status" data-state="error">{error}</p>}
-      <ShotForm target={{ title: title.trim() || 'Styling room 코디', item_ids: chosen.map(it => it.id) }} prepare={prepare} onDone={(m, ok) => { if (ok) onDone(m); else setError(m); }} />
-    </div>
-  );
-}
-
-/** 새 요청 · 살까 말까: 사려는 옷의 사진이나 쇼핑몰 링크와 메모 */
-function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState('');
-  const [link, setLink] = useState('');
-  const [memo, setMemo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pick = (f?: File) => {
-    if (!f || !/^image\/(png|jpeg|webp)$/.test(f.type)) return;
-    setFile(f); setPreview(URL.createObjectURL(f)); setLink('');
-  };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const d = new FormData();
-      if (file) d.set('image', await shrinkPhoto(file)); else d.set('source_url', link.trim());
-      d.set('memo', memo.trim());
-      const r = await requestPurchase(d);
-      if (!r.ok) return onDone(r.error);
-      setFile(null); setPreview(''); setLink(''); setMemo('');
-      onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 「받은 제안」에 도착해요.');
-    } finally { setBusy(false); }
-  };
-  return (
-    <form className="letter-compose purchase-request" onSubmit={submit}>
-      <span className="eyebrow">SHOULD I BUY IT?</span>
-      <div className="purchase-pick">
-        <label className="purchase-photo" data-filled={!!preview}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview ? <img src={preview} alt="사려는 옷" /> : <span>＋ 사진</span>}
-          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
-        </label>
-        <label className="field">또는 쇼핑몰 링크
-          <input type="url" inputMode="url" placeholder="https://…" value={link} onChange={e => { setLink(e.target.value); setFile(null); setPreview(''); }} />
-        </label>
-      </div>
-      <label className="field">메모 (선택)
-        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 검정 스커트만 보고 판단해 주세요 / 출근용으로 고민 중이에요" />
-      </label>
-      <button className="button primary" type="submit" disabled={busy || (!file && !/^https:\/\//.test(link.trim()))}>{busy ? '남기는 중…' : '요청 남기기'}</button>
-    </form>
-  );
-}
-
-type Kind = 'outfit' | 'look' | 'purchase';
-
 /** 컨시어지: 왼쪽 요청 목록, 오른쪽에 고른 요청을 펼친다. 한 화면 안에 들어가고 펼친 칸은 스크롤하지 않는다 */
 export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs: JobView[]; items: Item[] }) {
   const router = useRouter();
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다
-  const prepareShot = async (t: ShotTarget) => {
-    const r = await saveLook({ title: t.title, item_ids: t.item_ids, reason: '', mood: '' });
-    return r.ok && 'id' in r && r.id ? r.id : null;
-  };
   const shot = useLookShot(m => { setMsg(m); router.refresh(); }, prepareShot);
   // 진행 중: 접수·준비 중·다시 요청 필요 / 받은 제안: 제안 도착 (얼굴 샘플은 설정의 매장 모델에서 본다)
   // 메일함처럼 둘로 나눈다. 받은 제안: 도착한 제안(결과를 보는 곳) / 보낸 요청: 아직 끝나지 않은 요청(진행 중·대기 중·실패로 묶어 보여 준다)
@@ -213,21 +80,20 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const [period, setPeriod] = useState<string>('all');
   const [stylist, setStylist] = useState<string[]>([]);
   const [order, setOrder] = useState<string>('new');
-  const compose = useRef<HTMLDialogElement>(null);
-  const [kind, setKind] = useState<Kind>('outfit');
   const [now, setNow] = useState(0);
   const byId = new Map(items.map(it => [it.id, it]));
+  // 요청을 남기면 보낸 요청을 보여 준다
+  const request = useConciergeRequest(items, m => { setMsg(m); setTab('sent'); setOpenId(null); router.refresh(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
 
   useEffect(() => { document.body.dataset.page = 'ai'; }, []);
-  // Styling room의 「컨시어지에 코디 요청」으로 들어오면 새 요청 창을 바로 연다
+  // 주소에 ?new=종류가 있으면 새 요청 창을 바로 연다
   useEffect(() => {
     const want = new URLSearchParams(window.location.search).get('new');
     if (want !== 'outfit' && want !== 'purchase' && want !== 'look') return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소에 적힌 요청 종류로 창을 연다
-    setKind(want);
-    compose.current?.showModal();
+    request.open(want);
     window.history.replaceState(null, '', '/ai');
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만 연다
   }, []);
   // 처리할 것이 남아 있으면 20초마다 새로 읽는다
   useEffect(() => {
@@ -255,7 +121,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
-  const sentDone = (m: string) => { setMsg(m); setTab('sent'); setOpenId(null); compose.current?.close(); router.refresh(); };
   const pickRow = (id: number) => { setOpenId(id); setLookIdx(0); };
   const itemsOf = (ids: number[]) => ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
 
@@ -437,14 +302,6 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
   ];
   const tabs: [typeof tab, string, number][] = [['inbox', '받은 제안', inbox.length], ['sent', '보낸 요청', sent.length]];
-  // 새 요청 세 가지: 왼쪽 위 버튼으로 바로 그 요청 창을 연다
-  const kinds: { key: Kind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
-    { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
-    { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
-    { key: 'purchase', label: '살까 말까', note: '사기 전에 옷장과 비교', icon: 'purchase' },
-  ];
-  const openCompose = (k: Kind) => { setKind(k); compose.current?.showModal(); };
-  const kindNow = kinds.find(k => k.key === kind)!;
 
   return <>
     <SiteHeader active="ai" />
@@ -460,8 +317,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           {status.owner && <section className="request-tiles" aria-label="새 요청">
             <span className="eyebrow">NEW REQUEST</span>
             <div>
-              {kinds.map(k => (
-                <button key={k.key} type="button" className="request-tile" onClick={() => openCompose(k.key)}>
+              {REQUEST_KINDS.map(k => (
+                <button key={k.key} type="button" className="request-tile" onClick={() => request.open(k.key)}>
                   <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={KIND_ICON[k.icon]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
                   <b>{k.label}</b>
                   <small>{k.note}</small>
@@ -496,21 +353,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         </section>
       </div>
 
-      {status.owner && (
-        <dialog ref={compose} className="compose-dialog" aria-labelledby="compose-title" onClick={e => { if (e.target === e.currentTarget) compose.current?.close(); }}>
-          <div className="dialog-top">
-            <h2 id="compose-title" className="compose-title">
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={KIND_ICON[kindNow.icon]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
-              {kindNow.label}<small>{kindNow.note}</small>
-            </h2>
-            <button type="button" className="close" aria-label="닫기" onClick={() => compose.current?.close()}>×</button>
-          </div>
-          {kind === 'outfit' && <OutfitRequest byId={byId} onDone={sentDone} />}
-          {kind === 'look' && <ShotRequest byId={byId} onDone={sentDone} prepare={prepareShot} />}
-          {kind === 'purchase' && <PurchaseRequest onDone={sentDone} />}
-          <p className="muted post-hint">새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
-        </dialog>
-      )}
+      {status.owner && request.dialog}
       {peek.dialog}
       {shot.dialog}
     </main>

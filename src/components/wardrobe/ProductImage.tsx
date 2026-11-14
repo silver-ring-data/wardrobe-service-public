@@ -2,6 +2,15 @@
 import { useId } from 'react';
 import type { Item } from '@/lib/wardrobe';
 
+/**
+ * 코디 배치용 사진: 옷(상의·하의·원피스·아우터)은 옷장 진열과 같은 기준(여백을 자르고 한 벌 폭에 맞춤)으로 그려
+ * 상하의 크기 비율이 옷장과 같게 보인다. 나머지는 원래 사진.
+ */
+export function FitPhoto({ it }: { it: Item }) {
+  const garment = ['outer', 'dress', 'top', 'bottom'].includes(it.seg);
+  return garment && it.bounds && it.src ? <NormalizedImage it={it} garments selected={false} plain /> : <Photo it={it} />;
+}
+
 /** 일반 사진 (상세·목록·Styling room) */
 export function Photo({ it, className }: { it: Item; className?: string }) {
   if (!it.src) return <span className={'photo-missing ' + (className || '')}>사진 준비 중</span>;
@@ -14,7 +23,7 @@ export function Photo({ it, className }: { it: Item; className?: string }) {
  * 원피스는 허리 너비를 58 단위로 맞춰 옷끼리 크기를 비슷하게 보정한다.
  */
 /** ground: 선반에 놓인 물건(3층 신발·가방)만 바닥 접지 그림자를 그린다. 4·5층 소품·주얼리는 벽 그림자만 */
-export function NormalizedImage({ it, garments, selected, ground = false }: { it: Item; garments: boolean; selected: boolean; ground?: boolean }) {
+export function NormalizedImage({ it, garments, selected, ground = false, plain = false }: { it: Item; garments: boolean; selected: boolean; ground?: boolean; plain?: boolean }) {
   // 주얼리 줄처럼 가는 실루엣은 흐리면 그림자가 사라지므로, 조금 부풀린 뒤 넓게 흐린다
   const thin = it.seg === 'jewel';
   const fid = 'sil-' + useId().replace(/[^a-zA-Z0-9]/g, '');
@@ -26,21 +35,23 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
   // 3층 신발은 옆으로 길어 캔버스를 낮게, 가방은 끈까지 세로로 길어 캔버스를 높게 잡아 칸을 꽉 채운다
   const bag = it.seg === 'bigbag' || it.seg === 'minibag';
-  const cw = 180, ch = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? (bag ? 178 : 145) : 170;
-  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : ground ? 168 : 148, maxH = ch - (garments ? 27 : ground ? 6 : 12);
+  const cw = 180, chBase = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? (bag ? 178 : 145) : 170;
+  // plain: 옷걸이·그림자 없이 옷만 (Styling room·코디 배치). 옷걸이 자리(위 22)를 빼고 같은 크기 기준으로 그린다
+  const ch = plain && garments ? chBase - 22 : chBase;
+  const maxW = garments ? (bottom ? 150 : tops ? 150 : 145) : ground ? 168 : 148, maxH = chBase - (garments ? 27 : ground ? 6 : 12);
   // 허리 정보가 있는 옷(원피스 등)은 허리 폭으로 크기를 맞춘다. 원피스는 상의보다 작아 보여 더 크게 잡고, 칸 높이는 넘지 않게 한다
   const waist = it.seg === 'dress' ? 72 : 58;
   const scale = f ? Math.min(waist / f.waistWidth, maxH / box.h) : Math.min(maxW / box.w, maxH / box.h);
   const width = box.w * scale, height = box.h * scale;
   const x = f ? 90 - (f.waistX + f.waistWidth / 2 - box.x) * scale : (cw - width) / 2;
-  const y = garments ? 22 : ch - height - 5;
+  const y = garments ? (plain ? 0 : 22) : ch - height - 5;
   // The rear tip is hidden by the rod. The garment covers the lower stem.
   const hanger = 'M90 1.5C93-1 96 1 96 4c0 4-6 6-6 11v19';
   return (
     <svg className={'item-img normalized-cutout ' + (garments ? 'garment-cutout' : 'object-cutout')} viewBox={`0 0 ${cw} ${ch}`}
       preserveAspectRatio={garments ? 'xMidYMin meet' : 'xMidYMax meet'} role="img" aria-label={it.name} data-normalized={it.seg}>
       <defs>
-        {garments && <linearGradient id={fid + '-silver'} x1="86" y1="0" x2="96" y2="0" gradientUnits="userSpaceOnUse">
+        {garments && !plain && <linearGradient id={fid + '-silver'} x1="86" y1="0" x2="96" y2="0" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#69727a" />
           <stop offset=".34" stopColor="#f7fbff" />
           <stop offset=".58" stopColor="#a1aab3" />
@@ -76,8 +87,8 @@ export function NormalizedImage({ it, garments, selected, ground = false }: { it
       </defs>
       {/* 바닥(선반)에 닿는 접지 그림자 */}
       {ground && <ellipse cx={x + width / 2} cy={y + height - 1} rx={width * 0.55} ry={Math.max(3, height * 0.07)} fill={`url(#${fid}-ground)`} />}
-      {garments && <path className="integrated-hanger" d={hanger} fill="none" stroke={`url(#${fid}-silver)`} strokeWidth="2" strokeLinecap="round" />}
-      <g className="product-silhouette" data-outlined={selected} filter={`url(#${fid})`}>
+      {garments && !plain && <path className="integrated-hanger" d={hanger} fill="none" stroke={`url(#${fid}-silver)`} strokeWidth="2" strokeLinecap="round" />}
+      <g className="product-silhouette" data-outlined={selected} filter={plain ? undefined : `url(#${fid})`}>
         <svg x={x} y={y} width={width} height={height} viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`} preserveAspectRatio="xMidYMin meet">
           <image href={it.src} width={W} height={H} />
         </svg>
