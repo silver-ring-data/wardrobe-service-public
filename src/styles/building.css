@@ -621,3 +621,28 @@ html { scrollbar-gutter: stable; }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }
+
+/* 층 사이 직사각 벽과 넓은 이름표. 진열장 내부 좌표는 유지한다. */
+.modular-building .building-storey-join { height: 5cqw; }
+.modular-building .building-storey-join::before { inset: 2% 1%; background: var(--wall); mask: none; }
+.modular-building .building-storey-join::after { background: url('/interiors/modular-storey-panel-v4.webp') center / 100% 100% no-repeat; }
+.modular-building .building-storey-join span { top: 50%; translate: 0 -50%; font-size: clamp(15px, 1.7cqw, 21px); letter-spacing: .14em; }
+.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene { margin-top: 6.5cqw; }
+.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene::before {
+  top: -6.5cqw;
+  mask: linear-gradient(#000 0 0) top / 98% 19% no-repeat, url('/interiors/modular-frame-v1.webp') bottom / 100% calc(100% - 6.5cqw) no-repeat;
+}
+.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: -6.5cqw; background-image: url('/interiors/modular-frame-signboard-v4.webp'); }
+.modular-building .building-category-labels { top: -6.5cqw; height: 8.5cqw; font-size: clamp(16px, 1.7cqw, 20px); }
+.modular-building .building-category-labels > span { top: 0; bottom: auto; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
+.modular-building .building-label { line-height: 1.15; text-wrap: balance; }
+.modular-building .building-category-labels span.building-pagers { margin-left: 0; flex-wrap: wrap; justify-content: center; }
+.modular-building .building-category-labels .building-pagination { font-size: 11px; }
+.modular-building .building-category-labels .building-pagination button { width: 19px; height: 19px; }
+/* 양끝 고정구까지 포함한 금속 봉. 봉 중심을 옷걸이 높이에 둔다. */
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) {
+  left: 0; right: 0; top: calc(13% - .9cqw); height: 1.8cqw;
+  border: 0; background: url('/interiors/modular-brass-rail-v4.webp') center / 100% 100% no-repeat;
+  box-shadow: none; filter: drop-shadow(0 .13cqw .1cqw #0005);
+}
+.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: calc(53% - .9cqw); }
