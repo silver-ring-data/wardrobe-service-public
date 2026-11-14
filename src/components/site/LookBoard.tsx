@@ -41,7 +41,7 @@ export function LookBoard({ items, onOpen }: { items: Item[]; onOpen: (it: Item)
   );
 }
 
-/** 옷 하나의 간단한 상세 (AI 작업함에서 코디 속 옷을 눌렀을 때) */
+/** 옷 하나의 간단한 상세 (우편실에서 코디 속 옷을 눌렀을 때) */
 export function useItemPeek() {
   const ref = useRef<HTMLDialogElement>(null);
   const [item, setItem] = useState<Item | null>(null);

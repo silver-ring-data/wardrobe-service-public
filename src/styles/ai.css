@@ -23,7 +23,7 @@
 .ai-thumbs span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ai-thumbs small{color:var(--muted)}
 
-/* AI 작업함 (/ai): 우체국. 요청은 봉투, 결과는 답장 편지, 상태는 우편 소인 */
+/* 우편실 (/ai): 우체국. 요청은 봉투, 결과는 답장 편지, 상태는 우편 소인 */
 .ai-desk .ai-connection-state{margin:6px 0 0;font-size:12px}
 .ai-connection-state::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:var(--muted);vertical-align:1px}
 .ai-connection-state[data-online=true]::before{background:#3c6a52}
@@ -154,3 +154,10 @@
   .ai-desk .postmark::after { width: 28px; right: calc(100% + 2px); opacity: .25; }
   .ai-desk .letter-compose::after { right: 18px; }
 }
+
+/* 우편실 탭: 우편 쓰기 / 보낸 우편 / 받은 우편 */
+.post-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:8px 0 18px}
+.post-tab{background:none;border:0;border-bottom:2px solid transparent;padding:12px 16px;font-size:13px;color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.post-tab[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--wood)}
+.post-tab small{font-size:10px;min-width:18px;padding:1px 5px;border-radius:999px;background:var(--wood);color:#f6efe4;text-align:center}
+.post-hint{font-size:12px;margin:-2px 0 18px}

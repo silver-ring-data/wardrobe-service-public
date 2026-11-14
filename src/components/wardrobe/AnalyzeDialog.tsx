@@ -32,7 +32,7 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 /**
  * 새 옷 넣기. 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
  * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
- * 살까 말까는 AI 작업함에 요청을 넣고, PC 작업자가 내 옷장과 비교해 결과를 남긴다.
+ * 살까 말까는 우편실에 요청을 넣고, PC 작업자가 내 옷장과 비교해 결과를 남긴다.
  * (Supabase 없이 브라우저에만 저장하는 모드에서는 화면에서 고른 분류로 규칙 비교만 한다)
  */
 export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void }>(
@@ -123,7 +123,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       } finally { setBusy(false); }
     };
 
-    // 살까 말까: AI 작업함에 요청을 넣는다. 결과는 AI 작업함에서 본다.
+    // 살까 말까: 우편실에 요청을 넣는다. 결과는 우편실에서 본다.
     const askAi = async () => {
       if (!source) return toast('사진이나 링크를 먼저 넣어 주세요.');
       if (source.kind === 'link' && !source.preview) return toast('링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.');
@@ -135,7 +135,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
         d.set('name', name.trim()); d.set('memo', memo.trim());
         const r = await requestPurchase(d);
         if (!r.ok) return toast(r.error);
-        reset(); close(); toast('AI 작업함에 넣었어요. 결과는 AI 작업함에서 볼 수 있어요.');
+        reset(); close(); toast('우편실에 넣었어요. 결과는 우편실에서 볼 수 있어요.');
       } catch {
         toast('요청을 넣지 못했어요. 잠시 후 다시 시도해 주세요.');
       } finally { setJudging(false); }

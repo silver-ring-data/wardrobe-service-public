@@ -1,5 +1,5 @@
 import 'server-only';
-// AI 작업함과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+// 우편실과 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
@@ -19,7 +19,7 @@ const JOB_IMAGE_PREFIX = 'products/jobs/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
 function db() {
-  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 AI 작업함을 사용할 수 없습니다.');
+  if (!supabaseEnabled()) throw new JobError('Supabase가 설정되지 않아 우편실을 사용할 수 없습니다.');
   return adminClient();
 }
 

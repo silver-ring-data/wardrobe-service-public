@@ -1,5 +1,5 @@
 'use server';
-// AI 작업함 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
+// 우편실 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/data';
@@ -74,7 +74,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
-    if (p.model === 'face' && !(await getModelFace())) return { ok: false, error: '먼저 AI 작업함에서 매장 모델 얼굴을 골라 주세요.' };
+    if (p.model === 'face' && !(await getModelFace())) return { ok: false, error: '먼저 우편실에서 매장 모델 얼굴을 골라 주세요.' };
     const id = await createJob('look_image', {
       title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair,
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
