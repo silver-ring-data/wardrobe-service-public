@@ -345,3 +345,12 @@
 .look-items button{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;width:100%;padding:6px 8px;border:0;background:none;text-align:left;font-size:13px;color:var(--ink);cursor:zoom-in}
 .look-items button:hover{background:var(--soft)}
 .look-items img,.look-items .ai-thumb-empty{width:40px;height:48px;object-fit:contain;background:var(--surface);border:1px solid var(--line)}
+/* 펼친 요청 순서: 사진·배치 → 스타일리스트 한마디 → 버튼. 아래에 여백을 두어 답답하지 않게 전체를 위로 올린다 */
+.concierge{padding-top:8px}
+.concierge-head{padding-bottom:8px}
+.concierge-pane{padding:12px 0 36px 26px}
+.pane-head{padding-bottom:8px}
+.pane-letter{gap:14px}
+.pane-foot{grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;padding-top:0;border-top:0}
+.pane-foot .pane-actions{justify-content:flex-start}
+.pane-comment{-webkit-line-clamp:2}
