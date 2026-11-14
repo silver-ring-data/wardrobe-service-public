@@ -455,44 +455,53 @@
 .window-badge{margin-left:10px;padding:1px 8px;border:1px solid var(--wood);border-radius:999px;font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--wood)}
 .look-card[data-window=true]{border-top-color:var(--wood)}
 
-/* ── 컨시어지 요청함: 겹겹이 쌓인 종이 폴더 (구조는 CSS, 종이 질감·손글씨·우표 그림은 GPT가 얹는다) ── */
-.folder-stack{padding:14px 10px 24px 2px}
-.folder{position:relative;list-style:none}
-.folder + .folder{margin-top:-26px}
-.folder-button{position:relative;display:block;width:100%;padding:22px 0 0;border:0;background:none;text-align:left;color:inherit;cursor:pointer;transition:translate .2s ease}
-/* 폴더 탭: 위로 튀어나온 이름표. 왼쪽·오른쪽으로 엇갈린다 */
-.folder-tab{position:absolute;top:0;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 22px 0 14px;min-width:44%;
-  border-radius:10px 14px 0 0;clip-path:polygon(0 0,86% 0,100% 100%,0 100%);font:italic 15px/1 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:.02em}
-.folder[data-tab=left] .folder-tab{left:0}
-.folder[data-tab=right] .folder-tab{right:0;padding:0 14px 0 22px;border-radius:14px 10px 0 0;clip-path:polygon(14% 0,100% 0,100% 100%,0 100%);justify-content:flex-end}
-.folder-tab .kind-icon{color:currentColor}
-/* 폴더 몸통 */
-.folder-body{position:relative;display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:12px;align-items:start;min-height:104px;padding:14px 14px 34px;border-radius:4px 12px 12px 12px;box-shadow:0 -2px 6px #00000014}
-.folder[data-tab=right] .folder-body{border-radius:12px 4px 12px 12px}
-.folder[data-tone=dark] :is(.folder-tab,.folder-body){background:var(--wood);color:#f6efe4}
-.folder[data-tone=light] :is(.folder-tab,.folder-body){background:var(--surface);color:var(--ink)}
-.folder[data-tone=dark] .folder-text small{color:#f6efe4b3}
-.folder-text{display:grid;gap:4px;min-width:0;padding-top:2px}
-.folder-text small{font-size:10px;letter-spacing:.1em;color:var(--muted)}
-.folder-text b{font:400 15px/1.4 'Cormorant Garamond','Noto Serif KR',serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* 클립으로 끼운 폴라로이드 */
-.polaroid{position:relative;display:block;width:58px;padding:4px 4px 12px;background:#fbf8f2;box-shadow:0 2px 5px #0000002e;rotate:-4deg}
-.folder:nth-child(even) .polaroid{rotate:3deg}
-.polaroid img,.polaroid .ai-thumb-empty{display:block;width:50px;height:58px;object-fit:cover;object-position:center 15%;background:var(--surface)}
+/* ── 컨시어지 요청함: 받은 제안·보낸 요청 폴더 두 권 (구조는 CSS, 종이 질감·손글씨·우표 그림은 GPT가 얹는다) ── */
+.file-folder{--fold:var(--wood);--fold-ink:#f6efe4;flex:1 1 0;min-height:0;display:flex;flex-direction:column}
+.file-folder[data-tone=light]{--fold:var(--surface);--fold-ink:var(--ink)}
+/* 폴더 이름표: 고른 폴더의 이름표는 몸통과 이어지고, 다른 폴더 이름표는 뒤에 살짝 낮게 */
+.file-tabs{border-bottom:0;gap:0;align-items:flex-end}
+.file-tabs .concierge-tabs{gap:0;align-items:flex-end}
+.file-tab.file-tab{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 26px 0 16px;margin-right:-10px;
+  border-radius:10px 14px 0 0;clip-path:polygon(0 0,84% 0,100% 100%,0 100%);font:italic 16px/1 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:.02em}
+.file-tab[data-tone=dark]{background:var(--wood);color:#f6efe4}
+.file-tab[data-tone=light]{background:var(--surface);color:var(--ink)}
+.file-tab[aria-selected=false]{height:27px;filter:brightness(.92);z-index:0}
+.file-tab[aria-selected=true]{z-index:1}
+.file-tab[aria-selected=true]::after{content:none}
+.file-tab small{font-style:normal}
+.file-tabs .tool-icon{align-self:center;margin-left:auto}
+/* 폴더 몸통: 안쪽만 스크롤 */
+.file-body{flex:1 1 0;min-height:0;overflow-y:auto;padding:14px 12px 18px;border-radius:0 12px 12px 12px;background:var(--fold);color:var(--fold-ink);box-shadow:0 4px 14px #0000001f;overscroll-behavior:contain}
+.file-body .tag-list{margin:0;padding:0;overflow:visible}
+.file-body .concierge-empty{color:var(--fold-ink);opacity:.8;padding:6px 4px}
+/* 칸막이 (보낸 요청: 진행 중·대기 중·실패) */
+.file-body .tag-group{color:var(--fold-ink);opacity:.85;padding:12px 4px 6px;border-bottom:1px dashed color-mix(in srgb,var(--fold-ink) 30%,transparent)}
+.file-body .tag-group:first-child{padding-top:2px}
+.file-body .tag-group[data-group=failed]{color:#a5402f;opacity:1}
+.tag-group-empty{list-style:none;padding:8px 6px 4px;font-size:11px;opacity:.6}
+/* 종이 한 장 = 요청 한 건 */
+.slip{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;margin-top:12px;padding:12px 12px 12px 10px;
+  border:0;border-radius:3px;background:#fbf8f2;color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 2px 6px #0000002a;transition:translate .2s,box-shadow .2s}
+.slip:hover{translate:2px 0}
+.slip[aria-current=true]{translate:6px 0;box-shadow:0 6px 16px #00000038}
+.slip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.polaroid{position:relative;display:block;width:54px;padding:4px 4px 11px;background:#fff;box-shadow:0 2px 5px #0000002e;rotate:-4deg}
+.tag-list li:nth-child(even) .polaroid{rotate:3deg}
+.polaroid img,.polaroid .ai-thumb-empty{display:block;width:46px;height:54px;object-fit:cover;object-position:center 15%;background:var(--surface)}
 .paperclip{position:absolute;top:-8px;right:8px;width:9px;height:22px;border:1.5px solid #9a9a96;border-radius:5px;rotate:8deg;z-index:1}
 .paperclip::after{content:'';position:absolute;inset:4px 1.5px 3px;border:1.5px solid #9a9a96;border-top:0;border-radius:0 0 4px 4px}
-/* 상태 우표: 톱니 테두리 */
-.folder-stamp{align-self:start;padding:5px 7px;font:600 8px/1 'Noto Sans KR',sans-serif;letter-spacing:.14em;background:#fbf8f2;color:var(--muted);rotate:5deg;
-  -webkit-mask:radial-gradient(circle 2px at 2px 2px,#0000 98%,#000) -2px -2px / 5px 5px;mask:radial-gradient(circle 2px at 2px 2px,#0000 98%,#000) -2px -2px / 5px 5px}
+.folder-text{display:grid;gap:3px;min-width:0}
+.folder-text small{font-size:10px;letter-spacing:.06em;color:var(--muted)}
+.folder-text b{font:400 15px/1.4 'Cormorant Garamond','Noto Serif KR',serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.folder-stamp{align-self:start;padding:4px 6px;border:3px dotted #fbf8f2;outline:1px solid #e4dccd;outline-offset:-4px;background:#fff;font:600 8px/1 'Noto Sans KR',sans-serif;letter-spacing:.14em;color:var(--muted);rotate:5deg}
 .folder-stamp[data-status=done]{color:#3c6a52}
 .folder-stamp[data-status=running]{color:var(--wood)}
 .folder-stamp[data-status=failed]{color:#a5402f}
-/* 고른 폴더: 살짝 꺼내 오른쪽으로 */
-.folder-button:hover{translate:3px 0}
-.folder-button[aria-current=true]{translate:10px 0}
-.folder-button[aria-current=true] .folder-body{box-shadow:0 6px 16px #0000002e}
-.folder-button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
-/* 우표 톱니: 폴더 색 점선 테두리로 뚫린 구멍처럼 */
-.folder-stamp{-webkit-mask:none;mask:none;padding:4px 6px;border:3px dotted var(--surface);background:#fbf8f2;background-clip:padding-box;box-shadow:0 0 0 1px #fbf8f2 inset}
-.folder[data-tone=dark] .folder-stamp{border-color:var(--wood)}
-.folder[data-tone=light] .folder-stamp{border-color:var(--surface)}
+/* 이름표 글자색은 폴더 색을 따른다 (요청함 탭 기본 글자색보다 우선) */
+.file-tabs .concierge-tabs .file-tab[data-tone=dark]{color:#f6efe4}
+.file-tabs .concierge-tabs .file-tab[data-tone=light]{color:var(--ink)}
+/* 고른 이름표와 몸통을 틈 없이 잇는다 */
+.file-tabs{padding:0;margin:0 0 -1px;min-height:0}
+.file-tabs .concierge-tabs{margin:0;padding:0}
+.file-tab[aria-selected=true]{height:34px}
+.file-folder[data-tone=light] .file-body{border:1px solid var(--line);border-top-left-radius:0}
