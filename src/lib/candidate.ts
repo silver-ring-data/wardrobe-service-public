@@ -15,13 +15,18 @@ export type CandidateLook = { title: string; reason: string; item_ids: number[] 
 
 export const CANDIDATE_PREFIX = 'products/candidates/';
 
-/** 코디 보드에 올릴 수 있게 옷장 옷 모양으로 바꾼다. id는 요청 번호의 음수라 옷장 옷과 겹치지 않는다 */
+/**
+ * 후보 옷 id는 -(10억 + 요청 번호)로 둔다. 옷장에는 음수 id 옷도 있어(예전 가져오기) 단순한 음수로는 겹칠 수 있다.
+ */
+const CANDIDATE_ID_BASE = 1_000_000_000;
+
+/** 코디 보드에 올릴 수 있게 옷장 옷 모양으로 바꾼다 */
 export function candidateItem(c: Candidate, jobId: number, src: string): Item {
   return {
-    id: -jobId, seg: c.seg, name: c.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
+    id: -(CANDIDATE_ID_BASE + jobId), seg: c.seg, name: c.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
     prepared: true, image: c.image, thumb_url: null, original: null, bounds: c.bounds, fit: null,
     attrs: { ...c.attrs, subtype: c.subtype }, hidden: false, src,
   };
 }
 
-export const isCandidate = (it: Pick<Item, 'id'>) => it.id < 0;
+export const isCandidate = (it: Pick<Item, 'id'>) => it.id <= -CANDIDATE_ID_BASE;
