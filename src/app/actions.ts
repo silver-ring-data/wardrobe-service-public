@@ -15,8 +15,9 @@ export async function updateItem(id: number, patch: { name: string; seg: string;
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   if (!patch.name.trim() || !isSeg(patch.seg)) return { ok: false, error: '이름과 중분류를 확인해 주세요.' };
   const attrs = Object.fromEntries(Object.entries({ ...patch.attrs, subtype: validSubtype(patch.seg, patch.attrs.subtype || '') }).filter(([, v]) => v));
+  // bought_at은 빈 문자열이 기본값인 not null 텍스트 열이다. 구매일을 비운 수정(직접 등록한 옷 등)은 null이 아니라 ''로 저장한다
   const { error } = await adminClient().from('clothes')
-    .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at, attrs, updated_at: new Date().toISOString() })
+    .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at || '', attrs, updated_at: new Date().toISOString() })
     .eq('id', id);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
