@@ -451,3 +451,59 @@
 .shot-request{gap:8px}
 .shot-request > .field{margin:0}
 .compose-dialog[data-kind=look]{max-width:none}
+/* 살롱: 쇼윈도에 건 룩 표시 */
+.window-badge{margin-left:10px;padding:1px 8px;border:1px solid var(--wood);border-radius:999px;font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--wood)}
+.look-card[data-window=true]{border-top-color:var(--wood)}
+
+/* ── 컨시어지 요청함: 겹겹이 쌓인 폴더 (받은 제안 / 보낸 요청, 보낸 요청 안에 진행 중·대기 중·실패)
+   색은 배경과 같은 종이 톤만, 이름표는 기본 글꼴. 이름표를 누르면 몸통 높이가 바뀌며 위아래로 미끄러진다 ── */
+.folder-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:none;min-height:34px}
+.folder-toolbar .eyebrow{font-size:9px}
+.folder-stack{flex:1 1 0;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:4px 10px 18px 0;overscroll-behavior:contain}
+.folder-stack.is-inner{flex:none;overflow:visible;padding:2px 0 0 14px}
+.file-folder{--fold:var(--surface);position:relative;display:flex;flex-direction:column;flex:none}
+.folder-stack.is-inner .file-folder{--fold:var(--white)}
+/* 겹쳐 쌓기: 뒤 폴더의 이름표가 앞 폴더 몸통 아래 끝에 걸친다 */
+.file-folder + .file-folder{margin-top:-12px}
+.file-folder:nth-child(2){--tab-x:34%}
+.folder-stack.is-inner .file-folder:nth-child(2){--tab-x:30%}
+.folder-stack.is-inner .file-folder:nth-child(3){--tab-x:58%}
+/* 이름표 */
+.file-tab{position:relative;z-index:1;align-self:flex-start;margin-left:var(--tab-x,0);display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 16px;
+  border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:var(--fold);color:var(--ink);font:500 13px/1 'Noto Sans KR',sans-serif;cursor:pointer;
+  box-shadow:0 -2px 5px #00000010}
+.file-tab small{min-width:18px;padding:1px 6px;border-radius:999px;background:var(--line);color:var(--ink);font-size:10px;text-align:center}
+.file-tab small[data-alert=true]{background:#a5402f;color:#fff}
+.file-tab:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.file-folder[data-open=true] > .file-tab{color:var(--ink);font-weight:600}
+/* 몸통: 접히면 가장자리만, 펼치면 내용 높이까지 (grid 행 높이로 미끄러지게) */
+.file-body-wrap{display:grid;grid-template-rows:0fr;margin-top:-1px;transition:grid-template-rows .38s cubic-bezier(.3,.7,.2,1)}
+.file-folder[data-open=true] > .file-body-wrap{grid-template-rows:1fr}
+.file-body{min-height:22px;overflow:hidden;padding:0 10px;border:1px solid var(--line);border-radius:0 12px 12px 12px;background:var(--fold);box-shadow:0 3px 10px #00000012;transition:padding .38s}
+.file-folder[data-open=true] > .file-body-wrap > .file-body{padding:10px 10px 22px}
+@media (prefers-reduced-motion: reduce){.file-body-wrap,.file-body{transition:none}}
+.file-body .tag-list{margin:0;padding:0;overflow:visible}
+.file-body .concierge-empty{margin:4px 2px;font-size:12px;color:var(--muted)}
+/* 종이 한 장 = 요청 한 건 */
+.slip{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:start;width:100%;margin-top:10px;padding:12px 12px 12px 10px;
+  border:1px solid var(--line);border-radius:3px;background:var(--white);color:var(--ink);text-align:left;cursor:pointer;box-shadow:0 1px 4px #00000014;transition:translate .2s,box-shadow .2s}
+.tag-list li:first-child .slip{margin-top:4px}
+.slip:hover{translate:2px 0}
+.slip[aria-current=true]{translate:6px 0;box-shadow:0 5px 14px #00000024;border-color:var(--wood-light)}
+.slip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.polaroid{position:relative;display:block;width:54px;padding:4px 4px 11px;background:#fff;box-shadow:0 1px 4px #00000026;rotate:-4deg}
+.tag-list li:nth-child(even) .polaroid{rotate:3deg}
+.polaroid img,.polaroid .ai-thumb-empty{display:block;width:46px;height:54px;object-fit:cover;object-position:center 15%;background:var(--surface)}
+.paperclip{position:absolute;top:-8px;right:8px;width:9px;height:22px;border:1.5px solid #9a9a96;border-radius:5px;rotate:8deg;z-index:1}
+.paperclip::after{content:'';position:absolute;inset:4px 1.5px 3px;border:1.5px solid #9a9a96;border-top:0;border-radius:0 0 4px 4px}
+.folder-text{display:grid;gap:3px;min-width:0}
+.folder-text small{font-size:10px;letter-spacing:.04em;color:var(--muted)}
+.folder-text b{font:500 13px/1.45 'Noto Sans KR',sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.folder-stamp{align-self:start;padding:4px 6px;border:3px dotted var(--white);outline:1px solid var(--line);outline-offset:-4px;background:var(--white);font:600 8px/1 'Noto Sans KR',sans-serif;letter-spacing:.14em;color:var(--muted);rotate:5deg}
+.folder-stamp[data-status=done]{color:#3c6a52}
+.folder-stamp[data-status=running]{color:var(--wood)}
+.folder-stamp[data-status=failed]{color:#a5402f}
+/* 접힌 폴더는 가장자리만 보이고 안의 종이는 감춘다 (펼칠 때 서서히 나타난다) */
+.file-body > *{transition:opacity .25s}
+.file-folder[data-open=false] > .file-body-wrap > .file-body > *{opacity:0;visibility:hidden;transition:opacity .15s,visibility 0s .15s}
+.file-folder[data-open=false] > .file-body-wrap > .file-body{min-height:14px}

@@ -12,12 +12,12 @@ import { FLOOR_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
-import { EMPTY_LIST_FILTER, type Api, type ListFilter, type Mode } from './types';
+import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
-const floorLabels = [[1, '쇼윈도'], [2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
+const floorLabels = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([1-5])$/)?.[1] || fallback);
+const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([2-5])$/)?.[1] || fallback);
 
 // PC 2단 화면(1000px 이상)에서는 상세를 Styling room 아래 칸에 넣는다
 const WIDE = '(min-width: 1000px)';
@@ -28,6 +28,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [items, setItems] = useState(initialItems);
   const [floor, setFloor] = useState(initialFloor);
   const [mode, setModeState] = useState<Mode>('boutique');
+  const [listView, setListViewState] = useState<ListViewKind>('grid');
   // 처음엔 닫힌 상태로 그린다. 열린 채로 시작하면 모바일에서 첫 1초 동안 패널이 진열장 위를 덮어 옷이 눌리지 않는다
   const [stylingOpen, setStylingOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -60,9 +61,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   // 처음 열 때 브라우저 저장값 복원 (서버 렌더와 어긋나지 않게 마운트 후에)
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
-    setFloor(floorFromHash(initialFloor));
+    const startFloor = floorFromHash(initialFloor);
+    setFloor(startFloor);
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
+    setListViewState(readLS<ListViewKind>(KEYS.listView, 'grid') === 'table' ? 'table' : 'grid');
     const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
     applyProfile(readLS(KEYS.profile, {}));
     // 주인은 DB에 저장된 내 정보(무드·피할 스타일)로 맞춘다
@@ -110,6 +113,21 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     return () => ro.disconnect();
   }, [floor, mode, expanded]);
 
+  // 옷장은 2층(의류)에서 시작한다. 페이지 이동 뒤 맨 위로 올리는 동작, 글꼴·그림이 늦게 들어와 높이가 바뀌는 것보다
+  // 늦게도 맞추도록 몇 번 다시 맞추고, 사용자가 먼저 움직이면 멈춘다
+  useEffect(() => {
+    const target = floorFromHash(initialFloor);
+    try { history.scrollRestoration = 'manual'; } catch { /* 무시 */ }
+    let stopped = false;
+    const stop = () => { stopped = true; };
+    const snap = () => { if (!stopped) document.getElementById('building-floor-' + target)?.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    const timers = [0, 120, 400, 900, 1600].map(ms => setTimeout(() => requestAnimationFrame(snap), ms));
+    document.fonts?.ready.then(() => requestAnimationFrame(snap));
+    const events = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
+    events.forEach(e => window.addEventListener(e, stop, { once: true, passive: true }));
+    return () => { stop(); timers.forEach(clearTimeout); events.forEach(e => window.removeEventListener(e, stop)); try { history.scrollRestoration = 'auto'; } catch { /* 무시 */ } };
+  }, [initialFloor]);
+
   useEffect(() => {
     const onHash = () => /^#floor-[1-5]$/.test(location.hash) && setFloor(floorFromHash(floor));
     window.addEventListener('hashchange', onHash);
@@ -123,7 +141,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         if (entry.isIntersecting) setFloor(Number((entry.target as HTMLElement).dataset.floor));
       }
     }, { rootMargin: '-35% 0px -55% 0px', threshold: 0 });
-    document.querySelectorAll('.sketch-floor').forEach(el => observer.observe(el));
+    document.querySelectorAll('.sketch-floor:not(.is-ground)').forEach(el => observer.observe(el));
     return () => observer.disconnect();
   }, [mode]);
 
@@ -155,13 +173,13 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
       lastWheel = now;
       if (continuing || now - lastMove < 480) return;
 
-      const sections = Array.from(document.querySelectorAll<HTMLElement>('.sketch-floor'));
+      const sections = Array.from(document.querySelectorAll<HTMLElement>('.sketch-floor:not(.is-ground)'));
       const current = sections.reduce((nearest, section) => {
         const distance = (element: HTMLElement) => Math.abs(element.getBoundingClientRect().top - parseFloat(getComputedStyle(element).scrollMarginTop));
         return distance(section) < distance(nearest) ? section : nearest;
       });
       const next = Number(current.dataset.floor) - Math.sign(event.deltaY);
-      if (next < 1 || next > 5) return;
+      if (next < 2 || next > 5) return;   // 1층(쇼윈도)은 입구 화면으로 옮겼다
       lastMove = now;
       changeFloor(next);
     };
@@ -170,10 +188,16 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     return () => window.removeEventListener('wheel', onWheel);
   }, [changeFloor, mode]);
 
+  // 목록 보기는 바둑판·표 두 가지. 목록이 아닐 때 고르면 목록으로 들어가며 그 방식으로 연다
+  const showList = (v: ListViewKind) => {
+    writeLS(KEYS.listView, v); setListViewState(v);
+    setMode('list');
+  };
   const setMode = (m: Mode) => {
     if (m === mode) return;
     writeLS(KEYS.mode, m); setModeState(m);
     if (m === 'list') setListFilterState(f => ({ ...f, floor: floor > 1 ? [String(floor)] : [], seg: [], subtype: [] }));
+    if (m === 'list') window.scrollTo({ top: 0, behavior: 'instant' });   // 진열의 층 위치가 아니라 목록 맨 위에서 시작한다
   };
 
   const persistLocal = (nextItems: Item[], nextEdits: Edits) => {
@@ -191,7 +215,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
 
   const api: Api = {
     items, visible, floor, mode, query, boutiqueFilter, selection, mood, detail, editing, info, expanded, offset,
-    listFilter, listEdit, picked, stage, dataMode, readOnly,
+    listFilter, listEdit, listView, picked, stage, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
     openDetail: (id, trigger, opts) => {
@@ -299,10 +323,13 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
           })()}
           <div className="mode-switch tool-modes" role="group" aria-label="보기 방식">
             <button type="button" data-mode="boutique" aria-pressed={mode === 'boutique'} aria-label="진열 보기" title="진열 보기" onClick={() => setMode('boutique')}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 7.5a2 2 0 1 1 2-2c0 1-.9 1.4-2 2.2V9m0 0L3.5 15.5c-.7.5-.4 1.5.5 1.5h16c.9 0 1.2-1 .5-1.5L12 9Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
+            </button>
+            <button type="button" data-mode="list" aria-pressed={mode === 'list' && listView === 'grid'} aria-label="바둑판 목록" title="바둑판 목록" onClick={() => showList('grid')}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
-            <button type="button" data-mode="list" aria-pressed={mode === 'list'} aria-label="목록 보기" title="목록 보기" onClick={() => setMode('list')}>
-              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+            <button type="button" data-mode="table" aria-pressed={mode === 'list' && listView === 'table'} aria-label="표 목록 (속성 전체)" title="표 목록 (속성 전체)" onClick={() => showList('table')}>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
           </div>
           {!readOnly && <button type="button" className="tool-icon tool-add" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={() => registerRef.current?.showModal()}>

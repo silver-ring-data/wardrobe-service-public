@@ -15,8 +15,9 @@ export async function updateItem(id: number, patch: { name: string; seg: string;
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   if (!patch.name.trim() || !isSeg(patch.seg)) return { ok: false, error: '이름과 중분류를 확인해 주세요.' };
   const attrs = Object.fromEntries(Object.entries({ ...patch.attrs, subtype: validSubtype(patch.seg, patch.attrs.subtype || '') }).filter(([, v]) => v));
+  // bought_at은 빈 문자열이 기본값인 not null 텍스트 열이다. 구매일을 비운 수정(직접 등록한 옷 등)은 null이 아니라 ''로 저장한다
   const { error } = await adminClient().from('clothes')
-    .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at, attrs, updated_at: new Date().toISOString() })
+    .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at || '', attrs, updated_at: new Date().toISOString() })
     .eq('id', id);
   return error ? { ok: false, error: error.message } : { ok: true };
 }
@@ -76,4 +77,23 @@ export async function deleteLook(id: string): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const { error } = await adminClient().from('outfits').delete().eq('id', id);
   return error ? { ok: false, error: error.message } : { ok: true };
+}
+
+/** 입구 쇼윈도에 거는 룩북 코디 (최대 2개, app_state key 'showcase'). 고른 게 모자라면 입구가 최근 착샷으로 채운다 */
+export async function getShowcase(): Promise<string[]> {
+  if (!supabaseEnabled() || !(await isAuthed())) return [];
+  const { data } = await adminClient().from('app_state').select('value').eq('key', 'showcase').maybeSingle();
+  const ids = (data?.value as { ids?: unknown } | null)?.ids;
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 2) : [];
+}
+
+/** 쇼윈도에 걸거나 내린다. 이미 두 개가 걸려 있으면 먼저 건 것을 내린다 */
+export async function setShowcase(lookId: string, on: boolean): Promise<Result & { ids?: string[] }> {
+  if (!supabaseEnabled()) return { ok: false, local: true };
+  if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '고를 수 없는 코디예요.' };
+  const now = (await getShowcase()).filter(id => id !== lookId);
+  const ids = on ? [...now, lookId].slice(-2) : now;
+  const { error } = await adminClient().from('app_state').upsert({ key: 'showcase', value: { ids }, updated_at: new Date().toISOString() });
+  return error ? { ok: false, error: error.message } : { ok: true, ids };
 }

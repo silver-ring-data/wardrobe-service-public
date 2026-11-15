@@ -8,7 +8,7 @@ import { applyNotes, applyTheme } from './theme';
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile' | 'settings';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
 const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '컨시어지'], ['lookbook', '/lookbook', '룩북']];
-// 내 정보·설정은 개인 화면이라 메뉴가 아니라 로고 옆 아이콘으로 둔다
+// 내 정보·설정은 개인 화면이라 메뉴가 아니라 오른쪽 끝 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
   ['settings', '/settings', '설정', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm7.4-3a7.4 7.4 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7.6 7.6 0 0 0-2-1.2L14.6 3h-4.2l-.4 2.6a7.6 7.6 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7.6 7.6 0 0 0 2 1.2l.4 2.6h4.2l.4-2.6a7.6 7.6 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z'],
@@ -26,7 +26,7 @@ const pageOf = (path: string): Page | null =>
  */
 export function SiteHeader() {
   const active = pageOf(usePathname() ?? '');
-  const onWardrobe = active === 'home' || active === 'wardrobe';
+  const onWardrobe = active === 'wardrobe';
   const toFloor = (e: React.MouseEvent, floor: number) => {
     if (!onWardrobe) return;
     e.preventDefault();
@@ -54,7 +54,16 @@ export function SiteHeader() {
   return (
     <header className="topbar" id="site-header">
       <div className="topbar-start">
-        <Link className="brand" href="/" onClick={e => toFloor(e, 1)}>MAISON EUN</Link>
+        <Link className="brand" href="/">MAISON EUN</Link>
+      </div>
+      <nav aria-label="주 메뉴">
+        {LINKS.map(([p, href, label]) => (
+          <Link key={p} href={href} aria-current={active === p ? 'page' : undefined}
+            onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{label}</Link>
+        ))}
+      </nav>
+      <div className="topbar-side">
+        <span className="account">PRIVATE WARDROBE</span>
         <span className="topbar-icons">
           {ICONS.map(([p, href, label, d]) => (
             <Link key={p} href={href} className="topbar-icon" aria-label={label} title={label} aria-current={active === p ? 'page' : undefined}>
@@ -63,13 +72,6 @@ export function SiteHeader() {
           ))}
         </span>
       </div>
-      <nav aria-label="주 메뉴">
-        {LINKS.map(([p, href, label]) => (
-          <Link key={p} href={href} aria-current={active === p || (p === 'wardrobe' && active === 'home') ? 'page' : undefined}
-            onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{label}</Link>
-        ))}
-      </nav>
-      <div className="topbar-side"><span className="account">PRIVATE WARDROBE</span></div>
     </header>
   );
 }

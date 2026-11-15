@@ -10,6 +10,7 @@ export const KEYS = {
   profile: 'maison-profile-v2',
   theme: 'boutique-theme',
   notes: 'maison-notes-v1',
+  listView: 'maison-list-view-v1',
 } as const;
 
 export function readLS<T>(key: string, fallback: T): T {

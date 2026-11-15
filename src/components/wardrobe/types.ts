@@ -2,6 +2,8 @@ import type { Item } from '@/lib/wardrobe';
 import type { BoutiqueFilter } from '@/lib/item-filter';
 
 export type Mode = 'boutique' | 'list';
+/** 목록 보기 방식: 바둑판 카드 · 표 */
+export type ListView = 'grid' | 'table';
 /** 목록 필터. 정렬 외에는 여러 값을 고를 수 있고, 빈 배열은 전체 */
 export type ListFilter = { floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; status: string[]; sort: string };
 export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], status: [], sort: 'recent' };
@@ -25,6 +27,7 @@ export type Api = {
   offset: Record<string, number>;
   listFilter: ListFilter;
   listEdit: boolean;
+  listView: ListView;
   picked: Set<number>;
   stage: { w: number; h: number };
   isSelected: (id: number) => boolean;

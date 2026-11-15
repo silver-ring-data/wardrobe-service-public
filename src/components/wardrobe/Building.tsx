@@ -129,7 +129,8 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
   };
   return <div className="maison-building modular-building" id="store-content" ref={stageRef}>
     <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
-    {[5,4,3,2,1].map(f => <section className="sketch-floor" id={'building-floor-' + f} key={f} data-floor={f}>
+    {/* 1층(쇼윈도)은 매장 입구(첫 화면)로 옮겼다. 옷장은 2~5층 */}
+    {[5,4,3,2].map(f => <section className="sketch-floor" id={'building-floor-' + f} key={f} data-floor={f}>
       <h2>{f}F <span>{floorNames[f]}</span></h2>
       {/* 층 소개 띠는 그 층 맨 위에 둔다. 층으로 스냅하면 자기 층 이름이 함께 보인다 */}
       <div className="building-storey-join" aria-hidden="true"><span>{f}F · {floorNames[f]}</span></div>
@@ -167,22 +168,24 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
       </section>;
     })}
     {focus && focus.floor === f && <FocusedBay api={api} bayKey={focus.key} items={items} />}
-    {/* 좌우 쇼윈도와 가운데 문을 각각 배치한다. */}
-    {f === 1 && <>
-      <div className="building-window is-left" aria-label="겨울 쇼윈도">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/interiors/modular-window-left-v1.webp" alt="버건디와 핑크 코디의 겨울 쇼윈도" />
-      </div>
-      <div className="building-window is-right" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/interiors/modular-window-right-v1.webp" alt="" />
-      </div>
-      <div className="building-door-glass" aria-hidden="true" />
-    </>}
       </div>
     </section>)}
+    {/* 1층 외관: 2층 아래가 땅에 닿아 보이도록 그림으로만 둔다. 층 이동·스크롤 대상이 아니다 (실제 1층은 입구 화면) */}
+    {/* data-floor를 1로 두지 않는다: 입구 화면(1층)과 달리 다른 층처럼 간판층과 간판 테두리를 얹는다 */}
+    <section className="sketch-floor is-ground" data-floor="ground" aria-hidden="true">
+      <div className="building-storey-join"><span>1F · {floorNames[1]}</span></div>
+      <div className="sketch-floor-scene">
+        {GROUND_WINDOWS.map((src, i) => <div key={src} className={'building-window ' + (i ? 'is-right' : 'is-left')}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt="" loading="lazy" />
+        </div>)}
+        <div className="building-door-glass" />
+      </div>
+    </section>
   </div>;
 }
+
+const GROUND_WINDOWS = ['/interiors/modular-window-left-v1.webp', '/interiors/modular-window-right-v1.webp'];
 
 // 이름표 하나가 여러 칸을 함께 가리키는 경우 (상의·하의, 팔찌·반지)
 const labelGroups: Record<string, string[]> = { top: ['top', 'bottom'], bracelets: ['bracelets', 'jewelry'] };

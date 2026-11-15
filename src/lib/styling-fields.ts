@@ -1,6 +1,6 @@
 import { categoryGroup, itemSubtype, type Attrs, type Item } from './wardrobe';
 
-const labels = {
+export const STYLING_LABELS = {
   "length": "기장",
   "fit": "핏 · 실루엣",
   "detail": "디테일",
@@ -22,7 +22,7 @@ const labels = {
   "drop_length": "드롭 길이",
   "pairing": "구성"
 } as const;
-type Field = keyof typeof labels;
+type Field = keyof typeof STYLING_LABELS;
 
 export function stylingFields(item: Item): [Field, string][] {
   const group = categoryGroup(item.seg).key;
@@ -42,7 +42,7 @@ export function stylingFields(item: Item): [Field, string][] {
   if (subtype === '스타킹') keys.push('sheerness');
   if (group === 'jewel') keys.push('metal_color', 'motif');
   if (['귀걸이', '귀찌', '이어커프'].includes(subtype)) keys.push('drop_length', 'pairing');
-  return keys.map(key => [key, labels[key]]);
+  return keys.map(key => [key, STYLING_LABELS[key]]);
 }
 
 export function stylingAttrs(item: Item): Attrs {
