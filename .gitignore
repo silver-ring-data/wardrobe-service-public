@@ -43,3 +43,6 @@ next-env.d.ts
 # 로컬 모드 이미지 (사용자 PC의 screens/assets 복사본)
 /public/local-assets
 !.env.local.example
+
+# PC AI 작업자 실행 기록
+/auto-register.log*

@@ -1,6 +1,6 @@
 // PC AI 작업자 (PC에서 실행: npm run auto-register)
 //
-// 0. 앱 「AI 작업함」의 AI 연결이 꺼져 있으면 처리하지 않고 5분마다 확인만 한다 (지금 하던 작업은 마친다).
+// 0. 앱 「AI 작업함」의 AI 연결이 꺼져 있으면 처리하지 않고 1분마다 확인만 한다 (지금 하던 작업은 마친다).
 //    AI 작업함의 요청(살까 말까 등)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
 //
 // 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
@@ -38,7 +38,7 @@ if (TOKEN.length < 32 || !/^https?:\/\//.test(BASE) || !DIR) {
 }
 const POLL_MS = 15_000;
 /** AI 연결이 꺼져 있을 때 확인 간격 */
-const IDLE_MS = 5 * 60_000;
+const IDLE_MS = 60_000;
 const STEP_TIMEOUT = 8 * 60_000;
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
@@ -554,7 +554,7 @@ async function main() {
       // 한 번만 실행할 때는 복사 완료 확인을 기다렸다가 폴더 사진까지 올린 뒤 처리한다
       if (ONCE) { await sleep(1500); await intakeFolder(); }
       enabled = await aiEnabled();
-      if (enabled !== wasEnabled) log(enabled ? 'AI 연결 켜짐: 대기 중인 요청을 처리합니다.' : 'AI 연결 꺼짐: 5분마다 확인만 합니다.');
+      if (enabled !== wasEnabled) log(enabled ? 'AI 연결 켜짐: 대기 중인 요청을 처리합니다.' : 'AI 연결 꺼짐: 1분마다 확인만 합니다.');
       wasEnabled = enabled;
       if (enabled) await processAll();
     } catch (e) { log('서버 확인 실패:', e instanceof Error ? e.message : e); }
