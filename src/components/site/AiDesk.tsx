@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { askConcierge, deleteAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PurchaseResult, QuestionResult } from '@/lib/ai-jobs';
@@ -9,13 +9,12 @@ import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candida
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import type { Item } from '@/lib/wardrobe';
-import { KEYS, writeLS } from '@/components/wardrobe/storage';
-import { AiConnection } from './AiConnection';
+import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
+import { aiPresence } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
-import { KIND_ICON, KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest } from './ConciergeRequest';
+import { KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
-import { FilterBar, type FilterField } from '@/components/wardrobe/FilterBar';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '비교', question: '질문' } as const;
@@ -32,10 +31,19 @@ const stampDate = (iso: string) => {
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
-// 요청함 폴더: 받은 제안, 그리고 보낸 요청 아래의 진행 중·대기 중·실패
-type FolderKey = 'inbox' | 'running' | 'waiting' | 'failed';
-const SENT_FOLDERS: [FolderKey, string, JobView['status']][] = [['running', '진행 중', 'running'], ['waiting', '대기 중', 'pending'], ['failed', '실패', 'failed']];
-const PERIODS = [['all', '전체 기간', 0], ['week', '최근 7일', 7], ['month', '최근 30일', 30]] as const;
+// 접수된 요청이 넘어가는 세 방. 방 이름·문구는 임시이며 톤은 GPT가 다듬는다
+type Room = { key: string; ko: string; staff: Animal; kinds: JobView['kind'][] };
+const ROOMS: Room[] = [
+  { key: 'salon', ko: '스타일링 살롱', staff: 'fox', kinds: ['outfit'] },
+  { key: 'studio', ko: '포토 스튜디오', staff: 'raccoon', kinds: ['look_image', 'model_samples'] },
+  { key: 'private', ko: '프라이빗 상담실', staff: 'owl', kinds: ['purchase', 'compare'] },
+];
+/** 흐름에서의 순서 (접수 → 준비 → 끝) */
+const STAGE: Record<string, number> = { pending: 0, running: 1, failed: 2, done: 2 };
+/** 요약 표시의 접수 줄에 놓는 네모 수. 넘치면 「+n」 */
+const TRAY_MAX = 14;
+/** 방마다 처음 보여 주는 완료 수 (가장 최근 하나 + 작은 쇼핑백 두 줄) */
+const SHELF_MAX = 9;
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
 // 시각은 서버와 브라우저가 같은 글자를 내도록 한국 시간(UTC+9)으로 직접 만든다 (toLocaleString은 환경마다 「AM」·「오전」이 달라 화면이 어긋났다)
@@ -86,44 +94,112 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
   );
 }
 
-/** 컨시어지: 왼쪽 요청 목록, 오른쪽에 고른 요청을 펼친다. 한 화면 안에 들어가고 펼친 칸은 스크롤하지 않는다 */
+/**
+ * 자리를 지키는 직원: 데스크의 컨시어지(펭귄), 살롱의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
+ * 한 가지 색 선화로 대략 그린 것이며 그림은 GPT가 다듬는다. dot = 채운 점, soft = 옅게 채운 면
+ */
+type StaffState = 'working' | 'idle' | 'away';
+type Animal = 'penguin' | 'fox' | 'raccoon' | 'owl';
+const ANIMALS: Record<Animal, React.ReactNode> = {
+  penguin: <>
+    <ellipse cx="24" cy="27" rx="13" ry="17" />
+    <path className="soft" d="M24 15c-6 0-9 6-9 13s4 13 9 13 9-6 9-13-3-13-9-13z" />
+    <path d="M11 24c-3 3-4 8-3 11M37 24c3 3 4 8 3 11" />
+    <circle className="dot" cx="20" cy="18" r="1.3" /><circle className="dot" cx="28" cy="18" r="1.3" />
+    <path className="dot" d="M22 21.5h4l-2 3z" />
+    <path className="dot" d="M24 29l-4.5-2.5v5zM24 29l4.5-2.5v5z" />
+  </>,
+  fox: <>
+    <path d="M8 6l4 15c0 10 6 18 12 21 6-3 12-11 12-21l4-15-11 8c-3-1-7-1-10 0z" />
+    <path className="soft" d="M12 22c4 0 8 4 12 13 4-9 8-13 12-13 0 9-6 17-12 20-6-3-12-11-12-20z" />
+    <circle className="dot" cx="18" cy="22" r="1.3" /><circle className="dot" cx="30" cy="22" r="1.3" />
+    <circle className="dot" cx="24" cy="38" r="1.8" />
+  </>,
+  raccoon: <>
+    <circle cx="12" cy="12" r="5" /><circle cx="36" cy="12" r="5" />
+    <path className="base" d="M7 26c0-9 8-15 17-15s17 6 17 15-8 15-17 15S7 35 7 26z" />
+    <path className="soft" d="M9 24c3-4 9-5 12-2l3 3 3-3c3-3 9-2 12 2-2 5-7 7-11 6l-4-3-4 3c-4 1-9-1-11-6z" />
+    <circle className="dot" cx="17.5" cy="24.5" r="1.4" /><circle className="dot" cx="30.5" cy="24.5" r="1.4" />
+    <path className="dot" d="M22 33h4l-2 2.5z" />
+  </>,
+  owl: <>
+    <path d="M9 8l7 5c5-3 11-3 16 0l7-5c1 5 1 9-1 12 3 10-3 22-14 22S7 30 10 20c-2-3-2-7-1-12z" />
+    <circle className="soft" cx="17.5" cy="21" r="6" /><circle className="soft" cx="30.5" cy="21" r="6" />
+    <circle className="dot" cx="17.5" cy="21" r="1.7" /><circle className="dot" cx="30.5" cy="21" r="1.7" />
+    <path className="dot" d="M22 26.5h4l-2 3.5z" />
+    <path d="M16 35c2.5 2 5 2 8 0 3 2 5.5 2 8 0" />
+  </>,
+};
+function Staff({ who, state, label }: { who: Animal; state: StaffState; label: string }) {
+  return (
+    <span className="svc-staff" data-state={state} data-who={who}>
+      <svg viewBox="0 0 48 48" width="44" height="44" aria-hidden="true">{ANIMALS[who]}</svg>
+      <small>{label}{state === 'working' && <i aria-hidden="true" />}</small>
+    </span>
+  );
+}
+
+/** 컨시어지: 위에 데스크(요청 → 접수), 아래에 세 방(준비 → 완료 선반). 한 화면 안에 들어가고, 요청을 누르면 방 위에 창으로 펼친다 */
 export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs: JobView[]; items: Item[] }) {
   const router = useRouter();
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다
   const shot = useLookShot(m => { setMsg(m); router.refresh(); }, prepareShot);
-  // 진행 중: 접수·준비 중·다시 요청 필요 / 받은 제안: 제안 도착 (얼굴 샘플은 설정의 매장 모델에서 본다)
-  // 메일함처럼 둘로 나눈다. 받은 제안: 도착한 제안(결과를 보는 곳) / 보낸 요청: 아직 끝나지 않은 요청(진행 중·대기 중·실패로 묶어 보여 준다)
-  // 이어서 묻기의 질문은 목록에 따로 두지 않고 원래 요청 아래에 붙인다
+  // 흐름: 데스크에서 요청·접수(pending) → 종류별 방에서 준비(running) → 같은 방 선반에 완료(done). 다시 요청이 필요한 것(failed)도 선반에서 표시를 달아 함께 본다
+  // 이어서 묻기의 질문은 따로 두지 않고 원래 요청에 붙인다. 얼굴 샘플 완료분은 설정의 매장 모델에서 본다
   const requests = jobs.filter(j => j.kind !== 'question');
   const questionsOf = (parentId: number) => jobs.filter(j => j.kind === 'question' && Number(j.input.parent_id) === parentId).sort((a, b) => a.id - b.id);
-  const inbox = requests.filter(j => j.status === 'done' && j.kind !== 'model_samples');
-  const sent = requests.filter(j => j.status !== 'done');
-  const byFolder: Record<FolderKey, JobView[]> = {
-    inbox, running: sent.filter(j => j.status === 'running'), waiting: sent.filter(j => j.status === 'pending'), failed: sent.filter(j => j.status === 'failed'),
-  };
-  const firstSub = (['running', 'waiting', 'failed'] as const).find(k => byFolder[k].length) ?? 'waiting';
-  const [outer, setOuter] = useState<'inbox' | 'sent'>(inbox.length || !sent.length ? 'inbox' : 'sent');
-  const [sub, setSub] = useState<'running' | 'waiting' | 'failed'>(firstSub);
-  const tab: FolderKey = outer === 'inbox' ? 'inbox' : sub;
-  const openFolder = (o: 'inbox' | 'sent', s2?: 'running' | 'waiting' | 'failed') => {
-    setOuter(o); if (s2) setSub(s2);
-    setOpenId(null); setLookIdx(0); setKindFilter([]);
-  };
+  const received = requests.filter(j => j.status === 'pending').sort((a, b) => a.id - b.id);
+  const inRoom = (room: Room) => requests.filter(j => j.status !== 'pending' && room.kinds.includes(j.kind) && !(j.kind === 'model_samples' && j.status === 'done'));
   const [openId, setOpenId] = useState<number | null>(null);
   const [lookIdx, setLookIdx] = useState(0);
-  // 왼쪽 목록 거르기·나열: 종류, 기간, 스타일리스트, 날짜순
-  const [filterOpen, setFilterOpen] = useState(false);
-  const [kindFilter, setKindFilter] = useState<string[]>([]);
-  const [period, setPeriod] = useState<string>('all');
-  const [stylist, setStylist] = useState<string[]>([]);
-  const [order, setOrder] = useState<string>('new');
   const [now, setNow] = useState(0);
+  // 열어 본 요청 id (이 브라우저에 기억). 아직 열어 보지 않은 완료 제안에 「새 제안」 띠를 단다
+  const [seen, setSeen] = useState<number[] | null>(null);
+  useEffect(() => {
+    const saved = readLS<number[] | null>(KEYS.seen, null);
+    const first = saved ?? jobs.filter(j => j.status === 'done' || j.status === 'failed').map(j => j.id);
+    if (!saved) writeLS(KEYS.seen, first);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 저장값 복원
+    setSeen(first);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만 읽는다
+  }, []);
+  // 방마다 지난 제안을 다 펼쳤는지
+  const [unfolded, setUnfolded] = useState<string[]>([]);
   const byId = new Map(items.map(it => [it.id, it]));
-  // 요청을 남기면 보낸 요청을 보여 준다
-  const request = useConciergeRequest(items, m => { setMsg(m); setOuter('sent'); setSub('waiting'); setOpenId(null); router.refresh(); });
+  const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
+  // 펼친 요청은 방 위에 창으로 연다
+  const paneRef = useRef<HTMLDialogElement>(null);
+  const current = requests.find(j => j.id === openId);
+  useEffect(() => {
+    const d = paneRef.current;
+    if (!d) return;
+    if (current && !d.open) d.showModal();
+    if (!current && d.open) d.close();
+  }, [current]);
+
+  // 앞으로 나아간 요청은 예전 자리에서 새 자리로 옮겨 놓는다 (데스크 → 방, 행택 → 쇼핑백). 새로 생긴 요청은 위에서 내려놓는다
+  const floorRef = useRef<HTMLDivElement>(null);
+  const placed = useRef<Map<string, { status: string; x: number; y: number }> | null>(null);
+  useLayoutEffect(() => {
+    const root = floorRef.current;
+    if (!root) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const before = placed.current;
+    const after = new Map<string, { status: string; x: number; y: number }>();
+    root.querySelectorAll<HTMLElement>('[data-job]').forEach(el => {
+      const r = el.getBoundingClientRect();
+      const at = { status: el.dataset.status ?? '', x: r.left, y: r.top };
+      after.set(el.dataset.job!, at);
+      const was = before?.get(el.dataset.job!);
+      if (still || !before || (was && STAGE[was.status] >= STAGE[at.status])) return;
+      if (was) el.animate([{ transform: `translate(${was.x - at.x}px, ${was.y - at.y}px)`, opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.3,.7,.2,1)' });
+      else el.animate([{ transform: 'translateY(-16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'ease-out' });
+    });
+    placed.current = after;
+  });
 
   useEffect(() => { document.body.dataset.page = 'ai'; }, []);
   // 주소에 ?new=종류가 있으면 새 요청 창을 바로 연다
@@ -159,7 +235,10 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
-  const pickRow = (id: number) => { setOpenId(id); setLookIdx(0); };
+  const pickRow = (id: number) => {
+    setOpenId(id); setLookIdx(0);
+    if (seen && !seen.includes(id)) { const next = [...seen, id].slice(-500); setSeen(next); writeLS(KEYS.seen, next); }
+  };
   const itemsOf = (ids: number[]) => ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
 
   // 요청 한 건의 공통 정보
@@ -184,25 +263,63 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return { input, baseItems, thumb, subject, detail, photos };
   };
 
-  // 폴더 안의 종이 한 장 = 요청 한 건. 클립으로 끼운 폴라로이드(맡긴 옷·착샷), 상태는 우표
-  const row = (job: JobView, active: boolean) => {
-    const { thumb, subject } = describe(job);
+  // 요청 한 건의 사진 (완료된 착샷은 착샷, 아니면 맡긴 옷·사진)
+  const photoOf = (job: JobView) => {
     const shot = job.kind === 'look_image' && job.status === 'done' ? (job.result as LookImageResult | null)?.image : null;
-    const photo = shot ? imgUrl(shot) : thumb;
+    return shot ? imgUrl(shot) : describe(job).thumb;
+  };
+  // 행택 = 아직 끝나지 않은 요청 (데스크에 접수된 것, 방에서 준비 중인 것)
+  const tag = (job: JobView, queue?: number) => {
+    const photo = photoOf(job);
     return (
       <li key={job.id}>
-        <button type="button" className="slip" aria-current={active || undefined} data-status={job.status} onClick={() => pickRow(job.id)}>
-          <span className="polaroid" aria-hidden="true">
-            <i className="paperclip" />
+        <button type="button" className="svc-tag" data-job={job.id} data-status={job.status} data-kind={job.kind} onClick={() => pickRow(job.id)}
+          aria-label={`${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : STATUS_LABEL[job.status]}`}
+          data-tip={`${KIND_LABEL[job.kind]} · ${describe(job).subject} · ${queue ? `대기 ${queue}번째` : STATUS_LABEL[job.status]}`}>
+          <span className="svc-tag-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>
+          <span className="svc-tag-photo" aria-hidden="true">
+            <i className="svc-tag-hole" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
           </span>
-          <span className="folder-text">
+          <span className="svc-tag-text">
             <small className="kind-label"><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
-            <b>{subject}</b>
-            <small>{STATUS_LABEL[job.status]} · {ago(job.status === 'done' ? job.updated_at : job.created_at, now)}</small>
+            <b>{describe(job).subject}</b>
+            <small>{queue ? `대기 ${queue}번째 · ` : ''}{STATUS_LABEL[job.status]} · {ago(job.status === 'pending' ? job.created_at : job.updated_at, now)}</small>
           </span>
           <span className="folder-stamp" data-status={job.status}>{STATUS_STAMP[job.status]}</span>
+        </button>
+      </li>
+    );
+  };
+  // 쇼핑백 = 완료된 제안. 이어서 물은 질문이 아직 답을 기다리면 꼬리표를 단다
+  // 방마다 가장 최근 제안 하나는 크게 놓고 제안의 첫마디를 함께 보여 준다
+  const summaryOf = (job: JobView) => {
+    const r = job.result as (Partial<OutfitResult> & { headline?: string; comment?: string }) | null;
+    return r?.headline || r?.comment || (r?.looks ?? []).map(l => l.title).join(' · ');
+  };
+  const bag = (job: JobView, featured = false) => {
+    const photo = photoOf(job);
+    const waiting = questionsOf(job.id).filter(q => q.status !== 'done').length;
+    const failed = job.status === 'failed';
+    const summary = !featured ? '' : failed ? job.error : summaryOf(job);
+    const fresh = !!seen && !seen.includes(job.id);
+    return (
+      <li key={job.id} data-featured={featured || undefined} data-fresh={(fresh && !failed) || undefined} data-failed={failed || undefined}>
+        <button type="button" className="svc-bag" data-job={job.id} data-status={job.status} onClick={() => pickRow(job.id)} title={describe(job).subject}>
+          <span className="svc-bag-body">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
+            <small>MAISON EUN</small>
+            {waiting > 0 && <em className="svc-bag-note">질문 {waiting}</em>}
+            {failed ? <em className="svc-bag-stamp">RETURNED</em> : fresh && <em className="svc-bag-new">새 제안</em>}
+          </span>
+          <span className="svc-bag-text">
+            {featured && <small className="eyebrow">{failed ? 'RETURNED' : 'LATEST'} · {KIND_LABEL[job.kind]}</small>}
+            <b>{describe(job).subject}</b>
+            {summary && <span className="svc-bag-summary">{summary}</span>}
+            <small>{failed && <strong>다시 요청 필요 · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
+          </span>
         </button>
       </li>
     );
@@ -382,7 +499,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           {job.status === 'failed'
             ? <p className="ai-status" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
             : <p className="pane-wait">{job.status === 'running'
-              ? '컨시어지가 지금 제안을 준비하고 있어요. 도착하면 「받은 제안」으로 옮겨져요.'
+              ? '컨시어지가 지금 제안을 준비하고 있어요. 완료되면 이 방의 완료 선반에 쇼핑백으로 놓여요.'
               : status.enabled ? '차례를 기다리고 있어요. 앞의 요청을 마치면 준비를 시작해요.' : '차례를 기다리고 있어요. AI 연결이 꺼져 있어 설정에서 켜면 시작해요.'}</p>}
         </div>
       </div>;
@@ -423,89 +540,95 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return <article className="pane-letter" data-kind={job.kind} data-status={job.status} key={job.id}>{head}{body}{foot}</article>;
   };
 
-  const folder = byFolder[tab];
-  // 폴더 한 권: 이름표와 몸통. 몸통은 늘 그려 두고 높이만 바꿔 펼치고 접는다 (위아래로 미끄러지는 모션)
-  const fileFolder = (key: string, label: string, n: number, open: boolean, onOpen: () => void, children: React.ReactNode, alert = false) => (
-    <section key={key} className="file-folder" data-folder={key} data-open={open}>
-      <button type="button" className="file-tab" aria-expanded={open} onClick={onOpen}>
-        {label}<small data-alert={alert}>{n}</small>
-      </button>
-      <div className="file-body-wrap" inert={!open}><div className="file-body">{children}</div></div>
-    </section>
-  );
-  // 폴더 안 종이 목록 (펼친 폴더만 거르기·나열을 적용한다)
-  const sheets = (k: FolderKey) => {
-    const jobs = k === tab ? list : byFolder[k];
-    return jobs.length ? <ol className="tag-list">{jobs.map(job => row(job, job === current))}</ol>
-      : <p className="concierge-empty">{k === tab && filtered ? '조건에 맞는 요청이 없어요.' : k === 'inbox' ? '아직 받은 제안이 없어요.' : '없음'}</p>;
+  // 누가 자리에 있는지: 컨시어지는 AI 연결과 PC 작업자 확인 시각, 실무자는 그 방에 준비 중인 요청이 있는지로 정한다
+  const presence = aiPresence(status, now);
+  const attending = status.enabled && presence.online;
+  const deskLabel = attending ? '응대 중' : presence.text.replace('컨시어지 ', '') + (status.enabled ? '' : ' · AI 연결 꺼짐 (설정에서 켤 수 있어요)');
+  // 펼친 창에서 이전·다음: 접수된 요청끼리, 또는 같은 방의 요청끼리 넘긴다
+  const roomList = (job: JobView) => {
+    const list = inRoom(ROOMS.find(r => r.kinds.includes(job.kind)) ?? ROOMS[0]);
+    return [...list.filter(j => j.status === 'running'), ...list.filter(j => j.status !== 'running').sort((a, b) => b.updated_at.localeCompare(a.updated_at))];
   };
-  const kindsInFolder = [...new Set(folder.map(j => j.kind))];
-  const stylists = [...new Set(folder.map(stylistOf))];
-  const days = PERIODS.find(p => p[0] === period)?.[2] ?? 0;
-  const list = folder
-    .filter(j => !kindFilter.length || kindFilter.includes(j.kind))
-    .filter(j => !stylist.length || stylist.includes(stylistOf(j)))
-    .filter(j => !days || !now || now - new Date(j.created_at).getTime() <= days * 86_400_000)
-    .sort((a, b) => (order === 'old' ? 1 : -1) * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime()));
-  const ordered = list;
-  const current = ordered.find(j => j.id === openId) ?? ordered[0];
-  const active = kindFilter.length + stylist.length + (period !== 'all' ? 1 : 0);
-  const filtered = active > 0;
-  const pick = <T,>(set: (v: T) => void) => (v: T) => { set(v); setOpenId(null); };
-  // 옷장과 같은 필터 막대: 종류(여러 개) · 기간 · 나열. 스타일리스트는 둘 이상일 때만 칸을 보인다
-  const fields: FilterField[] = [
-    { key: 'kind', label: '종류', value: kindFilter, options: kindsInFolder.map(k => [k, KIND_LABEL[k]]), onChange: pick(setKindFilter) },
-    { key: 'period', label: '기간', value: [period], single: true, options: PERIODS.map(([k, l]) => [k, l]), onChange: v => pick(setPeriod)(v[0] ?? 'all') },
-    ...(stylists.length > 1 ? [{ key: 'stylist', label: '스타일리스트', value: stylist, options: stylists.map(n => [n, n] as [string, string]), onChange: pick(setStylist) }] : []),
-    { key: 'order', label: '나열', value: [order], single: true, options: [['new', '최신 순'], ['old', '오래된 순']], onChange: v => setOrder(v[0] ?? 'new') },
-  ];
+  const siblings = !current ? [] : current.status === 'pending' ? received : roomList(current);
+  const at = current ? siblings.indexOf(current) : -1;
+
+  const tiles = status.owner && (
+    <div className="desk-asks" aria-label="새 요청">
+      {REQUEST_KINDS.map(k => (
+        <button key={k.key} type="button" className="button" onClick={() => request.open(k.key)}><KindIcon kind={k.icon} />{k.label}</button>
+      ))}
+    </div>
+  );
+
+  // 흐름은 위에서 아래로만 읽힌다: 01 데스크에서 요청 → 02 데스크에 접수 → 03 방에서 준비 → 04 같은 방 선반에 완료
+  // 왼쪽 단계 줄이 세 방에 걸쳐 같은 높이로 이어져, 방이 옆으로 나란해도 순서가 보인다
+  const floor = (
+      <div className="service-floor" ref={floorRef}>
+        <p className="svc-step" data-step="ask"><b>01</b>요청</p>
+        <p className="svc-step" data-step="recv"><b>02</b>접수{received.length > 0 && <em>{received.length}</em>}</p>
+        <section className="svc-desk" aria-label="컨시어지 데스크">
+          <div className="svc-desk-ask">
+            <span className="eyebrow">컨시어지에 부탁하기</span>
+            {tiles || <p className="concierge-empty">구경 중에는 요청할 수 없어요.</p>}
+          </div>
+          {/* 접수는 데스크의 컨시어지가 받는다 */}
+          <div className="svc-desk-tray">
+            <div className="svc-post" title={presence.text}><Staff who="penguin" state={attending ? 'idle' : 'away'} label={deskLabel} /></div>
+            {received.length
+              ? <ol className="svc-tags is-row">{received.map((j, i) => tag(j, i + 1))}{received.length > TRAY_MAX && <li className="svc-more">+{received.length - TRAY_MAX}</li>}</ol>
+              : <p className="concierge-empty">접수된 요청이 없어요.</p>}
+          </div>
+        </section>
+
+        <p className="svc-step" data-step="prep"><b>03</b>준비</p>
+        <p className="svc-step" data-step="done"><b>04</b>완료</p>
+        {ROOMS.map((room, i) => {
+          const list = inRoom(room);
+          const prep = list.filter(j => j.status === 'running');
+          const done = list.filter(j => j.status !== 'running').sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+          const working = prep.some(j => j.status === 'running');
+          const open = unfolded.includes(room.key);
+          return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 2 }} aria-label={room.ko}>
+            <div className="svc-room-prep">
+              <header className="svc-room-head"><h2>{room.ko}</h2></header>
+              {/* 접수 줄과 같은 모양: 왼쪽에 이 방의 실무자, 오른쪽에 맡은 요청 */}
+              <div className="svc-room-line">
+                <div className="svc-post"><Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '일하는 중' : attending ? '대기 중' : '자리 비움'} /></div>
+                {prep.length ? <ol className="svc-tags">{prep.map(j => tag(j))}</ol> : <p className="concierge-empty">준비 중인 요청이 없어요.</p>}
+              </div>
+            </div>
+            <div className="svc-room-done">
+              {done.length ? <>
+                <ol className="svc-bags">{(open ? done : done.slice(0, SHELF_MAX)).map((j, n) => bag(j, n === 0))}</ol>
+                {done.length > SHELF_MAX && <button type="button" className="svc-fold" aria-expanded={open}
+                  onClick={() => setUnfolded(v => open ? v.filter(k => k !== room.key) : [...v, room.key])}>{open ? '지난 제안 접기' : `지난 제안 ${done.length - SHELF_MAX}건 더 보기`}</button>}
+              </> : <div className="svc-shelf-empty"><span className="svc-bag-body" aria-hidden="true" /><p>아직 완료된 제안이 없어요.</p></div>}
+            </div>
+          </section>;
+        })}
+      </div>
+  );
 
   return <>
     <main className="ai-desk concierge">
       <div className="concierge-head">
         <div><span className="eyebrow">AT YOUR SERVICE</span><h1>Concierge</h1></div>
-        <AiConnection status={status} />
       </div>
       {msg && <p className="ai-status" role="status">{msg}</p>}
 
-      <div className="concierge-layout">
-        <aside className="concierge-list" aria-label="요청함">
-          {status.owner && <section className="request-tiles" aria-label="새 요청">
-            <span className="eyebrow">NEW REQUEST</span>
-            <div>
-              {REQUEST_KINDS.map(k => (
-                <button key={k.key} type="button" className="request-tile" onClick={() => request.open(k.key)}>
-                  <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d={KIND_ICON[k.icon]} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>
-                  <b>{k.label}</b>
-                  <small>{k.note}</small>
-                </button>
-              ))}
-            </div>
-          </section>}
-          {/* 요청함: 겹겹이 쌓인 폴더. 이름표를 누르면 그 폴더가 펼쳐지고 나머지는 이름표만 남는다 */}
-          <div className="folder-toolbar">
-            <span className="eyebrow">요청함</span>
-            {folder.length > 0 && <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={fields} active={active} summary={`${list.length}건`}
-              onReset={() => { setKindFilter([]); setPeriod('all'); setStylist([]); setOpenId(null); }} />}
-          </div>
-          <div className="folder-stack">
-            {fileFolder('inbox', '받은 제안', inbox.length, outer === 'inbox', () => openFolder('inbox'), sheets('inbox'))}
-            {/* 보낸 요청 폴더 안에 진행 중·대기 중·실패 폴더를 겹쳐 둔다 */}
-            {fileFolder('sent', '보낸 요청', sent.length, outer === 'sent', () => openFolder('sent'), (
-              <div className="folder-stack is-inner">
-                {SENT_FOLDERS.map(([k, label]) => fileFolder(k, label, byFolder[k].length, outer === 'sent' && sub === k,
-                  () => openFolder('sent', k as 'running' | 'waiting' | 'failed'), sheets(k), k === 'failed' && byFolder[k].length > 0))}
-              </div>
-            ), byFolder.failed.length > 0)}
-          </div>
-        </aside>
+      {floor}
 
-        <section className="concierge-pane" aria-label="펼친 요청">
-          {current ? opened(current)
-            : <div className="concierge-blank"><p>{tab !== 'inbox' ? '왼쪽 위에서 코디 추천·착샷·살까 말까를 부탁해 보세요.' : '제안이 도착하면 여기에서 펼쳐 볼 수 있어요.'}</p></div>}
-        </section>
-      </div>
-
+      {/* 행택·쇼핑백을 누르면 방 위에 펼친다 */}
+      <dialog ref={paneRef} className="svc-open" aria-label="펼친 요청" onClose={() => setOpenId(null)}
+        onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <button type="button" className="close" aria-label="닫기" onClick={() => paneRef.current?.close()}>×</button>
+        <div className="concierge-pane">{current && opened(current)}</div>
+        {siblings.length > 1 && <nav className="svc-open-nav" aria-label="다른 요청">
+          <button type="button" disabled={at <= 0} onClick={() => pickRow(siblings[at - 1].id)}>‹ 이전</button>
+          <span>{at + 1} / {siblings.length}</span>
+          <button type="button" disabled={at >= siblings.length - 1} onClick={() => pickRow(siblings[at + 1].id)}>다음 ›</button>
+        </nav>}
+      </dialog>
       {status.owner && request.dialog}
       {peek.dialog}
       {shot.dialog}

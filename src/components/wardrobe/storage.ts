@@ -10,6 +10,8 @@ export const KEYS = {
   profile: 'maison-profile-v2',
   theme: 'boutique-theme',
   notes: 'maison-notes-v1',
+  desk: 'maison-desk-v1',
+  seen: 'maison-seen-v1',
   listView: 'maison-list-view-v1',
 } as const;
 

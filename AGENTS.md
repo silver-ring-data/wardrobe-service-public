@@ -62,11 +62,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 경로 | 내용 |
 |---|---|
 | `src/app/actions.ts` | 옷·룩북 서버 액션 |
-| `src/app/settings-actions.ts` | 내 정보·테마·손글씨 메모 표시 (`profile.data`) |
+| `src/app/settings-actions.ts` | 내 정보·테마·손글씨 메모 표시·컨시어지 접수·준비 표시 (`profile.data`). 화면 설정은 `SiteHeader`가 `html[data-theme]`·`[data-notes]`·`[data-desk]`로 걸고 CSS가 따른다 |
 | `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
 | `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
-| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 왼쪽 요청 목록(받은 제안·진행 중)과 오른쪽에 펼친 요청(스크롤 없이 사진 옆에 Styling room처럼 옷을 놓는다). 「새 요청」 창에서 코디 추천·착샷·살까 말까·비교를 고른다. 살까 말까·비교는 후보 옷 상품컷(`products/candidates/`, `src/lib/candidate.ts`)을 만들어 내 옷과 함께 코디 보드에 놓는다. 받은 제안에는 이어서 물을 수 있다(`question` 작업, `input.parent_id`로 원래 요청에 붙는다). 매장 모델 얼굴 보관함은 설정(`ModelDesk`), 착샷마다 쓸 얼굴은 착샷 요청에서 고른다(`ShotForm`). 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 켜고 끄기는 설정에서만, 컨시어지·새 옷 넣기는 상태만)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
+| `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 매장 한 층처럼 위에 데스크(01 요청 → 02 접수), 아래에 세 방(스타일링 살롱=코디 추천, 포토 스튜디오=착샷, 프라이빗 상담실=살까 말까·비교)이 나란히 있고 방마다 03 준비 → 04 완료 선반이 위에서 아래로 이어진다. 접수·준비 줄은 높이가 고정이라 완료 선반 시작 위치가 움직이지 않는다. 끝난 요청(완료·다시 요청 필요)은 모두 완료 선반에 놓이고, 요청을 누르면 방 위에 창으로 펼친다(스크롤 없이 사진 옆에 Styling room처럼 옷을 놓는다, 같은 방의 이전·다음). 데스크와 방마다 직원(펭귄·여우·너구리·부엉이)이 응대 중/일하는 중/대기 중/자리 비움을 보여 주고, 상태가 바뀐 요청은 예전 자리에서 새 자리로 옮겨 간다. 접수·준비 표시(요약=작은 네모 / 자세히=행택)는 설정에서 고른다. 열어 본 제안은 브라우저에 기억해 안 본 것에 「새 제안」 띠를 단다. 로컬 모드 개발 서버에서는 예시 요청(`src/data/demo-jobs.ts`, 20초마다 한 건씩 진행)으로 화면을 확인한다. 「새 요청」 창에서 코디 추천·착샷·살까 말까·비교를 고른다. 살까 말까·비교는 후보 옷 상품컷(`products/candidates/`, `src/lib/candidate.ts`)을 만들어 내 옷과 함께 코디 보드에 놓는다. 받은 제안에는 이어서 물을 수 있다(`question` 작업, `input.parent_id`로 원래 요청에 붙는다). 매장 모델 얼굴 보관함은 설정(`ModelDesk`), 착샷마다 쓸 얼굴은 착샷 요청에서 고른다(`ShotForm`). 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 켜고 끄기는 설정에서만, 컨시어지·새 옷 넣기는 상태만)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
 | `src/lib/attr-options.ts` | 옷 속성 선택지 (색·소재·기장 등). 정보 수정 화면·AI 분석이 이 목록만 쓴다. 목록 밖 내용은 비고로 |
 | `src/lib/item-filter.ts` | Boutique 필터 (소분류·계절·용도·분위기·색 계열) |
