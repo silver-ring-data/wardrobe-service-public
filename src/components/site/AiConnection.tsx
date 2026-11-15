@@ -3,8 +3,8 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { setAiConnection, type AiStatus } from '@/app/ai-job-actions';
 
-/** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 5분마다 확인한다 */
-const ONLINE_MS = { on: 2 * 60_000, off: 7 * 60_000 };
+/** PC 작업자는 켜져 있으면 15초, 꺼져 있으면 1분마다 확인한다 (앱에서 켜면 1분 안에 일을 시작한다) */
+const ONLINE_MS = { on: 2 * 60_000, off: 3 * 60_000 };
 
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));

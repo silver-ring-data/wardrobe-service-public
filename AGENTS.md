@@ -53,7 +53,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 로컬 (키 없음) | `npm install` → `npm run dev` | `src/data/seed-items.json`, 편집은 브라우저 저장. 화면 작업은 이걸로 충분 |
 | Supabase | `.env.local`에 키 (`.env.local.example` 참고) | DB + Storage |
-| PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`) | Codex CLI(`codex login`, ChatGPT 계정)로 컨시어지(/ai) 요청과 상품컷 대기열을 처리. 컨시어지의 AI 연결이 꺼져 있으면 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
+| PC AI 작업자 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR` → `npm run auto-register` (한 번만: `-- --once`). 로그인 때 창 없이 자동 시작: `scripts/auto-register/install-autostart.ps1` (작업자를 돌릴 폴더에서 한 번 실행, 기록은 `auto-register.log`) | Codex CLI(`codex login`, ChatGPT 계정)로 컨시어지(/ai) 요청과 상품컷 대기열을 처리. 앱의 AI 연결(on/off)이 스위치다: 꺼져 있으면 1분마다 확인만 하고 쉰다. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 
 확인: `npx next build` · `npx eslint src`. 화면은 PC 1440×900 기준으로 본다. **모바일은 당분간 고려하지 않는다** (2026-11-15 결정, #10 보류). 모바일 때문에 PC 화면을 바꾸지 않는다.
 
