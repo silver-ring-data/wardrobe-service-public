@@ -1,16 +1,14 @@
 import 'server-only';
 // 상품컷 대기열. 새 옷은 어디서 들어오든(앱 등록 창·ChatGPT·PC 감시 폴더) 원본만 올려 대기열에 넣고,
 // PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들어 completeInbox로 바꿔 넣는다.
-import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { cleanAttrs } from '@/lib/clean-attrs';
+import { normalizeCut } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 export const INBOX_PREFIX = 'products/inbox/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 const MAX_ORIGINAL = 8 * 1024 * 1024;
-/** 진열용 상품컷의 긴 변 (Storage에는 압축본만 둔다) */
-const CUT_SIZE = 1200;
 
 export class InboxError extends Error {}
 export const isSeg = (s: string): s is Seg => CATS.some(c => c[0] === s);
@@ -95,16 +93,7 @@ export async function completeInbox(id: number, c: Completion): Promise<{ id: nu
   const name = c.name.trim().slice(0, 200);
   if (!name) throw new InboxError('상품명이 필요합니다.');
 
-  const resized = await sharp(c.cut).ensureAlpha().resize(CUT_SIZE, CUT_SIZE, { fit: 'inside', withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
-  const { width: W, height: H } = resized.info;
-  const r = (v: number) => Math.round(v * 10_000) / 10_000;
-  let bounds: Item['bounds'] = null;
-  try {
-    const t = (await sharp(resized.data).trim({ threshold: 10 }).toBuffer({ resolveWithObject: true })).info;
-    const left = -(t.trimOffsetLeft ?? 0), top = -(t.trimOffsetTop ?? 0);
-    bounds = { x: r(left / W), y: r(top / H), w: r(t.width / W), h: r(t.height / H), aspect: r(W / H) };
-  } catch { /* 잘라낼 여백이 없으면 진열장이 이미지 전체를 쓴다 */ }
-  const webp = await sharp(resized.data).webp({ quality: 90, alphaQuality: 100 }).toBuffer();
+  const { webp, bounds } = await normalizeCut(c.cut);
 
   const client = db();
   const path = `products/user/${id}-${Date.now()}.webp`;

@@ -2,20 +2,22 @@
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { requestOutfit, requestPurchase } from '@/app/ai-job-actions';
+import { requestCompare, requestOutfit, requestPurchase } from '@/app/ai-job-actions';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
 import { ShotForm, type ShotTarget } from './LookShot';
 
-// 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까). 컨시어지 페이지와 Styling room이 같은 창을 연다.
+// 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까 · 비교). 컨시어지 페이지와 Styling room이 같은 창을 연다.
 // 요청과 결과는 모두 컨시어지에 모이고, Styling room에서는 담은 옷으로 바로 부탁할 수 있다.
 
-// 종류마다 다른 그림: 코디 추천(옷걸이), 착샷(카메라), 살까 말까(쇼핑백), 매장 모델 얼굴(얼굴)
+// 종류마다 다른 그림: 코디 추천(옷걸이), 착샷(카메라), 살까 말까(쇼핑백), 비교(나란히 선 행택 둘), 질문(말풍선), 매장 모델 얼굴(얼굴)
 export const KIND_ICON = {
   outfit: 'M12 6a2 2 0 1 1 2 2c-1 .4-2 1-2 2v1M12 11 3.5 17.5c-.6.5-.3 1.5.5 1.5h16c.8 0 1.1-1 .5-1.5L12 11Z',
   look_image: 'M4 8h3l2-2.5h6L17 8h3v11H4V8Zm8 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z',
   purchase: 'M5 8h14l-1 12H6L5 8Zm4 0V6a3 3 0 0 1 6 0v2',
+  compare: 'M3 9l3-3h5v13H3V9Zm10 0 3-3h5v13h-8V9ZM6.5 9.5h.01M16.5 9.5h.01',
+  question: 'M4 5h16v11h-9l-4 3.5V16H4V5Zm5 5h.01M12 10h.01M15 10h.01',
   model_samples: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6',
 } as const;
 export const KindIcon = ({ kind }: { kind: keyof typeof KIND_ICON }) => (
@@ -139,13 +141,72 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
   );
 }
 
+/** 비교 후보 한 칸: 사진 또는 쇼핑몰 링크 */
+type Slot = { file: File | null; preview: string; link: string };
+const EMPTY_SLOT: Slot = { file: null, preview: '', link: '' };
+const filled = (s: Slot) => !!s.file || /^https:\/\//.test(s.link.trim());
 
+/** 새 요청 · 비교: 후보 2~3개 중 하나를 고른다. 후보마다 사진이나 쇼핑몰 링크 하나 */
+function CompareRequest({ onDone }: { onDone: (msg: string) => void }) {
+  const [slots, setSlots] = useState<Slot[]>([EMPTY_SLOT, EMPTY_SLOT, EMPTY_SLOT]);
+  const [memo, setMemo] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const set = (i: number, s: Partial<Slot>) => setSlots(all => all.map((x, j) => (j === i ? { ...x, ...s } : x)));
+  const pick = (i: number, f?: File) => {
+    if (!f || !/^image\/(png|jpeg|webp)$/.test(f.type)) return;
+    set(i, { file: f, preview: URL.createObjectURL(f), link: '' });
+  };
+  const count = slots.filter(filled).length;
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try {
+      const d = new FormData();
+      // 빈 칸은 건너뛰고 채운 후보만 순서대로 보낸다
+      let n = 0;
+      for (const s of slots.filter(filled)) {
+        if (s.file) d.set(`image_${n}`, await shrinkPhoto(s.file)); else d.set(`link_${n}`, s.link.trim());
+        n++;
+      }
+      d.set('memo', memo.trim());
+      const r = await requestCompare(d);
+      if (!r.ok) return setError(r.error);
+      onDone('비교를 요청했어요. 고른 후보와 이유가 「받은 제안」에 도착해요.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <form className="letter-compose compare-request" onSubmit={submit}>
+      <span className="eyebrow">WHICH ONE?</span>
+      <div className="compare-slots">
+        {slots.map((s, i) => (
+          <div key={i} className="compare-slot">
+            <small>후보 {i + 1}{i === 2 ? ' (선택)' : ''}</small>
+            <label className="purchase-photo" data-filled={!!s.preview}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {s.preview ? <img src={s.preview} alt={`후보 ${i + 1}`} /> : <span>＋ 사진</span>}
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(i, e.target.files?.[0])} />
+            </label>
+            <input type="url" inputMode="url" aria-label={`후보 ${i + 1} 쇼핑몰 링크`} placeholder="또는 링크 https://…" value={s.link}
+              onChange={e => set(i, { link: e.target.value, file: null, preview: '' })} />
+          </div>
+        ))}
+      </div>
+      <label className="field">메모 (선택)
+        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요" />
+      </label>
+      {error && <p className="ai-status" data-state="error">{error}</p>}
+      <button className="button primary" type="submit" disabled={busy || count < 2}>{busy ? '남기는 중…' : '요청 남기기'}</button>
+    </form>
+  );
+}
 
-export type RequestKind = 'outfit' | 'look' | 'purchase';
+export type RequestKind = 'outfit' | 'look' | 'purchase' | 'compare';
 export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
   { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
   { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
   { key: 'purchase', label: '살까 말까', note: '사기 전에 옷장과 비교', icon: 'purchase' },
+  { key: 'compare', label: '비교', note: '후보 중 하나 고르기', icon: 'compare' },
 ];
 
 /** 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다 */
@@ -179,6 +240,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
       {session > 0 && kind === 'outfit' && <OutfitRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} prepare={prepareShot} />}
       {session > 0 && kind === 'purchase' && <PurchaseRequest key={session} onDone={done} />}
+      {session > 0 && kind === 'compare' && <CompareRequest key={session} onDone={done} />}
       <p className="muted post-hint">요청과 제안은 컨시어지에 모여요. 새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
     </dialog>
   );

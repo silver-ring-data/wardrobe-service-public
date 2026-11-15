@@ -1,16 +1,26 @@
 import { NextResponse } from 'next/server';
-import { getJob, getModelFace } from '@/lib/ai-jobs';
+import { getJob, getModelFace, listQuestions } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { bodyProfile, getAllItems } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
-// 착샷 작업에 필요한 정보: 코디 옷(상품컷 경로 포함), 내 체형, 매장 모델 얼굴 (PC 작업자 전용)
+// 작업에 필요한 정보 (PC 작업자 전용)
+// - 착샷: 코디 옷(상품컷 경로 포함), 내 체형, 매장 모델 얼굴
+// - 이어서 묻기: 원래 요청과 앞선 질문·답
 export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) {
   if (!inboxAuthorized(req)) return unauthorized();
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
     const job = await getJob(id);
+    // 이어서 묻기: 원래 요청(입력·결과)과 앞서 주고받은 질문·답
+    if (job.kind === 'question') {
+      const parentId = Number(job.input.parent_id);
+      const parent = await getJob(parentId);
+      const thread = (await listQuestions(parentId)).filter(q => q.id < id && q.status === 'done')
+        .map(q => ({ question: String(q.input.question ?? ''), answer: String((q.result as { answer?: unknown } | null)?.answer ?? '') }));
+      return NextResponse.json({ parent: { kind: parent.kind, input: parent.input, result: parent.result }, thread });
+    }
     const ids = Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : [];
     const all = await getAllItems();
     const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)

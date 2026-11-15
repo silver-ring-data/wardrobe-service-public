@@ -66,6 +66,48 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
   } catch (e) { return failure(e); }
 }
 
+/** 후보 하나의 사진: 올린 사진, 또는 쇼핑몰 링크의 대표 사진과 상품명 */
+async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: number) {
+  if (file instanceof File && file.size) return { image: { buf: file as Blob, type: file.type }, name: '', source_url: '' };
+  if (!/^https:\/\//.test(link)) throw new JobError(`후보 ${n}의 사진이나 링크를 넣어 주세요.`);
+  let page;
+  try { page = await readProductLink(link); } catch (e) { throw new JobError(`후보 ${n}: ${e instanceof LinkError ? e.message : '링크를 읽지 못했어요.'}`); }
+  if (!page.image_url) throw new JobError(`후보 ${n}의 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.`);
+  try { return { image: await fetchProductImage(page.image_url), name: page.title.slice(0, 100), source_url: page.url.slice(0, 1000) }; }
+  catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.`); }
+}
+
+/** 상품 비교 요청: 후보 2~3개(각각 사진 또는 쇼핑몰 링크) + 메모. 사진은 후보 순서대로 input.images에 둔다 */
+export async function requestCompare(form: FormData): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const picked: Awaited<ReturnType<typeof candidatePhoto>>[] = [];
+    for (let i = 0; i < 3; i++) {
+      const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim();
+      if (!(file instanceof File && file.size) && !link) continue;
+      picked.push(await candidatePhoto(file, link, i + 1));
+    }
+    if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
+    const id = await createJob('compare', {
+      memo: String(form.get('memo') || '').trim().slice(0, 300),
+      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url })),
+    }, picked.map(p => p.image));
+    return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
+/** 받은 제안에 이어서 묻기. 질문은 원래 요청에 붙고, 작업자가 앞의 대화와 함께 답한다 */
+export async function askConcierge(parentId: number, question: string): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const text = question.trim().slice(0, 300);
+  if (!text) return { ok: false, error: '질문을 적어 주세요.' };
+  try {
+    const parent = await getJob(parentId);
+    if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare'].includes(parent.kind)) return { ok: false, error: '제안이 도착한 요청에만 물어볼 수 있어요.' };
+    return { ok: true, id: await createJob('question', { parent_id: parentId, question: text }) };
+  } catch (e) { return failure(e); }
+}
+
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };

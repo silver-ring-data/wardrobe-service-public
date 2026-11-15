@@ -4,9 +4,11 @@ import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
-import type { Item } from '@/lib/wardrobe';
+import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
+import { normalizeCut } from '@/lib/cut';
+import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 
-export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples';
+export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
 export type AiJob = {
   id: number; kind: JobKind; status: JobStatus; input: Record<string, unknown>; image: string | null;
@@ -41,21 +43,34 @@ export const setAiEnabled = (enabled: boolean) => patchAiState({ enabled });
 export const touchWorker = () => patchAiState({ worker_seen_at: new Date().toISOString() });
 
 // ── 작업 ─────────────────────────────────────────────
-export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: { buf: Blob | Buffer; type: string }): Promise<number> {
+type JobPhoto = { buf: Blob | Buffer; type: string };
+
+/** 작업을 넣는다. 사진이 여러 장이면(비교 후보) 첫 장을 image에, 전부를 input.images에 순서대로 둔다 */
+export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: JobPhoto | JobPhoto[]): Promise<number> {
   const client = db();
-  let path: string | null = null;
-  if (image) {
-    if (!IMAGE_TYPE.test(image.type)) throw new JobError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
-    path = `${JOB_IMAGE_PREFIX}${Date.now()}.${image.type.split('/')[1].replace('jpeg', 'jpg')}`;
-    const up = await client.storage.from(BUCKET).upload(path, image.buf, { contentType: image.type });
+  const photos = image ? (Array.isArray(image) ? image : [image]) : [];
+  const paths: string[] = [];
+  for (const [i, p] of photos.entries()) {
+    if (!IMAGE_TYPE.test(p.type)) throw new JobError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
+    const path = `${JOB_IMAGE_PREFIX}${Date.now()}-${i}.${p.type.split('/')[1].replace('jpeg', 'jpg')}`;
+    const up = await client.storage.from(BUCKET).upload(path, p.buf, { contentType: p.type });
     if (up.error) throw new JobError('사진을 올리지 못했습니다: ' + up.error.message);
+    paths.push(path);
   }
-  const { data, error } = await client.from('ai_jobs').insert({ kind, input, image: path }).select('id').single();
+  const { data, error } = await client.from('ai_jobs')
+    .insert({ kind, input: paths.length > 1 ? { ...input, images: paths } : input, image: paths[0] ?? null }).select('id').single();
   if (error) throw new JobError('작업을 저장하지 못했습니다: ' + error.message);
   return data.id;
 }
 
-export async function listJobs(limit = 30): Promise<AiJob[]> {
+/** 이어서 묻기의 질문들 (오래된 순) */
+export async function listQuestions(parentId: number): Promise<AiJob[]> {
+  const { data, error } = await db().from('ai_jobs').select('*').eq('kind', 'question').eq('input->>parent_id', String(parentId)).order('id');
+  if (error) throw new JobError('질문을 불러오지 못했습니다: ' + error.message);
+  return data as AiJob[];
+}
+
+export async function listJobs(limit = 60): Promise<AiJob[]> {
   const { data, error } = await db().from('ai_jobs').select('*').order('id', { ascending: false }).limit(limit);
   if (error) throw new JobError('작업 목록을 불러오지 못했습니다: ' + error.message);
   return data as AiJob[];
@@ -112,35 +127,125 @@ export async function retryJob(id: number) {
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
 }
 
+/** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다 */
 export async function deleteJob(id: number) {
   const job = await getJob(id);
-  if (job.image) await db().storage.from(BUCKET).remove([job.image]);
+  const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
+  const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
+  const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
+    .filter((p): p is string => !!p && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
+  if (files.length) await db().storage.from(BUCKET).remove(files);
+  if (job.kind !== 'question') {
+    const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
+    if (error) throw new JobError('질문을 지우지 못했습니다: ' + error.message);
+  }
   const { error } = await db().from('ai_jobs').delete().eq('id', id);
   if (error) throw new JobError('작업을 지우지 못했습니다: ' + error.message);
 }
 
 // ── 결과 검증 ────────────────────────────────────────
+const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+type Verdict = 'buy' | 'think' | 'skip';
+const verdictOf = (v: unknown): Verdict => (['buy', 'think', 'skip'].includes(String(v)) ? v as Verdict : 'think');
+type Duplicate = { id: number; level: 'same' | 'similar'; why: string };
+const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.isArray(raw) ? raw : []).map(d => d as Record<string, unknown>)
+  .filter(d => ids.has(Number(d.id))).slice(0, 8)
+  .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
+
+/**
+ * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.
+ * 예전 결과에는 pair_ids(같이 입을 옷 목록)만 있다.
+ */
 export type PurchaseResult = {
   name: string; seg: string; subtype: string;
-  verdict: 'buy' | 'think' | 'skip'; headline: string; reason: string;
-  duplicates: { id: number; level: 'same' | 'similar'; why: string }[];
+  verdict: Verdict; headline: string; reason: string;
+  duplicates: Duplicate[];
   pair_ids: number[];
+  candidate?: Candidate;
+  looks?: CandidateLook[];
 };
 
+/** 작업자가 만든 후보 옷 상품컷 정보를 확인한다. 형식이 맞지 않으면 버린다 (화면은 코디 보드 대신 원본 사진을 보여 준다) */
+export function cleanCandidate(raw: unknown): Candidate | undefined {
+  const o = (raw ?? null) as Record<string, unknown> | null;
+  if (!o || typeof o.image !== 'string' || !o.image.startsWith(CANDIDATE_PREFIX) || o.image.includes('..')) return undefined;
+  if (!CATS.some(c => c[0] === o.seg)) return undefined;
+  const b = o.bounds as Record<string, unknown> | null;
+  const n = (v: unknown, max = 1) => typeof v === 'number' && v >= 0 && v <= max;
+  const bounds = b && n(b.x) && n(b.y) && n(b.w) && n(b.h) && n(b.aspect, 20)
+    ? { x: b.x as number, y: b.y as number, w: b.w as number, h: b.h as number, aspect: b.aspect as number } : null;
+  const attrs = Object.fromEntries(Object.entries((o.attrs ?? {}) as Record<string, unknown>)
+    .filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && typeof v === 'string' && v.trim()).slice(0, 30)
+    .map(([k, v]) => [k, str(v, 80)]));
+  return { name: str(o.name, 100) || '후보 옷', seg: o.seg as Seg, subtype: str(o.subtype, 20), image: o.image, bounds, attrs };
+}
+
+/**
+ * 후보 옷을 넣은 코디에서 진열 중인 내 옷 id만 남긴다. 후보 옷과 한여름·한겨울이 부딪히는 옷은 빼고,
+ * 같은 조합은 하나만 둔다. 후보 옷 상품컷이 없으면 계절 확인 없이 id만 거른다.
+ */
+export function cleanCandidateLooks(raw: unknown, owned: Item[], candidate?: Candidate): CandidateLook[] {
+  const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
+  const cand = candidate && candidateItem(candidate, 0, '');
+  const seen = new Set<string>();
+  const looks: CandidateLook[] = [];
+  for (const l of Array.isArray(raw) ? raw : []) {
+    const o = (l ?? {}) as Record<string, unknown>;
+    const item_ids = [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number))]
+      .filter(id => byId.has(id) && (!cand || compatible(cand, byId.get(id)!))).slice(0, 7);
+    const key = [...item_ids].sort((a, b) => a - b).join(',');
+    if (!item_ids.length || seen.has(key)) continue;
+    seen.add(key);
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+  }
+  return looks.slice(0, 3);
+}
+
 /** PC 작업자가 보낸 살까 말까 결과에서 형식과 옷 id를 확인한다 (없는 옷 id는 버린다) */
-export function cleanPurchase(raw: unknown, owned: Pick<Item, 'id'>[]): PurchaseResult {
+export function cleanPurchase(raw: unknown, owned: Item[]): PurchaseResult {
   const o = (raw ?? {}) as Record<string, unknown>;
   const ids = new Set(owned.map(it => it.id));
-  const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
-  const verdict = ['buy', 'think', 'skip'].includes(String(o.verdict)) ? o.verdict as PurchaseResult['verdict'] : 'think';
-  const duplicates = (Array.isArray(o.duplicates) ? o.duplicates : []).map(d => d as Record<string, unknown>)
-    .filter(d => ids.has(Number(d.id))).slice(0, 8)
-    .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
-  const pair_ids = [...new Set((Array.isArray(o.pair_ids) ? o.pair_ids : []).map(Number).filter(id => ids.has(id)))].slice(0, 12);
+  const candidate = cleanCandidate(o.candidate);
+  const looks = cleanCandidateLooks(o.looks, owned, candidate);
+  const pair_ids = [...new Set([...(Array.isArray(o.pair_ids) ? o.pair_ids : []).map(Number), ...looks.flatMap(l => l.item_ids)])]
+    .filter(id => ids.has(id)).slice(0, 12);
   return {
     name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
-    verdict, headline: str(o.headline, 60), reason: str(o.reason, 600), duplicates, pair_ids,
+    verdict: verdictOf(o.verdict), headline: str(o.headline, 60), reason: str(o.reason, 600),
+    duplicates: cleanDuplicates(o.duplicates, ids), pair_ids,
+    ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}),
   };
+}
+
+/** 상품 비교 결과: 후보마다 판정과 이유, 고른 후보(pick, 0부터)의 상품컷과 그 옷을 넣은 코디 */
+export type CompareOption = { name: string; seg: string; subtype: string; verdict: Verdict; why: string; duplicates: Duplicate[] };
+export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[] };
+
+export function cleanCompare(raw: unknown, owned: Item[], count: number): CompareResult {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const ids = new Set(owned.map(it => it.id));
+  const list = Array.isArray(o.options) ? o.options : [];
+  if (list.length !== count) throw new JobError(`후보 ${count}개의 판단이 모두 오지 않았습니다.`);
+  const options = list.map(x => {
+    const v = (x ?? {}) as Record<string, unknown>;
+    return { name: str(v.name, 100) || '후보', seg: str(v.seg, 20), subtype: str(v.subtype, 20), verdict: verdictOf(v.verdict), why: str(v.why, 300), duplicates: cleanDuplicates(v.duplicates, ids) };
+  });
+  const pick = Number(o.pick);
+  if (!Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('고른 후보 번호가 올바르지 않습니다.');
+  const candidate = cleanCandidate(o.candidate);
+  const looks = cleanCandidateLooks(o.looks, owned, candidate);
+  return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}) };
+}
+
+/** 이어서 묻기의 답. item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다) */
+export type QuestionResult = { answer: string; item_ids: number[] };
+
+export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const answer = str(o.answer, 800);
+  if (!answer) throw new JobError('답이 비어 있습니다.');
+  const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
+  return { answer, item_ids: [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id)))].slice(0, 8) };
 }
 
 export type OutfitLook = { title: string; reason: string; item_ids: number[] };
@@ -155,7 +260,6 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
   const ids = new Set(byId.keys());
   const base = baseIds.filter(id => ids.has(id));
   const fits = (id: number) => base.every(b => compatible(byId.get(b)!, byId.get(id)!));
-  const str = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
   const seen = new Set<string>();
   const looks: OutfitLook[] = [];
   for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
@@ -187,6 +291,16 @@ export async function setModelFace(face: { image: string; style: string }) {
   if (!face.image.startsWith('products/models/') || !FACE_STYLES.some(f => f.key === face.style)) throw new JobError('고를 수 없는 얼굴입니다.');
   const { error } = await db().from('app_state').upsert({ key: 'model', value: face, updated_at: new Date().toISOString() });
   if (error) throw new JobError('매장 모델을 저장하지 못했습니다: ' + error.message);
+}
+
+/** 후보 옷 상품컷을 진열 규격으로 저장하고 경로와 상품 영역을 돌려준다 */
+export async function saveCandidateCut(id: number, buf: Buffer): Promise<{ path: string; bounds: Item['bounds'] }> {
+  await getJob(id);
+  const { webp, bounds } = await normalizeCut(buf);
+  const path = `${CANDIDATE_PREFIX}${id}-${Date.now()}.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  return { path, bounds };
 }
 
 /** PC 작업자가 만든 이미지를 WebP로 줄여 저장한다. 착샷은 긴 변 1600px, 얼굴 샘플은 1024px */
