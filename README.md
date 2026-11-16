@@ -58,4 +58,6 @@ src/components/wardrobe/  옷장 화면 (Building, ListView, DetailPanel, Stylin
 src/components/site/      헤더, 룩북, 내 정보
 src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
 public/interiors/     매장 벽·선반 이미지
+docs/                 목표·작업 방식·계약·화면별 구조·결정 기록 (docs/README.md)
+scripts/screens/      화면 확인 도구 (스크린샷, 스타일 전후 비교, CSS 정리)
 ```

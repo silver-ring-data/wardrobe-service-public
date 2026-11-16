@@ -1,0 +1,79 @@
+# 작업 방식
+
+## 브랜치와 PR
+
+1. `gh issue list`로 할 일을 확인한다. 새 계획은 이슈로 만든다.
+2. `main`에서 브랜치를 만든다. `main`은 다른 작업 폴더(PC 작업자용)에 체크아웃돼 있을 수 있으므로 `git checkout -b <브랜치> origin/main`을 쓴다.
+3. 브랜치에 push하면 Vercel 미리보기가 만들어진다. 확인 뒤 PR로 합친다. `main`에 바로 push하지 않는다 (`main` push = 실제 사이트 배포).
+4. PR 본문에 `closes #번호`를 적는다. 양식은 `.github/pull_request_template.md`.
+
+### PR은 성격별로 나눈다
+
+| 나눌 것 | 이유 |
+|---|---|
+| 화면 구조 변경 | 주인이 미리보기에서 보고 정한다 |
+| 모양을 바꾸지 않는 정리 (CSS·죽은 코드) | 문제가 생기면 이것만 되돌린다 |
+| 삭제 (기능·그림) | `docs/removed.md`에 적고 따로 올린다 |
+| 계약 변경 (DB·API·작업 형식) | 주인이 DB를 적용하고 PC 작업자를 다시 켜야 한다 |
+
+## 확인
+
+| 무엇 | 명령 |
+|---|---|
+| 타입 | `npx tsc --noEmit` |
+| 린트 | `npx eslint src scripts` |
+| 빌드 | `npx next build` |
+| 화면 | 아래 「화면 확인 도구」 |
+
+화면 작업은 **로컬 모드**(Supabase 키 없음)로 한다. `.env.local`에 키가 있는 PC에서는 키를 비워 띄운다.
+
+```
+SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
+```
+
+보고할 때는 무엇을 화면으로 봤고 무엇을 못 봤는지 나눠 적는다.
+
+## 화면 확인 도구 (`scripts/screens/`)
+
+개발 서버가 떠 있어야 한다. 주소가 3000번이 아니면 `SCREENS_URL=http://localhost:3111`을 앞에 붙인다. 결과는 `.screens/`(git 제외)에 쌓인다.
+처음 한 번: `npm install` 뒤 `npx playwright-core install chromium`.
+
+| 명령 | 하는 일 |
+|---|---|
+| `npm run screens:shoot -- [테마\|all] [상태 이름 일부…]` | 주요 화면 상태를 스크린샷으로 남긴다. 예: `-- noir concierge` |
+| `npm run screens:styles -- snapshot` → `measure before` → (CSS 수정) → `measure after` → `compare before after` | 모든 요소의 계산된 스타일을 전후로 비교한다. 「모양을 안 바꾸는 정리」의 증명 |
+| `npm run screens:css-clean [-- --write]` | 안 쓰는 클래스의 규칙과 뒤에서 덮인 선언을 찾아 지운다 (값은 안 바꾼다) |
+
+- 화면 상태 목록은 `scripts/screens/lib.mjs`의 `STATES`다. 화면을 새로 만들거나 구조를 바꾸면 상태를 더한다.
+- 컨시어지 예시는 주소로 장면을 고른다: `/ai`(20초마다 진행) · `/ai?demo=busy`(방마다 준비·대기가 쌓임) · `?demo=away`(AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`. 정의는 `src/data/demo-jobs.ts`.
+- 아직 자동으로 못 여는 상태: Styling room에 옷을 담은 모습, 「크게 보기」, 마우스를 올린 모습. 이 부분은 눈으로 본다.
+
+## CSS 규칙
+
+| 규칙 | 이유 |
+|---|---|
+| 고칠 때는 덧붙이지 말고 **그 규칙이 있는 자리**를 고친다 | 「뒤쪽 규칙이 최신」으로 쌓다 보니 2026-11-17에 적용되지 않는 선언 301개가 나왔다 ([adr/0008](adr/0008-css-edit-in-place.md)) |
+| 화면 하나의 규칙은 한 구획에 모은다 (구획 머리 주석에 구조를 적는다) | 컨시어지처럼 구획을 통째로 읽고 고칠 수 있다 |
+| 색은 테마 변수만 (`--paper --surface --soft --white --ink --muted --line --wood --wood-light`) | 색을 직접 적으면 테마가 바뀌어도 따라오지 않는다. 예외: 그림자·반투명 막, 나무색 버튼 위 밝은 글자(`#f6efe4`), 색상 견본 |
+| 마크업에서 클래스를 지우면 그 CSS도 같이 지운다 | 정리 뒤 `npm run screens:css-clean`으로 남은 것이 없는지 본다 |
+
+`boutique.css`·`building.css`에는 옛 방식으로 쌓인 규칙이 남아 있다. 그 화면을 고칠 때 구획 단위로 정리한다.
+
+## 문구와 주석
+
+- 주석·문서·커밋·PR은 격식체(「~한다」), 화면 문구는 존댓말. 짧게, 한국어로.
+- 커밋·push 전에 실명·개인 이메일·로컬 절대 경로·키·토큰이 섞이지 않았는지 본다. 스크린샷도 같다.
+- 그림 파일은 최종본만 커밋한다 (레포에는 `public/interiors/`만, 상품컷은 Supabase Storage).
+
+## PC AI 작업자
+
+컨시어지 요청과 상품컷 대기열을 처리하는 스크립트다. Codex CLI(`codex login`, ChatGPT 계정)로 돈다.
+
+| 무엇 | 방법 |
+|---|---|
+| 준비 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR`. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
+| 실행 | `npm run auto-register` (한 번만 돌리려면 `-- --once`) |
+| 로그인 때 창 없이 자동 시작 | 작업자를 돌릴 폴더에서 `scripts/auto-register/install-autostart.ps1`을 한 번 실행. 기록은 `auto-register.log` |
+| 켜고 끄기 | 앱 설정의 「AI 연결」. 꺼져 있으면 1분마다 확인만 하고 쉰다 |
+
+작업자는 PC의 다른 작업 폴더(`main`을 체크아웃한 곳)에서 돈다. 작업자 코드나 그 API를 바꾼 PR을 합친 뒤에는 그 폴더를 최신으로 맞추고 작업자를 다시 켠다.

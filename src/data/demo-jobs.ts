@@ -8,14 +8,16 @@ const local = (path: string) => '/local-assets/' + path;
 type Seed = Omit<JobView, 'image' | 'error' | 'result' | 'updated_at'> & Partial<Pick<JobView, 'error' | 'result' | 'updated_at'>>;
 const job = (j: Seed): JobView => ({ image: null, error: '', result: null, updated_at: j.created_at, ...j });
 
-export const demoStatus = (): AiStatus => ({ enabled: true, worker_seen_at: ago(0), inbox: 0, owner: true });
+// 장면(/ai?demo=): 기본은 20초마다 진행 · busy = 방마다 준비·대기가 쌓인 상태로 멈춤 · away = AI 연결 꺼짐 · guest = 구경 모드 · empty = 요청 없음
+export const demoStatus = (scene?: string): AiStatus => ({ enabled: scene !== 'away', worker_seen_at: scene === 'away' ? null : ago(0), inbox: 0, owner: scene !== 'guest' });
 
 // 흐름을 볼 수 있게 20초마다 한 건씩 진행시킨다 (한 번에 한 건만 준비한다). 세 단계를 돌면 처음으로 돌아간다
 const STEP_MS = 20_000;
 const startedAt = Date.now();
 
-export function demoJobs(): JobView[] {
-  const phase = Math.floor((Date.now() - startedAt) / STEP_MS) % 3;
+export function demoJobs(scene?: string): JobView[] {
+  if (scene === 'empty') return [];
+  const phase = scene === 'busy' ? 0 : Math.floor((Date.now() - startedAt) / STEP_MS) % 3;
   // n번째 단계에 준비를 시작하는 요청: 그 전에는 접수, 그 뒤에는 완료
   const moving = (turn: number, j: Seed, result: Record<string, unknown>): JobView => {
     const status = phase < turn ? 'pending' : phase === turn ? 'running' : 'done';
@@ -49,9 +51,12 @@ export function demoJobs(): JobView[] {
       { title: '셔츠 한 장', item_ids: [7, 10], reason: '셔츠와 와이드 팬츠로 가볍게 맞췄습니다.' },
     ] } }),
     job({ id: 33, kind: 'purchase', status: 'done', created_at: ago(500), updated_at: ago(470), src: local('demo/skirt-check.jpg'), input: { name: '핑크 체크 플레어 미니스커트' }, result: {
-      name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'buy', headline: '밝은 체크 스커트가 없어 잘 쓰일 거예요',
-      reason: '옷장의 스커트가 짙은 색에 몰려 있습니다. 아이보리 상의와 바로 맞출 수 있습니다.',
-      duplicates: [], pair_ids: [2, 29, 3],
+      name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'think', headline: '예쁘지만 겹침은 있어요',
+      reason: '밝은 색 미니스커트와 겨울용 미니스커트가 이미 있어요. 아이보리 상의와는 잘 어울려서 코디는 충분해요. 지금 가진 것보다 도톰한 겨울용이 필요할 때만 사는 걸 추천해요.',
+      duplicates: [
+        { id: -1013, level: 'similar', why: '밝은 색의 가을·겨울용 A라인 미니라 활용이 겹쳐요.' },
+        { id: 112, level: 'similar', why: '그레이 계열 울 혼방 미니로 겨울 코디 역할이 비슷해요.' },
+      ], pair_ids: [2, 29, 3],
     } }),
     job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
       input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
@@ -68,5 +73,13 @@ export function demoJobs(): JobView[] {
       result: { answer: '검은 숄더백이 가장 단정합니다. 서류가 많다면 큰 가방도 좋습니다.', item_ids: [-1019, 24] } }),
     // 이어서 묻기 (31번 제안에 붙는다)
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
+    // busy 장면: 방마다 차례를 기다리는 요청을 더 쌓는다 (대기 자리 모양 확인용)
+    ...(scene === 'busy' ? [
+      job({ id: 46, kind: 'outfit', status: 'pending', created_at: ago(2), input: { request: '여행 가서 입을 코디', base_ids: [7] } }),
+      job({ id: 47, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/skirt-check.jpg'), input: { name: '핑크 체크 플레어 미니스커트' } }),
+      job({ id: 48, kind: 'compare', status: 'pending', created_at: ago(1), src: local('demo/jacket-leather.jpg'),
+        input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '' }], images: [local('demo/jacket-wool.jpg'), local('demo/jacket-leather.jpg')] } }),
+      job({ id: 49, kind: 'purchase', status: 'pending', created_at: ago(1), src: local('demo/jacket-cotton.jpg'), input: { name: '카키 코튼 필드 재킷' } }),
+    ] : []),
   ];
 }
