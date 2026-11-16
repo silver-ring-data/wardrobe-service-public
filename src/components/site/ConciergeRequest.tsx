@@ -96,58 +96,16 @@ function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDon
   );
 }
 
-/** 새 요청 · 살까 말까: 사려는 옷의 사진이나 쇼핑몰 링크와 메모 */
-function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState('');
-  const [link, setLink] = useState('');
-  const [memo, setMemo] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pick = (f?: File) => {
-    if (!f || !/^image\/(png|jpeg|webp)$/.test(f.type)) return;
-    setFile(f); setPreview(URL.createObjectURL(f)); setLink('');
-  };
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const d = new FormData();
-      if (file) d.set('image', await shrinkPhoto(file)); else d.set('source_url', link.trim());
-      d.set('memo', memo.trim());
-      const r = await requestPurchase(d);
-      if (!r.ok) return onDone(r.error);
-      setFile(null); setPreview(''); setLink(''); setMemo('');
-      onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 「받은 제안」에 도착해요.');
-    } finally { setBusy(false); }
-  };
-  return (
-    <form className="letter-compose purchase-request" onSubmit={submit}>
-      <span className="eyebrow">SHOULD I BUY IT?</span>
-      <div className="purchase-pick">
-        <label className="purchase-photo" data-filled={!!preview}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {preview ? <img src={preview} alt="사려는 옷" /> : <span>＋ 사진</span>}
-          <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(e.target.files?.[0])} />
-        </label>
-        <label className="field">또는 쇼핑몰 링크
-          <input type="url" inputMode="url" placeholder="https://…" value={link} onChange={e => { setLink(e.target.value); setFile(null); setPreview(''); }} />
-        </label>
-      </div>
-      <label className="field">메모 (선택)
-        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 검정 스커트만 보고 판단해 주세요 / 출근용으로 고민 중이에요" />
-      </label>
-      <button className="button primary" type="submit" disabled={busy || (!file && !/^https:\/\//.test(link.trim()))}>{busy ? '남기는 중…' : '요청 남기기'}</button>
-    </form>
-  );
-}
-
-/** 비교 후보 한 칸: 사진 또는 쇼핑몰 링크 */
+/** 후보 한 칸: 사진 또는 쇼핑몰 링크 */
 type Slot = { file: File | null; preview: string; link: string };
 const EMPTY_SLOT: Slot = { file: null, preview: '', link: '' };
 const filled = (s: Slot) => !!s.file || /^https:\/\//.test(s.link.trim());
 
-/** 새 요청 · 비교: 후보 2~3개 중 하나를 고른다. 후보마다 사진이나 쇼핑몰 링크 하나 */
-function CompareRequest({ onDone }: { onDone: (msg: string) => void }) {
+/**
+ * 새 요청 · 살까 말까: 사려는 후보 1~3개. 후보마다 사진이나 쇼핑몰 링크 하나.
+ * 하나면 살지 말지(purchase), 둘 이상이면 그중 무엇을 살지(compare) 요청으로 남긴다. 요청 종류는 서버·작업자 쪽에서 그대로 둘로 나뉜다
+ */
+function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
   const [slots, setSlots] = useState<Slot[]>([EMPTY_SLOT, EMPTY_SLOT, EMPTY_SLOT]);
   const [memo, setMemo] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,31 +115,38 @@ function CompareRequest({ onDone }: { onDone: (msg: string) => void }) {
     if (!f || !/^image\/(png|jpeg|webp)$/.test(f.type)) return;
     set(i, { file: f, preview: URL.createObjectURL(f), link: '' });
   };
-  const count = slots.filter(filled).length;
+  const chosen = slots.filter(filled);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
     try {
       const d = new FormData();
+      d.set('memo', memo.trim());
+      if (chosen.length === 1) {
+        const s = chosen[0];
+        if (s.file) d.set('image', await shrinkPhoto(s.file)); else d.set('source_url', s.link.trim());
+        const r = await requestPurchase(d);
+        if (!r.ok) return setError(r.error);
+        return onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 프라이빗 상담실에 도착해요.');
+      }
       // 빈 칸은 건너뛰고 채운 후보만 순서대로 보낸다
       let n = 0;
-      for (const s of slots.filter(filled)) {
+      for (const s of chosen) {
         if (s.file) d.set(`image_${n}`, await shrinkPhoto(s.file)); else d.set(`link_${n}`, s.link.trim());
         n++;
       }
-      d.set('memo', memo.trim());
       const r = await requestCompare(d);
       if (!r.ok) return setError(r.error);
-      onDone('비교를 요청했어요. 고른 후보와 이유가 「받은 제안」에 도착해요.');
+      onDone('살까 말까를 요청했어요. 고른 후보와 이유가 프라이빗 상담실에 도착해요.');
     } finally { setBusy(false); }
   };
   return (
     <form className="letter-compose compare-request" onSubmit={submit}>
-      <span className="eyebrow">WHICH ONE?</span>
+      <span className="eyebrow">SHOULD I BUY IT?</span>
       <div className="compare-slots">
         {slots.map((s, i) => (
           <div key={i} className="compare-slot">
-            <small>후보 {i + 1}{i === 2 ? ' (선택)' : ''}</small>
+            <small>후보 {i + 1}{i > 0 ? ' (선택)' : ''}</small>
             <label className="purchase-photo" data-filled={!!s.preview}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.preview ? <img src={s.preview} alt={`후보 ${i + 1}`} /> : <span>＋ 사진</span>}
@@ -192,21 +157,21 @@ function CompareRequest({ onDone }: { onDone: (msg: string) => void }) {
           </div>
         ))}
       </div>
+      <p className="muted compare-hint">{chosen.length > 1 ? `후보 ${chosen.length}개 중 무엇을 살지 골라 드려요.` : '하나만 넣으면 살지 말지를, 둘 이상 넣으면 그중 무엇을 살지 봐 드려요.'}</p>
       <label className="field">메모 (선택)
-        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요" />
+        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요 / 검정 스커트만 보고 판단해 주세요" />
       </label>
       {error && <p className="ai-status" data-state="error">{error}</p>}
-      <button className="button primary" type="submit" disabled={busy || count < 2}>{busy ? '남기는 중…' : '요청 남기기'}</button>
+      <button className="button primary" type="submit" disabled={busy || chosen.length < 1}>{busy ? '남기는 중…' : '요청 남기기'}</button>
     </form>
   );
 }
 
-export type RequestKind = 'outfit' | 'look' | 'purchase' | 'compare';
+export type RequestKind = 'outfit' | 'look' | 'purchase';
 export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
   { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
   { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
-  { key: 'purchase', label: '살까 말까', note: '사기 전에 옷장과 비교', icon: 'purchase' },
-  { key: 'compare', label: '비교', note: '후보 중 하나 고르기', icon: 'compare' },
+  { key: 'purchase', label: '살까 말까', note: '후보 1~3개를 옷장과 비교', icon: 'purchase' },
 ];
 
 /** 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다 */
@@ -240,7 +205,6 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
       {session > 0 && kind === 'outfit' && <OutfitRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} prepare={prepareShot} />}
       {session > 0 && kind === 'purchase' && <PurchaseRequest key={session} onDone={done} />}
-      {session > 0 && kind === 'compare' && <CompareRequest key={session} onDone={done} />}
       <p className="muted post-hint">요청과 제안은 컨시어지에 모여요. 새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
     </dialog>
   );
