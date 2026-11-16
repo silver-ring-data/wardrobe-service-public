@@ -49,9 +49,12 @@ export function demoJobs(): JobView[] {
       { title: '셔츠 한 장', item_ids: [7, 10], reason: '셔츠와 와이드 팬츠로 가볍게 맞췄습니다.' },
     ] } }),
     job({ id: 33, kind: 'purchase', status: 'done', created_at: ago(500), updated_at: ago(470), src: local('demo/skirt-check.jpg'), input: { name: '핑크 체크 플레어 미니스커트' }, result: {
-      name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'buy', headline: '밝은 체크 스커트가 없어 잘 쓰일 거예요',
-      reason: '옷장의 스커트가 짙은 색에 몰려 있습니다. 아이보리 상의와 바로 맞출 수 있습니다.',
-      duplicates: [], pair_ids: [2, 29, 3],
+      name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'think', headline: '예쁘지만 겹침은 있어요',
+      reason: '밝은 색 미니스커트와 겨울용 미니스커트가 이미 있어요. 아이보리 상의와는 잘 어울려서 코디는 충분해요. 지금 가진 것보다 도톰한 겨울용이 필요할 때만 사는 걸 추천해요.',
+      duplicates: [
+        { id: -1013, level: 'similar', why: '밝은 색의 가을·겨울용 A라인 미니라 활용이 겹쳐요.' },
+        { id: 112, level: 'similar', why: '그레이 계열 울 혼방 미니로 겨울 코디 역할이 비슷해요.' },
+      ], pair_ids: [2, 29, 3],
     } }),
     job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
       input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
