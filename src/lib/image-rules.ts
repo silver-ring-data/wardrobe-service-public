@@ -1,6 +1,5 @@
 // 상품컷 생성 규칙 (design/product-image-rules.md를 코드로 옮긴 것). 문서를 고치면 여기도 같이 고친다.
 // 자동 등록 스크립트가 쓰므로 서버 전용 모듈을 불러오지 않는다.
-import { ATTR_OPTIONS } from './attr-options';
 import { cat, type Seg } from './wardrobe';
 
 const COMMON = [
@@ -150,5 +149,3 @@ export function buildReviewPrompt(p: PieceForImage): string {
   ].join('\n');
 }
 
-/** 분석 단계에서 고를 수 있는 속성 (계절 등 여러 개는 쉼표로) */
-export const ANALYSIS_ATTR_KEYS = Object.keys(ATTR_OPTIONS) as (keyof typeof ATTR_OPTIONS)[];

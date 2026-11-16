@@ -241,10 +241,3 @@ export function iconFor(key: string, value: string | undefined, it?: Pick<Item, 
   return table?.[value] ?? null;
 }
 
-/** 미리보기·검토용: 종류별 전체 목록 */
-export const ICON_SETS = {
-  '상의 핏': TOP_FIT, '상의 기장': TOP_LENGTH, '아우터 핏': OUTER_FIT, '아우터 기장': OUTER_LENGTH,
-  '원피스 핏': DRESS_FIT, '원피스 기장': DRESS_LENGTH, '스커트 핏': SKIRT_FIT, '스커트 기장': SKIRT_LENGTH,
-  '팬츠 핏': PANTS_FIT, '팬츠 기장': PANTS_LENGTH, '쇼츠 핏': SHORTS_FIT,
-  무늬: PATTERN, 넥라인: NECK, 소매: SLEEVE, '굽 형태': HEEL, '앞코 형태': TOE, '부츠 높이': BOOT, '메는 방식': BAG,
-};

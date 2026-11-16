@@ -30,17 +30,16 @@ body[data-mode=list]:not(.is-showwindow) .interior-room { background: var(--pape
 .analyze-drop { background: var(--white); border-color: var(--line); }
 .analyze-drop:hover, .analyze-drop[data-drag=true] { background: var(--soft); }
 .analyze-drop[data-filled=true] { background: var(--white); }
-.detail-panel h2, .list-name { color: var(--ink); }
+.detail-panel h2 { color: var(--ink); }
 .detail-facts dd, .detail-facts .fact-with-icon { color: var(--ink); }
 .list-bulk .picked-count { color: var(--muted); }
 .button.danger, .text-button.danger { color: #9b2f22; }
 html[data-theme=noir] :is(.button.danger, .text-button.danger) { color: #e3907c; border-color: #8a5a50; }
 
 /* 입력칸 (Styling room 메시지 · 옷 분석 링크 · 수정 화면) */
-.styling-chat-form input, .styling-chat-form input:disabled, .analyze-link input,
-.edit-form input:not([type=checkbox]), .edit-form select { background: var(--white); color: var(--ink); border-color: var(--line); }
+.analyze-link input, .edit-form input:not([type=checkbox]), .edit-form select { background: var(--white); color: var(--ink); border-color: var(--line); }
 .detail-photo { background: radial-gradient(circle at 50% 45%, var(--white), var(--soft)); }
 
 /* 스크롤바: 흰 기본 막대 대신 바탕색 트랙에 테마 선 색 손잡이. scrollbar-color는 상속되어 안쪽 스크롤 영역도 따라온다 */
 :root { scrollbar-color: color-mix(in srgb, var(--wood-light) 55%, var(--line)) var(--paper); }
-.list-table-wrap, .folder-stack, .styling-panel, dialog { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wood-light) 55%, var(--line)) transparent; }
+.list-table-wrap, .styling-panel, dialog { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--wood-light) 55%, var(--line)) transparent; }

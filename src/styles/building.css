@@ -33,7 +33,6 @@ body[data-page=wardrobe] .building-layout > .styling-panel {
 .building-layout .styling-heading h2 { font-size: 30px; }
 .building-layout .styling-panel .selected-section { display: block; width: 100%; height: auto; min-height: 0; padding: 0; overflow: visible; }
 body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 100%; height: auto; min-height: 280px; max-height: none; background: none; margin: 10px 0; }
-.building-layout .styling-actions { width: 100%; padding: 0; border: 0; }
 .building-layout .moods { flex-wrap: wrap; }
 .building-layout .styling-toggle { display: none; }
 @media (max-width: 999px) {
@@ -167,7 +166,7 @@ body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { 
 
 /* 층 사이 간격을 줄이고, 스크롤은 층 단위로 멈추며, 화면 아래 끝은 종이색으로 흐려 다음 층을 은은하게 비춘다. */
 html:has(.building-layout) { scroll-snap-type: y mandatory; }
-body[data-page=wardrobe]:has(.building-layout) { --snap-gap: 40px; --fade-height: 60px; --fade-bottom: 200px; }
+body[data-page=wardrobe]:has(.building-layout) { --snap-gap: 40px; }
 .maison-building { --floor-spacing: 50px; padding-top: var(--snap-gap); }
 /* 위쪽 페이드 아래에 층이 놓이도록 메뉴 밑으로 여유를 두고 멈춘다. */
 .sketch-floor[data-floor] {
@@ -237,7 +236,6 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   border: 1px dashed #d8cdbd;
 }
 .building-layout .styling-panel .fitting-empty { margin: 0; padding: 0 24px; text-align: center; font-size: 12px; }
-.building-layout .styling-actions .button:disabled { opacity: .6; color: #8a7b67; border-color: #cfc3b2; background: transparent; cursor: not-allowed; }
 
 @media (max-width: 760px) {
   /* 보기 방식 토글을 검색창 옆으로 옮겨 두 줄 안에 모두 보이게 한다. */
@@ -307,21 +305,20 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 
 /* PC 2단 구성: 왼쪽은 매장, 오른쪽은 화면 전체 높이의 Styling room. */
 @media (min-width: 1000px) {
-  body[data-page=wardrobe]:has(.building-layout) { --room-w: 380px; padding-right: var(--room-w); }
+  body[data-page=wardrobe]:has(.building-layout) { --room-w: 380px; }
   body[data-page=wardrobe]:has(.building-layout) .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
   body[data-page=wardrobe]:has(.building-layout) .topbar .brand { justify-self: start; }
-  body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: none; }
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding-right: 0; }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
     position: fixed; inset: 0 0 0 auto; z-index: 65;
-    width: var(--room-w); height: 100dvh; max-height: none;
+    width: var(--room-w); max-height: none;
     margin: 0; padding: 0 24px 18px;
     display: flex; flex-direction: column; gap: 14px;
     background: #f7f4ee; border: 0; border-left: 1px solid #d8cdbd;
     overflow-y: auto;
   }
   .building-layout .styling-panel .styling-heading {
-    flex: none; display: flex; align-items: center; min-height: var(--building-header); width: auto; align-self: stretch;
+    flex: none; display: flex; align-items: center; width: auto; align-self: stretch;
     margin: 0 -24px; padding: 0 24px; border-bottom: 1px solid #d8cdbd; box-sizing: border-box;
   }
   .building-layout .styling-panel .styling-heading :is(.eyebrow, p) { display: none; }
@@ -331,19 +328,7 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
     width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150)));
     min-height: 0; margin: 6px auto 0;
   }
-  .building-layout .styling-panel .styling-actions { flex: none; }
-  .styling-chat {
-    flex: 1 0 150px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px;
-    padding-top: 12px; border-top: 1px solid #e3dbcf;
-  }
-  .styling-chat-empty { margin: 0 0 auto; padding-top: 4px; line-height: 1.6; color: #8d8171; }
-  .styling-chat-form { display: flex; gap: 8px; }
-  .styling-chat-form input { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid #d8cdbd; font-size: 12px; }
-  .styling-chat-form input:disabled { background: #fbf9f5; }
-  .styling-chat-form .button { flex: none; padding: 0 14px; }
-  .styling-chat-form .button:disabled { opacity: .55; cursor: not-allowed; }
 }
-@media (max-width: 999px) { .styling-chat { display: none; } }
 
 /* 크게 보기 버튼과 플랫레이 화면. 메모는 html[data-notes=off]일 때 숨긴다. */
 .fitting-stage { position: relative; }
@@ -411,10 +396,8 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 
 /* Styling room 글씨를 읽기 좋은 크기로 올린다. */
 @media (min-width: 1000px) {
-  .building-layout .styling-panel .styling-actions .eyebrow { font-size: 11px; }
   .building-layout .styling-panel .mood { font-size: 12px; }
-  .building-layout .styling-panel .prototype-note,
-  .building-layout .styling-panel .styling-chat-empty { font-size: 12px; }
+  .building-layout .styling-panel .prototype-note { font-size: 12px; }
   .building-layout .styling-panel .fitting-zoom { font-size: 11px; }
   .building-layout .styling-panel .button-row .button { font-size: 12px; }
 }
@@ -429,30 +412,18 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 }
 .tool-icon {
   position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
-  border: 0; border-radius: 50%; background: transparent; color: #5a4a3b; cursor: pointer;
+  border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
-.tool-icon:hover, .tool-icon[aria-expanded=true] { background: #e9e1d4; }
 .tool-icon .filter-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #4d3b2c; color: #fff; font-size: 9px; line-height: 14px; }
-.building-layout .tool-search { position: relative; display: flex; align-items: center; max-width: none; flex: none; min-height: 0; padding: 0; border: 0; background: none; }
-.building-layout .tool-search input {
-  position: absolute; top: calc(100% + 8px); right: -40px; z-index: 45;
-  width: 240px; min-height: 0; padding: 9px 14px; border: 1px solid #d8cdbd; border-radius: 999px;
-  background: #fff; font-size: 12px; box-shadow: 0 8px 20px #26231e1f;
-  opacity: 0; visibility: hidden; translate: 0 -4px; transition: opacity .18s, translate .18s, visibility 0s .18s;
-}
-.building-layout .tool-search[data-open=true] input { opacity: 1; visibility: visible; translate: 0 0; transition: opacity .18s, translate .18s; }
 .building-layout .tool-modes { padding: 2px; margin: 0 4px; }
 .building-layout .tool-modes button { display: grid; place-items: center; padding: 6px 9px; }
 .tool-add { border: 1px solid #bbaa91; }
-@media (prefers-reduced-motion: reduce) { .building-layout .tool-search input { transition: none; } }
 @media (max-width: 999px) {
   body[data-page=wardrobe]:has(.building-layout) { --building-menu: 92px; }
   .building-layout .boutique-controls { flex-wrap: wrap; gap: 4px; }
   .building-layout .building-tools { translate: none; order: 0; width: 100%; justify-content: flex-end; }
   .building-layout .boutique-controls .floor-nav { order: 1; width: 100%; }
   .building-layout .building-tools { position: relative; }
-  .building-layout .tool-search { position: static; }
-  .building-layout .tool-search input { left: 0; right: 0; width: auto; }
 }
 
 /* 예전 모바일 도구 줄 순서 규칙을 풀어 아이콘을 DOM 순서(검색·필터·보기 전환·추가)대로 둔다. */
@@ -464,11 +435,11 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .analyze-media { display: flex; flex-direction: column; gap: 10px; }
 .analyze-drop {
   position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  border: 1px dashed #c9bba6; background: #faf7f2; color: #8a7b67; transition: border-color .2s, background .2s;
+  border: 1px dashed #c9bba6; color: #8a7b67; transition: border-color .2s, background .2s;
 }
-.analyze-drop:hover, .analyze-drop[data-drag=true] { border-color: #8c7659; background: #f3ede3; }
+.analyze-drop:hover, .analyze-drop[data-drag=true] { border-color: #8c7659; }
 .analyze-drop:focus-visible { outline: 2px solid #4d3b2c; outline-offset: 2px; }
-.analyze-drop[data-filled=true] { border-style: solid; background: #fff; }
+.analyze-drop[data-filled=true] { border-style: solid; }
 .analyze-drop img { width: 100%; height: 100%; object-fit: contain; }
 .analyze-drop-hint { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
 .analyze-drop-hint b { font-weight: 300; font-size: 34px; line-height: 1; }
@@ -523,7 +494,7 @@ html[data-theme=noir] .modular-building { --facade-light: 1.65; }
 .cabinet-divider { position: absolute; top: 0; bottom: 0; right: -.5cqw; width: 1cqw; background: url('/interiors/modular-divider-v1.webp') center / 600% 100% no-repeat; z-index: 1; }
 .cabinet-rail { position: absolute; top: 25%; left: 5%; right: 5%; height: max(2px, .35cqw); background: linear-gradient(var(--metal), var(--wood), var(--metal)); box-shadow: 0 .25cqw .3cqw #0003; }
 .cabinet-shelf { position: absolute; top: 49%; left: 0; right: 0; height: .65cqw; background: linear-gradient(var(--wood-light), var(--wood)); box-shadow: 0 .5cqw .7cqw #0004; }
-.modular-building .building-category-labels { top: 0; bottom: auto; height: 7%; z-index: 4; color: var(--ink); font-size: clamp(7px, 1.25cqw, 16px); }
+.modular-building .building-category-labels { bottom: auto; z-index: 4; color: var(--ink); }
 .modular-building .building-label { padding: 0 .15em; }
 .modular-building .building-label:hover, .modular-building .building-label[aria-expanded=true] { color: var(--wood); text-decoration-color: var(--wood); }
 .modular-building .building-label:focus-visible { outline-color: var(--ink); }
@@ -533,10 +504,8 @@ html[data-theme=noir] .modular-building { --facade-light: 1.65; }
 .modular-building .sketch-floor[data-floor="3"] .cabinet-shelf { display: none; }
 .modular-building .sketch-floor[data-floor="2"] .cabinet-rail,
 .modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { left: 4%; right: 4%; top: 13%; height: .25cqw; background: var(--metal); border-block: 1px solid var(--wood-light); box-shadow: 0 .15cqw .2cqw #0002; }
-.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: 57%; }
 .modular-building [data-bay=outer] .building-products, .modular-building [data-bay=dress] .building-products { top: 8%; height: 92%; }
 .modular-building [data-bay=top] .building-products { top: 16%; height: 84%; }
-.modular-building [data-bay=bottom] .building-products { top: 16%; height: 84%; }
 .modular-building [data-bay=earrings] .building-products { grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
 .modular-building [data-bay=necklaces] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .modular-building :is([data-bay=shoes], [data-bay=bags]) .building-products { grid-template-rows: 53fr 40fr; gap: 7% 3%; padding: 0 3%; height: 103%; }
@@ -571,18 +540,17 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 .modular-building .building-product { pointer-events: none; }
 .modular-building .building-product :is(.product-silhouette, img.item-img, .photo-missing) { pointer-events: auto; }
 /* 칸 넘기기는 칸 이름표 바로 뒤에 붙인다. 상품을 가리지 않는다 */
-.modular-building .building-category-labels span.building-pagers { position: static; height: auto; width: auto; display: inline-flex; gap: 4px; align-items: center; margin-left: 4px; }
+.modular-building .building-category-labels span.building-pagers { position: static; height: auto; width: auto; display: inline-flex; gap: 4px; align-items: center; }
 .modular-building .building-category-labels span.building-pagers:empty { display: none; }
 .modular-building .building-category-labels .building-pagination { position: static; pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; height: auto; margin: 0; padding: 0 4px; border-radius: 999px; background: #2a1c10cc; color: #f3e7d3; font: 10px/1.6 'Noto Sans KR', sans-serif; letter-spacing: .02em; translate: none; }
 .modular-building .building-category-labels .building-pagination span { position: static; height: auto; display: inline; }
 .modular-building .building-category-labels .building-pagination small { font-size: 9px; padding-left: 2px; opacity: .85; }
-.modular-building .building-category-labels .building-pagination button { width: 16px; height: 16px; font-size: 12px; line-height: 1; color: inherit; background: transparent; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
+.modular-building .building-category-labels .building-pagination button { font-size: 12px; line-height: 1; color: inherit; background: transparent; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
 .modular-building .building-category-labels .building-pagination button:disabled { opacity: .3; cursor: default; }
 
 /* 2층: 그림자가 그림 영역 밖으로 잘리지 않게 한다 */
 .modular-building .normalized-cutout { overflow: visible; }
 /* 하의 옷봉을 올리고, 그만큼 하의를 길게 늘어뜨린다 */
-.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: 53%; }
 .modular-building [data-bay=bottom] .building-products { top: 7%; height: 101%; }
 /* 2층 옷: 한 벌 폭(--item-w)과 간격(--pitch)은 Building이 층 기준으로 계산해 넣는다 */
 .modular-building .building-bay[data-kind=clothes] .building-product { width: var(--item-w, 40%); left: calc(var(--position) * var(--pitch, 15%)); }
@@ -627,23 +595,15 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .modular-building .building-storey-join::before { inset: 2% 1%; background: var(--wall); mask: none; }
 .modular-building .building-storey-join::after { background: url('/interiors/modular-storey-panel-v4.webp') center / 100% 100% no-repeat; }
 .modular-building .building-storey-join span { top: 50%; translate: 0 -50%; font-size: clamp(15px, 1.7cqw, 21px); letter-spacing: .14em; }
-.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene { margin-top: 6.5cqw; }
-.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene::before {
-  top: -6.5cqw;
-  mask: linear-gradient(#000 0 0) top / 98% 19% no-repeat, url('/interiors/modular-frame-v1.webp') bottom / 100% calc(100% - 6.5cqw) no-repeat;
-}
-.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: -6.5cqw; background-image: url('/interiors/modular-frame-signboard-v5.webp'); }
-.modular-building .building-category-labels { top: -6.5cqw; height: 8.5cqw; font-size: clamp(16px, 1.7cqw, 20px); }
-.modular-building .building-category-labels > span { top: 0; bottom: auto; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px; }
+.modular-building .building-category-labels > span { top: 0; bottom: auto; height: 100%; display: flex; justify-content: center; align-items: center; }
 .modular-building .building-label { line-height: 1.15; text-wrap: balance; }
 .modular-building .building-category-labels span.building-pagers { margin-left: 0; flex-wrap: wrap; justify-content: center; }
 .modular-building .building-category-labels .building-pagination { font-size: 11px; }
 .modular-building .building-category-labels .building-pagination button { width: 19px; height: 19px; }
 /* 양끝 고정구까지 포함한 금속 봉. 봉 중심을 옷걸이 높이에 둔다. */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) {
-  left: 0; right: 0; top: calc(13% - .9cqw); height: 1.8cqw;
-  border: 0; background: url('/interiors/modular-brass-rail-v5.webp') left center / auto 100% repeat-x;
-  box-shadow: none; filter: drop-shadow(0 .13cqw .1cqw #0005);
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { top: calc(13% - .9cqw); height: 1.8cqw;
+  border: 0;
+  box-shadow: none;
 }
 .modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: calc(53% - .9cqw); }
 
@@ -658,14 +618,14 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 }
 .modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: calc(-1 * var(--sign-ext)); background-image: url('/interiors/modular-frame-signboard-v5.webp'); }
 /* 이름표: 면 안에 한 줄로 */
-.modular-building .building-category-labels { top: calc(.8cqw - var(--sign-ext)); height: 4cqw; font-size: clamp(12px, 1.3cqw, 16px); }
+.modular-building .building-category-labels { top: calc(.8cqw - var(--sign-ext)); height: 4cqw; }
 .modular-building .building-category-labels > span { flex-direction: row; gap: 6px; }
 .modular-building .building-label { white-space: nowrap; }
 /* 이름표 옆 묶음 표시(1/2)는 글자만 */
 .modular-building .building-category-labels .building-pagination.is-count { gap: 4px; padding: 0 6px; background: none; color: var(--muted); font-size: 10px; }
 .modular-building .building-category-labels .building-pagination.is-count small { font-size: 9px; }
 /* 층 띠: 아래 간판과 붙이고, 진열장 틀 폭(양쪽 약 1%)에 맞춘다 */
-.modular-building .building-storey-join { width: 98.1%; margin: 0 auto -.6cqw; }
+.modular-building .building-storey-join { margin: 0 auto -.6cqw; }
 /* 칸 넘기기: 칸 양쪽 끝 가운데 */
 .modular-building .bay-arrow {
   position: absolute; top: 50%; z-index: 6; translate: 0 -50%;
@@ -690,7 +650,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 층 띠: 위층 진열장 틀에도 붙인다 */
 .modular-building .building-storey-join { margin-top: -1.2cqw; }
 /* 옷봉은 칸마다 양쪽 벽 안쪽에서 끝난다 (칸 사이 기둥 위로 이어지지 않게) */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .9cqw; right: 1.4cqw; z-index: 0; }
+.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { z-index: 0; }
 /* 옷봉 길이: 칸 사이 기둥 그림(오른쪽 끝 ±.5cqw)에 닿게 */
 .modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .35cqw; right: .5cqw; }
 /* 칸 넘기기: 옷이 넘긴 방향에서 옷봉을 따라 미끄러져 들어온다 (진열장 안에서만 보이게 자른다) */
@@ -717,13 +677,13 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 }
 .storefront .window-plate small { font: 9px 'Noto Sans KR', sans-serif; letter-spacing: .2em; color: var(--wood); }
 /* 가운데 문: 누르면 부티크로 */
-.storefront .entrance-door { display: grid; place-items: end center; padding-bottom: 6cqw; text-decoration: none; cursor: pointer; transition: background .2s; z-index: 3; }
-.storefront .entrance-door span { display: grid; justify-items: center; gap: 4px; font: 500 clamp(12px, 1.4cqw, 17px) 'Cormorant Garamond', serif; letter-spacing: .35em; color: var(--ink); opacity: .75; transition: opacity .2s; }
+.storefront .entrance-door { display: grid; padding-bottom: 6cqw; text-decoration: none; cursor: pointer; transition: background .2s; }
+.storefront .entrance-door span { display: grid; justify-items: center; gap: 4px; font: 500 clamp(12px, 1.4cqw, 17px) 'Cormorant Garamond', serif; letter-spacing: .35em; transition: opacity .2s; }
 .storefront .entrance-door small { font: 11px 'Noto Sans KR', sans-serif; letter-spacing: .05em; }
 .storefront .entrance-door:hover { background: linear-gradient(#f8ecd666, #ecd9bd99); }
 .storefront .entrance-door:hover span { opacity: 1; }
 /* 아래: 부티크 / 컨시어지 고르기 */
-.entrance-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 22px; }
+.entrance-choices { display: grid; gap: 16px; margin-top: 22px; }
 .entrance-choice { display: grid; gap: 6px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); text-decoration: none; transition: border-color .15s, background .15s; }
 .entrance-choice b { font: 400 24px 'Cormorant Garamond', 'Noto Serif KR', serif; }
 .entrance-choice small { font-size: 12px; color: var(--muted); }
@@ -738,7 +698,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 .entrance-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .entrance-choice b { font-size: 22px; }
 /* 문 글자: 두 문짝 사이 선에 글자가 갈리지 않게 작은 명패 위에 */
-.storefront .entrance-door span { padding: 6px 14px 7px; background: #f7f1e6f0; border: 1px solid #c9b79c; opacity: .9; }
+.storefront .entrance-door span { padding: 6px 14px 7px; border: 1px solid #c9b79c; }
 .storefront .entrance-door span { position: relative; z-index: 1; background: #f7f1e6; opacity: 1; color: #4a3b2e; }
 
 /* 목록(바둑판·표)은 아래쪽 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */

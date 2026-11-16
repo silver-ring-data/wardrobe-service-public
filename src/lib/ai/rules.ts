@@ -14,8 +14,6 @@ const FAMILIES: [string, string[]][] = [
   ['메탈', ['실버', '골드', '로즈골드']],
 ];
 
-/** 필터에 보여 줄 색 계열 이름 */
-export const COLOR_FAMILIES = FAMILIES.map(([family]) => family);
 
 /** 색 이름 → 계열. 모르는 색은 그대로 돌려준다 */
 export function colorFamily(color: string) {

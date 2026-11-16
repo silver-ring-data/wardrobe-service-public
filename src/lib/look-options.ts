@@ -21,7 +21,6 @@ export const FACE_STYLES = [
   { key: 'elegant', label: '우아', face: '단정하고 성숙한 인상, 고운 얼굴선, 차분한 미소', vibe: '한복이 어울리는 분위기' },
 ] as const;
 export type FaceStyle = (typeof FACE_STYLES)[number]['key'];
-export const DEFAULT_FACE_STYLE: FaceStyle = 'pure';
 
 export const HAIRS = [
   { key: 'auto', label: '자동 (헤어 소품에 맞춤)' },
