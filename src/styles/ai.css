@@ -160,7 +160,7 @@
 .pane-shot{display:block;height:100%;width:auto;max-width:100%;min-height:0;object-fit:contain;border:1px solid var(--line);background:var(--surface)}
 .pane-body.is-purchase .pane-shot{max-width:360px}
 /* Styling room 패널과 같은 점선 틀 */
-.look-board.is-full{height:100%;width:auto;max-width:none;margin:0;background:transparent;border:1px dashed #d8cdbd}
+.look-board.is-full{height:100%;width:auto;max-width:none;margin:0;background:transparent;border:1px dashed var(--line)}
 .pane-note{min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:10px;align-content:start;font-size:13px;overscroll-behavior:contain}
 .pane-note p{margin:0}
 .pane-note .letter-title{margin:4px 0 0}
@@ -615,3 +615,4 @@ html[data-theme=noir] .svc-step em[data-new],html[data-theme=noir] .svc-room-new
 .svc-bag-note[data-reply]{border-color:var(--ready);background:var(--ready);color:#f6efe4}
 html[data-theme=noir] .svc-bag-note[data-reply]{color:#1d1a17}
 .svc-bags li[data-replied] .svc-bag-body{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--ready) 75%,transparent))}
+.pane-notes .qa-items .text-link{font:12px/1.5 'Noto Sans KR',sans-serif}
