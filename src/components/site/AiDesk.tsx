@@ -100,7 +100,7 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
  * 대기 = idle에 가끔 blink, 준비 중 = work-a ↔ work-b, 자리 비움 = 흐린 idle
  */
 type StaffState = 'working' | 'idle' | 'away';
-type Animal = 'penguin' | 'fox' | 'raccoon' | 'owl';
+type Animal = 'fox' | 'raccoon' | 'owl';
 const staffArt = (who: Animal, pose: string) => `/interiors/staff-${who}-${pose}-v3.webp`;
 function Staff({ who, state, label }: { who: Animal; state: StaffState; label: string }) {
   const poses = state === 'working' ? ['work-a', 'work-b'] : state === 'idle' ? ['idle', 'blink'] : ['idle'];

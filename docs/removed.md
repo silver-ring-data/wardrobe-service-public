@@ -1,0 +1,42 @@
+# 지운 것 기록
+
+쓰지 않아 지운 코드·그림을 적어 둔다. 파일은 git 기록에 남아 있으므로 필요하면 되살린다.
+
+```
+git show <지우기 직전 커밋>:<경로> > <경로>
+```
+
+## 2026-11-17 정리 (브랜치 `feat/concierge-columns`)
+
+지우기 직전 커밋: 컨시어지 데스크 그림은 `026b676`, 나머지는 `19a2c0b` (CSS·상수·그림 19장은 `268e488`).
+
+### 서버 액션과 규칙
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `recommendLooks` | `src/app/ai-actions.ts` | 고른 옷을 기준으로 계절·무드·용도 태그가 맞는 옷을 규칙으로 조합 | 컨시어지의 코디 추천(`outfit` 작업)으로 바뀌어 화면에서 부르지 않음 |
+| `judgePurchase` | `src/app/ai-actions.ts` | 겹치는 옷과 같이 입을 옷 수를 규칙으로 세어 살까 말까 판정 | 컨시어지의 살까 말까(`purchase`·`compare` 작업)로 바뀌어 화면에서 부르지 않음 |
+| `findDuplicates` · `pairing` · `candidatePool` · `missingRoles` · `colorFamily` · `seasonsOverlap` · `lengthOf` · `sleeveOf` | `src/lib/ai/rules.ts` | 위 두 액션이 쓰던 겹침·궁합·후보 규칙 | 위 두 액션에서만 씀. 계절 궁합(`compatible`)과 옷 설명(`brief`)은 남김 |
+| `Analysis` · `Thumb` · `LookSuggestion` · `Verdict` · `PurchaseJudgement` | `src/lib/ai/types.ts` | 위 두 액션의 결과 형태 | 같이 쓰이지 않게 됨 |
+| `requestFaceEdit` | `src/app/ai-job-actions.ts` | 보관함의 모델 얼굴 하나를 「바꿀 점」만 고쳐 새 샘플로 추가 (`model_samples` 작업의 `input.edits`) | 설정의 얼굴 보관함에 고치기 버튼이 없어 부르는 곳이 없음 |
+| 얼굴 고치기 처리 | `scripts/auto-register/index.ts` (`processModelSamples`) | `input.edits`가 있으면 그 얼굴을 참고 이미지로 넘겨 적은 부분만 바꿈 | 위 액션이 없어져 들어올 일이 없음. PC 작업자를 다시 켤 때 이 브랜치가 합쳐진 코드로 돌리면 된다 |
+| `ICON_SETS` · `COLOR_FAMILIES` · `ANALYSIS_ATTR_KEYS` · `DEFAULT_FACE_STYLE` | `src/lib/` | 미리보기용 아이콘 목록, 색 계열 이름, 분석 속성 키, 기본 얼굴 스타일 | 어디에서도 읽지 않음 |
+
+얼굴 고치기를 다시 만들 때 참고할 프롬프트 요지: 첨부 사진과 같은 사람으로 두고 옷·머리·조명·배경·구도·표정·피부 톤·얼굴형은 그대로, 「바꿀 점」만 자연스럽게 조금 바꾼다. 가상의 성인 인물이라는 안전 문구를 함께 넣는다.
+
+### CSS
+
+- 어떤 화면에도 없는 클래스만 가리키는 규칙 76개: `ai-thumbs`·`folder-stack`·`list-row`(옛 목록)·`product-list`·`purchase-pick`·`room-tablist`·`styling-actions`·`styling-chat*`·`tool-search`·`pane-thread` 등.
+- 같은 선택자가 뒤에서 같은 속성을 다시 정해 적용되지 않던 선언 301개.
+- 값은 바꾸지 않았다. 화면 상태 71개의 계산된 스타일을 전후로 비교해 차이가 없음을 확인했다.
+
+### 그림 (`public/interiors/`)
+
+| 그림 | 쓰던 곳 |
+|---|---|
+| `concierge-desk-cap-l.webp`, `staff-penguin-*-v3.webp` 4장 | 컨시어지 데스크와 펭귄. 호실 구조로 바꾸며 뺌 (펭귄은 입구 화면의 컨시어지 데스크에 다시 쓸 수 있다) |
+| `maison-building-*` 4장, `maison-facade-v3.png`, `maison-column-section.png`, `maison-ink.svg`, `modular-arch-v2.webp`, `limestone-*` 3장, `jewelry-cabinet-v1.webp`, `fitting-room-*` 2장, `bay-separates-lowered-*` 3장, `bay-bags-wall.webp`, `bay-shoes-wall.webp` | 어디에서도 참조하지 않음 (옛 건물·진열장 그림) |
+
+### 남긴 것
+
+- `showwindow-christmas-v1.webp`: 코드는 쓰지 않지만 `design/modular-interiors.md`에 쇼윈도 그림으로 적혀 있어 남겼다.

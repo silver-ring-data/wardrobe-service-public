@@ -268,7 +268,7 @@ type Job = {
   id: number; kind: string; has_image: boolean;
   input: {
     name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
-    styles?: string[]; edits?: { style: string; image: string; change: string }[];
+    styles?: string[];
     candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
 };
@@ -524,20 +524,6 @@ const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예�
 
 async function processModelSamples(job: Job, work: string) {
   const samples: { style: string; image: string }[] = [];
-  // 얼굴 고치기: 보관함의 얼굴을 참고 이미지로 넘겨 적은 부분만 바꾼다
-  for (const [i, e] of (job.input.edits ?? []).entries()) {
-    log(`  얼굴 고치기: ${e.change}`);
-    const ref = await download(e.image, path.join(work, `base-${i}`));
-    const out = path.join(work, `edit-${i}.png`).replace(/\\/g, '/');
-    await imagegen([
-      `$imagegen 스킬로 첨부한 사진을 편집해. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
-      '', '첨부 사진과 같은 사람이다. 옷·머리·조명·배경·구도·표정·피부 톤·얼굴형은 그대로 두고 아래만 바꾼다.', SAFE_PERSON,
-      `바꿀 점: ${e.change}`,
-      '바꾸는 정도는 자연스럽고 조금만. 그 밖의 이목구비는 원본과 같게 둔다. 사진처럼 사실적으로, 원본과 같은 비율.',
-    ].join('\n'), [ref], out, work);
-    samples.push({ style: e.style, image: await upload(job.id, out, 'models') });
-  }
-  if (job.input.edits?.length) return { samples };
   // 요청에 스타일이 있으면 그 스타일만 만든다 (특정 스타일만 다시 만들 때)
   for (const f of FACE_STYLES.filter(f => !job.input.styles?.length || job.input.styles.includes(f.key))) {
     log(`  얼굴 샘플: ${f.label}`);

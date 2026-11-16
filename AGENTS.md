@@ -63,8 +63,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | `src/app/actions.ts` | 옷·룩북 서버 액션 |
 | `src/app/settings-actions.ts` | 내 정보·테마·손글씨 메모 표시·컨시어지 접수·준비 표시 (`profile.data`). 화면 설정은 `SiteHeader`가 `html[data-theme]`·`[data-notes]`·`[data-desk]`로 걸고 CSS가 따른다 |
-| `src/app/ai-actions.ts` | 판단 서버 액션: 링크 읽기, 규칙 조합 추천, 살까 말까 (주인만, AI 호출 없음) |
-| `src/lib/ai/` | 비교·조합 규칙(`rules.ts`), 링크 읽기(`product-link.ts`) |
+| `src/app/ai-actions.ts` | 링크 읽기 서버 액션 (주인만, AI 호출 없음). 규칙 조합 추천·살까 말까는 컨시어지로 바뀌어 지웠다 |
+| `src/lib/ai/` | 계절 궁합·AI에 넘기는 옷 설명(`rules.ts`), 링크 읽기(`product-link.ts`) |
 | `src/lib/inbox.ts` · `src/app/api/inbox/` | 상품컷 대기열. 새 옷은 앱·ChatGPT·감시 폴더 어디서 들어오든 원본만 올려 대기(`prepared=false`, `products/inbox/`)로 두고, 자동 등록이 상품컷으로 바꾼다. API는 `INBOX_TOKEN`으로 확인 |
 | `src/lib/ai-jobs.ts` · `src/app/ai-job-actions.ts` · `/ai` (`AiDesk`) | 컨시어지(이전 이름 AI 작업함): 매장 1층 복도에 방 세 개(101 스타일링 살롱=코디 추천, 102 포토 스튜디오=착샷, 103 프라이빗 상담실=살까 말까·비교)가 나란히 있다. 맨 위는 층 안내 줄(「1F · Concierge」, 자리를 비웠을 때의 안내), 방마다 위에서 아래로 명패(호실 번호 · 방 이름 · 응대 표시등) → 요청 버튼(색을 채운 버튼, 그 방에 맡긴다) → 진행 줄(왼쪽 작업 자리: 직원 · 준비 중인 요청 / 오른쪽 대기 자리: 차례를 기다리는 요청, 방마다 거치대 모양이 다르다) → 완료 선반 순이다. 줄 높이가 고정이라 완료 선반 시작 위치가 움직이지 않는다. 끝난 요청(완료·다시 요청 필요)은 모두 완료 선반에 놓이고, 요청을 누르면 방 위에 창으로 펼친다(제목 바로 아래에 스타일리스트 한마디, 스크롤 없이 사진 옆에 Styling room처럼 옷을 놓는다, 같은 방의 이전·다음). 방마다 직원(여우·너구리·부엉이)이 일하는 중/대기 중/자리 비움을 보여 주고, 상태가 바뀐 요청은 예전 자리에서 새 자리로 옮겨 간다. 진행 줄 표시(요약=작은 네모 / 자세히=행택)는 설정에서 고른다. 열어 본 제안은 브라우저에 기억해 안 본 것에 「새 제안」 띠를 단다. 로컬 모드 개발 서버에서는 예시 요청(`src/data/demo-jobs.ts`, 20초마다 한 건씩 진행)으로 화면을 확인한다. 방의 요청 버튼을 누르면 「새 요청」 창이 그 종류로 열린다(Styling room에서는 창 안에서 고른다). 살까 말까는 후보 1~3개를 받아 하나면 `purchase`, 둘 이상이면 `compare` 작업으로 남긴다(화면에서는 둘 다 「살까 말까」). 살까 말까·비교는 후보 옷 상품컷(`products/candidates/`, `src/lib/candidate.ts`)을 만들어 내 옷과 함께 코디 보드에 놓는다. 받은 제안에는 이어서 물을 수 있다(`question` 작업, `input.parent_id`로 원래 요청에 붙는다). 매장 모델 얼굴 보관함은 설정(`ModelDesk`), 착샷마다 쓸 얼굴은 착샷 요청에서 고른다(`ShotForm`). 요청은 행택, 제안은 쇼핑백으로 보인다. AI 요청을 `ai_jobs`에 넣고 PC 작업자가 결과를 채운다. AI 연결 on/off(`AiConnection`, 켜고 끄기는 설정에서만, 컨시어지·새 옷 넣기는 상태만)·PC 마지막 확인 시각은 `app_state`(key `ai`). PC 작업자 API는 `/api/worker` (`INBOX_TOKEN`) |
 | `scripts/auto-register/` · `src/lib/image-rules.ts` | PC 자동 등록 스크립트와 상품컷 생성 규칙(`design/product-image-rules.md`를 코드로 옮긴 것, 둘을 같이 고친다) |
@@ -84,6 +84,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | `src/styles/catalog-grid.css` · `ListTable` | 목록 보기: 바둑판 카드, 표(한 줄에 한 벌, 속성 전체). 표의 열은 공통 속성 + 목록에 있는 중분류가 쓰는 속성(`styling-fields.ts`)의 합집합이고, 해당 없는 칸은 빗금, 비어 있는 칸은 「—」 |
 | `src/styles/filters.css` · `FilterBar` | 툴바 필터: 아이콘 왼쪽으로 한 줄로 펼친다 (진열·목록·컨시어지 공통). 옷 검색은 층 줄 왼쪽 |
 | `src/styles/theme-bind.css` | 예전 CSS의 직접 적은 색을 테마 변수로 덮어쓰기 (가장 나중에 불러온다) |
+| `docs/removed.md` | 쓰지 않아 지운 코드·그림 기록 (되살릴 때 참고) |
 
 ## 계획
 
