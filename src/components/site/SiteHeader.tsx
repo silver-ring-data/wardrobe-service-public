@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { getSettings } from './settings';
-import { applyNotes, applyTheme } from './theme';
+import { applyDesk, applyNotes, applyTheme } from './theme';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile' | 'settings';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
@@ -37,12 +37,18 @@ export function SiteHeader() {
     try {
       applyTheme(localStorage.getItem('boutique-theme') || 'natural');
       applyNotes(localStorage.getItem('maison-notes-v1') !== 'off');
+      applyDesk(localStorage.getItem('maison-desk-v1'));
     } catch { /* 무시 */ }
     getSettings().then(s => {
       const notes = s?.data.notes;
       if (typeof notes === 'boolean') {
         applyNotes(notes);
         try { localStorage.setItem('maison-notes-v1', notes ? 'on' : 'off'); } catch { /* 무시 */ }
+      }
+      const desk = s?.data.desk;
+      if (desk) {
+        applyDesk(desk);
+        try { localStorage.setItem('maison-desk-v1', desk); } catch { /* 무시 */ }
       }
       const t = s?.data.theme;
       if (!t) return;

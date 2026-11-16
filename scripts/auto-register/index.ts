@@ -1,7 +1,7 @@
 // PC AI 작업자 (PC에서 실행: npm run auto-register)
 //
-// 0. 앱 「AI 작업함」의 AI 연결이 꺼져 있으면 처리하지 않고 1분마다 확인만 한다 (지금 하던 작업은 마친다).
-//    AI 작업함의 요청(살까 말까 등)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
+// 0. 앱의 AI 연결이 꺼져 있으면 처리하지 않고 1분마다 확인만 한다 (지금 하던 작업은 마친다).
+//    컨시어지 요청(코디 추천·착샷·살까 말까·비교·이어서 묻기)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
 //
 // 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
 //    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
@@ -126,7 +126,9 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
-function analysisPrompt(p: Pending): string {
+type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg };
+
+function analysisPrompt(p: AnalysisInput): string {
   const memo = p.attrs.notes || '';
   const known = Object.entries(p.attrs).filter(([k, v]) => k !== 'notes' && v).map(([k, v]) => `${k}=${v}`).join(', ');
   return [
@@ -152,7 +154,7 @@ function analysisPrompt(p: Pending): string {
     '[지금 알고 있는 정보]',
     `- 상품명: ${p.name === '상품컷 대기 중인 옷' ? '(없음)' : p.name}`,
     `- 구매 옵션: ${p.option || '(없음)'}`,
-    `- 등록할 때 고른 분류: seg=${p.seg}${p.attrs.subtype ? `, subtype=${p.attrs.subtype}` : ''} (대략 고른 값일 수 있다)`,
+    ...(p.seg ? [`- 등록할 때 고른 분류: seg=${p.seg}${p.attrs.subtype ? `, subtype=${p.attrs.subtype}` : ''} (대략 고른 값일 수 있다)`] : []),
     ...(known ? [`- 이미 적힌 속성: ${known}`] : []),
     ...(memo ? [`- 주인 메모 (가장 우선한다): ${memo}`] : []),
     ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
@@ -262,47 +264,161 @@ async function intakeFolder() {
 }
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
-type Job = { id: number; kind: string; input: { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; styles?: string[]; edits?: { style: string; image: string; change: string }[] }; has_image: boolean };
+type Job = {
+  id: number; kind: string; has_image: boolean;
+  input: {
+    name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    styles?: string[]; edits?: { style: string; image: string; change: string }[];
+    candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
+  };
+};
 type Brief = Record<string, unknown> & { id: number };
 
+const LOOKS_SCHEMA = {
+  type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids'],
+    properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+  },
+};
+const DUPLICATES_SCHEMA = {
+  type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['id', 'level', 'why'],
+    properties: { id: { type: 'integer' }, level: { type: 'string', enum: ['same', 'similar'] }, why: { type: 'string' } },
+  },
+};
 const PURCHASE_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['name', 'seg', 'subtype', 'verdict', 'headline', 'reason', 'duplicates', 'pair_ids'],
+  required: ['verdict', 'headline', 'reason', 'duplicates', 'looks'],
   properties: {
-    name: { type: 'string' },
-    seg: { type: 'string', enum: CATS.map(c => c[0]) },
-    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
     verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
     headline: { type: 'string' },
     reason: { type: 'string' },
-    duplicates: {
-      type: 'array', items: {
-        type: 'object', additionalProperties: false, required: ['id', 'level', 'why'],
-        properties: { id: { type: 'integer' }, level: { type: 'string', enum: ['same', 'similar'] }, why: { type: 'string' } },
-      },
-    },
-    pair_ids: { type: 'array', items: { type: 'integer' } },
+    duplicates: DUPLICATES_SCHEMA,
+    looks: LOOKS_SCHEMA,
   },
 };
 
-function purchasePrompt(job: Job, wardrobe: Brief[]): string {
+/** 후보 옷을 넣은 코디를 만드는 규칙 (살까 말까·비교 공통) */
+const CANDIDATE_LOOK_RULES = [
+  '- looks: 후보 옷에 내 옷을 더해 서로 다른 코디 2~3개. item_ids에는 더할 내 옷 id만 쓴다 (후보 옷은 모든 코디에 자동으로 들어간다). 목록에 있는 id만 쓴다',
+  '- 한 코디는 후보 옷과 합쳐 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
+  '- 후보 옷과 계절이 맞는 옷만 쓴다. 한여름 전용 옷과 한겨울 옷은 함께 넣지 않는다',
+  '- title: 짧은 한국어 코디 이름. reason: 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
+];
+
+function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>): string {
   return [
-    '너는 개인 옷장 조언자다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고 JSON으로만 답한다.',
+    '너는 개인 옷장 조언자다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고, 이 옷을 넣은 코디를 만들어 JSON으로만 답한다.',
     '',
     '[판단 기준]',
     '- skip: 거의 같은 옷(같은 종류·비슷한 색·비슷한 형태)이 이미 있다',
     '- think: 비슷한 옷이 있거나, 같이 입을 수 있는 옷이 3벌 미만이다',
     '- buy: 겹치는 옷이 없고 같이 입을 옷이 충분하다',
     '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
-    '- pair_ids: 이 옷과 같이 입기 좋은 내 옷 id (계절이 맞는 것, 최대 8개). 목록에 있는 id만 쓴다',
-    '- name: 이 옷의 짧은 한국어 이름 (주인이 적은 이름이 있으면 그대로). seg·subtype: 아래 분류 중 하나',
-    ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
+    ...CANDIDATE_LOOK_RULES,
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
+    '',
+    '[후보 옷 분석]',
+    JSON.stringify({ name: a.name, seg: a.seg, subtype: a.subtype, attrs: a.attrs }),
     '',
     '[주인이 남긴 정보]',
     `- 이름: ${job.input.name || '(없음)'}`,
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
     ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+// ── 컨시어지: 상품 비교 ──────────────────────────────
+const COMPARE_SCHEMA = {
+  type: 'object', additionalProperties: false,
+  required: ['options', 'pick', 'headline', 'reason', 'looks'],
+  properties: {
+    options: {
+      type: 'array', items: {
+        type: 'object', additionalProperties: false, required: ['name', 'seg', 'subtype', 'verdict', 'why', 'duplicates'],
+        properties: {
+          name: { type: 'string' },
+          seg: { type: 'string', enum: CATS.map(c => c[0]) },
+          subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+          verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
+          why: { type: 'string' },
+          duplicates: DUPLICATES_SCHEMA,
+        },
+      },
+    },
+    pick: { type: 'integer' },
+    headline: { type: 'string' },
+    reason: { type: 'string' },
+    looks: LOOKS_SCHEMA,
+  },
+};
+
+function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const cands = job.input.candidates ?? [];
+  return [
+    `너는 개인 옷장 조언자다. 첨부 사진 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1, 2${cands.length > 2 ? ', 3' : ''})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
+    '',
+    '[판단]',
+    `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
+    '- verdict 기준: skip 거의 같은 옷이 이미 있다 / think 비슷한 옷이 있거나 같이 입을 옷이 3벌 미만 / buy 겹치지 않고 같이 입을 옷이 충분하다',
+    ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
+    '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다',
+    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 왜 이 후보인지 3문장 이내 해요체',
+    '- looks: 고른 후보 옷에 내 옷을 더한 코디',
+    ...CANDIDATE_LOOK_RULES,
+    '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
+    '',
+    '[주인이 남긴 정보]',
+    ...cands.map((c, i) => `- 후보 ${i + 1}: ${c.name || '(이름 없음)'}${c.source_url ? ` · ${c.source_url}` : ''}`),
+    ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+// ── 컨시어지: 이어서 묻기 ────────────────────────────
+const QUESTION_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['answer', 'item_ids'],
+  properties: { answer: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+};
+const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '살까 말까', compare: '상품 비교' };
+
+type QuestionContext = { parent: { kind: string; input: Record<string, unknown>; result: Record<string, unknown> | null }; thread: { question: string; answer: string }[] };
+
+function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style: Record<string, unknown>): string {
+  // 사진 경로처럼 판단에 쓰지 않는 값은 뺀다
+  const input = Object.fromEntries(Object.entries(ctx.parent.input).filter(([k]) => k !== 'images' && k !== 'face'));
+  return [
+    '너는 Maison Eun 옷장의 스타일리스트다. 주인이 앞서 받은 제안에 대해 이어서 물었다. 아래 원래 요청·제안·앞선 대화와 내 옷장을 보고 JSON으로만 답한다.',
+    '',
+    '[규칙]',
+    '- answer: 질문에 대한 답. 4문장 이내 존댓말. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
+    '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
+    '',
+    `[원래 요청: ${PARENT_LABEL[ctx.parent.kind] ?? ctx.parent.kind}]`,
+    JSON.stringify(input),
+    '',
+    '[받은 제안]',
+    JSON.stringify(ctx.parent.result ?? {}),
+    ...(ctx.thread.length ? ['', '[앞선 대화]', ...ctx.thread.map(t => `- 질문: ${t.question}\n  답: ${t.answer}`)] : []),
+    '',
+    '[이번 질문]',
+    job.input.question || '',
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
     '',
     '[내 옷장 목록]',
     JSON.stringify(wardrobe),
@@ -363,11 +479,39 @@ async function download(storagePath: string, dest: string): Promise<string> {
 
 /** 만든 이미지를 서버에 올리고 Storage 경로를 받는다 */
 async function upload(jobId: number, file: string, folder: 'looks' | 'models'): Promise<string> {
+  return (await uploadFile(jobId, file, folder)).path;
+}
+
+async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates') {
   const form = new FormData();
   form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
   form.set('folder', folder);
-  const { path: stored } = await (await api(`/api/worker/jobs/${jobId}/upload`, { method: 'POST', body: form })).json() as { path: string };
-  return stored;
+  return await (await api(`/api/worker/jobs/${jobId}/upload`, { method: 'POST', body: form })).json() as { path: string; bounds?: unknown };
+}
+
+/**
+ * 후보 옷 상품컷을 만들어 올린다 (옷 등록과 같은 규칙). 만들지 못하면 null을 돌려주고,
+ * 그때 화면은 코디 보드 대신 원본 사진을 보여 준다.
+ */
+async function candidateCut(jobId: number, a: Analysis, photo: string, memo: string | undefined, work: string) {
+  try {
+    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo };
+    const { cut, problems } = await makeCut(piece, photo, work);
+    if (!cut) { log(`  후보 옷 상품컷을 만들지 못해 원본 사진으로 둡니다: ${problems.join(' / ')}`); return null; }
+    const { path: image, bounds } = await uploadFile(jobId, cut, 'candidates');
+    const attrs = Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes'));
+    return { name: a.name, seg: a.seg, subtype: a.subtype, image, bounds, attrs };
+  } catch (e) {
+    log(`  후보 옷 상품컷 실패, 원본 사진으로 둡니다: ${e instanceof Error ? e.message : e}`);
+    return null;
+  }
+}
+
+/** 사진 한 장을 받아 둔다 (작업 입력 사진 또는 Storage 경로) */
+async function savePhoto(res: Response, dest: string): Promise<string> {
+  const file = dest + (EXT[res.headers.get('content-type') || ''] || '.jpg');
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
 }
 
 /** 이미지 하나를 만든다. 지정한 경로에 파일이 없으면 실패로 본다 */
@@ -501,17 +645,52 @@ async function processJob(job: Job) {
       log(`작업 #${job.id} 완료: ${result.looks.map(l => l.title).join(' / ')}`);
       return;
     }
+    if (job.kind === 'question') {
+      log(`작업 #${job.id} 이어서 묻기 시작`);
+      const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as QuestionContext;
+      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const result = await codexJson<{ answer: string }>(questionPrompt(job, ctx, items, style), [], QUESTION_SCHEMA, work, 'question');
+      await post({ action: 'done', kind: 'question', result });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
+    if (job.kind === 'compare') {
+      log(`작업 #${job.id} 상품 비교 시작`);
+      const paths = job.input.images ?? [];
+      if (paths.length < 2 || paths.length !== (job.input.candidates ?? []).length) throw new Error('후보 사진이 모자랍니다.');
+      const photos: string[] = [];
+      for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
+      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style), photos, COMPARE_SCHEMA, work, 'compare');
+      // 고른 후보만 상품컷을 만든다 (후보마다 만들면 이미지 한도를 많이 쓴다)
+      const picked = photos[result.pick];
+      if (picked) {
+        const c = (job.input.candidates ?? [])[result.pick];
+        const a = await codexJson<Analysis>(analysisPrompt({ name: c?.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: c?.source_url || null }),
+          [picked], ANALYSIS_SCHEMA, work, 'analysis');
+        const candidate = a.review_reason.trim() ? null : await candidateCut(job.id, a, picked, undefined, work);
+        if (candidate) result.candidate = candidate;
+      }
+      await post({ action: 'done', kind: 'compare', result });
+      log(`작업 #${job.id} 완료: ${result.headline}`);
+      return;
+    }
     if (job.kind !== 'purchase') throw new Error('아직 처리할 수 없는 종류의 작업입니다.');
     log(`작업 #${job.id} 살까 말까 시작`);
     if (!job.has_image) throw new Error('사진이 없는 요청입니다.');
-    const res = await api(`/api/worker/jobs/${job.id}`);
-    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
-    const photo = path.join(work, 'photo' + ext);
-    writeFileSync(photo, Buffer.from(await res.arrayBuffer()));
-    const { items } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[] };
-    const result = await codexJson<Record<string, unknown>>(purchasePrompt(job, items), [photo], PURCHASE_SCHEMA, work, 'purchase');
+    const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
+    // 옷 등록과 같은 분석으로 종류·속성·디테일을 정한 뒤, 판단과 코디를 받고, 후보 옷 상품컷을 만든다
+    log('  분석');
+    const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
+      [photo], ANALYSIS_SCHEMA, work, 'analysis');
+    if (a.review_reason.trim()) throw new Error(`사진에서 판단할 옷을 정하지 못했습니다: ${a.review_reason}. 메모에 대상 상품을 적어 다시 요청해 주세요.`);
+    const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+    log('  판단·코디');
+    const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style), [photo], PURCHASE_SCHEMA, work, 'purchase');
+    const candidate = await candidateCut(job.id, a, photo, job.input.memo, work);
+    const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, ...(candidate ? { candidate } : {}) };
     await post({ action: 'done', kind: 'purchase', result });
-    log(`작업 #${job.id} 완료: ${result.headline}`);
+    log(`작업 #${job.id} 완료: ${judged.headline}`);
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log(`작업 #${job.id} 실패: ${message}`);

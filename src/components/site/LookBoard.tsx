@@ -1,5 +1,6 @@
 'use client';
 import { useRef, useState, type CSSProperties } from 'react';
+import { isCandidate } from '@/lib/candidate';
 import { cat, itemSubtype, type Item } from '@/lib/wardrobe';
 import { FitPhoto, Photo } from '@/components/wardrobe/ProductImage';
 import { fittingSlot, fittingZones, type FittingSlot } from '@/components/wardrobe/StylingRoom';
@@ -29,10 +30,12 @@ export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it:
           } as CSSProperties}>
             <ul>
               {list.map((it, index) => (
-                <li key={it.id} title={it.name} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
+                <li key={it.id} title={it.name} className={isCandidate(it) ? 'is-candidate' : undefined} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
                   <button type="button" className="selected-open" aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
                     <FitPhoto it={it} />
                   </button>
+                  {/* 아직 사지 않은 옷(살까 말까·비교 후보)에는 표시를 단다 */}
+                  {isCandidate(it) && <span className="candidate-mark">아직 안 산 옷</span>}
                 </li>
               ))}
             </ul>

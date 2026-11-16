@@ -1,0 +1,72 @@
+// 로컬 모드(Supabase 키 없음) 개발 서버에서만 쓰는 컨시어지 예시 요청. 화면 배치를 확인하는 용도이며 저장·처리는 되지 않는다.
+// 옷 id와 사진은 src/data/seed-items.json을 따른다.
+import type { AiStatus, JobView } from '@/app/ai-job-actions';
+
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+const local = (path: string) => '/local-assets/' + path;
+
+type Seed = Omit<JobView, 'image' | 'error' | 'result' | 'updated_at'> & Partial<Pick<JobView, 'error' | 'result' | 'updated_at'>>;
+const job = (j: Seed): JobView => ({ image: null, error: '', result: null, updated_at: j.created_at, ...j });
+
+export const demoStatus = (): AiStatus => ({ enabled: true, worker_seen_at: ago(0), inbox: 0, owner: true });
+
+// 흐름을 볼 수 있게 20초마다 한 건씩 진행시킨다 (한 번에 한 건만 준비한다). 세 단계를 돌면 처음으로 돌아간다
+const STEP_MS = 20_000;
+const startedAt = Date.now();
+
+export function demoJobs(): JobView[] {
+  const phase = Math.floor((Date.now() - startedAt) / STEP_MS) % 3;
+  // n번째 단계에 준비를 시작하는 요청: 그 전에는 접수, 그 뒤에는 완료
+  const moving = (turn: number, j: Seed, result: Record<string, unknown>): JobView => {
+    const status = phase < turn ? 'pending' : phase === turn ? 'running' : 'done';
+    return job({ ...j, status, updated_at: status === 'pending' ? j.created_at : ago(0), result: status === 'done' ? result : null });
+  };
+  return [
+    moving(0, { id: 38, kind: 'outfit', status: 'pending', created_at: ago(14), input: { request: '비 오는 날 출근 코디', base_ids: [10] } }, { looks: [
+      { title: '비 오는 월요일', item_ids: [10, 13, 3], reason: '젖어도 티가 덜 나는 짙은 하의에 단정한 상의를 맞췄습니다.' },
+    ] }),
+    moving(1, { id: 41, kind: 'outfit', status: 'pending', created_at: ago(3), input: { request: '주말 전시회에 갈 코디', base_ids: [2] } }, { looks: [
+      { title: '전시회의 오후', item_ids: [2, 1, 3], reason: '밝은 상의와 검은 스커트로 차분하게 맞췄습니다.' },
+    ] }),
+    moving(2, { id: 43, kind: 'look_image', status: 'pending', created_at: ago(1), input: { title: '아이보리 니트와 블랙 스커트', item_ids: [2, 1, 3] } }, {}),
+    // 다시 요청 필요
+    job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
+    // 완료
+    // 완료된 착샷: 인화한 사진 모양을 확인하는 용도 (사진은 public/local-assets/demo, git에 넣지 않는다)
+    job({ id: 34, kind: 'look_image', status: 'done', created_at: ago(40), updated_at: ago(25), input: { title: '리본 블라우스와 네이비 스커트', item_ids: [29, -1018, -1037] },
+      result: { image: local('demo/shot-ribbon.jpg'), comment: '체크 리본 블라우스에 짙은 스커트를 맞추고 흰 가방으로 밝게 마무리했습니다.' } }),
+    job({ id: 31, kind: 'outfit', status: 'done', created_at: ago(300), updated_at: ago(280), input: { request: '아이보리 니트로 주말 코디', base_ids: [2] }, result: { looks: [
+      { title: '갤러리 오후', item_ids: [2, 1, 3, 8], reason: '아이보리 니트에 블랙 스커트로 대비를 주고 실버 링으로 마무리했습니다. 굽이 있는 펌프스가 전체 비율을 정리합니다.' },
+      { title: '느슨한 산책', item_ids: [2, 10, 24], reason: '와이드 팬츠로 힘을 빼고 큰 가방으로 주말 분위기를 더했습니다.' },
+    ] } }),
+    job({ id: 27, kind: 'outfit', status: 'done', created_at: ago(1500), updated_at: ago(1480), input: { request: '첫 출근 코디', base_ids: [13] }, result: { looks: [
+      { title: '단정한 첫인상', item_ids: [13, 14, 3], reason: '단정한 상의에 짙은 하의로 무게를 잡았습니다.' },
+    ] } }),
+    job({ id: 22, kind: 'outfit', status: 'done', created_at: ago(4400), updated_at: ago(4380), input: { request: '저녁 약속 코디', base_ids: [56] }, result: { looks: [
+      { title: '저녁의 원피스', item_ids: [56, 3, 8], reason: '원피스 한 벌에 굽과 주얼리만 더했습니다.' },
+    ] } }),
+    job({ id: 19, kind: 'outfit', status: 'done', created_at: ago(7000), updated_at: ago(6990), input: { request: '가벼운 주말 코디', base_ids: [7] }, result: { looks: [
+      { title: '셔츠 한 장', item_ids: [7, 10], reason: '셔츠와 와이드 팬츠로 가볍게 맞췄습니다.' },
+    ] } }),
+    job({ id: 33, kind: 'purchase', status: 'done', created_at: ago(500), updated_at: ago(470), src: local('demo/skirt-check.jpg'), input: { name: '핑크 체크 플레어 미니스커트' }, result: {
+      name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'buy', headline: '밝은 체크 스커트가 없어 잘 쓰일 거예요',
+      reason: '옷장의 스커트가 짙은 색에 몰려 있습니다. 아이보리 상의와 바로 맞출 수 있습니다.',
+      duplicates: [], pair_ids: [2, 29, 3],
+    } }),
+    job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
+      input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
+        images: [local('demo/jacket-wool.jpg'), local('demo/jacket-leather.jpg'), local('demo/jacket-cotton.jpg')] }, result: {
+      pick: 1, headline: '브라운 레더 퍼 재킷을 추천해요', reason: '카키 계열 겉옷은 이미 있어 브라운 레더가 새 조합을 만듭니다.',
+      options: [
+        { name: '카키 울 벨트 재킷', seg: 'outer', subtype: '', verdict: 'think', why: '단정하지만 가진 코트와 쓰임이 겹칩니다.', duplicates: [] },
+        { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디의 폭이 넓어집니다.', duplicates: [] },
+        { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧습니다.', duplicates: [] },
+      ],
+    } }),
+    // 답장이 도착한 쪽지 (27번 제안에 붙는다)
+    job({ id: 45, kind: 'question', status: 'done', created_at: ago(30), updated_at: ago(12), input: { parent_id: 27, question: '가방은 뭐가 어울릴까요?' },
+      result: { answer: '검은 숄더백이 가장 단정합니다. 서류가 많다면 큰 가방도 좋습니다.', item_ids: [-1019, 24] } }),
+    // 이어서 묻기 (31번 제안에 붙는다)
+    job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
+  ];
+}

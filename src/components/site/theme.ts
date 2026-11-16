@@ -13,6 +13,11 @@ export function applyNotes(on: boolean) {
   document.documentElement.dataset.notes = on ? 'on' : 'off';
 }
 
+/** 컨시어지의 접수·준비 표시: 한 줄 요약(brief) 또는 사진 있는 행택(full). CSS가 html[data-desk]로 바꾼다. */
+export function applyDesk(mode: string | null | undefined) {
+  document.documentElement.dataset.desk = mode === 'full' ? 'full' : 'brief';
+}
+
 export function applyTheme(t: string) {
   const root = document.documentElement;
   root.dataset.theme = t;

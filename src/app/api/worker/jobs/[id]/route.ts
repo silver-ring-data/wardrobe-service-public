@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, attachLookImage, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, attachLookImage, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -31,6 +31,16 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'fail') { await failJob(id, String(body.error || '처리하지 못했습니다.')); return NextResponse.json({ ok: true }); }
     if (body.action === 'done' && body.kind === 'purchase') {
       await finishJob(id, cleanPurchase(body.result, await getAllItems()));
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'compare') {
+      const job = await getJob(id);
+      const count = Array.isArray(job.input.candidates) ? job.input.candidates.length : 0;
+      await finishJob(id, cleanCompare(body.result, await getAllItems(), count));
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'question') {
+      await finishJob(id, cleanQuestion(body.result, await getAllItems()));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'outfit') {
