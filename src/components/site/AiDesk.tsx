@@ -83,7 +83,7 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
     try {
       const r = await askConcierge(parentId, text);
       if (r.ok) setText('');
-      onAsked(r.ok ? '질문을 남겼어요. 답이 오면 이 제안 아래에 이어져요.' : r.error);
+      onAsked(r.ok ? '질문을 잘 받았어요. 답변은 이 제안 아래에서 확인할 수 있어요.' : r.error);
     } finally { setBusy(false); }
   };
   return (
@@ -499,8 +499,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           {job.status === 'failed'
             ? <p className="ai-status" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
             : <p className="pane-wait">{job.status === 'running'
-              ? '컨시어지가 지금 제안을 준비하고 있어요. 완료되면 이 방의 완료 선반에 쇼핑백으로 놓여요.'
-              : status.enabled ? '차례를 기다리고 있어요. 앞의 요청을 마치면 준비를 시작해요.' : '차례를 기다리고 있어요. AI 연결이 꺼져 있어 설정에서 켜면 시작해요.'}</p>}
+              ? '맡기신 요청에 맞춰 제안을 준비하고 있어요. 준비를 마치면 이 방의 선반에 놓아드려요.'
+              : status.enabled ? '요청을 잘 받았어요. 앞의 요청을 마치면 준비를 시작할게요.' : '요청을 잘 받았어요. 설정에서 AI 연결을 켜면 준비를 시작할 수 있어요.'}</p>}
         </div>
       </div>;
     }
@@ -569,14 +569,14 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <section className="svc-desk" aria-label="컨시어지 데스크">
           <div className="svc-desk-ask">
             <span className="eyebrow">컨시어지에 부탁하기</span>
-            {tiles || <p className="concierge-empty">구경 중에는 요청할 수 없어요.</p>}
+            {tiles || <p className="concierge-empty">구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
           </div>
           {/* 접수는 데스크의 컨시어지가 받는다 */}
           <div className="svc-desk-tray">
             <div className="svc-post" title={presence.text}><Staff who="penguin" state={attending ? 'idle' : 'away'} label={deskLabel} /></div>
             {received.length
               ? <ol className="svc-tags is-row">{received.map((j, i) => tag(j, i + 1))}{received.length > TRAY_MAX && <li className="svc-more">+{received.length - TRAY_MAX}</li>}</ol>
-              : <p className="concierge-empty">접수된 요청이 없어요.</p>}
+              : <p className="concierge-empty">아직 맡기신 요청이 없어요.</p>}
           </div>
         </section>
 
@@ -593,8 +593,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
               <header className="svc-room-head"><h2>{room.ko}</h2></header>
               {/* 접수 줄과 같은 모양: 왼쪽에 이 방의 실무자, 오른쪽에 맡은 요청 */}
               <div className="svc-room-line">
-                <div className="svc-post"><Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '일하는 중' : attending ? '대기 중' : '자리 비움'} /></div>
-                {prep.length ? <ol className="svc-tags">{prep.map(j => tag(j))}</ol> : <p className="concierge-empty">준비 중인 요청이 없어요.</p>}
+                <div className="svc-post"><Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '준비 중' : attending ? '대기 중' : '자리 비움'} /></div>
+                {prep.length ? <ol className="svc-tags">{prep.map(j => tag(j))}</ol> : <p className="concierge-empty">지금 준비 중인 제안은 없어요.</p>}
               </div>
             </div>
             <div className="svc-room-done">
@@ -602,7 +602,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
                 <ol className="svc-bags">{(open ? done : done.slice(0, SHELF_MAX)).map((j, n) => bag(j, n === 0))}</ol>
                 {done.length > SHELF_MAX && <button type="button" className="svc-fold" aria-expanded={open}
                   onClick={() => setUnfolded(v => open ? v.filter(k => k !== room.key) : [...v, room.key])}>{open ? '지난 제안 접기' : `지난 제안 ${done.length - SHELF_MAX}건 더 보기`}</button>}
-              </> : <div className="svc-shelf-empty"><span className="svc-bag-body" aria-hidden="true" /><p>아직 완료된 제안이 없어요.</p></div>}
+              </> : <div className="svc-shelf-empty"><span className="svc-bag-body" aria-hidden="true" /><p>아직 도착한 제안이 없어요.</p></div>}
             </div>
           </section>;
         })}
