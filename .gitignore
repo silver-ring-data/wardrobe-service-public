@@ -46,3 +46,6 @@ next-env.d.ts
 
 # PC AI 작업자 실행 기록
 /auto-register.log*
+
+# 화면 확인 도구의 결과물 (scripts/screens)
+/.screens/

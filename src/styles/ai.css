@@ -320,7 +320,7 @@ html[data-desk=full] .service-floor{grid-template-rows:36px 46px 58px 120px minm
 html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorline::after{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
 .svc-floorline b,.svc-floorline span{font:400 17px/1 'Cormorant Garamond',serif;letter-spacing:.14em;color:var(--ink)}
 .svc-floorline b::after{content:'·';margin-left:10px}
-.svc-floorline p{position:absolute;right:16px;bottom:10px}
+.svc-floorline p{position:absolute;right:16px;bottom:10px;max-width:calc(50% - 110px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .svc-floorline p{margin:0;font-size:11.5px}
 .svc-floorline p[data-away]{color:var(--alert)}
 .svc-room .concierge-empty{margin:0;font-size:11.5px}
@@ -339,6 +339,8 @@ html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorl
 .svc-room-ask:hover{filter:brightness(.9)}
 .svc-room-ask .kind-icon{width:16px;height:16px;color:currentColor}
 .svc-room-ask[data-closed]{visibility:hidden}
+/* 구경 모드: 버튼이 없으므로 버튼에서 내려오는 점선도 그리지 않는다 */
+.svc-room-ask[data-closed] + .svc-room-line::before{content:none}
 /* 진행 줄: 버튼에서 점선이 내려와 닿는다. 왼쪽은 작업 자리(직원 · 준비 중인 요청 · 상태), 오른쪽은 대기 자리 */
 .svc-room-line{position:relative;display:flex;align-items:center;gap:12px;min-height:0;margin-top:24px;padding:0 14px 0 10px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
 .svc-room-line::before,.svc-room-done::before{content:'';position:absolute;left:50%;top:-12px;height:11px;border-left:1px dashed var(--wood-light)}
@@ -351,6 +353,8 @@ html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorl
 .svc-room-line .concierge-empty{order:3;margin-left:auto;color:var(--muted)}
 .svc-line-wait{order:3;margin-left:auto;display:flex;align-items:center;gap:12px;min-width:0}
 .svc-line-wait > small{font-size:10px;white-space:nowrap;color:var(--muted)}
+/* 대기 목록은 줄어들지 않게 한다 (줄어들면 겹쳐 쌓은 서류함 밖으로 삐져나온다) */
+.svc-line-wait > .svc-tags{flex:none}
 /* 대기 자리 (요약 표시): 방마다 기다리는 모양이 다르다. 살롱은 옷걸이 봉에 걸리고, 스튜디오는 줄에 집게로 물리고, 상담실은 서류함에 겹쳐 쌓인다 */
 html:not([data-desk=full]) .svc-tags[data-part=wait] .svc-tag-photo{opacity:.75}
 html:not([data-desk=full]) .svc-tags[data-part=wait] .svc-tag::before{content:'';position:absolute;left:50%;translate:-50% 0}

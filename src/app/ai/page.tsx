@@ -8,17 +8,18 @@ import { AiDesk } from '@/components/site/AiDesk';
 
 export const metadata: Metadata = { title: '컨시어지' };
 
-async function AiData() {
+async function AiData({ scene }: { scene: Promise<string | undefined> }) {
   await connection();
   const [status, jobs, { items }] = await Promise.all([getAiStatus(), listAiJobs(), getItems()]);
-  // 로컬 모드 개발 서버에서는 예시 요청으로 화면 배치를 확인한다
+  // 로컬 모드 개발 서버에서는 예시 요청으로 화면 배치를 확인한다 (?demo=busy·away·guest·empty로 장면을 고른다)
   if (!supabaseEnabled() && process.env.NODE_ENV === 'development') {
     const demo = await import('@/data/demo-jobs');
-    return <AiDesk status={demo.demoStatus()} jobs={demo.demoJobs()} items={items} />;
+    const name = await scene;
+    return <AiDesk status={demo.demoStatus(name)} jobs={demo.demoJobs(name)} items={items} />;
   }
   return <AiDesk status={status} jobs={jobs} items={items} />;
 }
 
-export default function AiPage() {
-  return <Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData /></Suspense>;
+export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string }> }) {
+  return <Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData scene={searchParams.then(q => q.demo)} /></Suspense>;
 }

@@ -8,7 +8,10 @@
     "start": "next start",
     "lint": "eslint",
     "dev:phone": "next dev -H 0.0.0.0",
-    "auto-register": "tsx scripts/auto-register/index.ts"
+    "auto-register": "tsx scripts/auto-register/index.ts",
+    "screens:shoot": "node scripts/screens/shoot.mjs",
+    "screens:styles": "node scripts/screens/styles.mjs",
+    "screens:css-clean": "node scripts/screens/css-clean.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -27,6 +30,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright-core": "^1.56.1",
     "tsx": "^4.23.15",
     "typescript": "^5"
   }

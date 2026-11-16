@@ -1,0 +1,46 @@
+# 계약
+
+다른 코드나 다른 곳(PC 작업자, ChatGPT, 운영 DB, 브라우저)이 의존하는 것들이다. **바꾸기 전에** 이 표와 `grep`으로 참조처를 찾고, 영향 표를 주인에게 보여 준다. 표에 없는 참조처가 나오면 표에 더한다.
+
+형태의 정본은 코드다. 여기에는 어디에 정의돼 있고 누가 의존하는지만 적는다.
+
+## 앱 밖에서 도는 것 (바꾸면 주인이 할 일이 생긴다)
+
+| 계약 | 정의하는 곳 | 의존하는 곳 | 바꿀 때 |
+|---|---|---|---|
+| DB 스키마 | `supabase/migrations/` | 운영 DB (Supabase) | 주인이 SQL Editor에서 직접 적용한다. PR에 「DB 적용」을 표시하고, 적용 전에는 합치지 않는다 |
+| `ai_jobs.kind` 허용 값 | `src/lib/ai-jobs.ts`의 `JobKind` + DB의 check 제약 | 요청 액션, 컨시어지 화면, PC 작업자, 예시 데이터 | 종류를 더하면 마이그레이션(제약)과 작업자 처리를 같이 더한다 |
+| 작업의 `input`·`result` 형태 | `src/lib/ai-jobs.ts` (`clean*` 함수와 `*Result` 타입), `src/lib/candidate.ts` | 넣는 쪽: `src/app/ai-job-actions.ts` · 채우는 쪽: `scripts/auto-register/index.ts` · 읽는 쪽: `AiDesk.tsx`, `src/data/demo-jobs.ts` | 세 쪽을 같이 고치고 PC 작업자를 다시 켠다 |
+| PC 작업자 API `/api/worker/*` | `src/app/api/worker/` (확인, 대기 작업, 작업 하나, 작업 정보, 이미지 올리기, 참고 이미지, 옷장 요약) | `scripts/auto-register/index.ts` | 서버와 작업자를 같이 고친다. 작업자는 PC의 다른 폴더에서 돌므로 그 폴더를 최신으로 맞추고 다시 켠다 |
+| 상품컷 대기열 API `/api/inbox/*` | `src/app/api/inbox/`, `src/lib/inbox.ts` | `scripts/auto-register/index.ts` | 위와 같다 |
+| `INBOX_TOKEN` | `.env.local` (PC) · Vercel 환경 변수 | 위 두 API의 확인 | 값을 바꾸면 양쪽을 같이 바꾼다 |
+| MCP 도구 (이름·인자) | `src/lib/mcp/tools.ts`: `get_wardrobe_schema` `search_items` `get_item` `list_looks` `read_product_link` `register_item` `update_item` `save_look` | ChatGPT 연결 | 이름·인자를 바꾸면 ChatGPT 쪽에서 연결을 새로 고쳐야 할 수 있다 |
+| `APP_PASSWORD` | 환경 변수 | 잠금, MCP 연결(OAuth) | 바꾸면 ChatGPT 연결을 다시 해야 한다 |
+| Storage 경로 | `products/inbox/` `products/candidates/` `products/jobs/` `products/models/` `products/looks/` `products/user/` | DB에 저장된 경로, `/img` 캐시(브라우저 30일, CDN 1년) | 이미 쓴 경로에 덮어쓰지 않는다. 경로 규칙을 바꾸면 저장된 값도 옮겨야 한다 |
+| 상품컷 생성 규칙 | `design/product-image-rules.md` ↔ `src/lib/image-rules.ts` | PC 작업자가 만드는 상품컷 | 둘을 같이 고친다 |
+
+## 앱 안의 약속
+
+| 계약 | 정의하는 곳 | 의존하는 곳 | 바꿀 때 |
+|---|---|---|---|
+| 옷 속성 선택지 | `src/lib/attr-options.ts` | 정보 수정 화면, AI 분석(`image-rules.ts`), 필터, 표 목록, DB에 저장된 값 | 선택지를 지우거나 이름을 바꾸면 저장된 옷의 값이 목록 밖이 된다 |
+| 브라우저 저장 키 | `src/components/wardrobe/storage.ts`의 `KEYS` | 주인 브라우저에 남은 값 (룩, 열어 본 제안, 테마 등), `scripts/screens/lib.mjs` | 키 이름이나 형태를 바꾸면 남아 있던 값이 사라진다. 버전(`-v2`)을 올리고 옮기는 코드를 둔다 |
+| 화면 설정 속성 | `html[data-theme]` `[data-notes]` `[data-desk]` (`SiteHeader`가 건다, 값은 `profile.data`) | CSS 전체, `src/app/settings-actions.ts` | 속성 이름·값을 바꾸면 CSS 선택자를 같이 바꾼다 |
+| 테마 변수 | `src/components/site/theme.ts` (`--paper` `--surface` `--wall` `--ink` `--muted` `--line` `--wood` `--wood-light` `--metal` `--soft` `--white` `--accent`) | CSS 전체, `scripts/screens/styles.mjs`(누아르 값 사본) | 변수를 더하면 세 테마에 모두 값을 준다 |
+| `app_state`의 key | `ai`(AI 연결, 작업자 확인 시각) · `showcase`(쇼윈도에 건 룩) · `model`(매장 모델 얼굴) · `model_library`(얼굴 보관함) | `src/lib/ai-jobs.ts`, `src/app/actions.ts` | 값 형태를 바꾸면 운영 DB에 남은 값과 맞는지 본다 |
+| 층 이동 이벤트 | `maison:floor` (`SiteHeader` → 옷장) | `src/components/wardrobe/` | 이름을 바꾸면 양쪽을 같이 바꾼다 |
+| 예시 옷 id | `src/data/seed-items.json` | `src/data/demo-jobs.ts`(컨시어지 예시가 옷 id를 가리킨다) | 예시 옷을 다시 만들면 예시 요청의 id가 맞는지 본다 |
+| 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 구경 모드(`GUEST_PASSWORD`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
+
+## 마이그레이션 적용 기록
+
+| 파일 | 내용 | 운영 적용 |
+|---|---|---|
+| `20261111000000_init_wardrobe.sql` | 옷·룩 기본 스키마 | 적용 |
+| `20261113000000_clothes_source_link.sql` | 옷의 상품 링크 | 적용 |
+| `20261114000000_ai_jobs.sql` | 컨시어지 작업 | 적용 |
+| `20261115000000_look_images.sql` | 착샷 | 적용 |
+| `20261116000000_login_attempts.sql` | 로그인 시도 제한 | 적용 |
+| `20261117000000_concierge_compare_question.sql` | `ai_jobs.kind`에 `compare`·`question` | 적용 (2026-11-17 주인이 적용, 제약 조회로 확인) |
+
+앞의 다섯 개는 그 기능이 운영에서 돌고 있어 적용된 것으로 적었다. 새 마이그레이션을 만들면 이 표에 줄을 더하고, 적용한 날을 적는다.

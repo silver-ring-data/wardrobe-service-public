@@ -551,7 +551,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   const presence = aiPresence(status, now);
   const attending = status.enabled && presence.online;
   // 자리를 비웠을 때만 층 안내 줄에 알린다 (평소에는 방 명패의 표시등이 켜져 있다)
-  const awayNote = attending ? '' : presence.text + (status.enabled ? '' : ' · AI 연결 꺼짐 (설정에서 켤 수 있어요)');
+  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 설정에서 켤 수 있어요.';
   // 방에서 아직 끝나지 않은 요청: 준비 중인 것이 앞, 그 뒤에 대기 중인 것(전체 접수 순)
   const waitingIn = (room: Room) => received.filter(j => room.kinds.includes(j.kind));
   // 펼친 창에서 이전·다음: 같은 방의 요청끼리 넘긴다 (준비 중 → 대기 → 선반 순)
@@ -571,7 +571,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
           <b>1F</b><span>Concierge</span>
-          {awayNote ? <p data-away>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
+          {awayNote ? <p data-away title={awayNote}>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
         </header>
         {ROOMS.map((room, i) => {
           const list = inRoom(room);
