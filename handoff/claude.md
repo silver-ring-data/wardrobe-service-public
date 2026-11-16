@@ -11,7 +11,7 @@
 - 쇼핑백(`concierge-bag-sketch.webp`): 완료 선반의 쇼핑백. 칸 크기는 그대로 두고 그림을 높이에 맞춰 넣었습니다. 다시 요청이 필요한 것은 예전처럼 점선 꾸러미입니다.
 - 행택(`concierge-tag-sketch.webp`): 「자세히」 표시의 사진 칸(30×62px). 끈 고리는 잘라 내고 몸통만 씁니다.
 - 빈 선반(`concierge-empty-shelf-sketch.webp`): 완료된 제안이 없는 방의 선반 가운데.
-- 데스크 그림(`concierge-desk-tile.webp`·`concierge-desk-cap-l.webp`): 상판 선과 벨만 씁니다. 기둥은 건물 외관 같다는 주인 의견으로 뺐습니다(`concierge-desk-cap-r.webp`는 쓰지 않음). 컨시어지 제목 줄(AT YOUR SERVICE / Concierge)도 뺐습니다.
+- 데스크 그림(`concierge-desk-tile.webp`·`concierge-desk-cap-l.webp`): 상판 선과 벨만 씁니다. 기둥은 건물 외관 같다는 주인 의견으로 뺐습니다(`concierge-desk-cap-r.webp`는 지웠음). 컨시어지 제목 줄(AT YOUR SERVICE / Concierge)도 뺐습니다.
 - 방별 포장(CSS만): 포토 스튜디오 = 인화한 사진, 프라이빗 상담실 = 상담 카드 + 판정 도장(`.svc-card-verdict`). 칸 크기는 쇼핑백과 같습니다.
 - 테마: 기본(아이보리)은 원본 그대로, 갤러리·누아르는 면을 `--surface`로 깔고 선은 `modular-ink.svg#ink` 필터로 그립니다(누아르 밝기 1.65).
 - 확인: 그림 연결 직후 로컬 모드 1440×900에서 세 테마·요약/자세히·빈 선반을 화면으로 확인했습니다. 아래 화면 구조 변경 뒤에는 아이보리 테마의 요약 표시만 확인했습니다(누아르·갤러리·「자세히」는 다시 볼 것).
@@ -27,11 +27,6 @@
 - 다음 후보: 옷 등록을 「입고 → 검수 → 진열」 비유로 바꾸기(별도 이슈), 직원 줄과 묶음 사이 간격, `ai.css` 끝의 컨시어지 규칙 정리.
 
 ## 남은 일
-
-### 쓰지 않게 된 그림 정리 (주인 확인 후)
-
-- 직원 v1 8장(`staff-*-idle.webp`·`staff-*-working.webp`)과 v2 16장(`staff-*-v2.webp`)은 화면에서 쓰지 않습니다. 주인이 v3 화면을 확인하면 지웁니다.
-- 방 몰딩 3조각(`concierge-room-*.webp`)은 쓰지 않기로 했습니다(방 테두리 장식 없음). 함께 지웁니다.
 
 ### 최신 디자인 방향 (아직 화면 구조에 반영하지 않음)
 
