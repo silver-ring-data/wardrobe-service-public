@@ -34,7 +34,7 @@ const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } 
 // 세 방. 요청은 처음부터 방으로 갈라진다: 방마다 맡는 요청(ask)이 하나씩 있고, 그 방에서 대기 → 준비 → 완료 선반으로 내려간다
 type Room = { key: string; ko: string; staff: Animal; ask: RequestKind; kinds: JobView['kind'][] };
 const ROOMS: Room[] = [
-  { key: 'salon', ko: '스타일링 살롱', staff: 'fox', ask: 'outfit', kinds: ['outfit'] },
+  { key: 'atelier', ko: '스타일링 아틀리에', staff: 'fox', ask: 'outfit', kinds: ['outfit'] },
   { key: 'studio', ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
   { key: 'private', ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
@@ -95,7 +95,7 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
 }
 
 /**
- * 자리를 지키는 직원: 데스크의 컨시어지(펭귄), 살롱의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
+ * 자리를 지키는 직원: 데스크의 컨시어지(펭귄), 아틀리에의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
  * 그림은 자세별 4장(`public/interiors/staff-{직원}-{자세}-v3.webp`). 두 장을 겹쳐 놓고 CSS가 번갈아 보여 준다:
  * 대기 = idle에 가끔 blink, 준비 중 = work-a ↔ work-b, 자리 비움 = 흐린 idle
  */

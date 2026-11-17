@@ -355,11 +355,11 @@ html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorl
 .svc-line-wait > small{font-size:10px;white-space:nowrap;color:var(--muted)}
 /* 대기 목록은 줄어들지 않게 한다 (줄어들면 겹쳐 쌓은 서류함 밖으로 삐져나온다) */
 .svc-line-wait > .svc-tags{flex:none}
-/* 대기 자리 (요약 표시): 방마다 기다리는 모양이 다르다. 살롱은 옷걸이 봉에 걸리고, 스튜디오는 줄에 집게로 물리고, 상담실은 서류함에 겹쳐 쌓인다 */
+/* 대기 자리 (요약 표시): 방마다 기다리는 모양이 다르다. 아틀리에는 옷걸이 봉에 걸리고, 스튜디오는 줄에 집게로 물리고, 상담실은 서류함에 겹쳐 쌓인다 */
 html:not([data-desk=full]) .svc-tags[data-part=wait] .svc-tag-photo{opacity:.75}
 html:not([data-desk=full]) .svc-tags[data-part=wait] .svc-tag::before{content:'';position:absolute;left:50%;translate:-50% 0}
-html:not([data-desk=full]) .svc-room[data-room=salon] .svc-tags[data-part=wait]{padding:8px 6px 0;border-top:2px solid var(--wood-light)}
-html:not([data-desk=full]) .svc-room[data-room=salon] .svc-tags[data-part=wait] .svc-tag::before{top:-9px;height:8px;border-left:1px solid var(--wood-light)}
+html:not([data-desk=full]) .svc-room[data-room=atelier] .svc-tags[data-part=wait]{padding:8px 6px 0;border-top:2px solid var(--wood-light)}
+html:not([data-desk=full]) .svc-room[data-room=atelier] .svc-tags[data-part=wait] .svc-tag::before{top:-9px;height:8px;border-left:1px solid var(--wood-light)}
 html:not([data-desk=full]) .svc-room[data-room=studio] .svc-tags[data-part=wait]{padding:9px 6px 0;border-top:1px dashed var(--muted)}
 html:not([data-desk=full]) .svc-room[data-room=studio] .svc-tags[data-part=wait] li{rotate:-3deg}
 html:not([data-desk=full]) .svc-room[data-room=studio] .svc-tags[data-part=wait] li:nth-child(even){rotate:3deg}
@@ -442,7 +442,7 @@ html:not([data-desk=full]) .svc-tag[data-status=running]{border-color:var(--wood
 html:not([data-desk=full]) .svc-tag::after{content:attr(data-tip);position:absolute;left:0;top:calc(100% + 10px);z-index:5;padding:5px 9px;border-radius:3px;background:var(--ink);color:var(--paper);font-size:11px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
 html:not([data-desk=full]) .svc-tag:hover::after,html:not([data-desk=full]) .svc-tag:focus-visible::after{opacity:1}
 
-/* 쇼핑백 (스타일링 살롱의 기본 포장): 쇼핑백 그림(GPT 스케치) 안에 제안 사진. 방마다 가장 최근 것 하나는 한 줄을 다 쓰고 첫마디를 함께 보여 준다.
+/* 쇼핑백 (스타일링 아틀리에의 기본 포장): 쇼핑백 그림(GPT 스케치) 안에 제안 사진. 방마다 가장 최근 것 하나는 한 줄을 다 쓰고 첫마디를 함께 보여 준다.
    칸 크기(4:5 + 손잡이 12px)는 그대로 두고 그 안에 그림(512px 중 x116~395, y16~496)을 높이에 맞춰 넣는다. 사진·글자·꼬리표 위치는 그림 속 가방 앞면 기준.
    기본 테마는 원본 그대로, 다른 테마는 면(테마 색, 그림을 mask로)과 선(잉크 필터)을 나눠 그린다 */
 .svc-bags{list-style:none;margin:0;padding:6px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 12px}
@@ -482,12 +482,12 @@ html[data-theme=noir] .svc-bag-note[data-reply]{color:#1d1a17}
 .svc-bags li[data-featured] .svc-bag-stamp{padding:6px 12px;font-size:14px;letter-spacing:.16em}
 .svc-bags li[data-failed] .eyebrow,.svc-bags li[data-failed] strong,.svc-bags li[data-failed] .svc-bag-summary{color:var(--alert);font-weight:500}
 .svc-bags li[data-failed] .svc-bag-text b{color:var(--muted)}
-/* 방마다 제안을 감싸는 모양이 다르다 (칸 크기는 쇼핑백과 같다). 살롱 외의 방은 쇼핑백 그림 대신 종이 한 장
+/* 방마다 제안을 감싸는 모양이 다르다 (칸 크기는 쇼핑백과 같다). 아틀리에 외의 방은 쇼핑백 그림 대신 종이 한 장
    포토 스튜디오 = 인화한 사진: 흰 테두리 인화지에 착샷을 꽉 채우고 살짝 기울인다 */
-.svc-room:not([data-room=salon]) li:not([data-failed]) .svc-bag-body{background:var(--paper);border:1px solid var(--line)}
-.svc-room:not([data-room=salon]) .svc-bag-body::before,.svc-room:not([data-room=salon]) .svc-bag-body::after{content:none}
-.svc-room:not([data-room=salon]) .svc-bag-new{left:-1px;top:10px}
-.svc-room:not([data-room=salon]) .svc-bag-note{top:6px;right:-6px}
+.svc-room:not([data-room=atelier]) li:not([data-failed]) .svc-bag-body{background:var(--paper);border:1px solid var(--line)}
+.svc-room:not([data-room=atelier]) .svc-bag-body::before,.svc-room:not([data-room=atelier]) .svc-bag-body::after{content:none}
+.svc-room:not([data-room=atelier]) .svc-bag-new{left:-1px;top:10px}
+.svc-room:not([data-room=atelier]) .svc-bag-note{top:6px;right:-6px}
 .svc-room[data-room=studio] li:not([data-failed]) .svc-bag-body{border-radius:1px;rotate:-1.5deg}
 .svc-room[data-room=studio] li:not([data-failed]):nth-child(odd) .svc-bag-body{rotate:1.2deg}
 .svc-room[data-room=studio] li[data-featured]:not([data-failed]) .svc-bag-body{rotate:-2deg}
