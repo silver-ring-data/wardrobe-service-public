@@ -18,6 +18,7 @@
 | `APP_PASSWORD` | 환경 변수 | 잠금, MCP 연결(OAuth) | 바꾸면 ChatGPT 연결을 다시 해야 한다 |
 | Storage 경로 | `products/inbox/` `products/candidates/` `products/jobs/` `products/models/` `products/looks/` `products/user/` | DB에 저장된 경로, `/img` 캐시(브라우저 30일, CDN 1년) | 이미 쓴 경로에 덮어쓰지 않는다. 경로 규칙을 바꾸면 저장된 값도 옮겨야 한다 |
 | 상품컷 생성 규칙 | `design/product-image-rules.md` ↔ `src/lib/image-rules.ts` | PC 작업자가 만드는 상품컷 | 둘을 같이 고친다 |
+| 「옷장에 담기」 버튼 형식 | `src/lib/clip.ts`: 앱 주소 `/wardrobe#clip=` 뒤에 JSON(`type: maison-clip`, `v: 1`, 상품명·사이트·링크·사진 후보) | 주인 브라우저 북마크 바에 설치된 버튼. 설치할 때의 코드가 그대로 남는다 | 형식을 바꾸면 `v`를 올리고 이전 버전도 한동안 받는다. 주인에게 설정에서 버튼을 다시 끌어다 놓게 안내한다 |
 
 ## 앱 안의 약속
 

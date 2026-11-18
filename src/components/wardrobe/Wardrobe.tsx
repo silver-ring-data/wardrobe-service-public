@@ -12,6 +12,7 @@ import { FLOOR_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
+import { readClipHash, type Clip } from '@/lib/clip';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
@@ -47,10 +48,27 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [stage, setStage] = useState({ w: 1440, h: 485 });
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [clip, setClip] = useState<Clip | null>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const registerRef = useRef<HTMLDialogElement>(null);
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // 「옷장에 담기」 버튼이 주소 # 뒤에 담아 보낸 상품을 받아 새 옷 넣기 창을 연다.
+  // 같은 탭이 다시 쓰이면 # 부분만 바뀌므로 hashchange도 받는다. 받은 뒤에는 주소에서 # 부분을 지운다.
+  useEffect(() => {
+    if (readOnly) return;
+    const take = () => {
+      const c = readClipHash(location.hash);
+      if (!c) return;
+      history.replaceState(null, '', location.pathname + location.search);
+      setClip(c);
+      if (!registerRef.current?.open) registerRef.current?.showModal();
+    };
+    take();
+    window.addEventListener('hashchange', take);
+    return () => window.removeEventListener('hashchange', take);
+  }, [readOnly]);
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     setToast({ msg, undo });
@@ -348,7 +366,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
-    <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast}
+    <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
       onAdded={it => {
       setItems(list => [...list, it]); setListFilterState(f => f); setExpandedState(null);
       changeFloor(cat(it.seg)![2]);

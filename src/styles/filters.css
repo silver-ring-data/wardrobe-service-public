@@ -59,3 +59,6 @@ body[data-mode=list] .building-layout .list-sticky { position: static; }
 /* 내 정보 아래 계정(로그아웃) */
 .profile-account { max-width: 720px; margin-top: 8px; }
 .profile-account form { margin-top: 12px; }
+/* 설정의 「옷장에 담기」 버튼: 북마크 바로 끌어다 놓는다 */
+.clip-bookmarklet { cursor: grab; border-color: var(--wood); color: var(--wood); }
+.clip-steps { margin: 14px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--muted); }

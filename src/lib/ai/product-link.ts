@@ -1,12 +1,23 @@
 import 'server-only';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { cleanTitle } from '@/lib/clip';
 /** 링크 읽기 실패. 메시지를 그대로 사용자에게 보여 준다 */
 export class LinkError extends Error {}
 type InlineImage = { inlineData: { mimeType: string; data: string } };
 
-// 쇼핑몰 링크에서 상품명·설명·대표 이미지를 읽는다. 막히면 스크린샷으로 시도하게 안내한다.
+// 쇼핑몰 링크에서 상품명·설명·대표 이미지를 읽는다. 막히면 「옷장에 담기」 버튼이나 스크린샷으로 안내한다.
+// 앱이라는 것을 숨기지 않는다(브라우저인 척하지 않는다). 쇼핑몰이 막으면 막힌 대로 안내한다.
 const UA = 'Mozilla/5.0 (compatible; MaisonEunWardrobe/1.0)';
+const OTHER_WAY = 'PC에서 상품 페이지를 열고 「옷장에 담기」 버튼을 누르거나, 상품 화면 스크린샷을 넣어 주세요.';
+const BLOCKED = '이 쇼핑몰은 링크 읽기를 막고 있어요. ' + OTHER_WAY;
+const EMPTY = '이 링크에서는 상품 정보를 읽을 수 없어요. ' + OTHER_WAY;
+/** 쇼핑몰이 자동 요청을 거절할 때 주는 응답 코드 */
+const BLOCKED_STATUS = new Set([401, 403, 429, 503]);
+/** 응답은 200이어도 실제로는 봇 확인·오류 화면인 경우의 제목 */
+const BLOCKED_PAGE = /보안 확인|Just a moment|captcha|Access Denied|에러페이지|비정상적인 접근/i;
+/** 사이트 공통 껍데기만 온 경우(화면을 브라우저가 그리는 쇼핑몰)의 대표 이미지 */
+const SITE_IMAGE = /og[-_]?image|logo|default/i;
 
 /** 내부망·로컬 주소로 요청이 나가지 않게 공개 https 주소만 허용한다 */
 function publicUrl(raw: string) {
@@ -61,21 +72,26 @@ export type ProductPage = { url: string; title: string; description: string; ima
 
 export async function readProductLink(raw: string): Promise<ProductPage> {
   let url = publicUrl(raw);
-  let html: string;
+  let res: Response;
   try {
-    const got = await safeFetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, signal: AbortSignal.timeout(10_000) });
-    const res = got.res;
-    url = got.url;
-    if (!res.ok) throw new Error(String(res.status));
-    html = (await res.text()).slice(0, 1_500_000);
-  } catch {
-    throw new LinkError('링크를 열지 못했어요. 상품 화면 스크린샷으로 시도해 주세요.');
+    ({ res, url } = await safeFetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html' }, signal: AbortSignal.timeout(10_000) }));
+  } catch (e) {
+    if (e instanceof LinkError) throw e;
+    const slow = e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    throw new LinkError(slow ? '쇼핑몰이 응답하지 않아요. 잠시 뒤 다시 시도하거나 상품 화면 스크린샷을 넣어 주세요.' : '링크를 열지 못했어요. 상품 화면 스크린샷을 넣어 주세요.');
   }
-  const title = decode(meta(html, 'og:title') || html.match(/<title>([^<]*)<\/title>/i)?.[1] || '');
+  if (BLOCKED_STATUS.has(res.status)) throw new LinkError(BLOCKED);
+  if (!res.ok) throw new LinkError(`링크를 열지 못했어요 (응답 ${res.status}). ${OTHER_WAY}`);
+  const html = (await res.text().catch(() => '')).slice(0, 1_500_000);
+  const pageTitle = decode(html.match(/<title>([^<]*)<\/title>/i)?.[1] || '');
+  if (BLOCKED_PAGE.test(pageTitle)) throw new LinkError(BLOCKED);
+  const site = decode(meta(html, 'og:site_name'));
+  const title = cleanTitle(decode(meta(html, 'og:title')) || pageTitle, site);
   const description = decode(meta(html, 'og:description') || meta(html, 'description'));
-  if (!title) throw new LinkError('링크에서 상품 정보를 찾지 못했어요. 스크린샷으로 시도해 주세요.');
-  const page: ProductPage = { url: url.toString(), title, description };
   const imageUrl = meta(html, 'og:image');
+  // 상품명이 비었거나, 공백 없는 짧은 이름 + 사이트 기본 그림이면 상품 정보가 없는 껍데기로 본다
+  if (!title || (!/\s/.test(title) && title.length <= 12 && SITE_IMAGE.test(imageUrl))) throw new LinkError(EMPTY);
+  const page: ProductPage = { url: url.toString(), title, description };
   if (imageUrl) {
     try {
       const img = publicUrl(new URL(decode(imageUrl), url).toString());

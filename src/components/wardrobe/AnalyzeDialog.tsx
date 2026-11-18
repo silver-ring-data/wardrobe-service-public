@@ -4,12 +4,14 @@ import { registerItem } from '@/app/actions';
 import { readLink as readLinkInfo } from '@/app/ai-actions';
 import { getAiStatus, type AiStatus } from '@/app/ai-job-actions';
 import { aiPresence } from '@/components/site/AiConnection';
+import type { Clip } from '@/lib/clip';
 import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
 import { shrinkPhoto } from './shrink';
 import { KEYS, readLS, writeLS } from './storage';
 
-type Source = { kind: 'photo'; file: File; preview: string } | { kind: 'link'; url: string; preview: string };
+// 링크로 넣은 옷: preview는 대표 사진 주소, choices는 「옷장에 담기」 버튼이 보낸 사진 후보(주인이 그중 대표를 고른다)
+type Source = { kind: 'photo'; file: File; preview: string } | { kind: 'link'; url: string; preview: string; choices?: string[] };
 type LinkState = { status: 'idle' | 'busy' | 'error'; message?: string };
 
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
@@ -23,9 +25,10 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
  * 새 옷 넣기 (등록만). 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
  * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
  * 아직 내 옷이 아닌 옷의 살까 말까는 컨시어지의 「새 요청」에서 묻는다.
+ * clip: 「옷장에 담기」 버튼으로 가져온 상품. 값이 바뀌면 창을 그 상품으로 채운다.
  */
-export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void }>(
-  function AnalyzeDialog({ dataMode, onAdded, toast }, ref) {
+export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void; clip?: Clip | null }>(
+  function AnalyzeDialog({ dataMode, onAdded, toast, clip }, ref) {
     const [source, setSource] = useState<Source | null>(null);
     const [link, setLink] = useState('');
     const [drag, setDrag] = useState(false);
@@ -35,6 +38,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const [linkState, setLinkState] = useState<LinkState>({ status: 'idle' });
     const [categoryVersion, resetCategory] = useState(0);
     const [busy, setBusy] = useState(false);
+    const [fromClip, setFromClip] = useState(false);
     // 상품컷은 PC의 컨시어지(AI 연결)가 만든다. 창을 열 때마다 상태를 읽어 언제 처리될지 안내한다
     const [ai, setAi] = useState<{ status: AiStatus; at: number } | null>(null);
     const checkAi = () => {
@@ -53,16 +57,25 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const reading = linkState.status === 'busy';
 
     const reset = () => {
-      setSource(null); setLink(''); setName(''); setOption(''); setMemo('');
+      setSource(null); setLink(''); setName(''); setOption(''); setMemo(''); setFromClip(false);
       setLinkState({ status: 'idle' }); request.current++; resetCategory(v => v + 1);
       if (fileInput.current) fileInput.current.value = '';
     };
+
+    // 버튼으로 가져온 상품으로 창을 채운다: 이름·링크와 사진 후보. 대표 사진은 첫 후보(대개 og:image)로 미리 고른다
+    useEffect(() => {
+      if (!clip) return;
+      reset();
+      const choices = clip.images.map(i => i.src);
+      setSource({ kind: 'link', url: clip.url, preview: choices[0] || '', choices });
+      setName(clip.title); setLink(clip.url); setFromClip(true);
+    }, [clip]);
 
     const pickFile = (file?: File) => {
       if (!file) return;
       if (!IMAGE_TYPE.test(file.type)) return toast('PNG·JPG·WebP 사진만 넣을 수 있어요.');
       request.current++;
-      setSource({ kind: 'photo', file, preview: URL.createObjectURL(file) }); setLink(''); setLinkState({ status: 'idle' });
+      setSource({ kind: 'photo', file, preview: URL.createObjectURL(file) }); setLink(''); setLinkState({ status: 'idle' }); setFromClip(false);
     };
 
     // 링크에서 상품명과 대표 사진만 읽는다. 더 새로운 요청이 시작되면 이전 결과는 버린다.
@@ -70,7 +83,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       const url = link.trim();
       if (!url) return;
       const id = ++request.current;
-      setSource(null); setLinkState({ status: 'busy' });
+      setSource(null); setLinkState({ status: 'busy' }); setFromClip(false);
       try {
         const r = await readLinkInfo(url);
         if (id !== request.current) return;
@@ -121,8 +134,11 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       } finally { setBusy(false); }
     };
 
+    const choices = source?.kind === 'link' ? source.choices ?? [] : [];
     const status = reading ? '링크를 읽고 있어요…'
       : linkState.status === 'error' ? linkState.message
+      : fromClip ? (choices.length > 1 ? '「옷장에 담기」로 가져왔어요. 아래에서 대표 사진을 고르고 분류를 확인해 주세요.' : '「옷장에 담기」로 가져왔어요. 분류를 확인해 주세요.')
+      : source?.kind === 'link' && !source.preview ? '링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.'
       : dataMode === 'supabase' ? '사진이나 링크를 넣으면 PC 자동 등록이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
@@ -143,6 +159,18 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
                 : <span className="analyze-drop-hint"><b aria-hidden="true">＋</b>사진 넣기<small>끌어다 놓거나 눌러서 고르기</small></span>}
               {reading && <span className="analyze-busy">읽는 중…</span>}
             </div>
+            {/* 버튼이 보낸 사진 후보: 상품 사진이 아닌 것(광고·추천)이 섞일 수 있어 주인이 대표를 고른다 */}
+            {source?.kind === 'link' && choices.length > 1 && (
+              <div className="analyze-choices" role="radiogroup" aria-label={`대표 사진 고르기 (후보 ${choices.length}장)`}>
+                {choices.map((src, i) => (
+                  <button key={src} type="button" role="radio" aria-checked={src === source.preview} aria-label={`사진 후보 ${i + 1}`}
+                    onClick={() => setSource({ ...source, preview: src })}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
+                  </button>
+                ))}
+              </div>
+            )}
             <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pickFile(e.target.files?.[0])} />
             <div className="analyze-link">
               <input type="url" inputMode="url" aria-label="쇼핑몰 상품 링크" placeholder="또는 쇼핑몰 링크  https://…" value={link}
