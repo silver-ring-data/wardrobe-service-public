@@ -10,7 +10,7 @@
 // 3. 실패하면 작업을 보류로 돌려 컨시어지에 사유를 보이고, 실패/<옷 id>/ 에 원본·결과·사유를 남긴다.
 //    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
 import { spawn, execSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
@@ -197,10 +197,20 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
 
 // ── 대기열 처리 ──────────────────────────────────────
 /** 실패한 옷의 원본·결과·사유를 실패/<옷 id>/ 에 남긴다 (확인용. 다시 시도는 컨시어지에서 한다) */
+/** 폴더를 파일 단위로 복사한다. fs.cpSync는 Windows 한글 경로(예: C:/옷장-대기함)에서 Node가 오류 없이 죽는다 (Node 24에서 확인) */
+function copyDir(from: string, to: string) {
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, f.name), b = path.join(to, f.name);
+    if (f.isDirectory()) copyDir(a, b); else copyFileSync(a, b);
+  }
+}
+
 function archiveFailure(id: number, reason: string, work: string) {
   const dest = path.join(FAILED, String(id));
   rmSync(dest, { recursive: true, force: true });
-  cpSync(work, dest, { recursive: true });
+  // 기록을 남기다 실패해도 작업의 실패 처리(보류)는 계속한다
+  try { copyDir(work, dest); } catch (e) { log(`  실패 기록을 남기지 못했습니다: ${e instanceof Error ? e.message : e}`); return; }
   writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지 100 프레싱 룸에서 「다시 맡기기」를 누릅니다.\n');
   log(`  실패 기록 → ${dest}`);
 }
@@ -709,7 +719,15 @@ async function processAll() {
 async function main() {
   log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
   // 이전 실행에서 남은 작업 폴더는 지운다
-  for (const d of readdirSync(WORK)) rmSync(path.join(WORK, d), { recursive: true, force: true });
+  // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
+  // 보류로 돌려 컨시어지에 사유를 보이고, 주인이 「다시 요청·다시 맡기기」로 다시 시작하게 한다
+  for (const d of readdirSync(WORK)) {
+    const id = Number(d.match(/^job-(\d+)$/)?.[1]);
+    if (id) await api(`/api/worker/jobs/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'fail', error: '작업자가 처리 중에 멈춰 마치지 못했습니다. 다시 맡겨 주세요.' }) })
+      .then(() => log(`이전 실행에서 멈춘 작업 #${id}을 보류로 돌렸습니다.`)).catch(e => log(`멈춘 작업 #${id}을 보류로 돌리지 못했습니다:`, e instanceof Error ? e.message : e));
+    rmSync(path.join(WORK, d), { recursive: true, force: true });
+  }
   let wasEnabled: boolean | null = null;
   for (;;) {
     let enabled = false;
