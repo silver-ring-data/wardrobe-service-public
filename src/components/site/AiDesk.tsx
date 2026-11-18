@@ -16,6 +16,7 @@ import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
+import { squirrelArt } from './staff-squirrel';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문', pressing: '옷 맡기기' } as const;
@@ -41,10 +42,9 @@ const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
 // 네 방. 요청은 처음부터 방으로 갈라진다: 방마다 맡는 요청(ask)이 하나씩 있고, 그 방에서 대기 → 준비 → 완료 선반으로 내려간다.
 // 왼쪽부터 쓰는 순서다: 100 프레싱 룸(옷 맡기기) → 101 코디 추천 → 102 착샷 → 103 살까 말까 (docs/adr/0011)
-// 프레싱 룸 직원 그림은 아직 없어(handoff/gpt.md) staff를 비워 두고 다리미 아이콘을 둔다
-type Room = { key: string; no: number; ko: string; sub?: string; staff?: Animal; ask: RequestKind | 'pressing'; kinds: JobView['kind'][] };
+type Room = { key: string; no: number; ko: string; sub?: string; staff: Animal; ask: RequestKind | 'pressing'; kinds: JobView['kind'][] };
 const ROOMS: Room[] = [
-  { key: 'pressing', no: 100, ko: '프레싱 룸', sub: '옷 맡기기 · 다시 손질', ask: 'pressing', kinds: ['pressing'] },
+  { key: 'pressing', no: 100, ko: '프레싱 룸', sub: '옷 맡기기 · 다시 손질', staff: 'squirrel', ask: 'pressing', kinds: ['pressing'] },
   { key: 'atelier', no: 101, ko: '스타일링 아틀리에', staff: 'fox', ask: 'outfit', kinds: ['outfit'] },
   { key: 'studio', no: 102, ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
   { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
@@ -111,8 +111,9 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
  * 대기 = idle에 가끔 blink, 준비 중 = work-a ↔ work-b, 자리 비움 = 흐린 idle
  */
 type StaffState = 'working' | 'idle' | 'away';
-type Animal = 'fox' | 'raccoon' | 'owl';
-const staffArt = (who: Animal, pose: string) => `/interiors/staff-${who}-${pose}-v3.webp`;
+type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';
+// 다람쥐(100 프레싱 룸)는 GPT 그림이 오기 전까지 벡터 임시 그림을 쓴다 (staff-squirrel.ts)
+const staffArt = (who: Animal, pose: string) => who === 'squirrel' ? squirrelArt(pose) : `/interiors/staff-${who}-${pose}-v3.webp`;
 function Staff({ who, state, label }: { who: Animal; state: StaffState; label: string }) {
   const poses = state === 'working' ? ['work-a', 'work-b'] : state === 'idle' ? ['idle', 'blink'] : ['idle'];
   return (
@@ -633,12 +634,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
             {/* 진행 줄: 왼쪽은 작업 자리(직원 옆에 지금 준비 중인 요청), 오른쪽은 대기 자리(차례를 기다리는 요청, 방마다 거치대가 다르다).
                 대기 순번은 세 방을 합친 접수 순 */}
             <div className="svc-room-line">
-              {room.staff
-                ? <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '준비 중' : attending ? '대기 중' : '자리 비움'} />
-                : <span className="svc-staff is-tool" data-state={working ? 'working' : attending ? 'idle' : 'away'}>
-                  <span className="svc-staff-fig" aria-hidden="true"><KindIcon kind="pressing" /></span>
-                  <small>{working ? '손질 중' : attending ? '대기 중' : '자리 비움'}{working && <i aria-hidden="true" />}</small>
-                </span>}
+              <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '대기 중' : '자리 비움'} />
               <div className="svc-line-items">
                 {prep.length > 0 && <ol className="svc-tags" data-part="prep">{prep.map(j => tag(j))}</ol>}
                 {waiting.length > 0 && <div className="svc-line-wait">

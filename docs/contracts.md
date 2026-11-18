@@ -42,6 +42,6 @@
 | `20261115000000_look_images.sql` | 착샷 | 적용 |
 | `20261116000000_login_attempts.sql` | 로그인 시도 제한 | 적용 |
 | `20261117000000_concierge_compare_question.sql` | `ai_jobs.kind`에 `compare`·`question` | 적용 (2026-11-17 주인이 적용, 제약 조회로 확인) |
-| `20261118000000_pressing_room.sql` | `ai_jobs.kind`에 `pressing`, 대기 중인 옷에 맡김 작업 만들기 | **미적용** (#61 머지 전에 주인이 적용) |
+| `20261118000000_pressing_room.sql` | `ai_jobs.kind`에 `pressing`, 대기 중인 옷에 맡김 작업 만들기 | 적용 (2026-11-18 주인이 적용, 제약 조회로 확인) |
 
 앞의 다섯 개는 그 기능이 운영에서 돌고 있어 적용된 것으로 적었다. 새 마이그레이션을 만들면 이 표에 줄을 더하고, 적용한 날을 적는다.

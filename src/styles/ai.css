@@ -390,9 +390,6 @@ html[data-theme=noir] .svc-room-new{color:#1d1a17}
 .svc-staff{display:inline-flex;align-items:center;gap:10px;flex:none;color:var(--muted)}
 .svc-staff-fig{position:relative;flex:none;width:44px;height:44px;transition:opacity .4s}
 .svc-staff-fig img{position:absolute;left:-6px;top:-9px;width:56px;height:56px;max-width:none}
-.svc-staff.is-tool .svc-staff-fig{display:grid;place-items:center;border:1px dashed var(--line);border-radius:50%;color:var(--wood)}
-.svc-staff.is-tool .svc-staff-fig .kind-icon{width:24px;height:24px}
-.svc-staff.is-tool[data-state=away] .svc-staff-fig{opacity:.45}
 .svc-staff-fig img + img{opacity:0}
 .svc-staff small{font-size:10.5px;white-space:nowrap;color:inherit}
 .svc-staff[data-state=idle] img{animation:staff-swap 4.8s step-end infinite}
@@ -403,6 +400,7 @@ html[data-theme=noir] .svc-room-new{color:#1d1a17}
 .svc-staff[data-who=fox] img{animation-delay:-1.3s}
 .svc-staff[data-who=raccoon] img{animation-delay:-2.9s}
 .svc-staff[data-who=owl] img{animation-delay:-.6s}
+.svc-staff[data-who=squirrel] img{animation-delay:-2.2s}
 .svc-staff[data-state=working] small{font-weight:500}
 .svc-staff[data-state=working] i{display:inline-block;width:14px;height:3px;margin-left:3px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.6px) 0 0 / 5px 3px repeat-x;animation:staff-dots 1.2s steps(3) infinite}
 .svc-staff[data-state=away] .svc-staff-fig{opacity:.35}
