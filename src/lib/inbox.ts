@@ -2,6 +2,7 @@ import 'server-only';
 // 상품컷 대기열. 새 옷은 어디서 들어오든(앱 등록 창·ChatGPT·PC 감시 폴더) 원본만 올려 대기열에 넣고,
 // PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들어 completeInbox로 바꿔 넣는다.
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { createJob } from '@/lib/ai-jobs';
 import { cleanAttrs } from '@/lib/clean-attrs';
 import { normalizeCut } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
@@ -55,6 +56,13 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
     prepared: false, image: path, attrs: Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)),
   }).select('id').single();
   if (error) throw new InboxError('옷을 저장하지 못했습니다: ' + error.message);
+  // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
+  try { await createJob('pressing', { clothes_id: data.id, name, image: path }); }
+  catch {
+    // 작업 없이 남은 옷은 누구도 처리하지 않으므로 숨겨 둔다
+    await client.from('clothes').update({ hidden: true }).eq('id', data.id);
+    throw new InboxError('옷은 받았지만 프레싱 룸에 맡기지 못했습니다. 잠시 뒤 다시 넣어 주세요.');
+  }
   return { id: data.id, path, dropped };
 }
 

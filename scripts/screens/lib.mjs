@@ -58,6 +58,10 @@ export const STATES = [
   ['concierge-away', p => go(p, '/ai?demo=away')],
   ['concierge-guest', p => go(p, '/ai?demo=guest')],
   ['concierge-empty', p => go(p, '/ai?demo=empty')],
+  // 100 프레싱 룸: 진열 완료와 보류를 펼친 모습, 「새 옷 맡기기」 창
+  ['concierge-pressing-done', async p => { await go(p, '/ai?demo=busy'); await p.locator('.svc-room[data-room=pressing] .svc-bag').first().click({ timeout: 4000 }); }, esc],
+  ['concierge-pressing-hold', async p => { await p.locator('.svc-room[data-room=pressing] li[data-failed] .svc-bag').first().click({ timeout: 4000 }); }, esc],
+  ['concierge-pressing-ask', async p => { await p.locator('.svc-room[data-room=pressing] .svc-room-ask').click({ timeout: 4000 }); }, esc],
   ['lookbook', p => go(p, '/lookbook')],
   ['settings', p => go(p, '/settings')],
   ['profile', p => go(p, '/profile')],

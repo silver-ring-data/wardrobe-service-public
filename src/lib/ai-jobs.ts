@@ -8,7 +8,8 @@ import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } f
 import { normalizeCut } from '@/lib/cut';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 
-export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question';
+// pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
+export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question' | 'pressing';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
 export type AiJob = {
   id: number; kind: JobKind; status: JobStatus; input: Record<string, unknown>; image: string | null;
@@ -127,9 +128,17 @@ export async function retryJob(id: number) {
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
 }
 
-/** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다 */
+/** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다.
+ * 아직 진열되지 않은 맡김(pressing)을 지우면 그 옷도 숨긴다 (맡김 취소. 지우지 않고 숨기는 것은 옷장의 숨기기와 같다) */
 export async function deleteJob(id: number) {
   const job = await getJob(id);
+  if (job.kind === 'pressing' && job.status !== 'done') {
+    const clothesId = Number(job.input.clothes_id);
+    if (Number.isInteger(clothesId)) {
+      const { error } = await db().from('clothes').update({ hidden: true }).eq('id', clothesId).eq('prepared', false);
+      if (error) throw new JobError('맡긴 옷을 정리하지 못했습니다: ' + error.message);
+    }
+  }
   const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
   const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
@@ -275,6 +284,16 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
 }
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────
+/** 프레싱 룸 결과: 진열된 옷. 작업자가 보낸 값이 아니라 DB에서 진열을 확인한 값을 쓴다 */
+export type PressingResult = { clothes_id: number; seg: string; name: string; image: string };
+
+export async function pressedResult(clothesId: number): Promise<PressingResult> {
+  const { data, error } = await db().from('clothes').select('id, seg, name, image, prepared').eq('id', clothesId).maybeSingle();
+  if (error || !data) throw new JobError('맡긴 옷을 찾지 못했습니다.');
+  if (!data.prepared || !data.image) throw new JobError('상품컷이 아직 진열되지 않았습니다.');
+  return { clothes_id: data.id, seg: data.seg, name: data.name, image: data.image };
+}
+
 export type ModelFace = { image: string; style: FaceStyle } | null;
 /** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
 export type LookImageResult = { image: string; look_id?: string; comment?: string };

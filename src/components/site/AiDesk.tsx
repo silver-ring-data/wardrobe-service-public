@@ -4,11 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { askConcierge, deleteAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { CompareResult, LookImageResult, OutfitResult, PurchaseResult, QuestionResult } from '@/lib/ai-jobs';
+import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
-import type { Item } from '@/lib/wardrobe';
+import { cat, type Item } from '@/lib/wardrobe';
+import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
@@ -17,11 +18,18 @@ import { KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest, type Request
 import { Footer } from './SiteHeader';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
-const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문' } as const;
+const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문', pressing: '옷 맡기기' } as const;
 /** 제안이 도착하면 이어서 물을 수 있는 요청 */
 const ASKABLE = ['outfit', 'look_image', 'purchase', 'compare'];
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
 const STATUS_STAMP = { pending: 'RECEIVED', running: 'PREPARING', done: 'READY', failed: 'RETURNED' } as const;
+// 프레싱 룸(옷 맡기기)은 제안이 아니라 맡긴 옷의 손질이라 상태 이름이 다르다
+const PRESS_LABEL = { pending: '맡김', running: '손질 중', done: '진열 완료', failed: '보류' } as const;
+const PRESS_STAMP = { pending: 'RECEIVED', running: 'PRESSING', done: 'ON DISPLAY', failed: 'ON HOLD' } as const;
+const statusLabel = (job: Pick<JobView, 'kind' | 'status'>) => (job.kind === 'pressing' ? PRESS_LABEL : STATUS_LABEL)[job.status];
+const statusStamp = (job: Pick<JobView, 'kind' | 'status'>) => (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
+/** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
+const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 /** 소인 날짜: 한국 시간 기준 「NOV 14 · 2026」 */
 const stampDate = (iso: string) => {
@@ -31,12 +39,15 @@ const stampDate = (iso: string) => {
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
-// 세 방. 요청은 처음부터 방으로 갈라진다: 방마다 맡는 요청(ask)이 하나씩 있고, 그 방에서 대기 → 준비 → 완료 선반으로 내려간다
-type Room = { key: string; ko: string; staff: Animal; ask: RequestKind; kinds: JobView['kind'][] };
+// 네 방. 요청은 처음부터 방으로 갈라진다: 방마다 맡는 요청(ask)이 하나씩 있고, 그 방에서 대기 → 준비 → 완료 선반으로 내려간다.
+// 왼쪽부터 쓰는 순서다: 100 프레싱 룸(옷 맡기기) → 101 코디 추천 → 102 착샷 → 103 살까 말까 (docs/adr/0011)
+// 프레싱 룸 직원 그림은 아직 없어(handoff/gpt.md) staff를 비워 두고 다리미 아이콘을 둔다
+type Room = { key: string; no: number; ko: string; sub?: string; staff?: Animal; ask: RequestKind | 'pressing'; kinds: JobView['kind'][] };
 const ROOMS: Room[] = [
-  { key: 'atelier', ko: '스타일링 아틀리에', staff: 'fox', ask: 'outfit', kinds: ['outfit'] },
-  { key: 'studio', ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
-  { key: 'private', ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
+  { key: 'pressing', no: 100, ko: '프레싱 룸', sub: '옷 맡기기 · 다시 손질', ask: 'pressing', kinds: ['pressing'] },
+  { key: 'atelier', no: 101, ko: '스타일링 아틀리에', staff: 'fox', ask: 'outfit', kinds: ['outfit'] },
+  { key: 'studio', no: 102, ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
+  { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
 /** 흐름에서의 순서 (접수 → 준비 → 끝) */
 const STAGE: Record<string, number> = { pending: 0, running: 1, failed: 2, done: 2 };
@@ -116,8 +127,10 @@ function Staff({ who, state, label }: { who: Animal; state: StaffState; label: s
 }
 
 /** 컨시어지: 위에 데스크(요청 → 접수), 아래에 세 방(준비 → 완료 선반). 한 화면 안에 들어가고, 요청을 누르면 방 위에 창으로 펼친다 */
-export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs: JobView[]; items: Item[] }) {
+export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; dataMode?: 'supabase' | 'local' }) {
   const router = useRouter();
+  // 100 프레싱 룸의 「새 옷 맡기기」: 옷장과 같은 새 옷 넣기 창을 여기서 연다
+  const pressRef = useRef<HTMLDialogElement>(null);
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다
@@ -233,15 +246,17 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
+    const input = job.input as { clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
       candidates?: { name: string; source_url: string }[]; images?: string[] };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
-    const thumb = job.src || baseItems.find(it => it.src)?.src;
+    // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을 붙인다
+    const thumb = job.src || (job.kind === 'pressing' && input.image ? imgUrl(input.image) : baseItems.find(it => it.src)?.src);
     const faceName = input.face?.style ? FACE_STYLES.find(f => f.key === input.face!.style)?.label : '';
     const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
       : job.kind === 'look_image' ? input.title || '코디'
       : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종`
+      : job.kind === 'pressing' ? (job.result as PressingResult | null)?.name || input.name || '맡긴 옷'
       : job.kind === 'compare' ? (input.candidates ?? []).map((c, i) => c.name || (job.result as CompareResult | null)?.options[i]?.name || `후보 ${i + 1}`).join(' · ')
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
@@ -255,7 +270,9 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
 
   // 요청 한 건의 사진 (완료된 착샷은 착샷, 아니면 맡긴 옷·사진)
   const photoOf = (job: JobView) => {
-    const shot = job.kind === 'look_image' && job.status === 'done' ? (job.result as LookImageResult | null)?.image : null;
+    const shot = job.status !== 'done' ? null
+      : job.kind === 'look_image' ? (job.result as LookImageResult | null)?.image
+      : job.kind === 'pressing' ? (job.result as PressingResult | null)?.image : null;
     return shot ? imgUrl(shot) : describe(job).thumb;
   };
   // 행택 = 아직 끝나지 않은 요청 (데스크에 접수된 것, 방에서 준비 중인 것)
@@ -264,8 +281,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
     return (
       <li key={job.id}>
         <button type="button" className="svc-tag" data-job={job.id} data-status={job.status} data-kind={job.kind} onClick={() => pickRow(job.id)}
-          aria-label={`${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : STATUS_LABEL[job.status]}`}
-          data-tip={`${KIND_LABEL[job.kind]} · ${describe(job).subject} · ${queue ? `대기 ${queue}번째` : STATUS_LABEL[job.status]}`}>
+          aria-label={`${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}
+          data-tip={`${KIND_LABEL[job.kind]} · ${describe(job).subject} · ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}>
           <span className="svc-tag-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>
           <span className="svc-tag-photo" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -274,9 +291,9 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           <span className="svc-tag-text">
             <small className="kind-label"><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
             <b>{describe(job).subject}</b>
-            <small>{queue ? `대기 ${queue}번째 · ` : ''}{STATUS_LABEL[job.status]} · {ago(job.status === 'pending' ? job.created_at : job.updated_at, now)}</small>
+            <small>{queue ? `대기 ${queue}번째 · ` : ''}{statusLabel(job)} · {ago(job.status === 'pending' ? job.created_at : job.updated_at, now)}</small>
           </span>
-          <span className="folder-stamp" data-status={job.status}>{STATUS_STAMP[job.status]}</span>
+          <span className="folder-stamp" data-status={job.status}>{statusStamp(job)}</span>
         </button>
       </li>
     );
@@ -284,7 +301,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
   // 쇼핑백 = 완료된 제안. 이어서 물은 질문이 아직 답을 기다리면 꼬리표를 단다
   // 방마다 가장 최근 제안 하나는 크게 놓고 제안의 첫마디를 함께 보여 준다
   const summaryOf = (job: JobView) => {
-    const r = job.result as (Partial<OutfitResult> & { headline?: string; comment?: string }) | null;
+    const r = job.result as (Partial<OutfitResult> & { headline?: string; comment?: string; seg?: string }) | null;
+    if (job.kind === 'pressing') return r?.seg ? `${shelfOf(r.seg)}에 진열` : '';
     return r?.headline || r?.comment || (r?.looks ?? []).map(l => l.title).join(' · ');
   };
   const bag = (job: JobView, featured = false) => {
@@ -306,13 +324,13 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
             <small>MAISON EUN</small>
             {verdict && <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em>}
             {replied > 0 && !fresh ? <em className="svc-bag-note" data-reply>답장 도착</em> : waiting > 0 && <em className="svc-bag-note">쪽지 {waiting}</em>}
-            {failed ? <em className="svc-bag-stamp">RETURNED</em> : fresh && <em className="svc-bag-new">새 제안</em>}
+            {failed ? <em className="svc-bag-stamp">{statusStamp(job)}</em> : fresh && <em className="svc-bag-new">{job.kind === 'pressing' ? '새로 진열' : '새 제안'}</em>}
           </span>
           <span className="svc-bag-text">
-            {featured && <small className="eyebrow">{failed ? 'RETURNED' : 'LATEST'} · {KIND_LABEL[job.kind]}</small>}
+            {featured && <small className="eyebrow">{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>}
             <b>{describe(job).subject}</b>
             {summary && <span className="svc-bag-summary">{summary}</span>}
-            <small>{failed && <strong>다시 요청 필요 · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
+            <small>{failed && <strong>{statusLabel(job)} · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
           </span>
         </button>
       </li>
@@ -389,7 +407,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <div>
           {/* 층의 명패와 같은 호실 번호 · 방 이름을 먼저 적어 어느 방의 제안인지 잇는다 */}
           <span className="eyebrow kind-label" data-kind={job.kind}>
-            {roomAt >= 0 && <><b className="pane-room">{101 + roomAt}</b>{ROOMS[roomAt].ko} · </>}
+            {roomAt >= 0 && <><b className="pane-room">{ROOMS[roomAt].no}</b>{ROOMS[roomAt].ko} · </>}
             <KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}
           </span>
           <h2>{subject}</h2>
@@ -397,8 +415,8 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}>{line}</span>)}</p>}
         </div>
         {/* 우편 소인처럼 찍힌 상태 도장: 위에 매장 이름, 가운데 상태, 아래 날짜 (도착하면 도착일, 아니면 접수일) */}
-        <span className="postmark" role="img" aria-label={`${STATUS_LABEL[job.status]} · ${kst(done ? job.updated_at : job.created_at).full}`} title={STATUS_LABEL[job.status]}>
-          <small>MAISON EUN</small><b>{STATUS_STAMP[job.status]}</b><small>{stampDate(done ? job.updated_at : job.created_at)}</small>
+        <span className="postmark" role="img" aria-label={`${statusLabel(job)} · ${kst(done ? job.updated_at : job.created_at).full}`} title={statusLabel(job)}>
+          <small>MAISON EUN</small><b>{statusStamp(job)}</b><small>{stampDate(done ? job.updated_at : job.created_at)}</small>
         </span>
       </header>
     );
@@ -493,6 +511,21 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           </div>
         </div>
       </div>;
+    } else if (job.kind === 'pressing') {
+      // 프레싱 룸: 맡긴 원본(손질 전) 또는 진열된 상품컷과, 지금 어디까지 왔는지
+      const pressed = done ? job.result as PressingResult : null;
+      const photo = pressed ? imgUrl(pressed.image) : describe(job).thumb;
+      body = <div className="pane-body is-waiting">
+        {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
+        {photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
+        <div className="pane-note">
+          {job.status === 'failed'
+            ? <p className="pane-wait" data-state="error">보류한 이유: {job.error}</p>
+            : <p className="pane-wait">{pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
+              : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
+              : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 설정에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
+        </div>
+      </div>;
     } else {
       // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진)과 안내
       body = <div className="pane-body is-waiting">
@@ -534,9 +567,14 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
                 : <button type="button" className="button" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
-              {(job.status === 'failed' || job.status === 'running') && <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>}
+              {job.kind === 'pressing' && done && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}
+              {(job.status === 'failed' || job.status === 'running') && (job.kind === 'pressing'
+                ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡겼어요.')}>다시 맡기기</button>
+                : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
             </div>
-            {job.status !== 'running' && <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>}
+            {job.status !== 'running' && (job.kind === 'pressing'
+              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done ? '기록을 지웠어요.' : '맡김을 취소했어요.')}>{done ? '기록 지우기' : '맡김 취소'}</button>
+              : <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>)}
           </div>
         )}
       </footer>
@@ -580,22 +618,27 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
           const done = list.filter(j => j.status !== 'running').sort(shelfOrder);
           const working = prep.length > 0;
           const open = unfolded.includes(room.key);
-          const ask = REQUEST_KINDS.find(k => k.key === room.ask)!;
+          const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
           return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 1 }} aria-label={room.ko}>
             {/* 명패: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
             <header className="svc-room-plate">
-              <small>{100 + i + 1}</small>
-              <h2>{room.ko}</h2>
+              <small>{room.no}</small>
+              <h2>{room.ko}{room.sub && <span className="svc-room-sub">{room.sub}</span>}</h2>
               <i className="svc-lamp" data-on={attending || undefined} role="img" aria-label={attending ? '응대 중' : '자리 비움'} />
             </header>
             {/* 요청 버튼: 이 방에 맡기는 문 */}
             {status.owner
-              ? <button type="button" className="button svc-room-ask" onClick={() => request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
+              ? <button type="button" className="button svc-room-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
               : <span className="svc-room-ask" data-closed aria-hidden="true" />}
             {/* 진행 줄: 왼쪽은 작업 자리(직원 옆에 지금 준비 중인 요청), 오른쪽은 대기 자리(차례를 기다리는 요청, 방마다 거치대가 다르다).
                 대기 순번은 세 방을 합친 접수 순 */}
             <div className="svc-room-line">
-              <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '준비 중' : attending ? '대기 중' : '자리 비움'} />
+              {room.staff
+                ? <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? '준비 중' : attending ? '대기 중' : '자리 비움'} />
+                : <span className="svc-staff is-tool" data-state={working ? 'working' : attending ? 'idle' : 'away'}>
+                  <span className="svc-staff-fig" aria-hidden="true"><KindIcon kind="pressing" /></span>
+                  <small>{working ? '손질 중' : attending ? '대기 중' : '자리 비움'}{working && <i aria-hidden="true" />}</small>
+                </span>}
               <div className="svc-line-items">
                 {prep.length > 0 && <ol className="svc-tags" data-part="prep">{prep.map(j => tag(j))}</ol>}
                 {waiting.length > 0 && <div className="svc-line-wait">
@@ -642,6 +685,7 @@ export function AiDesk({ status, jobs, items }: { status: AiStatus | null; jobs:
         <div className="concierge-pane">{current && opened(current)}</div>
       </dialog>
       {status.owner && request.dialog}
+      {status.owner && <AnalyzeDialog ref={pressRef} dataMode={dataMode} toast={setMsg} onAdded={() => router.refresh()} />}
       {peek.dialog}
       {shot.dialog}
     </main>

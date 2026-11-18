@@ -9,7 +9,7 @@
 | 계약 | 정의하는 곳 | 의존하는 곳 | 바꿀 때 |
 |---|---|---|---|
 | DB 스키마 | `supabase/migrations/` | 운영 DB (Supabase) | 주인이 SQL Editor에서 직접 적용한다. PR에 「DB 적용」을 표시하고, 적용 전에는 합치지 않는다 |
-| `ai_jobs.kind` 허용 값 | `src/lib/ai-jobs.ts`의 `JobKind` + DB의 check 제약 | 요청 액션, 컨시어지 화면, PC 작업자, 예시 데이터 | 종류를 더하면 마이그레이션(제약)과 작업자 처리를 같이 더한다 |
+| `ai_jobs.kind` 허용 값 | `src/lib/ai-jobs.ts`의 `JobKind` + DB의 check 제약. `pressing`(옷 맡기기)은 `src/lib/inbox.ts`의 `addToInbox`가 만든다 | 요청 액션, 대기열, 컨시어지 화면, PC 작업자, 예시 데이터 | 종류를 더하면 마이그레이션(제약)과 작업자 처리를 같이 더한다 |
 | 작업의 `input`·`result` 형태 | `src/lib/ai-jobs.ts` (`clean*` 함수와 `*Result` 타입), `src/lib/candidate.ts` | 넣는 쪽: `src/app/ai-job-actions.ts` · 채우는 쪽: `scripts/auto-register/index.ts` · 읽는 쪽: `AiDesk.tsx`, `src/data/demo-jobs.ts` | 세 쪽을 같이 고치고 PC 작업자를 다시 켠다 |
 | PC 작업자 API `/api/worker/*` | `src/app/api/worker/` (확인, 대기 작업, 작업 하나, 작업 정보, 이미지 올리기, 참고 이미지, 옷장 요약) | `scripts/auto-register/index.ts` | 서버와 작업자를 같이 고친다. 작업자는 PC의 다른 폴더에서 돌므로 그 폴더를 최신으로 맞추고 다시 켠다 |
 | 상품컷 대기열 API `/api/inbox/*` | `src/app/api/inbox/`, `src/lib/inbox.ts` | `scripts/auto-register/index.ts` | 위와 같다 |
@@ -42,5 +42,6 @@
 | `20261115000000_look_images.sql` | 착샷 | 적용 |
 | `20261116000000_login_attempts.sql` | 로그인 시도 제한 | 적용 |
 | `20261117000000_concierge_compare_question.sql` | `ai_jobs.kind`에 `compare`·`question` | 적용 (2026-11-17 주인이 적용, 제약 조회로 확인) |
+| `20261118000000_pressing_room.sql` | `ai_jobs.kind`에 `pressing`, 대기 중인 옷에 맡김 작업 만들기 | **미적용** (#61 머지 전에 주인이 적용) |
 
 앞의 다섯 개는 그 기능이 운영에서 돌고 있어 적용된 것으로 적었다. 새 마이그레이션을 만들면 이 표에 줄을 더하고, 적용한 날을 적는다.

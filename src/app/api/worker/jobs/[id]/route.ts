@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, attachLookImage, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, attachLookImage, cleanCompare, pressedResult, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -57,6 +57,12 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       const result = cleanLookImage(body.result, lookId);
       if (lookId) await attachLookImage(lookId, result.image);
       await finishJob(id, result);
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'pressing') {
+      // 작업자가 /api/inbox/[id]로 상품컷을 올린 뒤 부른다. 결과는 DB에서 진열을 확인해 만든다
+      const job = await getJob(id);
+      await finishJob(id, await pressedResult(Number(job.input.clothes_id)));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'model_samples') {

@@ -1,16 +1,16 @@
 // PC AI 작업자 (PC에서 실행: npm run auto-register)
 //
 // 0. 앱의 AI 연결이 꺼져 있으면 처리하지 않고 1분마다 확인만 한다 (지금 하던 작업은 마친다).
-//    컨시어지 요청(코디 추천·착샷·살까 말까·비교·이어서 묻기)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
+//    컨시어지 작업(옷 맡기기·코디 추천·착샷·살까 말까·비교·이어서 묻기)을 접수 순으로 처리한다.
 //
 // 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
 //    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
-// 2. 대기열(앱 등록 창·ChatGPT·감시 폴더에서 들어온 옷)을 하나씩 가져와
-//    Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
-// 3. 실패한 옷은 실패/<id>/ 에 원본·결과·사유를 남기고 다시 시도하지 않는다.
-//    다시 하려면 그 폴더를 지우면 된다.
+// 2. 대기열에 들어온 옷(앱 등록 창·ChatGPT·감시 폴더)은 서버가 컨시어지 100 프레싱 룸 작업(pressing)을 함께 만든다.
+//    작업을 하나씩 가져와 Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
+// 3. 실패하면 작업을 보류로 돌려 컨시어지에 사유를 보이고, 실패/<옷 id>/ 에 원본·결과·사유를 남긴다.
+//    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
 import { spawn, execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
@@ -196,42 +196,35 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
 }
 
 // ── 대기열 처리 ──────────────────────────────────────
-function fail(id: number, reason: string, work: string) {
+/** 실패한 옷의 원본·결과·사유를 실패/<옷 id>/ 에 남긴다 (확인용. 다시 시도는 컨시어지에서 한다) */
+function archiveFailure(id: number, reason: string, work: string) {
   const dest = path.join(FAILED, String(id));
   rmSync(dest, { recursive: true, force: true });
-  renameSync(work, dest);
-  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n이 폴더를 지우면 다음 실행 때 다시 시도합니다.\n');
-  log(`  실패 → ${dest}: ${reason}`);
+  cpSync(work, dest, { recursive: true });
+  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지 100 프레싱 룸에서 「다시 맡기기」를 누릅니다.\n');
+  log(`  실패 기록 → ${dest}`);
 }
 
-async function processOne(p: Pending) {
-  log(`#${p.id} ${p.name} 처리 시작`);
-  const work = path.join(WORK, String(p.id));
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
-  try {
-    const res = await api(`/api/inbox/${p.id}`);
-    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
-    const original = path.join(work, 'original' + ext);
-    writeFileSync(original, Buffer.from(await res.arrayBuffer()));
+/** 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장. 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다) */
+async function pressOne(p: Pending, work: string) {
+  const res = await api(`/api/inbox/${p.id}`);
+  const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+  const original = path.join(work, 'original' + ext);
+  writeFileSync(original, Buffer.from(await res.arrayBuffer()));
 
-    log('  분석');
-    const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
-    if (a.review_reason.trim()) return fail(p.id, `분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 넣어 주세요.`, work);
+  log('  분석');
+  const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
+  if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
-    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
-    const { cut, problems } = await makeCut(piece, original, work);
-    if (!cut) return fail(p.id, `상품컷 검수 불통과: ${problems.join(' / ')}`, work);
+  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
+  const { cut, problems } = await makeCut(piece, original, work);
+  if (!cut) throw new Error(`상품컷 검수 불통과: ${problems.join(' / ')}`);
 
-    const form = new FormData();
-    form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
-    form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
-    const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
-    log(`#${p.id} 완료: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
-    rmSync(work, { recursive: true, force: true });
-  } catch (e) {
-    fail(p.id, e instanceof Error ? e.message : String(e), work);
-  }
+  const form = new FormData();
+  form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
+  form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
+  const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
+  log(`  옷 #${p.id} 진열: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
 }
 
 // ── 감시 폴더 → 대기열 ───────────────────────────────
@@ -267,7 +260,7 @@ async function intakeFolder() {
 type Job = {
   id: number; kind: string; has_image: boolean;
   input: {
-    name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    clothes_id?: number; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -616,6 +609,18 @@ async function processJob(job: Job) {
   mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    if (job.kind === 'pressing') {
+      const clothesId = Number(job.input.clothes_id);
+      log(`작업 #${job.id} 옷 맡기기 (옷 #${clothesId}) 시작`);
+      const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
+      const p = items.find(i => i.id === clothesId);
+      if (!p) throw new Error('맡긴 옷을 대기열에서 찾지 못했습니다. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
+      try { await pressOne(p, work); }
+      catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
+      await post({ action: 'done', kind: 'pressing' });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
     if (job.kind === 'model_samples' || job.kind === 'look_image') {
       log(`작업 #${job.id} ${job.kind === 'look_image' ? '착샷' : '매장 모델 얼굴 샘플'} 시작`);
       const result = job.kind === 'look_image' ? await processLookImage(job, work) : await processModelSamples(job, work);
@@ -692,16 +697,11 @@ async function aiEnabled(): Promise<boolean> {
   return enabled;
 }
 
-/** 작업함 요청 → 상품컷 대기열 순으로 하나씩 처리한다. 하나 끝날 때마다 AI 연결을 다시 확인한다 */
+/** 컨시어지 작업을 접수 순으로 하나씩 처리한다 (옷 맡기기도 작업이다). 하나 끝날 때마다 AI 연결을 다시 확인한다 */
 async function processAll() {
   const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
   for (const job of jobs) {
     await processJob(job);
-    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
-  }
-  const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
-  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) {
-    await processOne(p);
     if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
   }
 }
