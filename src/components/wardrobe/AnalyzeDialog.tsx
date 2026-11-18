@@ -43,7 +43,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
     useEffect(checkAi, []);
-    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 대기함에 넣어 두면 설정에서 AI 연결을 켤 때 상품컷으로 바꿔요.' }
+    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 맡겨 두면 설정에서 AI 연결을 켤 때 손질을 시작해요.' }
       : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져 진열장에 걸려요.' }
         : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);
@@ -117,13 +117,13 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           onAdded(it);
         }
         reset(); close();
-        toast(dataMode === 'supabase' ? '대기함에 넣었어요. PC 자동 등록이 상품컷을 만들면 진열장에 걸려요.' : '내 옷장에 추가했어요.');
+        toast(dataMode === 'supabase' ? '100 프레싱 룸에 맡겼어요. 손질 과정은 컨시어지에서 볼 수 있어요.' : '내 옷장에 추가했어요.');
       } finally { setBusy(false); }
     };
 
     const status = reading ? '링크를 읽고 있어요…'
       : linkState.status === 'error' ? linkState.message
-      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 PC 자동 등록이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
+      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 100 프레싱 룸이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
     return (
@@ -169,7 +169,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
               {aiNote && <p className="ai-connection-state" data-online={aiNote.online}>{aiNote.text}</p>}
               <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
             </div>
-            <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}</button>
+            <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '프레싱 룸에 맡기기' : '옷장에 추가'}</button>
           </div>
         </form>
       </dialog>
