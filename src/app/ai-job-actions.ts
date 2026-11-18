@@ -8,6 +8,7 @@ import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
+import { isCandidateId } from '@/lib/candidate';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -108,11 +109,18 @@ export async function askConcierge(parentId: number, question: string): Promise<
   } catch (e) { return failure(e); }
 }
 
+/**
+ * 요청에 담을 내 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
+ * 살까 말까 후보 옷(isCandidateId)은 옷장에 없으므로 뺀다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
+ */
+const wardrobeIds = (ids: unknown[], max: number) =>
+  [...new Set(ids.map(Number).filter(n => Number.isInteger(n) && n !== 0 && !isCandidateId(n)))].slice(0, max);
+
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
-  const base_ids = [...new Set(baseIds.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
+  const base_ids = wardrobeIds(baseIds, 6);
   if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
 }
@@ -126,7 +134,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const background = p.background && isBackground(p.background) ? p.background : 'studio';
   const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
   if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
-  const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
+  const item_ids = wardrobeIds(p.item_ids, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
