@@ -29,4 +29,5 @@ export function candidateItem(c: Candidate, jobId: number, src: string): Item {
   };
 }
 
-export const isCandidate = (it: Pick<Item, 'id'>) => it.id <= -CANDIDATE_ID_BASE;
+export const isCandidateId = (id: number) => id <= -CANDIDATE_ID_BASE;
+export const isCandidate = (it: Pick<Item, 'id'>) => isCandidateId(it.id);
