@@ -4,7 +4,7 @@ import 'server-only';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { createJob } from '@/lib/ai-jobs';
 import { cleanAttrs } from '@/lib/clean-attrs';
-import { normalizeCut } from '@/lib/cut';
+import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 export const INBOX_PREFIX = 'products/inbox/';
@@ -47,8 +47,11 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   if (memo) attrs.notes = memo;
 
   const client = db();
-  const path = `${INBOX_PREFIX}${Date.now()}.${p.image.type.split('/')[1].replace('jpeg', 'jpg')}`;
-  const up = await client.storage.from(BUCKET).upload(path, p.image.buf, { contentType: p.image.type });
+  // 원본은 저장하기 전에 줄인다 (전송량). 읽을 수 없는 사진이면 여기서 알린다
+  let small: Awaited<ReturnType<typeof shrinkOriginal>>;
+  try { small = await shrinkOriginal(p.image.buf); } catch { throw new InboxError('사진을 읽지 못했습니다. 다른 사진으로 넣어 주세요.'); }
+  const path = `${INBOX_PREFIX}${Date.now()}.webp`;
+  const up = await client.storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
   if (up.error) throw new InboxError('사진을 올리지 못했습니다: ' + up.error.message);
   const sourceUrl = /^https:\/\//.test(p.source_url || '') ? p.source_url!.slice(0, 1000) : '';
   const { data, error } = await client.from('clothes').insert({

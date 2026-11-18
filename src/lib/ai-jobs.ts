@@ -5,7 +5,7 @@ import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
-import { normalizeCut } from '@/lib/cut';
+import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -53,8 +53,11 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
   const paths: string[] = [];
   for (const [i, p] of photos.entries()) {
     if (!IMAGE_TYPE.test(p.type)) throw new JobError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
-    const path = `${JOB_IMAGE_PREFIX}${Date.now()}-${i}.${p.type.split('/')[1].replace('jpeg', 'jpg')}`;
-    const up = await client.storage.from(BUCKET).upload(path, p.buf, { contentType: p.type });
+    // 원본은 저장하기 전에 줄인다 (src/lib/cut.ts의 shrinkOriginal)
+    let small: Awaited<ReturnType<typeof shrinkOriginal>>;
+    try { small = await shrinkOriginal(p.buf); } catch { throw new JobError('사진을 읽지 못했습니다. 다른 사진으로 넣어 주세요.'); }
+    const path = `${JOB_IMAGE_PREFIX}${Date.now()}-${i}.webp`;
+    const up = await client.storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
     if (up.error) throw new JobError('사진을 올리지 못했습니다: ' + up.error.message);
     paths.push(path);
   }
