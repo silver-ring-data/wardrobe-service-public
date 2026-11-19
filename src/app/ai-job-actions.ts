@@ -150,7 +150,11 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   } catch (e) { return failure(e); }
 }
 
-/** 룩북에 아직 없는 착샷을 룩북에 저장한다 (코디 옷·착샷·스타일리스트 한마디). 이미 있으면 그 코디를 돌려준다 */
+/**
+ * 완성된 착샷을 룩북에 싣는다. 착샷은 저절로 실리지 않고, 주인이 보고 이 버튼을 눌러야 실린다.
+ * 룩북 코디에서 시작한 착샷(input.look_id)이면 그 코디의 착샷을 바꾸고, 아니면 새 코디(옷·착샷·스타일리스트 한마디)로 싣는다.
+ * 이미 실었으면 그 코디를 돌려준다.
+ */
 export async function saveShotToLookbook(jobId: number): Promise<Result & { id?: string }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
@@ -158,7 +162,16 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const r = job.result as LookImageResult | null;
     if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착샷이 없어요.' };
     if (r.look_id) return { ok: true, id: r.look_id };
-    const input = job.input as { title?: string; item_ids?: number[] };
+    const input = job.input as { title?: string; item_ids?: number[]; look_id?: string };
+    if (input.look_id) {
+      const { data: look } = await adminClient().from('outfits').select('id').eq('id', input.look_id).maybeSingle();
+      if (look) {
+        await attachLookImage(look.id, r.image);
+        await setJobResult(jobId, { ...r, look_id: look.id });
+        return { ok: true, id: look.id };
+      }
+      // 그사이 코디를 지웠으면 새 코디로 싣는다
+    }
     const { data, error } = await adminClient().from('outfits')
       .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: input.item_ids ?? [], reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
     if (error) return { ok: false, error: error.message };

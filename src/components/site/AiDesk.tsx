@@ -14,7 +14,7 @@ import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
-import { KindIcon, prepareShot, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
+import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
 import { squirrelArt } from './staff-squirrel';
 
@@ -134,8 +134,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
   const pressRef = useRef<HTMLDialogElement>(null);
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
-  // 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다
-  const shot = useLookShot(m => { setMsg(m); router.refresh(); }, prepareShot);
+  // 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 완료 창에서 보고 「룩북에 저장」을 누른다
+  const shot = useLookShot(m => { setMsg(m); router.refresh(); });
   // 흐름: 데스크에서 요청·접수(pending) → 종류별 방에서 준비(running) → 같은 방 선반에 완료(done). 다시 요청이 필요한 것(failed)도 선반에서 표시를 달아 함께 본다
   // 이어서 묻기의 질문은 따로 두지 않고 원래 요청에 붙인다. 얼굴 샘플 완료분은 설정의 매장 모델에서 본다
   const requests = jobs.filter(j => j.kind !== 'question');
@@ -247,7 +247,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
+    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
       candidates?: { name: string; source_url: string }[]; images?: string[] };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
@@ -564,8 +564,10 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
             <div className="pane-actions-main">
               {ids && <button type="button" className="button" onClick={() => toStylingRoom(ids)}>{candLook ? '내 옷만 Styling room에 담기' : 'Styling room에 담기'}</button>}
               {shotResult && (shotResult.look_id
-                ? <Link className="button" href="/lookbook">룩북에서 보기</Link>
-                : <button type="button" className="button" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
+                ? <Link className="button" href={`/lookbook?look=${shotResult.look_id}`}>룩북에서 보기</Link>
+                : input.look_id
+                  ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북의 착샷을 바꿨어요.')}>룩북 착샷 바꾸기</button>
+                  : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}

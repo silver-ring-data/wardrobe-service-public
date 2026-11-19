@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, attachLookImage, cleanCompare, pressedResult, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanCompare, pressedResult, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -52,11 +52,8 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'look_image') {
-      const job = await getJob(id);
-      const lookId = typeof job.input.look_id === 'string' ? job.input.look_id : undefined;
-      const result = cleanLookImage(body.result, lookId);
-      if (lookId) await attachLookImage(lookId, result.image);
-      await finishJob(id, result);
+      // 완성돼도 룩북에 붙이지 않는다. 주인이 컨시어지에서 보고 저장한다 (saveShotToLookbook)
+      await finishJob(id, cleanLookImage(body.result));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'pressing') {
