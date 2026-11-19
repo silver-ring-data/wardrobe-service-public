@@ -18,7 +18,7 @@ const ALL = 'all';
 const COVER = 0;
 const CONTENTS = 1;
 const FIRST_LOOK = 2;
-const SHELF_SIZE = 4;
+const SHELF_SIZE = 6;
 // 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
 const NO_IDS: string[] = [];
 const NO_VOLUMES: Volume[] = [];
@@ -154,6 +154,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
   /* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */
+  // 착샷은 지면과 같은 3:4로 만든다(PC 작업자가 자른다). 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
+  const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
+    <img src={src} alt={alt} />
+  </span>;
   const running = (side: 'left' | 'right') => side === 'left'
     ? <span className="mag-running">Maison Eun</span>
     : <span className="mag-running">The Salon · {book ? bookTitle : season()}</span>;
@@ -192,8 +196,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     const folio = folioOf(i);
     return <>
       <section className="mag-page is-left" data-layout={layout}>
-        {layout === 'bleed' ? <img className="mag-bleed" src={l.src!} alt={l.title + ' 착샷'} />
-          : <figure className="mag-plate"><img src={l.src!} alt={l.title + ' 착샷'} /><figcaption>{l.title}</figcaption></figure>}
+        {layout === 'bleed' ? shotImg(l.src!, l.title + ' 착샷', 'mag-bleed')
+          : <figure className="mag-plate">{shotImg(l.src!, l.title + ' 착샷')}<figcaption>{l.title}</figcaption></figure>}
         {layout !== 'bleed' && running('left')}
         {corner('left', folio)}
       </section>
@@ -214,7 +218,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
 
   const coverPage = <button type="button" className="mag-cover" onClick={() => goTo(CONTENTS)} aria-label={`${bookTitle} 펼치기`}>
-    {cover ? <img src={cover.src!} alt="" /> : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
+    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
     <span>
       <span className="mag-cover-mast">Maison Eun</span>
       <span className="mag-cover-season">The Salon Lookbook · {season()}</span>
@@ -237,16 +241,18 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       {corner('left', 2)}
     </section>
     <section className="mag-page is-right">
-      {cover && <><img className="mag-bleed" src={cover.src!} alt={cover.title + ' 착샷'} />
+      {cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
         <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
       {corner('right', 3)}
     </section>
   </>;
 
-  // 책꽂이: 펼쳐 둔 권은 자리가 비어 있다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
+  // 책꽂이: 펼쳐 둔 권은 독서대에 있으므로 책꽂이에서 빼고 빈자리 없이 붙여 꽂는다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
   // 권이 많으면 SHELF_SIZE권씩 보이고, 옆 버튼을 누르면 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다
-  const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes];
-  const shelfPages = Math.ceil(shelf.length / SHELF_SIZE);
+  const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes].filter(v => v.id !== bookId);
+  // 「새 권 엮기」도 한 칸으로 센다(마지막 묶음이 SHELF_SIZE칸을 넘지 않게)
+  const newAt = readOnly ? -1 : shelf.length;
+  const shelfPages = Math.max(1, Math.ceil((shelf.length + (readOnly ? 0 : 1)) / SHELF_SIZE));
   const shelfAt = Math.min(shelfPage, shelfPages - 1);
   const nextShelf = () => {
     if (shelfMotion) return;
@@ -265,15 +271,16 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       <div className="salon-room">
         <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">6F · The Salon</span></p>
         {shown.length ? <div className="mag-stage">
-          {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 잔(앞 오른쪽) */}
+          {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
-            <img className="salon-vase" src="/interiors/salon-objet-vase-v1.webp" alt="" width={210} height={560} />
+            <img className="salon-vase" src="/interiors/salon-objet-vase-v2.webp" alt="" width={420} height={1120} />
             {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같다 */}
-            <img className="salon-cup" src="/interiors/salon-objet-cup-v1.webp" alt="" width={220} height={120} />
+            <img className="salon-diffuser" src="/interiors/salon-objet-diffuser-v1.webp" alt="" width={160} height={320} />
           </div>
           {/* 독서대: 고정 자리 · 고정 크기. 표지는 펼친 면 자리의 가운데에 선다 */}
           <div className="lectern">
+            <span className="lectern-base" aria-hidden="true" />
             <article className="mag" data-spread={at === COVER ? 'cover' : 'open'} data-turn={turn ?? undefined} key={bookId + at}
               aria-label={`${bookTitle} · ${at === COVER ? '표지' : at === CONTENTS ? '목차' : `LOOK ${numberOf(current!)} ${current!.title}`}`}>
               {at === COVER ? coverPage : at === CONTENTS ? contentsSpread : lookSpread(current!, at - FIRST_LOOK)}
@@ -284,15 +291,13 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
               onAnimationEnd={e => { if (shelfMotion === 'in' && e.target === e.currentTarget.lastElementChild) setShelfMotion(null); }}>
               {shelf.slice(shelfAt * SHELF_SIZE, (shelfAt + 1) * SHELF_SIZE).map((v, i) => {
                 const count = v.look_ids.filter(id => lookById.has(id)).length;
-                const width = 38 + Math.min(count, 10) * 3;
+                const width = 30 + Math.min(count, 10) * 1.6;
                 const delay = { animationDelay: i * 50 + 'ms' };
-                return v.id === bookId
-                  ? <li key={v.id} className="spine-gap" style={{ width, ...delay }}><span className="sr-only">{v.title} (독서대에 펼쳐 둠)</span></li>
-                  : <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
+                return <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
                     <span className="spine-title">{v.title}</span><span className="spine-mark">ME</span>
                   </button></li>;
               })}
-              {!readOnly && shelfAt === shelfPages - 1 && <li style={{ animationDelay: SHELF_SIZE * 50 + 'ms' }}><button type="button" className="spine is-new" onClick={() => editVolume(null)}>새 권 엮기</button></li>}
+              {newAt >= 0 && Math.floor(newAt / SHELF_SIZE) === shelfAt && <li style={{ animationDelay: (newAt % SHELF_SIZE) * 50 + 'ms' }}><button type="button" className="spine is-new" onClick={() => editVolume(null)}>새 권 엮기</button></li>}
             </ul>
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
