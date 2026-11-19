@@ -19,6 +19,9 @@ const COVER = 0;
 const CONTENTS = 1;
 const FIRST_LOOK = 2;
 const SHELF_SIZE = 4;
+// 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
+const NO_IDS: string[] = [];
+const NO_VOLUMES: Volume[] = [];
 
 /** 시즌 표기: 8월~1월은 Autumn–Winter, 2월~7월은 Spring–Summer */
 function season(now = new Date()) {
@@ -27,7 +30,7 @@ function season(now = new Date()) {
   return `${aw ? 'Autumn–Winter' : 'Spring–Summer'} ${m === 1 ? now.getFullYear() - 1 : now.getFullYear()}`;
 }
 
-export function Lookbook({ items, initialLooks, initialShowcase = [], initialVolumes = [], dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, openLook, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
   const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
@@ -40,13 +43,26 @@ export function Lookbook({ items, initialLooks, initialShowcase = [], initialVol
   const [shelfPage, setShelfPage] = useState(0);
   const [shelfMotion, setShelfMotion] = useState<'out' | 'in' | null>(null);
   const editorRef = useRef<HTMLDialogElement>(null);
+  // 서버가 준 목록으로 맞춘다. 이 Next는 화면을 옮겨도 살롱을 지우지 않고 숨겨 상태를 보존하므로(cacheComponents의 Activity),
+  // 처음 받은 목록만 쓰면 다시 들어왔을 때 새 착샷·권이 보이지 않는다. 로컬 모드는 브라우저 저장값을 앞에 붙인다
   useEffect(() => {
     document.body.dataset.page = 'lookbook';
-    if (dataMode !== 'local') return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원
-    setLooks([...readLS<StoredLook[]>(KEYS.looks, []), ...(initialLooks ?? [])]);
-    setVolumes([...readLS<Volume[]>(KEYS.volumes, []), ...initialVolumes]);
-  }, [dataMode, initialLooks, initialVolumes]);
+    const local = dataMode === 'local';
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버 목록(과 브라우저 저장값)으로 다시 맞춘다
+    setLooks([...(local ? readLS<StoredLook[]>(KEYS.looks, []) : []), ...(initialLooks ?? [])]);
+    setVolumes([...(local ? readLS<Volume[]>(KEYS.volumes, []) : []), ...initialVolumes]);
+    if (!local) setShowcaseIds(initialShowcase);
+  }, [dataMode, initialLooks, initialVolumes, initialShowcase]);
+  // ?look=<id>로 들어오면 All Looks에서 그 룩의 쪽을 펼친다. 같은 룩으로는 한 번만 옮긴다
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openLook || opened.current === openLook) return;
+    const i = looks.filter(l => l.src).findIndex(l => l.id === openLook);
+    if (i < 0) return;
+    opened.current = openLook;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소로 받은 룩을 펼친다
+    setBookId(ALL); setSpread(FIRST_LOOK + i); setTurn(null);
+  }, [openLook, looks]);
   const shot = useLookShot(m => { setMsg(m); router.refresh(); });
   const peek = useItemPeek();
   const byId = new Map(items.map(it => [it.id, it]));
