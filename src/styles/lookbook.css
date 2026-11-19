@@ -5,7 +5,7 @@
    책이 SHELF_SIZE권보다 많으면 옆 버튼으로 넘긴다: 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다.
    벽·책상·잡지·책은 모두 CSS로 그린다. 벽은 --paper, 종이는 --white라 세 테마를 모두 따른다.
    지면 틀: bleed(착샷을 꽉 채움) · crop(디테일 크롭 대비) · credits(입은 옷을 크레딧 글로). */
-.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--desk:40px;--panel-inset:32px;--shelf-w:300px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
+.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:300px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
 html[data-theme=noir] .salon{--shade:color-mix(in srgb,var(--paper) 75%,transparent)}
 .salon .empty{position:relative;margin:32px}
 .salon .prototype-note{position:absolute;top:10px;left:calc(var(--panel-inset) + 14px);z-index:2;margin:0;color:var(--muted)}
@@ -23,7 +23,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 잡지 높이는 화면 높이와, 너비(오브제 + 간격 + 펼친 면 + 간격 + 책 자리 --shelf-w)가 패널 안에 들어가는 값 중 작은 쪽이다.
    오브제 자리는 잡지 쪽 높이의 .354배(화병 + 앞에 겹친 잔)다. 실제 비율보다 작게 두어 잡지 크기를 지킨다(주인 결정, 2026-11-19).
    오브제와 독서대 사이는 --objet-gap으로 책 쪽 간격보다 좁다. 독서대는 고정 자리·고정 크기(펼친 면 폭)다. 책 묶음이 바뀌거나 표지↔펼친 면이 바뀌어도 움직이지 않는다 */
-.mag-stage{--ledge:12px;--gap:40px;--objet-gap:24px;--page-h:min(680px,calc(100dvh - 224px),calc((100vw - 2 * var(--panel-inset) - 64px - var(--objet-gap) - var(--gap) - var(--shelf-w)) / 1.854));--page-w:calc(var(--page-h) * .75);--objet-w:calc(var(--page-h) * .354);--lectern-x:calc((100% - var(--objet-w) - var(--objet-gap) - 2 * var(--page-w) - var(--gap) - var(--shelf-w)) / 2 + var(--objet-w) + var(--objet-gap));position:absolute;inset:0 var(--panel-inset);perspective:2400px}
+.mag-stage{--ledge:12px;--gap:40px;--objet-gap:24px;--page-h:min(680px,calc(100dvh - 184px - var(--desk)),calc((100vw - 2 * var(--panel-inset) - 64px - var(--objet-gap) - var(--gap) - var(--shelf-w)) / 1.854));--page-w:calc(var(--page-h) * .75);--objet-w:calc(var(--page-h) * .354);--lectern-x:calc((100% - var(--objet-w) - var(--objet-gap) - 2 * var(--page-w) - var(--gap) - var(--shelf-w)) / 2 + var(--objet-w) + var(--objet-gap));position:absolute;inset:0 var(--panel-inset);perspective:2400px}
 .lectern{position:absolute;bottom:0;left:var(--lectern-x);width:calc(2 * var(--page-w));padding-bottom:calc(var(--ledge) + 4px)}
 /* 오브제: 독서대 왼쪽 상판 위. 화병이 뒤, 잔이 앞 오른쪽에서 화병 밑동에 조금 겹친다. 잡지 쪽 높이를 따라 커지고 줄어든다
    (화병 .6배, 잔 .129배. 그림의 실제 비율 .93 · .2를 같은 배율로 줄였다). 그림 속 색은 테마를 따르지 않으므로 화이트 갤러리·누아르에서는 선만 남긴다 */
@@ -65,8 +65,9 @@ html[data-theme=noir] .salon-objet img{filter:url('/interiors/modular-ink.svg#in
 .shelf-more small{position:absolute;top:calc(100% + 8px);left:50%;translate:-50% 0;font:400 12px/1 'Cormorant Garamond',serif;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
 
 /* 책상: 상판(나무 띠)과 앞면 조금만 보인다 */
-/* 책상: 상판 모서리 14px + 앞면 26px. 그림 = salon-desk-top-tile(256×14) · salon-desk-front-tile(256×26), 둘 다 가로 반복 */
-.salon-desk{height:var(--desk);background:url('/interiors/salon-desk-top-tile-v1.webp') 0 0 / 256px 14px repeat-x,url('/interiors/salon-desk-front-tile-v1.webp') 0 14px / 256px 26px repeat-x,linear-gradient(var(--wood),var(--wood)) 0 0 / 100% 14px no-repeat,var(--soft)}
+/* 책상: 상판 모서리 --desk-top + 앞면(나머지). 그림 = salon-desk-top-tile · salon-desk-front-tile, 둘 다 가로 반복.
+   앞면은 높이에 맞춰 비율을 지킨 채 키운다(한 방향으로 늘이지 않는다) */
+.salon-desk{height:var(--desk);background:url('/interiors/salon-desk-top-tile-v1.webp') 0 0 / auto var(--desk-top) repeat-x,url('/interiors/salon-desk-front-tile-v1.webp') 0 var(--desk-top) / auto calc(var(--desk) - var(--desk-top)) repeat-x,linear-gradient(var(--wood),var(--wood)) 0 0 / 100% var(--desk-top) no-repeat,var(--soft)}
 
 /* 잡지 한 권: 펼치면 두 면, 표지는 한 면. 아래 종이 단면 두 줄과 그림자 */
 /* 독서대: 책 아래 가장자리가 황동 받침 턱에 걸친다. 그림자는 뒤 벽에 진다.
