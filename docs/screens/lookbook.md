@@ -58,4 +58,16 @@
 
 ## 그림
 
-벽·책상·잡지·책은 CSS로 그린다. 독서대 왼쪽 상판 위에 오브제 두 점(`salon-objet-vase-v1` 화병이 뒤, `salon-objet-cup-v1` 잔이 앞 오른쪽)을 둔다. 잡지 크기를 지키려고 실제 비율보다 작게(화병 높이 = 잡지 쪽 높이의 .6배) 두었다. 화이트 갤러리·누아르에서는 잉크 필터로 선만 남긴다.
+실사 위주(`docs/adr/0012`). 빛은 왼쪽 위 창에서 드는 햇빛 하나로 맞춘다.
+
+| 자리 | 그림 (`public/interiors/`) | 코드로 만드는 것 |
+|---|---|---|
+| 벽 | `salon-wall-tile-v1` (패브릭 벽지, 256 반복) | 햇빛·사선 빛줄기·상판 쪽 그늘 |
+| 책상 | `salon-desk-{top,front}-tile-v1` (밝은 나무) | 앞면 아래쪽 그늘 |
+| 독서대 | `salon-lectern-board-v1`, `salon-lectern-{cap-l,tile,cap-r}-v1`(앞턱), `salon-lectern-base-*-v1`(받침) | 뒤판·잡지 그림자 |
+| 오브제 | `salon-objet-vase-v2`, `salon-objet-diffuser-v1` | 접지·햇빛 그림자 |
+| 북엔드 | `salon-bookend-{l,r}-v1` (하이힐 조각) | 그림자 |
+| 잡지 종이 · 책등 | 없음 | 코팅지 결·접힘 그늘·사선 반사, 책등 유광 반사 |
+
+- 실사 그림은 손실 WebP(품질 85)로 줄여 둔다. 그림은 CSS 배경이라 Next가 줄여 주지 않는다.
+- 테마: 실사 그림은 테마 색을 따르지 않으므로 화이트 갤러리·누아르에서 장면 필터와 벽 색을 덮는다(`--scene`, `--wall-tint`, `--beam`).
