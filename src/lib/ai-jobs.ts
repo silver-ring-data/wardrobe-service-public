@@ -1,6 +1,6 @@
 import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
-import { applyStaged, dropStaged, setInboxNote, type Staged } from '@/lib/inbox';
+import { applyStaged, dropStaged, inboxItem, setInboxNote, stagedFrom, type Staged } from '@/lib/inbox';
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
@@ -93,10 +93,12 @@ export type JobSummary = {
   title: string | null; request: string | null; name: string | null; parent_id: string | null; thumb: string | null;
   /** 프레싱 결과의 applied ('false'면 확인 대기) */
   applied: string | null;
+  /** 검수 불통과로 끝난 요청의 첫 시도 사진 (있으면 「확인 필요」) */
+  try0: string | null;
 };
 /** 사진을 고르는 데 쓰는 값 (요약을 만들 때만 쓴다) */
 export type ThumbSource = {
-  kind: JobKind; status: JobStatus; image: string | null; shot: string | null; in_image: string | null; in_image0: string | null;
+  kind: JobKind; status: JobStatus; image: string | null; shot: string | null; try0?: string | null; in_image: string | null; in_image0: string | null;
   clothes_id: string | null; base0: string | null; item0: string | null;
 };
 
@@ -106,6 +108,7 @@ export type ThumbSource = {
  */
 export function thumbPath(t: ThumbSource): string | { clothes: number } | null {
   const done = t.status === 'done';
+  if (t.status === 'failed' && t.try0) return t.try0;
   if (done && (t.kind === 'look_image' || t.kind === 'pressing') && t.shot) return t.shot;
   if (t.image) return t.image;
   if (t.kind === 'pressing') return t.in_image ?? (t.clothes_id ? { clothes: Number(t.clothes_id) } : null);
@@ -116,7 +119,7 @@ export function thumbPath(t: ThumbSource): string | { clothes: number } | null {
 
 export async function listJobSummaries(limit = 40): Promise<JobSummary[]> {
   const { data, error } = await db().from('ai_jobs')
-    .select('id,kind,status,error,created_at,updated_at,image,title:input->>title,request:input->>request,name:input->>name,parent_id:input->>parent_id,applied:result->>applied,'
+    .select('id,kind,status,error,created_at,updated_at,image,title:input->>title,request:input->>request,name:input->>name,parent_id:input->>parent_id,applied:result->>applied,try0:result->attempts->0->>image,'
       + 'shot:result->>image,in_image:input->>image,in_image0:input->images->>0,clothes_id:input->>clothes_id,base0:input->base_ids->>0,item0:input->item_ids->>0')
     .order('id', { ascending: false }).limit(limit);
   if (error) throw new JobError('작업 요약을 불러오지 못했습니다: ' + error.message);
@@ -132,7 +135,7 @@ export async function listJobSummaries(limit = 40): Promise<JobSummary[]> {
   return rows.map((r, i) => {
     const p = picks[i];
     const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
-    return { id: r.id, kind: r.kind, status: r.status, error: r.error, created_at: r.created_at, updated_at: r.updated_at, title: r.title, request: r.request, name: r.name, parent_id: r.parent_id, applied: r.applied ?? null, thumb };
+    return { id: r.id, kind: r.kind, status: r.status, error: r.error, created_at: r.created_at, updated_at: r.updated_at, title: r.title, request: r.request, name: r.name, parent_id: r.parent_id, applied: r.applied ?? null, try0: r.try0 ?? null, thumb };
   });
 }
 
@@ -175,13 +178,96 @@ export async function setJobResult(id: number, result: Record<string, unknown>) 
   if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
 }
 
-export async function failJob(id: number, message: string) {
-  const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', id);
+/** 실패로 끝낸다. 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다 */
+export async function failJob(id: number, message: string, result?: ReviewFailedResult) {
+  const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('실패 상태를 저장하지 못했습니다: ' + error.message);
 }
 
-/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 */
+// ── 검수 불통과: 시도한 사진을 주인이 보고 고르거나, 고칠 점을 다듬어 다시 만든다 ──
+/** 검수에서 떨어진 시도 한 번. 상품컷 시도는 영역(bounds)도 담는다 */
+export type Attempt = { image: string; bounds?: unknown; problems: string[] };
+/**
+ * 검수 불통과로 끝난 작업의 결과(status: failed). 착샷은 스타일리스트 한마디(comment),
+ * 새 옷 상품컷은 고를 때 쓸 분석 값(analysis)을 함께 담는다
+ */
+export type ReviewFailedResult = { attempts: Attempt[]; comment?: string; analysis?: { seg: string; subtype?: string; name: string; option?: string; attrs?: Record<string, string> } };
+const ATTEMPT_PREFIXES = ['products/looks/', 'products/user/'];
+
+/** 작업자가 보낸 시도 목록을 정리한다 (경로·의견만, 최대 3개) */
+export function cleanAttempts(raw: unknown): ReviewFailedResult | undefined {
+  const r = raw as Partial<ReviewFailedResult> | null;
+  const attempts = (Array.isArray(r?.attempts) ? r!.attempts : []).slice(0, 3)
+    .map(a => ({ image: String(a?.image ?? ''), ...(a?.bounds ? { bounds: a.bounds } : {}), problems: (Array.isArray(a?.problems) ? a.problems : []).slice(0, 6).map(p => str(p, 200)).filter(Boolean) }))
+    .filter(a => ATTEMPT_PREFIXES.some(p => a.image.startsWith(p)));
+  if (!attempts.length) return undefined;
+  const an = r?.analysis;
+  return {
+    attempts, ...(r?.comment ? { comment: str(r.comment, 200) } : {}),
+    ...(an?.seg && an?.name ? { analysis: { seg: str(an.seg, 20), subtype: str(an.subtype, 40), name: str(an.name, 200), option: str(an.option, 200), attrs: Object.fromEntries(Object.entries(an.attrs ?? {}).map(([k, v]) => [str(k, 40), str(v, 200)])) } } : {}),
+  };
+}
+
+const attemptsOf = (job: Pick<AiJob, 'status' | 'result'>) =>
+  job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
+
+/** 시도한 사진 파일을 지운다 (keep은 남긴다) */
+async function dropAttempts(job: Pick<AiJob, 'status' | 'result'>, keep?: string) {
+  const files = attemptsOf(job).map(a => a.image).filter(p => p !== keep && ATTEMPT_PREFIXES.some(x => p.startsWith(x)));
+  if (files.length) await db().storage.from(BUCKET).remove(files);
+}
+
+/** 작업자가 만든 상품컷 시도를 상품컷 규격으로 정리해 저장한다 (검수 불통과 때 주인이 볼 수 있게) */
+export async function saveAttemptCut(id: number, buf: Buffer): Promise<{ path: string; bounds: Item['bounds'] }> {
+  const job = await getJob(id);
+  if (job.kind !== 'pressing' || job.status !== 'running') throw new JobError('손질 중인 작업이 아닙니다.');
+  const { webp, bounds } = await normalizeCut(buf);
+  const path = `products/user/${Number(job.input.clothes_id)}-${Date.now()}-try.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  return { path, bounds };
+}
+
+/**
+ * 이 사진 쓰기: 검수에서 떨어진 시도 중 하나를 주인이 골라 통과시킨다.
+ * 착샷은 완성된 착샷이 되고(룩북에 저장할 수 있다), 상품컷은 바로 진열에 건다(주인이 이미 보고 골랐다)
+ */
+export async function acceptAttempt(id: number, index: number) {
+  const job = await getJob(id);
+  const r = job.result as ReviewFailedResult | null;
+  const att = attemptsOf(job)[index];
+  if (!r || !att) throw new JobError('고를 수 있는 사진이 없습니다.');
+  if (job.kind === 'look_image') {
+    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) });
+  } else if (job.kind === 'pressing') {
+    const clothesId = Number(job.input.clothes_id);
+    if (isRepair(job)) {
+      const { data: it, error } = await db().from('clothes').select('seg,name,image').eq('id', clothesId).maybeSingle();
+      if (error || !it) throw new JobError('수선할 옷을 찾지 못했습니다.');
+      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+    } else {
+      if (!r.analysis) throw new JobError('분류 정보가 없어 이 사진을 쓸 수 없습니다. 다시 맡겨 주세요.');
+      const { staged } = stagedFrom(await inboxItem(clothesId), att.image, att.bounds, { ...r.analysis, attrs: r.analysis.attrs ?? {} });
+      await finishJob(id, { ...staged, clothes_id: clothesId, applied: false });
+    }
+    await applyPressing(id);
+  } else throw new JobError('사진을 고를 수 있는 요청이 아닙니다.');
+  await dropAttempts(job, att.image);
+}
+
+/** 착샷 고쳐서 다시 만들기: 주인이 다듬은 고칠 점을 남기고 다시 대기로 돌린다 (줄마다 하나) */
+export async function retryWithFix(id: number, fix: string) {
+  const job = await getJob(id);
+  if (job.kind !== 'look_image' || job.status !== 'failed') throw new JobError('다시 만들 수 있는 착샷이 아닙니다.');
+  await dropAttempts(job);
+  const input = { ...job.input, fix: fix.trim().slice(0, 600) };
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
+}
+
+/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 (검수 불통과 사진은 지운다) */
 export async function retryJob(id: number) {
+  await dropAttempts(await getJob(id));
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
@@ -206,6 +292,7 @@ export async function deleteJob(id: number) {
     .filter((p): p is string => !!p && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
   if (files.length) await db().storage.from(BUCKET).remove(files);
   if (staged) await dropStaged(staged);
+  await dropAttempts(job);
   if (job.kind !== 'question') {
     const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
     if (error) throw new JobError('질문을 지우지 못했습니다: ' + error.message);
@@ -425,6 +512,7 @@ export async function repressJob(id: number, memo: string) {
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
   if (r?.image && r.applied === false) await dropStaged(r.image);
+  await dropAttempts(job);
   // 새 옷은 옷의 메모에, 수선은 작업의 고칠 점에 남긴다
   const note = memo.trim().slice(0, 300);
   if (!isRepair(job)) await setInboxNote(Number(job.input.clothes_id), note);
