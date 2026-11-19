@@ -12,7 +12,7 @@ import { cat, type Item } from '@/lib/wardrobe';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
-import { SEEN_EVENT } from './ConciergeBell';
+import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
@@ -151,7 +151,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 완료 창에서 보고 「룩북에 저장」을 누른다
-  const shot = useLookShot(m => { setMsg(m); router.refresh(); });
+  const shot = useLookShot(m => { setMsg(m); router.refresh(); announceJobs(); });
   // 흐름: 데스크에서 요청·접수(pending) → 종류별 방에서 준비(running) → 같은 방 선반에 완료(done). 다시 요청이 필요한 것(failed)도 선반에서 표시를 달아 함께 본다
   // 이어서 묻기의 질문은 따로 두지 않고 원래 요청에 붙인다. 얼굴 샘플 완료분은 설정의 매장 모델에서 본다
   const requests = jobs.filter(j => j.kind !== 'question');
@@ -189,7 +189,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 방마다 지난 제안을 다 펼쳤는지
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const byId = new Map(items.map(it => [it.id, it]));
-  const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); });
+  const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); announceJobs(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
   // 펼친 요청은 방 위에 창으로 연다
   const paneRef = useRef<HTMLDialogElement>(null);
@@ -233,12 +233,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     window.history.replaceState(null, '', '/ai');
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만 연다
   }, []);
-  // 처리할 것이 남아 있으면 20초마다 새로 읽는다
+  // 처리할 것이 남아 있으면 5초마다 새로 읽는다 (알림 벨과 같은 간격)
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 현재 시각으로 지난 시간을 계산한다
     setNow(Date.now());
     if (!busy) return;
-    const t = setInterval(() => { router.refresh(); setNow(Date.now()); }, 20_000);
+    const t = setInterval(() => { router.refresh(); setNow(Date.now()); }, 5_000);
     return () => clearInterval(t);
   }, [busy, router]);
 
@@ -251,6 +251,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const r = await fn();
     setMsg(r.ok ? done : r.error || '처리하지 못했어요.');
     router.refresh();
+    announceJobs();
   };
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
     const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
@@ -418,7 +419,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             );
           })}
         </div>
-        <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); }} />
+        <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); announceJobs(); }} />
       </aside>
     );
   };
@@ -733,7 +734,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="concierge-pane">{current && opened(current)}</div>
       </dialog>
       {status.owner && request.dialog}
-      {status.owner && <AnalyzeDialog ref={pressRef} dataMode={dataMode} toast={setMsg} onAdded={() => router.refresh()} />}
+      {status.owner && <AnalyzeDialog ref={pressRef} dataMode={dataMode} toast={setMsg} onAdded={() => { router.refresh(); announceJobs(); }} />}
       {peek.dialog}
       {shot.dialog}
     </main>

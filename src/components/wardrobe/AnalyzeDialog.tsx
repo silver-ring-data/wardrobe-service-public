@@ -7,6 +7,7 @@ import { aiPresence } from '@/components/site/AiConnection';
 import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
 import { shrinkPhoto } from './shrink';
+import { announceJobs } from '@/components/site/ConciergeBell';
 import { KEYS, readLS, writeLS } from './storage';
 
 type Source = { kind: 'photo'; file: File; preview: string } | { kind: 'link'; url: string; preview: string };
@@ -103,6 +104,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           d.set('name', v.name); d.set('seg', v.seg); d.set('subtype', v.subtype); d.set('option', v.option); d.set('memo', memo.trim());
           const r = await registerItem(d);
           if (!r.ok) return toast(r.error || '등록하지 못했어요.');
+          announceJobs();
           onAdded(blank({ ...base, id: r.id!, image: r.path!, prepared: false, src: source.preview, ...(source.kind === 'link' ? { source: 'link' as const, source_url: source.url } : {}) }));
         } else {
           if (!v.name) return toast('이름을 입력해 주세요.');

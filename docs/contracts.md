@@ -32,6 +32,7 @@
 | `app_state`의 key | `ai`(AI 연결, 작업자 확인 시각) · `showcase`(쇼윈도에 건 룩) · `model`(매장 모델 얼굴) · `model_library`(얼굴 보관함) · `volumes`(살롱 책꽂이의 권) | `src/lib/ai-jobs.ts`, `src/app/actions.ts`, `src/components/site/Lookbook.tsx` | 값 형태를 바꾸면 운영 DB에 남은 값과 맞는지 본다 |
 | 층 이동 이벤트 | `maison:floor` (`SiteHeader` → 옷장) | `src/components/wardrobe/` | 이름을 바꾸면 양쪽을 같이 바꾼다 |
 | 확인 표시 이벤트 | `maison:seen` (`ConciergeBell.tsx`의 `SEEN_EVENT`, 브라우저 저장 `maison-seen-v1`이 바뀌었을 때) | 상단바 알림 벨 ↔ 컨시어지(`AiDesk.tsx`) | 이름을 바꾸면 양쪽을 같이 바꾼다 |
+| 요청 바뀜 이벤트 | `maison:jobs` (`ConciergeBell.tsx`의 `JOBS_EVENT`, 부르는 함수 `announceJobs`) | 보냄: 컨시어지(`AiDesk.tsx`)·요청 창(`ConciergeRequest.tsx`)·착샷 창(`LookShot.tsx`)·새 옷 넣기(`AnalyzeDialog.tsx`)·수선(`RepairDialog.tsx`). 받음: 알림 벨 | 이름을 바꾸면 보내는 곳을 같이 바꾼다 |
 | 예시 옷 id | `src/data/seed-items.json` | `src/data/demo-jobs.ts`(컨시어지 예시가 옷 id를 가리킨다) | 예시 옷을 다시 만들면 예시 요청의 id가 맞는지 본다 |
 | 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 구경 모드(`GUEST_PASSWORD`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
 

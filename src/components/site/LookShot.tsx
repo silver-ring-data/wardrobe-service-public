@@ -1,4 +1,5 @@
 'use client';
+import { announceJobs } from './ConciergeBell';
 import { useEffect, useRef, useState } from 'react';
 import { getModelFaceView, requestLookImage, type ModelFaceView } from '@/app/ai-job-actions';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
@@ -99,7 +100,7 @@ export function useLookShot(onDone: (msg: string) => void) {
       <span className="eyebrow">LOOK SHOT</span>
       <h3 id="look-shot-title">{target?.title} 착샷 만들기</h3>
       {target && <ShotForm key={target.title + target.item_ids.join(',')} target={target} onCancel={close}
-        onDone={(m, ok) => { if (ok) close(); onDone(m); }} />}
+        onDone={(m, ok) => { if (ok) { close(); announceJobs(); } onDone(m); }} />}
     </dialog>
   );
   return { open, dialog };
