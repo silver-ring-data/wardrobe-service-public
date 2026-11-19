@@ -97,3 +97,34 @@ export async function setShowcase(lookId: string, on: boolean): Promise<Result &
   const { error } = await adminClient().from('app_state').upsert({ key: 'showcase', value: { ids }, updated_at: new Date().toISOString() });
   return error ? { ok: false, error: error.message } : { ok: true, ids };
 }
+
+/** 살롱 책꽂이의 권: 주인이 착샷을 골라 엮은 묶음(계절, 분위기 등). 전체 착샷 권은 저장하지 않는다 */
+export type Volume = { id: string; title: string; look_ids: string[] };
+const VOLUME_MAX = 24;
+
+// 저장된 값과 화면에서 받은 값을 같은 규칙으로 거른다. 지운 룩의 id는 화면이 읽을 때 걸러 낸다
+function cleanVolumes(value: unknown): Volume[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap(v => {
+    const o = (v ?? {}) as Partial<Volume>;
+    if (typeof o.id !== 'string' || !/^[0-9a-z-]{1,40}$/.test(o.id) || typeof o.title !== 'string' || !o.title.trim() || !Array.isArray(o.look_ids)) return [];
+    const ids = o.look_ids.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/.test(x));
+    return [{ id: o.id, title: o.title.trim().slice(0, 40), look_ids: [...new Set(ids)].slice(0, 200) }];
+  }).slice(0, VOLUME_MAX);
+}
+
+/** 책꽂이의 권 목록 (app_state key 'volumes') */
+export async function getVolumes(): Promise<Volume[]> {
+  if (!supabaseEnabled() || !(await isAuthed())) return [];
+  const { data } = await adminClient().from('app_state').select('value').eq('key', 'volumes').maybeSingle();
+  return cleanVolumes((data?.value as { volumes?: unknown } | null)?.volumes);
+}
+
+/** 권 목록을 통째로 저장한다 (엮기·고치기·빼기) */
+export async function setVolumes(volumes: Volume[]): Promise<Result & { volumes?: Volume[] }> {
+  if (!supabaseEnabled()) return { ok: false, local: true };
+  if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  const clean = cleanVolumes(volumes);
+  const { error } = await adminClient().from('app_state').upsert({ key: 'volumes', value: { volumes: clean }, updated_at: new Date().toISOString() });
+  return error ? { ok: false, error: error.message } : { ok: true, volumes: clean };
+}
