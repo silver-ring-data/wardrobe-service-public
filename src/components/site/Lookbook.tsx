@@ -265,12 +265,12 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       <div className="salon-room">
         <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">6F · The Salon</span></p>
         {shown.length ? <div className="mag-stage">
-          {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 잔(앞 오른쪽) */}
+          {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
-            <img className="salon-vase" src="/interiors/salon-objet-vase-v1.webp" alt="" width={210} height={560} />
+            <img className="salon-vase" src="/interiors/salon-objet-vase-v2.webp" alt="" width={420} height={1120} />
             {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같다 */}
-            <img className="salon-cup" src="/interiors/salon-objet-cup-v1.webp" alt="" width={220} height={120} />
+            <img className="salon-diffuser" src="/interiors/salon-objet-diffuser-v1.webp" alt="" width={160} height={320} />
           </div>
           {/* 독서대: 고정 자리 · 고정 크기. 표지는 펼친 면 자리의 가운데에 선다 */}
           <div className="lectern">

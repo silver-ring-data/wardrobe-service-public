@@ -5,7 +5,8 @@
    책이 SHELF_SIZE권보다 많으면 옆 버튼으로 넘긴다: 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다.
    벽·책상·잡지·책은 모두 CSS로 그린다. 벽은 --paper, 종이는 --white라 세 테마를 모두 따른다.
    지면 틀: bleed(착샷을 꽉 채움) · crop(디테일 크롭 대비) · credits(입은 옷을 크레딧 글로). */
-.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:300px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
+/* 빛: 왼쪽 위 창에서 드는 햇빛 하나로 맞춘다. 그림자는 모두 오른쪽 아래로 떨어진다(--cast), 상판에 닿는 곳은 짧고 짙게(--contact) */
+.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--cast:drop-shadow(12px 8px 12px rgb(58 38 20 / .22));--contact:drop-shadow(2px 2px 2px rgb(58 38 20 / .3));--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:530px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
 html[data-theme=noir] .salon{--shade:color-mix(in srgb,var(--paper) 75%,transparent)}
 .salon .empty{position:relative;margin:32px}
 .salon .prototype-note{position:absolute;top:10px;left:calc(var(--panel-inset) + 14px);z-index:2;margin:0;color:var(--muted)}
@@ -17,46 +18,46 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
    벽 위 = salon-wall-tile(256×256 반복), 벽 아래 판재 = salon-wainscot-tile(256×240, 바닥에서 가로 반복) */
 .salon-room{position:relative;flex:1;background:url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px repeat,var(--paper)}
 .salon-room::before{content:'';position:absolute;left:0;right:0;bottom:0;height:240px;background:url('/interiors/salon-wainscot-tile-v1.webp') 0 100% / 256px 240px repeat-x;pointer-events:none}
+/* 벽의 빛: 왼쪽 위가 밝고 오른쪽 아래로 은은하게 어두워진다. 창살 사이로 드는 사선 빛줄기 두 줄, 상판과 만나는 벽 아래의 그늘. 물체(.mag-stage)보다 뒤에 깐다 */
+.salon-room::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,transparent 0 18%,rgb(255 247 228 / .32) 22% 30%,transparent 34% 38%,rgb(255 247 228 / .24) 41% 47%,transparent 52%),radial-gradient(ellipse 75% 95% at 6% -8%,rgb(255 246 226 / .5),transparent 62%),radial-gradient(ellipse 60% 70% at 100% 100%,rgb(70 48 26 / .13),transparent 70%),linear-gradient(to top,rgb(70 48 26 / .14),transparent 70px);filter:blur(10px)}
 .salon-sign{position:absolute;top:24px;left:0;right:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;text-shadow:0 1px 0 var(--white)}
 .salon-sign-brand{font:400 26px/1 'Cormorant Garamond',serif;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:var(--wood-light)}
 .salon-sign-floor{font-size:10px;letter-spacing:.32em;text-indent:.32em;text-transform:uppercase;color:var(--muted)}
 /* 잡지 높이는 화면 높이와, 너비(오브제 + 간격 + 펼친 면 + 간격 + 책 자리 --shelf-w)가 패널 안에 들어가는 값 중 작은 쪽이다.
    오브제 자리는 잡지 쪽 높이의 .354배(화병 + 앞에 겹친 잔)다. 실제 비율보다 작게 두어 잡지 크기를 지킨다(주인 결정, 2026-11-19).
    오브제와 독서대 사이는 --objet-gap으로 책 쪽 간격보다 좁다. 독서대는 고정 자리·고정 크기(펼친 면 폭)다. 책 묶음이 바뀌거나 표지↔펼친 면이 바뀌어도 움직이지 않는다 */
-.mag-stage{--ledge:24px;--base:40px;--board-top:24px;--board-side:14px;--gap:40px;--objet-gap:24px;--page-h:min(680px,calc(100dvh - 232px - var(--desk)),calc((100vw - 2 * var(--panel-inset) - 64px - var(--objet-gap) - var(--gap) - var(--shelf-w)) / 1.854));--page-w:calc(var(--page-h) * .75);--objet-w:calc(var(--page-h) * .354);--lectern-x:calc((100% - var(--objet-w) - var(--objet-gap) - 2 * var(--page-w) - var(--gap) - var(--shelf-w)) / 2 + var(--objet-w) + var(--objet-gap));position:absolute;inset:0 var(--panel-inset);perspective:2400px}
-.lectern{position:absolute;bottom:0;left:var(--lectern-x);isolation:isolate;width:calc(2 * var(--page-w));padding-bottom:calc(var(--base) + var(--ledge) - 4px)}
-/* 오브제: 독서대 왼쪽 상판 위. 화병이 뒤, 잔이 앞 오른쪽에서 화병 밑동에 조금 겹친다. 잡지 쪽 높이를 따라 커지고 줄어든다
-   (화병 .6배, 잔 .129배. 그림의 실제 비율 .93 · .2를 같은 배율로 줄였다). 그림 속 색은 테마를 따르지 않으므로 화이트 갤러리·누아르에서는 선만 남긴다 */
+.mag-stage{--ledge:24px;--base:40px;--board-top:24px;--board-side:14px;--gap:40px;--objet-gap:24px;--page-h:min(680px,calc(100dvh - 232px - var(--desk)),calc((100vw - 2 * var(--panel-inset) - 64px - var(--objet-gap) - var(--gap) - var(--shelf-w)) / 1.854));--page-w:calc(var(--page-h) * .75);--objet-w:calc(var(--page-h) * .354);--lectern-x:calc((100% - var(--objet-w) - var(--objet-gap) - 2 * var(--page-w) - var(--gap) - var(--shelf-w)) / 2 + var(--objet-w) + var(--objet-gap));position:absolute;z-index:1;inset:0 var(--panel-inset);perspective:2400px}
+.lectern{position:absolute;z-index:1;bottom:0;left:var(--lectern-x);isolation:isolate;width:calc(2 * var(--page-w));padding-bottom:calc(var(--base) + var(--ledge) - 4px)}
+/* 실사 오브제: 화병이 뒤, 디퓨저가 앞 오른쪽에 조금 겹친다. 높이는 잡지 쪽 높이의 .6배·.3배이며 원본 재질을 유지한다. */
 .salon-objet{position:absolute;bottom:0;left:calc(var(--lectern-x) - var(--objet-gap) - var(--objet-w));width:var(--objet-w);height:calc(var(--page-h) * .6);pointer-events:none}
-.salon-objet img{position:absolute;bottom:0;display:block;width:auto}
-.salon-vase{left:0;height:calc(var(--page-h) * .6)}
-.salon-cup{right:0;height:calc(var(--page-h) * .129)}
-html[data-theme=gallery] .salon-objet img{filter:url('/interiors/modular-ink.svg#ink')}
-html[data-theme=noir] .salon-objet img{filter:url('/interiors/modular-ink.svg#ink') brightness(1.65)}
+/* 그림은 배치 폭(--objet-w)보다 크게 두어 왼쪽 여백과 독서대 쪽으로 조금 넘친다(잡지를 더 줄이지 않는다) */
+.salon-objet img{position:absolute;bottom:0;display:block;width:auto;filter:var(--contact) var(--cast)}
+.salon-vase{left:-28px;height:calc(var(--page-h) * .84)}
+.salon-diffuser{right:-14px;height:calc(var(--page-h) * .4)}
 /* 독서대 (나무, 정면): 뒤판 · 앞턱 · 받침. 그림이 없으면 아래 CSS 면이 보인다.
    뒤판 = salon-lectern-board(책보다 위로 --board-top, 옆으로 --board-side 더 크다. 표지일 때는 잡지 양옆으로 드러난다. 100% 100%로 맞춘다.
    모서리가 둥글게 투명하므로 사각 대체 면을 깔지 않고, 그림자는 윤곽을 따르는 drop-shadow로 둔다)
    앞턱 = salon-lectern-cap-l·tile·cap-r(높이 --ledge, 양끝 16 + 가운데 64 반복. 책 아래 끝 앞에 겹친다)
    받침 = salon-lectern-base-cap-l·tile·cap-r(높이 --base, 양끝 16 + 가운데 64 반복. 상판에 닿는다) */
-.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:drop-shadow(0 10px 14px var(--shade))}
+.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:drop-shadow(14px 10px 16px rgb(58 38 20 / .26))}
 .lectern::after{content:'';position:absolute;left:-16px;right:-16px;bottom:var(--base);z-index:1;height:var(--ledge);background:url('/interiors/salon-lectern-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood);box-shadow:0 4px 6px var(--shade)}
 .lectern-base{position:absolute;left:18%;right:18%;bottom:0;height:var(--base);background:url('/interiors/salon-lectern-base-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood)}
 
 /* 책: 독서대 옆 상판 위에 선다. 높이는 잡지의 8~9할이라 실제 책 크기로 읽힌다. 양끝에 황동 북엔드 */
-.shelf{position:absolute;bottom:0;left:calc(var(--lectern-x) + 2 * var(--page-w) + var(--gap));display:flex;align-items:flex-end;gap:12px}
-.shelf-row{display:flex;align-items:flex-end;gap:3px;margin:0;padding:0;list-style:none}
-/* 북엔드: 나무 그림(salon-bookend-l·r, 표시 26 × 잡지 쪽 높이의 .32배, 아래 맞춤) */
-.shelf-row::before,.shelf-row::after{content:'';flex:none;width:26px;height:calc(var(--page-h) * .32)}
-.shelf-row::before{margin-right:2px;background:url('/interiors/salon-bookend-l-v1.webp') 50% 100% / 100% 100% no-repeat}
-.shelf-row::after{margin-left:2px;background:url('/interiors/salon-bookend-r-v1.webp') 50% 100% / 100% 100% no-repeat}
-.shelf-row li{flex:none}
+.shelf{position:absolute;z-index:0;bottom:0;left:calc(var(--lectern-x) + 2 * var(--page-w) + var(--gap));display:flex;align-items:flex-end;gap:12px}
+.shelf-row{position:relative;isolation:isolate;display:flex;align-items:flex-end;gap:3px;margin:0;padding:0 80px;list-style:none}
+/* 북엔드: 책 높이의 절반. 앞코는 바깥쪽으로 향한다. */
+.shelf-row::before,.shelf-row::after{content:'';position:absolute;z-index:-1;bottom:0;filter:var(--contact) var(--cast);width:calc(var(--page-h) * .716667);height:calc(var(--page-h) * .43)}
+.shelf-row::before{right:calc(100% - 80px);background:url('/interiors/salon-bookend-l-v1.webp') 50% 100% / 100% 100% no-repeat}
+.shelf-row::after{left:calc(100% - 80px);background:url('/interiors/salon-bookend-r-v1.webp') 50% 100% / 100% 100% no-repeat}
+.shelf-row li{position:relative;flex:none}
 .shelf-row[data-motion=out] li{animation:spine-out .26s ease-in both}
 .shelf-row[data-motion=in] li{animation:spine-in .42s cubic-bezier(.2,.8,.3,1.04) both}
 @keyframes spine-out{to{opacity:0;translate:0 -110%}}
 @keyframes spine-in{from{opacity:0;translate:0 -55%}}
-.spine{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:calc(var(--page-h) * .86);padding:22px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--white);box-shadow:inset 0 -46px 0 var(--soft),0 0 18px var(--shade);color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
+.spine{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:calc(var(--page-h) * .86);padding:22px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--white);box-shadow:inset 0 -46px 0 var(--soft),8px 4px 14px rgb(58 38 20 / .2);color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
 .shelf-row li:nth-child(3n+2) .spine:not(.is-new){height:calc(var(--page-h) * .82);background:var(--paper)}
-.shelf-row li:nth-child(3n) .spine:not(.is-new){height:calc(var(--page-h) * .9);border-color:var(--wood-light);background:var(--wood-light);box-shadow:inset 0 -46px 0 var(--wood),0 0 18px var(--shade);color:var(--white)}
+.shelf-row li:nth-child(3n) .spine:not(.is-new){height:calc(var(--page-h) * .9);border-color:var(--wood-light);background:var(--wood-light);box-shadow:inset 0 -46px 0 var(--wood),8px 4px 14px rgb(58 38 20 / .2);color:var(--white)}
 /* 책등 질감: 그림(salon-spine-texture, 128×256 반복)을 책 색 위에 곱하기로 겹친다. 제목·색은 코드가 정한다 */
 .spine::before{content:'';position:absolute;inset:0;background:url('/interiors/salon-spine-texture-v1.webp') 0 0 / 128px 256px repeat;mix-blend-mode:multiply;pointer-events:none}
 .spine > *{position:relative}
@@ -71,9 +72,9 @@ html[data-theme=noir] .salon-objet img{filter:url('/interiors/modular-ink.svg#in
 .shelf-more small{position:absolute;top:calc(100% + 8px);left:50%;translate:-50% 0;font:400 12px/1 'Cormorant Garamond',serif;letter-spacing:.1em;color:var(--muted);white-space:nowrap}
 
 /* 책상: 상판(나무 띠)과 앞면 조금만 보인다 */
-/* 책상: 상판 모서리 --desk-top + 앞면(나머지). 그림 = salon-desk-top-tile · salon-desk-front-tile, 둘 다 가로 반복.
+/* 책상: 상판 모서리 --desk-top + 앞면(나머지). 상판 앞 모서리에 빛이 맺히고 앞면은 아래로 갈수록 어두워진다. 그림 = salon-desk-top-tile · salon-desk-front-tile, 둘 다 가로 반복.
    앞면은 높이에 맞춰 비율을 지킨 채 키운다(한 방향으로 늘이지 않는다) */
-.salon-desk{height:var(--desk);background:url('/interiors/salon-desk-top-tile-v1.webp') 0 0 / auto var(--desk-top) repeat-x,url('/interiors/salon-desk-front-tile-v1.webp') 0 var(--desk-top) / auto calc(var(--desk) - var(--desk-top)) repeat-x,linear-gradient(var(--wood),var(--wood)) 0 0 / 100% var(--desk-top) no-repeat,var(--soft)}
+.salon-desk{height:var(--desk);background:url('/interiors/salon-desk-top-tile-v1.webp') 0 0 / auto var(--desk-top) repeat-x,url('/interiors/salon-desk-front-tile-v1.webp') 0 var(--desk-top) / auto calc(var(--desk) - var(--desk-top)) repeat-x,linear-gradient(var(--wood),var(--wood)) 0 0 / 100% var(--desk-top) no-repeat,var(--soft);box-shadow:inset 0 1px 0 rgb(255 250 240 / .6),inset 0 -50px 60px -20px rgb(58 38 20 / .18)}
 
 /* 잡지 한 권: 펼치면 두 면, 표지는 한 면. 아래 종이 단면 두 줄과 그림자 */
 /* 독서대: 책 아래 가장자리가 황동 받침 턱에 걸친다. 그림자는 뒤 벽에 진다.
