@@ -17,7 +17,6 @@ import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
-import { squirrelArt } from './staff-squirrel';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문', pressing: '옷 맡기기' } as const;
@@ -107,14 +106,13 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
 }
 
 /**
- * 자리를 지키는 직원: 데스크의 컨시어지(펭귄), 아틀리에의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
+ * 자리를 지키는 직원: 프레싱 룸의 다람쥐, 아틀리에의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
  * 그림은 자세별 4장(`public/interiors/staff-{직원}-{자세}-v3.webp`). 두 장을 겹쳐 놓고 CSS가 번갈아 보여 준다:
  * 대기 = idle에 가끔 blink, 준비 중 = work-a ↔ work-b, 자리 비움 = 흐린 idle
  */
 type StaffState = 'working' | 'idle' | 'away';
 type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';
-// 다람쥐(100 프레싱 룸)는 GPT 그림이 오기 전까지 벡터 임시 그림을 쓴다 (staff-squirrel.ts)
-const staffArt = (who: Animal, pose: string) => who === 'squirrel' ? squirrelArt(pose) : `/interiors/staff-${who}-${pose}-v3.webp`;
+const staffArt = (who: Animal, pose: string) => `/interiors/staff-${who}-${pose}-v3.webp`;
 function Staff({ who, state, label }: { who: Animal; state: StaffState; label: string }) {
   const poses = state === 'working' ? ['work-a', 'work-b'] : state === 'idle' ? ['idle', 'blink'] : ['idle'];
   return (
