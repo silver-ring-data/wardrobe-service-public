@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
+import { ConciergeBell } from './ConciergeBell';
 import { getSettings } from './settings';
 import { applyDesk, applyNotes, applyTheme } from './theme';
 
@@ -71,6 +72,8 @@ export function SiteHeader() {
       <div className="topbar-side">
         <span className="account">PRIVATE WARDROBE</span>
         <span className="topbar-icons">
+          {/* 컨시어지 벨: 주인에게만 보인다 (구경 모드·로그인 전에는 그리지 않는다) */}
+          <ConciergeBell />
           {ICONS.map(([p, href, label, d]) => (
             <Link key={p} href={href} className="topbar-icon" aria-label={label} title={label} aria-current={active === p ? 'page' : undefined}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>

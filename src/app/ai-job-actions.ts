@@ -2,8 +2,8 @@
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
-import { imgUrl } from '@/lib/data';
-import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setJobResult, setModelFace, type AiJob, type LookImageResult } from '@/lib/ai-jobs';
+import { getItems, imgUrl } from '@/lib/data';
+import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, retryJob, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -32,6 +32,33 @@ export async function getAiStatus(): Promise<AiStatus | null> {
 export async function setAiConnection(enabled: boolean): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await setAiEnabled(enabled); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상단바 알림: AI 연결 상태와 최근 작업 요약. 주인만 본다 (구경 모드·로그인 전에는 null) */
+export type BellData = { status: AiStatus; jobs: JobSummary[] };
+
+export async function getConciergeBell(): Promise<BellData | null> {
+  if (!supabaseEnabled()) {
+    if (process.env.NODE_ENV !== 'development') return null;
+    // 로컬 모드 개발 서버: 컨시어지 예시 요청으로 알림 배치를 확인한다
+    const demo = await import('@/data/demo-jobs');
+    const { items } = await getItems();
+    const src = new Map(items.map(it => [it.id, it.src ?? null]));
+    return { status: demo.demoStatus(), jobs: demo.demoJobs().map(j => summaryOf(j, src)) };
+  }
+  if (!(await isOwner())) return null;
+  const [status, jobs] = await Promise.all([getAiStatus(), listJobSummaries()]);
+  return status ? { status, jobs } : null;
+}
+
+// 예시 요청(전체 작업)을 알림용 요약으로 줄인다. 사진은 운영과 같은 규칙(thumbPath)으로 고르고, 예시는 입력 사진을 src에 둔다
+function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary {
+  const s = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : null);
+  const first = (v: unknown) => (Array.isArray(v) ? s(v[0]) : null);
+  const p = thumbPath({ kind: j.kind, status: j.status, image: j.src ?? j.image, shot: s(j.result?.image), in_image: s(j.input.image), in_image0: first(j.input.images),
+    clothes_id: s(j.input.clothes_id), base0: first(j.input.base_ids), item0: first(j.input.item_ids) });
+  const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
+  return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), thumb };
 }
 
 /** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */

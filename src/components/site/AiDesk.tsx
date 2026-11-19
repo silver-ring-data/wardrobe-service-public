@@ -12,6 +12,7 @@ import { cat, type Item } from '@/lib/wardrobe';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
+import { SEEN_EVENT } from './ConciergeBell';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
@@ -128,7 +129,7 @@ function Staff({ who, state, label }: { who: Animal; state: StaffState; label: s
 }
 
 /** 컨시어지: 위에 데스크(요청 → 접수), 아래에 세 방(준비 → 완료 선반). 한 화면 안에 들어가고, 요청을 누르면 방 위에 창으로 펼친다 */
-export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; dataMode?: 'supabase' | 'local' }) {
+export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; dataMode?: 'supabase' | 'local'; openRequest?: number }) {
   const router = useRouter();
   // 100 프레싱 룸의 「새 옷 맡기기」: 옷장과 같은 새 옷 넣기 창을 여기서 연다
   const pressRef = useRef<HTMLDialogElement>(null);
@@ -155,6 +156,21 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
     setSeen(first);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번만 읽는다
   }, []);
+  // 상단바 벨(이나 다른 탭)에서 확인하면 다시 읽는다
+  useEffect(() => {
+    const reread = () => setSeen(readLS<number[] | null>(KEYS.seen, null));
+    window.addEventListener(SEEN_EVENT, reread);
+    window.addEventListener('storage', reread);
+    return () => { window.removeEventListener(SEEN_EVENT, reread); window.removeEventListener('storage', reread); };
+  }, []);
+  // ?open=<번호>로 들어오면 그 요청을 펼친다 (상단바 벨). 같은 번호로는 한 번만 연다. 확인 표시는 창을 닫을 때 한다
+  const openedFromUrl = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openRequest || openedFromUrl.current === openRequest || !requests.some(j => j.id === openRequest)) return;
+    openedFromUrl.current = openRequest;
+    setOpenId(openRequest); setLookIdx(0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 주소의 번호가 바뀔 때만
+  }, [openRequest]);
   // 방마다 지난 제안을 다 펼쳤는지
   const [unfolded, setUnfolded] = useState<string[]>([]);
   const byId = new Map(items.map(it => [it.id, it]));
@@ -235,6 +251,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase' }: { status:
     if (!add.length) return;
     const next = [...seen, ...add].slice(-500);
     setSeen(next); writeLS(KEYS.seen, next);
+    window.dispatchEvent(new Event(SEEN_EVENT));
   };
   // 확인 전: 아직 열어 보지 않은 완료 제안이거나, 답장이 도착해 있는 제안. 선반에서는 확인 전인 것을 앞에 놓는다
   const unconfirmed = (j: JobView) => !!seen && ((j.status === 'done' && !seen.includes(j.id)) || unreadReplies(j.id).length > 0);
