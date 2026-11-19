@@ -247,10 +247,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     </section>
   </>;
 
-  // 책꽂이: 펼쳐 둔 권은 자리가 비어 있다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
+  // 책꽂이: 펼쳐 둔 권은 독서대에 있으므로 책꽂이에서 빼고 빈자리 없이 붙여 꽂는다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
   // 권이 많으면 SHELF_SIZE권씩 보이고, 옆 버튼을 누르면 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다
-  const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes];
-  const shelfPages = Math.ceil(shelf.length / SHELF_SIZE);
+  const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes].filter(v => v.id !== bookId);
+  const shelfPages = Math.max(1, Math.ceil(shelf.length / SHELF_SIZE));
   const shelfAt = Math.min(shelfPage, shelfPages - 1);
   const nextShelf = () => {
     if (shelfMotion) return;
@@ -291,9 +291,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
                 const count = v.look_ids.filter(id => lookById.has(id)).length;
                 const width = 38 + Math.min(count, 10) * 3;
                 const delay = { animationDelay: i * 50 + 'ms' };
-                return v.id === bookId
-                  ? <li key={v.id} className="spine-gap" style={{ width, ...delay }}><span className="sr-only">{v.title} (독서대에 펼쳐 둠)</span></li>
-                  : <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
+                return <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
                     <span className="spine-title">{v.title}</span><span className="spine-mark">ME</span>
                   </button></li>;
               })}

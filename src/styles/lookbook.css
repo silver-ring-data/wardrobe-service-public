@@ -1,6 +1,6 @@
 /* ── 살롱 (/lookbook) ──
    6층. 정면 시점이다(다른 층과 같다). 벽 = 브랜드 월(화면 끝까지 한 면 + 음각 글씨 「MAISON EUN · 6F · THE SALON」).
-   책상 상판 위: 가운데 독서대에 룩북 한 권, 오른쪽에 북엔드 사이로 다른 권이 선다(책 한 권 = 착샷 묶음, 펼쳐 둔 권의 자리는 비운다).
+   책상 상판 위: 가운데 독서대에 룩북 한 권, 오른쪽에 북엔드 사이로 다른 권이 선다(책 한 권 = 착샷 묶음, 펼쳐 둔 권은 책꽂이에서 빠진다).
    할 일 버튼은 룩 면 글 끝에, 쪽 넘기기는 각 면 아래 모서리에 둔다(지면 밖에 따로 줄을 두지 않는다).
    책이 SHELF_SIZE권보다 많으면 옆 버튼으로 넘긴다: 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다.
    벽·책상·잡지·책은 모두 CSS로 그린다. 벽은 --paper, 종이는 --white라 세 테마를 모두 따른다.
@@ -68,7 +68,6 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .spine:hover,.spine:focus-visible{translate:0 -10px}
 .spine-title{max-height:calc(100% - 90px);overflow:hidden;writing-mode:vertical-rl;font:400 15px/1 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:.08em;white-space:nowrap}
 .spine-mark{margin-bottom:14px;font:400 11px/1 'Cormorant Garamond',serif;letter-spacing:.1em;opacity:.8}
-.spine-gap{height:calc(var(--page-h) * .86)}
 .spine.is-new{height:calc(var(--page-h) * .5);justify-content:flex-end;padding:0 8px 14px;border-style:dashed;background:none;box-shadow:none;writing-mode:vertical-rl;font-size:11px;color:var(--muted)}
 /* 다른 권 보기: 북엔드 옆 둥근 버튼, 아래에 몇 번째 묶음인지 */
 .shelf-more{position:relative;align-self:center;width:40px;height:40px;border:1px solid var(--line);border-radius:50%;background:var(--white);color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
