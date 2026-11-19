@@ -2,6 +2,7 @@ import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
@@ -78,6 +79,56 @@ export async function listJobs(limit = 60): Promise<AiJob[]> {
   const { data, error } = await db().from('ai_jobs').select('*').order('id', { ascending: false }).limit(limit);
   if (error) throw new JobError('작업 목록을 불러오지 못했습니다: ' + error.message);
   return data as AiJob[];
+}
+
+/**
+ * 알림용 작업 요약. 무거운 input·result 대신 제목과 사진에 쓸 값만 읽는다 (상단바가 1분마다 부르므로 전송량을 줄인다).
+ * thumb: 그 요청의 사진 주소 (컨시어지 photoOf와 같은 규칙, 아래 thumbPath)
+ */
+export type JobSummary = {
+  id: number; kind: JobKind; status: JobStatus; error: string; created_at: string; updated_at: string;
+  title: string | null; request: string | null; name: string | null; parent_id: string | null; thumb: string | null;
+};
+/** 사진을 고르는 데 쓰는 값 (요약을 만들 때만 쓴다) */
+export type ThumbSource = {
+  kind: JobKind; status: JobStatus; image: string | null; shot: string | null; in_image: string | null; in_image0: string | null;
+  clothes_id: string | null; base0: string | null; item0: string | null;
+};
+
+/**
+ * 요청 한 건의 사진: 완료된 착샷·옷 등록은 결과 사진, 옷 등록은 맡긴 원본, 살까 말까는 후보 사진, 그 밖은 기준 옷의 사진.
+ * 옷 사진이 필요하면 { clothes: id }를 돌려주고, 부르는 쪽이 옷장에서 찾는다
+ */
+export function thumbPath(t: ThumbSource): string | { clothes: number } | null {
+  const done = t.status === 'done';
+  if (done && (t.kind === 'look_image' || t.kind === 'pressing') && t.shot) return t.shot;
+  if (t.image) return t.image;
+  if (t.kind === 'pressing') return t.in_image ?? (t.clothes_id ? { clothes: Number(t.clothes_id) } : null);
+  if (t.kind === 'compare') return t.in_image0;
+  const id = Number(t.base0 ?? t.item0);
+  return id ? { clothes: id } : null;
+}
+
+export async function listJobSummaries(limit = 40): Promise<JobSummary[]> {
+  const { data, error } = await db().from('ai_jobs')
+    .select('id,kind,status,error,created_at,updated_at,image,title:input->>title,request:input->>request,name:input->>name,parent_id:input->>parent_id,'
+      + 'shot:result->>image,in_image:input->>image,in_image0:input->images->>0,clothes_id:input->>clothes_id,base0:input->base_ids->>0,item0:input->item_ids->>0')
+    .order('id', { ascending: false }).limit(limit);
+  if (error) throw new JobError('작업 요약을 불러오지 못했습니다: ' + error.message);
+  const rows = data as unknown as (Omit<JobSummary, 'thumb'> & ThumbSource)[];
+  // 옷 사진이 필요한 요청의 옷만 한 번에 찾는다
+  const picks = rows.map(r => thumbPath(r));
+  const ids = [...new Set(picks.flatMap(p => p && typeof p === 'object' ? [p.clothes] : []))];
+  const clothes = new Map<number, string | null>();
+  if (ids.length) {
+    const { data: cs } = await db().from('clothes').select('id,image,thumb_url').in('id', ids);
+    for (const c of (cs ?? []) as { id: number; image: string | null; thumb_url: string | null }[]) clothes.set(c.id, c.image ? imgUrl(c.image) : c.thumb_url);
+  }
+  return rows.map((r, i) => {
+    const p = picks[i];
+    const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
+    return { id: r.id, kind: r.kind, status: r.status, error: r.error, created_at: r.created_at, updated_at: r.updated_at, title: r.title, request: r.request, name: r.name, parent_id: r.parent_id, thumb };
+  });
 }
 
 export async function pendingJobs(): Promise<AiJob[]> {
