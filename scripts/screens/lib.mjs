@@ -63,6 +63,17 @@ export const STATES = [
   ['concierge-pressing-hold', async p => { await p.locator('.svc-room[data-room=pressing] li[data-failed] .svc-bag').first().click({ timeout: 4000 }); }, esc],
   ['concierge-pressing-ask', async p => { await p.locator('.svc-room[data-room=pressing] .svc-room-ask').click({ timeout: 4000 }); }, esc],
   ['lookbook', p => go(p, '/lookbook')],
+  // 살롱: 테이블 위 룩북 한 권. 표지 → 목차 → 룩마다 펼친 면 (예시 룩은 src/data/demo-looks.ts)
+  ['lookbook-contents', async p => { await p.locator('.mag-cover').click({ timeout: 4000 }); }],
+  ['lookbook-bleed', async p => { await p.keyboard.press('ArrowRight'); }],
+  ['lookbook-crop', async p => { await p.keyboard.press('ArrowRight'); }],
+  ['lookbook-credits', async p => { await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await wait(p); await p.locator('.mag-contents button').nth(3).click({ timeout: 4000 }); }],
+  ['lookbook-window', async p => { await p.getByRole('button', { name: '쇼윈도에 걸기' }).click({ timeout: 4000 }); }],
+  // 책꽂이: 엮은 권을 꺼내 펼치고, 그 권을 고친다 (예시 권은 demoVolumes)
+  ['lookbook-volume', async p => { await p.getByRole('button', { name: '로맨틱 모음 펼치기' }).click({ timeout: 4000 }); }],
+  ['lookbook-volume-contents', async p => { await p.keyboard.press('ArrowRight'); }],
+  ['lookbook-volume-edit', async p => { await p.getByRole('button', { name: '이 권 고치기' }).click({ timeout: 4000 }); }, esc],
+  ['lookbook-shelf-next', async p => { await p.locator('.shelf-more').click({ timeout: 4000 }); await p.waitForTimeout(900); }],
   ['settings', p => go(p, '/settings')],
   ['profile', p => go(p, '/profile')],
 ];
