@@ -523,6 +523,15 @@ async function imagegen(prompt: string, refs: string[], out: string, work: strin
   if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
 }
 
+/** 착샷을 룩북 지면 비율(세로 3:4)로 가운데에서 자른다. 세로가 남으면 위아래를, 가로가 남으면 양옆을 같은 만큼 덜어 낸다 */
+async function cropToLookbook(file: string): Promise<string> {
+  const { width = 0, height = 0 } = await sharp(file).metadata();
+  const h = Math.min(height, Math.round(width * 4 / 3)), w = Math.min(width, Math.round(h * 3 / 4));
+  const out = file.replace(/\.png$/, '-34.png');
+  await sharp(file).extract({ left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h }).png().toFile(out);
+  return out;
+}
+
 const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예인을 닮게 하지 않는다. 과한 노출이나 성적인 연출, 글자·로고·워터마크는 넣지 않는다.';
 
 async function processModelSamples(job: Job, work: string) {
@@ -568,7 +577,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 머리 위와 발(신발) 아래에 여백을 두어 신발이 사진 아래 끝에 닿지 않게 한다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
@@ -591,6 +600,8 @@ async function processLookImage(job: Job, work: string) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
     await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    // 룩북 지면과 같은 3:4로 자른다. 검수도 자른 사진으로 해서 신발이 잘렸으면 다시 만든다
+    const shot = await cropToLookbook(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
       `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
       '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
@@ -600,11 +611,11 @@ async function processLookImage(job: Job, work: string) {
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
       'comment에는 매장 스타일리스트로서 이 코디의 포인트를 손님에게 건네는 한마디를 1~2문장 존댓말로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지).',
-    ].join('\n'), [...refs, out], {
+    ].join('\n'), [...refs, shot], {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
     }, work, `shot-review-${attempt}`);
-    if (review.pass) return { image: await upload(job.id, out, 'looks'), comment: review.comment };
+    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
     fix = review.problems;
   }

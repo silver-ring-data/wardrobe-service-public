@@ -108,25 +108,27 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-corner:disabled{visibility:hidden}
 
 /* 사진 */
-/* 착샷(shot): 전신을 다 넣고 아래(발)에 맞춘다. 비율이 달라 남는 양옆은 같은 사진을 흐리게 키워 채운다(착샷 배경이 단색이라 이어져 보인다) */
+/* 착샷(shot): 전신을 다 넣고 아래(발)에 맞춘다. 3:4 착샷은 꽉 차고, 예전 2:3 착샷은 양옆이 흰 여백이 된다 */
 .mag-shot{position:relative;display:block;overflow:hidden;background:var(--white)}
-.mag-shot img{position:absolute;inset:0;width:100%;height:100%}
-.mag-shot-fill{object-fit:cover;filter:blur(24px);transform:scale(1.2);opacity:.45}
-.mag-shot-main{object-fit:contain;object-position:50% 100%}
+.mag-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .mag-bleed{position:absolute;inset:0}
 .mag-plate{position:absolute;inset:48px 36px 54px;display:flex;flex-direction:column;margin:0}
 .mag-plate .mag-shot{flex:1;min-height:0}
 .mag-plate figcaption{margin-top:10px;font:italic 400 13px/1.3 'Cormorant Garamond','Noto Serif KR',serif;color:var(--muted)}
-.mag-detail{position:absolute;top:56px;right:36px;width:46%;aspect-ratio:1;overflow:hidden}
+.mag-detail{position:absolute;top:48px;right:36px;width:calc(var(--page-h) * .2);aspect-ratio:1;overflow:hidden}
 .mag-detail img{width:100%;height:100%;object-fit:cover;transform:scale(2.1);transform-origin:50% 36%}
 
 /* 글: 넓은 여백 아래에 제목과 한마디. 크레딧 면은 위에서부터 */
 .mag-copy{position:absolute;left:36px;right:36px;bottom:56px}
 [data-layout=credits] .mag-copy{top:56px;display:flex;flex-direction:column}
+/* 디테일 크롭 면: 글은 디테일 사진 아래부터 시작한다(잡지가 작아져도 제목이 사진에 겹치지 않는다). 높이가 빠듯해 안내 문구는 빼고 소개글은 두 줄까지 */
+[data-layout=crop] .mag-copy{top:calc(48px + var(--page-h) * .2 + 14px);bottom:auto}
+[data-layout=crop] .mag-credit-note{display:none}
+[data-layout=crop] .mag-standfirst{-webkit-line-clamp:2}
 .mag-kicker{font:italic 400 15px/1 'Cormorant Garamond',serif;letter-spacing:.06em;color:var(--wood)}
-.mag-copy h2{margin:8px 0 16px;font:400 38px/1.15 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:-.01em;word-break:keep-all}
-[data-layout=credits] .mag-copy h2{font-size:30px;margin-bottom:12px}
-.mag-standfirst{margin:0;font-size:13px;line-height:1.85;color:var(--muted);word-break:keep-all}
+.mag-copy h2{margin:8px 0 12px;font:400 min(38px,calc(var(--page-w) * .1))/1.15 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:-.01em;word-break:keep-all}
+[data-layout=credits] .mag-copy h2{font-size:min(30px,calc(var(--page-w) * .085));margin-bottom:12px}
+.mag-standfirst{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;margin:0;font-size:13px;line-height:1.85;color:var(--muted);word-break:keep-all}
 .mag-credit-note{margin:18px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
 /* 지면 안의 할 일: 작은 버튼 한 줄. 가장 먼저 할 일만 채운다 */
 .mag-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
@@ -161,9 +163,9 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 
 /* 목차 */
 .mag-contents{position:absolute;inset:56px 36px 56px;display:flex;flex-direction:column}
-.mag-contents h2{margin:6px 0 20px;font:400 46px/1 'Cormorant Garamond',serif}
+.mag-contents h2{margin:6px 0 min(20px,calc(var(--page-h) * .03));font:400 min(46px,calc(var(--page-w) * .12))/1 'Cormorant Garamond',serif}
 .mag-contents ol{flex:1;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;border-top:1px solid var(--ink)}
-.mag-contents button{display:grid;grid-template-columns:36px 1fr auto;align-items:baseline;gap:10px;width:100%;padding:13px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer}
+.mag-contents button{display:grid;grid-template-columns:36px 1fr auto;align-items:baseline;gap:10px;width:100%;padding:min(13px,calc(var(--page-h) * .02)) 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left;cursor:pointer}
 .mag-contents button:hover .mag-toc-title{text-decoration:underline;text-underline-offset:3px}
 .mag-toc-no{font:italic 400 17px/1 'Cormorant Garamond',serif;color:var(--wood)}
 .mag-toc-title{font-size:13px;word-break:keep-all}
@@ -177,7 +179,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .volume-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-height:48vh;overflow-y:auto;margin:12px 0 20px;padding:4px;list-style:none}
 .volume-picks button{position:relative;display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
 .volume-picks button[aria-pressed=true]{outline:2px solid var(--wood);outline-offset:2px}
-.volume-picks img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;object-position:top}
+.volume-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;object-position:50% 100%;background:var(--white)}
 .volume-pick-no{position:absolute;top:6px;left:6px;display:grid;place-items:center;min-width:24px;height:24px;background:var(--wood);color:var(--white);font:400 14px/1 'Cormorant Garamond',serif}
 .volume-pick-title{display:block;padding:7px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px}
 .volume-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}

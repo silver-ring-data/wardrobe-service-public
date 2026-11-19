@@ -154,9 +154,9 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
   /* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */
-  // 착샷은 세로 2:3이고 지면은 3:4라, 꽉 채우면 발·신발이 잘린다. 전신을 다 넣고(아래 맞춤) 남는 양옆은 같은 사진을 흐려 채운다
+  // 착샷은 지면과 같은 3:4로 만든다(PC 작업자가 자른다). 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
   const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
-    <img className="mag-shot-fill" src={src} alt="" aria-hidden="true" /><img className="mag-shot-main" src={src} alt={alt} />
+    <img src={src} alt={alt} />
   </span>;
   const running = (side: 'left' | 'right') => side === 'left'
     ? <span className="mag-running">Maison Eun</span>
