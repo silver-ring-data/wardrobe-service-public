@@ -32,6 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
 | 계약을 바꾸기 전에 `docs/contracts.md`와 `grep`으로 참조처를 찾고 영향 표를 보여 주기 | DB·PC 작업자·ChatGPT 연결처럼 앱 밖에서 도는 것이 같이 바뀌어야 한다 |
 | 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본만 |
+| 그림은 압축해서 넣기: 실사·사진은 손실 WebP 품질 85, 선화·마스크만 무손실. 한 장 300KB·반복 타일 100KB 이하. 넣기 전 `npm run art:optimize -- <파일>` | 그림은 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다. 무료 호스팅 전송량 한도를 아낀다 |
 | 유료 API·로컬 LLM 쓰지 않기. 앱 안에서는 AI를 부르지 않기 | 무료 운영 (`docs/adr/0001`) |
 | CSS는 덧붙이지 말고 그 자리를 고치기. 색은 테마 변수만 | `docs/workflow.md`의 「CSS 규칙」 |
 | PR은 성격별로 나누기 (구조 변경 / 정리 / 삭제 / 계약 변경) | 문제가 생기면 그것만 되돌린다 |
