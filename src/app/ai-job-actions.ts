@@ -3,7 +3,7 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
-import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, retryJob, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
+import { applyPressing, attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -58,7 +58,7 @@ function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary 
   const p = thumbPath({ kind: j.kind, status: j.status, image: j.src ?? j.image, shot: s(j.result?.image), in_image: s(j.input.image), in_image0: first(j.input.images),
     clothes_id: s(j.input.clothes_id), base0: first(j.input.base_ids), item0: first(j.input.item_ids) });
   const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
-  return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), thumb };
+  return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), applied: j.result && 'applied' in j.result ? String(j.result.applied) : null, thumb };
 }
 
 /** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */
@@ -235,6 +235,18 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
 export async function retryAiJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 프레싱 룸: 확인한 상품컷을 진열에 건다 */
+export async function applyPressingJob(id: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await applyPressing(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */
+export async function repressAiJob(id: number, memo: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await repressJob(id, String(memo || '')); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 export async function deleteAiJob(id: number): Promise<Result> {

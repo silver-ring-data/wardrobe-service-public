@@ -73,11 +73,14 @@ export function demoJobs(scene?: string): JobView[] {
       result: { answer: '검은 숄더백이 가장 단정합니다. 서류가 많다면 큰 가방도 좋습니다.', item_ids: [-1019, 24] } }),
     // 이어서 묻기 (31번 제안에 붙는다)
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
-    // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
+    // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
     job({ id: 52, kind: 'pressing', status: 'running', created_at: ago(6), updated_at: ago(2), src: local('originals/legwarmer-ivory-support.webp'),
       input: { clothes_id: 900001, name: '도톰 부클 레그워머' } }),
     job({ id: 53, kind: 'pressing', status: 'pending', created_at: ago(4), src: local('demo/skirt-check.jpg'), input: { clothes_id: 900002, name: '핑크 체크 플레어 미니스커트' } }),
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
+    // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
+    job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900005, name: '부클 레그워머' },
+      result: { clothes_id: 900005, seg: 'scarfleg', subtype: '레그워머', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
     job({ id: 39, kind: 'pressing', status: 'done', created_at: ago(90), updated_at: ago(86), input: { clothes_id: 1, name: '블랙 플레어 롱스커트' },
       result: { clothes_id: 1, seg: 'bottom', name: '샘플 상점 밴딩 플레어 윗트니 롱스커트', image: local('products/skirt-black-v1.png') } }),
     job({ id: 37, kind: 'pressing', status: 'done', created_at: ago(200), updated_at: ago(196), input: { clothes_id: -1009, name: '하트 귀걸이' },

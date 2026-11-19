@@ -1,6 +1,6 @@
 import 'server-only';
 // 상품컷 대기열. 새 옷은 어디서 들어오든(앱 등록 창·ChatGPT·PC 감시 폴더) 원본만 올려 대기열에 넣고,
-// PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들어 completeInbox로 바꿔 넣는다.
+// PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들면 stageInbox로 저장만 하고(확인 대기), 주인이 컨시어지에서 확인하면 applyStaged로 진열한다.
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { createJob } from '@/lib/ai-jobs';
 import { cleanAttrs } from '@/lib/clean-attrs';
@@ -93,31 +93,52 @@ export async function inboxOriginal(id: number): Promise<Blob> {
 }
 
 export type Completion = { cut: Buffer; seg: string; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined> };
+/** 만들어 저장해 둔 상품컷과 분류. 주인이 확인하면 옷에 반영한다 (프레싱 룸 작업의 결과에 담긴다) */
+export type Staged = { image: string; bounds: unknown; seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string> };
 
 /**
- * 만든 상품컷을 저장하고 진열 상태로 바꾼다. 원본은 original로 남긴다.
+ * 만든 상품컷을 새 경로에 저장하고 분류를 정리해 돌려준다. 옷은 아직 바꾸지 않는다(확인 대기).
  * 상품이 차지하는 영역(bounds)은 투명하지 않은 픽셀 범위로 계산한다.
  */
-export async function completeInbox(id: number, c: Completion): Promise<{ id: number; dropped: string[] }> {
+export async function stageInbox(id: number, c: Completion): Promise<{ staged: Staged; dropped: string[] }> {
   const it = await pendingOne(id);
   if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
   const name = c.name.trim().slice(0, 200);
   if (!name) throw new InboxError('상품명이 필요합니다.');
 
   const { webp, bounds } = await normalizeCut(c.cut);
-
-  const client = db();
   const path = `products/user/${id}-${Date.now()}.webp`;
-  const up = await client.storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
   if (up.error) throw new InboxError('상품컷을 올리지 못했습니다: ' + up.error.message);
 
   const seg = c.seg as Seg;
   const { attrs, dropped } = cleanAttrs(c.attrs, { seg, name, attrs: { subtype: c.subtype } });
   const subtype = validSubtype(seg, c.subtype || '');
-  const { error } = await client.from('clothes').update({
-    seg, name, option: (c.option ?? it.option).trim().slice(0, 200), image: path, original: it.image, prepared: true, bounds,
-    attrs: Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)), updated_at: new Date().toISOString(),
+  const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
+  return { staged: { image: path, bounds, seg, subtype, name, option: (c.option ?? it.option).trim().slice(0, 200), attrs: clean }, dropped };
+}
+
+/** 확인한 상품컷을 진열한다: 새 옷이면 대기열 원본을 original로 남기고 진열 상태로 바꾼다 */
+export async function applyStaged(id: number, s: Staged) {
+  const it = await pendingOne(id);
+  const { error } = await db().from('clothes').update({
+    seg: s.seg, name: s.name, option: s.option, image: s.image, original: it.image, prepared: true, bounds: s.bounds,
+    attrs: { ...s.attrs, ...(it.attrs?.notes ? { notes: it.attrs.notes } : {}) }, updated_at: new Date().toISOString(),
   }).eq('id', id);
   if (error) throw new InboxError('옷 정보를 저장하지 못했습니다: ' + error.message);
-  return { id, dropped };
+}
+
+/** 확인 전에 버린 상품컷 파일을 지운다 (진열에 걸지 않은 새 경로만) */
+export async function dropStaged(path: string) {
+  if (!path.startsWith('products/user/')) return;
+  await db().storage.from(BUCKET).remove([path]);
+}
+
+/** 다시 손질: 고칠 점을 옷의 메모에 남긴다 (자동 등록이 분석할 때 참고한다) */
+export async function setInboxNote(id: number, memo: string) {
+  const it = await pendingOne(id);
+  const note = memo.trim().slice(0, 300);
+  if (!note) return;
+  const { error } = await db().from('clothes').update({ attrs: { ...it.attrs, notes: note } }).eq('id', id);
+  if (error) throw new InboxError('메모를 저장하지 못했습니다: ' + error.message);
 }

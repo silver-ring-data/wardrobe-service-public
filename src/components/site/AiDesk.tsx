@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { askConcierge, deleteAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { applyPressingJob, askConcierge, deleteAiJob, repressAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
@@ -25,10 +25,13 @@ const ASKABLE = ['outfit', 'look_image', 'purchase', 'compare'];
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
 const STATUS_STAMP = { pending: 'RECEIVED', running: 'PREPARING', done: 'READY', failed: 'RETURNED' } as const;
 // 프레싱 룸(옷 맡기기)은 제안이 아니라 맡긴 옷의 손질이라 상태 이름이 다르다
+// 상품컷을 만들면 바로 진열하지 않고 「확인 대기」로 둔다. 주인이 보고 「진열에 걸기」를 누르면 진열 완료
 const PRESS_LABEL = { pending: '맡김', running: '손질 중', done: '진열 완료', failed: '보류' } as const;
 const PRESS_STAMP = { pending: 'RECEIVED', running: 'PRESSING', done: 'ON DISPLAY', failed: 'ON HOLD' } as const;
-const statusLabel = (job: Pick<JobView, 'kind' | 'status'>) => (job.kind === 'pressing' ? PRESS_LABEL : STATUS_LABEL)[job.status];
-const statusStamp = (job: Pick<JobView, 'kind' | 'status'>) => (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
+/** 프레싱 결과가 주인의 확인을 기다리는가 (applied가 없는 예전 결과는 진열 완료) */
+const reviewing = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => job.kind === 'pressing' && job.status === 'done' && (job.result as PressingResult | null)?.applied === false;
+const statusLabel = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => reviewing(job) ? '확인 대기' : (job.kind === 'pressing' ? PRESS_LABEL : STATUS_LABEL)[job.status];
+const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => reviewing(job) ? 'TO REVIEW' : (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
 /** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
 const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -101,6 +104,20 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
     <form className="ask-form" onSubmit={submit}>
       <input value={text} maxLength={300} onChange={e => setText(e.target.value)} placeholder="예: 신발을 바꾸면 어때요?" aria-label="컨시어지에게 남길 쪽지" />
       <button type="submit" className="button" disabled={busy || !text.trim()}>{busy ? '남기는 중…' : '쪽지 남기기'}</button>
+    </form>
+  );
+}
+
+/** 프레싱 룸 「다시 손질」: 고칠 점을 적어 다시 맡긴다. 처음에는 버튼만, 누르면 메모 칸이 열린다 */
+function RepressForm({ onSubmit }: { onSubmit: (memo: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [memo, setMemo] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!open) return <button type="button" className="button" onClick={() => setOpen(true)}>다시 손질</button>;
+  return (
+    <form className="ask-form repress-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSubmit(memo); setBusy(false); setOpen(false); setMemo(''); }}>
+      <input value={memo} maxLength={300} autoFocus onChange={e => setMemo(e.target.value)} placeholder="고칠 점 (예: 색은 차콜, 소재는 부클)" aria-label="다시 손질할 때 고칠 점" />
+      <button type="submit" className="button" disabled={busy}>{busy ? '맡기는 중…' : '다시 맡기기'}</button>
     </form>
   );
 }
@@ -252,7 +269,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     window.dispatchEvent(new Event(SEEN_EVENT));
   };
   // 확인 전: 아직 열어 보지 않은 완료 제안이거나, 답장이 도착해 있는 제안. 선반에서는 확인 전인 것을 앞에 놓는다
-  const unconfirmed = (j: JobView) => !!seen && ((j.status === 'done' && !seen.includes(j.id)) || unreadReplies(j.id).length > 0);
+  const unconfirmed = (j: JobView) => reviewing(j) || (!!seen && ((j.status === 'done' && !seen.includes(j.id)) || unreadReplies(j.id).length > 0));
   const shelfOrder = (a: JobView, b: JobView) => Number(unconfirmed(b)) - Number(unconfirmed(a)) || b.updated_at.localeCompare(a.updated_at);
   const pickRow = (id: number) => {
     setOpenId(id); setLookIdx(0);
@@ -318,7 +335,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 방마다 가장 최근 제안 하나는 크게 놓고 제안의 첫마디를 함께 보여 준다
   const summaryOf = (job: JobView) => {
     const r = job.result as (Partial<OutfitResult> & { headline?: string; comment?: string; seg?: string }) | null;
-    if (job.kind === 'pressing') return r?.seg ? `${shelfOf(r.seg)}에 진열` : '';
+    if (job.kind === 'pressing') return !r?.seg ? '' : reviewing(job) ? `확인 대기 · ${shelfOf(r.seg)}에 걸 예정` : `${shelfOf(r.seg)}에 진열`;
     return r?.headline || r?.comment || (r?.looks ?? []).map(l => l.title).join(' · ');
   };
   const bag = (job: JobView, featured = false) => {
@@ -340,7 +357,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             <small>MAISON EUN</small>
             {verdict && <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em>}
             {replied > 0 && !fresh ? <em className="svc-bag-note" data-reply>답장 도착</em> : waiting > 0 && <em className="svc-bag-note">쪽지 {waiting}</em>}
-            {failed ? <em className="svc-bag-stamp">{statusStamp(job)}</em> : fresh && <em className="svc-bag-new">{job.kind === 'pressing' ? '새로 진열' : '새 제안'}</em>}
+            {failed ? <em className="svc-bag-stamp">{statusStamp(job)}</em> : fresh && <em className="svc-bag-new">{job.kind === 'pressing' ? (reviewing(job) ? '확인 대기' : '새로 진열') : '새 제안'}</em>}
           </span>
           <span className="svc-bag-text">
             {featured && <small className="eyebrow">{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>}
@@ -528,16 +545,25 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         </div>
       </div>;
     } else if (job.kind === 'pressing') {
-      // 프레싱 룸: 맡긴 원본(손질 전) 또는 진열된 상품컷과, 지금 어디까지 왔는지
+      // 프레싱 룸: 맡긴 원본(손질 전) 또는 만든 상품컷과, 지금 어디까지 왔는지. 확인 대기면 전·후를 나란히 놓는다
       const pressed = done ? job.result as PressingResult : null;
-      const photo = pressed ? imgUrl(pressed.image) : describe(job).thumb;
+      const review = reviewing(job);
+      const before = describe(job).thumb;
+      const photo = pressed ? imgUrl(pressed.image) : before;
       body = <div className="pane-body is-waiting">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
-        {photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
+        {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
+        {review && before && pressed
+          ? <div className="compare-photos press-review">
+            <figure><img src={before} alt={subject + ' 맡긴 사진'} /><figcaption>맡긴 사진</figcaption></figure>
+            <figure><img src={imgUrl(pressed.image)} alt={pressed.name + ' 상품컷'} /><figcaption>만든 상품컷</figcaption></figure>
+          </div>
+          : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
+        {/* eslint-enable @next/next/no-img-element */}
         <div className="pane-note">
           {job.status === 'failed'
             ? <p className="pane-wait" data-state="error">보류한 이유: {job.error}</p>
-            : <p className="pane-wait">{pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
+            : <p className="pane-wait">{review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
+              : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
               : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
               : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 설정에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
         </div>
@@ -585,13 +611,15 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
-              {job.kind === 'pressing' && done && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}
+              {job.kind === 'pressing' && done && !reviewing(job) && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}
+              {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열에 걸었어요.')}>진열에 걸기</button>}
+              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm onSubmit={memo => act(() => repressAiJob(job.id, memo), '고칠 점을 적어 다시 맡겼어요.')} />}
               {(job.status === 'failed' || job.status === 'running') && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡겼어요.')}>다시 맡기기</button>
                 : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
             </div>
             {job.status !== 'running' && (job.kind === 'pressing'
-              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done ? '기록을 지웠어요.' : '맡김을 취소했어요.')}>{done ? '기록 지우기' : '맡김 취소'}</button>
+              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done && !reviewing(job) ? '기록을 지웠어요.' : '맡김을 취소했어요.')}>{done && !reviewing(job) ? '기록 지우기' : '맡김 취소'}</button>
               : <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>)}
           </div>
         )}
