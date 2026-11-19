@@ -41,7 +41,8 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
    모서리가 둥글게 투명하므로 사각 대체 면을 깔지 않고, 그림자는 윤곽을 따르는 drop-shadow로 둔다)
    앞턱 = salon-lectern-cap-l·tile·cap-r(높이 --ledge, 양끝 16 + 가운데 64 반복. 책 아래 끝 앞에 겹친다)
    받침 = salon-lectern-base-cap-l·tile·cap-r(높이 --base, 양끝 16 + 가운데 64 반복. 상판에 닿는다) */
-.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:var(--cast)}
+.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:drop-shadow(calc(var(--sun-x) * 1.6) calc(var(--sun-y) * 1.6) calc(var(--sun-blur) * 3) rgb(58 38 20 / calc(var(--sun-a) - .04)))}
+/* 위 그림자: 독서대는 다른 물체보다 벽에서 멀리(앞에) 있으므로 그림자가 더 멀리 밀리고, 가장자리가 더 흐리고 조금 옅다 */
 .lectern::after{content:'';position:absolute;left:-16px;right:-16px;bottom:var(--base);z-index:1;height:var(--ledge);background:url('/interiors/salon-lectern-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood);box-shadow:inset 0 7px 6px -4px rgb(58 38 20 / .28),0 4px 6px var(--shade)}
 .lectern-base{position:absolute;left:18%;right:18%;bottom:0;height:var(--base);background:url('/interiors/salon-lectern-base-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood)}
 
