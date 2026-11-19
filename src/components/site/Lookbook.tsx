@@ -154,6 +154,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
   /* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */
+  // 착샷은 세로 2:3이고 지면은 3:4라, 꽉 채우면 발·신발이 잘린다. 전신을 다 넣고(아래 맞춤) 남는 양옆은 같은 사진을 흐려 채운다
+  const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
+    <img className="mag-shot-fill" src={src} alt="" aria-hidden="true" /><img className="mag-shot-main" src={src} alt={alt} />
+  </span>;
   const running = (side: 'left' | 'right') => side === 'left'
     ? <span className="mag-running">Maison Eun</span>
     : <span className="mag-running">The Salon · {book ? bookTitle : season()}</span>;
@@ -192,8 +196,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     const folio = folioOf(i);
     return <>
       <section className="mag-page is-left" data-layout={layout}>
-        {layout === 'bleed' ? <img className="mag-bleed" src={l.src!} alt={l.title + ' 착샷'} />
-          : <figure className="mag-plate"><img src={l.src!} alt={l.title + ' 착샷'} /><figcaption>{l.title}</figcaption></figure>}
+        {layout === 'bleed' ? shotImg(l.src!, l.title + ' 착샷', 'mag-bleed')
+          : <figure className="mag-plate">{shotImg(l.src!, l.title + ' 착샷')}<figcaption>{l.title}</figcaption></figure>}
         {layout !== 'bleed' && running('left')}
         {corner('left', folio)}
       </section>
@@ -214,7 +218,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
 
   const coverPage = <button type="button" className="mag-cover" onClick={() => goTo(CONTENTS)} aria-label={`${bookTitle} 펼치기`}>
-    {cover ? <img src={cover.src!} alt="" /> : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
+    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
     <span>
       <span className="mag-cover-mast">Maison Eun</span>
       <span className="mag-cover-season">The Salon Lookbook · {season()}</span>
@@ -237,7 +241,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       {corner('left', 2)}
     </section>
     <section className="mag-page is-right">
-      {cover && <><img className="mag-bleed" src={cover.src!} alt={cover.title + ' 착샷'} />
+      {cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
         <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
       {corner('right', 3)}
     </section>

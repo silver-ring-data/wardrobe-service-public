@@ -108,9 +108,14 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-corner:disabled{visibility:hidden}
 
 /* 사진 */
-.mag-bleed{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}
+/* 착샷(shot): 전신을 다 넣고 아래(발)에 맞춘다. 비율이 달라 남는 양옆은 같은 사진을 흐리게 키워 채운다(착샷 배경이 단색이라 이어져 보인다) */
+.mag-shot{position:relative;display:block;overflow:hidden;background:var(--white)}
+.mag-shot img{position:absolute;inset:0;width:100%;height:100%}
+.mag-shot-fill{object-fit:cover;filter:blur(24px);transform:scale(1.2);opacity:.45}
+.mag-shot-main{object-fit:contain;object-position:50% 100%}
+.mag-bleed{position:absolute;inset:0}
 .mag-plate{position:absolute;inset:48px 36px 54px;display:flex;flex-direction:column;margin:0}
-.mag-plate img{flex:1;min-height:0;width:100%;object-fit:cover;object-position:top}
+.mag-plate .mag-shot{flex:1;min-height:0}
 .mag-plate figcaption{margin-top:10px;font:italic 400 13px/1.3 'Cormorant Garamond','Noto Serif KR',serif;color:var(--muted)}
 .mag-detail{position:absolute;top:56px;right:36px;width:46%;aspect-ratio:1;overflow:hidden}
 .mag-detail img{width:100%;height:100%;object-fit:cover;transform:scale(2.1);transform-origin:50% 36%}
@@ -144,12 +149,12 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 
 /* 표지: 위 마스트헤드, 가운데 착샷(위아래 글 사이를 채운다), 아래 표지 문구 */
 .mag-cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:var(--page-w);height:100%;padding:22px 22px 18px;border:0;background:var(--white);color:var(--ink);text-align:center;cursor:pointer}
-.mag-cover img{position:absolute;top:106px;bottom:50px;left:22px;width:calc(100% - 44px);height:calc(100% - 156px);object-fit:cover;object-position:top}
+.mag-cover .mag-shot{position:absolute;top:106px;bottom:50px;left:22px;width:calc(100% - 44px);height:calc(100% - 156px)}
 /* 제호는 한 줄로 둔다. 잡지가 작아지면(좁은 화면, 오브제 자리) 쪽 폭에 맞춰 줄인다 */
 .mag-cover-mast{display:block;font:400 min(54px,calc(var(--page-w) * .12))/1 'Cormorant Garamond',serif;white-space:nowrap;letter-spacing:.06em;text-transform:uppercase}
 .mag-cover-season{display:block;margin-top:8px;font-size:9px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted)}
 .mag-cover-title{display:block;margin-top:12px;font:400 24px/1.2 'Cormorant Garamond','Noto Serif KR',serif;color:var(--wood)}
-.mag-cover:has(.mag-cover-title) img{top:146px;height:calc(100% - 196px)}
+.mag-cover:has(.mag-cover-title) .mag-shot{top:146px;height:calc(100% - 196px)}
 .mag-cover-empty{position:absolute;top:106px;bottom:50px;left:22px;right:22px;display:grid;place-items:center;background:var(--soft);font-size:12px;color:var(--muted)}
 .mag-cover-line{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:12px}
 .mag-cover-line em{font:italic 400 16px/1 'Cormorant Garamond',serif;color:var(--wood)}
