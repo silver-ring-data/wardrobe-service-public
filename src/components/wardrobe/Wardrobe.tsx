@@ -238,6 +238,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
       else next = [...selection, id];
       setSelection(next); writeLS(KEYS.selection, next);
     },
+    clearSelection: () => { setSelection([]); writeLS(KEYS.selection, []); },
     setExpanded: key => {
       setExpandedState(key);
       if (key) requestAnimationFrame(() => document.querySelector<HTMLElement>(`#store-content [data-expand="${key}"]`)?.focus({ preventScroll: true }));
