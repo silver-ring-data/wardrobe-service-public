@@ -1,4 +1,5 @@
 'use client';
+import { announceJobs } from './ConciergeBell';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { requestCompare, requestOutfit, requestPurchase } from '@/app/ai-job-actions';
@@ -186,7 +187,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
   const now = REQUEST_KINDS.find(k => k.key === kind)!;
   const open = (k: RequestKind) => { setKind(k); setSession(n => n + 1); requestAnimationFrame(() => ref.current?.showModal()); };
   const close = () => ref.current?.close();
-  const done = (m: string) => { close(); onSent(m); };
+  const done = (m: string) => { close(); onSent(m); announceJobs(); };
   const dialog = (
     <dialog ref={ref} className="compose-dialog" data-kind={kind} aria-labelledby="compose-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div className="dialog-top">

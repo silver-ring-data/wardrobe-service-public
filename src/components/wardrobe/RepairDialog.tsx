@@ -6,6 +6,7 @@ import { requestRepair } from '@/app/ai-job-actions';
 import type { Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { shrinkPhoto } from './shrink';
+import { announceJobs } from '@/components/site/ConciergeBell';
 
 export function RepairDialog({ it, onClose, toast }: { it: Item; onClose: () => void; toast: (m: string) => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -35,6 +36,7 @@ export function RepairDialog({ it, onClose, toast }: { it: Item; onClose: () => 
       const r = await requestRepair(d);
       if (!r.ok) return toast(('error' in r && r.error) || '수선을 맡기지 못했어요.');
       toast('수선을 맡겼어요. 컨시어지 100 프레싱 룸에서 확인한 뒤 진열에 걸 수 있어요.');
+      announceJobs();
       ref.current?.close();
     } finally { setBusy(false); }
   };

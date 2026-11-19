@@ -16,8 +16,13 @@ import { KIND_ICON } from './ConciergeRequest';
  * 「확인 전」은 컨시어지와 같은 브라우저 저장값(KEYS.seen)을 쓰고, 바뀌면 SEEN_EVENT로 서로 알린다.
  */
 export const SEEN_EVENT = 'maison:seen';
+/** 요청을 맡기거나 상태를 바꾼 화면이 보내는 신호. 알림 벨이 바로 새로 받는다 */
+export const JOBS_EVENT = 'maison:jobs';
+/** 요청을 맡기거나 바꾼 뒤 부른다 (컨시어지·옷장·룩북 어디서든) */
+export const announceJobs = () => window.dispatchEvent(new Event(JOBS_EVENT));
 // 1분마다, 화면이 보일 때만 새로 받는다 (Supabase 무료 전송량)
-const POLL_MS = 60_000;
+// 맡김·손질 중인 요청이 있으면 5초마다, 없으면 1분마다 새로 받는다 (요약 몇 KB라 부하는 작다)
+const POLL_MS = 60_000, ACTIVE_POLL_MS = 5_000;
 
 type Kind = JobSummary['kind'];
 type Tone = 'ready' | 'reply' | 'alert' | 'work' | 'quiet';
@@ -43,6 +48,11 @@ const clock = (iso: string) => { const d = kst(iso); return `${two(d.getUTCHours
 const ago = (iso: string, now: number) => {
   const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
   return m < 1 ? '방금' : m < 60 ? `${m}분 전` : m < 1440 ? `${Math.round(m / 60)}시간 전` : `${Math.round(m / 1440)}일 전`;
+};
+/** 손질·준비를 시작한 뒤 지난 시간: 방금 시작 / n분째 / n시간째 */
+const since = (iso: string, now: number) => {
+  const m = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
+  return m < 1 ? '방금 시작' : m < 60 ? `${m}분째` : `${Math.round(m / 60)}시간째`;
 };
 const dayLabel = (key: string, now: number) => {
   const today = dayKey(new Date(now).toISOString());
@@ -93,17 +103,23 @@ export function ConciergeBell() {
     if (!saved && d) { const first = d.jobs.filter(finished).map(j => j.id); writeLS(KEYS.seen, first); setSeen(first); }
     else setSeen(saved);
   }, []);
-  // 처음, 화면을 옮길 때, 1분마다(보일 때만), 다시 보일 때 새로 받는다
+  // 처음, 화면을 옮길 때, 다시 보일 때, 요청이 바뀌었다는 신호(JOBS_EVENT)를 받을 때 바로 새로 받는다.
+  // 그 밖에는 보일 때만 처리 중이면 5초, 아니면 1분마다
   // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버에서 알림을 받아 온다
   useEffect(() => { load(); setOpen(false); }, [load, pathname]);
+  const active = !!data?.jobs.some(j => j.status === 'pending' || j.status === 'running');
   useEffect(() => {
-    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') load(); }, POLL_MS);
+    const tick = window.setInterval(() => { if (document.visibilityState === 'visible') load(); }, active ? ACTIVE_POLL_MS : POLL_MS);
+    return () => window.clearInterval(tick);
+  }, [load, active]);
+  useEffect(() => {
     const onVisible = () => { if (document.visibilityState === 'visible') load(); };
     const onSeen = () => setSeen(readLS<number[] | null>(KEYS.seen, null));
     document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener(JOBS_EVENT, load);
     window.addEventListener(SEEN_EVENT, onSeen);
     window.addEventListener('storage', onSeen);
-    return () => { window.clearInterval(tick); document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(SEEN_EVENT, onSeen); window.removeEventListener('storage', onSeen); };
+    return () => { document.removeEventListener('visibilitychange', onVisible); window.removeEventListener(JOBS_EVENT, load); window.removeEventListener(SEEN_EVENT, onSeen); window.removeEventListener('storage', onSeen); };
   }, [load]);
   // 밖을 누르거나 Esc로 닫는다
   useEffect(() => {
@@ -130,7 +146,7 @@ export function ConciergeBell() {
   const working: Row[] = jobs
     .filter(j => j.status === 'running' || j.status === 'pending')
     .sort((a, b) => (a.status === 'running' ? 0 : 1) - (b.status === 'running' ? 0 : 1) || a.id - b.id)
-    .map(j => ({ key: 'work-' + j.id, ids: [], open: openOf(j), kind: j.kind === 'question' ? (parentOf(j, jobs)?.kind ?? 'question') : j.kind, title: j.kind === 'question' ? '쪽지 · ' + titleOf(j, jobs) : titleOf(j, jobs), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.created_at, thumb: thumbOf(j) }));
+    .map(j => ({ key: 'work-' + j.id, ids: [], open: openOf(j), kind: j.kind === 'question' ? (parentOf(j, jobs)?.kind ?? 'question') : j.kind, title: j.kind === 'question' ? '쪽지 · ' + titleOf(j, jobs) : titleOf(j, jobs), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.status === 'running' ? j.updated_at : j.created_at, thumb: thumbOf(j) }));
   const presence = data && now ? aiPresence(data.status, now) : null;
   const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 설정에서 켤 수 있어요.') : '';
   // 최근 기록: 맡긴 때와 끝난 때를 시간순으로, 날짜별로 묶는다
@@ -215,7 +231,7 @@ export function ConciergeBell() {
 
             {tab === 'work' && <>
               {away && <p className="bell-away"><Icon d={WARN_ICON} size={15} />{away}</p>}
-              {working.length ? <ul className="bell-list">{working.map(r => row(r, ago(r.at, now) + ' 맡김'))}</ul>
+              {working.length ? <ul className="bell-list">{working.map(r => row(r, r.tone === 'work' ? since(r.at, now) : ago(r.at, now) + ' 맡김'))}</ul>
                 : <p className="bell-empty">맡긴 일이 모두 끝났어요.</p>}
             </>}
 
