@@ -66,7 +66,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .spine > *{position:relative}
 .spine.is-new::before{content:none}
 .spine:hover,.spine:focus-visible{translate:0 -10px}
-.spine-title{max-height:calc(100% - 90px);overflow:hidden;writing-mode:vertical-rl;font:400 15px/1 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:.08em;white-space:nowrap}
+.spine-title{max-height:calc(100% - 90px);overflow:hidden;writing-mode:vertical-rl;padding:0 1px;font:400 15px/1.3 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:.08em;white-space:nowrap}
 .spine-mark{margin-bottom:14px;font:400 11px/1 'Cormorant Garamond',serif;letter-spacing:.1em;opacity:.8}
 .spine.is-new{height:calc(var(--page-h) * .5);justify-content:flex-end;padding:0 8px 14px;border-style:dashed;background:none;box-shadow:none;writing-mode:vertical-rl;font-size:11px;color:var(--muted)}
 /* 다른 권 보기: 북엔드 옆 둥근 버튼, 아래에 몇 번째 묶음인지 */
@@ -85,6 +85,8 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 위 마지막 그림자: 잡지가 독서대 뒤판에 드리우는 햇빛 그림자. 판에 기대어 있어 물체 그림자보다 짧고 조금 진하다 */
 .mag[data-spread=cover]{grid-template-columns:var(--page-w);margin:0 calc(var(--page-w) / 2)}
 .mag-page{position:relative;overflow:hidden;background:var(--white);color:var(--ink)}
+/* 광택지: 왼쪽 위 햇빛이 비스듬히 맺히는 넓은 반사 한 줄과 옅은 반사 한 줄. 사진과 글 위에 밝기만 더한다(누르는 데 방해하지 않는다) */
+.mag::after{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;mix-blend-mode:screen;background:linear-gradient(118deg,transparent 0 14%,rgb(255 252 244 / .16) 22%,rgb(255 252 244 / .3) 27%,rgb(255 252 244 / .12) 33%,transparent 42%,transparent 58%,rgb(255 252 244 / .1) 64%,transparent 70%)}
 .mag-page.is-left{background:linear-gradient(to left,var(--shade),transparent 6%),var(--white)}
 .mag-page.is-right{background:linear-gradient(to right,var(--shade),transparent 6%),var(--white)}
 .mag-page:has(.mag-ribbon){overflow:visible}
