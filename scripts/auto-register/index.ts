@@ -215,7 +215,7 @@ function archiveFailure(id: number, reason: string, work: string) {
   log(`  실패 기록 → ${dest}`);
 }
 
-/** 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장. 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다) */
+/** 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다) */
 async function pressOne(p: Pending, work: string) {
   const res = await api(`/api/inbox/${p.id}`);
   const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
@@ -234,7 +234,7 @@ async function pressOne(p: Pending, work: string) {
   form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
   form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
   const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
-  log(`  옷 #${p.id} 진열: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
+  log(`  옷 #${p.id} 상품컷 완성(확인 대기): ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
 }
 
 // ── 감시 폴더 → 대기열 ───────────────────────────────

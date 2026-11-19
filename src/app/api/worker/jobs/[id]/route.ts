@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, cleanCompare, pressedResult, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -57,9 +57,11 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'pressing') {
-      // 작업자가 /api/inbox/[id]로 상품컷을 올린 뒤 부른다. 결과는 DB에서 진열을 확인해 만든다
+      // 작업자가 /api/inbox/[id]로 상품컷을 올린 뒤 부른다. 올린 상품컷은 이미 결과에 확인 대기로 담겨 있다
       const job = await getJob(id);
-      await finishJob(id, await pressedResult(Number(job.input.clothes_id)));
+      const staged = job.result as { applied?: boolean } | null;
+      if (staged?.applied !== false) { await failJob(id, '만든 상품컷을 받지 못했습니다. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
+      await finishJob(id, staged);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'model_samples') {

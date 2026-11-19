@@ -61,6 +61,7 @@ const titleOf = (j: JobSummary, all: JobSummary[]): string => {
 const outcome = (j: JobSummary): { text: string; tone: Tone } => {
   if (j.kind === 'question') return { text: j.status === 'failed' ? '답장 실패' : '답장 도착', tone: j.status === 'failed' ? 'alert' : 'reply' };
   if (j.status === 'failed') return { text: j.kind === 'pressing' ? '보류' : '다시 요청 필요', tone: 'alert' };
+  if (j.kind === 'pressing' && j.applied === 'false') return { text: '확인 대기', tone: 'reply' };
   return { text: j.kind === 'pressing' ? '진열 완료' : '도착', tone: 'ready' };
 };
 
@@ -119,9 +120,10 @@ export function ConciergeBell() {
   const openOf = (j: JobSummary) => j.kind === 'question' ? Number(j.parent_id) : j.id;
   // 쪽지는 원래 요청의 사진을 쓴다
   const thumbOf = (j: JobSummary) => j.kind === 'question' ? parentOf(j, jobs)?.thumb ?? null : j.thumb;
-  // 할 일: 확인하지 않은 완료 · 실패와 답장. 얼굴 샘플은 설정에서 보므로 뺀다
+  // 할 일: 확인하지 않은 완료 · 실패와 답장, 진열에 걸기를 기다리는 상품컷. 얼굴 샘플은 설정에서 보므로 뺀다
   const todo: Row[] = jobs
-    .filter(j => finished(j) && !isSeen(j.id) && j.kind !== 'model_samples' && (j.kind !== 'question' || !!j.parent_id))
+    // 프레싱 확인 대기는 열어 봤어도 진열에 걸 때까지 할 일로 남긴다
+    .filter(j => finished(j) && (!isSeen(j.id) || (j.kind === 'pressing' && j.applied === 'false')) && j.kind !== 'model_samples' && (j.kind !== 'question' || !!j.parent_id))
     .map(j => ({ key: 'todo-' + j.id, ids: [j.id], open: openOf(j), kind: parentOf(j, jobs)?.kind ?? j.kind, title: titleOf(j, jobs), ...outcome(j), at: j.updated_at, thumb: thumbOf(j) }))
     .sort((a, b) => b.at.localeCompare(a.at));
   // 진행 중: 준비 중을 먼저, 그다음 대기를 맡긴 순서로

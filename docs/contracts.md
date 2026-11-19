@@ -12,7 +12,8 @@
 | `ai_jobs.kind` 허용 값 | `src/lib/ai-jobs.ts`의 `JobKind` + DB의 check 제약. `pressing`(옷 맡기기)은 `src/lib/inbox.ts`의 `addToInbox`가 만든다 | 요청 액션, 대기열, 컨시어지 화면, PC 작업자, 예시 데이터 | 종류를 더하면 마이그레이션(제약)과 작업자 처리를 같이 더한다 |
 | 작업의 `input`·`result` 형태 | `src/lib/ai-jobs.ts` (`clean*` 함수와 `*Result` 타입), `src/lib/candidate.ts` | 넣는 쪽: `src/app/ai-job-actions.ts` · 채우는 쪽: `scripts/auto-register/index.ts` · 읽는 쪽: `AiDesk.tsx`, `src/data/demo-jobs.ts`, 알림 요약(`ai-jobs.ts`의 `listJobSummaries` · `thumbPath`가 `input`·`result`의 키를 이름으로 읽는다) | 세 쪽을 같이 고치고 PC 작업자를 다시 켠다. 키 이름을 바꾸면 알림 요약도 고친다 |
 | PC 작업자 API `/api/worker/*` | `src/app/api/worker/` (확인, 대기 작업, 작업 하나, 작업 정보, 이미지 올리기, 참고 이미지, 옷장 요약) | `scripts/auto-register/index.ts` | 서버와 작업자를 같이 고친다. 작업자는 PC의 다른 폴더에서 돌므로 그 폴더를 최신으로 맞추고 다시 켠다 |
-| 상품컷 대기열 API `/api/inbox/*` | `src/app/api/inbox/`, `src/lib/inbox.ts` | `scripts/auto-register/index.ts` | 위와 같다 |
+| 상품컷 대기열 API `/api/inbox/*` | `src/app/api/inbox/`, `src/lib/inbox.ts` | `scripts/auto-register/index.ts` | 위와 같다. `POST /api/inbox/[id]`는 상품컷을 저장만 하고 그 옷의 손질 중인 `pressing` 작업 결과에 확인 대기로 담는다(손질 중인 작업이 없으면 409). 진열은 주인의 「진열에 걸기」(`applyPressingJob`) |
+| `pressing` 작업 결과 (`ai_jobs.result`) | `src/lib/ai-jobs.ts`의 `PressingResult`·`stagePressing`·`applyPressing` | 컨시어지(`AiDesk.tsx`), 알림 벨(`ConciergeBell.tsx`, 요약의 `applied:result->>applied`) | `applied: false` = 확인 대기(만든 상품컷·분류를 담음), `true` = 진열 완료. `applied`가 없는 예전 결과는 진열 완료 |
 | `INBOX_TOKEN` | `.env.local` (PC) · Vercel 환경 변수 | 위 두 API의 확인 | 값을 바꾸면 양쪽을 같이 바꾼다 |
 | MCP 도구 (이름·인자) | `src/lib/mcp/tools.ts`: `get_wardrobe_schema` `search_items` `get_item` `list_looks` `read_product_link` `register_item` `update_item` `save_look` | ChatGPT 연결 | 이름·인자를 바꾸면 ChatGPT 쪽에서 연결을 새로 고쳐야 할 수 있다 |
 | `APP_PASSWORD` | 환경 변수 | 잠금, MCP 연결(OAuth) | 바꾸면 ChatGPT 연결을 다시 해야 한다 |

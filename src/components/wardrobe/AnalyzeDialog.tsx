@@ -21,7 +21,7 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 
 /**
  * 새 옷 넣기 (등록만). 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
- * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
+ * PC 자동 등록이 규칙대로 상품컷을 만들고 분류하면, 주인이 컨시어지 100 프레싱 룸에서 확인하고 진열장에 건다.
  * 아직 내 옷이 아닌 옷의 살까 말까는 컨시어지의 「새 요청」에서 묻는다.
  */
 export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void }>(
@@ -44,7 +44,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
     useEffect(checkAi, []);
     const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 맡겨 두면 설정에서 AI 연결을 켤 때 손질을 시작해요.' }
-      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져 진열장에 걸려요.' }
+      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져요. 컨시어지에서 확인하고 진열에 걸어 주세요.' }
         : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);
     const fileInput = useRef<HTMLInputElement>(null);

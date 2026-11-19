@@ -31,7 +31,7 @@ export async function setHidden(ids: number[], hidden: boolean): Promise<Result>
 
 /**
  * 앱 등록 창: 사진(또는 링크의 상품 사진)을 상품컷 대기열에 넣는다.
- * PC의 자동 등록이 규칙대로 상품컷을 만들고 분류·속성을 채운 뒤 진열장에 표시한다.
+ * PC의 자동 등록이 규칙대로 상품컷을 만들고 분류·속성을 채우면, 주인이 컨시어지에서 확인한 뒤 진열장에 표시한다.
  */
 export async function registerItem(form: FormData): Promise<Result & { id?: number; path?: string }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
