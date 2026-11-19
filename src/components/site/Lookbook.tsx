@@ -18,7 +18,7 @@ const ALL = 'all';
 const COVER = 0;
 const CONTENTS = 1;
 const FIRST_LOOK = 2;
-const SHELF_SIZE = 4;
+const SHELF_SIZE = 6;
 // 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
 const NO_IDS: string[] = [];
 const NO_VOLUMES: Volume[] = [];
@@ -250,7 +250,9 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   // 책꽂이: 펼쳐 둔 권은 독서대에 있으므로 책꽂이에서 빼고 빈자리 없이 붙여 꽂는다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
   // 권이 많으면 SHELF_SIZE권씩 보이고, 옆 버튼을 누르면 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다
   const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes].filter(v => v.id !== bookId);
-  const shelfPages = Math.max(1, Math.ceil(shelf.length / SHELF_SIZE));
+  // 「새 권 엮기」도 한 칸으로 센다(마지막 묶음이 SHELF_SIZE칸을 넘지 않게)
+  const newAt = readOnly ? -1 : shelf.length;
+  const shelfPages = Math.max(1, Math.ceil((shelf.length + (readOnly ? 0 : 1)) / SHELF_SIZE));
   const shelfAt = Math.min(shelfPage, shelfPages - 1);
   const nextShelf = () => {
     if (shelfMotion) return;
@@ -289,13 +291,13 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
               onAnimationEnd={e => { if (shelfMotion === 'in' && e.target === e.currentTarget.lastElementChild) setShelfMotion(null); }}>
               {shelf.slice(shelfAt * SHELF_SIZE, (shelfAt + 1) * SHELF_SIZE).map((v, i) => {
                 const count = v.look_ids.filter(id => lookById.has(id)).length;
-                const width = 38 + Math.min(count, 10) * 3;
+                const width = 30 + Math.min(count, 10) * 1.6;
                 const delay = { animationDelay: i * 50 + 'ms' };
                 return <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
                     <span className="spine-title">{v.title}</span><span className="spine-mark">ME</span>
                   </button></li>;
               })}
-              {!readOnly && shelfAt === shelfPages - 1 && <li style={{ animationDelay: SHELF_SIZE * 50 + 'ms' }}><button type="button" className="spine is-new" onClick={() => editVolume(null)}>새 권 엮기</button></li>}
+              {newAt >= 0 && Math.floor(newAt / SHELF_SIZE) === shelfAt && <li style={{ animationDelay: (newAt % SHELF_SIZE) * 50 + 'ms' }}><button type="button" className="spine is-new" onClick={() => editVolume(null)}>새 권 엮기</button></li>}
             </ul>
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
