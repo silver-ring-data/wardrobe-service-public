@@ -237,6 +237,24 @@ async function pressOne(p: Pending, work: string) {
   log(`  옷 #${p.id} 상품컷 완성(확인 대기): ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
 }
 
+/**
+ * 옷 수선: 진열 중인 옷의 상품컷을 다시 만든다. 참고 사진은 새 사진(있으면) 또는 지금 상품컷.
+ * 분류는 바꾸지 않고, 고칠 점(memo)을 상품컷 생성·검수에 넘긴다. 만든 상품컷은 서버가 확인 대기로 담는다
+ */
+async function repairOne(job: Job, work: string) {
+  const i = job.input;
+  const ref = job.has_image
+    ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'reference'))
+    : i.current ? await download(i.current, path.join(work, 'reference')) : '';
+  if (!ref) throw new Error('수선할 참고 사진이 없습니다.');
+  const repair = [i.memo, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'].filter(Boolean).join(' ');
+  const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
+  const { cut, problems } = await makeCut(piece, ref, work);
+  if (!cut) throw new Error(`상품컷 검수 불통과: ${problems.join(' / ')}`);
+  await uploadFile(job.id, cut, 'repair');
+  log(`  옷 #${i.clothes_id} 수선 상품컷 완성(확인 대기)`);
+}
+
 // ── 감시 폴더 → 대기열 ───────────────────────────────
 const sizes = new Map<string, number>();
 async function intakeFolder() {
@@ -270,7 +288,9 @@ async function intakeFolder() {
 type Job = {
   id: number; kind: string; has_image: boolean;
   input: {
-    clothes_id?: number; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    clothes_id?: number; name?: string; memo?: string; source_url?: string;
+    /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
+    mode?: string; current?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -485,7 +505,7 @@ async function upload(jobId: number, file: string, folder: 'looks' | 'models'): 
   return (await uploadFile(jobId, file, folder)).path;
 }
 
-async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates') {
+async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates' | 'repair') {
   const form = new FormData();
   form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
   form.set('folder', folder);
@@ -630,6 +650,15 @@ async function processJob(job: Job) {
   mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    if (job.kind === 'pressing' && job.input.mode === 'repair') {
+      const clothesId = Number(job.input.clothes_id);
+      log(`작업 #${job.id} 옷 수선 (옷 #${clothesId}) 시작`);
+      try { await repairOne(job, work); }
+      catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
+      await post({ action: 'done', kind: 'pressing' });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
     if (job.kind === 'pressing') {
       const clothesId = Number(job.input.clothes_id);
       log(`작업 #${job.id} 옷 맡기기 (옷 #${clothesId}) 시작`);

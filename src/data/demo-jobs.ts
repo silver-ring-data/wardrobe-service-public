@@ -79,6 +79,8 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 53, kind: 'pressing', status: 'pending', created_at: ago(4), src: local('demo/skirt-check.jpg'), input: { clothes_id: 900002, name: '핑크 체크 플레어 미니스커트' } }),
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
     // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
+    job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', current: local('products/scarfleg-00000000-37-v1.png') },
+      result: { clothes_id: 37, mode: 'repair', seg: 'scarfleg', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-38-v1.png'), before: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
     job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900005, name: '부클 레그워머' },
       result: { clothes_id: 900005, seg: 'scarfleg', subtype: '레그워머', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
     job({ id: 39, kind: 'pressing', status: 'done', created_at: ago(90), updated_at: ago(86), input: { clothes_id: 1, name: '블랙 플레어 롱스커트' },
