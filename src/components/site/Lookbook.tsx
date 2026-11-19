@@ -274,6 +274,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           </div>
           {/* 독서대: 고정 자리 · 고정 크기. 표지는 펼친 면 자리의 가운데에 선다 */}
           <div className="lectern">
+            <span className="lectern-base" aria-hidden="true" />
             <article className="mag" data-spread={at === COVER ? 'cover' : 'open'} data-turn={turn ?? undefined} key={bookId + at}
               aria-label={`${bookTitle} · ${at === COVER ? '표지' : at === CONTENTS ? '목차' : `LOOK ${numberOf(current!)} ${current!.title}`}`}>
               {at === COVER ? coverPage : at === CONTENTS ? contentsSpread : lookSpread(current!, at - FIRST_LOOK)}
