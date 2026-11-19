@@ -5,8 +5,9 @@
    책이 SHELF_SIZE권보다 많으면 옆 버튼으로 넘긴다: 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다.
    벽·책상·잡지·책은 모두 CSS로 그린다. 벽은 --paper, 종이는 --white라 세 테마를 모두 따른다.
    지면 틀: bleed(착샷을 꽉 채움) · crop(디테일 크롭 대비) · credits(입은 옷을 크레딧 글로). */
-/* 빛: 왼쪽 위 창에서 드는 햇빛 하나로 맞춘다. 그림자는 모두 오른쪽 아래로 떨어진다(--cast), 상판에 닿는 곳은 짧고 짙게(--contact) */
-.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--cast:drop-shadow(12px 8px 12px rgb(58 38 20 / .22));--contact:drop-shadow(2px 2px 2px rgb(58 38 20 / .3));--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:530px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
+/* 빛: 왼쪽 위 창에서 드는 햇빛 하나로 맞춘다. 물체 그림자는 뒤 벽에 물체 모양대로 오른쪽 아래로 길게 드리운다.
+   --sun-x·--sun-y(밀리는 거리) · --sun-blur(가장자리) · --sun-a(진하기)로 모두 함께 조절한다. 상판에 닿는 곳은 짧고 짙게(--contact) */
+.salon{--shade:color-mix(in srgb,var(--ink) 16%,transparent);--sun-x:38px;--sun-y:14px;--sun-blur:5px;--sun-a:.24;--sun-shadow:rgb(58 38 20 / var(--sun-a));--cast:drop-shadow(var(--sun-x) var(--sun-y) var(--sun-blur) var(--sun-shadow));--contact:drop-shadow(2px 2px 2px rgb(58 38 20 / .3));--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:530px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
 html[data-theme=noir] .salon{--shade:color-mix(in srgb,var(--paper) 75%,transparent)}
 .salon .empty{position:relative;margin:32px}
 .salon .prototype-note{position:absolute;top:10px;left:calc(var(--panel-inset) + 14px);z-index:2;margin:0;color:var(--muted)}
@@ -19,7 +20,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .salon-room{position:relative;flex:1;background:url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px repeat,var(--paper)}
 .salon-room::before{content:'';position:absolute;left:0;right:0;bottom:0;height:240px;background:url('/interiors/salon-wainscot-tile-v1.webp') 0 100% / 256px 240px repeat-x;pointer-events:none}
 /* 벽의 빛: 왼쪽 위가 밝고 오른쪽 아래로 은은하게 어두워진다. 창살 사이로 드는 사선 빛줄기 두 줄, 상판과 만나는 벽 아래의 그늘. 물체(.mag-stage)보다 뒤에 깐다 */
-.salon-room::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,transparent 0 18%,rgb(255 247 228 / .32) 22% 30%,transparent 34% 38%,rgb(255 247 228 / .24) 41% 47%,transparent 52%),radial-gradient(ellipse 75% 95% at 6% -8%,rgb(255 246 226 / .5),transparent 62%),radial-gradient(ellipse 60% 70% at 100% 100%,rgb(70 48 26 / .13),transparent 70%),linear-gradient(to top,rgb(70 48 26 / .14),transparent 70px);filter:blur(10px)}
+.salon-room::after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,transparent 0 18%,rgb(255 248 230 / .45) 22% 30%,transparent 33% 38%,rgb(255 248 230 / .35) 41% 47%,transparent 51%),radial-gradient(ellipse 75% 95% at 6% -8%,rgb(255 246 226 / .5),transparent 62%),radial-gradient(ellipse 60% 70% at 100% 100%,rgb(70 48 26 / .13),transparent 70%),linear-gradient(to top,rgb(70 48 26 / .14),transparent 70px);filter:blur(10px)}
 .salon-sign{position:absolute;top:24px;left:0;right:0;z-index:1;display:flex;flex-direction:column;align-items:center;gap:8px;margin:0;text-shadow:0 1px 0 var(--white)}
 .salon-sign-brand{font:400 26px/1 'Cormorant Garamond',serif;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:var(--wood-light)}
 .salon-sign-floor{font-size:10px;letter-spacing:.32em;text-indent:.32em;text-transform:uppercase;color:var(--muted)}
@@ -39,7 +40,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
    모서리가 둥글게 투명하므로 사각 대체 면을 깔지 않고, 그림자는 윤곽을 따르는 drop-shadow로 둔다)
    앞턱 = salon-lectern-cap-l·tile·cap-r(높이 --ledge, 양끝 16 + 가운데 64 반복. 책 아래 끝 앞에 겹친다)
    받침 = salon-lectern-base-cap-l·tile·cap-r(높이 --base, 양끝 16 + 가운데 64 반복. 상판에 닿는다) */
-.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:drop-shadow(14px 10px 16px rgb(58 38 20 / .26))}
+.lectern::before{content:'';position:absolute;z-index:-1;left:calc(-1 * var(--board-side));right:calc(-1 * var(--board-side));top:calc(-1 * var(--board-top));bottom:calc(var(--base) + var(--ledge) / 2);background:url('/interiors/salon-lectern-board-v1.webp') 0 0 / 100% 100% no-repeat;filter:var(--cast)}
 .lectern::after{content:'';position:absolute;left:-16px;right:-16px;bottom:var(--base);z-index:1;height:var(--ledge);background:url('/interiors/salon-lectern-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood);box-shadow:0 4px 6px var(--shade)}
 .lectern-base{position:absolute;left:18%;right:18%;bottom:0;height:var(--base);background:url('/interiors/salon-lectern-base-cap-l-v1.webp') 0 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-cap-r-v1.webp') 100% 0 / 16px 100% no-repeat,url('/interiors/salon-lectern-base-tile-v1.webp') 16px 0 / 64px 100% repeat-x,var(--wood)}
 
@@ -55,9 +56,9 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .shelf-row[data-motion=in] li{animation:spine-in .42s cubic-bezier(.2,.8,.3,1.04) both}
 @keyframes spine-out{to{opacity:0;translate:0 -110%}}
 @keyframes spine-in{from{opacity:0;translate:0 -55%}}
-.spine{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:calc(var(--page-h) * .86);padding:22px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--white);box-shadow:inset 0 -46px 0 var(--soft),8px 4px 14px rgb(58 38 20 / .2);color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
+.spine{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;height:calc(var(--page-h) * .86);padding:22px 0 0;border:1px solid var(--line);border-bottom:0;background:var(--white);box-shadow:inset 0 -46px 0 var(--soft),var(--sun-x) var(--sun-y) var(--sun-blur) var(--sun-shadow);color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
 .shelf-row li:nth-child(3n+2) .spine:not(.is-new){height:calc(var(--page-h) * .82);background:var(--paper)}
-.shelf-row li:nth-child(3n) .spine:not(.is-new){height:calc(var(--page-h) * .9);border-color:var(--wood-light);background:var(--wood-light);box-shadow:inset 0 -46px 0 var(--wood),8px 4px 14px rgb(58 38 20 / .2);color:var(--white)}
+.shelf-row li:nth-child(3n) .spine:not(.is-new){height:calc(var(--page-h) * .9);border-color:var(--wood-light);background:var(--wood-light);box-shadow:inset 0 -46px 0 var(--wood),var(--sun-x) var(--sun-y) var(--sun-blur) var(--sun-shadow);color:var(--white)}
 /* 책등 질감: 그림(salon-spine-texture, 128×256 반복)을 책 색 위에 곱하기로 겹친다. 제목·색은 코드가 정한다 */
 .spine::before{content:'';position:absolute;inset:0;background:url('/interiors/salon-spine-texture-v1.webp') 0 0 / 128px 256px repeat;mix-blend-mode:multiply;pointer-events:none}
 .spine > *{position:relative}
