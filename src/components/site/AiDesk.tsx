@@ -280,15 +280,17 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
     const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
-      candidates?: { name: string; source_url: string }[]; images?: string[] };
+      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
-    // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을 붙인다
-    const thumb = job.src || (job.kind === 'pressing' && input.image ? imgUrl(input.image) : baseItems.find(it => it.src)?.src);
+    // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을, 새 사진 없는 수선은 지금 상품컷을 붙인다
+    const repair = job.kind === 'pressing' && input.mode === 'repair';
+    const thumb = job.src || (job.kind === 'pressing' && input.image ? imgUrl(input.image) : repair && input.current ? imgUrl(input.current) : baseItems.find(it => it.src)?.src);
     const faceName = input.face?.style ? FACE_STYLES.find(f => f.key === input.face!.style)?.label : '';
     const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
       : job.kind === 'look_image' ? input.title || '코디'
       : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종`
+      : repair ? input.title || `${input.name} 수선`
       : job.kind === 'pressing' ? (job.result as PressingResult | null)?.name || input.name || '맡긴 옷'
       : job.kind === 'compare' ? (input.candidates ?? []).map((c, i) => c.name || (job.result as CompareResult | null)?.options[i]?.name || `후보 ${i + 1}`).join(' · ')
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
@@ -548,21 +550,26 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       // 프레싱 룸: 맡긴 원본(손질 전) 또는 만든 상품컷과, 지금 어디까지 왔는지. 확인 대기면 전·후를 나란히 놓는다
       const pressed = done ? job.result as PressingResult : null;
       const review = reviewing(job);
-      const before = describe(job).thumb;
+      const repair = job.input.mode === 'repair';
+      const before = repair && pressed?.before ? imgUrl(pressed.before) : describe(job).thumb;
       const photo = pressed ? imgUrl(pressed.image) : before;
       body = <div className="pane-body is-waiting">
         {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {review && before && pressed
           ? <div className="compare-photos press-review">
-            <figure><img src={before} alt={subject + ' 맡긴 사진'} /><figcaption>맡긴 사진</figcaption></figure>
-            <figure><img src={imgUrl(pressed.image)} alt={pressed.name + ' 상품컷'} /><figcaption>만든 상품컷</figcaption></figure>
+            <figure><img src={before} alt={subject + ' 맡긴 사진'} /><figcaption>{repair ? '지금 상품컷' : '맡긴 사진'}</figcaption></figure>
+            <figure><img src={imgUrl(pressed.image)} alt={pressed.name + ' 상품컷'} /><figcaption>{repair ? '수선한 상품컷' : '만든 상품컷'}</figcaption></figure>
           </div>
           : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
         <div className="pane-note">
           {job.status === 'failed'
             ? <p className="pane-wait" data-state="error">보류한 이유: {job.error}</p>
-            : <p className="pane-wait">{review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
+            : <p className="pane-wait">{review && pressed && repair ? '상품컷을 고쳤어요. 보시고 마음에 들면 진열에 걸어 주세요. 지금 상품컷은 지우지 않아요.'
+              : pressed && repair ? '수선한 상품컷을 진열에 걸었어요.'
+              : repair && job.status === 'running' ? '맡기신 옷을 수선하고 있어요. 고친 상품컷을 만들면 여기서 보여 드려요.'
+              : repair ? '수선을 맡기셨어요. 앞의 일을 마치면 수선을 시작할게요.'
+              : review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
               : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
               : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
               : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 설정에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
@@ -619,7 +626,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
             </div>
             {job.status !== 'running' && (job.kind === 'pressing'
-              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done && !reviewing(job) ? '기록을 지웠어요.' : '맡김을 취소했어요.')}>{done && !reviewing(job) ? '기록 지우기' : '맡김 취소'}</button>
+              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done && !reviewing(job) ? '기록을 지웠어요.' : job.input.mode === 'repair' ? '수선을 취소했어요. 지금 상품컷은 그대로예요.' : '맡김을 취소했어요.')}>{done && !reviewing(job) ? '기록 지우기' : job.input.mode === 'repair' ? '수선 취소' : '맡김 취소'}</button>
               : <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>)}
           </div>
         )}

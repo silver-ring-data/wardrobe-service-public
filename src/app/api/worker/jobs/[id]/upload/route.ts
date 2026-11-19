@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { saveCandidateCut, saveJobImage } from '@/lib/ai-jobs';
+import { saveCandidateCut, saveJobImage, stageRepair } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 
-// PC 작업자가 만든 이미지(착샷·얼굴 샘플·후보 옷 상품컷)를 올린다. 돌려준 경로를 결과에 넣는다
+// PC 작업자가 만든 이미지(착샷·얼굴 샘플·후보 옷 상품컷·수선 상품컷)를 올린다. 돌려준 경로를 결과에 넣는다(수선은 서버가 결과에 확인 대기로 담는다)
 export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/upload'>) {
   if (!inboxAuthorized(req)) return unauthorized();
   const id = Number((await ctx.params).id);
@@ -16,6 +16,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     const buf = Buffer.from(await file.arrayBuffer());
     // 후보 옷 상품컷은 진열 규격으로 줄이고 상품 영역(bounds)도 돌려준다
     if (folder === 'candidates') return NextResponse.json(await saveCandidateCut(id, buf));
+    if (folder === 'repair') return NextResponse.json(await stageRepair(id, buf));
     if (folder !== 'looks' && folder !== 'models') return NextResponse.json({ error: 'folder가 올바르지 않습니다.' }, { status: 400 });
     return NextResponse.json({ path: await saveJobImage(id, buf, folder) });
   } catch (e) { return inboxFailure(e); }

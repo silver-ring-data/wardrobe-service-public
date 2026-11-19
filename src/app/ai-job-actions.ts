@@ -3,7 +3,7 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
-import { applyPressing, attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
+import { applyPressing, attachLookImage, createJob, createRepair, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -235,6 +235,24 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
 export async function retryAiJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */
+export async function requestRepair(form: FormData): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const id = Number(form.get('clothes_id'));
+    const file = form.get('photo');
+    const link = String(form.get('link') || '').trim();
+    let photo: { buf: Buffer; type: string } | undefined;
+    if (file instanceof File && file.size) photo = { buf: Buffer.from(await file.arrayBuffer()), type: file.type };
+    else if (link) {
+      try { photo = await fetchProductImage(link); }
+      catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크에서 사진을 받지 못했어요. 사진으로 넣어 주세요.' }; }
+    }
+    await createRepair(id, String(form.get('memo') || ''), photo);
+    return { ok: true };
+  } catch (e) { return failure(e); }
 }
 
 /** 프레싱 룸: 확인한 상품컷을 진열에 건다 */

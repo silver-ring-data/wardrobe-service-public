@@ -11,6 +11,7 @@ import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
+//   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
 //   결과는 확인 대기(applied: false)로 끝나고, 주인이 「진열에 걸기」를 누르면 진열하고 applied: true가 된다. applied가 없는 예전 결과는 진열 완료다
 export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question' | 'pressing';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
@@ -191,7 +192,8 @@ export async function retryJob(id: number) {
 export async function deleteJob(id: number) {
   const job = await getJob(id);
   const staged = awaitingReview(job) ? (job.result as PressingResult).image : null;
-  if (job.kind === 'pressing' && (job.status !== 'done' || staged)) {
+  // 새 옷의 맡김 취소는 옷을 숨긴다. 수선 취소는 옷을 그대로 둔다
+  if (job.kind === 'pressing' && !isRepair(job) && (job.status !== 'done' || staged)) {
     const clothesId = Number(job.input.clothes_id);
     if (Number.isInteger(clothesId)) {
       const { error } = await db().from('clothes').update({ hidden: true }).eq('id', clothesId).eq('prepared', false);
@@ -348,7 +350,8 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
  * 프레싱 룸 결과. 확인 대기 중에는 만들어 둔 상품컷과 분류(Staged)를 담고 applied: false.
  * 진열에 걸면 applied: true. applied가 없는 예전 결과는 진열된 옷(진열 완료)이다
  */
-export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
+export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
+const isRepair = (job: Pick<AiJob, 'input'>) => job.input.mode === 'repair';
 /** 프레싱 결과가 주인의 확인을 기다리는가 */
 export const awaitingReview = (job: Pick<AiJob, 'kind' | 'status' | 'result'>) =>
   job.kind === 'pressing' && job.status === 'done' && (job.result as PressingResult | null)?.applied === false;
@@ -364,12 +367,55 @@ export async function stagePressing(clothesId: number, staged: Staged): Promise<
   return true;
 }
 
+/**
+ * 옷 수선을 맡긴다: 진열 중인 옷의 상품컷을 새 사진(있으면) 또는 지금 상품컷과 고칠 점으로 다시 만든다.
+ * 같은 옷의 수선이 아직 끝나지 않았으면(맡김·손질 중·확인 대기) 받지 않는다
+ */
+export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto): Promise<number> {
+  const { data: it, error } = await db().from('clothes').select('id,seg,name,option,image,attrs,prepared,hidden').eq('id', clothesId).maybeSingle();
+  if (error) throw new JobError('옷 정보를 불러오지 못했습니다: ' + error.message);
+  if (!it || !it.prepared || it.hidden || !it.image) throw new JobError('진열 중인 옷만 수선할 수 있어요.');
+  const note = memo.trim().slice(0, 300);
+  if (!note && !photo) throw new JobError('새 사진이나 고칠 점을 적어 주세요.');
+  const { data: open } = await db().from('ai_jobs').select('status,result').eq('kind', 'pressing')
+    .eq('input->>clothes_id', String(clothesId)).eq('input->>mode', 'repair').in('status', ['pending', 'running', 'done']);
+  if ((open ?? []).some(j => j.status !== 'done' || (j.result as PressingResult | null)?.applied === false)) {
+    throw new JobError('이 옷은 이미 수선 중이에요. 컨시어지 100 프레싱 룸에서 확인해 주세요.');
+  }
+  const attrs = (it.attrs ?? {}) as Record<string, string>;
+  return createJob('pressing', {
+    clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
+    current: it.image, seg: it.seg, subtype: attrs.subtype ?? '', option: it.option ?? '', attrs,
+  }, photo);
+}
+
+/** 작업자가 만든 수선 상품컷을 새 경로에 저장하고 확인 대기로 담는다 */
+export async function stageRepair(id: number, buf: Buffer): Promise<{ path: string }> {
+  const job = await getJob(id);
+  if (job.kind !== 'pressing' || !isRepair(job) || job.status !== 'running') throw new JobError('수선 중인 작업이 아닙니다.');
+  const clothesId = Number(job.input.clothes_id);
+  const { data: it, error } = await db().from('clothes').select('id,seg,name,image').eq('id', clothesId).maybeSingle();
+  if (error || !it) throw new JobError('수선할 옷을 찾지 못했습니다.');
+  const { webp, bounds } = await normalizeCut(buf);
+  const path = `products/user/${clothesId}-${Date.now()}.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  await setJobResult(id, { clothes_id: clothesId, mode: 'repair', image: path, bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+  return { path };
+}
+
 /** 진열에 걸기: 확인 대기 결과를 옷에 반영한다 */
 export async function applyPressing(id: number) {
   const job = await getJob(id);
   if (!awaitingReview(job)) throw new JobError('진열에 걸 상품컷이 없습니다.');
   const r = job.result as PressingResult;
-  await applyStaged(r.clothes_id, { image: r.image, bounds: r.bounds, seg: r.seg as Staged['seg'], subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} });
+  if (r.mode === 'repair') {
+    // 수선: 상품컷만 새 경로로 바꿔 건다. 예전 상품컷은 지우지 않는다(결과의 before에 남는다)
+    const { error } = await db().from('clothes').update({ image: r.image, bounds: r.bounds, updated_at: new Date().toISOString() }).eq('id', r.clothes_id);
+    if (error) throw new JobError('상품컷을 바꾸지 못했습니다: ' + error.message);
+  } else {
+    await applyStaged(r.clothes_id, { image: r.image, bounds: r.bounds, seg: r.seg as Staged['seg'], subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} });
+  }
   await setJobResult(id, { ...r, applied: true });
 }
 
@@ -379,8 +425,11 @@ export async function repressJob(id: number, memo: string) {
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
   if (r?.image && r.applied === false) await dropStaged(r.image);
-  await setInboxNote(Number(job.input.clothes_id), memo);
-  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() }).eq('id', id);
+  // 새 옷은 옷의 메모에, 수선은 작업의 고칠 점에 남긴다
+  const note = memo.trim().slice(0, 300);
+  if (!isRepair(job)) await setInboxNote(Number(job.input.clothes_id), note);
+  const input = isRepair(job) && note ? { ...job.input, memo: note } : job.input;
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }
 
