@@ -62,7 +62,6 @@
 .face-samples img{width:100%;aspect-ratio:4/5;object-fit:cover;background:var(--surface);border:1px solid var(--line)}
 .face-samples li[data-current=true] img{outline:2px solid var(--wood);outline-offset:2px}
 .face-samples small{color:var(--wood)}
-.look-shot-image{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;margin:8px 0 12px;background:var(--surface)}
 .look-shot{border:1px solid var(--line);background:var(--white);color:var(--ink);padding:24px;max-height:90dvh;overflow:auto}
 .look-shot::backdrop{background:#0000004d}
 .look-shot h3{font:24px 'Cormorant Garamond',serif;margin:6px 0 14px}
@@ -249,9 +248,6 @@
 .shot-request{gap:8px}
 .shot-request > .field{margin:0}
 .compose-dialog[data-kind=look]{max-width:none}
-/* 살롱: 쇼윈도에 건 룩 표시 */
-.window-badge{margin-left:10px;padding:1px 8px;border:1px solid var(--wood);border-radius:999px;font-style:normal;font-size:9px;letter-spacing:.16em;color:var(--wood)}
-.look-card[data-window=true]{border-top-color:var(--wood)}
 
 /* ── 컨시어지 요청함: 겹겹이 쌓인 폴더 (받은 제안 / 보낸 요청, 보낸 요청 안에 진행 중·대기 중·실패)
    색은 배경과 같은 종이 톤만, 이름표는 기본 글꼴. 이름표를 누르면 몸통 높이가 바뀌며 위아래로 미끄러진다 ── */
