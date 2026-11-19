@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { applyPressingJob, askConcierge, deleteAiJob, repressAiJob, retryAiJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult } from '@/lib/ai-jobs';
+import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
@@ -30,8 +30,10 @@ const PRESS_LABEL = { pending: '맡김', running: '손질 중', done: '진열 �
 const PRESS_STAMP = { pending: 'RECEIVED', running: 'PRESSING', done: 'ON DISPLAY', failed: 'ON HOLD' } as const;
 /** 프레싱 결과가 주인의 확인을 기다리는가 (applied가 없는 예전 결과는 진열 완료) */
 const reviewing = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => job.kind === 'pressing' && job.status === 'done' && (job.result as PressingResult | null)?.applied === false;
-const statusLabel = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => reviewing(job) ? '확인 대기' : (job.kind === 'pressing' ? PRESS_LABEL : STATUS_LABEL)[job.status];
-const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => reviewing(job) ? 'TO REVIEW' : (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
+/** 검수에서 떨어졌지만 시도한 사진이 남아 있어 주인이 보고 고를 수 있는 요청 */
+const attemptsOf = (job: Pick<JobView, 'status' | 'result'>) => job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
+const statusLabel = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemptsOf(job).length ? '확인 필요' : reviewing(job) ? '확인 대기' : (job.kind === 'pressing' ? PRESS_LABEL : STATUS_LABEL)[job.status];
+const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemptsOf(job).length || reviewing(job) ? 'TO REVIEW' : (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
 /** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
 const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
@@ -109,14 +111,15 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
 }
 
 /** 프레싱 룸 「다시 손질」: 고칠 점을 적어 다시 맡긴다. 처음에는 버튼만, 누르면 메모 칸이 열린다 */
-function RepressForm({ onSubmit }: { onSubmit: (memo: string) => Promise<void> }) {
+/** initial: 처음 채울 고칠 점(검수 의견). 주인이 그대로 두거나 지우거나 고쳐서 맡긴다 */
+function RepressForm({ onSubmit, initial = '', label = '다시 손질' }: { onSubmit: (memo: string) => Promise<void>; initial?: string; label?: string }) {
   const [open, setOpen] = useState(false);
-  const [memo, setMemo] = useState('');
+  const [memo, setMemo] = useState(initial);
   const [busy, setBusy] = useState(false);
-  if (!open) return <button type="button" className="button" onClick={() => setOpen(true)}>다시 손질</button>;
+  if (!open) return <button type="button" className="button" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <form className="ask-form repress-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSubmit(memo); setBusy(false); setOpen(false); setMemo(''); }}>
-      <input value={memo} maxLength={300} autoFocus onChange={e => setMemo(e.target.value)} placeholder="고칠 점 (예: 색은 차콜, 소재는 부클)" aria-label="다시 손질할 때 고칠 점" />
+      <input value={memo} maxLength={300} autoFocus onChange={e => setMemo(e.target.value)} placeholder="고칠 점 (예: 색은 차콜, 소재는 부클)" aria-label={label + ' 고칠 점'} />
       <button type="submit" className="button" disabled={busy}>{busy ? '맡기는 중…' : '다시 맡기기'}</button>
     </form>
   );
@@ -457,7 +460,23 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     );
 
     let body: React.ReactNode = null;
-    if (shotResult) {
+    const tries = attemptsOf(job);
+    if (tries.length) {
+      // 검수에서 떨어진 사진들: n차 사진과 검수 의견. 괜찮으면 골라 쓰고, 아니면 고칠 점을 다듬어 다시 만든다
+      body = <div className="pane-body is-waiting">
+        <div className="compare-photos press-review try-list">
+          {tries.map((t, i) => <figure key={t.image}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
+            <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
+            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷을 쓰기로 했어요.' : '이 상품컷을 진열에 걸었어요.')}>이 사진 쓰기</button>}</figcaption>
+            {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
+          </figure>)}
+        </div>
+        <div className="pane-note">
+          <p className="pane-wait" data-state="error">검수에서 통과하지 못했어요. 사진을 보고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 다듬어 다시 만들어 주세요.</p>
+        </div>
+      </div>;
+    } else if (shotResult) {
       // 착샷이 결론이고, 입힌 옷은 그 옆에 설명처럼 둔다
       body = <div className="pane-body is-shot">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -620,8 +639,10 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열에 걸었어요.')}>진열에 걸기</button>}
-              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm onSubmit={memo => act(() => repressAiJob(job.id, memo), '고칠 점을 적어 다시 맡겼어요.')} />}
-              {(job.status === 'failed' || job.status === 'running') && (job.kind === 'pressing'
+              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '고칠 점을 적어 다시 맡겼어요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '고칠 점을 적어 다시 맡겼어요.')} />}
+              {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
+              {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡겼어요.')}>다시 맡기기</button>
                 : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
             </div>

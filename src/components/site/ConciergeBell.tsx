@@ -60,7 +60,7 @@ const titleOf = (j: JobSummary, all: JobSummary[]): string => {
 // 끝난 상태의 이름과 색
 const outcome = (j: JobSummary): { text: string; tone: Tone } => {
   if (j.kind === 'question') return { text: j.status === 'failed' ? '답장 실패' : '답장 도착', tone: j.status === 'failed' ? 'alert' : 'reply' };
-  if (j.status === 'failed') return { text: j.kind === 'pressing' ? '보류' : '다시 요청 필요', tone: 'alert' };
+  if (j.status === 'failed') return { text: j.try0 ? '확인 필요' : j.kind === 'pressing' ? '보류' : '다시 요청 필요', tone: 'alert' };
   if (j.kind === 'pressing' && j.applied === 'false') return { text: '확인 대기', tone: 'reply' };
   return { text: j.kind === 'pressing' ? '진열 완료' : '도착', tone: 'ready' };
 };

@@ -110,13 +110,23 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
   const path = `products/user/${id}-${Date.now()}.webp`;
   const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
   if (up.error) throw new InboxError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  return stagedFrom(it, path, bounds, c);
+}
 
+/** 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다) */
+export function stagedFrom(it: Pick<Item, 'option'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
+  if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
+  const name = c.name.trim().slice(0, 200);
+  if (!name) throw new InboxError('상품명이 필요합니다.');
   const seg = c.seg as Seg;
   const { attrs, dropped } = cleanAttrs(c.attrs, { seg, name, attrs: { subtype: c.subtype } });
   const subtype = validSubtype(seg, c.subtype || '');
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
-  return { staged: { image: path, bounds, seg, subtype, name, option: (c.option ?? it.option).trim().slice(0, 200), attrs: clean }, dropped };
+  return { staged: { image, bounds, seg, subtype, name, option: (c.option ?? it.option ?? '').trim().slice(0, 200), attrs: clean }, dropped };
 }
+
+/** 대기 중인 옷 (검수 불통과 사진을 고를 때 원래 옵션을 읽는다) */
+export async function inboxItem(id: number): Promise<Item> { return pendingOne(id); }
 
 /** 확인한 상품컷을 진열한다: 새 옷이면 대기열 원본을 original로 남기고 진열 상태로 바꾼다 */
 export async function applyStaged(id: number, s: Staged) {

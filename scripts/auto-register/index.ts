@@ -175,8 +175,12 @@ async function localCheck(file: string): Promise<string[]> {
   return problems;
 }
 
-async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[] }> {
+/** 검수에서 떨어진 시도 한 번: 만든 파일과 검수 의견 */
+type Attempt = { file: string; problems: string[] };
+
+async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
   let fix: string[] = [];
+  const attempts: Attempt[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
@@ -188,11 +192,17 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
         type: 'object', additionalProperties: false, required: ['pass', 'problems'],
         properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
       }, work, `review-${attempt}`);
-    if (review.pass) return { cut: out, problems: [] };
+    if (review.pass) return { cut: out, problems: [], attempts };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    attempts.push({ file: out, problems: review.problems });
     fix = review.problems;
   }
-  return { cut: '', problems: fix };
+  return { cut: '', problems: fix, attempts };
+}
+
+/** 검수에서 모두 떨어졌을 때 던진다. 시도한 사진과 의견을 올려 주인이 컨시어지에서 보고 고르게 한다. extra는 고를 때 필요한 값(분석 결과·한마디) */
+class ReviewFailed extends Error {
+  constructor(message: string, readonly attempts: Attempt[], readonly extra: Record<string, unknown> = {}) { super(message); }
 }
 
 // ── 대기열 처리 ──────────────────────────────────────
@@ -227,8 +237,8 @@ async function pressOne(p: Pending, work: string) {
   if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
-  const { cut, problems } = await makeCut(piece, original, work);
-  if (!cut) throw new Error(`상품컷 검수 불통과: ${problems.join(' / ')}`);
+  const { cut, problems, attempts } = await makeCut(piece, original, work);
+  if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
 
   const form = new FormData();
   form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
@@ -249,8 +259,8 @@ async function repairOne(job: Job, work: string) {
   if (!ref) throw new Error('수선할 참고 사진이 없습니다.');
   const repair = [i.memo, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'].filter(Boolean).join(' ');
   const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
-  const { cut, problems } = await makeCut(piece, ref, work);
-  if (!cut) throw new Error(`상품컷 검수 불통과: ${problems.join(' / ')}`);
+  const { cut, problems, attempts } = await makeCut(piece, ref, work);
+  if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts);
   await uploadFile(job.id, cut, 'repair');
   log(`  옷 #${i.clothes_id} 수선 상품컷 완성(확인 대기)`);
 }
@@ -290,7 +300,9 @@ type Job = {
   input: {
     clothes_id?: number; name?: string; memo?: string; source_url?: string;
     /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
-    mode?: string; current?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    mode?: string; current?: string;
+    /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -505,7 +517,7 @@ async function upload(jobId: number, file: string, folder: 'looks' | 'models'): 
   return (await uploadFile(jobId, file, folder)).path;
 }
 
-async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates' | 'repair') {
+async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates' | 'repair' | 'attempt') {
   const form = new FormData();
   form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
   form.set('folder', folder);
@@ -615,7 +627,9 @@ async function processLookImage(job: Job, work: string) {
     if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. 설정의 매장 모델에서 먼저 골라 주세요.');
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
-  let fix: string[] = [];
+  let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  const attempts: Attempt[] = [];
+  let comment = '';
   for (let attempt = 1; attempt <= 2; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
@@ -637,9 +651,11 @@ async function processLookImage(job: Job, work: string) {
     }, work, `shot-review-${attempt}`);
     if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    attempts.push({ file: shot, problems: review.problems });
+    comment = comment || review.comment;
     fix = review.problems;
   }
-  throw new Error(`착샷 검수 불통과: ${fix.join(' / ')}`);
+  throw new ReviewFailed(`착샷 검수 불통과: ${fix.join(' / ')}`, attempts, { comment });
 }
 
 async function processJob(job: Job) {
@@ -735,7 +751,20 @@ async function processJob(job: Job) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log(`작업 #${job.id} 실패: ${message}`);
-    await post({ action: 'fail', error: message }).catch(() => {});
+    let result: Record<string, unknown> | undefined;
+    if (e instanceof ReviewFailed && e.attempts.length) {
+      // 착샷은 착샷 폴더에, 상품컷은 서버가 상품컷 규격으로 정리해 저장한다
+      try {
+        const attempts = [];
+        for (const a of e.attempts) {
+          const up = await uploadFile(job.id, a.file, job.kind === 'look_image' ? 'looks' : 'attempt');
+          if (!up.path) throw new Error('서버가 경로를 돌려주지 않았습니다.');
+          attempts.push({ image: up.path, ...(up.bounds ? { bounds: up.bounds } : {}), problems: a.problems });
+        }
+        result = { attempts, ...e.extra };
+      } catch (err) { log(`  시도한 사진을 올리지 못했습니다: ${err instanceof Error ? err.message : err}`); }
+    }
+    await post({ action: 'fail', error: message, ...(result ? { result } : {}) }).catch(() => {});
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

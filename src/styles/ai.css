@@ -280,6 +280,10 @@
 .press-review figure img{flex:1;min-height:0;max-width:260px;max-height:440px}
 .press-review figcaption{font-size:11px;letter-spacing:.04em;color:var(--muted);text-align:center}
 .repress-form input{width:300px}
+/* 검수 불통과: n차 사진 아래에 「이 사진 쓰기」와 검수 의견 */
+.try-list figcaption{display:flex;justify-content:center;align-items:center;gap:8px}
+.try-list figcaption .button{min-height:26px;padding:0 10px;font-size:11px}
+.try-problems{max-width:260px;margin:0;padding-left:16px;font-size:11.5px;line-height:1.55;color:var(--alert)}
 /* 비교 요청 창: 후보 세 칸 */
 .compare-slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .compare-slot{display:flex;flex-direction:column;gap:6px;min-width:0}
