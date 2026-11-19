@@ -4,16 +4,15 @@ import { getModelFaceView, requestLookImage, type ModelFaceView } from '@/app/ai
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 
 export type ShotTarget = { look_id?: string; title: string; item_ids: number[] };
-type Prepare = (t: ShotTarget) => Promise<string | null>;
 
 const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.label ?? key;
 
 /**
  * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어, 배경(직접 적기 가능).
  * 착샷 만들기 창과 컨시어지 「새 요청 · 착샷」이 함께 쓴다.
- * prepare: 룩북에 아직 없는 코디는 요청 전에 저장해 look_id를 받아 온다 (착샷을 룩북에 붙이기 위해)
+ * 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 컨시어지에서 보고 「룩북에 저장」(룩북 코디였다면 「룩북 착샷 바꾸기」)을 눌러야 실린다.
  */
-export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTarget; onDone: (msg: string, ok: boolean) => void; prepare?: Prepare; onCancel?: () => void }) {
+export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onDone: (msg: string, ok: boolean) => void; onCancel?: () => void }) {
   const [model, setModel] = useState('face');
   const [hair, setHair] = useState('auto');
   const [background, setBackground] = useState('studio');
@@ -29,11 +28,9 @@ export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTa
     e.preventDefault();
     setBusy(true);
     try {
-      let lookId = target.look_id;
-      if (!lookId && prepare) lookId = (await prepare(target)) ?? undefined;
-      const r = await requestLookImage({ ...target, look_id: lookId, model, hair, background, background_note: backgroundNote, ...(model === 'face' && face ? { face } : {}) });
+      const r = await requestLookImage({ ...target, model, hair, background, background_note: backgroundNote, ...(model === 'face' && face ? { face } : {}) });
       if (!r.ok) return onDone(r.error, false);
-      onDone(`「${target.title}」 착샷을 요청했어요. 제안이 도착하면 컨시어지와 룩북에 붙어요.`, true);
+      onDone(`「${target.title}」 착샷을 요청했어요. 도착하면 컨시어지에서 보고 룩북에 저장할 수 있어요.`, true);
     } finally { setBusy(false); }
   };
   const library = faces?.library ?? [];
@@ -92,7 +89,7 @@ export function ShotForm({ target, onDone, prepare, onCancel }: { target: ShotTa
 }
 
 /** 착샷 만들기 창 (룩북·코디 제안에서 연다) */
-export function useLookShot(onDone: (msg: string) => void, prepare?: Prepare) {
+export function useLookShot(onDone: (msg: string) => void) {
   const ref = useRef<HTMLDialogElement>(null);
   const [target, setTarget] = useState<ShotTarget | null>(null);
   const open = (t: ShotTarget) => { setTarget(t); requestAnimationFrame(() => ref.current?.showModal()); };
@@ -101,7 +98,7 @@ export function useLookShot(onDone: (msg: string) => void, prepare?: Prepare) {
     <dialog ref={ref} className="look-shot" aria-labelledby="look-shot-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <span className="eyebrow">LOOK SHOT</span>
       <h3 id="look-shot-title">{target?.title} 착샷 만들기</h3>
-      {target && <ShotForm key={target.title + target.item_ids.join(',')} target={target} prepare={prepare} onCancel={close}
+      {target && <ShotForm key={target.title + target.item_ids.join(',')} target={target} onCancel={close}
         onDone={(m, ok) => { if (ok) close(); onDone(m); }} />}
     </dialog>
   );

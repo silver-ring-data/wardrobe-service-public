@@ -1,12 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { saveLook } from '@/app/actions';
 import { requestCompare, requestOutfit, requestPurchase } from '@/app/ai-job-actions';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
-import { ShotForm, type ShotTarget } from './LookShot';
+import { ShotForm } from './LookShot';
 
 // 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까 · 비교). 컨시어지 페이지와 Styling room이 같은 창을 연다.
 // 요청과 결과는 모두 컨시어지에 모이고, Styling room에서는 담은 옷으로 바로 부탁할 수 있다.
@@ -75,7 +74,7 @@ function SelectionThumbs({ items }: { items: Item[] }) {
 }
 
 /** 새 요청 · 착샷: Styling room에 담은 옷으로 모델·얼굴·헤어를 골라 착샷을 부탁한다 */
-function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDone: (msg: string) => void; prepare: (t: ShotTarget) => Promise<string | null> }) {
+function ShotRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
   const chosen = useSelection(byId);
   const [title, setTitle] = useState('Styling room 코디');
   const [error, setError] = useState('');
@@ -92,7 +91,7 @@ function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDon
       <label className="field">코디 이름<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} /></label>
       <SelectionThumbs items={chosen} />
       {error && <p className="ai-status" data-state="error">{error}</p>}
-      <ShotForm target={{ title: title.trim() || 'Styling room 코디', item_ids: chosen.map(it => it.id) }} prepare={prepare} onDone={(m, ok) => { if (ok) onDone(m); else setError(m); }} />
+      <ShotForm target={{ title: title.trim() || 'Styling room 코디', item_ids: chosen.map(it => it.id) }} onDone={(m, ok) => { if (ok) onDone(m); else setError(m); }} />
     </div>
   );
 }
@@ -175,12 +174,6 @@ export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; ico
   { key: 'purchase', label: '살까 말까', note: '후보 1~3개를 옷장과 비교', icon: 'purchase' },
 ];
 
-/** 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다 */
-export async function prepareShot(t: ShotTarget) {
-  const r = await saveLook({ title: t.title, item_ids: t.item_ids, reason: '', mood: '' });
-  return r.ok && 'id' in r && r.id ? r.id : null;
-}
-
 /**
  * 새 요청 창. open(종류)로 연다. 열 때마다 입력 칸을 새로 그려 Styling room에 지금 담긴 옷을 읽는다.
  * onSent: 요청을 남긴 뒤 알림 문구를 받는다 (창은 알아서 닫힌다)
@@ -204,7 +197,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
         <button type="button" className="close" aria-label="닫기" onClick={close}>×</button>
       </div>
       {session > 0 && kind === 'outfit' && <OutfitRequest key={session} byId={byId} onDone={done} />}
-      {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} prepare={prepareShot} />}
+      {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'purchase' && <PurchaseRequest key={session} onDone={done} />}
       <p className="muted post-hint">요청과 제안은 컨시어지에 모여요. 새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
     </dialog>
