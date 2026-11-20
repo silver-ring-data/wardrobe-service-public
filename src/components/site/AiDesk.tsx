@@ -3,12 +3,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
-import { cat, type Item } from '@/lib/wardrobe';
+import { cat, type Item, type Seg } from '@/lib/wardrobe';
+import { CategoryFields } from '@/components/wardrobe/CategoryFields';
+import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
+import type { PressEdit } from '@/lib/ai-jobs';
 import { attrLabels } from '@/lib/styling-fields';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
@@ -38,6 +41,38 @@ const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemp
 /** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
 const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
 
+/** 확인 대기 결과 고치기: 정보 수정 창과 같은 칸. 저장하면 바꾼 칸이 「직접」이 된다 */
+function PressEditForm({ r, toast, onSave, onCancel }: { r: PressingResult; toast: (m: string) => void; onSave: (e: PressEdit) => Promise<void>; onCancel: () => void }) {
+  const [category, setCategory] = useState({ seg: r.seg as Seg, subtype: r.subtype ?? '' });
+  const [busy, setBusy] = useState(false);
+  const a = r.attrs ?? {};
+  // 분류에 맞는 칸을 그리기 위한 임시 옷 (지금 값으로 칸을 채운다)
+  const draft = { id: r.clothes_id, seg: category.seg, name: r.name, option: r.option ?? '', attrs: { ...a, subtype: category.subtype } } as unknown as Item;
+  return (
+    <form className="press-edit edit-3col" onSubmit={async e => {
+      e.preventDefault();
+      const d = new FormData(e.currentTarget);
+      setBusy(true);
+      await onSave({
+        name: String(d.get('name') || ''), seg: String(d.get('seg') || ''), subtype: String(d.get('subtype') || ''), option: String(d.get('option') || ''),
+        attrs: { ...a, ...readAttrColumns(d, draft), purchase_size: String(d.get('purchase_size') || '').trim() },
+      });
+      setBusy(false);
+    }}>
+      <div className="edit-col">
+        <label className="field">이름<input name="name" defaultValue={r.name} required maxLength={100} /></label>
+        <div className="detail-edit-categories"><CategoryFields initialSeg={r.seg as Seg} initialSubtype={r.subtype ?? ''} onChange={(seg, subtype) => setCategory({ seg, subtype })} /></div>
+        <div className="edit-purchase">
+          <label className="field">옵션<input name="option" defaultValue={r.option ?? ''} maxLength={100} /></label>
+          <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size ?? ''} maxLength={60} /></label>
+        </div>
+        <div className="edit-actions"><button type="submit" className="button primary" disabled={busy}>{busy ? '저장 중…' : '저장'}</button><button type="button" className="button" onClick={onCancel}>취소</button></div>
+      </div>
+      <AttrColumns it={draft} a={a} toast={toast} />
+    </form>
+  );
+}
+
 /**
  * 프레싱 룸이 정리한 이름·분류·속성. 주인이 등록할 때 넣은 값은 「직접」, 프레싱 룸이 채운 값은 「AI」로 나눠 보인다.
  * owner_keys가 없는 예전 결과는 나누지 않고 값만 보인다.
@@ -52,7 +87,7 @@ function PressFacts({ r }: { r: PressingResult }) {
     ...attrLabels(r.seg, r.subtype).map(([key, label]): [string, string, string] => [key, label, attrs[key] ?? '']),
   ].filter(([, , v]) => v) as [string, string, string][];
   return <div className="press-facts">
-    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸이 사진을 보고 채운 값이에요. 다르면 진열에 건 뒤 정보 수정에서 고쳐 주세요.</p>}
+    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸이 사진을 보고 채운 값이에요. 다르면 「정보 고치기」로 고친 뒤 진열에 걸어 주세요.</p>}
     <dl>{rows.map(([key, label, value]) => {
       const by = owned ? (owned.has(key) ? 'owner' : 'ai') : undefined;
       return <div key={key} data-by={by}><dt>{label}</dt><dd>{value}</dd>{by && <span className="press-by" data-by={by}>{by === 'owner' ? '직접' : 'AI'}</span>}</div>;
@@ -214,6 +249,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   }, [openRequest]);
   // 방마다 지난 제안을 다 펼쳤는지
   const [unfolded, setUnfolded] = useState<string[]>([]);
+  // 확인 대기 결과를 고치는 중인 프레싱 요청 (창 본문이 수정 칸으로 바뀐다)
+  const [pressEditing, setPressEditing] = useState<number | null>(null);
   const byId = new Map(items.map(it => [it.id, it]));
   const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); announceJobs(); });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
@@ -307,7 +344,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
     const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
-      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string } };
+      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
     // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을, 새 사진 없는 수선은 지금 상품컷을 붙인다
@@ -596,7 +633,10 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       const repair = job.input.mode === 'repair';
       const before = repair && pressed?.before ? imgUrl(pressed.before) : describe(job).thumb;
       const photo = pressed ? imgUrl(pressed.image) : before;
-      body = <div className="pane-body is-waiting">
+      body = review && pressed && !repair && pressEditing === job.id ? <div className="pane-body press-edit-body">
+        <PressEditForm key={job.updated_at} r={pressed} toast={setMsg} onCancel={() => setPressEditing(null)}
+          onSave={async e => { await act(() => editPressingJob(job.id, e), '고친 정보를 저장했어요.'); setPressEditing(null); }} />
+      </div> : <div className="pane-body is-waiting">
         {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {review && before && pressed
           ? <div className="compare-photos press-review">
@@ -638,7 +678,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     }
 
     // 아래: 누가 보냈는지(from)와 요청 조건, 할 일 버튼
-    const conditions = [detail, input.memo && `메모: ${input.memo}`, input.feedback?.fix && `고칠 점: ${input.feedback.fix}`].filter(Boolean).join(' · ');
+    // 원래 요청(등록 메모)과 다시 손질하며 적은 고칠 점을 모두 보인다 (오래된 순)
+    const fixes = [...(input.feedback?.earlier ?? []), input.feedback?.fix].filter(Boolean);
+    const conditions = [detail, input.memo && `메모: ${input.memo}`, fixes.length && `고칠 점: ${fixes.join(' → ')}`].filter(Boolean).join(' · ');
     // 살까 말까·비교는 고른 코디의 내 옷만 담는다 (후보 옷은 아직 옷장에 없다)
     const candLook = verdictResult?.looks?.[Math.min(lookIdx, verdictResult.looks.length - 1)];
     const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids ?? candLook?.item_ids;
@@ -664,6 +706,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열에 걸었어요.')}>진열에 걸기</button>}
+              {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
               {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '고칠 점을 적어 다시 맡겼어요.')} />}
               {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '고칠 점을 적어 다시 맡겼어요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
