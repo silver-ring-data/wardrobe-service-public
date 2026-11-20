@@ -307,7 +307,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
     const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
-      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string };
+      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
     // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을, 새 사진 없는 수선은 지금 상품컷을 붙인다
@@ -638,7 +638,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     }
 
     // 아래: 누가 보냈는지(from)와 요청 조건, 할 일 버튼
-    const conditions = [detail, input.memo && `메모: ${input.memo}`].filter(Boolean).join(' · ');
+    const conditions = [detail, input.memo && `메모: ${input.memo}`, input.feedback?.fix && `고칠 점: ${input.feedback.fix}`].filter(Boolean).join(' · ');
     // 살까 말까·비교는 고른 코디의 내 옷만 담는다 (후보 옷은 아직 옷장에 없다)
     const candLook = verdictResult?.looks?.[Math.min(lookIdx, verdictResult.looks.length - 1)];
     const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids ?? candLook?.item_ids;

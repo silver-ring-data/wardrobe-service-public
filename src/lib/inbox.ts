@@ -102,7 +102,7 @@ export type Completion = { cut: Buffer; seg: string; subtype?: string; name: str
 /** 만들어 저장해 둔 상품컷과 분류. 주인이 확인하면 옷에 반영한다 (프레싱 룸 작업의 결과에 담긴다) */
 export type Staged = {
   image: string; bounds: unknown; seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>;
-  /** 주인이 등록할 때 넣은 값이 그대로 남은 칸(속성 키, name, option). 나머지는 분석이 채운 값이다. 없으면 예전 결과다 */
+  /** 주인이 등록할 때 넣은 값이 그대로 남은 칸(속성 키, name, option, 소분류까지 고른 분류는 category). 나머지는 분석이 채운 값이다. 없으면 예전 결과다 */
   owner_keys?: string[];
 };
 
@@ -127,21 +127,24 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
  * 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다).
  * 등록할 때 주인이 넣은 속성(it.attrs)은 분석 값보다 우선한다. 분류(subtype)와 메모(notes)는 제외한다.
  * 분석이 notes에 남긴 말은 주인의 메모가 아니므로 버리고, 그 분류에 없는 모양 칸(스타킹의 핏 등)은 dropped로 뺀다.
+ * 주인이 소분류까지 고른 옷은 그 분류를 그대로 쓴다 (미분류로 두면 분석이 정한다).
  */
-export function stagedFrom(it: Pick<Item, 'name' | 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
+export function stagedFrom(it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
   if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
   const name = c.name.trim().slice(0, 200);
   if (!name) throw new InboxError('상품명이 필요합니다.');
-  const seg = c.seg as Seg;
+  const ownerSubtype = isSeg(it.seg) ? validSubtype(it.seg, it.attrs?.subtype || '') : '';
+  const seg = ownerSubtype ? it.seg : c.seg as Seg;
   const owner = Object.fromEntries(Object.entries(it.attrs ?? {}).filter(([k, v]) => k !== 'subtype' && k !== 'notes' && typeof v === 'string' && v.trim()));
   const { notes: _analysisNote, ...analysis } = c.attrs; // eslint-disable-line @typescript-eslint/no-unused-vars
-  const { attrs, dropped } = cleanAttrs({ ...analysis, ...owner }, { seg, name, attrs: { subtype: c.subtype } });
-  const subtype = validSubtype(seg, c.subtype || '');
+  const subtype = ownerSubtype || validSubtype(seg, c.subtype || '');
+  const { attrs, dropped } = cleanAttrs({ ...analysis, ...owner }, { seg, name, attrs: { subtype } });
   const shown = new Set<string>(stylingFields({ seg, attrs: { subtype } } as Item).map(([key]) => key));
   for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { delete attrs[key]; dropped.push(key); }
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
   const option = (c.option ?? it.option ?? '').trim().slice(0, 200);
   const ownerKeys = Object.keys(owner).filter(k => clean[k] === owner[k]);
+  if (ownerSubtype) ownerKeys.push('category');
   if (it.name && it.name !== PENDING_NAME && it.name.trim() === name) ownerKeys.push('name');
   if (it.option?.trim() && it.option.trim() === option) ownerKeys.push('option');
   return { staged: { image, bounds, seg, subtype, name, option, attrs: clean, owner_keys: ownerKeys }, dropped };
@@ -164,13 +167,4 @@ export async function applyStaged(id: number, s: Staged) {
 export async function dropStaged(path: string) {
   if (!path.startsWith('products/user/')) return;
   await db().storage.from(BUCKET).remove([path]);
-}
-
-/** 다시 손질: 고칠 점을 옷의 메모에 남긴다 (자동 등록이 분석할 때 참고한다) */
-export async function setInboxNote(id: number, memo: string) {
-  const it = await pendingOne(id);
-  const note = memo.trim().slice(0, 300);
-  if (!note) return;
-  const { error } = await db().from('clothes').update({ attrs: { ...it.attrs, notes: note } }).eq('id', id);
-  if (error) throw new InboxError('메모를 저장하지 못했습니다: ' + error.message);
 }

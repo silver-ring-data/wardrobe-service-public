@@ -152,7 +152,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       : linkState.status === 'error' ? linkState.message
       : fromClip ? (choices.length > 1 ? '「옷장에 담기」로 가져왔어요. 아래에서 대표 사진을 고르고 분류를 확인해 주세요.' : '「옷장에 담기」로 가져왔어요. 분류를 확인해 주세요.')
       : source?.kind === 'link' && !source.preview ? '링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.'
-      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 100 프레싱 룸이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
+      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 100 프레싱 룸이 상품컷을 만들고 분류해요. 소분류까지 고르면 그 분류로 걸고, 미분류로 두면 프레싱 룸이 정해요.'
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
     return (

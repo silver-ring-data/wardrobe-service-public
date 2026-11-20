@@ -126,7 +126,8 @@ const ANALYSIS_SCHEMA = {
   },
 };
 
-type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg };
+/** fix: 다시 손질에서 주인이 적은 이번 고칠 점 */
+type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg; fix?: string };
 
 function analysisPrompt(p: AnalysisInput): string {
   const memo = p.attrs.notes || '';
@@ -154,9 +155,12 @@ function analysisPrompt(p: AnalysisInput): string {
     '[지금 알고 있는 정보]',
     `- 상품명: ${p.name === '상품컷 대기 중인 옷' ? '(없음)' : p.name}`,
     `- 구매 옵션: ${p.option || '(없음)'}`,
-    ...(p.seg ? [`- 등록할 때 고른 분류: seg=${p.seg}${p.attrs.subtype ? `, subtype=${p.attrs.subtype}` : ''} (대략 고른 값일 수 있다)`] : []),
+    // 소분류까지 고른 분류는 주인이 정한 것으로 보고 그대로 쓴다 (서버도 그 분류로 담는다)
+    ...(p.seg && p.attrs.subtype ? [`- 주인이 정한 분류: seg=${p.seg}, subtype=${p.attrs.subtype} (바꾸지 않는다)`]
+      : p.seg ? [`- 등록할 때 고른 분류: seg=${p.seg} (대략 고른 값일 수 있다)`] : []),
     ...(known ? [`- 이미 적힌 속성: ${known}`] : []),
     ...(memo ? [`- 주인 메모 (가장 우선한다): ${memo}`] : []),
+    ...(p.fix ? [`- 이번에 다시 맡기며 적은 고칠 점 (가장 우선한다): ${p.fix}`] : []),
     ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
   ].join('\n');
 }
@@ -225,19 +229,25 @@ function archiveFailure(id: number, reason: string, work: string) {
   log(`  실패 기록 → ${dest}`);
 }
 
-/** 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다) */
-async function pressOne(p: Pending, work: string) {
+/**
+ * 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다)
+ * feedback: 다시 손질. 분석에 고칠 점을 넘기고, 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다
+ */
+async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedback']) {
   const res = await api(`/api/inbox/${p.id}`);
   const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
   const original = path.join(work, 'original' + ext);
   writeFileSync(original, Buffer.from(await res.arrayBuffer()));
 
-  log('  분석');
-  const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
+  log(feedback ? `  다시 손질 (고칠 점: ${feedback.fix})` : '  분석');
+  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: feedback?.fix }), [original], ANALYSIS_SCHEMA, work, 'analysis');
   if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
-  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
-  const { cut, problems, attempts } = await makeCut(piece, original, work);
+  // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
+  const previous = feedback?.previous ? await download(feedback.previous.image, path.join(work, 'previous')) : '';
+  const repair = feedback && [feedback.fix, previous ? '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.' : ''].filter(Boolean).join(' ');
+  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
+  const { cut, problems, attempts } = await makeCut(piece, previous || original, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
 
   const form = new FormData();
@@ -301,6 +311,8 @@ type Job = {
     clothes_id?: number; name?: string; memo?: string; source_url?: string;
     /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
     mode?: string; current?: string;
+    /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
+    feedback?: { fix: string; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
     fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
@@ -681,7 +693,7 @@ async function processJob(job: Job) {
       const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
       const p = items.find(i => i.id === clothesId);
       if (!p) throw new Error('맡긴 옷을 대기열에서 찾지 못했습니다. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
-      try { await pressOne(p, work); }
+      try { await pressOne(p, work, job.input.feedback); }
       catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
       await post({ action: 'done', kind: 'pressing' });
       log(`작업 #${job.id} 완료`);
