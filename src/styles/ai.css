@@ -325,10 +325,10 @@
    방마다 위에서 아래로: 명패(호실 번호 · 방 이름 · 표시등) → 요청 버튼(채운 버튼, 방의 문) → 진행 줄(왼쪽 작업 자리 / 오른쪽 대기 자리) → 완료 선반(흰 카드)
    줄 높이는 고정이라 완료 선반의 시작 위치가 움직이지 않는다 (subgrid로 세 방의 줄을 맞춘다). 문틀·기둥 같은 건물 장식은 그리지 않는다.
    진행 줄 표시는 설정에서 고른다: 요약(기본, 작은 네모) / 자세히(html[data-desk=full], 사진 있는 행택)
-   폭은 살롱처럼 화면을 다 쓰고 양옆에 32px만 둔다 (예전 최대 폭 1280px은 1440 화면에서 양옆이 비었다) */
-.concierge{max-width:none;padding-inline:32px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
+   폭은 최대 1340px로 모으고 방 사이에 간격(--room-gap)을 둔다. 화면을 다 쓰면 퍼져 보이고, 간격 없이 붙이면 답답했다(2026-11-20 주인 확인) */
+.concierge{max-width:1340px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
 html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65}
-.service-floor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:36px 46px 58px 84px minmax(0,1fr);column-gap:0;border-bottom:2px solid var(--wood-light);
+.service-floor{--room-gap:28px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:36px 46px 58px 84px minmax(0,1fr);column-gap:var(--room-gap);border-bottom:2px solid var(--wood-light);
   height:calc(100dvh - 92px);min-height:620px;padding:10px 0 20px}
 html[data-desk=full] .service-floor{grid-template-rows:36px 46px 58px 120px minmax(0,1fr)}
 
@@ -348,7 +348,7 @@ html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorl
 /* 방 한 기둥 */
 .svc-room{grid-row:2 / 6;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);min-height:0;position:relative;padding:0 16px 16px}
 /* 방 사이 칸막이: 가는 세로 연필선 (GPT 그림 타일) */
-.svc-room + .svc-room::before{content:'';position:absolute;top:0;bottom:0;left:-3px;width:6px;background:url('/interiors/concierge-partition-tile-v1.webp') 0 0 / 6px 128px repeat-y;pointer-events:none}
+.svc-room + .svc-room::before{content:'';position:absolute;top:0;bottom:0;left:calc(var(--room-gap) / -2 - 3px);width:6px;background:url('/interiors/concierge-partition-tile-v1.webp') 0 0 / 6px 128px repeat-y;pointer-events:none}
 html[data-theme=gallery] .svc-room + .svc-room::before,html[data-theme=noir] .svc-room + .svc-room::before{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
 /* 명패: 호실 번호 · 방 이름 · 표시등(응대 중이면 초록) */
 .svc-room-plate{display:flex;align-items:baseline;gap:10px;min-width:0;padding-top:16px}
@@ -492,7 +492,7 @@ html[data-theme=gallery] .svc-bag-body::after,html[data-theme=noir] .svc-bag-bod
 .svc-bag-text small{font-size:10px;color:var(--muted)}
 .svc-bag-summary{font-size:12px;line-height:1.6;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .svc-bags li[data-featured]{grid-column:1 / -1;padding-bottom:14px;border-bottom:1px solid var(--line)}
-.svc-bags li[data-featured] .svc-bag{grid-template-columns:136px minmax(0,1fr);gap:20px;align-items:center}
+.svc-bags li[data-featured] .svc-bag{grid-template-columns:120px minmax(0,1fr);gap:16px;align-items:center}
 .svc-bags li[data-featured] .eyebrow{font-size:9px;color:var(--wood)}
 .svc-bags li[data-featured] b{font:400 22px/1.3 'Cormorant Garamond','Noto Serif KR',serif;max-height:none;word-break:keep-all}
 .svc-bags li[data-featured] .svc-bag-summary{font-size:13px}
