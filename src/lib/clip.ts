@@ -75,8 +75,12 @@ const SITE_SUFFIX = ['에이블리', '당근 중고거래', '번개장터', '네
 /**
  * 북마크 바에 끌어다 놓을 버튼의 코드를 만든다. origin은 앱 주소(배포·로컬에 따라 다르다).
  * 버튼이 하는 일: 상품명·사이트 이름·링크와 사진 후보를 모아, 앱 주소의 # 뒤에 담아 새 탭(이름 maison-clip)으로 연다.
- * 사진 후보 규칙(쇼핑몰별 규칙은 두지 않는다): 대표 사진(og:image)을 맨 앞에 두고,
- * 작은 이미지 · 가로로 긴 띠 배너 · 다른 페이지로 가는 링크 안의 이미지(추천 상품·광고) · SVG는 뺀다.
+ * 사진 후보 규칙(쇼핑몰별 규칙은 두지 않는다): 대표 사진(og:image)을 맨 앞에 두고, 아래는 뺀다.
+ * - 크기를 모르거나 짧은 변이 250px 미만인 이미지, 가로가 세로의 2배를 넘는 띠 배너, SVG
+ * - 화면에 그려진 폭이 가장 큰 사진의 절반 미만인 이미지 (추천 상품 카드·로고·아이콘. 원본이 커도 작게 그려진다)
+ * - header·nav·footer·aside 안의 이미지, 부모의 class·id·aria에 추천·배너·로고·리뷰 등을 뜻하는 말이 있는 이미지,
+ *   주소에 logo·icon·banner 등이 든 이미지
+ * - 다른 페이지로 가는 링크 안의 이미지 (추천 상품·광고)
  * 본문 글이나 판매자 정보는 읽지 않는다.
  */
 export function bookmarklet(origin: string): string {
@@ -88,14 +92,19 @@ const here=location.href.split('#')[0];
 const out=[],seen=new Set();
 const add=(src,w,h)=>{if(!/^https:/.test(src)||seen.has(src)||/\\.svg(\\?|$)/i.test(src))return;seen.add(src);out.push({src,w,h})};
 const og=abs(m('og:image'));if(og)add(og,0,0);
+const JUNK=/recomm|related|similar|suggest|together|banner|advert|promo|coupon|logo|icon|badge|review|ranking|best[-_]?item|(^|[\\s_-])ads?([\\s_-]|$)/i;
+const junk=im=>{if(im.closest('header,nav,footer,aside,[role=banner],[role=navigation],[role=contentinfo]'))return true;for(let e=im;e&&e!==document.body;e=e.parentElement){if(JUNK.test((e.id||'')+' '+(e.getAttribute('class')||'')+' '+(e.getAttribute('aria-label')||'')))return true}return false};
+const cand=[];
 for(const im of document.images){
 const src=abs(im.currentSrc||im.src||im.dataset.src||im.dataset.original||'');if(!src)continue;
 const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
-if(w&&h&&w<300&&h<300)continue;
-if(w&&h&&w/h>2.6)continue;
+if(!w||!h||Math.min(w,h)<250||w/h>2)continue;
+if(/logo|icon|banner|sprite|badge|coupon/i.test(src.split('?')[0])||junk(im))continue;
 const a=im.closest('a[href]');
 if(a){const t=abs(a.getAttribute('href')||'');if(t&&!/^javascript:/i.test(t)&&t.split('#')[0]!==here&&!/\\.(jpe?g|png|webp)(\\?|$)/i.test(t))continue}
-add(src,w,h);if(out.length>=40)break}
+cand.push({src,w,h,rw:im.getBoundingClientRect().width})}
+const top=Math.max(0,...cand.map(c=>c.rw));
+for(const c of cand){if(c.rw<top/2)continue;add(c.src,c.w,c.h);if(out.length>=40)break}
 const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},title:m('og:title')||document.title,site:m('og:site_name'),url:here,images:out};
 const win=window.open(O+${JSON.stringify(CLIP_PAGE + CLIP_HASH)}+encodeURIComponent(JSON.stringify(data)),'maison-clip');
 if(!win)alert('팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.');
