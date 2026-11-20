@@ -326,17 +326,22 @@
    줄 높이는 고정이라 결과 보관의 시작 위치가 움직이지 않는다 (subgrid로 세 방의 줄을 맞춘다). 문틀·기둥 같은 건물 장식은 그리지 않는다.
    접수·작업실의 요청 표시는 설정에서 고른다: 요약(기본, 작은 네모) / 자세히(html[data-desk=full], 사진 있는 행택)
    폭은 최대 1340px로 모으고 방 사이에 간격(--room-gap)을 둔다. 화면을 다 쓰면 퍼져 보이고, 간격 없이 붙이면 답답했다(2026-11-20 주인 확인) */
-.concierge{max-width:1340px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
+.concierge{max-width:1340px;padding-inline:24px;--annex-wall:#f4e6da;--bubble:#f7e8d6;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
 html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65}
-.service-floor{--room-gap:40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:48px 150px 40px 136px minmax(0,1fr);column-gap:var(--room-gap);background:url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px;
-  height:calc(100dvh - 92px);min-height:620px;padding:0 16px 12px}
+.service-floor{--room-gap:40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:48px 150px 40px 136px minmax(0,1fr);column-gap:var(--room-gap);position:relative;background:var(--annex-wall);
+  height:calc(100dvh - 92px);min-height:620px;padding:0 48px 12px}
+/* 건물 양끝 기둥: 머리 · 세로 반복 몸통 · 받침 */
+.service-floor::before,.service-floor::after{content:'';position:absolute;top:48px;bottom:0;width:32px;pointer-events:none;
+  background:url('/interiors/concierge-building-pier-cap-top-v1.webp') center top / 32px 21px no-repeat,url('/interiors/concierge-building-pier-cap-bottom-v1.webp') center bottom / 32px 21px no-repeat,url('/interiors/concierge-building-pier-tile-v1.webp') center 21px / 32px 64px repeat-y}
+.service-floor::before{left:4px}
+.service-floor::after{right:4px}
 
 
 /* 층 안내 줄: 옷장의 층 띠(「2F · Clothing」)와 같은 글씨로 지금 있는 곳을 알린다. 아래 선은 옷장 그림과 같은 연필 선(GPT 스케치의 상판 선)을 가로로 잇는다.
    기본 테마는 원본 그대로, 다른 테마는 선만 잉크 필터로 그린다. 자리를 비웠을 때는 오른쪽에 안내가 붙는다 */
 .svc-floorline{position:relative;grid-column:1 / -1;grid-row:1;display:flex;justify-content:center;gap:10px;padding:0 48px;color:var(--muted)}
 /* 아래 띠: 옷장 층 띠와 같은 결의 겹연필선 두 줄 (GPT 그림 타일) */
-.svc-floorline{align-items:center;margin-inline:-16px;background:url('/interiors/concierge-building-cornice-cap-l-v1.webp') left center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-cap-r-v1.webp') right center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-tile-v1.webp') 32px center / 128px 48px repeat-x}
+.svc-floorline{align-items:center;margin-inline:-48px;background:url('/interiors/concierge-building-cornice-cap-l-v1.webp') left center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-cap-r-v1.webp') right center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-tile-v1.webp') 32px center / 128px 48px repeat-x}
 .svc-floorline b,.svc-floorline span{font:400 17px/1 'Cormorant Garamond',serif;letter-spacing:.14em;color:var(--ink)}
 .svc-floorline b::after{content:'·';margin-left:10px}
 .svc-floorline p{position:absolute;right:48px;bottom:16px;max-width:calc(50% - 110px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
@@ -358,30 +363,35 @@ html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:
 .svc-lamp[data-on]{background:var(--ready);box-shadow:0 0 0 3px color-mix(in srgb,var(--ready) 22%,transparent)}
 /* 접수 데스크 칸: 위에 말풍선 요청 버튼, 아래에 접수 직원. 데스크 상판(세 조각)은 칸 간격까지 늘여 층 전체로 잇고 직원의 아래 몸통을 가린다 */
 .svc-desk-cell{position:relative;display:grid;justify-items:center;align-content:start;gap:2px;min-height:0;padding-top:4px}
-.svc-desk-cell::after{content:'';position:absolute;left:calc(var(--room-gap) / -2);right:calc(var(--room-gap) / -2);bottom:0;height:28px;background:url('/interiors/concierge-building-desk-tile-v1.webp') left bottom / 90px 28px repeat-x;pointer-events:none}
-.svc-room:first-of-type .svc-desk-cell::after{left:-16px;background:url('/interiors/concierge-building-desk-cap-l-v1.webp') left bottom / 22px 28px no-repeat,url('/interiors/concierge-building-desk-tile-v1.webp') 22px bottom / 90px 28px repeat-x}
-.svc-room:last-of-type .svc-desk-cell::after{right:-16px;background:url('/interiors/concierge-building-desk-cap-r-v1.webp') right bottom / 22px 28px no-repeat,url('/interiors/concierge-building-desk-tile-v1.webp') left bottom / 90px 28px repeat-x}
-.svc-reception{position:absolute;bottom:14px;left:50%;translate:-50%;width:96px;height:80px}
+.svc-desk-cell::after{content:'';position:absolute;left:calc(var(--room-gap) / -2);right:calc(var(--room-gap) / -2);bottom:0;height:16px;background:url('/interiors/concierge-building-floor-tile-v1.webp') left bottom / 128px 16px repeat-x;pointer-events:none}
+.svc-room:first-of-type .svc-desk-cell::after{left:-16px;background:url('/interiors/concierge-building-floor-cap-l-v1.webp') left bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-tile-v1.webp') 16px bottom / 128px 16px repeat-x}
+.svc-room:last-of-type .svc-desk-cell::after{right:-16px;background:url('/interiors/concierge-building-floor-cap-r-v1.webp') right bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-tile-v1.webp') left bottom / 128px 16px repeat-x}
+.svc-desk-plate{position:absolute;left:50%;top:188px;z-index:2;translate:-50% 0;padding:2px 16px;border:1px solid var(--wood-light);border-radius:99px;background:var(--bubble);font-size:11px;letter-spacing:.12em;color:var(--wood);box-shadow:0 2px 6px #0000001a}
+.svc-floorline .svc-desk-plate{font:500 11px/1.5 'Noto Sans KR',sans-serif;letter-spacing:.12em;color:var(--wood)}
+.svc-reception{position:absolute;bottom:10px;left:50%;translate:-50%;width:96px;height:80px}
 /* 말풍선 요청 버튼: 이 화면에서 주인이 가장 자주 누르는 곳. 꼬리가 아래 직원을 가리킨다 */
-.svc-bubble{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);min-height:42px;padding:0 16px;border:1px solid var(--wood-light);border-radius:22px;background:var(--white);color:var(--ink);font-size:14px;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 12px #0000001a;transition:translate .2s,box-shadow .2s}
-.svc-bubble::after{content:'';position:absolute;left:50%;bottom:-7px;width:12px;height:12px;translate:-50%;rotate:45deg;background:var(--white);border-right:1px solid var(--wood-light);border-bottom:1px solid var(--wood-light)}
+.svc-bubble{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);min-height:50px;padding:0 16px;border:0;border-radius:26px;background:var(--bubble);color:var(--ink);font-size:17px;font-weight:500;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 12px #0000001a;transition:translate .2s,box-shadow .2s}
+.svc-bubble::after{content:'';position:absolute;left:50%;bottom:-7px;width:12px;height:12px;translate:-50%;rotate:45deg;background:var(--bubble)}
 .svc-bubble:hover{translate:0 -2px;box-shadow:0 8px 18px #00000024}
-.svc-bubble .kind-icon{width:18px;height:18px;color:var(--wood)}
+.svc-bubble .kind-icon{width:22px;height:22px;color:var(--wood)}
 .svc-bubble[data-closed]{visibility:hidden}
 
 /* 작업 층: 왼쪽 대기 · 커튼 · 오른쪽 작업실 장면. 아래에 얇은 오크 바닥 */
-.svc-room-stage{position:relative;display:flex;align-items:flex-end;gap:4px;min-height:0;padding:0 4px 12px}
+.svc-room-stage{position:relative;display:flex;align-items:flex-end;gap:4px;min-height:0;padding:0 4px 26px}
 .svc-room-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:16px;background:url('/interiors/concierge-building-floor-cap-l-v1.webp') left bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-cap-r-v1.webp') right bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-tile-v1.webp') 16px bottom / 128px 16px repeat-x;pointer-events:none}
 .svc-room-intake{position:relative;flex:1;align-self:stretch;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:10px;border-radius:4px;transition:box-shadow .3s}
 .svc-zone{font-size:10.5px;letter-spacing:.06em;white-space:nowrap;color:var(--muted)}
-.svc-room-intake .svc-tags{display:grid;grid-template-columns:repeat(2,34px);gap:6px;overflow:hidden;max-height:74px}
-html:not([data-desk=full]) .svc-room-intake .svc-tag{width:34px;height:34px}
+.svc-room-intake .svc-tags{display:flex;gap:4px;overflow:hidden;padding:14px 4px 0;background:url('/interiors/concierge-press-rail-cap-l-v1.webp') left top / 8px 12px no-repeat,url('/interiors/concierge-press-rail-cap-r-v1.webp') right top / 8px 12px no-repeat,url('/interiors/concierge-press-rail-tile-v1.webp') 8px top / 32px 12px repeat-x}
+.svc-room-intake .svc-tags > li{position:relative;padding-top:12px}
+.svc-room-intake .svc-tags > li::before{content:'';position:absolute;left:50%;top:-8px;width:34px;height:17px;translate:-50%;background:url('/interiors/concierge-press-hanger-v1.webp') center / contain no-repeat;pointer-events:none}
+html:not([data-desk=full]) .svc-room-intake .svc-tag{width:34px;height:42px;border:0;border-radius:2px;background:none}
+html:not([data-desk=full]) .svc-room-intake .svc-tag-photo{background:none;padding:0}
 .svc-fly{position:fixed;z-index:1000;transform-origin:0 0;pointer-events:none;background:var(--paper);border:1px solid var(--wood);border-radius:2px;box-shadow:0 10px 30px #0000002e}
 .svc-room-intake[data-arrived]{box-shadow:0 0 0 3px color-mix(in srgb,var(--wood) 22%,transparent)}
 .svc-curtain{flex:none;width:40px;height:107px;margin-bottom:2px;background:url('/interiors/concierge-building-curtain-v1.webp') center bottom / contain no-repeat}
 
 /* 작업실 장면 (160×120). 사진과 앞 그림의 자리는 GPT가 맞춘 좌표(원본 320×240의 절반) */
-.svc-scene{position:relative;flex:none;display:grid;justify-items:center}
+.svc-scene{flex:none;display:grid;justify-items:center}
 .svc-scene-stage{position:relative;display:block;width:160px;height:120px;padding:0;border:0;background:none}
 button.svc-scene-stage{cursor:pointer}
 button.svc-scene-stage:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -399,8 +409,10 @@ button.svc-scene-stage:focus-visible{outline:2px solid var(--ink);outline-offset
 .svc-room[data-room=studio]{--photo-x:75.5px;--photo-y:24.5px;--photo-w:71px;--photo-h:79px}
 .svc-room[data-room=studio] .svc-scene-photo img{object-fit:cover}
 .svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px;--paw-l-x:47px;--paw-r-x:97px;--paw-y:64.5px}
-.svc-scene small{position:absolute;left:50%;bottom:-11px;translate:-50%;z-index:1;padding:1px 9px;border-radius:99px;background:var(--white);font-size:10.5px;white-space:nowrap;color:var(--muted);box-shadow:0 1px 3px #0000001a}
+.svc-scene small{position:absolute;left:50%;bottom:4px;translate:-50%;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:2px 11px;border-radius:99px;background:var(--white);font-size:10.5px;white-space:nowrap;color:var(--muted);box-shadow:0 1px 3px #0000001a}
+.svc-scene small::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line)}
 .svc-scene[data-state=working] small{color:var(--wood);font-weight:500}
+.svc-scene[data-state=working] small::before{background:var(--ready)}
 .svc-scene[data-state=away] .svc-scene-stage{opacity:.45}
 .svc-scene i{display:inline-block;width:14px;height:3px;margin-left:3px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.6px) 0 0 / 5px 3px repeat-x;animation:staff-dots 1.2s steps(3) infinite}
 @keyframes staff-dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -34% 0 0)}}
@@ -530,9 +542,9 @@ html[data-theme=noir] .svc-bag-note[data-reply]{color:#1d1a17}
 .svc-room[data-room=studio] .svc-room-done[data-art] li:not([data-failed]) .svc-bag-body::before{background:var(--res-art)}
 .svc-room-done[data-art] li:not([data-failed]) .svc-bag-body img,.svc-room-done[data-art] li:not([data-failed]) .svc-bag-body .ai-thumb-empty{left:var(--win-l);top:var(--win-t);width:var(--win-w);height:var(--win-h);bottom:auto}
 .svc-room-done[data-art] li:not([data-failed]) .svc-bag-body::after{content:'';position:absolute;z-index:var(--sup-z);left:-6px;right:-6px;top:var(--sup-top);bottom:var(--sup-bottom);height:var(--sup-h);background:var(--sup-tile) left top / auto 100% repeat-x;-webkit-mask:none;mask:none;filter:none;pointer-events:none}
-.svc-room-done[data-art] li:nth-child(4n+2):not([data-failed]) .svc-bag-body::after{left:0;background:var(--sup-l) left top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
-.svc-room-done[data-art] li:is(:nth-child(4n+5),:last-child):not([data-failed]) .svc-bag-body::after{right:0;background:var(--sup-r) right top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
-.svc-room-done[data-art] li:is([data-featured],:nth-child(4n+2):last-child):not([data-failed]) .svc-bag-body::after{left:0;right:0;background:var(--sup-l) left top / auto 100% no-repeat,var(--sup-r) right top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
+.svc-room-done[data-art] li:nth-child(3n+1):not([data-failed]) .svc-bag-body::after{left:0;background:var(--sup-l) left top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
+.svc-room-done[data-art] li:is(:nth-child(3n),:last-child):not([data-failed]) .svc-bag-body::after{right:0;background:var(--sup-r) right top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
+.svc-room-done[data-art] li:is([data-featured],:nth-child(3n+1):last-child):not([data-failed]) .svc-bag-body::after{left:0;right:0;background:var(--sup-l) left top / auto 100% no-repeat,var(--sup-r) right top / auto 100% no-repeat,var(--sup-tile) left top / auto 100% repeat-x}
 .svc-card-verdict{position:absolute;z-index:1;left:50%;bottom:8%;translate:-50%;rotate:-5deg;padding:3px 7px;background:var(--paper);color:var(--wood);font:600 9px/1.2 'Noto Sans KR',sans-serif;font-style:normal;letter-spacing:.04em;white-space:nowrap}
 /* 고르지 않게 찍힌 사각 테두리: GPT 도장 그림(512px 안의 테두리 x32~479 · y184~327)을 글자 칸에 맞춰 늘린다 */
 .svc-card-verdict::before{content:'';position:absolute;inset:0;background:currentColor;-webkit-mask:url('/interiors/concierge-verdict-mask-v1.webp') 49.2% 49.9% / 114.5% 358% no-repeat;mask:url('/interiors/concierge-verdict-mask-v1.webp') 49.2% 49.9% / 114.5% 358% no-repeat}
@@ -630,3 +642,11 @@ html[data-theme=gallery] .svc-shelf-art,html[data-theme=noir] .svc-shelf-art{fil
 .pane-wait{font-size:13px}
 .pane-wait[data-state=error]{border-color:var(--alert);color:var(--alert)}
 
+
+/* 결과 진열 (건물형): 제목 알약 아래 4칸 두 줄. 이름·번호 글자는 숨기고 마우스를 올리면 제목이 뜬다 */
+.svc-done-title{display:grid;justify-items:center;gap:4px;margin:4px 0 6px}
+.svc-done-title b{padding:4px 20px;border-radius:99px;background:var(--bubble);font-weight:500;font-size:14px;box-shadow:0 2px 6px #00000014}
+.svc-done-title small{font:400 12px/1 'Cormorant Garamond',serif;letter-spacing:.16em;color:var(--ink)}
+.svc-room-done .svc-bag-text{display:none}
+.svc-room-done .svc-bags{grid-template-columns:repeat(3,minmax(0,1fr));gap:30px 12px}
+.svc-room-shelf{padding:8px 4px 12px}

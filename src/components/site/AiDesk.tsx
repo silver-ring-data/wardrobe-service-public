@@ -795,6 +795,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
           <b>1F</b><span>Concierge</span>
+          {/* 접수 데스크 명패 */}
+          <span className="svc-desk-plate" aria-hidden="true">접수 데스크</span>
           {awayNote ? <p data-away title={awayNote}>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
         </header>
         {ROOMS.map((room, i) => {
@@ -832,10 +834,11 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             </div>
             {/* 결과 보관: 끝난 요청이 방마다 다른 모습(옷 레일 · 쇼핑백 선반 · 사진 줄 · 카드 상자)으로 쌓인다 */}
             <div className="svc-room-done" data-art={hasArt(room.key, 'result')}>
+              <p className="svc-done-title"><b>결과 진열</b><small>{room.no} · {room.key.toUpperCase()}</small></p>
               {unseenOf(done) > 0 && <em className="svc-room-new">확인 전 {unseenOf(done)}</em>}
               <div className="svc-room-shelf">
               {done.length ? <>
-                <ol className="svc-bags">{(open ? done : done.slice(0, SHELF_MAX)).map((j, n) => bag(j, n === 0))}</ol>
+                <ol className="svc-bags">{(open ? done : done.slice(0, SHELF_MAX)).map(j => bag(j))}</ol>
                 {done.length > SHELF_MAX && <button type="button" className="svc-fold" aria-expanded={open}
                   onClick={() => setUnfolded(v => open ? v.filter(k => k !== room.key) : [...v, room.key])}>{open ? '지난 제안 접기' : `지난 제안 ${done.length - SHELF_MAX}건 더 보기`}</button>}
               </> : <div className="svc-shelf-empty"><span className="svc-shelf-art" aria-hidden="true" /><p>아직 도착한 제안이 없어요.</p></div>}
