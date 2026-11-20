@@ -289,6 +289,8 @@
 .press-by{font-size:10px;letter-spacing:.04em;color:var(--muted)}
 .press-by[data-by=ai],.press-legend [data-by=ai]{color:var(--wood);font-weight:600}
 .press-legend{font-size:11px;color:var(--muted)}
+/* 확인 대기 결과 고치기: 창 본문을 정보 수정 창과 같은 3열로 바꾼다 */
+.pane-body.press-edit-body{display:block;overflow-y:auto;overscroll-behavior:contain}
 .repress-form input{width:300px}
 /* 검수 불통과: n차 사진 아래에 「이 사진 쓰기」와 검수 의견 */
 .try-list figcaption{display:flex;justify-content:center;align-items:center;gap:8px}

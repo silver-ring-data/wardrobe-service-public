@@ -94,10 +94,12 @@ export function demoJobs(scene?: string): JobView[] {
     // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
     job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', current: local('products/scarfleg-00000000-37-v1.png') },
       result: { clothes_id: 37, mode: 'repair', seg: 'scarfleg', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-38-v1.png'), before: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
-    job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900005, name: '부클 레그워머' },
+    job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'),
+      // 등록 메모와 다시 손질하며 적은 고칠 점 (요청 조건에 함께 보인다)
+      input: { clothes_id: 900005, name: '부클 레그워머', memo: '아이보리 한 쌍만, 신발은 빼 주세요', feedback: { fix: '라벨을 조금 더 작게', earlier: ['골지 부분을 더 촘촘하게'] } },
       // owner_keys: 주인이 등록할 때 넣은 칸. 나머지는 프레싱 룸이 채운 값(AI)으로 표시된다
       result: { clothes_id: 900005, seg: 'scarfleg', subtype: '레그워머', name: '도톰 따뜻 부클 레그워머', option: '아이보리 / FREE', image: local('products/scarfleg-00000000-37-v1.png'), applied: false,
-        attrs: { color: '아이보리', material: '울', pattern: '무지', season: '가을·겨울', mood: '캐주얼', wear_height: '무릎 아래', purchase_size: 'FREE' }, owner_keys: ['color', 'purchase_size', 'option'] } }),
+        attrs: { color: '아이보리', material: '울', pattern: '무지', season: '가을·겨울', mood: '캐주얼', wear_height: '종아리', purchase_size: 'FREE' }, owner_keys: ['color', 'purchase_size', 'option'] } }),
     job({ id: 39, kind: 'pressing', status: 'done', created_at: ago(90), updated_at: ago(86), input: { clothes_id: 1, name: '블랙 플레어 롱스커트' },
       result: { clothes_id: 1, seg: 'bottom', name: '샘플 상점 밴딩 플레어 윗트니 롱스커트', image: local('products/skirt-black-v1.png') } }),
     job({ id: 37, kind: 'pressing', status: 'done', created_at: ago(200), updated_at: ago(196), input: { clothes_id: -1009, name: '하트 귀걸이' },

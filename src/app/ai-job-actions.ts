@@ -3,7 +3,7 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -271,6 +271,12 @@ export async function retryWithFixJob(id: number, fix: string): Promise<Result> 
 export async function applyPressingJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await applyPressing(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 프레싱 룸: 확인 대기 결과의 이름·분류·속성을 주인이 고친다 (진열에 걸기 전) */
+export async function editPressingJob(id: number, e: PressEdit): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await editPressing(id, e); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */

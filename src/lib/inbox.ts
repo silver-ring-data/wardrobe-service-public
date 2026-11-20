@@ -66,7 +66,8 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   }).select('id').single();
   if (error) throw new InboxError('옷을 저장하지 못했습니다: ' + error.message);
   // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
-  try { await createJob('pressing', { clothes_id: data.id, name, image: path }); }
+  // 등록 메모는 작업에도 담아 컨시어지의 요청 조건에 보인다 (작업자는 옷의 메모를 읽는다)
+  try { await createJob('pressing', { clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}) }); }
   catch {
     // 작업 없이 남은 옷은 누구도 처리하지 않으므로 숨겨 둔다
     await client.from('clothes').update({ hidden: true }).eq('id', data.id);
@@ -123,6 +124,25 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
   return stagedFrom(it, path, bounds, c);
 }
 
+/** 그 분류에 없는 모양 칸(스타킹의 핏 등)을 뺀다. 빈 값은 지우기만 하고, 값이 있던 칸만 dropped로 알린다 */
+export function fitToCategory(attrs: Record<string, string>, seg: Seg, subtype: string, dropped: string[]) {
+  const shown = new Set<string>(stylingFields({ seg, attrs: { subtype } } as Item).map(([key]) => key));
+  for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { if (attrs[key]) dropped.push(key); delete attrs[key]; }
+}
+
+/**
+ * 확인 대기 중에 주인이 고친 값을 옷에 주인 값으로 남긴다. 다시 손질해도 분석이 이 값을 덮어쓰지 않는다 (stagedFrom).
+ * seg·subtype은 주인이 분류를 바꿨을 때만, attrs는 값이 있는 칸만 넣는다
+ */
+export async function setOwnerValues(id: number, p: { name?: string; seg?: Seg; subtype?: string; option?: string; attrs: Record<string, string> }) {
+  const it = await pendingOne(id);
+  const attrs = { ...it.attrs, ...p.attrs, ...(p.seg ? { subtype: p.subtype ?? '' } : {}) };
+  const { error } = await db().from('clothes').update({
+    ...(p.name ? { name: p.name } : {}), ...(p.seg ? { seg: p.seg } : {}), ...(p.option !== undefined ? { option: p.option } : {}), attrs,
+  }).eq('id', id);
+  if (error) throw new InboxError('고친 값을 저장하지 못했습니다: ' + error.message);
+}
+
 /**
  * 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다).
  * 등록할 때 주인이 넣은 속성(it.attrs)은 분석 값보다 우선한다. 분류(subtype)와 메모(notes)는 제외한다.
@@ -139,8 +159,7 @@ export function stagedFrom(it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, 
   const { notes: _analysisNote, ...analysis } = c.attrs; // eslint-disable-line @typescript-eslint/no-unused-vars
   const subtype = ownerSubtype || validSubtype(seg, c.subtype || '');
   const { attrs, dropped } = cleanAttrs({ ...analysis, ...owner }, { seg, name, attrs: { subtype } });
-  const shown = new Set<string>(stylingFields({ seg, attrs: { subtype } } as Item).map(([key]) => key));
-  for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { delete attrs[key]; dropped.push(key); }
+  fitToCategory(attrs, seg, subtype, dropped);
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
   const option = (c.option ?? it.option ?? '').trim().slice(0, 200);
   const ownerKeys = Object.keys(owner).filter(k => clean[k] === owner[k]);

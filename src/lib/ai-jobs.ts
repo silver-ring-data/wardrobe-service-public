@@ -1,6 +1,7 @@
 import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
-import { applyStaged, dropStaged, inboxItem, stagedFrom, type Staged } from '@/lib/inbox';
+import { applyStaged, dropStaged, fitToCategory, inboxItem, isSeg, setOwnerValues, stagedFrom, type Staged } from '@/lib/inbox';
+import { cleanAttrs } from '@/lib/clean-attrs';
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
@@ -8,7 +9,7 @@ import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
-import { CATS, type Item, type Seg } from '@/lib/wardrobe';
+import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
 //   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
@@ -511,12 +512,46 @@ export async function applyPressing(id: number) {
   await setJobResult(id, { ...r, applied: true });
 }
 
+/** 확인 화면에서 주인이 고친 값 (정보 수정 창과 같은 칸) */
+export type PressEdit = { name: string; seg: string; subtype: string; option: string; attrs: Record<string, string> };
+
+/**
+ * 확인 대기 결과를 주인이 고친다. 바꾼 칸은 owner_keys에 더해 「직접」으로 보이고,
+ * 옷에도 주인 값으로 남겨 다시 손질해도 유지한다. 비운 칸은 결과에서만 지운다
+ */
+export async function editPressing(id: number, e: PressEdit) {
+  const job = await getJob(id);
+  if (!awaitingReview(job) || isRepair(job)) throw new JobError('고칠 수 있는 확인 대기 결과가 없습니다.');
+  const r = job.result as PressingResult;
+  if (!isSeg(e.seg)) throw new JobError('분류를 확인해 주세요.');
+  const name = e.name.trim().slice(0, 200);
+  if (!name) throw new JobError('이름을 입력해 주세요.');
+  const seg = e.seg, subtype = validSubtype(seg, e.subtype || ''), option = e.option.trim().slice(0, 200);
+  const { attrs } = cleanAttrs(e.attrs, { seg, name, attrs: { subtype } });
+  fitToCategory(attrs, seg, subtype, []);
+  const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
+  const before = r.attrs ?? {};
+  const owned = new Set(r.owner_keys ?? []);
+  for (const k of new Set([...Object.keys(clean), ...Object.keys(before)])) if (k !== 'subtype' && (clean[k] ?? '') !== (before[k] ?? '')) owned.add(k);
+  if (name !== r.name) owned.add('name');
+  if (option !== (r.option ?? '')) owned.add('option');
+  const categoryChanged = seg !== r.seg || subtype !== (r.subtype ?? '');
+  if (categoryChanged) owned.add('category');
+  const ownerAttrs = Object.fromEntries(Object.entries(clean).filter(([k]) => k !== 'subtype' && owned.has(k)));
+  await setOwnerValues(r.clothes_id, {
+    ...(owned.has('name') ? { name } : {}), ...(owned.has('option') ? { option } : {}),
+    ...(owned.has('category') ? { seg, subtype } : {}), attrs: ownerAttrs,
+  });
+  await setJobResult(id, { ...r, seg, subtype, name, option, attrs: clean, owner_keys: [...owned] });
+}
+
 /** 다시 손질: 만든 상품컷을 버리고, 고칠 점을 남겨 다시 맡긴다 */
 /**
  * 다시 손질의 고칠 점과 지난 결과. 지난 결과가 있으면 작업자는 그 상품컷을 참고 사진으로 고칠 점만 반영한다.
  * previous: 확인 대기였던 상품컷, 없으면 검수에서 떨어진 마지막 시도와 그때의 분석
+ * earlier: 그 전에 다시 손질하며 적은 고칠 점 (오래된 순). 분석이 앞의 고칠 점을 되돌리지 않도록 함께 넘긴다
  */
-export type PressFeedback = { fix: string; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
+export type PressFeedback = { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
 const feedbackOf = (job: Pick<AiJob, 'input'>) => (job.input.feedback ?? null) as PressFeedback | null;
 
 export async function repressJob(id: number, memo: string) {
@@ -545,7 +580,11 @@ export async function repressJob(id: number, memo: string) {
   const old = feedbackOf(job)?.previous?.image;
   if (old && old !== previous?.image) await dropStaged(old);
   const { feedback: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
-  const input = note ? { ...rest, feedback: { fix: note, ...(previous ? { previous } : {}) } satisfies PressFeedback } : rest;
+  const was = feedbackOf(job);
+  const earlier = [...(was?.earlier ?? []), ...(was?.fix ? [was.fix] : [])].slice(-5);
+  const input = note || earlier.length
+    ? { ...rest, feedback: { fix: note, ...(earlier.length ? { earlier } : {}), ...(previous ? { previous } : {}) } satisfies PressFeedback }
+    : rest;
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }

@@ -239,13 +239,16 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   const original = path.join(work, 'original' + ext);
   writeFileSync(original, Buffer.from(await res.arrayBuffer()));
 
-  log(feedback ? `  다시 손질 (고칠 점: ${feedback.fix})` : '  분석');
-  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: feedback?.fix }), [original], ANALYSIS_SCHEMA, work, 'analysis');
+  // 분석에는 앞서 적은 고칠 점까지 모두 넘긴다 (원본 사진에서 다시 분석하므로 앞의 고칠 점이 되돌아가지 않게)
+  const fixes = feedback ? [...(feedback.earlier ?? []), feedback.fix].filter(Boolean) : [];
+  log(fixes.length ? `  다시 손질 (고칠 점: ${fixes.join(' / ')})` : '  분석');
+  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined }), [original], ANALYSIS_SCHEMA, work, 'analysis');
   if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
   const previous = feedback?.previous ? await download(feedback.previous.image, path.join(work, 'previous')) : '';
-  const repair = feedback && [feedback.fix, previous ? '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.' : ''].filter(Boolean).join(' ');
+  // 지난 상품컷에는 앞의 고칠 점이 이미 반영돼 있으므로 이번 고칠 점만, 원본에서 만들면 모든 고칠 점을 따른다
+  const repair = (previous ? [feedback!.fix, '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'] : fixes).filter(Boolean).join(' ');
   const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
   const { cut, problems, attempts } = await makeCut(piece, previous || original, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
@@ -312,7 +315,7 @@ type Job = {
     /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
     mode?: string; current?: string;
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
-    feedback?: { fix: string; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
+    feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
     fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
