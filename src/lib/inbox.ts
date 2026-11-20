@@ -30,6 +30,8 @@ export type NewPiece = {
   shop?: string;
   source_url?: string;
   attrs?: Record<string, string | undefined>;
+  /** 구매일 YYYY-MM-DD. 형식이 다르면 비워 둔다 */
+  bought_at?: string;
   /** 등록하는 사람이 남긴 메모. 자동 등록 스크립트가 분석할 때 참고한다 */
   memo?: string;
 };
@@ -56,6 +58,7 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   const sourceUrl = /^https:\/\//.test(p.source_url || '') ? p.source_url!.slice(0, 1000) : '';
   const { data, error } = await client.from('clothes').insert({
     seg, name, option: (p.option || '').trim().slice(0, 200), shop: (p.shop || '').trim().slice(0, 100), source: p.source, source_url: sourceUrl,
+    bought_at: /^\d{4}-\d{2}-\d{2}$/.test(p.bought_at || '') ? p.bought_at : '',
     prepared: false, image: path, attrs: Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)),
   }).select('id').single();
   if (error) throw new InboxError('옷을 저장하지 못했습니다: ' + error.message);
@@ -113,13 +116,17 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
   return stagedFrom(it, path, bounds, c);
 }
 
-/** 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다) */
-export function stagedFrom(it: Pick<Item, 'option'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
+/**
+ * 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다).
+ * 등록할 때 주인이 넣은 속성(it.attrs)은 분석 값보다 우선한다. 분류(subtype)와 메모(notes)는 제외한다.
+ */
+export function stagedFrom(it: Pick<Item, 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
   if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
   const name = c.name.trim().slice(0, 200);
   if (!name) throw new InboxError('상품명이 필요합니다.');
   const seg = c.seg as Seg;
-  const { attrs, dropped } = cleanAttrs(c.attrs, { seg, name, attrs: { subtype: c.subtype } });
+  const owner = Object.fromEntries(Object.entries(it.attrs ?? {}).filter(([k, v]) => k !== 'subtype' && k !== 'notes' && typeof v === 'string' && v.trim()));
+  const { attrs, dropped } = cleanAttrs({ ...c.attrs, ...owner }, { seg, name, attrs: { subtype: c.subtype } });
   const subtype = validSubtype(seg, c.subtype || '');
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
   return { staged: { image, bounds, seg, subtype, name, option: (c.option ?? it.option ?? '').trim().slice(0, 200), attrs: clean }, dropped };

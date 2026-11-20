@@ -7,6 +7,7 @@ import { aiPresence } from '@/components/site/AiConnection';
 import type { Clip } from '@/lib/clip';
 import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
+import { AttrColumns, readAttrColumns } from './AttrFields';
 import { shrinkPhoto } from './shrink';
 import { announceJobs } from '@/components/site/ConciergeBell';
 import { KEYS, readLS, writeLS } from './storage';
@@ -38,6 +39,9 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const [memo, setMemo] = useState('');
     const [linkState, setLinkState] = useState<LinkState>({ status: 'idle' });
     const [categoryVersion, resetCategory] = useState(0);
+    // 고른 분류. 자세한 정보 칸은 분류에 따라 달라진다
+    const [category, setCategory] = useState<{ seg: Seg; subtype: string }>({ seg: 'outer', subtype: '' });
+    const draft = blank({ id: 0, seg: category.seg, name: '', option: '', attrs: { subtype: category.subtype } });
     const [busy, setBusy] = useState(false);
     const [fromClip, setFromClip] = useState(false);
     // 상품컷은 PC의 컨시어지(AI 연결)가 만든다. 창을 열 때마다 상태를 읽어 언제 처리될지 안내한다
@@ -107,7 +111,11 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       if (!source) return toast('사진이나 링크를 먼저 넣어 주세요.');
       if (source.kind === 'link' && !source.preview) return toast('링크에서 상품 사진을 찾지 못했어요. 사진으로 등록해 주세요.');
       const v = values();
-      const base = { seg: v.seg, name: v.name || '상품컷 대기 중인 옷', option: v.option, attrs: { subtype: v.subtype, ...(memo.trim() ? { notes: memo.trim() } : {}) } };
+      // 자세한 정보: 입력한 칸만 넘긴다. 프레싱 룸이 분석한 값보다 주인이 넣은 값이 우선한다
+      const f = new FormData(form.current!);
+      const more = Object.fromEntries(Object.entries({ ...readAttrColumns(f, draft), purchase_size: String(f.get('purchase_size') || '').trim() }).filter(([, x]) => x));
+      const shop = String(f.get('shop') || '').trim(), boughtAt = String(f.get('bought_at') || '');
+      const base = { seg: v.seg, name: v.name || '상품컷 대기 중인 옷', option: v.option, ...(shop ? { shop } : {}), bought_at: boughtAt || null, attrs: { ...more, subtype: v.subtype, ...(memo.trim() ? { notes: memo.trim() } : {}) } };
       setBusy(true);
       try {
         if (dataMode === 'supabase') {
@@ -115,6 +123,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           if (source.kind === 'photo') d.set('image', await shrinkPhoto(source.file));
           else { d.set('image_url', source.preview); d.set('source_url', source.url); }
           d.set('name', v.name); d.set('seg', v.seg); d.set('subtype', v.subtype); d.set('option', v.option); d.set('memo', memo.trim());
+          d.set('attrs', JSON.stringify(more)); d.set('shop', shop); d.set('bought_at', boughtAt);
           const r = await registerItem(d);
           if (!r.ok) return toast(r.error || '등록하지 못했어요.');
           announceJobs();
@@ -185,7 +194,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
             <p className="ai-status" role="status" aria-live="polite" data-state={linkState.status}>{status}</p>
             <label className="field">이름<input name="name" maxLength={100} placeholder="예: 아이보리 리브 니트" value={name} onChange={e => setName(e.target.value)} /></label>
             <div className="form-grid">
-              <CategoryFields key={categoryVersion} />
+              <CategoryFields key={categoryVersion} onChange={(seg, subtype) => setCategory({ seg, subtype })} />
               <label className="field">색상 · 사이즈<input name="option" maxLength={100} placeholder="예: 아이보리 / FREE" value={option} onChange={e => setOption(e.target.value)} /></label>
             </div>
             {dataMode === 'supabase' && (
@@ -194,6 +203,20 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
               </label>
             )}
           </div>
+          <details className="analyze-more" key={categoryVersion}>
+            <summary>자세한 정보 <small>{dataMode === 'supabase' ? '선택. 비워 둔 칸은 프레싱 룸이 채워요' : '선택'}</small></summary>
+            <div className="edit-3col">
+              <div className="edit-col">
+                <h3 className="facts-title">구매 정보</h3>
+                <div className="edit-purchase">
+                  <label className="field">구매 사이즈<input name="purchase_size" maxLength={60} /></label>
+                  <label className="field">마켓<input name="shop" maxLength={100} /></label>
+                  <label className="field">구매일<input type="date" name="bought_at" /></label>
+                </div>
+              </div>
+              <AttrColumns it={draft} a={{}} toast={toast} />
+            </div>
+          </details>
           <div className="analyze-actions">
             <div className="analyze-notes">
               {aiNote && <p className="ai-connection-state" data-online={aiNote.online}>{aiNote.text}</p>}

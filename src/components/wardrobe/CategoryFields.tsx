@@ -1,10 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATS, ITEM_FLOORS, SUBTYPES, cat, categoryGroup, validSubtype, type Seg } from '@/lib/wardrobe';
 
-export function CategoryFields({ initialSeg = 'outer', initialSubtype = '' }: { initialSeg?: Seg; initialSubtype?: string }) {
+/** onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 새 옷 넣기 창) */
+export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; onChange?: (seg: Seg, subtype: string) => void }) {
   const [seg, setSeg] = useState(initialSeg);
   const [subtype, setSubtype] = useState(validSubtype(initialSeg, initialSubtype));
+  useEffect(() => { onChange?.(seg, subtype); }, [seg, subtype]); // eslint-disable-line react-hooks/exhaustive-deps
   const floor = cat(seg)![2];
   const change = (next: Seg) => { setSeg(next); setSubtype(''); };
   const group = categoryGroup(seg);

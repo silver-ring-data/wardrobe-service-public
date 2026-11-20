@@ -169,7 +169,7 @@ export function buildServer() {
 
   server.registerTool('register_item', {
     title: '옷 등록',
-    description: '새 옷을 옷장에 등록한다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다. 사진은 상품컷 대기열에 들어가고, PC의 자동 등록이 규칙대로 상품컷을 만들면, 주인이 앱의 컨시어지에서 확인한 뒤 진열장에 표시된다.',
+    description: '새 옷을 옷장에 등록한다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다. 사진은 상품컷 대기열에 들어가고, PC의 자동 등록이 규칙대로 상품컷을 만들면, 주인이 앱의 컨시어지에서 확인한 뒤 진열장에 표시된다. 넣은 attrs는 자동 등록의 분석 값보다 우선하고, 비워 둔 속성은 자동 등록이 채운다.',
     inputSchema: {
       name: z.string().min(1).max(200).describe('상품명'),
       seg: z.enum(SEGS).describe(`중분류. ${SEG_HELP}`),
