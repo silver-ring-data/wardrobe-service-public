@@ -4,8 +4,9 @@ import { KEYS } from '@/components/wardrobe/storage';
 import { getSettings, putSettings } from './settings';
 import { THEMES, applyDesk, applyNotes, applyTheme } from './theme';
 import { Footer } from './SiteHeader';
+import { ClipButton } from './ClipButton';
 
-/** 설정: 부티크 분위기(테마)·스타일링 룸 메모·컨시어지 표시·계정. 고르면 바로 저장한다 */
+/** 설정: 부티크 분위기(테마)·스타일링 룸 메모·컨시어지 표시·옷장에 담기 버튼·계정. 고르면 바로 저장한다 */
 export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactNode }) {
   const [theme, setTheme] = useState('natural');
   const [notes, setNotes] = useState(true);
@@ -69,6 +70,7 @@ export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactN
           ))}
         </div>
       </section>
+      <ClipButton />
       {ai}
       {account}
     </main>
