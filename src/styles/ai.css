@@ -399,19 +399,12 @@ button.svc-scene-stage:focus-visible{outline:2px solid var(--ink);outline-offset
 /* 직원이 오른쪽, 작업하는 옷이 왼쪽에 오도록 장면 전체를 좌우로 뒤집는다. 요청 사진은 한 번 더 뒤집어 바로 보이게 한다 */
 .svc-scene-stage{scale:-1 1}
 .svc-scene-photo > *{scale:-1 1}
-.svc-scene-photo{position:absolute;left:var(--photo-x);top:var(--photo-y);width:var(--photo-w);height:var(--photo-h);display:grid;place-items:center;overflow:hidden}
-.svc-scene-photo img,.svc-scene-photo .ai-thumb-empty{width:100%;height:100%;object-fit:contain;background:transparent}
-.svc-scene-front{position:absolute;width:16px;height:16px}
-.svc-scene-front[data-part=work-front]{left:var(--front-x);top:var(--front-y);width:64px;height:32px}
-.svc-scene-front[data-part=front-paw-l]{left:var(--paw-l-x);top:var(--paw-y)}
-.svc-scene-front[data-part=front-paw-r]{left:var(--paw-r-x);top:var(--paw-y)}
-.svc-room[data-room=pressing]{--photo-x:71.5px;--photo-y:57.5px;--photo-w:72px;--photo-h:32px;--front-x:66.5px;--front-y:48px}
-/* 다리미판에는 상품컷을 가로로 눕힌다 */
-.svc-room[data-room=pressing] .svc-scene-photo img{position:absolute;left:50%;top:50%;width:32px;height:72px;translate:-50% -50%;rotate:90deg}
-.svc-room[data-room=atelier]{--photo-x:48px;--photo-y:56px;--photo-w:58px;--photo-h:53px;--paw-l-x:43px;--paw-r-x:94px;--paw-y:62px}
+.svc-scene-photo{position:absolute;left:calc(var(--photo-x) + var(--photo-w) / 2 - 19px);top:calc(var(--photo-y) + var(--photo-h) / 2 - 24px);width:38px;height:38px;padding:3px;border:1px solid var(--wood);border-radius:6px;background:var(--white);box-shadow:0 2px 5px #0000002a}
+.svc-scene-photo img,.svc-scene-photo .ai-thumb-empty{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
+.svc-room[data-room=pressing]{--photo-x:71.5px;--photo-y:57.5px;--photo-w:72px;--photo-h:32px}
+.svc-room[data-room=atelier]{--photo-x:48px;--photo-y:56px;--photo-w:58px;--photo-h:53px}
 .svc-room[data-room=studio]{--photo-x:75.5px;--photo-y:24.5px;--photo-w:71px;--photo-h:79px}
-.svc-room[data-room=studio] .svc-scene-photo img{object-fit:cover}
-.svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px;--paw-l-x:47px;--paw-r-x:97px;--paw-y:64.5px}
+.svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px}
 .svc-scene small{position:absolute;left:50%;bottom:4px;translate:-50%;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:2px 11px;border-radius:99px;background:var(--white);font-size:10.5px;white-space:nowrap;color:var(--muted);box-shadow:0 1px 3px #0000001a}
 .svc-scene small::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line)}
 .svc-scene[data-state=working] small{color:var(--wood);font-weight:500}

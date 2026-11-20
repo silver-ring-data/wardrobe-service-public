@@ -207,12 +207,10 @@ function RepressForm({ onSubmit, initial = '', label = '다시 손질', placehol
 
 /**
  * 작업실 장면: 방마다 직원과 작업대를 한 그림(320×240, 표시 160×120)으로 그린다 (`concierge-room-{방}-*`, handoff/claude.md).
- * 준비 중인 요청이 없으면 대기 자세(idle) 한 장, 있으면 작업 뒤 그림(work-back) → 요청 사진 → 앞 손·도구(work-front) 순으로 겹친다.
- * 사진 자리와 앞 그림 자리는 ai.css의 방별 변수(--photo-* · --front-*)가 정한다. 두 자세를 번갈아 재생하지 않는다
+ * 준비 중인 요청이 없으면 대기 자세(idle), 있으면 작업 자세(work-back) 위 작업대에 요청 사진을 작은 네모 아이콘으로 올린다.
+ * 사진을 작업대 모양에 맞춰 돌리거나 자르지 않는다(2026-11-20 주인 결정). 아이콘 자리는 ai.css의 방별 변수(--photo-*)
  */
 type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';
-/** 앞 그림: 다리미판은 손과 다리미를 묶은 한 장, 아틀리에·상담실은 양손 두 장, 스튜디오는 없다 */
-const SCENE_FRONT: Record<string, string[]> = { pressing: ['work-front'], atelier: ['front-paw-l', 'front-paw-r'], studio: [], private: ['front-paw-l', 'front-paw-r'] };
 const sceneArt = (room: string, part: string) => `/interiors/concierge-room-${room}-${part}-v1.webp`;
 function RoomScene({ room, photo, state, label, onOpen }: { room: string; photo?: string | null; state: 'working' | 'idle' | 'away'; label: string; onOpen?: () => void }) {
   const working = state === 'working';
@@ -223,8 +221,6 @@ function RoomScene({ room, photo, state, label, onOpen }: { room: string; photo?
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {photo ? <img src={photo} alt="" /> : <span className="ai-thumb-empty" />}
     </span>}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    {working && SCENE_FRONT[room].map(f => <img key={f} className="svc-scene-front" data-part={f} src={sceneArt(room, f)} alt="" />)}
   </>;
   return (
     <span className="svc-scene" data-state={state}>
