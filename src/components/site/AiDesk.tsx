@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { startTransition, useEffect, useLayoutEffect, useRef, useState, ViewTransition, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
@@ -23,6 +23,7 @@ import { useLookShot } from './LookShot';
 import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
 import { NAV } from './PageFade';
+import { flyToRoom } from './fly';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문', pressing: '옷 맡기기' } as const;
@@ -257,14 +258,13 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 확인 대기 결과를 고치는 중인 프레싱 요청 (창 본문이 수정 칸으로 바뀐다)
   const [pressEditing, setPressEditing] = useState<number | null>(null);
   const byId = new Map(items.map(it => [it.id, it]));
-  const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); announceJobs(); });
+  // 맡기면 요청 창이 그 방의 대기 줄로 날아간다 (fly.ts)
+  const request = useConciergeRequest(items, m => { setMsg(m); router.refresh(); announceJobs(); }, { fly: true });
   const busy = jobs.some(j => j.status === 'pending' || j.status === 'running') || (status?.inbox ?? 0) > 0;
   // 펼친 요청은 방 위에 창으로 연다
   const paneRef = useRef<HTMLDialogElement>(null);
   const current = requests.find(j => j.id === openId);
-  // 레이아웃 단계에서 여닫는다: 열기·닫기 전환(아래 openRow·closeRow)이 새 화면을 찍기 전에 창이 이미 열리거나 닫혀 있어야
-  // 행택·쇼핑백과 창이 한 몸처럼 커지고 줄어든다
-  useLayoutEffect(() => {
+  useEffect(() => {
     const d = paneRef.current;
     if (!d) return;
     if (current && !d.open) d.showModal();
@@ -346,12 +346,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     setOpenId(id); setLookIdx(0);
     markSeen(id);
   };
-  // 행택·쇼핑백을 눌러 열고 닫을 때는 전환 안에서 상태를 바꿔, 블록이 창으로 커지고 창이 블록 자리로 줄어들게 한다.
-  // 창 안의 이전·다음은 바로 바꾼다(두 블록이 함께 움직이면 어지럽다)
-  const openRow = (id: number) => startTransition(() => pickRow(id));
-  const closeRow = () => { if (openId != null) markSeen(openId); startTransition(() => setOpenId(null)); };
-  // 같은 요청의 블록과 펼친 창에 같은 이름을 준다. 창이 열려 있는 동안 블록은 이름을 떼어 짝이 하나만 있게 한다
-  const morph = (id: number, el: ReactElement) => openId === id ? el : <ViewTransition name={`job-${id}`} share="morph" default="none">{el}</ViewTransition>;
+
   const itemsOf = (ids: number[]) => ids.map(id => byId.get(id)).filter((x): x is Item => !!x);
 
   // 요청 한 건의 공통 정보
@@ -392,7 +387,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const photo = photoOf(job);
     return (
       <li key={job.id}>
-        {morph(job.id, <button type="button" className="svc-tag" data-job={job.id} data-status={job.status} data-kind={job.kind} onClick={() => openRow(job.id)}
+        <button type="button" className="svc-tag" data-job={job.id} data-status={job.status} data-kind={job.kind} onClick={() => pickRow(job.id)}
           aria-label={`${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}
           data-tip={`${KIND_LABEL[job.kind]} · ${describe(job).subject} · ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}>
           <span className="svc-tag-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>
@@ -406,7 +401,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             <small>{queue ? `대기 ${queue}번째 · ` : ''}{statusLabel(job)} · {ago(job.status === 'pending' ? job.created_at : job.updated_at, now)}</small>
           </span>
           <span className="folder-stamp" data-status={job.status}>{statusStamp(job)}</span>
-        </button>)}
+        </button>
       </li>
     );
   };
@@ -429,7 +424,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const replied = unreadReplies(job.id).length;
     return (
       <li key={job.id} data-featured={featured || undefined} data-fresh={(fresh && !failed) || undefined} data-replied={replied > 0 || undefined} data-failed={failed || undefined}>
-        {morph(job.id, <button type="button" className="svc-bag" data-job={job.id} data-status={job.status} onClick={() => openRow(job.id)} title={describe(job).subject}>
+        <button type="button" className="svc-bag" data-job={job.id} data-status={job.status} onClick={() => pickRow(job.id)} title={describe(job).subject}>
           <span className="svc-bag-body">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
@@ -444,7 +439,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {summary && <span className="svc-bag-summary">{summary}</span>}
             <small>{failed && <strong>{statusLabel(job)} · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
           </span>
-        </button>)}
+        </button>
       </li>
     );
   };
@@ -834,21 +829,19 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       {floor}
 
       {/* 행택·쇼핑백을 누르면 방 위에 펼친다 */}
-      {/* ×·Esc·바깥 누르기는 closeRow로 닫아 창이 블록 자리로 줄어든다. 그 밖의 닫힘(화면을 옮길 때 등)은 onClose가 상태를 맞춘다 */}
       <dialog ref={paneRef} className="svc-open" aria-label="펼친 요청" onClose={() => { if (openId != null) markSeen(openId); setOpenId(null); }}
-        onCancel={e => { e.preventDefault(); closeRow(); }}
-        onClick={e => { if (e.target === e.currentTarget) closeRow(); }}>
-        <button type="button" className="close" aria-label="닫기" onClick={closeRow}>×</button>
+        onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+        <button type="button" className="close" aria-label="닫기" onClick={() => paneRef.current?.close()}>×</button>
         {/* 같은 방 요청끼리의 이전·다음 */}
         {siblings.length > 1 && <nav className="svc-open-nav" aria-label="다른 요청">
           <button type="button" aria-label="이전 요청" disabled={at <= 0} onClick={() => pickRow(siblings[at - 1].id)}>‹</button>
           <span>{at + 1} / {siblings.length}</span>
           <button type="button" aria-label="다음 요청" disabled={at >= siblings.length - 1} onClick={() => pickRow(siblings[at + 1].id)}>›</button>
         </nav>}
-        <div className="concierge-pane">{current && <ViewTransition name={`job-${current.id}`} share="morph" default="none">{opened(current)}</ViewTransition>}</div>
+        <div className="concierge-pane">{current && opened(current)}</div>
       </dialog>
       {status.owner && request.dialog}
-      {status.owner && <AnalyzeDialog ref={pressRef} dataMode={dataMode} toast={setMsg} onAdded={() => { router.refresh(); announceJobs(); }} />}
+      {status.owner && <AnalyzeDialog ref={pressRef} dataMode={dataMode} toast={setMsg} onAdded={() => { router.refresh(); announceJobs(); }} onSent={from => flyToRoom(from, 'pressing')} />}
       {peek.dialog}
       {shot.dialog}
     </main>

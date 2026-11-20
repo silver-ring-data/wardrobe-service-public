@@ -366,7 +366,10 @@ html[data-theme=gallery] .svc-room + .svc-room::before,html[data-theme=noir] .sv
 /* 구경 모드: 버튼이 없으므로 버튼에서 내려오는 점선도 그리지 않는다 */
 .svc-room-ask[data-closed] + .svc-room-line::before{content:none}
 /* 진행 줄: 버튼에서 점선이 내려와 닿는다. 왼쪽은 작업 자리(직원 · 준비 중인 요청 · 상태), 오른쪽은 대기 자리 */
-.svc-room-line{position:relative;display:flex;align-items:center;gap:8px;min-height:0;margin-top:24px;padding:0 10px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:4px}
+.svc-room-line{position:relative;display:flex;align-items:center;gap:8px;min-height:0;margin-top:24px;padding:0 10px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:4px;transition:border-color .3s,box-shadow .3s}
+/* 맡긴 요청 창이 작은 카드로 줄어들며 대기 줄로 날아간다 (fly.ts). 도착한 줄은 잠깐 밝힌다 */
+.svc-fly{position:fixed;z-index:1000;transform-origin:0 0;pointer-events:none;background:var(--paper);border:1px solid var(--wood);border-radius:2px;box-shadow:0 10px 30px #0000002e}
+.svc-room-line[data-arrived]{border-color:var(--wood);box-shadow:0 0 0 3px color-mix(in srgb,var(--wood) 18%,transparent)}
 .svc-room-line::before,.svc-room-done::before{content:'';position:absolute;left:50%;top:-12px;height:11px;border-left:1px dashed var(--wood-light)}
 .svc-room-line::before{top:-21px;height:17px}
 .svc-room-line .svc-staff,.svc-line-items{display:contents}

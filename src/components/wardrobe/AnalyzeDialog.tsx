@@ -29,8 +29,8 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
  * 아직 내 옷이 아닌 옷의 살까 말까는 컨시어지의 「새 요청」에서 묻는다.
  * clip: 「옷장에 담기」 버튼으로 가져온 상품. 값이 바뀌면 창을 그 상품으로 채운다.
  */
-export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void; clip?: Clip | null }>(
-  function AnalyzeDialog({ dataMode, onAdded, toast, clip }, ref) {
+export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase' | 'local'; onAdded: (it: Item) => void; toast: (m: string) => void; clip?: Clip | null; onSent?: (from: DOMRect) => void }>(
+  function AnalyzeDialog({ dataMode, onAdded, toast, clip, onSent }, ref) {
     const [source, setSource] = useState<Source | null>(null);
     const [link, setLink] = useState('');
     const [drag, setDrag] = useState(false);
@@ -145,7 +145,10 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           if (!writeLS(KEYS.userItems, [...list, it])) return toast('저장 공간이 부족해요. 사진 용량을 줄여 주세요.');
           onAdded(it);
         }
+        // 맡긴 창의 자리를 알려 준다 (컨시어지는 이 자리에서 프레싱 룸 대기 줄로 카드를 날린다)
+        const from = (ref as React.RefObject<HTMLDialogElement>).current?.getBoundingClientRect();
         reset(); close();
+        if (from) onSent?.(from);
         toast(dataMode === 'supabase' ? '100 프레싱 룸에 맡겼어요. 손질 과정은 컨시어지에서 볼 수 있어요.' : '내 옷장에 추가했어요.');
       } finally { setBusy(false); }
     };
