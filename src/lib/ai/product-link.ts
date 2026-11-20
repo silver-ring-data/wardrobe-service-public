@@ -62,6 +62,25 @@ async function safeFetch(start: URL, init: RequestInit, hops = 5): Promise<{ res
   throw new LinkError('링크가 너무 여러 번 다른 주소로 넘어가요.');
 }
 
+/**
+ * 응답 본문을 max 바이트까지만 받는다. 넘으면 받는 도중에 끊고 null.
+ * 다 받은 뒤에 크기를 보면 아주 큰 파일 주소 하나로 서버 메모리를 채울 수 있다
+ */
+async function readLimited(res: Response, max: number): Promise<Buffer | null> {
+  if (Number(res.headers.get('content-length') || 0) > max) { await res.body?.cancel().catch(() => {}); return null; }
+  if (!res.body) return Buffer.alloc(0);
+  const reader = res.body.getReader(), chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); return null; }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks);
+}
+
 const meta = (html: string, key: string) => {
   const re = new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]*>`, 'i');
   return re.exec(html)?.[0].match(/content=["']([^"']*)["']/i)?.[1]?.trim() || '';
@@ -82,7 +101,9 @@ export async function readProductLink(raw: string): Promise<ProductPage> {
   }
   if (BLOCKED_STATUS.has(res.status)) throw new LinkError(BLOCKED);
   if (!res.ok) throw new LinkError(`링크를 열지 못했어요 (응답 ${res.status}). ${OTHER_WAY}`);
-  const html = (await res.text().catch(() => '')).slice(0, 1_500_000);
+  // 상품 정보(meta)는 문서 앞쪽에 있으므로 1.5MB까지만 받는다
+  const body = await readLimited(res, 1_500_000).catch(() => null);
+  const html = body ? body.toString('utf8') : '';
   const pageTitle = decode(html.match(/<title>([^<]*)<\/title>/i)?.[1] || '');
   if (BLOCKED_PAGE.test(pageTitle)) throw new LinkError(BLOCKED);
   const site = decode(meta(html, 'og:site_name'));
@@ -97,9 +118,9 @@ export async function readProductLink(raw: string): Promise<ProductPage> {
       const img = publicUrl(new URL(decode(imageUrl), url).toString());
       const { res, url: finalImg } = await safeFetch(img, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10_000) });
       const type = res.headers.get('content-type')?.split(';')[0] || '';
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = await readLimited(res, 4 * 1024 * 1024);
       page.image_url = finalImg.toString();
-      if (res.ok && /^image\/(png|jpeg|webp)$/.test(type) && buf.length < 4 * 1024 * 1024) {
+      if (buf && res.ok && /^image\/(png|jpeg|webp)$/.test(type)) {
         page.image = { inlineData: { mimeType: type, data: buf.toString('base64') } };
       }
     } catch { /* 이미지 없이 글로만 분석한다 */ }
@@ -119,7 +140,7 @@ export async function fetchProductImage(raw: string): Promise<{ type: string; bu
   }
   const type = res.headers.get('content-type')?.split(';')[0] || '';
   if (!res.ok || !/^image\/(png|jpeg|webp)$/.test(type)) throw new LinkError('상품 사진 형식을 읽지 못했어요.');
-  const buf = Buffer.from(await res.arrayBuffer());
-  if (buf.length > 5 * 1024 * 1024) throw new LinkError('상품 사진이 너무 커요.');
+  const buf = await readLimited(res, 5 * 1024 * 1024);
+  if (!buf) throw new LinkError('상품 사진이 너무 커요.');
   return { type, buf };
 }

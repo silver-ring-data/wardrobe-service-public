@@ -112,16 +112,17 @@ let codexRuns = 0;
  * 출력은 작업 폴더의 codex-<번호>.log에 남긴다(실패하면 실패/ 폴더에 함께 보관된다).
  * 시간이 초과되면 마지막 출력을 기록하고 한 번 더 시도한다
  */
-async function codex(args: string[], prompt: string, cwd: string): Promise<string> {
+/** sandbox: 이미지를 만들어 저장하는 호출만 workspace-write, JSON만 답하는 호출(분석·검수·판단)은 read-only */
+async function codex(args: string[], prompt: string, cwd: string, sandbox: 'workspace-write' | 'read-only' = 'workspace-write'): Promise<string> {
   for (let attempt = 1; ; attempt++) {
-    try { return await codexOnce(args, prompt, cwd); } catch (e) {
+    try { return await codexOnce(args, prompt, cwd, sandbox); } catch (e) {
       if (!(e instanceof CodexTimeout) || attempt >= 2) throw e;
       log('  Codex 응답 시간 초과 → 한 번 더 시도합니다.');
     }
   }
 }
 
-function codexOnce(args: string[], prompt: string, cwd: string): Promise<string> {
+function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string): Promise<string> {
   const [bin, pre] = codexCommand();
   // API 키가 잡혀 있으면 구독 대신 API 요금으로 처리되므로 지운다
   const env = { ...process.env };
@@ -135,7 +136,7 @@ function codexOnce(args: string[], prompt: string, cwd: string): Promise<string>
     } catch { /* 작업 폴더가 없으면 남기지 않는다 */ }
   };
   return new Promise((resolve, reject) => {
-    const child = spawn(bin, [...pre, 'exec', '--skip-git-repo-check', '--ephemeral', '-s', 'workspace-write', '-C', cwd, ...args, '-'], { cwd, env, windowsHide: true });
+    const child = spawn(bin, [...pre, 'exec', '--skip-git-repo-check', '--ephemeral', '-s', sandbox, '-C', cwd, ...args, '-'], { cwd, env, windowsHide: true });
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
@@ -164,7 +165,9 @@ async function codexJson<T>(prompt: string, images: string[], schema: object, cw
   const schemaFile = path.join(cwd, `${name}.schema.json`), outFile = path.join(cwd, `${name}.json`);
   writeFileSync(schemaFile, JSON.stringify(schema));
   rmSync(outFile, { force: true });
-  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd);
+  // JSON만 답하는 호출은 읽기 전용으로 돈다. 상품 페이지 글·메모가 프롬프트에 들어가므로, 그 안의 지시로 파일을 쓰거나 명령을 바꾸지 못하게 한다
+  // (답은 Codex CLI가 -o로 저장하므로 읽기 전용이어도 된다. 2026-11-20 확인)
+  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd, 'read-only');
   return JSON.parse(readFileSync(outFile, 'utf8')) as T;
 }
 

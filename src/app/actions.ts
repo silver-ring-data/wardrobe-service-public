@@ -1,6 +1,6 @@
 'use server';
 // 옷장 데이터 변경. Supabase가 없으면 { ok:false, local:true } 를 돌려주고 화면이 브라우저에 저장한다.
-import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
+import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { isAuthed, isOwner } from '@/lib/auth-server';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
 import { addToInbox, InboxError } from '@/lib/inbox';
@@ -91,8 +91,16 @@ export async function renameLook(id: string, title: string): Promise<Result> {
 export async function deleteLook(id: string): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  const { data: look } = await adminClient().from('outfits').select('image').eq('id', id).maybeSingle();
   const { error } = await adminClient().from('outfits').delete().eq('id', id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  if (error) return { ok: false, error: error.message };
+  // 착샷 파일도 지운다. 컨시어지 착샷 요청이 같은 파일을 가리키면(결과 기록) 남긴다
+  const image = (look as { image?: string | null } | null)?.image;
+  if (image?.startsWith('products/looks/')) {
+    const { count } = await adminClient().from('ai_jobs').select('id', { count: 'exact', head: true }).eq('result->>image', image);
+    if (!count) await adminClient().storage.from(BUCKET).remove([image]);
+  }
+  return { ok: true };
 }
 
 /** 입구 쇼윈도에 거는 룩북 코디 (최대 2개, app_state key 'showcase'). 고른 게 모자라면 입구가 최근 착샷으로 채운다 */
