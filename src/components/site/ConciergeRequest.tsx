@@ -8,6 +8,9 @@ import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
 import { ShotForm } from './LookShot';
 import { NAV } from './PageFade';
+import { flyToRoom } from './fly';
+/** 요청 종류가 도착하는 컨시어지 방 */
+const ROOM_OF: Record<RequestKind, string> = { outfit: 'atelier', look: 'studio', purchase: 'private' };
 
 // 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까 · 비교). 컨시어지 페이지와 Styling room이 같은 창을 연다.
 // 요청과 결과는 모두 컨시어지에 모이고, Styling room에서는 담은 옷으로 바로 부탁할 수 있다.
@@ -35,7 +38,7 @@ function useSelection(byId: Map<number, Item>) {
 }
 
 /** 새 요청 · 코디 추천: 어떤 하루인지 적고, Styling room에 담은 옷을 함께 맡긴다 */
-function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
+function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string, ok?: boolean) => void }) {
   const [text, setText] = useState('');
   const [useBase, setUseBase] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,7 +48,7 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
     setBusy(true);
     try {
       const r = await requestOutfit(text, useBase ? baseItems.map(it => it.id) : []);
-      if (!r.ok) return onDone(r.error);
+      if (!r.ok) return onDone(r.error, false);
       setText('');
       onDone('요청을 남겼어요. 제안이 준비되면 「받은 제안」에 도착해요.');
     } finally { setBusy(false); }
@@ -180,7 +183,8 @@ export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; ico
  * 새 요청 창. open(종류)로 연다. 열 때마다 입력 칸을 새로 그려 Styling room에 지금 담긴 옷을 읽는다.
  * onSent: 요청을 남긴 뒤 알림 문구를 받는다 (창은 알아서 닫힌다)
  */
-export function useConciergeRequest(items: Item[], onSent: (msg: string) => void) {
+/** fly: 맡기면 요청 창이 그 방의 대기 줄로 날아간다 (컨시어지 화면에서만. 대기 줄이 있는 곳) */
+export function useConciergeRequest(items: Item[], onSent: (msg: string) => void, { fly = false }: { fly?: boolean } = {}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [kind, setKind] = useState<RequestKind>('outfit');
   const [session, setSession] = useState(0);
@@ -188,7 +192,11 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
   const now = REQUEST_KINDS.find(k => k.key === kind)!;
   const open = (k: RequestKind) => { setKind(k); setSession(n => n + 1); requestAnimationFrame(() => ref.current?.showModal()); };
   const close = () => ref.current?.close();
-  const done = (m: string) => { close(); onSent(m); announceJobs(); };
+  const done = (m: string, ok = true) => {
+    const from = fly && ok ? ref.current?.getBoundingClientRect() : null;
+    close(); onSent(m); announceJobs();
+    if (from) flyToRoom(from, ROOM_OF[kind]);
+  };
   const dialog = (
     <dialog ref={ref} className="compose-dialog" data-kind={kind} aria-labelledby="compose-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div className="dialog-top">
