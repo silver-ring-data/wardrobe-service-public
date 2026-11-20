@@ -494,6 +494,9 @@ export async function stageRepair(id: number, buf: Buffer): Promise<{ path: stri
   const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
   if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
   await setJobResult(id, { clothes_id: clothesId, mode: 'repair', image: path, bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+  // 다시 손질에서 참고로 쓴 지난 수선 상품컷은 새 상품컷이 들어왔으니 지운다
+  const old = feedbackOf(job)?.previous?.image;
+  if (old && old !== path) await dropStaged(old);
   return { path };
 }
 
@@ -547,7 +550,7 @@ export async function editPressing(id: number, e: PressEdit) {
 
 /** 다시 손질: 만든 상품컷을 버리고, 고칠 점을 남겨 다시 맡긴다 */
 /**
- * 다시 손질의 고칠 점과 지난 결과. 지난 결과가 있으면 작업자는 그 상품컷을 참고 사진으로 고칠 점만 반영한다.
+ * 다시 손질(새 옷 맡기기·수선)의 고칠 점과 지난 결과. 지난 결과가 있으면 작업자는 그 상품컷을 참고 사진으로 고칠 점만 반영한다.
  * previous: 확인 대기였던 상품컷, 없으면 검수에서 떨어진 마지막 시도와 그때의 분석
  * earlier: 그 전에 다시 손질하며 적은 고칠 점 (오래된 순). 분석이 앞의 고칠 점을 되돌리지 않도록 함께 넘긴다
  */
@@ -559,20 +562,15 @@ export async function repressJob(id: number, memo: string) {
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
   const note = memo.trim().slice(0, 300);
-  if (isRepair(job)) {
-    // 수선은 작업의 고칠 점을 바꿔 처음부터 다시 만든다
-    if (r?.image && r.applied === false) await dropStaged(r.image);
-    await dropAttempts(job);
-    const input = note ? { ...job.input, memo: note } : job.input;
-    const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
-    if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
-    return;
-  }
-  // 새 옷: 등록 메모는 그대로 두고, 고칠 점은 지난 결과와 함께 작업에 담는다 (고칠 점이 없으면 처음부터 다시)
+  // 처음 요청(새 옷의 등록 메모, 수선의 input.memo)은 그대로 두고, 고칠 점은 지난 결과와 함께 작업에 담는다 (고칠 점이 없으면 처음부터 다시)
   const failed = job.status === 'failed' ? job.result as ReviewFailedResult | null : null;
   const last = failed?.attempts.at(-1);
+  // 지난 결과의 분류: 새 옷은 결과·분석에서, 수선은 맡길 때 담은 그 옷의 분류에서 가져온다
+  const i = job.input as { seg?: string; subtype?: string; name?: string; option?: string; attrs?: Record<string, string> };
+  const repairInfo = { seg: String(i.seg || r?.seg || ''), subtype: i.subtype ?? '', name: String(i.name || r?.name || ''), option: i.option ?? '', attrs: i.attrs ?? {} };
   const previous: PressFeedback['previous'] = !note ? undefined
-    : r?.image && r.applied === false ? { image: r.image, seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }
+    : r?.image && r.applied === false ? { image: r.image, ...(isRepair(job) ? repairInfo : { seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }) }
+    : last && isRepair(job) ? { image: last.image, ...repairInfo }
     : last && failed?.analysis ? { image: last.image, seg: failed.analysis.seg, subtype: failed.analysis.subtype ?? '', name: failed.analysis.name, option: failed.analysis.option ?? '', attrs: failed.analysis.attrs ?? {} }
     : undefined;
   if (r?.image && r.applied === false && r.image !== previous?.image) await dropStaged(r.image);
