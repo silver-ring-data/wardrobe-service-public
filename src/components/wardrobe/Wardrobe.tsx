@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { cat, colorOf, floorOf, type Item } from '@/lib/wardrobe';
 import { Building } from './Building';
@@ -29,6 +30,17 @@ const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matche
 
 export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
+  // 옷장 화면은 다른 화면에 갔다 와도 지워지지 않고 보존된다(Cache Components). 처음 받은 목록을 들고 있으면
+  // 컨시어지에서 진열한 옷이 대기 중 모습으로 남으므로, 서버에서 새 목록이 오면 바꾸고 다시 보일 때 새로 받는다
+  const router = useRouter();
+  const [serverItems, setServerItems] = useState(initialItems);
+  if (dataMode === 'supabase' && initialItems !== serverItems) { setServerItems(initialItems); setItems(initialItems); }
+  const shown = useRef(false);
+  useEffect(() => {
+    if (dataMode !== 'supabase') return;
+    if (shown.current) router.refresh();
+    shown.current = true;
+  }, [dataMode, router]);
   const [floor, setFloor] = useState(initialFloor);
   const [mode, setModeState] = useState<Mode>('boutique');
   const [listView, setListViewState] = useState<ListViewKind>('grid');
