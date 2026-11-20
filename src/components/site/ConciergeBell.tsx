@@ -8,6 +8,7 @@ import type { JobSummary } from '@/lib/ai-jobs';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
 import { KIND_ICON } from './ConciergeRequest';
+import { NAV } from './PageFade';
 
 /**
  * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착샷 · 살까 말까 · 옷 등록 · 쪽지 답장)의 알림을 어느 화면에서든 본다.
@@ -248,7 +249,7 @@ export function ConciergeBell() {
                   ))}</ol>
                 </section>
               ))}
-              <Link className="bell-more" href="/ai" onClick={() => setOpen(false)}>컨시어지에서 모두 보기 ›</Link>
+              <Link transitionTypes={NAV} className="bell-more" href="/ai" onClick={() => setOpen(false)}>컨시어지에서 모두 보기 ›</Link>
             </>}
           </div>
         </div>,

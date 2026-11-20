@@ -7,6 +7,7 @@ import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
 import { ShotForm } from './LookShot';
+import { NAV } from './PageFade';
 
 // 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까 · 비교). 컨시어지 페이지와 Styling room이 같은 창을 연다.
 // 요청과 결과는 모두 컨시어지에 모이고, Styling room에서는 담은 옷으로 바로 부탁할 수 있다.
@@ -83,7 +84,7 @@ function ShotRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: 
     <div className="letter-compose">
       <span className="eyebrow">LOOK SHOT</span>
       <p className="muted">착샷은 Styling room에 담은 옷으로 만들어요. 옷장에서 두 벌 이상 담아 주세요.</p>
-      <Link className="button" href="/wardrobe">옷장으로</Link>
+      <Link transitionTypes={NAV} className="button" href="/wardrobe">옷장으로</Link>
     </div>
   );
   return (

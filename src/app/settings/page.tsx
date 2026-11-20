@@ -7,6 +7,7 @@ import { logout } from '@/app/login/actions';
 import { getAiStatus, getModelFaceView } from '@/app/ai-job-actions';
 import { ModelDesk } from '@/components/site/ModelDesk';
 import { AiConnection } from '@/components/site/AiConnection';
+import { PageFade } from '@/components/site/PageFade';
 
 export const metadata: Metadata = { title: '설정' };
 
@@ -49,5 +50,5 @@ async function Model() {
 }
 
 export default function SettingsPage() {
-  return <SettingsView ai={<Suspense><Ai /><Model /></Suspense>} account={<Suspense><Account /></Suspense>} />;
+  return <PageFade><SettingsView ai={<Suspense><Ai /><Model /></Suspense>} account={<Suspense><Account /></Suspense>} /></PageFade>;
 }

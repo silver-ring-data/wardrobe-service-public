@@ -8,6 +8,7 @@ import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
 import { askConfirm } from './ConfirmDialog';
+import { NAV } from './PageFade';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
 // 권: 「All Looks」(착샷이 있는 룩 전부) + 주인이 착샷을 골라 엮은 권(계절, 분위기 등).
@@ -360,7 +361,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
         </div> : (
-          <div className="empty"><p>살롱에는 착샷이 있는 룩이 실려요. 컨시어지 102 포토 스튜디오에 착샷을 맡기면, 완성된 룩이 여기에 실려요.</p>{!readOnly && <Link className="button" href="/ai">컨시어지로 가기</Link>}</div>
+          <div className="empty"><p>살롱에는 착샷이 있는 룩이 실려요. 컨시어지 102 포토 스튜디오에 착샷을 맡기면, 완성된 룩이 여기에 실려요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
         )}
       </div>
       {/* 책상: 상판만 보인다 */}

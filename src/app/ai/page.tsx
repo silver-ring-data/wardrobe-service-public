@@ -5,6 +5,7 @@ import { getAiStatus, listAiJobs } from '@/app/ai-job-actions';
 import { getItems } from '@/lib/data';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { AiDesk } from '@/components/site/AiDesk';
+import { PageFade } from '@/components/site/PageFade';
 
 export const metadata: Metadata = { title: '컨시어지' };
 
@@ -23,5 +24,5 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {
-  return <Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData scene={searchParams.then(q => q.demo)} open={searchParams.then(q => q.open)} /></Suspense>;
+  return <PageFade><Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData scene={searchParams.then(q => q.demo)} open={searchParams.then(q => q.open)} /></Suspense></PageFade>;
 }
