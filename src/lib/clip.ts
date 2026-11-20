@@ -99,6 +99,7 @@ const SITE_SUFFIX = ['에이블리', '당근 중고거래', '번개장터', '네
 /**
  * 북마크 바에 끌어다 놓을 버튼의 코드를 만든다. origin은 앱 주소(배포·로컬에 따라 다르다).
  * 버튼이 하는 일: 상품명·사이트 이름·링크와 사진 후보를 모아, 앱 주소의 # 뒤에 담아 새 탭(이름 maison-clip)으로 연다.
+ * t(누른 시각)를 함께 담아, 같은 상품 페이지에서 다시 눌러도 주소가 달라져 앱이 새로 받는다 (앱은 t를 읽지 않는다).
  * 사진 후보 규칙(쇼핑몰별 규칙은 두지 않는다): 대표 사진(og:image)을 맨 앞에 두고, 아래는 뺀다.
  * - 크기를 모르거나 짧은 변이 250px 미만인 이미지, 가로가 세로의 2배를 넘는 띠 배너, SVG
  * - 화면에 그려진 폭이 가장 큰 사진의 절반 미만인 이미지 (추천 상품 카드·로고·아이콘. 원본이 커도 작게 그려진다)
@@ -132,7 +133,7 @@ if(a){const t=abs(a.getAttribute('href')||'');if(t&&!/^javascript:/i.test(t)&&t.
 cand.push({src,w:loaded?im.naturalWidth:0,h:loaded?im.naturalHeight:0,rw:r.width})}
 const top=Math.max(0,...cand.map(c=>c.rw));
 for(const c of cand){if(c.rw<top/2)continue;add(c.src,c.w,c.h);if(out.length>=60)break}
-const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},title:m('og:title')||document.title,site:m('og:site_name'),url:here,images:out};
+const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},t:Date.now(),title:m('og:title')||document.title,site:m('og:site_name'),url:here,images:out};
 const win=window.open(O+${JSON.stringify(CLIP_PAGE + CLIP_HASH)}+encodeURIComponent(JSON.stringify(data)),'maison-clip');
 if(!win)alert('팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.');
 })();`;

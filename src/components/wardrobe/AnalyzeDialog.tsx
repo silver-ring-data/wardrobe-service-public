@@ -69,9 +69,12 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       if (fileInput.current) fileInput.current.value = '';
     };
 
-    // 버튼으로 가져온 상품으로 창을 채운다: 이름·링크와 사진 후보. 대표 사진은 첫 후보(대개 og:image)로 미리 고른다
+    // 버튼으로 가져온 상품으로 창을 채운다: 이름·링크와 사진 후보. 대표 사진은 첫 후보(대개 og:image)로 미리 고른다.
+    // 한 번 채운 상품은 다시 채우지 않는다: 옷장 화면이 보존됐다 다시 보이면 이 효과가 다시 돌아, 맡긴 상품이 창에 되살아났다
+    const filledClip = useRef<Clip | null>(null);
     useEffect(() => {
-      if (!clip) return;
+      if (!clip || filledClip.current === clip) return;
+      filledClip.current = clip;
       reset();
       const choices = clip.images.map(i => i.src);
       setSource({ kind: 'link', url: clip.url, preview: choices[0] || '', choices });
