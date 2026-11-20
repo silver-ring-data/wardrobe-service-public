@@ -68,8 +68,11 @@ body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { 
 .building-layout [data-bay=bracelets] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
 .building-layout [data-bay=jewelry] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
 .building-layout [data-bay=hats] .building-products { grid-template-columns: 1fr; grid-template-rows: repeat(3,minmax(0,1fr)); }
-.building-layout [data-bay=hair] .building-products, .building-layout [data-bay=eyes] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
-.building-layout [data-bay=belts] .building-products,.building-layout [data-bay=scarves] .building-products,.building-layout [data-bay=legwear] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: 1fr; }
+/* 헤어 소품은 작은 물건이라 3×3, 스카프·레그웨어는 3열 한 줄이면 칸이 좁고 길어 상품이 작게 바닥에 붙으므로 2×2로 위 줄까지 쓴다 */
+.building-layout [data-bay=hair] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
+.building-layout [data-bay=eyes] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
+.building-layout [data-bay=belts] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: 1fr; }
+.building-layout [data-bay=scarves] .building-products,.building-layout [data-bay=legwear] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
 
 /* 층(.sketch-floor) 기본값. 층 제목(h2)은 화면에서 숨기고 스크린리더용으로 둔다. */
 .maison-building { width: 100%; margin: 0; aspect-ratio: auto; }

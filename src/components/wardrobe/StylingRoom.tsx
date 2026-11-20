@@ -17,16 +17,16 @@ export const fittingZones = {
   ears: ['귀', 61, 7, 20, 13, 8],
   choker: ['목', 40, 12, 19, 7, 9],
   necklace: ['상의 목 부분', 37, 12, 26, 16, 9],
-  scarf: ['목과 어깨', 69, 48, 26, 38, 7],
+  scarf: ['가방 위', 62, 3, 32, 24, 7],   // 오른쪽 줄: 스카프(위) · 가방(아래)
   outer: ['아우터', 0, 8, 54, 74, 3],
   top: ['상의', 24, 10, 52, 46, 5],
   dress: ['원피스 · 셋업', 23, 10, 54, 82, 4],
   belt: ['허리', 29, 46, 30, 9, 7],
   bottom: ['하의', 24, 35, 52, 41, 4],   // 상의와 같은 폭: 옷장 진열처럼 한 벌 폭을 같게 둔다
   legwear: ['레그웨어', 31, 57, 36, 15, 1],
-  tights: ['스타킹', 6, 36, 88, 41, 1],
-  // 레그워머는 길쭉해 낮은 칸에 맞추면 신발보다 훨씬 작아진다. 신발 윗부분을 덮어 신으므로 칸을 키워 신발 칸 위쪽에 걸친다
-  warmers: ['레그워머', 31, 54, 38, 24, 8],
+  tights: ['스타킹', 30, 44, 40, 38, 1],   // 다리 자리. 스커트·레그워머가 위에 겹쳐도 다리가 보이게 폭을 하의에 맞춘다
+  // 레그워머는 종아리 아래쪽에서 신발 윗부분을 덮는다. 너무 크면 스타킹을 다 가리므로 종아리 높이만 쓴다
+  warmers: ['레그워머', 33, 61, 34, 18, 8],
   wrist: ['손목', 15, 58, 15, 10, 8],
   hand: ['손', 15, 67, 14, 8, 8],
   bag: ['하의 오른쪽', 62, 27, 26, 24, 6],
@@ -44,6 +44,20 @@ const subtypeZones: Partial<Record<string, FittingSlot>> = {
   시계: 'wrist', 팔찌: 'wrist', 반지: 'hand',
 };
 
+// 소분류가 비어 있는 옷은 상품명으로 자리를 찾는다 (예전 등록분·소분류를 안 고른 옷)
+const nameZones: [RegExp, FittingSlot][] = [
+  [/모자|베레모|비니|버킷햇|볼캡|\bcap\b|\bhat\b|\bberet\b/i, 'hat'],
+  [/머리핀|헤어핀|집게핀|똑딱핀|머리띠|헤어밴드|곱창|스크런치|헤어/i, 'hair'],
+  [/선글라스|안경/, 'eyes'],
+  [/귀걸이|귀찌|이어커프/, 'ears'],
+  [/초커/, 'choker'],
+  [/목걸이/, 'necklace'],
+  [/스카프|머플러|목도리|숄/, 'scarf'],
+  [/벨트/, 'belt'],
+  [/시계|팔찌/, 'wrist'],
+  [/반지/, 'hand'],
+];
+
 export function fittingSlot(item: Item): FittingSlot {
   const subtype = String(item.attrs.subtype ?? '').trim();
   const itemRole = role(item);
@@ -52,7 +66,9 @@ export function fittingSlot(item: Item): FittingSlot {
   if (itemRole === 'acc' && /레그\s*(웨어|워머)|양말|삭스|스타킹|타이츠|leg\s*(wear|warmers?)|\bsocks?\b|\btights\b/i.test(subtype + ' ' + item.name)) {
     return 'legwear';
   }
-  return subtypeZones[subtype] ?? itemRole;
+  if (subtypeZones[subtype]) return subtypeZones[subtype]!;
+  if (itemRole === 'acc' && (!subtype || subtype === '기타')) for (const [re, slot] of nameZones) if (re.test(item.name)) return slot;
+  return itemRole;
 }
 type Result = { items: Item[]; added: number[]; reason: string };
 
