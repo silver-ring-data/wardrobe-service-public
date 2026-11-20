@@ -26,7 +26,17 @@ const pageOf = (path: string): Page | null =>
  * 로그인·연결 허용 화면처럼 메뉴가 없는 주소에서는 숨긴다. 로그아웃은 설정 화면에 있다
  */
 export function SiteHeader() {
-  const active = pageOf(usePathname() ?? '');
+  const pathname = usePathname() ?? '';
+  const active = pageOf(pathname);
+  // 화면을 옮기면 떠난 화면은 지워지지 않고 숨겨진다(Cache Components). 그 안에 열려 있던 모달 창은 보이지 않은 채
+  // 남아 새 화면 전체의 클릭을 막고, 돌아오면 다시 떠 있다. 주소가 바뀌면 보이지 않는 모달을 닫는다
+  useEffect(() => {
+    // 숨겨지는 것은 새 화면을 그린 뒤라서 한 프레임 기다린다
+    const id = requestAnimationFrame(() => {
+      document.querySelectorAll('dialog').forEach(d => { if (d.open && d.matches(':modal') && !d.checkVisibility()) d.close(); });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [pathname]);
   const onWardrobe = active === 'wardrobe';
   const toFloor = (e: React.MouseEvent, floor: number) => {
     if (!onWardrobe) return;

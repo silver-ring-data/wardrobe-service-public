@@ -37,6 +37,8 @@ if (TOKEN.length < 32 || !/^https?:\/\//.test(BASE) || !DIR) {
   process.exit(1);
 }
 const POLL_MS = 15_000;
+/** 작업 중에 확인 시각을 남기는 간격. 앱의 「자리 비움」 기준(AI 연결이 켜졌을 때 2분)보다 짧게 둔다 */
+const HEARTBEAT_MS = 60_000;
 /** AI 연결이 꺼져 있을 때 확인 간격 */
 const IDLE_MS = 60_000;
 const STEP_TIMEOUT = 8 * 60_000;
@@ -676,6 +678,13 @@ async function processLookImage(job: Job, work: string) {
 async function processJob(job: Job) {
   const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
   if (!ok) return;
+  // 작업 하나가 몇 분 걸리므로 처리하는 동안에도 1분마다 확인 시각을 남긴다.
+  // 앱은 마지막 확인에서 2분이 지나면 「자리 비움」으로 보이므로, 작업과 작업 사이에만 남기면 작업 중에 자리 비움이 뜬다
+  const beat = setInterval(() => { aiEnabled().catch(() => {}); }, HEARTBEAT_MS);
+  try { await runJob(job); } finally { clearInterval(beat); }
+}
+
+async function runJob(job: Job) {
   const work = path.join(WORK, `job-${job.id}`);
   rmSync(work, { recursive: true, force: true });
   mkdirSync(work, { recursive: true });
