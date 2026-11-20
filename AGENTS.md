@@ -29,6 +29,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | secret 키·비밀번호를 코드·커밋·채팅에 넣지 않기 | `SUPABASE_SERVICE_ROLE_KEY` 하나로 DB·사진 전부 읽고 지울 수 있음 |
 | Supabase 키는 서버(서버 액션·route)에서만 | 브라우저로 나가면 안 됨 |
 | 쓰기 서버 액션은 `isOwner()` 확인 유지 | 구경용(`GUEST_PASSWORD`)은 보기만 |
+| 지우는 동작(삭제·취소·기록 지우기·숨기기)은 버튼을 누른 뒤 `askConfirm()`(`src/components/site/ConfirmDialog.tsx`) 확인 창을 거치기. 문구에 무엇이 지워지는지, 되돌릴 수 있는지 적기 | 사진·결과는 되돌릴 수 없다. 새로 만드는 삭제도 같은 창을 쓴다 |
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
 | 계약을 바꾸기 전에 `docs/contracts.md`와 `grep`으로 참조처를 찾고 영향 표를 보여 주기 | DB·PC 작업자·ChatGPT 연결처럼 앱 밖에서 도는 것이 같이 바뀌어야 한다 |
 | 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본만 |
