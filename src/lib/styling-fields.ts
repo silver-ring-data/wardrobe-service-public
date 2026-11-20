@@ -64,3 +64,14 @@ export function stylingAttrs(item: Item): Attrs {
   return attrs;
 }
 
+
+/** 분류와 상관없이 늘 두는 속성 칸 (정보 수정 창의 색·소재·스타일 열, 구매 사이즈) */
+const COMMON_LABELS: [string, string][] = [
+  ['color', '색상'], ['point', '포인트'], ['material', '소재'], ['pattern', '무늬'],
+  ['season', '계절'], ['tpo', '용도'], ['mood', '분위기'], ['purchase_size', '구매 사이즈'],
+];
+
+/** 분류에 맞는 속성 칸 이름표. 프레싱 룸 확인 화면에서 값 목록을 보일 때 쓴다 */
+export function attrLabels(seg: string, subtype = ''): [string, string][] {
+  return [...COMMON_LABELS, ...stylingFields({ seg, attrs: { subtype } } as Item)];
+}

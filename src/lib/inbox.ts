@@ -8,6 +8,8 @@ import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 export const INBOX_PREFIX = 'products/inbox/';
+/** 이름 없이 맡긴 옷의 임시 이름 */
+const PENDING_NAME = '상품컷 대기 중인 옷';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 const MAX_ORIGINAL = 8 * 1024 * 1024;
 
@@ -42,7 +44,7 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   const size = p.image.buf instanceof Blob ? p.image.buf.size : p.image.buf.length;
   if (size > MAX_ORIGINAL) throw new InboxError('사진은 8MB 이하만 올릴 수 있습니다.');
   const seg: Seg = p.seg && isSeg(p.seg) ? p.seg : 'top';
-  const name = (p.name || '').trim().slice(0, 200) || '상품컷 대기 중인 옷';
+  const name = (p.name || '').trim().slice(0, 200) || PENDING_NAME;
   const { attrs, dropped } = cleanAttrs(p.attrs ?? {}, { seg, name, attrs: { subtype: p.subtype } });
   const subtype = validSubtype(seg, p.subtype || '');
   const memo = (p.memo || '').trim().slice(0, 300);
@@ -97,7 +99,11 @@ export async function inboxOriginal(id: number): Promise<Blob> {
 
 export type Completion = { cut: Buffer; seg: string; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined> };
 /** 만들어 저장해 둔 상품컷과 분류. 주인이 확인하면 옷에 반영한다 (프레싱 룸 작업의 결과에 담긴다) */
-export type Staged = { image: string; bounds: unknown; seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string> };
+export type Staged = {
+  image: string; bounds: unknown; seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>;
+  /** 주인이 등록할 때 넣은 값이 그대로 남은 칸(속성 키, name, option). 나머지는 분석이 채운 값이다. 없으면 예전 결과다 */
+  owner_keys?: string[];
+};
 
 /**
  * 만든 상품컷을 새 경로에 저장하고 분류를 정리해 돌려준다. 옷은 아직 바꾸지 않는다(확인 대기).
@@ -120,7 +126,7 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
  * 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다).
  * 등록할 때 주인이 넣은 속성(it.attrs)은 분석 값보다 우선한다. 분류(subtype)와 메모(notes)는 제외한다.
  */
-export function stagedFrom(it: Pick<Item, 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
+export function stagedFrom(it: Pick<Item, 'name' | 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
   if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
   const name = c.name.trim().slice(0, 200);
   if (!name) throw new InboxError('상품명이 필요합니다.');
@@ -129,7 +135,11 @@ export function stagedFrom(it: Pick<Item, 'option' | 'attrs'>, image: string, bo
   const { attrs, dropped } = cleanAttrs({ ...c.attrs, ...owner }, { seg, name, attrs: { subtype: c.subtype } });
   const subtype = validSubtype(seg, c.subtype || '');
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
-  return { staged: { image, bounds, seg, subtype, name, option: (c.option ?? it.option ?? '').trim().slice(0, 200), attrs: clean }, dropped };
+  const option = (c.option ?? it.option ?? '').trim().slice(0, 200);
+  const ownerKeys = Object.keys(owner).filter(k => clean[k] === owner[k]);
+  if (it.name && it.name !== PENDING_NAME && it.name.trim() === name) ownerKeys.push('name');
+  if (it.option?.trim() && it.option.trim() === option) ownerKeys.push('option');
+  return { staged: { image, bounds, seg, subtype, name, option, attrs: clean, owner_keys: ownerKeys }, dropped };
 }
 
 /** 대기 중인 옷 (검수 불통과 사진을 고를 때 원래 옵션을 읽는다) */
