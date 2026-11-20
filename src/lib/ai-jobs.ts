@@ -1,14 +1,19 @@
 import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
+import { applyStaged, dropStaged, inboxItem, setInboxNote, stagedFrom, type Staged } from '@/lib/inbox';
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
-import { normalizeCut } from '@/lib/cut';
+import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 
-export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question';
+// pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
+//   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
+//   결과는 확인 대기(applied: false)로 끝나고, 주인이 「진열에 걸기」를 누르면 진열하고 applied: true가 된다. applied가 없는 예전 결과는 진열 완료다
+export type JobKind = 'purchase' | 'outfit' | 'look_image' | 'model_samples' | 'compare' | 'question' | 'pressing';
 export type JobStatus = 'pending' | 'running' | 'done' | 'failed';
 export type AiJob = {
   id: number; kind: JobKind; status: JobStatus; input: Record<string, unknown>; image: string | null;
@@ -52,8 +57,11 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
   const paths: string[] = [];
   for (const [i, p] of photos.entries()) {
     if (!IMAGE_TYPE.test(p.type)) throw new JobError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
-    const path = `${JOB_IMAGE_PREFIX}${Date.now()}-${i}.${p.type.split('/')[1].replace('jpeg', 'jpg')}`;
-    const up = await client.storage.from(BUCKET).upload(path, p.buf, { contentType: p.type });
+    // 원본은 저장하기 전에 줄인다 (src/lib/cut.ts의 shrinkOriginal)
+    let small: Awaited<ReturnType<typeof shrinkOriginal>>;
+    try { small = await shrinkOriginal(p.buf); } catch { throw new JobError('사진을 읽지 못했습니다. 다른 사진으로 넣어 주세요.'); }
+    const path = `${JOB_IMAGE_PREFIX}${Date.now()}-${i}.webp`;
+    const up = await client.storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
     if (up.error) throw new JobError('사진을 올리지 못했습니다: ' + up.error.message);
     paths.push(path);
   }
@@ -74,6 +82,61 @@ export async function listJobs(limit = 60): Promise<AiJob[]> {
   const { data, error } = await db().from('ai_jobs').select('*').order('id', { ascending: false }).limit(limit);
   if (error) throw new JobError('작업 목록을 불러오지 못했습니다: ' + error.message);
   return data as AiJob[];
+}
+
+/**
+ * 알림용 작업 요약. 무거운 input·result 대신 제목과 사진에 쓸 값만 읽는다 (상단바가 1분마다 부르므로 전송량을 줄인다).
+ * thumb: 그 요청의 사진 주소 (컨시어지 photoOf와 같은 규칙, 아래 thumbPath)
+ */
+export type JobSummary = {
+  id: number; kind: JobKind; status: JobStatus; error: string; created_at: string; updated_at: string;
+  title: string | null; request: string | null; name: string | null; parent_id: string | null; thumb: string | null;
+  /** 프레싱 결과의 applied ('false'면 확인 대기) */
+  applied: string | null;
+  /** 검수 불통과로 끝난 요청의 첫 시도 사진 (있으면 「확인 필요」) */
+  try0: string | null;
+};
+/** 사진을 고르는 데 쓰는 값 (요약을 만들 때만 쓴다) */
+export type ThumbSource = {
+  kind: JobKind; status: JobStatus; image: string | null; shot: string | null; try0?: string | null; in_image: string | null; in_image0: string | null;
+  clothes_id: string | null; base0: string | null; item0: string | null;
+};
+
+/**
+ * 요청 한 건의 사진: 완료된 착샷·옷 등록은 결과 사진, 옷 등록은 맡긴 원본, 살까 말까는 후보 사진, 그 밖은 기준 옷의 사진.
+ * 옷 사진이 필요하면 { clothes: id }를 돌려주고, 부르는 쪽이 옷장에서 찾는다
+ */
+export function thumbPath(t: ThumbSource): string | { clothes: number } | null {
+  const done = t.status === 'done';
+  if (t.status === 'failed' && t.try0) return t.try0;
+  if (done && (t.kind === 'look_image' || t.kind === 'pressing') && t.shot) return t.shot;
+  if (t.image) return t.image;
+  if (t.kind === 'pressing') return t.in_image ?? (t.clothes_id ? { clothes: Number(t.clothes_id) } : null);
+  if (t.kind === 'compare') return t.in_image0;
+  const id = Number(t.base0 ?? t.item0);
+  return id ? { clothes: id } : null;
+}
+
+export async function listJobSummaries(limit = 40): Promise<JobSummary[]> {
+  const { data, error } = await db().from('ai_jobs')
+    .select('id,kind,status,error,created_at,updated_at,image,title:input->>title,request:input->>request,name:input->>name,parent_id:input->>parent_id,applied:result->>applied,try0:result->attempts->0->>image,'
+      + 'shot:result->>image,in_image:input->>image,in_image0:input->images->>0,clothes_id:input->>clothes_id,base0:input->base_ids->>0,item0:input->item_ids->>0')
+    .order('id', { ascending: false }).limit(limit);
+  if (error) throw new JobError('작업 요약을 불러오지 못했습니다: ' + error.message);
+  const rows = data as unknown as (Omit<JobSummary, 'thumb'> & ThumbSource)[];
+  // 옷 사진이 필요한 요청의 옷만 한 번에 찾는다
+  const picks = rows.map(r => thumbPath(r));
+  const ids = [...new Set(picks.flatMap(p => p && typeof p === 'object' ? [p.clothes] : []))];
+  const clothes = new Map<number, string | null>();
+  if (ids.length) {
+    const { data: cs } = await db().from('clothes').select('id,image,thumb_url').in('id', ids);
+    for (const c of (cs ?? []) as { id: number; image: string | null; thumb_url: string | null }[]) clothes.set(c.id, c.image ? imgUrl(c.image) : c.thumb_url);
+  }
+  return rows.map((r, i) => {
+    const p = picks[i];
+    const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
+    return { id: r.id, kind: r.kind, status: r.status, error: r.error, created_at: r.created_at, updated_at: r.updated_at, title: r.title, request: r.request, name: r.name, parent_id: r.parent_id, applied: r.applied ?? null, try0: r.try0 ?? null, thumb };
+  });
 }
 
 export async function pendingJobs(): Promise<AiJob[]> {
@@ -115,26 +178,121 @@ export async function setJobResult(id: number, result: Record<string, unknown>) 
   if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
 }
 
-export async function failJob(id: number, message: string) {
-  const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', id);
+/** 실패로 끝낸다. 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다 */
+export async function failJob(id: number, message: string, result?: ReviewFailedResult) {
+  const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('실패 상태를 저장하지 못했습니다: ' + error.message);
 }
 
-/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 */
+// ── 검수 불통과: 시도한 사진을 주인이 보고 고르거나, 고칠 점을 다듬어 다시 만든다 ──
+/** 검수에서 떨어진 시도 한 번. 상품컷 시도는 영역(bounds)도 담는다 */
+export type Attempt = { image: string; bounds?: unknown; problems: string[] };
+/**
+ * 검수 불통과로 끝난 작업의 결과(status: failed). 착샷은 스타일리스트 한마디(comment),
+ * 새 옷 상품컷은 고를 때 쓸 분석 값(analysis)을 함께 담는다
+ */
+export type ReviewFailedResult = { attempts: Attempt[]; comment?: string; analysis?: { seg: string; subtype?: string; name: string; option?: string; attrs?: Record<string, string> } };
+const ATTEMPT_PREFIXES = ['products/looks/', 'products/user/'];
+
+/** 작업자가 보낸 시도 목록을 정리한다 (경로·의견만, 최대 3개) */
+export function cleanAttempts(raw: unknown): ReviewFailedResult | undefined {
+  const r = raw as Partial<ReviewFailedResult> | null;
+  const attempts = (Array.isArray(r?.attempts) ? r!.attempts : []).slice(0, 3)
+    .map(a => ({ image: String(a?.image ?? ''), ...(a?.bounds ? { bounds: a.bounds } : {}), problems: (Array.isArray(a?.problems) ? a.problems : []).slice(0, 6).map(p => str(p, 200)).filter(Boolean) }))
+    .filter(a => ATTEMPT_PREFIXES.some(p => a.image.startsWith(p)));
+  if (!attempts.length) return undefined;
+  const an = r?.analysis;
+  return {
+    attempts, ...(r?.comment ? { comment: str(r.comment, 200) } : {}),
+    ...(an?.seg && an?.name ? { analysis: { seg: str(an.seg, 20), subtype: str(an.subtype, 40), name: str(an.name, 200), option: str(an.option, 200), attrs: Object.fromEntries(Object.entries(an.attrs ?? {}).map(([k, v]) => [str(k, 40), str(v, 200)])) } } : {}),
+  };
+}
+
+const attemptsOf = (job: Pick<AiJob, 'status' | 'result'>) =>
+  job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
+
+/** 시도한 사진 파일을 지운다 (keep은 남긴다) */
+async function dropAttempts(job: Pick<AiJob, 'status' | 'result'>, keep?: string) {
+  const files = attemptsOf(job).map(a => a.image).filter(p => p !== keep && ATTEMPT_PREFIXES.some(x => p.startsWith(x)));
+  if (files.length) await db().storage.from(BUCKET).remove(files);
+}
+
+/** 작업자가 만든 상품컷 시도를 상품컷 규격으로 정리해 저장한다 (검수 불통과 때 주인이 볼 수 있게) */
+export async function saveAttemptCut(id: number, buf: Buffer): Promise<{ path: string; bounds: Item['bounds'] }> {
+  const job = await getJob(id);
+  if (job.kind !== 'pressing' || job.status !== 'running') throw new JobError('손질 중인 작업이 아닙니다.');
+  const { webp, bounds } = await normalizeCut(buf);
+  const path = `products/user/${Number(job.input.clothes_id)}-${Date.now()}-try.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  return { path, bounds };
+}
+
+/**
+ * 이 사진 쓰기: 검수에서 떨어진 시도 중 하나를 주인이 골라 통과시킨다.
+ * 착샷은 완성된 착샷이 되고(룩북에 저장할 수 있다), 상품컷은 바로 진열에 건다(주인이 이미 보고 골랐다)
+ */
+export async function acceptAttempt(id: number, index: number) {
+  const job = await getJob(id);
+  const r = job.result as ReviewFailedResult | null;
+  const att = attemptsOf(job)[index];
+  if (!r || !att) throw new JobError('고를 수 있는 사진이 없습니다.');
+  if (job.kind === 'look_image') {
+    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) });
+  } else if (job.kind === 'pressing') {
+    const clothesId = Number(job.input.clothes_id);
+    if (isRepair(job)) {
+      const { data: it, error } = await db().from('clothes').select('seg,name,image').eq('id', clothesId).maybeSingle();
+      if (error || !it) throw new JobError('수선할 옷을 찾지 못했습니다.');
+      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+    } else {
+      if (!r.analysis) throw new JobError('분류 정보가 없어 이 사진을 쓸 수 없습니다. 다시 맡겨 주세요.');
+      const { staged } = stagedFrom(await inboxItem(clothesId), att.image, att.bounds, { ...r.analysis, attrs: r.analysis.attrs ?? {} });
+      await finishJob(id, { ...staged, clothes_id: clothesId, applied: false });
+    }
+    await applyPressing(id);
+  } else throw new JobError('사진을 고를 수 있는 요청이 아닙니다.');
+  await dropAttempts(job, att.image);
+}
+
+/** 착샷 고쳐서 다시 만들기: 주인이 다듬은 고칠 점을 남기고 다시 대기로 돌린다 (줄마다 하나) */
+export async function retryWithFix(id: number, fix: string) {
+  const job = await getJob(id);
+  if (job.kind !== 'look_image' || job.status !== 'failed') throw new JobError('다시 만들 수 있는 착샷이 아닙니다.');
+  await dropAttempts(job);
+  const input = { ...job.input, fix: fix.trim().slice(0, 600) };
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
+}
+
+/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 (검수 불통과 사진은 지운다) */
 export async function retryJob(id: number) {
+  await dropAttempts(await getJob(id));
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
 }
 
-/** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다 */
+/** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다.
+ * 아직 진열되지 않은 맡김(pressing)을 지우면 그 옷도 숨긴다 (맡김 취소. 지우지 않고 숨기는 것은 옷장의 숨기기와 같다) */
 export async function deleteJob(id: number) {
   const job = await getJob(id);
+  const staged = awaitingReview(job) ? (job.result as PressingResult).image : null;
+  // 새 옷의 맡김 취소는 옷을 숨긴다. 수선 취소는 옷을 그대로 둔다
+  if (job.kind === 'pressing' && !isRepair(job) && (job.status !== 'done' || staged)) {
+    const clothesId = Number(job.input.clothes_id);
+    if (Number.isInteger(clothesId)) {
+      const { error } = await db().from('clothes').update({ hidden: true }).eq('id', clothesId).eq('prepared', false);
+      if (error) throw new JobError('맡긴 옷을 정리하지 못했습니다: ' + error.message);
+    }
+  }
   const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
   const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
     .filter((p): p is string => !!p && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
   if (files.length) await db().storage.from(BUCKET).remove(files);
+  if (staged) await dropStaged(staged);
+  await dropAttempts(job);
   if (job.kind !== 'question') {
     const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
     if (error) throw new JobError('질문을 지우지 못했습니다: ' + error.message);
@@ -275,6 +433,95 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
 }
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────
+/**
+ * 프레싱 룸 결과. 확인 대기 중에는 만들어 둔 상품컷과 분류(Staged)를 담고 applied: false.
+ * 진열에 걸면 applied: true. applied가 없는 예전 결과는 진열된 옷(진열 완료)이다
+ */
+export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
+const isRepair = (job: Pick<AiJob, 'input'>) => job.input.mode === 'repair';
+/** 프레싱 결과가 주인의 확인을 기다리는가 */
+export const awaitingReview = (job: Pick<AiJob, 'kind' | 'status' | 'result'>) =>
+  job.kind === 'pressing' && job.status === 'done' && (job.result as PressingResult | null)?.applied === false;
+
+/** 작업자가 상품컷을 올리면 그 옷의 손질 중인 맡김 작업에 확인 대기로 담는다. 손질 중인 작업이 없으면 false */
+export async function stagePressing(clothesId: number, staged: Staged): Promise<boolean> {
+  const { data, error } = await db().from('ai_jobs').select('id').eq('kind', 'pressing').eq('status', 'running')
+    .eq('input->>clothes_id', String(clothesId)).order('id', { ascending: false }).limit(1);
+  if (error) throw new JobError('맡김 작업을 찾지 못했습니다: ' + error.message);
+  const id = data?.[0]?.id as number | undefined;
+  if (!id) return false;
+  await setJobResult(id, { ...staged, clothes_id: clothesId, applied: false });
+  return true;
+}
+
+/**
+ * 옷 수선을 맡긴다: 진열 중인 옷의 상품컷을 새 사진(있으면) 또는 지금 상품컷과 고칠 점으로 다시 만든다.
+ * 같은 옷의 수선이 아직 끝나지 않았으면(맡김·손질 중·확인 대기) 받지 않는다
+ */
+export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto): Promise<number> {
+  const { data: it, error } = await db().from('clothes').select('id,seg,name,option,image,attrs,prepared,hidden').eq('id', clothesId).maybeSingle();
+  if (error) throw new JobError('옷 정보를 불러오지 못했습니다: ' + error.message);
+  if (!it || !it.prepared || it.hidden || !it.image) throw new JobError('진열 중인 옷만 수선할 수 있어요.');
+  const note = memo.trim().slice(0, 300);
+  if (!note && !photo) throw new JobError('새 사진이나 고칠 점을 적어 주세요.');
+  const { data: open } = await db().from('ai_jobs').select('status,result').eq('kind', 'pressing')
+    .eq('input->>clothes_id', String(clothesId)).eq('input->>mode', 'repair').in('status', ['pending', 'running', 'done']);
+  if ((open ?? []).some(j => j.status !== 'done' || (j.result as PressingResult | null)?.applied === false)) {
+    throw new JobError('이 옷은 이미 수선 중이에요. 컨시어지 100 프레싱 룸에서 확인해 주세요.');
+  }
+  const attrs = (it.attrs ?? {}) as Record<string, string>;
+  return createJob('pressing', {
+    clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
+    current: it.image, seg: it.seg, subtype: attrs.subtype ?? '', option: it.option ?? '', attrs,
+  }, photo);
+}
+
+/** 작업자가 만든 수선 상품컷을 새 경로에 저장하고 확인 대기로 담는다 */
+export async function stageRepair(id: number, buf: Buffer): Promise<{ path: string }> {
+  const job = await getJob(id);
+  if (job.kind !== 'pressing' || !isRepair(job) || job.status !== 'running') throw new JobError('수선 중인 작업이 아닙니다.');
+  const clothesId = Number(job.input.clothes_id);
+  const { data: it, error } = await db().from('clothes').select('id,seg,name,image').eq('id', clothesId).maybeSingle();
+  if (error || !it) throw new JobError('수선할 옷을 찾지 못했습니다.');
+  const { webp, bounds } = await normalizeCut(buf);
+  const path = `products/user/${clothesId}-${Date.now()}.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  if (up.error) throw new JobError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  await setJobResult(id, { clothes_id: clothesId, mode: 'repair', image: path, bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+  return { path };
+}
+
+/** 진열에 걸기: 확인 대기 결과를 옷에 반영한다 */
+export async function applyPressing(id: number) {
+  const job = await getJob(id);
+  if (!awaitingReview(job)) throw new JobError('진열에 걸 상품컷이 없습니다.');
+  const r = job.result as PressingResult;
+  if (r.mode === 'repair') {
+    // 수선: 상품컷만 새 경로로 바꿔 건다. 예전 상품컷은 지우지 않는다(결과의 before에 남는다)
+    const { error } = await db().from('clothes').update({ image: r.image, bounds: r.bounds, updated_at: new Date().toISOString() }).eq('id', r.clothes_id);
+    if (error) throw new JobError('상품컷을 바꾸지 못했습니다: ' + error.message);
+  } else {
+    await applyStaged(r.clothes_id, { image: r.image, bounds: r.bounds, seg: r.seg as Staged['seg'], subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} });
+  }
+  await setJobResult(id, { ...r, applied: true });
+}
+
+/** 다시 손질: 만든 상품컷을 버리고, 고칠 점을 남겨 다시 맡긴다 */
+export async function repressJob(id: number, memo: string) {
+  const job = await getJob(id);
+  if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
+  const r = job.result as PressingResult | null;
+  if (r?.image && r.applied === false) await dropStaged(r.image);
+  await dropAttempts(job);
+  // 새 옷은 옷의 메모에, 수선은 작업의 고칠 점에 남긴다
+  const note = memo.trim().slice(0, 300);
+  if (!isRepair(job)) await setInboxNote(Number(job.input.clothes_id), note);
+  const input = isRepair(job) && note ? { ...job.input, memo: note } : job.input;
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
+  if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
+}
+
+
 export type ModelFace = { image: string; style: FaceStyle } | null;
 /** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
 export type LookImageResult = { image: string; look_id?: string; comment?: string };

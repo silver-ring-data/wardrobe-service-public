@@ -6,8 +6,9 @@
   .room-tabpanel { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 14px 24px 16px; overscroll-behavior: contain; }
   .room-tabpanel[hidden] { display: none; }
 
-  /* 크게 보기: Styling room 제목 줄 오른쪽 */
+  /* 비우기 · 크게 보기: Styling room 제목 줄 오른쪽에 나란히 */
   .building-layout .styling-panel .styling-heading .fitting-zoom { position: static; margin-left: auto; }
+  .building-layout .styling-panel .styling-heading .fitting-zoom + .fitting-zoom { margin-left: 6px; }
 
   /* 도킹된 상세: 사진·이름, 핵심 정보 2열, 담기 버튼, 링크 줄 */
   .detail-empty { margin: 24px 0 0; text-align: center; font-size: 12px; line-height: 1.7; color: var(--muted); }
@@ -49,6 +50,17 @@
   dialog.wide-dialog .dialog-top { display: flex; justify-content: space-between; align-items: start; gap: 16px; margin-bottom: 16px; }
   dialog.wide-dialog .dialog-top h2 { margin: 4px 0 0; font-size: 18px; }
   dialog.detail-panel.detail-info-dialog { width: min(860px, 94vw); }
+  /* 옷 수선 맡기기: 왼쪽에 지금 상품컷 · 새 사진, 오른쪽에 입력 */
+  dialog.detail-panel.repair-dialog { width: min(820px, 94vw); }
+  .repair-form { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
+  .repair-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .repair-photos figure { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+  .repair-photos figure > :first-child { display: grid; place-items: center; height: 220px; border: 1px solid var(--line); background: var(--surface); overflow: hidden; }
+  .repair-photos img { width: 100%; height: 100%; object-fit: contain; }
+  .repair-photos figcaption { font-size: 11px; color: var(--muted); text-align: center; }
+  .repair-empty { padding: 12px; font-size: 11px; line-height: 1.6; color: var(--muted); text-align: center; }
+  .repair-fields { display: grid; gap: 12px; }
+  .repair-fields .muted { margin: 0; font-size: 11.5px; line-height: 1.6; }
   .detail-info { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; align-items: start; }
   .detail-info .detail-photo { height: 380px; margin: 0; position: sticky; top: 0; }
   .detail-info .detail-facts:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

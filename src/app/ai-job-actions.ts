@@ -2,12 +2,13 @@
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
-import { imgUrl } from '@/lib/data';
-import { attachLookImage, createJob, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, retryJob, setAiEnabled, setJobResult, setModelFace, type AiJob, type LookImageResult } from '@/lib/ai-jobs';
+import { getItems, imgUrl } from '@/lib/data';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
+import { isCandidateId } from '@/lib/candidate';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -31,6 +32,33 @@ export async function getAiStatus(): Promise<AiStatus | null> {
 export async function setAiConnection(enabled: boolean): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await setAiEnabled(enabled); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상단바 알림: AI 연결 상태와 최근 작업 요약. 주인만 본다 (구경 모드·로그인 전에는 null) */
+export type BellData = { status: AiStatus; jobs: JobSummary[] };
+
+export async function getConciergeBell(): Promise<BellData | null> {
+  if (!supabaseEnabled()) {
+    if (process.env.NODE_ENV !== 'development') return null;
+    // 로컬 모드 개발 서버: 컨시어지 예시 요청으로 알림 배치를 확인한다
+    const demo = await import('@/data/demo-jobs');
+    const { items } = await getItems();
+    const src = new Map(items.map(it => [it.id, it.src ?? null]));
+    return { status: demo.demoStatus(), jobs: demo.demoJobs().map(j => summaryOf(j, src)) };
+  }
+  if (!(await isOwner())) return null;
+  const [status, jobs] = await Promise.all([getAiStatus(), listJobSummaries()]);
+  return status ? { status, jobs } : null;
+}
+
+// 예시 요청(전체 작업)을 알림용 요약으로 줄인다. 사진은 운영과 같은 규칙(thumbPath)으로 고르고, 예시는 입력 사진을 src에 둔다
+function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary {
+  const s = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v) : null);
+  const first = (v: unknown) => (Array.isArray(v) ? s(v[0]) : null);
+  const p = thumbPath({ kind: j.kind, status: j.status, try0: j.status === 'failed' ? s((j.result as { attempts?: { image?: string }[] } | null)?.attempts?.[0]?.image) : null, image: j.src ?? j.image, shot: s(j.result?.image), in_image: s(j.input.image), in_image0: first(j.input.images),
+    clothes_id: s(j.input.clothes_id), base0: first(j.input.base_ids), item0: first(j.input.item_ids) });
+  const thumb = !p ? null : typeof p === 'object' ? clothes.get(p.clothes) ?? null : imgUrl(p);
+  return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), applied: j.result && 'applied' in j.result ? String(j.result.applied) : null, try0: j.status === 'failed' ? s((j.result as { attempts?: { image?: string }[] } | null)?.attempts?.[0]?.image) : null, thumb };
 }
 
 /** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */
@@ -108,11 +136,18 @@ export async function askConcierge(parentId: number, question: string): Promise<
   } catch (e) { return failure(e); }
 }
 
+/**
+ * 요청에 담을 내 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
+ * 살까 말까 후보 옷(isCandidateId)은 옷장에 없으므로 뺀다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
+ */
+const wardrobeIds = (ids: unknown[], max: number) =>
+  [...new Set(ids.map(Number).filter(n => Number.isInteger(n) && n !== 0 && !isCandidateId(n)))].slice(0, max);
+
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
-  const base_ids = [...new Set(baseIds.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 6);
+  const base_ids = wardrobeIds(baseIds, 6);
   if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
 }
@@ -126,7 +161,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const background = p.background && isBackground(p.background) ? p.background : 'studio';
   const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
   if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
-  const item_ids = [...new Set(p.item_ids.map(Number).filter(n => Number.isInteger(n) && n > 0))].slice(0, 10);
+  const item_ids = wardrobeIds(p.item_ids, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
@@ -142,7 +177,11 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   } catch (e) { return failure(e); }
 }
 
-/** 룩북에 아직 없는 착샷을 룩북에 저장한다 (코디 옷·착샷·스타일리스트 한마디). 이미 있으면 그 코디를 돌려준다 */
+/**
+ * 완성된 착샷을 룩북에 싣는다. 착샷은 저절로 실리지 않고, 주인이 보고 이 버튼을 눌러야 실린다.
+ * 룩북 코디에서 시작한 착샷(input.look_id)이면 그 코디의 착샷을 바꾸고, 아니면 새 코디(옷·착샷·스타일리스트 한마디)로 싣는다.
+ * 이미 실었으면 그 코디를 돌려준다.
+ */
 export async function saveShotToLookbook(jobId: number): Promise<Result & { id?: string }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
@@ -150,7 +189,16 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const r = job.result as LookImageResult | null;
     if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착샷이 없어요.' };
     if (r.look_id) return { ok: true, id: r.look_id };
-    const input = job.input as { title?: string; item_ids?: number[] };
+    const input = job.input as { title?: string; item_ids?: number[]; look_id?: string };
+    if (input.look_id) {
+      const { data: look } = await adminClient().from('outfits').select('id').eq('id', input.look_id).maybeSingle();
+      if (look) {
+        await attachLookImage(look.id, r.image);
+        await setJobResult(jobId, { ...r, look_id: look.id });
+        return { ok: true, id: look.id };
+      }
+      // 그사이 코디를 지웠으면 새 코디로 싣는다
+    }
     const { data, error } = await adminClient().from('outfits')
       .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: input.item_ids ?? [], reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
     if (error) return { ok: false, error: error.message };
@@ -187,6 +235,48 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
 export async function retryAiJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */
+export async function requestRepair(form: FormData): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const id = Number(form.get('clothes_id'));
+    const file = form.get('photo');
+    const link = String(form.get('link') || '').trim();
+    let photo: { buf: Buffer; type: string } | undefined;
+    if (file instanceof File && file.size) photo = { buf: Buffer.from(await file.arrayBuffer()), type: file.type };
+    else if (link) {
+      try { photo = await fetchProductImage(link); }
+      catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크에서 사진을 받지 못했어요. 사진으로 넣어 주세요.' }; }
+    }
+    await createRepair(id, String(form.get('memo') || ''), photo);
+    return { ok: true };
+  } catch (e) { return failure(e); }
+}
+
+/** 검수 불통과: 시도한 사진 중 하나를 골라 쓴다 */
+export async function acceptAttemptJob(id: number, index: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await acceptAttempt(id, Number(index)); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다 */
+export async function retryWithFixJob(id: number, fix: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await retryWithFix(id, String(fix || '')); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 프레싱 룸: 확인한 상품컷을 진열에 건다 */
+export async function applyPressingJob(id: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await applyPressing(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */
+export async function repressAiJob(id: number, memo: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await repressJob(id, String(memo || '')); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 export async function deleteAiJob(id: number): Promise<Result> {

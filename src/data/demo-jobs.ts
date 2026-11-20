@@ -73,6 +73,35 @@ export function demoJobs(scene?: string): JobView[] {
       result: { answer: '검은 숄더백이 가장 단정합니다. 서류가 많다면 큰 가방도 좋습니다.', item_ids: [-1019, 24] } }),
     // 이어서 묻기 (31번 제안에 붙는다)
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
+    // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
+    job({ id: 52, kind: 'pressing', status: 'running', created_at: ago(6), updated_at: ago(2), src: local('originals/legwarmer-ivory-support.webp'),
+      input: { clothes_id: 900001, name: '도톰 부클 레그워머' } }),
+    job({ id: 53, kind: 'pressing', status: 'pending', created_at: ago(4), src: local('demo/skirt-check.jpg'), input: { clothes_id: 900002, name: '핑크 체크 플레어 미니스커트' } }),
+    job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
+    // 검수 불통과: 시도한 사진과 검수 의견이 남아 주인이 보고 고르거나 고칠 점을 다듬어 다시 만든다
+    job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37] },
+      error: '착샷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',
+      result: { attempts: [
+        { image: local('demo/look-duffle.jpg'), problems: ['가방이 상품컷보다 세로로 길어 보여요. 납작한 정사각형으로 고쳐 주세요.'] },
+        { image: local('demo/look-mustang.jpg'), problems: ['레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.'] },
+      ], comment: '포근한 무스탕에 레그워머로 겨울 무드를 더했어요.' } }),
+    job({ id: 58, kind: 'pressing', status: 'failed', created_at: ago(50), updated_at: ago(44), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900006, name: '부클 레그워머 차콜' },
+      error: '상품컷 검수 불통과: 색이 원본보다 어두워요.',
+      result: { attempts: [
+        { image: local('products/scarfleg-00000000-38-v1.png'), problems: ['색이 원본보다 어두워요. 흰색이 섞인 차콜로 고쳐 주세요.'] },
+        { image: local('products/scarfleg-00000000-37-v1.png'), problems: ['원본의 차콜 대신 아이보리로 보여요.'] },
+      ], analysis: { seg: 'scarfleg', subtype: '레그워머', name: '도톰 부클 레그워머', option: '차콜' } } }),
+    // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
+    job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', current: local('products/scarfleg-00000000-37-v1.png') },
+      result: { clothes_id: 37, mode: 'repair', seg: 'scarfleg', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-38-v1.png'), before: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
+    job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900005, name: '부클 레그워머' },
+      result: { clothes_id: 900005, seg: 'scarfleg', subtype: '레그워머', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
+    job({ id: 39, kind: 'pressing', status: 'done', created_at: ago(90), updated_at: ago(86), input: { clothes_id: 1, name: '블랙 플레어 롱스커트' },
+      result: { clothes_id: 1, seg: 'bottom', name: '샘플 상점 밴딩 플레어 윗트니 롱스커트', image: local('products/skirt-black-v1.png') } }),
+    job({ id: 37, kind: 'pressing', status: 'done', created_at: ago(200), updated_at: ago(196), input: { clothes_id: -1009, name: '하트 귀걸이' },
+      result: { clothes_id: -1009, seg: 'jewel', name: '비대칭 하트 드롭 귀걸이', image: local('products/asymmetric-heart-earrings-v1.png') } }),
+    job({ id: 35, kind: 'pressing', status: 'failed', created_at: ago(120), updated_at: ago(110), src: local('demo/jacket-leather.jpg'), input: { clothes_id: 900004, name: '브라운 레더 퍼 재킷' },
+      error: '분석 보류: 사진에 옷이 여러 벌이라 맡기신 옷을 정하지 못했습니다. 메모에 대상 상품을 적어 다시 맡겨 주세요.' }),
     // busy 장면: 방마다 차례를 기다리는 요청을 더 쌓는다 (대기 자리 모양 확인용)
     ...(scene === 'busy' ? [
       job({ id: 46, kind: 'outfit', status: 'pending', created_at: ago(2), input: { request: '여행 가서 입을 코디', base_ids: [7] } }),

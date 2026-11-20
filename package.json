@@ -11,7 +11,8 @@
     "auto-register": "tsx scripts/auto-register/index.ts",
     "screens:shoot": "node scripts/screens/shoot.mjs",
     "screens:styles": "node scripts/screens/styles.mjs",
-    "screens:css-clean": "node scripts/screens/css-clean.mjs"
+    "screens:css-clean": "node scripts/screens/css-clean.mjs",
+    "art:optimize": "node scripts/optimize-art.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

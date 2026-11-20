@@ -6,6 +6,8 @@ import '@/styles/filters.css';
 import '@/styles/attrs.css';
 import '@/styles/room-tabs.css';
 import '@/styles/catalog-grid.css';
+import '@/styles/lookbook.css';
+import '@/styles/concierge-bell.css';
 import '@/styles/theme-bind.css';
 import { SiteHeader } from '@/components/site/SiteHeader';
 

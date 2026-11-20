@@ -8,6 +8,7 @@ import type { Clip } from '@/lib/clip';
 import { type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from './CategoryFields';
 import { shrinkPhoto } from './shrink';
+import { announceJobs } from '@/components/site/ConciergeBell';
 import { KEYS, readLS, writeLS } from './storage';
 
 // 링크로 넣은 옷: preview는 대표 사진 주소, choices는 「옷장에 담기」 버튼이 보낸 사진 후보(주인이 그중 대표를 고른다)
@@ -23,7 +24,7 @@ const dataUrl = (file: File) => new Promise<string>((resolve, reject) => {
 
 /**
  * 새 옷 넣기 (등록만). 사진이나 쇼핑몰 링크를 넣으면 상품컷 대기열에 올리고,
- * PC 자동 등록이 규칙대로 상품컷을 만들고 분류해 진열장에 건다.
+ * PC 자동 등록이 규칙대로 상품컷을 만들고 분류하면, 주인이 컨시어지 100 프레싱 룸에서 확인하고 진열장에 건다.
  * 아직 내 옷이 아닌 옷의 살까 말까는 컨시어지의 「새 요청」에서 묻는다.
  * clip: 「옷장에 담기」 버튼으로 가져온 상품. 값이 바뀌면 창을 그 상품으로 채운다.
  */
@@ -47,8 +48,8 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
     useEffect(checkAi, []);
-    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 대기함에 넣어 두면 설정에서 AI 연결을 켤 때 상품컷으로 바꿔요.' }
-      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져 진열장에 걸려요.' }
+    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 맡겨 두면 설정에서 AI 연결을 켤 때 손질을 시작해요.' }
+      : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져요. 컨시어지에서 확인하고 진열에 걸어 주세요.' }
         : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);
     const fileInput = useRef<HTMLInputElement>(null);
@@ -116,6 +117,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           d.set('name', v.name); d.set('seg', v.seg); d.set('subtype', v.subtype); d.set('option', v.option); d.set('memo', memo.trim());
           const r = await registerItem(d);
           if (!r.ok) return toast(r.error || '등록하지 못했어요.');
+          announceJobs();
           onAdded(blank({ ...base, id: r.id!, image: r.path!, prepared: false, src: source.preview, ...(source.kind === 'link' ? { source: 'link' as const, source_url: source.url } : {}) }));
         } else {
           if (!v.name) return toast('이름을 입력해 주세요.');
@@ -130,7 +132,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
           onAdded(it);
         }
         reset(); close();
-        toast(dataMode === 'supabase' ? '대기함에 넣었어요. PC 자동 등록이 상품컷을 만들면 진열장에 걸려요.' : '내 옷장에 추가했어요.');
+        toast(dataMode === 'supabase' ? '100 프레싱 룸에 맡겼어요. 손질 과정은 컨시어지에서 볼 수 있어요.' : '내 옷장에 추가했어요.');
       } finally { setBusy(false); }
     };
 
@@ -139,7 +141,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       : linkState.status === 'error' ? linkState.message
       : fromClip ? (choices.length > 1 ? '「옷장에 담기」로 가져왔어요. 아래에서 대표 사진을 고르고 분류를 확인해 주세요.' : '「옷장에 담기」로 가져왔어요. 분류를 확인해 주세요.')
       : source?.kind === 'link' && !source.preview ? '링크에서 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.'
-      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 PC 자동 등록이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
+      : dataMode === 'supabase' ? '사진이나 링크를 넣으면 100 프레싱 룸이 상품컷을 만들고 분류해요. 이름과 분류는 비워 두거나 대략 골라도 돼요.'
       : '사진이나 링크를 넣고 이름과 분류를 골라 주세요.';
 
     return (
@@ -197,7 +199,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
               {aiNote && <p className="ai-connection-state" data-online={aiNote.online}>{aiNote.text}</p>}
               <p className="prototype-note">{dataMode === 'supabase' ? '상품컷이 만들어지기 전까지는 목록 보기에만 보여요.' : '지금은 이 브라우저에만 저장돼요.'}</p>
             </div>
-            <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '대기함에 넣기' : '옷장에 추가'}</button>
+            <button className="button primary" type="submit" disabled={busy || reading}>{busy ? '올리는 중…' : dataMode === 'supabase' ? '프레싱 룸에 맡기기' : '옷장에 추가'}</button>
           </div>
         </form>
       </dialog>

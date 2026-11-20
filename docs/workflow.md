@@ -64,6 +64,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 - 주석·문서·커밋·PR은 격식체(「~한다」), 화면 문구는 존댓말. 짧게, 한국어로.
 - 커밋·push 전에 실명·개인 이메일·로컬 절대 경로·키·토큰이 섞이지 않았는지 본다. 스크린샷도 같다.
 - 그림 파일은 최종본만 커밋한다 (레포에는 `public/interiors/`만, 상품컷은 Supabase Storage).
+- 그림은 넣기 전에 압축한다: `npm run art:optimize -- <파일>`(실사는 손실 품질 85, 선화·마스크는 `--lossless`). 한 장 300KB·타일 100KB 이하, `--check`로 전체 점검. 그림은 배포 서버에서 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다.
 
 ## PC AI 작업자
 

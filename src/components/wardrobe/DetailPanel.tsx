@@ -10,6 +10,7 @@ import { AttrIcon, ColorDot } from './AttrIcon';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
 import { Photo } from './ProductImage';
+import { RepairDialog } from './RepairDialog';
 import type { Api } from './types';
 
 
@@ -49,6 +50,8 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   const it = api.items.find(x => x.id === api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
+  // 옷 수선 맡기기 창을 연 옷 (진열 중인 옷만, Supabase 모드에서 주인만)
+  const [repairing, setRepairing] = useState<number | null>(null);
   const collapsed = it != null && collapsedItem === it.id;
   useEffect(() => {
     if (!it) return;
@@ -147,8 +150,12 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             <Facts title="비고" rows={[[ "메모", a.notes ]]} />
             {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
   </>;
+  const canRepair = !api.readOnly && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
+  const repairButton = canRepair && <button type="button" className="text-button" onClick={() => setRepairing(it.id)}>수선 맡기기</button>;
+  const repairDialog = repairing === it.id && <RepairDialog it={it} toast={toast} onClose={() => setRepairing(null)} />;
   const manage = !api.readOnly && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
+              {repairButton}
               {it.hidden
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}
@@ -179,6 +186,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
           <div className="detail-more">
             <button type="button" className="text-button" data-detail-info onClick={() => api.setInfo(true)}>상세 정보</button>
             {!api.readOnly && <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>}
+            {repairButton}
             {it.source_url && <a className="text-button" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 <span aria-hidden="true">↗</span></a>}
           </div>
         </div>
@@ -192,6 +200,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
               </div>
             </WideDialog>
           )}
+        {repairDialog}
       </div>
     );
   }
@@ -207,6 +216,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
         <div id="detail-body">{head}{editing ? form : view}</div>
       </div>
     </aside>
+    {repairDialog}
   </>;
 }
 

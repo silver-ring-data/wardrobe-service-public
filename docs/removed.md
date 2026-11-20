@@ -40,3 +40,21 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 ### 남긴 것
 
 - `showwindow-christmas-v1.webp`: 코드는 쓰지 않지만 `design/modular-interiors.md`에 쇼윈도 그림으로 적혀 있어 남겼다.
+
+## 2026-11-19 GPT 그림 연결 (브랜치 `design/gpt-art-1119`)
+
+지우기 직전 커밋: `af0066a`
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `staff-squirrel.ts` (`squirrelArt`) | `src/components/site/` | 100 프레싱 룸 다람쥐의 벡터 임시 그림 | GPT 그림 `staff-squirrel-*-v3.webp`로 바꿈 |
+| 대기 자리 봉·집게·서류함 CSS 선, 인화지·상담 카드 CSS 테두리, 도장 CSS 테두리 | `src/styles/ai.css` | 그림이 오기 전 임시 모양 | GPT 그림으로 바꿈 (`docs/screens/concierge.md`의 「그림」) |
+
+## 2026-11-19 쓰지 않는 그림 (브랜치 `chore/remove-unused-art`)
+
+지우기 직전 커밋: `24a91cb`
+
+| 지운 것 | 하던 일 | 지운 이유 |
+|---|---|---|
+| `public/interiors/salon-objet-vase-v1.webp` · `salon-objet-cup-v1.webp` | 살롱 독서대 옆 연필 선화 화병·커피 잔 | 실사 화병 v2·디퓨저로 바꿈 (`docs/adr/0012`) |
+| `public/interiors/concierge-desk-tile.webp` | 컨시어지 층 안내 줄 아래 연필 선 | 층 띠 그림 `concierge-floor-band-tile-v1`로 바꿈 |

@@ -109,7 +109,8 @@ function attrPhrases(a: Record<string, string | undefined>): string[] {
   return out;
 }
 
-export type PieceForImage = { seg: Seg; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined>; details: string[]; memo?: string };
+/** repair: 옷 수선의 고칠 점. 참고 사진(새 사진 또는 지금 상품컷)과 다르면 이것을 따른다 */
+export type PieceForImage = { seg: Seg; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined>; details: string[]; memo?: string; repair?: string };
 
 /** 전체 공통 → 대분류 → 중분류 → 소분류 → 속성 보존 → 고유 디테일 → 출력 규격 순으로 조립한다 */
 export function buildImagePrompt(p: PieceForImage, outPath: string, fix: string[] = []): string {
@@ -125,6 +126,7 @@ export function buildImagePrompt(p: PieceForImage, outPath: string, fix: string[
     ...(attrPhrases(p.attrs).length ? ['', '[속성 보존]', ...attrPhrases(p.attrs)] : []),
     ...(p.details.length ? ['', '[이 상품에서 꼭 보존할 디테일]', ...p.details.map(d => `- ${d}`)] : []),
     ...(p.memo ? ['', '[주인 메모]', p.memo] : []),
+    ...(p.repair ? ['', '[수선: 고칠 점]', p.repair, '참고 사진과 고칠 점이 다르면(예: 색·소재) 고칠 점을 따른다. 고칠 점에 없는 디자인은 참고 사진 그대로 둔다.'] : []),
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(d => `- ${d}`)] : []),
     '', '[출력 규격]', '정사각형, 진짜 투명 알파 PNG 배경. 상품 전체가 보이고 가운데, 상하좌우 여백 약 10%. 상품 사이 실제 크기 비율은 맞추지 않는다.',
   ];
@@ -137,11 +139,12 @@ export function buildReviewPrompt(p: PieceForImage): string {
   return [
     '첫 번째 이미지는 원본 사진, 두 번째 이미지는 그것으로 만든 상품컷이다. 아래 기준으로 상품컷을 검수해 JSON으로만 답한다.',
     `대상 상품: ${p.name}${p.subtype ? ` (${p.subtype})` : ''}`,
+    ...(p.repair ? [`수선 지시: ${p.repair}. 이 지시에 따라 원본과 달라진 색·소재는 문제로 보지 않고, 지시가 반영됐는지 본다.`] : []),
     `상품컷은 표준 규격으로 정돈한 것이다: ${FLOOR[floor]}`,
     '원본 사진 속 상태와 다른 점 중 정돈 규칙에 따른 것(처지거나 접힌 부분을 편 것, 끈·리본을 입었을 때처럼 묶은 것, 옷걸이·마네킹·배경 제거, 구도·조명 정리)은 문제로 보지 않는다. 상품 자체의 디자인이 바뀌었는지만 본다.',
     '- 배경이 투명하고 사람·마네킹·옷걸이·워터마크 흔적이 없다',
     '- 상품이 잘리지 않고 전체가 보인다',
-    '- 원본과 같은 상품이다 (색, 형태, 길이 비율이 같다)',
+    p.repair ? '- 원본과 같은 상품이다 (형태, 길이 비율이 같다. 색·소재는 수선 지시를 따른다)' : '- 원본과 같은 상품이다 (색, 형태, 길이 비율이 같다)',
     ...attrPhrases(p.attrs).map(s => `- ${s}`),
     ...p.details.map(d => `- 보존: ${d}`),
     '- 원본에 없는 장식·글씨·로고를 지어내지 않았다',

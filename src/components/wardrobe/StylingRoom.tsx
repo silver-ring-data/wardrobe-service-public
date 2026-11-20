@@ -116,6 +116,8 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   return <>
     <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
       <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p>
+        {/* 담은 옷 모두 빼기(구경 모드에서는 없다) · 크게 보기 */}
+        {chosen.length > 0 && !api.readOnly && <button type="button" className="fitting-zoom" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 비웠어요.'); }}>비우기</button>}
         {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}</div>
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>

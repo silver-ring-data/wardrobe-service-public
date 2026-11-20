@@ -1,16 +1,16 @@
 // PC AI 작업자 (PC에서 실행: npm run auto-register)
 //
 // 0. 앱의 AI 연결이 꺼져 있으면 처리하지 않고 1분마다 확인만 한다 (지금 하던 작업은 마친다).
-//    컨시어지 요청(코디 추천·착샷·살까 말까·비교·이어서 묻기)을 먼저 처리하고, 그다음 상품컷 대기열을 처리한다.
+//    컨시어지 작업(옷 맡기기·코디 추천·착샷·살까 말까·비교·이어서 묻기)을 접수 순으로 처리한다.
 //
 // 1. 감시 폴더(AUTO_REGISTER_DIR)에 사진을 넣으면 대기열(/api/inbox)에 올린다.
 //    같은 이름의 .txt가 있으면 메모로 함께 보낸다. https 주소 줄은 상품 페이지로 쓴다.
-// 2. 대기열(앱 등록 창·ChatGPT·감시 폴더에서 들어온 옷)을 하나씩 가져와
-//    Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
-// 3. 실패한 옷은 실패/<id>/ 에 원본·결과·사유를 남기고 다시 시도하지 않는다.
-//    다시 하려면 그 폴더를 지우면 된다.
+// 2. 대기열에 들어온 옷(앱 등록 창·ChatGPT·감시 폴더)은 서버가 컨시어지 100 프레싱 룸 작업(pressing)을 함께 만든다.
+//    작업을 하나씩 가져와 Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
+// 3. 실패하면 작업을 보류로 돌려 컨시어지에 사유를 보이고, 실패/<옷 id>/ 에 원본·결과·사유를 남긴다.
+//    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
 import { spawn, execSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
@@ -175,8 +175,12 @@ async function localCheck(file: string): Promise<string[]> {
   return problems;
 }
 
-async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[] }> {
+/** 검수에서 떨어진 시도 한 번: 만든 파일과 검수 의견 */
+type Attempt = { file: string; problems: string[] };
+
+async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
   let fix: string[] = [];
+  const attempts: Attempt[] = [];
   for (let attempt = 1; attempt <= 2; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
@@ -188,50 +192,77 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
         type: 'object', additionalProperties: false, required: ['pass', 'problems'],
         properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
       }, work, `review-${attempt}`);
-    if (review.pass) return { cut: out, problems: [] };
+    if (review.pass) return { cut: out, problems: [], attempts };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    attempts.push({ file: out, problems: review.problems });
     fix = review.problems;
   }
-  return { cut: '', problems: fix };
+  return { cut: '', problems: fix, attempts };
+}
+
+/** 검수에서 모두 떨어졌을 때 던진다. 시도한 사진과 의견을 올려 주인이 컨시어지에서 보고 고르게 한다. extra는 고를 때 필요한 값(분석 결과·한마디) */
+class ReviewFailed extends Error {
+  constructor(message: string, readonly attempts: Attempt[], readonly extra: Record<string, unknown> = {}) { super(message); }
 }
 
 // ── 대기열 처리 ──────────────────────────────────────
-function fail(id: number, reason: string, work: string) {
-  const dest = path.join(FAILED, String(id));
-  rmSync(dest, { recursive: true, force: true });
-  renameSync(work, dest);
-  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n이 폴더를 지우면 다음 실행 때 다시 시도합니다.\n');
-  log(`  실패 → ${dest}: ${reason}`);
+/** 실패한 옷의 원본·결과·사유를 실패/<옷 id>/ 에 남긴다 (확인용. 다시 시도는 컨시어지에서 한다) */
+/** 폴더를 파일 단위로 복사한다. fs.cpSync는 Windows 한글 경로(예: C:/옷장-대기함)에서 Node가 오류 없이 죽는다 (Node 24에서 확인) */
+function copyDir(from: string, to: string) {
+  mkdirSync(to, { recursive: true });
+  for (const f of readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, f.name), b = path.join(to, f.name);
+    if (f.isDirectory()) copyDir(a, b); else copyFileSync(a, b);
+  }
 }
 
-async function processOne(p: Pending) {
-  log(`#${p.id} ${p.name} 처리 시작`);
-  const work = path.join(WORK, String(p.id));
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
-  try {
-    const res = await api(`/api/inbox/${p.id}`);
-    const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
-    const original = path.join(work, 'original' + ext);
-    writeFileSync(original, Buffer.from(await res.arrayBuffer()));
+function archiveFailure(id: number, reason: string, work: string) {
+  const dest = path.join(FAILED, String(id));
+  rmSync(dest, { recursive: true, force: true });
+  // 기록을 남기다 실패해도 작업의 실패 처리(보류)는 계속한다
+  try { copyDir(work, dest); } catch (e) { log(`  실패 기록을 남기지 못했습니다: ${e instanceof Error ? e.message : e}`); return; }
+  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지 100 프레싱 룸에서 「다시 맡기기」를 누릅니다.\n');
+  log(`  실패 기록 → ${dest}`);
+}
 
-    log('  분석');
-    const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
-    if (a.review_reason.trim()) return fail(p.id, `분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 넣어 주세요.`, work);
+/** 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다) */
+async function pressOne(p: Pending, work: string) {
+  const res = await api(`/api/inbox/${p.id}`);
+  const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
+  const original = path.join(work, 'original' + ext);
+  writeFileSync(original, Buffer.from(await res.arrayBuffer()));
 
-    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
-    const { cut, problems } = await makeCut(piece, original, work);
-    if (!cut) return fail(p.id, `상품컷 검수 불통과: ${problems.join(' / ')}`, work);
+  log('  분석');
+  const a = await codexJson<Analysis>(analysisPrompt(p), [original], ANALYSIS_SCHEMA, work, 'analysis');
+  if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
-    const form = new FormData();
-    form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
-    form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
-    const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
-    log(`#${p.id} 완료: ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
-    rmSync(work, { recursive: true, force: true });
-  } catch (e) {
-    fail(p.id, e instanceof Error ? e.message : String(e), work);
-  }
+  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes };
+  const { cut, problems, attempts } = await makeCut(piece, original, work);
+  if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
+
+  const form = new FormData();
+  form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
+  form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
+  const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
+  log(`  옷 #${p.id} 상품컷 완성(확인 대기): ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
+}
+
+/**
+ * 옷 수선: 진열 중인 옷의 상품컷을 다시 만든다. 참고 사진은 새 사진(있으면) 또는 지금 상품컷.
+ * 분류는 바꾸지 않고, 고칠 점(memo)을 상품컷 생성·검수에 넘긴다. 만든 상품컷은 서버가 확인 대기로 담는다
+ */
+async function repairOne(job: Job, work: string) {
+  const i = job.input;
+  const ref = job.has_image
+    ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'reference'))
+    : i.current ? await download(i.current, path.join(work, 'reference')) : '';
+  if (!ref) throw new Error('수선할 참고 사진이 없습니다.');
+  const repair = [i.memo, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'].filter(Boolean).join(' ');
+  const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
+  const { cut, problems, attempts } = await makeCut(piece, ref, work);
+  if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts);
+  await uploadFile(job.id, cut, 'repair');
+  log(`  옷 #${i.clothes_id} 수선 상품컷 완성(확인 대기)`);
 }
 
 // ── 감시 폴더 → 대기열 ───────────────────────────────
@@ -267,7 +298,11 @@ async function intakeFolder() {
 type Job = {
   id: number; kind: string; has_image: boolean;
   input: {
-    name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    clothes_id?: number; name?: string; memo?: string; source_url?: string;
+    /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
+    mode?: string; current?: string;
+    /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -482,7 +517,7 @@ async function upload(jobId: number, file: string, folder: 'looks' | 'models'): 
   return (await uploadFile(jobId, file, folder)).path;
 }
 
-async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates') {
+async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models' | 'candidates' | 'repair' | 'attempt') {
   const form = new FormData();
   form.set('image', new Blob([readFileSync(file)], { type: 'image/png' }), path.basename(file));
   form.set('folder', folder);
@@ -518,6 +553,15 @@ async function savePhoto(res: Response, dest: string): Promise<string> {
 async function imagegen(prompt: string, refs: string[], out: string, work: string) {
   await codex(refs.flatMap(r => ['-i', r]), prompt, work);
   if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
+}
+
+/** 착샷을 룩북 지면 비율(세로 3:4)로 가운데에서 자른다. 세로가 남으면 위아래를, 가로가 남으면 양옆을 같은 만큼 덜어 낸다 */
+async function cropToLookbook(file: string): Promise<string> {
+  const { width = 0, height = 0 } = await sharp(file).metadata();
+  const h = Math.min(height, Math.round(width * 4 / 3)), w = Math.min(width, Math.round(h * 3 / 4));
+  const out = file.replace(/\.png$/, '-34.png');
+  await sharp(file).extract({ left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h }).png().toFile(out);
+  return out;
 }
 
 const SAFE_PERSON = '가상의 성인 인물이다. 실존 인물이나 연예인을 닮게 하지 않는다. 과한 노출이나 성적인 연출, 글자·로고·워터마크는 넣지 않는다.';
@@ -565,7 +609,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
@@ -583,11 +627,15 @@ async function processLookImage(job: Job, work: string) {
     if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. 설정의 매장 모델에서 먼저 골라 주세요.');
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
-  let fix: string[] = [];
+  let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  const attempts: Attempt[] = [];
+  let comment = '';
   for (let attempt = 1; attempt <= 2; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
     await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    // 룩북 지면과 같은 3:4로 자른다. 검수도 자른 사진으로 해서 신발이 잘렸으면 다시 만든다
+    const shot = await cropToLookbook(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
       `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
       '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
@@ -597,15 +645,17 @@ async function processLookImage(job: Job, work: string) {
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
       'comment에는 매장 스타일리스트로서 이 코디의 포인트를 손님에게 건네는 한마디를 1~2문장 존댓말로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지).',
-    ].join('\n'), [...refs, out], {
+    ].join('\n'), [...refs, shot], {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
     }, work, `shot-review-${attempt}`);
-    if (review.pass) return { image: await upload(job.id, out, 'looks'), comment: review.comment };
+    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
+    attempts.push({ file: shot, problems: review.problems });
+    comment = comment || review.comment;
     fix = review.problems;
   }
-  throw new Error(`착샷 검수 불통과: ${fix.join(' / ')}`);
+  throw new ReviewFailed(`착샷 검수 불통과: ${fix.join(' / ')}`, attempts, { comment });
 }
 
 async function processJob(job: Job) {
@@ -616,6 +666,27 @@ async function processJob(job: Job) {
   mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    if (job.kind === 'pressing' && job.input.mode === 'repair') {
+      const clothesId = Number(job.input.clothes_id);
+      log(`작업 #${job.id} 옷 수선 (옷 #${clothesId}) 시작`);
+      try { await repairOne(job, work); }
+      catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
+      await post({ action: 'done', kind: 'pressing' });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
+    if (job.kind === 'pressing') {
+      const clothesId = Number(job.input.clothes_id);
+      log(`작업 #${job.id} 옷 맡기기 (옷 #${clothesId}) 시작`);
+      const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
+      const p = items.find(i => i.id === clothesId);
+      if (!p) throw new Error('맡긴 옷을 대기열에서 찾지 못했습니다. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
+      try { await pressOne(p, work); }
+      catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
+      await post({ action: 'done', kind: 'pressing' });
+      log(`작업 #${job.id} 완료`);
+      return;
+    }
     if (job.kind === 'model_samples' || job.kind === 'look_image') {
       log(`작업 #${job.id} ${job.kind === 'look_image' ? '착샷' : '매장 모델 얼굴 샘플'} 시작`);
       const result = job.kind === 'look_image' ? await processLookImage(job, work) : await processModelSamples(job, work);
@@ -680,7 +751,20 @@ async function processJob(job: Job) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log(`작업 #${job.id} 실패: ${message}`);
-    await post({ action: 'fail', error: message }).catch(() => {});
+    let result: Record<string, unknown> | undefined;
+    if (e instanceof ReviewFailed && e.attempts.length) {
+      // 착샷은 착샷 폴더에, 상품컷은 서버가 상품컷 규격으로 정리해 저장한다
+      try {
+        const attempts = [];
+        for (const a of e.attempts) {
+          const up = await uploadFile(job.id, a.file, job.kind === 'look_image' ? 'looks' : 'attempt');
+          if (!up.path) throw new Error('서버가 경로를 돌려주지 않았습니다.');
+          attempts.push({ image: up.path, ...(up.bounds ? { bounds: up.bounds } : {}), problems: a.problems });
+        }
+        result = { attempts, ...e.extra };
+      } catch (err) { log(`  시도한 사진을 올리지 못했습니다: ${err instanceof Error ? err.message : err}`); }
+    }
+    await post({ action: 'fail', error: message, ...(result ? { result } : {}) }).catch(() => {});
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
@@ -692,16 +776,11 @@ async function aiEnabled(): Promise<boolean> {
   return enabled;
 }
 
-/** 작업함 요청 → 상품컷 대기열 순으로 하나씩 처리한다. 하나 끝날 때마다 AI 연결을 다시 확인한다 */
+/** 컨시어지 작업을 접수 순으로 하나씩 처리한다 (옷 맡기기도 작업이다). 하나 끝날 때마다 AI 연결을 다시 확인한다 */
 async function processAll() {
   const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
   for (const job of jobs) {
     await processJob(job);
-    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
-  }
-  const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
-  for (const p of items.filter(p => !existsSync(path.join(FAILED, String(p.id))))) {
-    await processOne(p);
     if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
   }
 }
@@ -709,7 +788,15 @@ async function processAll() {
 async function main() {
   log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
   // 이전 실행에서 남은 작업 폴더는 지운다
-  for (const d of readdirSync(WORK)) rmSync(path.join(WORK, d), { recursive: true, force: true });
+  // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
+  // 보류로 돌려 컨시어지에 사유를 보이고, 주인이 「다시 요청·다시 맡기기」로 다시 시작하게 한다
+  for (const d of readdirSync(WORK)) {
+    const id = Number(d.match(/^job-(\d+)$/)?.[1]);
+    if (id) await api(`/api/worker/jobs/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'fail', error: '작업자가 처리 중에 멈춰 마치지 못했습니다. 다시 맡겨 주세요.' }) })
+      .then(() => log(`이전 실행에서 멈춘 작업 #${id}을 보류로 돌렸습니다.`)).catch(e => log(`멈춘 작업 #${id}을 보류로 돌리지 못했습니다:`, e instanceof Error ? e.message : e));
+    rmSync(path.join(WORK, d), { recursive: true, force: true });
+  }
   let wasEnabled: boolean | null = null;
   for (;;) {
     let enabled = false;

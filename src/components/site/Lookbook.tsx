@@ -1,83 +1,345 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { deleteLook, setShowcase, type Look } from '@/app/actions';
-import type { Item } from '@/lib/wardrobe';
-import { Photo } from '@/components/wardrobe/ProductImage';
+import { useEffect, useRef, useState } from 'react';
+import { deleteLook, setShowcase, setVolumes as saveVolumes, type Look, type Volume } from '@/app/actions';
+import { cat, floorOf, type Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
+import { useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
-import { Footer } from './SiteHeader';
 
-// 룩북 = 매장 안의 살롱: 남겨 둔 룩을 펼쳐 보고, 쇼윈도에 걸 룩을 고르고, Styling room에서 다시 입어 본다
+// 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
+// 권: 「All Looks」(착샷이 있는 룩 전부) + 주인이 착샷을 골라 엮은 권(계절, 분위기 등).
+// 쪽 순서: 표지 → 목차 → 룩마다 펼친 면 하나. 할 일 버튼과 쪽 넘기기는 지면 안(룩 면 글 끝, 아래 모서리)에 둔다.
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
+const WINDOW_MAX = 2;
+const ALL = 'all';
+const COVER = 0;
+const CONTENTS = 1;
+const FIRST_LOOK = 2;
+const SHELF_SIZE = 6;
+// 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
+const NO_IDS: string[] = [];
+const NO_VOLUMES: Volume[] = [];
 
-export function Lookbook({ items, initialLooks, initialShowcase = [], dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+/** 시즌 표기: 8월~1월은 Autumn–Winter, 2월~7월은 Spring–Summer */
+function season(now = new Date()) {
+  const m = now.getMonth() + 1;
+  const aw = m >= 8 || m === 1;
+  return `${aw ? 'Autumn–Winter' : 'Spring–Summer'} ${m === 1 ? now.getFullYear() - 1 : now.getFullYear()}`;
+}
+
+export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, openLook, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
+  const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
+  const [bookId, setBookId] = useState(ALL);
+  const [spread, setSpread] = useState(COVER);
+  const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
   const [showcase, setShowcaseIds] = useState<string[]>(initialShowcase);
+  const [draft, setDraft] = useState<Volume | null>(null);
+  const [shelfPage, setShelfPage] = useState(0);
+  const [shelfMotion, setShelfMotion] = useState<'out' | 'in' | null>(null);
+  const editorRef = useRef<HTMLDialogElement>(null);
+  // 서버가 준 목록으로 맞춘다. 이 Next는 화면을 옮겨도 살롱을 지우지 않고 숨겨 상태를 보존하므로(cacheComponents의 Activity),
+  // 처음 받은 목록만 쓰면 다시 들어왔을 때 새 착샷·권이 보이지 않는다. 로컬 모드는 브라우저 저장값을 앞에 붙인다
   useEffect(() => {
     document.body.dataset.page = 'lookbook';
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원
-    if (dataMode === 'local') setLooks(readLS<StoredLook[]>(KEYS.looks, []));
-  }, [dataMode]);
+    const local = dataMode === 'local';
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버 목록(과 브라우저 저장값)으로 다시 맞춘다
+    setLooks([...(local ? readLS<StoredLook[]>(KEYS.looks, []) : []), ...(initialLooks ?? [])]);
+    setVolumes([...(local ? readLS<Volume[]>(KEYS.volumes, []) : []), ...initialVolumes]);
+    if (!local) setShowcaseIds(initialShowcase);
+  }, [dataMode, initialLooks, initialVolumes, initialShowcase]);
+  // ?look=<id>로 들어오면 All Looks에서 그 룩의 쪽을 펼친다. 같은 룩으로는 한 번만 옮긴다
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openLook || opened.current === openLook) return;
+    const i = looks.filter(l => l.src).findIndex(l => l.id === openLook);
+    if (i < 0) return;
+    opened.current = openLook;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소로 받은 룩을 펼친다
+    setBookId(ALL); setSpread(FIRST_LOOK + i); setTurn(null);
+  }, [openLook, looks]);
   const shot = useLookShot(m => { setMsg(m); router.refresh(); });
+  const peek = useItemPeek();
   const byId = new Map(items.map(it => [it.id, it]));
-  const idsOf = (l: StoredLook) => l.item_ids ?? l.items?.map(x => x.id) ?? [];
+  const itemsOf = (l: StoredLook) => (l.item_ids ?? l.items?.map(x => x.id) ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
 
-  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, idsOf(l)); router.push('/wardrobe'); };
+  // 싣는 룩: 착샷이 있는 것만. LOOK 번호는 어느 권에서든 같다(오래된 룩이 01)
+  const shown = looks.filter(l => l.src);
+  const numberOf = (l: StoredLook) => String(shown.length - shown.indexOf(l)).padStart(2, '0');
+  const inWindow = (l: StoredLook) => showcase.includes(l.id);
+  const lookById = new Map(shown.map(l => [l.id, l]));
+
+  // 테이블에 펼친 권. 권에서 지운 룩·착샷이 없는 룩은 빼고 싣는다
+  const book = volumes.find(v => v.id === bookId) ?? null;
+  const inBook = book ? book.look_ids.map(id => lookById.get(id)).filter((l): l is StoredLook => !!l) : shown;
+  const bookTitle = book?.title ?? 'All Looks';
+  const cover = book ? inBook[0] : shown.find(inWindow) ?? shown[0];
+  const lastSpread = Math.max(CONTENTS, FIRST_LOOK + inBook.length - 1);
+  const at = Math.min(spread, lastSpread);
+  const current = at >= FIRST_LOOK ? inBook[at - FIRST_LOOK] : null;
+  // 룩 펼친 면의 쪽 번호: 표지 1, 목차 2·3, 그 뒤로 두 쪽씩
+  const folioOf = (i: number) => 4 + i * 2;
+
+  const goTo = (n: number) => {
+    const next = Math.max(COVER, Math.min(lastSpread, n));
+    if (next === at) return;
+    setTurn(next > at ? 'next' : 'prev');
+    setSpread(next);
+  };
+  const openBook = (id: string) => { setBookId(id); setSpread(COVER); setTurn(null); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]') || (e.target as HTMLElement).closest('input, textarea, select')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); goTo(at + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); goTo(at - 1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push('/wardrobe'); };
   const toggleWindow = async (l: StoredLook) => {
-    const on = !showcase.includes(l.id);
-    const r = await setShowcase(l.id, on);
-    if (!r.ok) return setMsg('쇼윈도를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
-    setShowcaseIds(r.ids ?? []);
+    const on = !inWindow(l);
+    if (dataMode === 'local') {
+      // 로컬 모드에는 쇼윈도 저장이 없다. 화면 확인용으로 이 화면에서만 걸었다 내린다
+      setShowcaseIds(on ? [l.id, ...showcase].slice(0, WINDOW_MAX) : showcase.filter(id => id !== l.id));
+    } else {
+      const r = await setShowcase(l.id, on);
+      if (!r.ok) return setMsg('쇼윈도를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
+      setShowcaseIds(r.ids ?? []);
+    }
     setMsg(on ? `「${l.title}」을 입구 쇼윈도에 걸었어요.` : `「${l.title}」을 쇼윈도에서 내렸어요.`);
   };
   const remove = async (l: StoredLook) => {
     const next = looks.filter(x => x.id !== l.id);
-    if (dataMode === 'local') writeLS(KEYS.looks, next);
+    if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }
-    setLooks(next); setMsg('코디를 삭제했어요.');
+    setLooks(next); setMsg('룩을 삭제했어요.');
   };
 
-  return <>
-    <main className="lookbook">
-      <div className="page-head">
-        <div><span className="eyebrow">LOOKBOOK</span><h1>The Salon</h1><p>남겨 둔 룩 {looks.length}개 · 쇼윈도에 걸 룩을 골라 보세요</p></div>
-        {looks.length > 0 && <Link className="button" href="/wardrobe">+ 새 코디 만들기</Link>}
-      </div>
-      {looks.length ? (
-        <div className="lookbook-grid">
-          {looks.map((look, i) => (
-            <article className="look-card" key={look.id} data-window={showcase.includes(look.id)}>
-              <span className="eyebrow">LOOK {String(looks.length - i).padStart(2, '0')}{showcase.includes(look.id) && <em className="window-badge">IN THE WINDOW</em>}</span>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {look.src && <img className="look-shot-image" src={look.src} alt={look.title + ' 착샷'} loading="lazy" />}
-              <div className="look-collage">
-                {idsOf(look).map(id => byId.get(id)).filter((x): x is Item => !!x).map(it => (
-                  <figure key={it.id}><Photo it={it} /><figcaption>{it.name}</figcaption></figure>
-                ))}
-              </div>
-              <h2>{look.title}</h2><p>{look.reason}</p>
-              <div className="button-row">
-                <button className="text-link" onClick={() => reuse(look)}>Styling room에 담기</button>
-                {/* 쇼윈도에는 착샷이 있는 룩만 건다 */}
-                {!readOnly && dataMode === 'supabase' && look.src && <button className="text-link" onClick={() => toggleWindow(look)}>{showcase.includes(look.id) ? '쇼윈도에서 내리기' : '쇼윈도에 걸기'}</button>}
-                {!readOnly && dataMode === 'supabase' && <button className="text-link" onClick={() => shot.open({ look_id: look.id, title: look.title, item_ids: idsOf(look) })}>{look.src ? '착샷 다시 만들기' : '착샷 만들기'}</button>}
-                {!readOnly && <button className="quiet" onClick={() => remove(look)}>삭제</button>}
-              </div>
-            </article>
-          ))}
+  // ── 권 엮기 ── 새 권은 빈 초안으로, 고치기는 지금 권의 사본으로 연다
+  const editVolume = (v: Volume | null) => {
+    setDraft(v ? { ...v, look_ids: [...v.look_ids] } : { id: crypto.randomUUID(), title: '', look_ids: [] });
+    editorRef.current?.showModal();
+  };
+  const persistVolumes = async (next: Volume[]) => {
+    if (dataMode === 'local') writeLS(KEYS.volumes, next.filter(v => !v.id.startsWith('demo-'))); // 예시 권은 저장하지 않는다
+    else {
+      const r = await saveVolumes(next);
+      if (!r.ok) { setMsg('책꽂이를 바꾸지 못했어요: ' + (('error' in r && r.error) || '')); return false; }
+    }
+    setVolumes(next);
+    return true;
+  };
+  const saveDraft = async () => {
+    if (!draft || !draft.title.trim()) return setMsg('권 이름을 적어 주세요.');
+    const exists = volumes.some(v => v.id === draft.id);
+    const clean = { ...draft, title: draft.title.trim() };
+    if (!(await persistVolumes(exists ? volumes.map(v => v.id === draft.id ? clean : v) : [...volumes, clean]))) return;
+    editorRef.current?.close();
+    openBook(clean.id);
+    setMsg(exists ? `「${clean.title}」을 고쳤어요.` : `「${clean.title}」을 엮어 책꽂이에 꽂았어요.`);
+  };
+  const dropVolume = async (v: Volume) => {
+    if (!(await persistVolumes(volumes.filter(x => x.id !== v.id)))) return;
+    editorRef.current?.close();
+    openBook(ALL);
+    setMsg(`「${v.title}」을 책꽂이에서 뺐어요. 실린 룩은 그대로 남아요.`);
+  };
+  const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
+
+  /* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */
+  // 착샷은 지면과 같은 3:4로 만든다(PC 작업자가 자른다). 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
+  const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
+    <img src={src} alt={alt} />
+  </span>;
+  const running = (side: 'left' | 'right') => side === 'left'
+    ? <span className="mag-running">Maison Eun</span>
+    : <span className="mag-running">The Salon · {book ? bookTitle : season()}</span>;
+
+  // 크레딧: 입은 옷을 잡지 크레딧처럼 글로 적는다. 누르면 상세를 연다
+  const credits = (list: Item[]) => <ul className="mag-credits">
+    {list.map(it => {
+      const c = cat(it.seg);
+      return <li key={it.id}><button type="button" onClick={() => peek.open(it)} aria-label={it.name + ' 상세 보기'}>
+        <span className="mag-credit-cat">{c?.[3] ?? ''}</span>
+        <span className="mag-credit-name">{it.name}</span>
+        <span className="mag-credit-where">{[it.source === 'photo' ? '' : it.shop, floorOf(it) ? floorOf(it) + 'F' : ''].filter(Boolean).join(' · ')}</span>
+      </button></li>;
+    })}
+  </ul>;
+
+  // 쪽 모서리: 왼쪽 면 아래에 이전 쪽, 오른쪽 면 아래에 다음 쪽. 쪽 번호가 옆에 붙는다
+  const corner = (side: 'left' | 'right', folio: number) => <footer className="mag-foot">
+    {side === 'left' && <button type="button" className="mag-corner" aria-label="이전 쪽" disabled={at <= COVER} onClick={() => goTo(at - 1)}>‹</button>}
+    <span className="mag-folio">{folio}</span>
+    {side === 'right' && <button type="button" className="mag-corner" aria-label="다음 쪽" disabled={at >= lastSpread} onClick={() => goTo(at + 1)}>›</button>}
+  </footer>;
+
+  // 룩 면의 할 일: 오른쪽 면 글 끝에 둔다. 가장 먼저 할 일 하나만 채운 버튼이다
+  const lookActions = (l: StoredLook, list: Item[]) => <div className="mag-actions">
+    {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '쇼윈도에서 내리기' : '쇼윈도에 걸기'}</button>}
+    {list.length > 0 && <button type="button" className={readOnly || inWindow(l) ? 'mag-action is-primary' : 'mag-action'} onClick={() => reuse(l)}>Styling room에 담기</button>}
+    {!readOnly && dataMode === 'supabase' && list.length > 0 && <button type="button" className="mag-action" onClick={() => shot.open({ look_id: l.id, title: l.title, item_ids: list.map(it => it.id) })}>착샷 다시 만들기</button>}
+    {!readOnly && <button type="button" className="mag-action is-quiet" onClick={() => remove(l)}>룩 삭제</button>}
+  </div>;
+
+  // 룩 펼친 면. 입은 옷이 있으면 크레딧 면(credits), 없으면 풀블리드(bleed)와 크롭 대비(crop)를 번갈아 쓴다
+  const lookSpread = (l: StoredLook, i: number) => {
+    const list = itemsOf(l);
+    const layout = list.length ? 'credits' : i % 2 ? 'crop' : 'bleed';
+    const folio = folioOf(i);
+    return <>
+      <section className="mag-page is-left" data-layout={layout}>
+        {layout === 'bleed' ? shotImg(l.src!, l.title + ' 착샷', 'mag-bleed')
+          : <figure className="mag-plate">{shotImg(l.src!, l.title + ' 착샷')}<figcaption>{l.title}</figcaption></figure>}
+        {layout !== 'bleed' && running('left')}
+        {corner('left', folio)}
+      </section>
+      <section className="mag-page is-right" data-layout={layout}>
+        {running('right')}
+        {layout === 'crop' && <div className="mag-detail" aria-hidden="true"><img src={l.src!} alt="" /></div>}
+        <div className="mag-copy">
+          <span className="mag-kicker">Look {numberOf(l)}</span><h2>{l.title}</h2>
+          {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
+          {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
+            : <p className="mag-credit-note">착샷만 있는 참고 룩입니다.</p>}
+          {lookActions(l, list)}
         </div>
-      ) : (
-        <div className="empty"><p>살롱에 남겨 둔 룩이 아직 없어요. Styling room이나 컨시어지 제안에서 「룩북에 저장」하면 여기에 모여요.</p><Link className="button" href="/wardrobe">첫 코디 만들기</Link></div>
-      )}
+        {corner('right', folio + 1)}
+        {inWindow(l) && <span className="mag-ribbon" title="입구 쇼윈도에 걸린 룩"><span className="sr-only">입구 쇼윈도에 걸린 룩</span></span>}
+      </section>
+    </>;
+  };
+
+  const coverPage = <button type="button" className="mag-cover" onClick={() => goTo(CONTENTS)} aria-label={`${bookTitle} 펼치기`}>
+    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
+    <span>
+      <span className="mag-cover-mast">Maison Eun</span>
+      <span className="mag-cover-season">The Salon Lookbook · {season()}</span>
+      {book && <span className="mag-cover-title">{bookTitle}</span>}
+    </span>
+    <span className="mag-cover-line"><em>{inBook.length} Looks</em>{cover?.title}</span>
+  </button>;
+
+  const contentsSpread = <>
+    <section className="mag-page is-left">
+      {running('left')}
+      <div className="mag-contents">
+        <span className="mag-kicker">{book ? season() : 'All Looks'}</span>
+        <h2>{book ? bookTitle : 'Contents'}</h2>
+        <ol>{inBook.map((l, i) => <li key={l.id}><button type="button" onClick={() => goTo(FIRST_LOOK + i)}>
+          <span className="mag-toc-no">{numberOf(l)}</span><span className="mag-toc-title">{l.title}</span><span className="mag-toc-page">{folioOf(i)}</span>
+        </button></li>)}</ol>
+        {book && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
+      </div>
+      {corner('left', 2)}
+    </section>
+    <section className="mag-page is-right">
+      {cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
+        <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
+      {corner('right', 3)}
+    </section>
+  </>;
+
+  // 책꽂이: 펼쳐 둔 권은 독서대에 있으므로 책꽂이에서 빼고 빈자리 없이 붙여 꽂는다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
+  // 권이 많으면 SHELF_SIZE권씩 보이고, 옆 버튼을 누르면 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다
+  const shelf = [{ id: ALL, title: 'All Looks', look_ids: shown.map(l => l.id) }, ...volumes].filter(v => v.id !== bookId);
+  // 「새 권 엮기」도 한 칸으로 센다(마지막 묶음이 SHELF_SIZE칸을 넘지 않게)
+  const newAt = readOnly ? -1 : shelf.length;
+  const shelfPages = Math.max(1, Math.ceil((shelf.length + (readOnly ? 0 : 1)) / SHELF_SIZE));
+  const shelfAt = Math.min(shelfPage, shelfPages - 1);
+  const nextShelf = () => {
+    if (shelfMotion) return;
+    const next = (shelfAt + 1) % shelfPages;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return setShelfPage(next);
+    setShelfMotion('out');
+    // 빠지는 움직임(책마다 50ms씩 늦게 시작)이 끝난 뒤 다음 책을 꽂는다
+    window.setTimeout(() => { setShelfPage(next); setShelfMotion('in'); }, 260 + SHELF_SIZE * 50);
+  };
+  /* eslint-enable @next/next/no-img-element */
+
+  return <>
+    <main className="salon">
+      <h1 className="sr-only">룩북 · 살롱</h1>
+      {/* 브랜드 월 앞 책상: 가운데 독서대에 룩북, 오른쪽에 북엔드 사이로 다른 권. 할 일과 쪽 넘기기는 잡지 지면에 있다 */}
+      <div className="salon-room">
+        <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">6F · The Salon</span></p>
+        {shown.length ? <div className="mag-stage">
+          {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
+          <div className="salon-objet" aria-hidden="true">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
+            <img className="salon-vase" src="/interiors/salon-objet-vase-v2.webp" alt="" width={420} height={1120} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같다 */}
+            <img className="salon-diffuser" src="/interiors/salon-objet-diffuser-v1.webp" alt="" width={160} height={320} />
+          </div>
+          {/* 독서대: 고정 자리 · 고정 크기. 표지는 펼친 면 자리의 가운데에 선다 */}
+          <div className="lectern">
+            <span className="lectern-base" aria-hidden="true" />
+            <article className="mag" data-spread={at === COVER ? 'cover' : 'open'} data-turn={turn ?? undefined} key={bookId + at}
+              aria-label={`${bookTitle} · ${at === COVER ? '표지' : at === CONTENTS ? '목차' : `LOOK ${numberOf(current!)} ${current!.title}`}`}>
+              {at === COVER ? coverPage : at === CONTENTS ? contentsSpread : lookSpread(current!, at - FIRST_LOOK)}
+            </article>
+          </div>
+          <div className="shelf">
+            <ul className="shelf-row" aria-label="책꽂이" data-motion={shelfMotion ?? undefined}
+              onAnimationEnd={e => { if (shelfMotion === 'in' && e.target === e.currentTarget.lastElementChild) setShelfMotion(null); }}>
+              {shelf.slice(shelfAt * SHELF_SIZE, (shelfAt + 1) * SHELF_SIZE).map((v, i) => {
+                const count = v.look_ids.filter(id => lookById.has(id)).length;
+                const width = 30 + Math.min(count, 10) * 1.6;
+                const delay = { animationDelay: i * 50 + 'ms' };
+                return <li key={v.id} style={delay}><button type="button" className="spine" style={{ width }} onClick={() => openBook(v.id)} aria-label={`${v.title} 펼치기`} title={`${v.title} · ${count}벌`}>
+                    <span className="spine-title">{v.title}</span><span className="spine-mark">ME</span>
+                  </button></li>;
+              })}
+              {newAt >= 0 && Math.floor(newAt / SHELF_SIZE) === shelfAt && <li style={{ animationDelay: (newAt % SHELF_SIZE) * 50 + 'ms' }}><button type="button" className="spine is-new" onClick={() => editVolume(null)}>새 권 엮기</button></li>}
+            </ul>
+            {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
+          </div>
+        </div> : (
+          <div className="empty"><p>살롱에는 착샷이 있는 룩이 실려요. 컨시어지 102 포토 스튜디오에 착샷을 맡기면, 완성된 룩이 여기에 실려요.</p>{!readOnly && <Link className="button" href="/ai">컨시어지로 가기</Link>}</div>
+        )}
+      </div>
+      {/* 책상: 상판만 보인다 */}
+      <div className="salon-desk" aria-hidden="true" />
       {dataMode === 'local' && <p className="prototype-note">이 브라우저에 저장한 코디예요.</p>}
+
+      {/* 권 엮기: 이름을 적고 실을 착샷을 고른다. 누른 순서대로 실린다 */}
+      <dialog ref={editorRef} className="volume-editor" aria-label="권 엮기" onClose={() => setDraft(null)}>
+        {draft && <form method="dialog" onSubmit={e => { e.preventDefault(); saveDraft(); }}>
+          <div className="dialog-top">
+            <h2>{volumes.some(v => v.id === draft.id) ? '권 고치기' : '새 권 엮기'}</h2>
+            <button type="button" className="close" aria-label="닫기" onClick={() => editorRef.current?.close()}>×</button>
+          </div>
+          <label className="field">권 이름
+            <input value={draft.title} maxLength={40} placeholder="예: 로맨틱 모음, 2026 겨울" onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus />
+          </label>
+          <p className="volume-editor-hint">실을 착샷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
+          <ul className="volume-picks">
+            {shown.map(l => {
+              const order = draft.look_ids.indexOf(l.id);
+              return <li key={l.id}><button type="button" aria-pressed={order >= 0} onClick={() => toggleDraft(l.id)} aria-label={l.title}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={l.src!} alt="" loading="lazy" />
+                {order >= 0 && <span className="volume-pick-no">{order + 1}</span>}
+                <span className="volume-pick-title">{l.title}</span>
+              </button></li>;
+            })}
+          </ul>
+          <div className="volume-editor-actions">
+            {volumes.some(v => v.id === draft.id) && <button type="button" className="quiet" onClick={() => dropVolume(draft)}>책꽂이에서 빼기</button>}
+            <button type="submit" className="button primary">{volumes.some(v => v.id === draft.id) ? '고친 대로 두기' : '엮어서 꽂기'}</button>
+          </div>
+        </form>}
+      </dialog>
+      {peek.dialog}
       {shot.dialog}
     </main>
-    <Footer />
     <div className="toast" role="status" aria-live="polite">{msg}</div>
   </>;
 }

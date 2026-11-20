@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, attachLookImage, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanAttempts, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems } from '@/lib/worker-wardrobe';
 
@@ -28,7 +28,8 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
   try {
     const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string };
     if (body.action === 'start') return NextResponse.json({ ok: await startJob(id) });
-    if (body.action === 'fail') { await failJob(id, String(body.error || '처리하지 못했습니다.')); return NextResponse.json({ ok: true }); }
+    // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
+    if (body.action === 'fail') { await failJob(id, String(body.error || '처리하지 못했습니다.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
     if (body.action === 'done' && body.kind === 'purchase') {
       await finishJob(id, cleanPurchase(body.result, await getAllItems()));
       return NextResponse.json({ ok: true });
@@ -52,11 +53,16 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'look_image') {
+      // 완성돼도 룩북에 붙이지 않는다. 주인이 컨시어지에서 보고 저장한다 (saveShotToLookbook)
+      await finishJob(id, cleanLookImage(body.result));
+      return NextResponse.json({ ok: true });
+    }
+    if (body.action === 'done' && body.kind === 'pressing') {
+      // 작업자가 /api/inbox/[id]로 상품컷을 올린 뒤 부른다. 올린 상품컷은 이미 결과에 확인 대기로 담겨 있다
       const job = await getJob(id);
-      const lookId = typeof job.input.look_id === 'string' ? job.input.look_id : undefined;
-      const result = cleanLookImage(body.result, lookId);
-      if (lookId) await attachLookImage(lookId, result.image);
-      await finishJob(id, result);
+      const staged = job.result as { applied?: boolean } | null;
+      if (staged?.applied !== false) { await failJob(id, '만든 상품컷을 받지 못했습니다. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
+      await finishJob(id, staged);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'model_samples') {

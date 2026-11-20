@@ -1,12 +1,12 @@
 'use client';
+import { announceJobs } from './ConciergeBell';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { saveLook } from '@/app/actions';
 import { requestCompare, requestOutfit, requestPurchase } from '@/app/ai-job-actions';
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
-import { ShotForm, type ShotTarget } from './LookShot';
+import { ShotForm } from './LookShot';
 
 // 컨시어지 새 요청 (코디 추천 · 착샷 · 살까 말까 · 비교). 컨시어지 페이지와 Styling room이 같은 창을 연다.
 // 요청과 결과는 모두 컨시어지에 모이고, Styling room에서는 담은 옷으로 바로 부탁할 수 있다.
@@ -19,6 +19,7 @@ export const KIND_ICON = {
   compare: 'M3 9l3-3h5v13H3V9Zm10 0 3-3h5v13h-8V9ZM6.5 9.5h.01M16.5 9.5h.01',
   question: 'M4 5h16v11h-9l-4 3.5V16H4V5Zm5 5h.01M12 10h.01M15 10h.01',
   model_samples: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6',
+  pressing: 'M3 16h15l1.4-6A3 3 0 0 0 16.5 6.5H9A6 6 0 0 0 3 12.5V16Zm4-5.5h7M6 19.5h.01M10.5 19.5h.01M15 19.5h.01',
 } as const;
 export const KindIcon = ({ kind }: { kind: keyof typeof KIND_ICON }) => (
   <svg className="kind-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={KIND_ICON[kind]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" /></svg>
@@ -74,7 +75,7 @@ function SelectionThumbs({ items }: { items: Item[] }) {
 }
 
 /** 새 요청 · 착샷: Styling room에 담은 옷으로 모델·얼굴·헤어를 골라 착샷을 부탁한다 */
-function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDone: (msg: string) => void; prepare: (t: ShotTarget) => Promise<string | null> }) {
+function ShotRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: string) => void }) {
   const chosen = useSelection(byId);
   const [title, setTitle] = useState('Styling room 코디');
   const [error, setError] = useState('');
@@ -91,7 +92,7 @@ function ShotRequest({ byId, onDone, prepare }: { byId: Map<number, Item>; onDon
       <label className="field">코디 이름<input value={title} maxLength={40} onChange={e => setTitle(e.target.value)} /></label>
       <SelectionThumbs items={chosen} />
       {error && <p className="ai-status" data-state="error">{error}</p>}
-      <ShotForm target={{ title: title.trim() || 'Styling room 코디', item_ids: chosen.map(it => it.id) }} prepare={prepare} onDone={(m, ok) => { if (ok) onDone(m); else setError(m); }} />
+      <ShotForm target={{ title: title.trim() || 'Styling room 코디', item_ids: chosen.map(it => it.id) }} onDone={(m, ok) => { if (ok) onDone(m); else setError(m); }} />
     </div>
   );
 }
@@ -174,12 +175,6 @@ export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; ico
   { key: 'purchase', label: '살까 말까', note: '후보 1~3개를 옷장과 비교', icon: 'purchase' },
 ];
 
-/** 룩북에 없는 코디로 착샷을 만들 때는 룩북에 먼저 저장해 착샷을 그 코디에 붙인다 */
-export async function prepareShot(t: ShotTarget) {
-  const r = await saveLook({ title: t.title, item_ids: t.item_ids, reason: '', mood: '' });
-  return r.ok && 'id' in r && r.id ? r.id : null;
-}
-
 /**
  * 새 요청 창. open(종류)로 연다. 열 때마다 입력 칸을 새로 그려 Styling room에 지금 담긴 옷을 읽는다.
  * onSent: 요청을 남긴 뒤 알림 문구를 받는다 (창은 알아서 닫힌다)
@@ -192,7 +187,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
   const now = REQUEST_KINDS.find(k => k.key === kind)!;
   const open = (k: RequestKind) => { setKind(k); setSession(n => n + 1); requestAnimationFrame(() => ref.current?.showModal()); };
   const close = () => ref.current?.close();
-  const done = (m: string) => { close(); onSent(m); };
+  const done = (m: string) => { close(); onSent(m); announceJobs(); };
   const dialog = (
     <dialog ref={ref} className="compose-dialog" data-kind={kind} aria-labelledby="compose-title" onClick={e => { if (e.target === e.currentTarget) close(); }}>
       <div className="dialog-top">
@@ -203,7 +198,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
         <button type="button" className="close" aria-label="닫기" onClick={close}>×</button>
       </div>
       {session > 0 && kind === 'outfit' && <OutfitRequest key={session} byId={byId} onDone={done} />}
-      {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} prepare={prepareShot} />}
+      {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'purchase' && <PurchaseRequest key={session} onDone={done} />}
       <p className="muted post-hint">요청과 제안은 컨시어지에 모여요. 새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
     </dialog>

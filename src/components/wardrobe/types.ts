@@ -36,6 +36,8 @@ export type Api = {
   setInfo: (open: boolean) => void;
   closeDetail: () => void;
   toggleSelection: (id: number) => void;
+  /** Styling room에 담은 옷을 모두 뺀다 */
+  clearSelection: () => void;
   setExpanded: (key: string | null) => void;
   moveRack: (key: string, step: number, total: number, capacity: number) => void;
   setListFilter: (patch: Partial<ListFilter>) => void;
