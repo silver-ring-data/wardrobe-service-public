@@ -44,6 +44,8 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const draft = blank({ id: 0, seg: category.seg, name: '', option: '', attrs: { subtype: category.subtype } });
     const [busy, setBusy] = useState(false);
     const [fromClip, setFromClip] = useState(false);
+    // 「옷장에 담기」가 알려 준 판매자(없으면 사이트 이름). 자세한 정보의 마켓 칸에 미리 넣는다
+    const [shopHint, setShopHint] = useState('');
     // 상품컷은 PC의 컨시어지(AI 연결)가 만든다. 창을 열 때마다 상태를 읽어 언제 처리될지 안내한다
     const [ai, setAi] = useState<{ status: AiStatus; at: number } | null>(null);
     const checkAi = () => {
@@ -62,7 +64,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     const reading = linkState.status === 'busy';
 
     const reset = () => {
-      setSource(null); setLink(''); setName(''); setOption(''); setMemo(''); setFromClip(false);
+      setSource(null); setLink(''); setName(''); setOption(''); setMemo(''); setFromClip(false); setShopHint('');
       setLinkState({ status: 'idle' }); request.current++; resetCategory(v => v + 1);
       if (fileInput.current) fileInput.current.value = '';
     };
@@ -73,7 +75,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
       reset();
       const choices = clip.images.map(i => i.src);
       setSource({ kind: 'link', url: clip.url, preview: choices[0] || '', choices });
-      setName(clip.title); setLink(clip.url); setFromClip(true);
+      setName(clip.title); setLink(clip.url); setFromClip(true); setShopHint(clip.shop);
     }, [clip]);
 
     const pickFile = (file?: File) => {
@@ -210,7 +212,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
                 <h3 className="facts-title">구매 정보</h3>
                 <div className="edit-purchase">
                   <label className="field">구매 사이즈<input name="purchase_size" maxLength={60} /></label>
-                  <label className="field">마켓<input name="shop" maxLength={100} /></label>
+                  <label className="field">마켓<input name="shop" maxLength={100} defaultValue={shopHint} /></label>
                   <label className="field">구매일<input type="date" name="bought_at" /></label>
                 </div>
               </div>
