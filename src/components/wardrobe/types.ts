@@ -17,6 +17,8 @@ export type Api = {
   query: string;
   /** 진열 필터 (소분류·계절·용도·분위기·색 계열) */
   boutiqueFilter: BoutiqueFilter;
+  /** 진열 보기의 정렬 (shelf = 지금 진열 순서 그대로) */
+  shelfSort: string;
   selection: number[];
   mood: string;
   detail: number | null;

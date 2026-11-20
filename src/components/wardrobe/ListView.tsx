@@ -1,4 +1,5 @@
 'use client';
+import { SORTS, sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
@@ -7,7 +8,6 @@ import { FilterBar, type FilterField } from './FilterBar';
 import { ListTable } from './ListTable';
 
 const STATUS: Record<string, string> = { all: '전체', cutout: '상품컷 있음', pending: '상품컷 대기', nocutout: '상품컷 없음', attached: '직접 등록', dup: '중복 의심', deleted: '삭제한 상품' };
-const SORTS: [string, string][] = [['recent', '최근 구매순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순']];
 
 /** 중복 의심: 직접 찍은 사진과 구매내역 상품이 같은 중분류·같은 색 */
 function dupIds(items: Item[]) {
@@ -36,15 +36,7 @@ export function listItems(api: Api) {
       && anyOf(f.mood, v => String(a.mood || '').includes(v))
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
-  const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, 'ko'), seg = (it: Item) => CATS.findIndex(c => c[0] === it.seg);
-  const col = (it: Item) => colorOf(it) || '힣';
-  const sorts: Record<string, (a: Item, b: Item) => number> = {
-    recent: (a, b) => String(b.bought_at || '').localeCompare(String(a.bought_at || '')) || byName(a, b),
-    category: (a, b) => seg(a) - seg(b) || col(a).localeCompare(col(b), 'ko') || byName(a, b),
-    color: (a, b) => col(a).localeCompare(col(b), 'ko') || byName(a, b),
-    name: byName,
-  };
-  return arr.sort(sorts[f.sort] || sorts.recent);
+  return sortItems(arr, f.sort || 'recent');
 }
 
 /** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 정렬 */

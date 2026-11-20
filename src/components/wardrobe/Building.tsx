@@ -2,6 +2,7 @@
 import { useState, type CSSProperties, type RefObject } from 'react';
 import { floorOf } from '@/lib/wardrobe';
 import { matchesFilter } from '@/lib/item-filter';
+import { sortItems } from '@/lib/item-sort';
 import { NormalizedImage } from './ProductImage';
 import type { Api } from './types';
 
@@ -96,7 +97,7 @@ export function Building({ api, stageRef }: { api: Api; stageRef: RefObject<HTML
   const [slide, setSlide] = useState<Record<string, number>>({});
   const slots = bayCapacity(positions);
   const q = api.query.toLowerCase();
-  const items = api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q)));
+  const items = sortItems(api.visible.filter(it => it.prepared && matchesFilter(it, api.boutiqueFilter) && (!q || [it.name, it.option, ...Object.values(it.attrs)].join(' ').toLowerCase().includes(q))), api.shelfSort);
   const focus = bays.find(bay => bay.key === api.expanded && englishLabels[bay.key]);
   // 칸별 상품과 페이지. 칸 넘기기는 칸 이름표 옆에 붙여 상품을 가리지 않는다
   const paging = Object.fromEntries(bays.map(bay => {

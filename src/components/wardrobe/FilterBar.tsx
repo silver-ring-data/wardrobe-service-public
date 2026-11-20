@@ -1,6 +1,7 @@
 'use client';
 // 툴바 필터. 아이콘을 누르면 아이콘 왼쪽으로 필터 칸이 한 줄로 펼쳐진다 (진열·목록 공통).
 // 칸을 누르면 아래로 선택지가 열리고 여러 개를 고를 수 있다 (칸 안은 또는, 칸끼리는 그리고).
+import { SORTS } from '@/lib/item-sort';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { EMPTY_FILTER, activeCount, matchesFilter, type BoutiqueFilter } from '@/lib/item-filter';
@@ -96,7 +97,8 @@ export function FilterBar({ open, onOpen, fields, active, summary, onReset }: {
 }
 
 /** 진열 필터 칸: 소분류(가진 옷에 있는 것만, 중분류별) · 계절 · 용도 · 분위기 · 색상 */
-export function boutiqueFields(items: Item[], value: BoutiqueFilter, onChange: (f: BoutiqueFilter) => void) {
+/** sort: 진열 순서 (shelf = 지금 진열 그대로, 그 밖은 item-sort의 기준) */
+export function boutiqueFields(items: Item[], value: BoutiqueFilter, onChange: (f: BoutiqueFilter) => void, sort: string, onSort: (s: string) => void) {
   const prepared = items.filter(it => it.prepared);
   const set = (k: keyof BoutiqueFilter) => (v: string[]) => onChange({ ...value, [k]: v });
   const groups: Group[] = [...new Map(CATS.map(([seg]) => [categoryGroup(seg).key, categoryGroup(seg).label])).entries()]
@@ -109,6 +111,7 @@ export function boutiqueFields(items: Item[], value: BoutiqueFilter, onChange: (
     { key: 'tpo', label: '용도', value: value.tpo, options: list(TPOS), onChange: set('tpo') },
     { key: 'mood', label: '분위기', value: value.mood, options: list(MOODS), onChange: set('mood') },
     { key: 'color', label: '색상', value: value.color, options: list(COLORS.filter(c => prepared.some(it => colorOf(it) === c))), onChange: set('color') },
+    { key: 'sort', label: '정렬', value: [sort], options: [['shelf', '진열 순서'], ...SORTS], single: true, onChange: v => onSort(v[0] || 'shelf') },
   ];
   return {
     fields, active: activeCount(value),
