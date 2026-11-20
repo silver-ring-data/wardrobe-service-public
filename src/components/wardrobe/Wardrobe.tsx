@@ -16,6 +16,8 @@ import { readClipHash, type Clip } from '@/lib/clip';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
+/** 이미 받은 「옷장에 담기」 값(주소의 # 부분). 같은 값으로 창을 다시 열지 않는다 */
+const CLIP_TAKEN_KEY = 'maison-clip-taken';
 const floorLabels = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([2-5])$/)?.[1] || fallback);
@@ -56,12 +58,21 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
 
   // 「옷장에 담기」 버튼이 주소 # 뒤에 담아 보낸 상품을 받아 새 옷 넣기 창을 연다.
   // 같은 탭이 다시 쓰이면 # 부분만 바뀌므로 hashchange도 받는다. 받은 뒤에는 주소에서 # 부분을 지운다.
+  // 이미 받은 값은 기억해 두고 다시 열지 않는다: 프로덕션에서는 다른 화면에 갔다가 돌아오면
+  // 라우터가 처음 연 주소(#clip= 포함)를 되살리고, 보존된 화면의 이 효과가 다시 돈다.
+  const takenClip = useRef<string | null>(null);
   useEffect(() => {
     if (readOnly) return;
     const take = () => {
       const c = readClipHash(location.hash);
       if (!c) return;
+      const raw = location.hash;
+      let seen = takenClip.current === raw;
+      try { seen ||= sessionStorage.getItem(CLIP_TAKEN_KEY) === raw; } catch { /* 저장소를 못 쓰면 ref만 본다 */ }
       history.replaceState(null, '', location.pathname + location.search);
+      if (seen) return;
+      takenClip.current = raw;
+      try { sessionStorage.setItem(CLIP_TAKEN_KEY, raw); } catch { /* 위와 같다 */ }
       setClip(c);
       if (!registerRef.current?.open) registerRef.current?.showModal();
     };
