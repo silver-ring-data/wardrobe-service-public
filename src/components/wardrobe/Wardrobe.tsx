@@ -14,6 +14,7 @@ import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, writeLS } from './storage';
 import { readClipHash, type Clip } from '@/lib/clip';
+import { askConfirm } from '@/components/site/ConfirmDialog';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
@@ -296,9 +297,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setListEdit,
     setPicked,
     setEditing,
-    removeItems: ids => {
+    removeItems: async ids => {
       ids = ids.filter(id => !items.find(x => x.id === id)?.hidden);
       if (!ids.length) return;
+      const one = ids.length === 1 ? items.find(x => x.id === ids[0]) : null;
+      if (!(await askConfirm({ title: one ? `「${one.name}」 옷을 목록에서 지울까요?` : `${ids.length}벌을 목록에서 지울까요?`, body: '옷장 목록에서 숨겨요. 삭제한 옷은 나중에 복원할 수 있어요.' }))) return;
       setHiddenFor(ids, true);
       const sel = selection.filter(id => !ids.includes(id));
       setSelection(sel); writeLS(KEYS.selection, sel);

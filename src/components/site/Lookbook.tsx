@@ -7,6 +7,7 @@ import { cat, floorOf, type Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
+import { askConfirm } from './ConfirmDialog';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
 // 권: 「All Looks」(착샷이 있는 룩 전부) + 주인이 착샷을 골라 엮은 권(계절, 분위기 등).
@@ -136,6 +137,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setMsg(on ? `「${l.title}」을 입구 쇼윈도에 걸었어요.` : `「${l.title}」을 쇼윈도에서 내렸어요.`);
   };
   const remove = async (l: StoredLook) => {
+    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '룩북에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }

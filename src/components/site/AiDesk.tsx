@@ -16,6 +16,7 @@ import { attrLabels } from '@/lib/styling-fields';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
+import { askConfirm } from './ConfirmDialog';
 import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { LookBoard, useItemPeek } from './LookBoard';
 import { useLookShot } from './LookShot';
@@ -714,9 +715,18 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡겼어요.')}>다시 맡기기</button>
                 : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
             </div>
-            {job.status !== 'running' && (job.kind === 'pressing'
-              ? <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), done && !reviewing(job) ? '기록을 지웠어요.' : job.input.mode === 'repair' ? '수선을 취소했어요. 지금 상품컷은 그대로예요.' : '맡김을 취소했어요.')}>{done && !reviewing(job) ? '기록 지우기' : job.input.mode === 'repair' ? '수선 취소' : '맡김 취소'}</button>
-              : <button type="button" className="quiet" onClick={() => act(() => deleteAiJob(job.id), '요청을 지웠어요.')}>요청 삭제</button>)}
+            {job.status !== 'running' && (() => {
+              // 지우기 전에 무엇이 지워지는지 묻는다 (사진·결과는 되돌릴 수 없다)
+              const repair = job.input.mode === 'repair', record = job.kind === 'pressing' && done && !reviewing(job);
+              const [label, title, body, msg] = job.kind !== 'pressing'
+                ? ['요청 삭제', '이 요청을 지울까요?', '요청과 받은 제안·사진, 이어서 물은 질문이 함께 지워지고 되돌릴 수 없어요.', '요청을 지웠어요.']
+                : record ? ['기록 지우기', '이 기록을 지울까요?', '진열한 옷은 그대로 두고 컨시어지의 이 기록만 지워요. 되돌릴 수 없어요.', '기록을 지웠어요.']
+                : repair ? ['수선 취소', '수선을 취소할까요?', '만든 상품컷은 지워지고, 지금 진열된 상품컷은 그대로예요.', '수선을 취소했어요. 지금 상품컷은 그대로예요.']
+                : ['맡김 취소', '맡김을 취소할까요?', '맡긴 사진과 만든 상품컷이 지워지고 옷은 목록에서 숨겨져요. 되돌릴 수 없어요.', '맡김을 취소했어요.'];
+              return <button type="button" className="quiet" onClick={async () => {
+                if (await askConfirm({ title, body, confirm: label })) act(() => deleteAiJob(job.id), msg);
+              }}>{label}</button>;
+            })()}
           </div>
         )}
       </footer>
