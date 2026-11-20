@@ -44,10 +44,16 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
     source = 'link';
     try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 등록해 주세요.' }; }
   } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
+  // 자세한 정보(속성)는 글자 값만 받는다. 허용하지 않는 값은 addToInbox가 걸러 낸다
+  let attrs: Record<string, string> = {};
+  try {
+    const raw: unknown = JSON.parse(str('attrs') || '{}');
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) attrs = Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, (v as string).slice(0, 200)]));
+  } catch { return { ok: false, error: '자세한 정보를 읽지 못했어요. 다시 시도해 주세요.' }; }
   try {
     const r = await addToInbox({
       image, source, seg: str('seg'), subtype: str('subtype'), name: str('name'), option: str('option'),
-      source_url: str('source_url'), memo: str('memo'),
+      source_url: str('source_url'), memo: str('memo'), attrs, shop: str('shop'), bought_at: str('bought_at'),
     });
     return { ok: true, id: r.id, path: r.path };
   } catch (e) {

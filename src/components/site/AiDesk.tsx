@@ -9,6 +9,7 @@ import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candida
 import { imgUrl } from '@/lib/img-url';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
 import { cat, type Item } from '@/lib/wardrobe';
+import { attrLabels } from '@/lib/styling-fields';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
@@ -36,6 +37,28 @@ const statusLabel = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemp
 const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemptsOf(job).length || reviewing(job) ? 'TO REVIEW' : (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
 /** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
 const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
+
+/**
+ * 프레싱 룸이 정리한 이름·분류·속성. 주인이 등록할 때 넣은 값은 「직접」, 프레싱 룸이 채운 값은 「AI」로 나눠 보인다.
+ * owner_keys가 없는 예전 결과는 나누지 않고 값만 보인다.
+ */
+function PressFacts({ r }: { r: PressingResult }) {
+  const owned = r.owner_keys ? new Set(r.owner_keys) : null;
+  const attrs = r.attrs ?? {};
+  const rows: [string, string, string | null][] = [
+    ['name', '이름', r.name],
+    ['category', '분류', [shelfOf(r.seg), r.subtype].filter(Boolean).join(' / ')],
+    ['option', '옵션', r.option ?? ''],
+    ...attrLabels(r.seg, r.subtype).map(([key, label]): [string, string, string] => [key, label, attrs[key] ?? '']),
+  ].filter(([, , v]) => v) as [string, string, string][];
+  return <div className="press-facts">
+    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸이 사진을 보고 채운 값이에요. 다르면 진열에 건 뒤 정보 수정에서 고쳐 주세요.</p>}
+    <dl>{rows.map(([key, label, value]) => {
+      const by = owned ? (owned.has(key) ? 'owner' : 'ai') : undefined;
+      return <div key={key} data-by={by}><dt>{label}</dt><dd>{value}</dd>{by && <span className="press-by" data-by={by}>{by === 'owner' ? '직접' : 'AI'}</span>}</div>;
+    })}</dl>
+  </div>;
+}
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 /** 소인 날짜: 한국 시간 기준 「NOV 14 · 2026」 */
 const stampDate = (iso: string) => {
@@ -593,6 +616,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
               : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
               : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 설정에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
+          {pressed && !repair && <PressFacts r={pressed} />}
         </div>
       </div>;
     } else {

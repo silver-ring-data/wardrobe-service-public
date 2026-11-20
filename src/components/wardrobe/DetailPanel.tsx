@@ -1,11 +1,10 @@
 'use client';
 import { CategoryFields } from './CategoryFields';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ITEM_FLOORS, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, itemSubtype } from '@/lib/wardrobe';
+import { ITEM_FLOORS, cat, categoryGroup, colorOf, itemSubtype } from '@/lib/wardrobe';
 import { stylingAttrs, stylingFields } from '@/lib/styling-fields';
-import { ATTR_OPTIONS, isMulti, optionValues, splitValues, type OptionKey } from '@/lib/attr-options';
-import { ColorPalette } from './ColorPalette';
-import { IconPicker } from './IconPicker';
+import { AttrColumns, readAttrColumns } from './AttrFields';
+import type { OptionKey } from '@/lib/attr-options';
 import { AttrIcon, ColorDot } from './AttrIcon';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
@@ -13,22 +12,6 @@ import { Photo } from './ProductImage';
 import { RepairDialog } from './RepairDialog';
 import type { Api } from './types';
 
-
-const isOptionKey = (key: string): key is OptionKey => key in ATTR_OPTIONS;
-
-/** 선택지 하나 고르기. 목록에 없는 기존 값은 지우지 않도록 그대로 보여 준다 */
-function OptionSelect({ name, current, values }: { name: OptionKey; current?: string; values: readonly string[] }) {
-  const value = current?.trim() || '';
-  return (
-    <label className="coord-row">{ATTR_OPTIONS[name].label}
-      <select name={name} defaultValue={value}>
-        <option value="">-</option>
-        {value && !values.includes(value) && <option value={value}>{value} (목록에 없음)</option>}
-        {values.map(v => <option key={v} value={v}>{v}</option>)}
-      </select>
-    </label>
-  );
-}
 
 /** 표시 값: 글자, 또는 [그림, 글자] */
 type FactValue = string | undefined | null | [ReactNode, string | undefined];
@@ -71,28 +54,20 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
 
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const d = new FormData(e.currentTarget), seasons = d.getAll('season').map(String);
+    const d = new FormData(e.currentTarget);
     api.saveEdit(it.id, {
       name: String(d.get('name')).trim(), seg: String(d.get('seg')), option: String(d.get('option') || '').trim(),
       shop: String(d.get('shop') || '').trim(), bought_at: String(d.get('bought_at') || '') || null,
       attrs: {
         ...a,
-        ...Object.fromEntries(fields.map(([key]) => [key, isOptionKey(key) && isMulti(key) ? d.getAll(key).join(', ') : String(d.get(key) || '').trim()])),
+        ...readAttrColumns(d, it),
         subtype: String(d.get('subtype') || ''),
-        color: String(d.get('color') || '').trim(), point: String(d.get('point') || ''), pattern: String(d.get('pattern') || ''),
-        season: seasons.length === 4 ? '사계절' : seasons.join('·'),
-        tpo: d.getAll('tpo').join(', '), mood: d.getAll('mood').slice(0, 2).join(', '),
-        formality: '', material: String(d.get('material') || '').trim(),
+        formality: '',
         purchase_size: String(d.get('purchase_size') || '').trim(), notes: String(d.get('notes') || '').trim(),
       },
     });
     close.current?.focus();
   };
-  const chips = (name: string, values: string[], on: (v: string) => boolean) => values.map(v => (
-    <label key={v} className="chip"><input type="checkbox" name={name} value={v} defaultChecked={on(v)}
-      onChange={e => { if (name === 'mood' && e.target.checked && e.target.form!.querySelectorAll('input[name=mood]:checked').length > 2) { e.target.checked = false; toast('분위기는 최대 2개까지 고를 수 있어요.'); } }} /><span>{v}</span></label>
-  ));
-
   const head = <>
           <figure className="detail-photo"><Photo it={it} /></figure>
           <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], categoryGroup(it.seg).label, itemSubtype(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
@@ -113,34 +88,8 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
                 <label className="field">비고<textarea name="notes" defaultValue={a.notes || ''} maxLength={500} rows={2} /></label>
                 <div className="edit-actions"><button type="submit" className="button primary">저장</button><button type="button" className="button" data-cancel-edit onClick={() => api.setEditing(null)}>취소</button></div>
               </div>
-              {/* 2열: 색 · 소재 · 스타일 */}
-              <div className="edit-col coord-edit">
-                <h3 className="facts-title">색 · 소재 · 스타일</h3>
-                <ColorPalette name="color" label="색상" current={colorOf(it)} />
-                <ColorPalette name="point" label="포인트" current={a.point} />
-                <div className="coord-grid">
-                  <OptionSelect name="material" current={a.material} values={optionValues('material', it)} />
-                  {fields.filter(([key]) => !(isOptionKey(key) && (isMulti(key) || ICON_KEYS.includes(key)))).map(([key, label]) => isOptionKey(key)
-                    ? <OptionSelect key={key} name={key} current={a[key]} values={optionValues(key, it)} />
-                    : <label className="coord-row" key={key}>{label}<input name={key} defaultValue={a[key] || ''} maxLength={60} /></label>)}
-                </div>
-                <div className="coord-chips">
-                  <fieldset><legend>계절</legend><div>{chips('season', SEASONS, v => inSeason(a, v))}</div></fieldset>
-                  <fieldset><legend>용도</legend><div>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</div></fieldset>
-                  <fieldset><legend>분위기 <small>최대 2개</small></legend><div>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</div></fieldset>
-                  {fields.filter(([key]) => isOptionKey(key) && isMulti(key)).map(([key, label]) => (
-                    <fieldset key={key}><legend>{label}</legend><div>{chips(key, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))}</div></fieldset>
-                  ))}
-                </div>
-              </div>
-              {/* 3열: 모양 (그림 버튼) */}
-              <div className="edit-col coord-edit">
-                <h3 className="facts-title">모양</h3>
-                <IconPicker name="pattern" it={it} current={a.pattern} values={optionValues('pattern', it)} />
-                {fields.filter(([key]) => isOptionKey(key) && ICON_KEYS.includes(key)).map(([key]) => (
-                  <IconPicker key={key} name={key as OptionKey} it={it} current={a[key]} values={optionValues(key as OptionKey, it)} />
-                ))}
-              </div>
+              {/* 2열: 색 · 소재 · 스타일, 3열: 모양 (그림 버튼) */}
+              <AttrColumns it={it} a={a} toast={toast} />
             </form>
   );
   const facts = <>

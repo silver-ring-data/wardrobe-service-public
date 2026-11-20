@@ -279,6 +279,16 @@
 .press-review figure{display:flex;flex-direction:column;gap:6px;min-height:0;margin:0}
 .press-review figure img{flex:1;min-height:0;max-width:260px;max-height:440px}
 .press-review figcaption{font-size:11px;letter-spacing:.04em;color:var(--muted);text-align:center}
+/* 프레싱 룸이 정리한 값: 주인이 넣은 값(직접)과 프레싱 룸이 채운 값(AI)을 나눠 보인다. AI 값은 확인하도록 바탕을 깐다 */
+.press-facts{display:grid;gap:8px}
+.press-facts dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:0}
+.press-facts dl>div{display:grid;grid-template-columns:72px minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:4px 6px;border-bottom:1px solid var(--line);font-size:12px}
+.press-facts dl>div[data-by=ai]{background:var(--soft)}
+.press-facts dt{color:var(--muted);font-size:11px}
+.press-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.press-by{font-size:10px;letter-spacing:.04em;color:var(--muted)}
+.press-by[data-by=ai],.press-legend [data-by=ai]{color:var(--wood);font-weight:600}
+.press-legend{font-size:11px;color:var(--muted)}
 .repress-form input{width:300px}
 /* 검수 불통과: n차 사진 아래에 「이 사진 쓰기」와 검수 의견 */
 .try-list figcaption{display:flex;justify-content:center;align-items:center;gap:8px}
