@@ -115,6 +115,25 @@ const ROOMS: Room[] = [
   { key: 'studio', no: 102, ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
   { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
+/** 방마다 접수 · 작업실 · 결과 보관의 실사 소품 (handoff/gpt.md 1번). 이름 앞에 /interiors/concierge-, 뒤에 -v1.webp */
+const ROOM_ART: Record<string, { intake: string; work: string; result: string }> = {
+  pressing: { intake: 'press-basket-tile', work: 'press-board', result: 'press-hanger' },
+  atelier: { intake: 'atelier-rack-tile', work: 'atelier-table', result: 'atelier-bag' },
+  studio: { intake: 'studio-clipbar-tile', work: 'studio-sweep', result: 'studio-print' },
+  private: { intake: 'private-stand-tile', work: 'private-table', result: 'private-card' },
+};
+/** 실사 소품 중 파일이 있는 것. 받은 그림부터 바뀌고, 없는 구역은 지금 모양을 유지한다 */
+function useRoomArt() {
+  const [ready, setReady] = useState<string[]>([]);
+  useEffect(() => {
+    for (const name of Object.values(ROOM_ART).flatMap(a => Object.values(a))) {
+      const img = new Image();
+      img.onload = () => setReady(r => r.includes(name) ? r : [...r, name]);
+      img.src = `/interiors/concierge-${name}-v1.webp`;
+    }
+  }, []);
+  return (room: string, zone: 'intake' | 'work' | 'result') => ready.includes(ROOM_ART[room]?.[zone]) || undefined;
+}
 /** 흐름에서의 순서 (접수 → 준비 → 끝) */
 const STAGE: Record<string, number> = { pending: 0, running: 1, failed: 2, done: 2 };
 /** 방마다 처음 보여 주는 완료 수 (가장 최근 하나 + 작은 쇼핑백 두 줄) */
@@ -215,6 +234,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const router = useRouter();
   // 100 프레싱 룸의 「새 옷 맡기기」: 옷장과 같은 새 옷 넣기 창을 여기서 연다
   const pressRef = useRef<HTMLDialogElement>(null);
+  const hasArt = useRoomArt();
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 완료 창에서 보고 「룩북에 저장」을 누른다
@@ -764,8 +784,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
 
   // 아직 확인하지 않은 것: 열어 보지 않은 완료 제안과 도착한 답장
   const unseenOf = (list: JobView[]) => list.filter(unconfirmed).length;
-  // 매장 1층 복도에 방 세 개(101~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
-  // 명패(호실 번호 · 방 이름 · 표시등) → 요청 버튼(방의 문) → 진행 줄(왼쪽 작업 자리: 직원 · 준비 중인 요청 / 오른쪽 대기 자리) → 완료 선반
+  // 매장 1층 복도에 방 네 개(100~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
+  // 명패(호실 번호 · 방 이름 · 표시등) → 요청 버튼(방의 문) → 접수(대기) → 작업실(직원 · 준비 중인 요청) → 결과 보관
   const floor = (
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
@@ -791,21 +811,22 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {status.owner
               ? <button type="button" className="button svc-room-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
               : <span className="svc-room-ask" data-closed aria-hidden="true" />}
-            {/* 진행 줄: 왼쪽은 작업 자리(직원 옆에 지금 준비 중인 요청), 오른쪽은 대기 자리(차례를 기다리는 요청, 방마다 거치대가 다르다).
-                대기 순번은 세 방을 합친 접수 순 */}
-            <div className="svc-room-line">
+            {/* 접수: 차례를 기다리는 요청이 방마다 다른 소품(바구니 · 편지 꽂이 · 클립 바 · 카드 스탠드)에 놓인다. 대기 순번은 네 방을 합친 접수 순 */}
+            <div className="svc-room-intake" data-art={hasArt(room.key, 'intake')}>
+              <small className="svc-zone">접수{waiting.length > 0 && <span> · 대기 {waiting.length}</span>}</small>
+              {waiting.length > 0
+                ? <ol className="svc-tags" data-part="wait">{waiting.map(j => tag(j, received.indexOf(j) + 1))}</ol>
+                : <p className="concierge-empty">맡기신 요청이 없어요.</p>}
+            </div>
+            {/* 작업실: 직원 옆 작업대(다리미판 · 재단 테이블 · 배경지 · 상담 테이블) 위에 지금 만드는 요청 */}
+            <div className="svc-room-work" data-art={hasArt(room.key, 'work')}>
               <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '대기 중' : '자리 비움'} />
-              <div className="svc-line-items">
+              <div className="svc-work-prop">
                 {prep.length > 0 && <ol className="svc-tags" data-part="prep">{prep.map(j => tag(j))}</ol>}
-                {waiting.length > 0 && <div className="svc-line-wait">
-                  <small>대기 {waiting.length}</small>
-                  <ol className="svc-tags" data-part="wait">{waiting.map(j => tag(j, received.indexOf(j) + 1))}</ol>
-                </div>}
-                {prep.length + waiting.length === 0 && <p className="concierge-empty">맡기신 요청이 없어요.</p>}
               </div>
             </div>
-            {/* 완료 선반 */}
-            <div className="svc-room-done">
+            {/* 결과 보관: 끝난 요청이 방마다 다른 모습(옷 레일 · 쇼핑백 선반 · 사진 줄 · 카드 상자)으로 쌓인다 */}
+            <div className="svc-room-done" data-art={hasArt(room.key, 'result')}>
               {unseenOf(done) > 0 && <em className="svc-room-new">확인 전 {unseenOf(done)}</em>}
               <div className="svc-room-shelf">
               {done.length ? <>
