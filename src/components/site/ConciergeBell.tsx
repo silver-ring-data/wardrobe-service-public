@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { getConciergeBell, type BellData } from '@/app/ai-job-actions';
+import { getConciergeBell, setAiConnection, type BellData } from '@/app/ai-job-actions';
 import type { JobSummary } from '@/lib/ai-jobs';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
@@ -149,7 +149,7 @@ export function ConciergeBell() {
     .sort((a, b) => (a.status === 'running' ? 0 : 1) - (b.status === 'running' ? 0 : 1) || a.id - b.id)
     .map(j => ({ key: 'work-' + j.id, ids: [], open: openOf(j), kind: j.kind === 'question' ? (parentOf(j, jobs)?.kind ?? 'question') : j.kind, title: j.kind === 'question' ? '쪽지 · ' + titleOf(j, jobs) : titleOf(j, jobs), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.status === 'running' ? j.updated_at : j.created_at, thumb: thumbOf(j) }));
   const presence = data && now ? aiPresence(data.status, now) : null;
-  const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 설정에서 켤 수 있어요.') : '';
+  const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 왼쪽 전원 버튼에서 켤 수 있어요.') : '';
   // 최근 기록: 맡긴 때와 끝난 때를 시간순으로, 날짜별로 묶는다
   const log: Row[] = jobs.flatMap(j => [
     { key: j.id + '-a', ids: [], open: openOf(j), kind: j.kind, title: titleOf(j, jobs), text: j.kind === 'question' ? '보냄' : '맡김', tone: 'quiet' as Tone, at: j.created_at, thumb: null },
@@ -206,8 +206,26 @@ export function ConciergeBell() {
 
   if (!data) return null;
   const tabs: [Tab, string, number | null][] = [['todo', '할 일', count], ['work', '진행 중', working.length], ['log', '최근 기록', null]];
+  // AI 연결 켜기·끄기 (주인만). 켜짐·응대 중 / 켜짐·자리 비움 / 꺼짐을 점 색으로 보인다
+  const power = !data.status.enabled ? 'off' : presence?.online ? 'on' : 'away';
+  const powerLabel = power === 'off' ? 'AI 연결 꺼짐 · 누르면 켜요' : power === 'on' ? `AI 연결 켜짐 · ${presence?.text ?? ''} · 누르면 꺼요` : `AI 연결 켜짐 · ${presence?.text ?? ''} · 누르면 꺼요`;
+  const togglePower = async () => {
+    const next = !data.status.enabled;
+    setData({ ...data, status: { ...data.status, enabled: next } });
+    const r = await setAiConnection(next);
+    if (!r.ok) setData({ ...data, status: { ...data.status, enabled: !next } });
+    // 벨과 컨시어지·새 옷 넣기 창의 안내가 바로 따라오게 알린다. 서버에서 그리는 화면(컨시어지)은 새로 받는다
+    announceJobs();
+    router.refresh();
+  };
   return (
     <div className="bell" ref={boxRef}>
+      {data.status.owner && (
+        <button type="button" className="topbar-icon ai-power" data-power={power} aria-pressed={data.status.enabled} aria-label={powerLabel} title={powerLabel} onClick={togglePower}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v7M7.8 7.2a6.5 6.5 0 1 0 8.4 0" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" /></svg>
+          <span className="ai-power-dot" aria-hidden="true" />
+        </button>
+      )}
       <button type="button" className="topbar-icon bell-button" aria-haspopup="dialog" aria-expanded={open}
         aria-label={count ? `알림, 확인할 것 ${count}개` : '알림'} title="알림" onClick={toggle}>
         {/* 호텔 프런트의 탁상 벨 */}

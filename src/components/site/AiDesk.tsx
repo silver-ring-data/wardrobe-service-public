@@ -663,7 +663,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               : review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
               : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
               : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
-              : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 설정에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
+              : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 상단바에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
           {pressed && !repair && <PressFacts r={pressed} />}
         </div>
       </div>;
@@ -680,7 +680,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             ? <p className="pane-wait" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
             : <p className="pane-wait">{job.status === 'running'
               ? '맡기신 요청에 맞춰 제안을 준비하고 있어요. 준비를 마치면 이 방의 선반에 놓아드려요.'
-              : status.enabled ? '요청을 잘 받았어요. 앞의 요청을 마치면 준비를 시작할게요.' : '요청을 잘 받았어요. 설정에서 AI 연결을 켜면 준비를 시작할 수 있어요.'}</p>}
+              : status.enabled ? '요청을 잘 받았어요. 앞의 요청을 마치면 준비를 시작할게요.' : '요청을 잘 받았어요. 상단바에서 AI 연결을 켜면 준비를 시작할 수 있어요.'}</p>}
         </div>
       </div>;
     }
@@ -750,7 +750,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const presence = aiPresence(status, now);
   const attending = status.enabled && presence.online;
   // 자리를 비웠을 때만 층 안내 줄에 알린다 (평소에는 방 명패의 표시등이 켜져 있다)
-  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 설정에서 켤 수 있어요.';
+  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 상단바 전원 버튼에서 켤 수 있어요.';
   // 방에서 아직 끝나지 않은 요청: 준비 중인 것이 앞, 그 뒤에 대기 중인 것(전체 접수 순)
   const waitingIn = (room: Room) => received.filter(j => room.kinds.includes(j.kind));
   // 펼친 창에서 이전·다음: 같은 방의 요청끼리 넘긴다 (준비 중 → 대기 → 선반 순)
