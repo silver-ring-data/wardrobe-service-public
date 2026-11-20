@@ -2,7 +2,14 @@
    호텔 프런트의 탁상 벨. 할 일 수는 나무색 작은 숫자. 누르면 아래로 카드가 열린다: 탭 셋(할 일 · 진행 중 · 최근 기록).
    종류는 아이콘, 상태는 색이다. 상태 색은 컨시어지와 같은 값(--alert 보류·실패, --ready 도착)에 답장(--reply)을 더하고, 누아르에서 밝게 바꾼다.
    카드는 body에 따로 그려 버튼 아래에 띄운다(top·right는 코드가 정한다). 옷장 Styling room(z-index 65)보다 위다. */
-.bell{position:relative}
+.bell{position:relative;display:flex;align-items:center;gap:2px}
+/* AI 연결 켜기·끄기 (벨 왼쪽 전원 버튼). 점 색: 켜짐·응대 중(초록) · 켜짐·자리 비움(주황) · 꺼짐(회색) */
+.ai-power{--on:#3c6a52;--away:#b07a2a;position:relative;padding:0;border:0;background:none;cursor:pointer}
+html[data-theme=noir] .ai-power{--on:#86b89d;--away:#d9a95c}
+.ai-power-dot{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--line);box-shadow:0 0 0 2px var(--paper)}
+.ai-power[data-power=on] .ai-power-dot{background:var(--on)}
+.ai-power[data-power=away] .ai-power-dot{background:var(--away)}
+.ai-power[data-power=off]{opacity:.6}
 .bell-button{position:relative;padding:0;border:0;background:none;cursor:pointer}
 .bell-count{position:absolute;top:1px;right:-1px;min-width:15px;height:15px;padding:0 3px;border-radius:8px;background:var(--wood);color:var(--white);font:500 10px/15px Georgia,serif;text-align:center}
 html[data-theme=noir] .bell-count{color:var(--ink)}

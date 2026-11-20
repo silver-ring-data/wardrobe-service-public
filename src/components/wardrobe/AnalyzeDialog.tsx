@@ -54,7 +54,7 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 한 번 읽고, 이후에는 창에 초점이 올 때 다시 읽는다
     useEffect(checkAi, []);
-    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 맡겨 두면 설정에서 AI 연결을 켤 때 손질을 시작해요.' }
+    const aiNote = ai && (!ai.status.enabled ? { online: false, text: 'AI 연결이 꺼져 있어요. 맡겨 두면 상단바에서 AI 연결을 켤 때 손질을 시작해요.' }
       : aiPresence(ai.status, ai.at).online ? { online: true, text: '컨시어지 응대 중이에요. 보통 몇 분 안에 상품컷이 만들어져요. 컨시어지에서 확인하고 진열에 걸어 주세요.' }
         : { online: false, text: 'AI 연결은 켜져 있지만 PC의 컨시어지가 자리를 비웠어요. PC에서 자동 등록이 실행되면 처리돼요.' });
     const request = useRef(0);

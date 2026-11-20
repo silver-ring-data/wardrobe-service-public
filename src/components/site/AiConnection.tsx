@@ -44,7 +44,7 @@ export function AiConnection({ status, control, onMessage }: { status: AiStatus;
 
   return (
     <div className="ai-connection">
-      <p className="ai-connection-state" data-online={online}>{text}{!control && !status.enabled && ' · AI 연결 꺼짐 (설정에서 켤 수 있어요)'}</p>
+      <p className="ai-connection-state" data-online={online}>{text}{!control && !status.enabled && ' · AI 연결 꺼짐 (상단바 전원 버튼에서 켤 수 있어요)'}</p>
       {control && status.owner && (
         <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
           <span className="ai-switch-track" aria-hidden="true"><span /></span>
