@@ -15,6 +15,8 @@ import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
 import { readClipHash, type Clip } from '@/lib/clip';
 import { askConfirm } from '@/components/site/ConfirmDialog';
+import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
+import { SortMenu } from './SortMenu';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
@@ -58,14 +60,14 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [expanded, setExpandedState] = useState<string | null>(null);
   const [offset, setOffsetMap] = useState<Record<string, number>>({});
   const [listFilter, setListFilterState] = useState<ListFilter>(EMPTY_LIST_FILTER);
-  // 진열 보기의 정렬 (shelf = 지금 진열 순서 그대로)
-  const [shelfSort, setShelfSort] = useState('shelf');
+  // 옷장 정렬 (진열·목록 공통, 기본은 진열 순서)
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   // 되살린 값이 화면 상태에 반영된 뒤에만 저장한다. ref로 표시하면 상태가 반영되기 전(개발 모드의 효과 두 번 실행 등)에 빈 값을 써 버린다
   const [filtersRestored, setFiltersRestored] = useState(false);
   // 필터·검색어가 바뀌면 탭 저장소에 남긴다
   useEffect(() => {
-    if (filtersRestored) writeSS(SESSION_KEYS.filters, { boutique: boutiqueFilter, list: listFilter, query, shelfSort });
-  }, [filtersRestored, boutiqueFilter, listFilter, query, shelfSort]);
+    if (filtersRestored) writeSS(SESSION_KEYS.filters, { boutique: boutiqueFilter, list: listFilter, query, sort });
+  }, [filtersRestored, boutiqueFilter, listFilter, query, sort]);
   const [listEdit, setListEdit] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [stage, setStage] = useState({ w: 1440, h: 485 });
@@ -118,7 +120,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
     // 필터·검색어: 같은 탭에서는 화면을 옮기거나 새로고침해도 이어 쓴다. 지금 형식에 있는 칸만 받는다
-    const saved = readSS<{ boutique?: Record<string, unknown>; list?: Record<string, unknown>; query?: unknown; shelfSort?: unknown }>(SESSION_KEYS.filters, {});
+    const saved = readSS<{ boutique?: Record<string, unknown>; list?: Record<string, unknown>; query?: unknown; sort?: unknown }>(SESSION_KEYS.filters, {});
     const pick = <T extends Record<string, unknown>>(base: T, v?: Record<string, unknown>): T => Object.fromEntries(Object.entries(base).map(([k, d]) => {
       const x = v?.[k];
       return [k, Array.isArray(d) ? (Array.isArray(x) ? x.filter(e => typeof e === 'string') : d) : typeof x === typeof d ? x : d];
@@ -126,7 +128,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setBoutiqueFilter(pick(EMPTY_FILTER, saved.boutique));
     setListFilterState(pick(EMPTY_LIST_FILTER, saved.list));
     if (typeof saved.query === 'string') setQuery(saved.query);
-    if (typeof saved.shelfSort === 'string') setShelfSort(saved.shelfSort);
+    setSort(parseSort(saved.sort));
     setFiltersRestored(true);
     setListViewState(readLS<ListViewKind>(KEYS.listView, 'grid') === 'table' ? 'table' : 'grid');
     const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
@@ -277,7 +279,7 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const toggleStyling = () => setStylingOpen(open => !open);
 
   const api: Api = {
-    items, visible, floor, mode, query, boutiqueFilter, shelfSort, selection, mood, detail, editing, info, expanded, offset,
+    items, visible, floor, mode, query, boutiqueFilter, sort, selection, mood, detail, editing, info, expanded, offset,
     listFilter, listEdit, listView, picked, stage, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
@@ -384,9 +386,10 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
           {mode === 'list' ? <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} /> : (() => {
-            const bar = boutiqueFields(visible, boutiqueFilter, f => { setBoutiqueFilter(f); setOffsetMap({}); }, shelfSort, s => { setShelfSort(s); setOffsetMap({}); });
+            const bar = boutiqueFields(visible, boutiqueFilter, f => { setBoutiqueFilter(f); setOffsetMap({}); });
             return <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={bar.fields} active={bar.active} summary={bar.summary} onReset={bar.reset} />;
           })()}
+          <SortMenu value={sort} onChange={s => { setSort(s); setOffsetMap({}); }} />
           <div className="mode-switch tool-modes" role="group" aria-label="보기 방식">
             <button type="button" data-mode="boutique" aria-pressed={mode === 'boutique'} aria-label="진열 보기" title="진열 보기" onClick={() => setMode('boutique')}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 7.5a2 2 0 1 1 2-2c0 1-.9 1.4-2 2.2V9m0 0L3.5 15.5c-.7.5-.4 1.5.5 1.5h16c.9 0 1.2-1 .5-1.5L12 9Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round" /></svg>

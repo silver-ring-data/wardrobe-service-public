@@ -1,12 +1,13 @@
 import type { Item } from '@/lib/wardrobe';
 import type { BoutiqueFilter } from '@/lib/item-filter';
+import type { Sort } from '@/lib/item-sort';
 
 export type Mode = 'boutique' | 'list';
 /** 목록 보기 방식: 바둑판 카드 · 표 */
 export type ListView = 'grid' | 'table';
 /** 목록 필터. 정렬 외에는 여러 값을 고를 수 있고, 빈 배열은 전체 */
-export type ListFilter = { floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; status: string[]; sort: string };
-export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], status: [], sort: 'recent' };
+export type ListFilter = { floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; status: string[] };
+export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], status: [] };
 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {
@@ -17,8 +18,8 @@ export type Api = {
   query: string;
   /** 진열 필터 (소분류·계절·용도·분위기·색 계열) */
   boutiqueFilter: BoutiqueFilter;
-  /** 진열 보기의 정렬 (shelf = 지금 진열 순서 그대로) */
-  shelfSort: string;
+  /** 옷장 정렬 (진열·목록 공통) */
+  sort: Sort;
   selection: number[];
   mood: string;
   detail: number | null;

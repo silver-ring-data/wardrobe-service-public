@@ -1,10 +1,27 @@
-// 옷장 정렬. 목록 보기와 진열 보기가 같은 기준을 쓴다.
+// 옷장 정렬: 기준(key)과 방향(dir). 진열 보기와 목록 보기가 같은 정렬을 쓴다.
 import { COLORS } from './attr-options';
 import { CATS, colorOf, type Item } from './wardrobe';
 
-export const SORTS: [string, string][] = [
-  ['recent', '최근 구매순'], ['added', '최근 등록순'], ['category', '중분류순'], ['color', '색상순'], ['name', '상품명순'],
+export type SortKey = 'shelf' | 'bought' | 'added' | 'category' | 'color' | 'name';
+export type SortDir = 'asc' | 'desc';
+export type Sort = { key: SortKey; dir: SortDir };
+
+/** 기준마다 방향 이름과, 고를 때 먼저 잡히는 방향(dir) */
+export const SORT_KEYS: { key: SortKey; label: string; asc: string; desc: string; dir: SortDir }[] = [
+  { key: 'shelf', label: '진열 순서', asc: '기본', desc: '거꾸로', dir: 'asc' },
+  { key: 'bought', label: '구매일', asc: '오래된 것부터', desc: '최근 것부터', dir: 'desc' },
+  { key: 'added', label: '등록일', asc: '오래된 것부터', desc: '최근 것부터', dir: 'desc' },
+  { key: 'category', label: '분류', asc: '2F → 5F', desc: '5F → 2F', dir: 'asc' },
+  { key: 'color', label: '색상', asc: '무채색부터', desc: '유채색부터', dir: 'asc' },
+  { key: 'name', label: '이름', asc: '가 → 하', desc: '하 → 가', dir: 'asc' },
 ];
+export const DEFAULT_SORT: Sort = { key: 'shelf', dir: 'asc' };
+
+/** 저장해 둔 값을 정렬로 읽는다. 모르는 값이면 기본 정렬 */
+export function parseSort(v: unknown): Sort {
+  const o = v as Partial<Sort> | null;
+  return o && SORT_KEYS.some(k => k.key === o.key) && (o.dir === 'asc' || o.dir === 'desc') ? { key: o.key!, dir: o.dir } : DEFAULT_SORT;
+}
 
 // 상품명에서 읽은 색(wardrobe.ts의 COLOR_WORDS) 중 팔레트(COLORS)에 없는 것은 가까운 팔레트 색으로 본다
 const COLOR_ALIAS: Record<string, string> = {
@@ -23,17 +40,19 @@ export function colorRank(it: Item): number {
 
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, 'ko');
 const segRank = (it: Item) => CATS.findIndex(c => c[0] === it.seg);
-const SORT_FNS: Record<string, (a: Item, b: Item) => number> = {
-  recent: (a, b) => String(b.bought_at || '').localeCompare(String(a.bought_at || '')) || byName(a, b),
+/** 오름차순 비교 (내림차순은 뒤집는다) */
+const ASC: Record<Exclude<SortKey, 'shelf'>, (a: Item, b: Item) => number> = {
+  bought: (a, b) => String(a.bought_at || '').localeCompare(String(b.bought_at || '')) || byName(a, b),
   // 새로 넣은 옷일수록 번호가 크다
-  added: (a, b) => b.id - a.id,
+  added: (a, b) => a.id - b.id,
   category: (a, b) => segRank(a) - segRank(b) || colorRank(a) - colorRank(b) || byName(a, b),
   color: (a, b) => colorRank(a) - colorRank(b) || byName(a, b),
   name: byName,
 };
 
-/** key에 맞게 정렬한 새 배열. 모르는 key(진열 보기의 「진열 순서」 등)는 그대로 돌려준다 */
-export function sortItems(items: Item[], key: string): Item[] {
-  const fn = SORT_FNS[key];
-  return fn ? [...items].sort(fn) : items;
+/** 정렬한 새 배열. 진열 순서는 받은 순서 그대로(거꾸로면 뒤집는다) */
+export function sortItems(items: Item[], sort: Sort): Item[] {
+  if (sort.key === 'shelf') return sort.dir === 'desc' ? [...items].reverse() : items;
+  const cmp = ASC[sort.key], m = sort.dir === 'desc' ? -1 : 1;
+  return [...items].sort((a, b) => m * cmp(a, b));
 }

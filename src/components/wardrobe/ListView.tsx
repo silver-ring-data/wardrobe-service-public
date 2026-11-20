@@ -1,5 +1,5 @@
 'use client';
-import { SORTS, sortItems } from '@/lib/item-sort';
+import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
@@ -36,7 +36,7 @@ export function listItems(api: Api) {
       && anyOf(f.mood, v => String(a.mood || '').includes(v))
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
-  return sortItems(arr, f.sort || 'recent');
+  return sortItems(arr, api.sort);
 }
 
 /** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 정렬 */
@@ -68,12 +68,11 @@ function listFields(api: Api) {
     field('season', '계절', list(SEASONS)),
     field('tpo', '용도', list(TPOS)),
     field('mood', '분위기', list(MOODS)),
-    { key: 'sort', label: '정렬', value: [f.sort], options: SORTS, single: true, onChange: v => api.setListFilter({ sort: v[0] || 'recent' }) },
   ];
   return {
     fields, active: fields.filter(x => !x.single && x.value.length).length,
     summary: `${listItems(api).length}개`,
-    reset: () => api.setListFilter({ ...EMPTY_LIST_FILTER, sort: f.sort }),
+    reset: () => api.setListFilter(EMPTY_LIST_FILTER),
   };
 }
 
