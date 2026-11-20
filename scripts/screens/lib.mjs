@@ -67,7 +67,7 @@ export const STATES = [
   ['lookbook-contents', async p => { await p.locator('.mag-cover').click({ timeout: 4000 }); }],
   ['lookbook-bleed', async p => { await p.keyboard.press('ArrowRight'); }],
   ['lookbook-crop', async p => { await p.keyboard.press('ArrowRight'); }],
-  ['lookbook-credits', async p => { await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await wait(p); await p.locator('.mag-contents button').nth(3).click({ timeout: 4000 }); }],
+  ['lookbook-credits', async p => { await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft'); await wait(p); await p.locator('.mag-index button').nth(3).click({ timeout: 4000 }); }],
   ['lookbook-window', async p => { await p.getByRole('button', { name: '쇼윈도에 걸기' }).click({ timeout: 4000 }); }],
   // 책꽂이: 엮은 권을 꺼내 펼치고, 그 권을 고친다 (예시 권은 demoVolumes)
   ['lookbook-volume', async p => { await p.getByRole('button', { name: '로맨틱 모음 펼치기' }).click({ timeout: 4000 }); }],

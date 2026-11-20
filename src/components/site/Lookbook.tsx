@@ -10,14 +10,20 @@ import { useLookShot } from './LookShot';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
 // 권: 「All Looks」(착샷이 있는 룩 전부) + 주인이 착샷을 골라 엮은 권(계절, 분위기 등).
-// 쪽 순서: 표지 → 목차 → 룩마다 펼친 면 하나. 할 일 버튼과 쪽 넘기기는 지면 안(룩 면 글 끝, 아래 모서리)에 둔다.
+// 쪽 순서: 표지 → 목차(인덱스, 룩이 많으면 여러 펼친 면) → 룩마다 펼친 면 하나. 할 일 버튼과 쪽 넘기기는 지면 안(룩 면 글 끝, 아래 모서리)에 둔다.
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
 const WINDOW_MAX = 2;
 const ALL = 'all';
 const COVER = 0;
 const CONTENTS = 1;
-const FIRST_LOOK = 2;
+// 목차(인덱스): 착샷을 룩 번호와 함께 바둑판으로 싣는다. 첫 면은 제목과 함께 INDEX_FIRST개, 그다음 면부터 INDEX_PAGE개씩
+const INDEX_FIRST = 6;
+const INDEX_PAGE = 9;
+/** 인덱스에 필요한 펼친 면 수 (첫 펼친 면에 왼쪽 6 + 오른쪽 9) */
+const indexSpreads = (n: number) => 1 + Math.ceil(Math.max(0, n - INDEX_FIRST - INDEX_PAGE) / (2 * INDEX_PAGE));
+/** 인덱스 쪽(0부터)에 실리는 룩 범위 [처음, 끝) */
+const indexRange = (page: number): [number, number] => page === 0 ? [0, INDEX_FIRST] : [INDEX_FIRST + (page - 1) * INDEX_PAGE, INDEX_FIRST + page * INDEX_PAGE];
 const SHELF_SIZE = 6;
 // 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
 const NO_IDS: string[] = [];
@@ -57,11 +63,12 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const opened = useRef<string | null>(null);
   useEffect(() => {
     if (!openLook || opened.current === openLook) return;
-    const i = looks.filter(l => l.src).findIndex(l => l.id === openLook);
+    const all = looks.filter(l => l.src);
+    const i = all.findIndex(l => l.id === openLook);
     if (i < 0) return;
     opened.current = openLook;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소로 받은 룩을 펼친다
-    setBookId(ALL); setSpread(FIRST_LOOK + i); setTurn(null);
+    setBookId(ALL); setSpread(CONTENTS + indexSpreads(all.length) + i); setTurn(null);
   }, [openLook, looks]);
   const shot = useLookShot(m => { setMsg(m); router.refresh(); });
   const peek = useItemPeek();
@@ -79,11 +86,13 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const inBook = book ? book.look_ids.map(id => lookById.get(id)).filter((l): l is StoredLook => !!l) : shown;
   const bookTitle = book?.title ?? 'All Looks';
   const cover = book ? inBook[0] : shown.find(inWindow) ?? shown[0];
-  const lastSpread = Math.max(CONTENTS, FIRST_LOOK + inBook.length - 1);
+  const indexCount = indexSpreads(inBook.length);
+  const firstLook = CONTENTS + indexCount;
+  const lastSpread = Math.max(CONTENTS, firstLook + inBook.length - 1);
   const at = Math.min(spread, lastSpread);
-  const current = at >= FIRST_LOOK ? inBook[at - FIRST_LOOK] : null;
-  // 룩 펼친 면의 쪽 번호: 표지 1, 목차 2·3, 그 뒤로 두 쪽씩
-  const folioOf = (i: number) => 4 + i * 2;
+  const current = at >= firstLook ? inBook[at - firstLook] : null;
+  // 룩 펼친 면의 쪽 번호: 표지 1, 인덱스 2·3(펼친 면마다 두 쪽), 그 뒤로 두 쪽씩
+  const folioOf = (i: number) => 2 + 2 * indexCount + i * 2;
 
   const goTo = (n: number) => {
     const next = Math.max(COVER, Math.min(lastSpread, n));
@@ -227,25 +236,39 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     <span className="mag-cover-line"><em>{inBook.length} Looks</em>{cover?.title}</span>
   </button>;
 
-  const contentsSpread = <>
-    <section className="mag-page is-left">
-      {running('left')}
-      <div className="mag-contents">
-        <span className="mag-kicker">{book ? season() : 'All Looks'}</span>
-        <h2>{book ? bookTitle : 'Contents'}</h2>
-        <ol>{inBook.map((l, i) => <li key={l.id}><button type="button" onClick={() => goTo(FIRST_LOOK + i)}>
-          <span className="mag-toc-no">{numberOf(l)}</span><span className="mag-toc-title">{l.title}</span><span className="mag-toc-page">{folioOf(i)}</span>
-        </button></li>)}</ol>
-        {book && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
-      </div>
-      {corner('left', 2)}
-    </section>
-    <section className="mag-page is-right">
-      {cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
-        <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
-      {corner('right', 3)}
-    </section>
-  </>;
+  // 인덱스 한 쪽: 착샷 바둑판. 누르면 그 룩 면으로 간다. 이름은 마우스를 올리면 보인다
+  const indexGrid = (page: number) => {
+    const [a, b] = indexRange(page);
+    const list = inBook.slice(a, b);
+    return list.length ? <ol className="mag-index">{list.map((l, j) => <li key={l.id}>
+      <button type="button" onClick={() => goTo(firstLook + a + j)} title={l.title} aria-label={`LOOK ${numberOf(l)} ${l.title} · ${folioOf(a + j)}쪽`}>
+        {shotImg(l.src!, '')}<span className="mag-toc-no">{numberOf(l)}</span>
+      </button>
+    </li>)}</ol> : null;
+  };
+  const indexSpread = (k: number) => {
+    const right = indexGrid(2 * k + 1);
+    return <>
+      <section className="mag-page is-left">
+        {running('left')}
+        <div className="mag-contents">
+          {k === 0 && <>
+            <span className="mag-kicker">{book ? season() : 'All Looks'}</span>
+            <h2>{book ? bookTitle : 'Index'}</h2>
+          </>}
+          {indexGrid(2 * k)}
+          {k === 0 && book && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
+        </div>
+        {corner('left', 2 + 2 * k)}
+      </section>
+      <section className="mag-page is-right">
+        {right ? <>{running('right')}<div className="mag-contents">{right}</div></>
+          : cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
+            <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
+        {corner('right', 3 + 2 * k)}
+      </section>
+    </>;
+  };
 
   // 책꽂이: 펼쳐 둔 권은 독서대에 있으므로 책꽂이에서 빼고 빈자리 없이 붙여 꽂는다. 책등 두께는 실린 룩 수를 따른다(몇 벌인지는 책등에 적지 않는다)
   // 권이 많으면 SHELF_SIZE권씩 보이고, 옆 버튼을 누르면 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다
@@ -282,8 +305,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           <div className="lectern">
             <span className="lectern-base" aria-hidden="true" />
             <article className="mag" data-spread={at === COVER ? 'cover' : 'open'} data-turn={turn ?? undefined} key={bookId + at}
-              aria-label={`${bookTitle} · ${at === COVER ? '표지' : at === CONTENTS ? '목차' : `LOOK ${numberOf(current!)} ${current!.title}`}`}>
-              {at === COVER ? coverPage : at === CONTENTS ? contentsSpread : lookSpread(current!, at - FIRST_LOOK)}
+              aria-label={`${bookTitle} · ${at === COVER ? '표지' : !current ? '목차' : `LOOK ${numberOf(current)} ${current.title}`}`}>
+              {at === COVER ? coverPage : !current ? indexSpread(at - CONTENTS) : lookSpread(current, at - firstLook)}
             </article>
           </div>
           <div className="shelf">
