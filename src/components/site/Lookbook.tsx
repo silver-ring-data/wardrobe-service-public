@@ -15,12 +15,14 @@ import { useLookShot } from './LookShot';
 type StoredLook = Look & { items?: { id: number }[] };
 const WINDOW_MAX = 2;
 const ALL = 'all';
+/** 검색 결과로 펼친 권 (저장하지 않는다) */
+const SEARCH = 'search';
 const COVER = 0;
 const CONTENTS = 1;
-// 목차(인덱스): 착샷을 룩 번호와 함께 바둑판으로 싣는다. 첫 면은 제목과 함께 INDEX_FIRST개, 그다음 면부터 INDEX_PAGE개씩
-const INDEX_FIRST = 6;
-const INDEX_PAGE = 9;
-/** 인덱스에 필요한 펼친 면 수 (첫 펼친 면에 왼쪽 6 + 오른쪽 9) */
+// 목차(인덱스): 착샷을 룩 번호와 함께 바둑판(2×2)으로 싣는다. 제목은 한 줄로 작게 두어 첫 면도 다른 면과 같은 수를 싣는다
+const INDEX_FIRST = 4;
+const INDEX_PAGE = 4;
+/** 인덱스에 필요한 펼친 면 수 (펼친 면마다 왼쪽·오른쪽 4개씩) */
 const indexSpreads = (n: number) => 1 + Math.ceil(Math.max(0, n - INDEX_FIRST - INDEX_PAGE) / (2 * INDEX_PAGE));
 /** 인덱스 쪽(0부터)에 실리는 룩 범위 [처음, 끝) */
 const indexRange = (page: number): [number, number] => page === 0 ? [0, INDEX_FIRST] : [INDEX_FIRST + (page - 1) * INDEX_PAGE, INDEX_FIRST + page * INDEX_PAGE];
@@ -42,6 +44,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
   const [bookId, setBookId] = useState(ALL);
   const [spread, setSpread] = useState(COVER);
+  // 검색어: 있으면 독서대의 책이 검색 결과 권이 되고 인덱스 면이 펼쳐진다. 지우면 보던 권으로 돌아간다
+  const [query, setQuery] = useState('');
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
   const [showcase, setShowcaseIds] = useState<string[]>(initialShowcase);
@@ -81,8 +85,15 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const inWindow = (l: StoredLook) => showcase.includes(l.id);
   const lookById = new Map(shown.map(l => [l.id, l]));
 
+  // 검색: 룩 이름과 입은 옷의 이름·색·소분류에서 찾는다 (대소문자·띄어쓰기 무시)
+  const norm = (v: unknown) => String(v ?? '').toLowerCase().replace(/\s+/g, '');
+  const q = norm(query);
+  const searchBook: Volume | null = q ? {
+    id: SEARCH, title: `“${query.trim()}”`,
+    look_ids: shown.filter(l => norm(l.title).includes(q) || itemsOf(l).some(it => [it.name, it.attrs?.color, it.attrs?.subtype].some(v => norm(v).includes(q)))).map(l => l.id),
+  } : null;
   // 테이블에 펼친 권. 권에서 지운 룩·착샷이 없는 룩은 빼고 싣는다
-  const book = volumes.find(v => v.id === bookId) ?? null;
+  const book = searchBook ?? volumes.find(v => v.id === bookId) ?? null;
   const inBook = book ? book.look_ids.map(id => lookById.get(id)).filter((l): l is StoredLook => !!l) : shown;
   const bookTitle = book?.title ?? 'All Looks';
   const cover = book ? inBook[0] : shown.find(inWindow) ?? shown[0];
@@ -252,12 +263,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       <section className="mag-page is-left">
         {running('left')}
         <div className="mag-contents">
-          {k === 0 && <>
-            <span className="mag-kicker">{book ? season() : 'All Looks'}</span>
-            <h2>{book ? bookTitle : 'Index'}</h2>
-          </>}
+          {k === 0 && <h2 className="mag-index-title"><em>Index</em><span>{book ? bookTitle : 'All Looks'}</span></h2>}
           {indexGrid(2 * k)}
-          {k === 0 && book && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
+          {k === 0 && !inBook.length && <p className="mag-index-empty">찾는 룩이 없어요. 룩 이름이나 입은 옷의 이름·색으로 찾아 주세요.</p>}
+          {k === 0 && book && !searchBook && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
         </div>
         {corner('left', 2 + 2 * k)}
       </section>
@@ -293,6 +302,12 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       {/* 브랜드 월 앞 책상: 가운데 독서대에 룩북, 오른쪽에 북엔드 사이로 다른 권. 할 일과 쪽 넘기기는 잡지 지면에 있다 */}
       <div className="salon-room">
         <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">6F · The Salon</span></p>
+        {shown.length > 0 && <label className="salon-search">
+          <span className="sr-only">룩 검색</span>
+          <input type="search" value={query} placeholder="룩·입은 옷 검색" maxLength={40}
+            onChange={e => { setQuery(e.target.value); setSpread(CONTENTS); setTurn(null); }}
+            onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
+        </label>}
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
