@@ -76,12 +76,23 @@ export function splitTitle(title: string, site = ''): { name: string; seller: st
   // 「상품명 - 사이트 이름」 꼴의 끝을 뗀다 (색상처럼 상품명의 일부인 「- 블랙」은 남긴다)
   const dash = name.match(/^(.*\S)\s+-\s+(.+)$/);
   if (dash && (isSite(dash[2]) || SITE_SUFFIX.includes(dash[2]))) name = dash[1];
+  // 홍보 문구 묶음: [추가할인] · (🤍1+1구성🤍/후기인증) · ❤️3일만할인❤️. 괄호는 이모지나 홍보 낱말이 있을 때만 홍보로 본다 ((2col) 같은 상품 정보는 남긴다)
+  const groups = [...name.matchAll(PROMO_GROUP)].filter(m => isPromo(m[0]));
   let seller = '';
-  const lead = name.match(/^(\S{1,20})\s*\[[^\]]{1,20}\]\s*(.+)$/);
-  if (lead && !lead[1].includes('[')) { seller = lead[1]; name = lead[2]; }
-  name = name.replace(/\s*\[[^\]]{1,20}\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const first = groups[0];
+  // 「판매자 홍보 상품명」: 첫 홍보 묶음 앞에 한 단어만 있으면 판매자로 본다
+  if (first && first.index! > 0) {
+    const lead = name.slice(0, first.index).trim();
+    if (/^\S{1,20}$/.test(lead)) { seller = lead; name = name.slice(first.index); }
+  }
+  for (const g of groups) name = name.replace(g[0], ' ');
+  name = name.replace(EMOJI, ' ').replace(/\s+/g, ' ').trim();
   return { name: name.slice(0, 100), seller };
 }
+const EMOJI = /\p{Extended_Pictographic}️?/gu;
+const PROMO_WORD = /1\+1|할인|후기|인증|무료\s*배송|당일|특가|단독|세일|sale|이벤트|쿠폰|구성|증정|한정/i;
+const PROMO_GROUP = /\[[^\]]{1,20}\]|\([^)]{1,40}\)|(\p{Extended_Pictographic})️?[^\p{Extended_Pictographic}\s][^\p{Extended_Pictographic}]{0,19}\1️?/gu;
+const isPromo = (g: string) => g.startsWith('[') || /\p{Extended_Pictographic}/u.test(g) || PROMO_WORD.test(g);
 /** 제목 끝에 붙는 쇼핑몰 이름. 상품명이 아니므로 뗀다 (og:site_name이 없는 쇼핑몰 대비) */
 const SITE_SUFFIX = ['에이블리', '당근 중고거래', '번개장터', '네이버 쇼핑', '지그재그', '무신사', '29CM', 'W컨셉'];
 

@@ -529,7 +529,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           {tries.map((t, i) => <figure key={t.image}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
-            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷을 쓰기로 했어요.' : '이 상품컷을 진열에 걸었어요.')}>이 사진 쓰기</button>}</figcaption>
+            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷을 쓰기로 했어요.' : '이 사진으로 정했어요. 정보를 확인하고 진열에 걸어 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
