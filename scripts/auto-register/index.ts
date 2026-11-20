@@ -75,21 +75,54 @@ function codexCommand(): [string, string[]] {
   return (codexBin = ['codex', []]);
 }
 
-/** codex exec 한 번. 프롬프트는 stdin으로 넘긴다 (인자로 넘기면 멈추는 경우가 있다) */
-function codex(args: string[], prompt: string, cwd: string): Promise<string> {
+/** Codex가 정해진 시간 안에 끝나지 않았다 (한 번은 다시 시도한다) */
+class CodexTimeout extends Error {}
+let codexRuns = 0;
+
+/**
+ * codex exec 한 번. 프롬프트는 stdin으로 넘긴다 (인자로 넘기면 멈추는 경우가 있다).
+ * 출력은 작업 폴더의 codex-<번호>.log에 남긴다(실패하면 실패/ 폴더에 함께 보관된다).
+ * 시간이 초과되면 마지막 출력을 기록하고 한 번 더 시도한다
+ */
+async function codex(args: string[], prompt: string, cwd: string): Promise<string> {
+  for (let attempt = 1; ; attempt++) {
+    try { return await codexOnce(args, prompt, cwd); } catch (e) {
+      if (!(e instanceof CodexTimeout) || attempt >= 2) throw e;
+      log('  Codex 응답 시간 초과 → 한 번 더 시도합니다.');
+    }
+  }
+}
+
+function codexOnce(args: string[], prompt: string, cwd: string): Promise<string> {
   const [bin, pre] = codexCommand();
   // API 키가 잡혀 있으면 구독 대신 API 요금으로 처리되므로 지운다
   const env = { ...process.env };
   delete env.OPENAI_API_KEY;
+  const run = ++codexRuns, started = Date.now();
+  const logFile = path.join(cwd, `codex-${run}.log`);
+  const save = (out: string, end: string) => {
+    try {
+      writeFileSync(logFile, [`시작 ${new Date(started).toISOString()} · ${end} · ${Math.round((Date.now() - started) / 1000)}초`, `인자 ${args.join(' ')}`,
+        '--- 프롬프트(앞부분)', prompt.slice(0, 1500), '--- 출력', out].join('\n'));
+    } catch { /* 작업 폴더가 없으면 남기지 않는다 */ }
+  };
   return new Promise((resolve, reject) => {
     const child = spawn(bin, [...pre, 'exec', '--skip-git-repo-check', '--ephemeral', '-s', 'workspace-write', '-C', cwd, ...args, '-'], { cwd, env, windowsHide: true });
     let out = '';
     child.stdout.on('data', d => { out += d; });
     child.stderr.on('data', d => { out += d; });
-    const timer = setTimeout(() => { child.kill(); reject(new Error('Codex 응답 시간이 초과되었습니다.')); }, STEP_TIMEOUT);
-    child.on('error', e => { clearTimeout(timer); reject(e); });
+    const timer = setTimeout(() => {
+      save(out, '시간 초과');
+      log(`  Codex 시간 초과(${STEP_TIMEOUT / 60_000}분) · 마지막 출력: ${out.slice(-300).replace(/\s+/g, ' ').trim() || '(없음)'}`);
+      // Windows에서 child.kill()은 Codex 실행기(node)만 끄고 실제 Codex(codex.exe)를 남기므로 트리째 끈다
+      if (process.platform === 'win32' && child.pid) spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true });
+      else child.kill();
+      reject(new CodexTimeout('Codex 응답 시간이 초과되었습니다.'));
+    }, STEP_TIMEOUT);
+    child.on('error', e => { clearTimeout(timer); save(out, '실행 오류'); reject(e); });
     child.on('close', code => {
       clearTimeout(timer);
+      save(out, `종료 코드 ${code}`);
       if (code === 0) resolve(out);
       else reject(new Error(`Codex 실패 (${code}): ${out.slice(-500)}`));
     });
@@ -222,12 +255,13 @@ function copyDir(from: string, to: string) {
   }
 }
 
-function archiveFailure(id: number, reason: string, work: string) {
-  const dest = path.join(FAILED, String(id));
+/** name: 옷 맡기기·수선은 옷 번호, 그 밖의 작업은 「작업-<번호>」 */
+function archiveFailure(name: number | string, reason: string, work: string) {
+  const dest = path.join(FAILED, String(name));
   rmSync(dest, { recursive: true, force: true });
   // 기록을 남기다 실패해도 작업의 실패 처리(보류)는 계속한다
   try { copyDir(work, dest); } catch (e) { log(`  실패 기록을 남기지 못했습니다: ${e instanceof Error ? e.message : e}`); return; }
-  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지 100 프레싱 룸에서 「다시 맡기기」를 누릅니다.\n');
+  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지에서 그 요청을 다시 맡깁니다. codex-<번호>.log에 단계별 Codex 출력이 있습니다.\n');
   log(`  실패 기록 → ${dest}`);
 }
 
@@ -783,6 +817,8 @@ async function runJob(job: Job) {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     log(`작업 #${job.id} 실패: ${message}`);
+    // 옷 맡기기·수선은 위에서 옷 번호로 보관했다. 그 밖의 작업도 원인을 볼 수 있게 작업 폴더(Codex 출력 포함)를 남긴다
+    if (job.kind !== 'pressing') archiveFailure(`작업-${job.id}`, message, work);
     let result: Record<string, unknown> | undefined;
     if (e instanceof ReviewFailed && e.attempts.length) {
       // 착샷은 착샷 폴더에, 상품컷은 서버가 상품컷 규격으로 정리해 저장한다
