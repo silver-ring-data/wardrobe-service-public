@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
@@ -171,15 +171,18 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
 
 /** 프레싱 룸 「다시 손질」: 고칠 점을 적어 다시 맡긴다. 처음에는 버튼만, 누르면 메모 칸이 열린다 */
 /** initial: 처음 채울 고칠 점(검수 의견). 주인이 그대로 두거나 지우거나 고쳐서 맡긴다 */
-function RepressForm({ onSubmit, initial = '', label = '다시 손질' }: { onSubmit: (memo: string) => Promise<void>; initial?: string; label?: string }) {
+/** 버튼을 누르면 한 줄 입력과 보내기 버튼으로 펼친다 (다시 손질·고쳐서 다시 만들기·이름 고치기) */
+function RepressForm({ onSubmit, initial = '', label = '다시 손질', placeholder = '고칠 점 (예: 색은 차콜, 소재는 부클)', submit = '다시 맡기기', busyText = '맡기는 중…', max = 300 }: {
+  onSubmit: (memo: string) => Promise<void>; initial?: string; label?: string; placeholder?: string; submit?: string; busyText?: string; max?: number;
+}) {
   const [open, setOpen] = useState(false);
   const [memo, setMemo] = useState(initial);
   const [busy, setBusy] = useState(false);
   if (!open) return <button type="button" className="button" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <form className="ask-form repress-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSubmit(memo); setBusy(false); setOpen(false); setMemo(''); }}>
-      <input value={memo} maxLength={300} autoFocus onChange={e => setMemo(e.target.value)} placeholder="고칠 점 (예: 색은 차콜, 소재는 부클)" aria-label={label + ' 고칠 점'} />
-      <button type="submit" className="button" disabled={busy}>{busy ? '맡기는 중…' : '다시 맡기기'}</button>
+      <input value={memo} maxLength={max} autoFocus onChange={e => setMemo(e.target.value)} placeholder={placeholder} aria-label={label + ' ' + placeholder} />
+      <button type="submit" className="button" disabled={busy}>{busy ? busyText : submit}</button>
     </form>
   );
 }
@@ -703,6 +706,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 : input.look_id
                   ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북의 착샷을 바꿨어요.')}>룩북 착샷 바꾸기</button>
                   : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
+              {shotResult && <RepressForm label="이름 고치기" initial={input.title ?? ''} placeholder="착샷 이름" submit="이름 저장" busyText="저장 중…" max={60}
+                onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿨어요. 룩북의 이름도 바꿨어요.' : '이름을 바꿨어요.')} />}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link className="button" href="/wardrobe">진열장에서 보기</Link>}

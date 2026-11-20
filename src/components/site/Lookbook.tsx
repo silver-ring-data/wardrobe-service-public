@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { deleteLook, setShowcase, setVolumes as saveVolumes, type Look, type Volume } from '@/app/actions';
+import { deleteLook, renameLook, setShowcase, setVolumes as saveVolumes, type Look, type Volume } from '@/app/actions';
 import { cat, floorOf, type Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
@@ -47,6 +47,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [spread, setSpread] = useState(COVER);
   // 검색어: 있으면 독서대의 책이 검색 결과 권이 되고 인덱스 면이 펼쳐진다. 지우면 보던 권으로 돌아간다
   const [query, setQuery] = useState('');
+  // 이름을 고치는 중인 룩 (룩 면 제목이 입력 칸으로 바뀐다)
+  const [renaming, setRenaming] = useState<string | null>(null);
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
   const [showcase, setShowcaseIds] = useState<string[]>(initialShowcase);
@@ -136,6 +138,14 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     }
     setMsg(on ? `「${l.title}」을 입구 쇼윈도에 걸었어요.` : `「${l.title}」을 쇼윈도에서 내렸어요.`);
   };
+  const rename = async (l: StoredLook, title: string) => {
+    const t = title.trim().slice(0, 60);
+    if (!t || t === l.title) return setRenaming(null);
+    if (dataMode === 'supabase') { const r = await renameLook(l.id, t); if (!r.ok) return setMsg('이름을 바꾸지 못했어요: ' + (r.error || '')); }
+    const next = looks.map(x => (x.id === l.id ? { ...x, title: t } : x));
+    if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
+    setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」로 바꿨어요.`);
+  };
   const remove = async (l: StoredLook) => {
     if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '룩북에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
@@ -208,6 +218,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '쇼윈도에서 내리기' : '쇼윈도에 걸기'}</button>}
     {list.length > 0 && <button type="button" className={readOnly || inWindow(l) ? 'mag-action is-primary' : 'mag-action'} onClick={() => reuse(l)}>Styling room에 담기</button>}
     {!readOnly && dataMode === 'supabase' && list.length > 0 && <button type="button" className="mag-action" onClick={() => shot.open({ look_id: l.id, title: l.title, item_ids: list.map(it => it.id) })}>착샷 다시 만들기</button>}
+    {!readOnly && <button type="button" className="mag-action" onClick={() => setRenaming(l.id)}>이름 고치기</button>}
     {!readOnly && <button type="button" className="mag-action is-quiet" onClick={() => remove(l)}>룩 삭제</button>}
   </div>;
 
@@ -227,7 +238,14 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         {running('right')}
         {layout === 'crop' && <div className="mag-detail" aria-hidden="true"><img src={l.src!} alt="" /></div>}
         <div className="mag-copy">
-          <span className="mag-kicker">Look {numberOf(l)}</span><h2>{l.title}</h2>
+          <span className="mag-kicker">Look {numberOf(l)}</span>
+          {renaming === l.id
+            ? <form className="mag-rename" onSubmit={e => { e.preventDefault(); rename(l, String(new FormData(e.currentTarget).get('title') || '')); }}>
+              <input name="title" defaultValue={l.title} maxLength={60} autoFocus aria-label="룩 이름" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
+              <button type="submit" className="mag-action is-primary">저장</button>
+              <button type="button" className="mag-action" onClick={() => setRenaming(null)}>취소</button>
+            </form>
+            : <h2>{l.title}</h2>}
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
           {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
             : <p className="mag-credit-note">착샷만 있는 참고 룩입니다.</p>}
