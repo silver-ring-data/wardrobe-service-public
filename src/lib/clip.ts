@@ -13,7 +13,7 @@ const CLIP_PAGE = '/wardrobe';
 export type ClipImage = { src: string; w: number; h: number };
 export type Clip = { title: string; site: string; url: string; images: ClipImage[] };
 
-const MAX_IMAGES = 24;
+const MAX_IMAGES = 40;
 const httpsUrl = (v: unknown, max = 2000) => {
   if (typeof v !== 'string' || v.length > max) return '';
   try { const u = new URL(v); return u.protocol === 'https:' ? u.toString() : ''; } catch { return ''; }
@@ -33,7 +33,7 @@ export function parseClip(data: unknown): Clip | null {
   if (!url) return null;
   const seen = new Set<string>();
   const images: ClipImage[] = [];
-  for (const raw of Array.isArray(d.images) ? d.images.slice(0, 60) : []) {
+  for (const raw of Array.isArray(d.images) ? d.images.slice(0, 80) : []) {
     const r = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
     const src = httpsUrl(r.src, 1000);
     if (!src || seen.has(src)) continue;
@@ -96,15 +96,18 @@ const JUNK=/recomm|related|similar|suggest|together|banner|advert|promo|coupon|l
 const junk=im=>{if(im.closest('header,nav,footer,aside,[role=banner],[role=navigation],[role=contentinfo]'))return true;for(let e=im;e&&e!==document.body;e=e.parentElement){if(JUNK.test((e.id||'')+' '+(e.getAttribute('class')||'')+' '+(e.getAttribute('aria-label')||'')))return true}return false};
 const cand=[];
 for(const im of document.images){
-const src=abs(im.currentSrc||im.src||im.dataset.src||im.dataset.original||'');if(!src)continue;
-const w=im.naturalWidth||im.width,h=im.naturalHeight||im.height;
-if(!w||!h||Math.min(w,h)<250||w/h>2)continue;
+const d=im.dataset,lazy=d.src||d.original||d.lazySrc||d.lazy||(d.srcset||'').split(/[\\s,]/)[0];
+const loaded=im.complete&&im.naturalWidth>1;
+const src=abs(loaded&&/^https:/.test(im.currentSrc)?im.currentSrc:lazy||im.currentSrc||im.src||'');if(!src)continue;
+const r=im.getBoundingClientRect();
+if(loaded){const w=im.naturalWidth,h=im.naturalHeight;if(Math.min(w,h)<250||w/h>2)continue}
+else if(!r.width||(r.height&&r.width/r.height>2))continue;
 if(/logo|icon|banner|sprite|badge|coupon/i.test(src.split('?')[0])||junk(im))continue;
 const a=im.closest('a[href]');
 if(a){const t=abs(a.getAttribute('href')||'');if(t&&!/^javascript:/i.test(t)&&t.split('#')[0]!==here&&!/\\.(jpe?g|png|webp)(\\?|$)/i.test(t))continue}
-cand.push({src,w,h,rw:im.getBoundingClientRect().width})}
+cand.push({src,w:loaded?im.naturalWidth:0,h:loaded?im.naturalHeight:0,rw:r.width})}
 const top=Math.max(0,...cand.map(c=>c.rw));
-for(const c of cand){if(c.rw<top/2)continue;add(c.src,c.w,c.h);if(out.length>=40)break}
+for(const c of cand){if(c.rw<top/2)continue;add(c.src,c.w,c.h);if(out.length>=60)break}
 const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},title:m('og:title')||document.title,site:m('og:site_name'),url:here,images:out};
 const win=window.open(O+${JSON.stringify(CLIP_PAGE + CLIP_HASH)}+encodeURIComponent(JSON.stringify(data)),'maison-clip');
 if(!win)alert('팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.');
