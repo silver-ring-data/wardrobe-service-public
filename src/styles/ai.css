@@ -399,12 +399,13 @@ button.svc-scene-stage:focus-visible{outline:2px solid var(--ink);outline-offset
 /* 직원이 오른쪽, 작업하는 옷이 왼쪽에 오도록 장면 전체를 좌우로 뒤집는다. 요청 사진은 한 번 더 뒤집어 바로 보이게 한다 */
 .svc-scene-stage{scale:-1 1}
 .svc-scene-photo > *{scale:-1 1}
-.svc-scene-photo{position:absolute;left:calc(var(--photo-x) + var(--photo-w) / 2 - 19px);top:calc(var(--photo-y) + var(--photo-h) / 2 - 24px);width:38px;height:38px;padding:3px;border:1px solid var(--wood);border-radius:6px;background:var(--white);box-shadow:0 2px 5px #0000002a}
+.svc-scene-photo{position:absolute;left:calc(var(--photo-x) + var(--photo-w) / 2 - 19px);top:var(--icon-y);width:38px;height:38px;padding:3px;border:1px solid var(--wood);border-radius:6px;background:var(--white);box-shadow:0 2px 5px #0000002a}
 .svc-scene-photo img,.svc-scene-photo .ai-thumb-empty{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
-.svc-room[data-room=pressing]{--photo-x:71.5px;--photo-y:57.5px;--photo-w:72px;--photo-h:32px}
-.svc-room[data-room=atelier]{--photo-x:48px;--photo-y:56px;--photo-w:58px;--photo-h:53px}
-.svc-room[data-room=studio]{--photo-x:75.5px;--photo-y:24.5px;--photo-w:71px;--photo-h:79px}
-.svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px}
+/* --icon-y: 아이콘 아래 끝이 작업대 윗면에 닿는 높이 */
+.svc-room[data-room=pressing]{--photo-x:71.5px;--photo-y:57.5px;--photo-w:72px;--photo-h:32px;--icon-y:34px}
+.svc-room[data-room=atelier]{--photo-x:48px;--photo-y:56px;--photo-w:58px;--photo-h:53px;--icon-y:42px}
+.svc-room[data-room=studio]{--photo-x:75.5px;--photo-y:24.5px;--photo-w:71px;--photo-h:79px;--icon-y:40px}
+.svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px;--icon-y:44px}
 .svc-scene small{position:absolute;left:50%;bottom:4px;translate:-50%;z-index:1;display:inline-flex;align-items:center;gap:5px;padding:2px 11px;border-radius:99px;background:var(--white);font-size:10.5px;white-space:nowrap;color:var(--muted);box-shadow:0 1px 3px #0000001a}
 .svc-scene small::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--line)}
 .svc-scene[data-state=working] small{color:var(--wood);font-weight:500}
