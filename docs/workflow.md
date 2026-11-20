@@ -66,6 +66,10 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 - 그림 파일은 최종본만 커밋한다 (레포에는 `public/interiors/`만, 상품컷은 Supabase Storage).
 - 그림은 넣기 전에 압축한다: `npm run art:optimize -- <파일>`(실사는 손실 품질 85, 선화·마스크는 `--lossless`). 한 장 300KB·타일 100KB 이하, `--check`로 전체 점검. 그림은 배포 서버에서 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다.
 
+## 화면 전환
+
+페이지 이동 링크에는 `transitionTypes={NAV}`(`src/components/site/PageFade.tsx`)를 붙이고, 각 `page.tsx`의 본문은 `PageFade`로 감싼다. 전환 종류가 `nav`일 때만 페이지가 흐려졌다 떠오르므로 `router.refresh()`·뒤로 가기에는 움직이지 않는다. 움직임 CSS는 `boutique.css`의 「화면 전환」 구획이다.
+
 ## PC AI 작업자
 
 컨시어지 요청과 상품컷 대기열을 처리하는 스크립트다. Codex CLI(`codex login`, ChatGPT 계정)로 돈다.
