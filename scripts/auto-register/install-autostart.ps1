@@ -11,7 +11,10 @@ if ($Remove) {
   exit 0
 }
 $script = Join-Path $PSScriptRoot 'start-hidden.ps1'
-$action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$script`""
+# conhost --headless: 화면에 창이 없는 콘솔에서 실행한다. powershell -WindowStyle Hidden은 창을 만든 뒤 숨기므로,
+# 기본 터미널이 Windows Terminal인 Windows 11에서는 로그인·다시 켜기 때마다 터미널 창이 뜬다 (2026-11-20 확인).
+# 아래의 cmd·npm·node도 이 보이지 않는 콘솔을 물려받는다
+$action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`""
 $trigger = New-ScheduledTaskTrigger -AtLogOn -User $env:USERNAME
 # 배터리에서도 돌고, 실행 시간 제한을 두지 않는다
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
