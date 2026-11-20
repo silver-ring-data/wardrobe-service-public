@@ -12,7 +12,7 @@ import { EMPTY_FILTER, type BoutiqueFilter } from '@/lib/item-filter';
 import { FLOOR_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
-import { KEYS, readLS, writeLS } from './storage';
+import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
 import { readClipHash, type Clip } from '@/lib/clip';
 import { askConfirm } from '@/components/site/ConfirmDialog';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind, type Mode } from './types';
@@ -58,6 +58,12 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   const [expanded, setExpandedState] = useState<string | null>(null);
   const [offset, setOffsetMap] = useState<Record<string, number>>({});
   const [listFilter, setListFilterState] = useState<ListFilter>(EMPTY_LIST_FILTER);
+  // 되살린 값이 화면 상태에 반영된 뒤에만 저장한다. ref로 표시하면 상태가 반영되기 전(개발 모드의 효과 두 번 실행 등)에 빈 값을 써 버린다
+  const [filtersRestored, setFiltersRestored] = useState(false);
+  // 필터·검색어가 바뀌면 탭 저장소에 남긴다
+  useEffect(() => {
+    if (filtersRestored) writeSS(SESSION_KEYS.filters, { boutique: boutiqueFilter, list: listFilter, query });
+  }, [filtersRestored, boutiqueFilter, listFilter, query]);
   const [listEdit, setListEdit] = useState(false);
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [stage, setStage] = useState({ w: 1440, h: 485 });
@@ -109,6 +115,16 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     setFloor(startFloor);
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
+    // 필터·검색어: 같은 탭에서는 화면을 옮기거나 새로고침해도 이어 쓴다. 지금 형식에 있는 칸만 받는다
+    const saved = readSS<{ boutique?: Record<string, unknown>; list?: Record<string, unknown>; query?: unknown }>(SESSION_KEYS.filters, {});
+    const pick = <T extends Record<string, unknown>>(base: T, v?: Record<string, unknown>): T => Object.fromEntries(Object.entries(base).map(([k, d]) => {
+      const x = v?.[k];
+      return [k, Array.isArray(d) ? (Array.isArray(x) ? x.filter(e => typeof e === 'string') : d) : typeof x === typeof d ? x : d];
+    })) as T;
+    setBoutiqueFilter(pick(EMPTY_FILTER, saved.boutique));
+    setListFilterState(pick(EMPTY_LIST_FILTER, saved.list));
+    if (typeof saved.query === 'string') setQuery(saved.query);
+    setFiltersRestored(true);
     setListViewState(readLS<ListViewKind>(KEYS.listView, 'grid') === 'table' ? 'table' : 'grid');
     const applyProfile = (p: { moods?: string[] }) => { if (p.moods?.[0]) setMood(p.moods[0]); };
     applyProfile(readLS(KEYS.profile, {}));

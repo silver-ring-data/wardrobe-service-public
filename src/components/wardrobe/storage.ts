@@ -33,3 +33,24 @@ export function writeLS(key: string, value: unknown) {
     return false;
   }
 }
+
+/**
+ * 탭 동안만 남기는 값 (sessionStorage). 같은 탭에서 화면을 옮기거나 새로고침해도 남고, 탭을 닫으면 지워진다.
+ * 필터처럼 다음 날까지 남으면 「왜 옷이 적지?」가 되는 값에 쓴다
+ */
+export const SESSION_KEYS = {
+  filters: 'maison-filters-v1',
+} as const;
+
+export function readSS<T>(key: string, fallback: T): T {
+  try {
+    const v = sessionStorage.getItem(key);
+    return v == null ? fallback : (JSON.parse(v) as T) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeSS(key: string, value: unknown) {
+  try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장소를 못 쓰면 남기지 않는다 */ }
+}
