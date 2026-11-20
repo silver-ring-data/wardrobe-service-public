@@ -14,7 +14,8 @@ export function cleanAttrs(input: Record<string, string | undefined>, ctx: Pick<
     if (raw === undefined) continue;
     const value = raw.trim();
     if (key === 'notes') { out.notes = value.slice(0, 300); continue; }
-    if ((FREE_KEYS as readonly string[]).includes(key)) { out[key] = value.slice(0, 60); continue; }
+    // 구매 사이즈의 free는 저장된 다른 옷과 같이 FREE로 맞춘다
+    if ((FREE_KEYS as readonly string[]).includes(key)) { out[key] = (key === 'purchase_size' && /^free$/i.test(value) ? 'FREE' : value).slice(0, 60); continue; }
     if (!OPTION_KEYS.includes(key as OptionKey)) { dropped.push(key); continue; }
     if (!value) { out[key] = ''; continue; }
     const k = key as OptionKey, allowed = optionValues(k, ctx);

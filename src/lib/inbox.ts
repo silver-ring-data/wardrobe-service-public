@@ -6,6 +6,7 @@ import { createJob } from '@/lib/ai-jobs';
 import { cleanAttrs } from '@/lib/clean-attrs';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
+import { STYLING_LABELS, stylingFields } from '@/lib/styling-fields';
 
 export const INBOX_PREFIX = 'products/inbox/';
 /** 이름 없이 맡긴 옷의 임시 이름 */
@@ -125,6 +126,7 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
 /**
  * 저장해 둔 상품컷과 분석 값으로 확인 대기 결과를 만든다 (분류·속성을 정리한다).
  * 등록할 때 주인이 넣은 속성(it.attrs)은 분석 값보다 우선한다. 분류(subtype)와 메모(notes)는 제외한다.
+ * 분석이 notes에 남긴 말은 주인의 메모가 아니므로 버리고, 그 분류에 없는 모양 칸(스타킹의 핏 등)은 dropped로 뺀다.
  */
 export function stagedFrom(it: Pick<Item, 'name' | 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
   if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
@@ -132,8 +134,11 @@ export function stagedFrom(it: Pick<Item, 'name' | 'option' | 'attrs'>, image: s
   if (!name) throw new InboxError('상품명이 필요합니다.');
   const seg = c.seg as Seg;
   const owner = Object.fromEntries(Object.entries(it.attrs ?? {}).filter(([k, v]) => k !== 'subtype' && k !== 'notes' && typeof v === 'string' && v.trim()));
-  const { attrs, dropped } = cleanAttrs({ ...c.attrs, ...owner }, { seg, name, attrs: { subtype: c.subtype } });
+  const { notes: _analysisNote, ...analysis } = c.attrs; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { attrs, dropped } = cleanAttrs({ ...analysis, ...owner }, { seg, name, attrs: { subtype: c.subtype } });
   const subtype = validSubtype(seg, c.subtype || '');
+  const shown = new Set<string>(stylingFields({ seg, attrs: { subtype } } as Item).map(([key]) => key));
+  for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { delete attrs[key]; dropped.push(key); }
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
   const option = (c.option ?? it.option ?? '').trim().slice(0, 200);
   const ownerKeys = Object.keys(owner).filter(k => clean[k] === owner[k]);

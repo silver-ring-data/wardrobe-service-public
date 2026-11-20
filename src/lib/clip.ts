@@ -11,7 +11,8 @@ export const CLIP_HASH = '#clip=';
 const CLIP_PAGE = '/wardrobe';
 
 export type ClipImage = { src: string; w: number; h: number };
-export type Clip = { title: string; site: string; url: string; images: ClipImage[] };
+/** shop: 마켓 칸에 미리 넣을 이름 (상품명 앞의 판매자, 없으면 사이트 이름) */
+export type Clip = { title: string; site: string; shop: string; url: string; images: ClipImage[] };
 
 const MAX_IMAGES = 40;
 const httpsUrl = (v: unknown, max = 2000) => {
@@ -42,7 +43,8 @@ export function parseClip(data: unknown): Clip | null {
     if (images.length >= MAX_IMAGES) break;
   }
   const site = text(d.site, 40);
-  return { title: cleanTitle(text(d.title, 300), site), site, url, images };
+  const { name, seller } = splitTitle(text(d.title, 300), site);
+  return { title: name, site, shop: (seller || site).slice(0, 100), url, images };
 }
 
 /** 주소의 # 부분에서 버튼이 담아 보낸 값을 꺼낸다. 형식이 맞지 않으면 null */
@@ -52,11 +54,19 @@ export function readClipHash(hash: string): Clip | null {
 }
 
 /**
- * 쇼핑몰 제목에서 상품명만 남긴다: 앞쪽 홍보 문구([추가할인] 등), 가격, 사이트 이름을 뺀다.
+ * 쇼핑몰 제목에서 상품명만 남긴다: 홍보 문구([추가할인] 등, 위치와 상관없이), 가격, 사이트 이름을 뺀다.
  * 예: 「[🚨추가할인] 넉넉 니트 모달면 스타킹 - 에이블리」 → 「넉넉 니트 모달면 스타킹」
  *     「브라운 체크 울 스커트 | 10,000원 | 당근 중고거래」 → 「브라운 체크 울 스커트」
  */
 export function cleanTitle(title: string, site = ''): string {
+  return splitTitle(title, site).name;
+}
+
+/**
+ * cleanTitle과 같고, 「판매자 [홍보] 상품명」처럼 홍보 문구 앞에 한 단어가 있으면 그 단어를 판매자(seller)로 떼어 낸다.
+ * 예: 「마른파이브 [🚨추가할인] 넉넉 니트 모달면 스타킹 - 에이블리」 → 상품명 「넉넉 니트 모달면 스타킹」, 판매자 「마른파이브」
+ */
+export function splitTitle(title: string, site = ''): { name: string; seller: string } {
   const siteName = site.trim();
   const isSite = (s: string) => !!siteName && (s === siteName || s.startsWith(siteName + ' '));
   const isPrice = (s: string) => /^[\d,.]+\s*원$/.test(s);
@@ -66,8 +76,11 @@ export function cleanTitle(title: string, site = ''): string {
   // 「상품명 - 사이트 이름」 꼴의 끝을 뗀다 (색상처럼 상품명의 일부인 「- 블랙」은 남긴다)
   const dash = name.match(/^(.*\S)\s+-\s+(.+)$/);
   if (dash && (isSite(dash[2]) || SITE_SUFFIX.includes(dash[2]))) name = dash[1];
-  name = name.replace(/^(\s*\[[^\]]{1,20}\]\s*)+/, '').trim();
-  return name.slice(0, 100);
+  let seller = '';
+  const lead = name.match(/^(\S{1,20})\s*\[[^\]]{1,20}\]\s*(.+)$/);
+  if (lead && !lead[1].includes('[')) { seller = lead[1]; name = lead[2]; }
+  name = name.replace(/\s*\[[^\]]{1,20}\]\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  return { name: name.slice(0, 100), seller };
 }
 /** 제목 끝에 붙는 쇼핑몰 이름. 상품명이 아니므로 뗀다 (og:site_name이 없는 쇼핑몰 대비) */
 const SITE_SUFFIX = ['에이블리', '당근 중고거래', '번개장터', '네이버 쇼핑', '지그재그', '무신사', '29CM', 'W컨셉'];
