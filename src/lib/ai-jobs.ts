@@ -1,6 +1,6 @@
 import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
-import { applyStaged, dropStaged, inboxItem, setInboxNote, stagedFrom, type Staged } from '@/lib/inbox';
+import { applyStaged, dropStaged, inboxItem, stagedFrom, type Staged } from '@/lib/inbox';
 import sharp from 'sharp';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
@@ -292,6 +292,8 @@ export async function deleteJob(id: number) {
     .filter((p): p is string => !!p && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
   if (files.length) await db().storage.from(BUCKET).remove(files);
   if (staged) await dropStaged(staged);
+  const previous = feedbackOf(job)?.previous?.image;
+  if (previous && previous !== staged) await dropStaged(previous);
   await dropAttempts(job);
   if (job.kind !== 'question') {
     const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
@@ -451,6 +453,9 @@ export async function stagePressing(clothesId: number, staged: Staged): Promise<
   const id = data?.[0]?.id as number | undefined;
   if (!id) return false;
   await setJobResult(id, { ...staged, clothes_id: clothesId, applied: false });
+  // 다시 손질에서 참고로 쓴 지난 상품컷은 새 상품컷이 들어왔으니 지운다
+  const old = feedbackOf(await getJob(id))?.previous?.image;
+  if (old && old !== staged.image) await dropStaged(old);
   return true;
 }
 
@@ -507,16 +512,40 @@ export async function applyPressing(id: number) {
 }
 
 /** 다시 손질: 만든 상품컷을 버리고, 고칠 점을 남겨 다시 맡긴다 */
+/**
+ * 다시 손질의 고칠 점과 지난 결과. 지난 결과가 있으면 작업자는 그 상품컷을 참고 사진으로 고칠 점만 반영한다.
+ * previous: 확인 대기였던 상품컷, 없으면 검수에서 떨어진 마지막 시도와 그때의 분석
+ */
+export type PressFeedback = { fix: string; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
+const feedbackOf = (job: Pick<AiJob, 'input'>) => (job.input.feedback ?? null) as PressFeedback | null;
+
 export async function repressJob(id: number, memo: string) {
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
-  if (r?.image && r.applied === false) await dropStaged(r.image);
-  await dropAttempts(job);
-  // 새 옷은 옷의 메모에, 수선은 작업의 고칠 점에 남긴다
   const note = memo.trim().slice(0, 300);
-  if (!isRepair(job)) await setInboxNote(Number(job.input.clothes_id), note);
-  const input = isRepair(job) && note ? { ...job.input, memo: note } : job.input;
+  if (isRepair(job)) {
+    // 수선은 작업의 고칠 점을 바꿔 처음부터 다시 만든다
+    if (r?.image && r.applied === false) await dropStaged(r.image);
+    await dropAttempts(job);
+    const input = note ? { ...job.input, memo: note } : job.input;
+    const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
+    return;
+  }
+  // 새 옷: 등록 메모는 그대로 두고, 고칠 점은 지난 결과와 함께 작업에 담는다 (고칠 점이 없으면 처음부터 다시)
+  const failed = job.status === 'failed' ? job.result as ReviewFailedResult | null : null;
+  const last = failed?.attempts.at(-1);
+  const previous: PressFeedback['previous'] = !note ? undefined
+    : r?.image && r.applied === false ? { image: r.image, seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }
+    : last && failed?.analysis ? { image: last.image, seg: failed.analysis.seg, subtype: failed.analysis.subtype ?? '', name: failed.analysis.name, option: failed.analysis.option ?? '', attrs: failed.analysis.attrs ?? {} }
+    : undefined;
+  if (r?.image && r.applied === false && r.image !== previous?.image) await dropStaged(r.image);
+  await dropAttempts(job, previous?.image);
+  const old = feedbackOf(job)?.previous?.image;
+  if (old && old !== previous?.image) await dropStaged(old);
+  const { feedback: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const input = note ? { ...rest, feedback: { fix: note, ...(previous ? { previous } : {}) } satisfies PressFeedback } : rest;
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }
