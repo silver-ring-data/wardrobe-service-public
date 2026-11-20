@@ -268,11 +268,19 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
  */
 async function repairOne(job: Job, work: string) {
   const i = job.input;
-  const ref = job.has_image
-    ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'reference'))
+  // 다시 손질: 지난번에 수선한 상품컷을 참고 사진으로 두고 이번 고칠 점만 반영한다 (처음 요청은 i.memo에 그대로 있다)
+  const fb = i.feedback;
+  const ref = fb?.previous ? await download(fb.previous.image, path.join(work, 'reference'))
+    : job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'reference'))
     : i.current ? await download(i.current, path.join(work, 'reference')) : '';
   if (!ref) throw new Error('수선할 참고 사진이 없습니다.');
-  const repair = [i.memo, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'].filter(Boolean).join(' ');
+  const earlier = fb?.earlier ?? [];
+  const repair = (fb?.previous
+    ? [i.memo && `처음 요청: ${i.memo}.`, earlier.length && `앞서 고친 점: ${earlier.join(' / ')}.`, fb.fix && `이번 고칠 점: ${fb.fix}.`,
+      '참고 사진은 지난번에 수선한 상품컷으로, 처음 요청과 앞서 고친 점이 이미 반영돼 있다. 이번 고칠 점만 바꾸고 나머지는 그대로 둔다.']
+    : [i.memo, ...earlier, fb?.fix, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.']
+  ).filter(Boolean).join(' ');
+  if (fb) log(`  다시 손질 (고칠 점: ${[...earlier, fb.fix].filter(Boolean).join(' / ')})`);
   const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
   const { cut, problems, attempts } = await makeCut(piece, ref, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts);
