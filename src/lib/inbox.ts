@@ -140,7 +140,8 @@ export function stagedFrom(it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, 
   const subtype = ownerSubtype || validSubtype(seg, c.subtype || '');
   const { attrs, dropped } = cleanAttrs({ ...analysis, ...owner }, { seg, name, attrs: { subtype } });
   const shown = new Set<string>(stylingFields({ seg, attrs: { subtype } } as Item).map(([key]) => key));
-  for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { delete attrs[key]; dropped.push(key); }
+  // 빈 값(분석이 비워 둔 칸)은 지우기만 하고, 값이 있던 칸만 빠진 값으로 알린다
+  for (const key of Object.keys(attrs)) if (key in STYLING_LABELS && !shown.has(key)) { if (attrs[key]) dropped.push(key); delete attrs[key]; }
   const clean = Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)) as Record<string, string>;
   const option = (c.option ?? it.option ?? '').trim().slice(0, 200);
   const ownerKeys = Object.keys(owner).filter(k => clean[k] === owner[k]);
