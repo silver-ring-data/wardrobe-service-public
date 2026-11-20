@@ -231,7 +231,7 @@ export async function saveAttemptCut(id: number, buf: Buffer): Promise<{ path: s
 
 /**
  * 이 사진 쓰기: 검수에서 떨어진 시도 중 하나를 주인이 골라 통과시킨다.
- * 착샷은 완성된 착샷이 되고(룩북에 저장할 수 있다), 상품컷은 바로 진열에 건다(주인이 이미 보고 골랐다)
+ * 착샷은 완성된 착샷이 되고(룩북에 저장할 수 있다), 상품컷은 확인 대기가 된다(이름·분류·속성을 확인하고 진열에 건다)
  */
 export async function acceptAttempt(id: number, index: number) {
   const job = await getJob(id);
@@ -251,7 +251,7 @@ export async function acceptAttempt(id: number, index: number) {
       const { staged } = stagedFrom(await inboxItem(clothesId), att.image, att.bounds, { ...r.analysis, attrs: r.analysis.attrs ?? {} });
       await finishJob(id, { ...staged, clothes_id: clothesId, applied: false });
     }
-    await applyPressing(id);
+    // 진열은 하지 않고 확인 대기로 둔다. 주인이 이름·분류·속성을 보고(고치고) 「진열에 걸기」를 누른다
   } else throw new JobError('사진을 고를 수 있는 요청이 아닙니다.');
   await dropAttempts(job, att.image);
 }
