@@ -324,8 +324,9 @@
    매장 1층 복도에 방 세 개(101~103호)가 나란히 있다. 맨 위는 층 안내 줄(1F · 자리를 비웠을 때의 안내), 방 사이는 가는 칸막이 선, 맨 아래는 바닥 선.
    방마다 위에서 아래로: 명패(호실 번호 · 방 이름 · 표시등) → 요청 버튼(채운 버튼, 방의 문) → 진행 줄(왼쪽 작업 자리 / 오른쪽 대기 자리) → 완료 선반(흰 카드)
    줄 높이는 고정이라 완료 선반의 시작 위치가 움직이지 않는다 (subgrid로 세 방의 줄을 맞춘다). 문틀·기둥 같은 건물 장식은 그리지 않는다.
-   진행 줄 표시는 설정에서 고른다: 요약(기본, 작은 네모) / 자세히(html[data-desk=full], 사진 있는 행택) */
-.concierge{max-width:1280px;padding-inline:0;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
+   진행 줄 표시는 설정에서 고른다: 요약(기본, 작은 네모) / 자세히(html[data-desk=full], 사진 있는 행택)
+   폭은 살롱처럼 화면을 다 쓰고 양옆에 32px만 둔다 (예전 최대 폭 1280px은 1440 화면에서 양옆이 비었다) */
+.concierge{max-width:none;padding-inline:32px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
 html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65}
 .service-floor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:36px 46px 58px 84px minmax(0,1fr);column-gap:0;border-bottom:2px solid var(--wood-light);
   height:calc(100dvh - 92px);min-height:620px;padding:10px 0 20px}
