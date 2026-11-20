@@ -808,13 +808,11 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           const open = unfolded.includes(room.key);
           const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
           return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 1 }} aria-label={room.ko}>
-            {/* 접수 데스크 칸: 말풍선 요청 버튼과 그 방의 접수 직원. 데스크 상판은 층 전체에 이어진다 */}
+            {/* 접수 데스크 칸: 말풍선 요청 버튼. 직원은 작업실에만 둔다(데스크에도 두면 캐릭터가 화면을 차지한다). 데스크 상판은 층 전체에 이어진다 */}
             <div className="svc-desk-cell">
               {status.owner
                 ? <button type="button" className="svc-bubble" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
                 : <span className="svc-bubble" data-closed aria-hidden="true" />}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="svc-reception" src={`/interiors/concierge-reception-${room.staff}-idle-v1.webp`} alt="" width={96} height={80} />
             </div>
             {/* 이름 띠: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
             <header className="svc-room-plate">
@@ -834,7 +832,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             </div>
             {/* 결과 보관: 끝난 요청이 방마다 다른 모습(옷 레일 · 쇼핑백 선반 · 사진 줄 · 카드 상자)으로 쌓인다 */}
             <div className="svc-room-done" data-art={hasArt(room.key, 'result')}>
-              <p className="svc-done-title"><b>결과 진열</b><small>{room.no} · {room.key.toUpperCase()}</small></p>
+              <p className="svc-done-title"><small>{room.no} · {room.key.toUpperCase()}</small></p>
               {unseenOf(done) > 0 && <em className="svc-room-new">확인 전 {unseenOf(done)}</em>}
               <div className="svc-room-shelf">
               {done.length ? <>
