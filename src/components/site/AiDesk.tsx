@@ -115,12 +115,9 @@ const ROOMS: Room[] = [
   { key: 'studio', no: 102, ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
   { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
-/** 방마다 접수 · 작업실 · 결과 보관의 실사 소품 (handoff/gpt.md 1번). 이름 앞에 /interiors/concierge-, 뒤에 -v1.webp */
-const ROOM_ART: Record<string, { intake: string; work: string; result: string }> = {
-  pressing: { intake: 'press-basket-tile', work: 'press-board', result: 'press-hanger' },
-  atelier: { intake: 'atelier-rack-tile', work: 'atelier-table', result: 'atelier-bag' },
-  studio: { intake: 'studio-clipbar-tile', work: 'studio-sweep', result: 'studio-print' },
-  private: { intake: 'private-stand-tile', work: 'private-table', result: 'private-card' },
+/** 방마다 결과 진열의 실사 소품 (handoff/claude.md). 이름 앞에 /interiors/concierge-, 뒤에 -v1.webp */
+const ROOM_ART: Record<string, { result: string }> = {
+  pressing: { result: 'press-hanger' }, atelier: { result: 'atelier-bag' }, studio: { result: 'studio-print' }, private: { result: 'private-card' },
 };
 /** 실사 소품 중 파일이 있는 것. 받은 그림부터 바뀌고, 없는 구역은 지금 모양을 유지한다 */
 function useRoomArt() {
@@ -132,7 +129,7 @@ function useRoomArt() {
       img.src = `/interiors/concierge-${name}-v1.webp`;
     }
   }, []);
-  return (room: string, zone: 'intake' | 'work' | 'result') => ready.includes(ROOM_ART[room]?.[zone]) || undefined;
+  return (room: string, zone: 'result') => ready.includes(ROOM_ART[room]?.[zone]) || undefined;
 }
 /** 흐름에서의 순서 (접수 → 준비 → 끝) */
 const STAGE: Record<string, number> = { pending: 0, running: 1, failed: 2, done: 2 };
@@ -209,22 +206,30 @@ function RepressForm({ onSubmit, initial = '', label = '다시 손질', placehol
 }
 
 /**
- * 자리를 지키는 직원: 프레싱 룸의 다람쥐, 아틀리에의 스타일리스트(여우), 스튜디오의 사진가(너구리), 상담실의 조언자(부엉이).
- * 그림은 자세별 4장(`public/interiors/staff-{직원}-{자세}-v3.webp`). 두 장을 겹쳐 놓고 CSS가 번갈아 보여 준다:
- * 대기 = idle에 가끔 blink, 준비 중 = work-a ↔ work-b, 자리 비움 = 흐린 idle
+ * 작업실 장면: 방마다 직원과 작업대를 한 그림(320×240, 표시 160×120)으로 그린다 (`concierge-room-{방}-*`, handoff/claude.md).
+ * 준비 중인 요청이 없으면 대기 자세(idle) 한 장, 있으면 작업 뒤 그림(work-back) → 요청 사진 → 앞 손·도구(work-front) 순으로 겹친다.
+ * 사진 자리와 앞 그림 자리는 ai.css의 방별 변수(--photo-* · --front-*)가 정한다. 두 자세를 번갈아 재생하지 않는다
  */
-type StaffState = 'working' | 'idle' | 'away';
 type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';
-const staffArt = (who: Animal, pose: string) => `/interiors/staff-${who}-${pose}-v3.webp`;
-function Staff({ who, state, label }: { who: Animal; state: StaffState; label: string }) {
-  const poses = state === 'working' ? ['work-a', 'work-b'] : state === 'idle' ? ['idle', 'blink'] : ['idle'];
+/** 앞 그림: 다리미판은 손과 다리미를 묶은 한 장, 아틀리에·상담실은 양손 두 장, 스튜디오는 없다 */
+const SCENE_FRONT: Record<string, string[]> = { pressing: ['work-front'], atelier: ['front-paw-l', 'front-paw-r'], studio: [], private: ['front-paw-l', 'front-paw-r'] };
+const sceneArt = (room: string, part: string) => `/interiors/concierge-room-${room}-${part}-v1.webp`;
+function RoomScene({ room, photo, state, label, onOpen }: { room: string; photo?: string | null; state: 'working' | 'idle' | 'away'; label: string; onOpen?: () => void }) {
+  const working = state === 'working';
+  const body = <>
+    {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
+    <img className="svc-scene-art" src={sceneArt(room, working ? 'work-back' : 'idle')} alt="" width={160} height={120} />
+    {working && <span className="svc-scene-photo">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {photo ? <img src={photo} alt="" /> : <span className="ai-thumb-empty" />}
+    </span>}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    {working && SCENE_FRONT[room].map(f => <img key={f} className="svc-scene-front" data-part={f} src={sceneArt(room, f)} alt="" />)}
+  </>;
   return (
-    <span className="svc-staff" data-state={state} data-who={who}>
-      <span className="svc-staff-fig" aria-hidden="true">
-        {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
-        {poses.map(pose => <img key={pose} src={staffArt(who, pose)} alt="" width={56} height={56} />)}
-      </span>
-      <small>{label}{state === 'working' && <i aria-hidden="true" />}</small>
+    <span className="svc-scene" data-state={state}>
+      {onOpen ? <button type="button" className="svc-scene-stage" onClick={onOpen} aria-label={`${label}인 요청 펼치기`}>{body}</button> : <span className="svc-scene-stage" aria-hidden="true">{body}</span>}
+      <small>{label}{working && <i aria-hidden="true" />}</small>
     </span>
   );
 }
@@ -785,7 +790,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 아직 확인하지 않은 것: 열어 보지 않은 완료 제안과 도착한 답장
   const unseenOf = (list: JobView[]) => list.filter(unconfirmed).length;
   // 매장 1층 복도에 방 네 개(100~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
-  // 명패(호실 번호 · 방 이름 · 표시등) → 요청 버튼(방의 문) → 접수(대기) → 작업실(직원 · 준비 중인 요청) → 결과 보관
+  // 접수 데스크(말풍선 요청 버튼 · 접수 직원) → 이름 띠(호실 번호 · 방 이름 · 표시등) → 작업 층(대기 · 커튼 · 작업실 장면) → 결과 진열
   const floor = (
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
@@ -801,29 +806,29 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           const open = unfolded.includes(room.key);
           const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
           return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 1 }} aria-label={room.ko}>
-            {/* 명패: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
+            {/* 접수 데스크 칸: 말풍선 요청 버튼과 그 방의 접수 직원. 데스크 상판은 층 전체에 이어진다 */}
+            <div className="svc-desk-cell">
+              {status.owner
+                ? <button type="button" className="svc-bubble" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
+                : <span className="svc-bubble" data-closed aria-hidden="true" />}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="svc-reception" src={`/interiors/concierge-reception-${room.staff}-idle-v1.webp`} alt="" width={96} height={80} />
+            </div>
+            {/* 이름 띠: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
             <header className="svc-room-plate">
               <small>{room.no}</small>
-              <h2>{room.ko}{room.sub && <span className="svc-room-sub">{room.sub}</span>}</h2>
+              <h2>{room.ko}</h2>
               <i className="svc-lamp" data-on={attending || undefined} role="img" aria-label={attending ? '응대 중' : '자리 비움'} />
             </header>
-            {/* 요청 버튼: 이 방에 맡기는 문 */}
-            {status.owner
-              ? <button type="button" className="button svc-room-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
-              : <span className="svc-room-ask" data-closed aria-hidden="true" />}
-            {/* 접수: 차례를 기다리는 요청이 방마다 다른 소품(바구니 · 편지 꽂이 · 클립 바 · 카드 스탠드)에 놓인다. 대기 순번은 네 방을 합친 접수 순 */}
-            <div className="svc-room-intake" data-art={hasArt(room.key, 'intake')}>
-              <small className="svc-zone">접수{waiting.length > 0 && <span> · 대기 {waiting.length}</span>}</small>
-              {waiting.length > 0
-                ? <ol className="svc-tags" data-part="wait">{waiting.map(j => tag(j, received.indexOf(j) + 1))}</ol>
-                : <p className="concierge-empty">맡기신 요청이 없어요.</p>}
-            </div>
-            {/* 작업실: 직원 옆 작업대(다리미판 · 재단 테이블 · 배경지 · 상담 테이블) 위에 지금 만드는 요청 */}
-            <div className="svc-room-work" data-art={hasArt(room.key, 'work')}>
-              <Staff who={room.staff} state={working ? 'working' : attending ? 'idle' : 'away'} label={working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '대기 중' : '자리 비움'} />
-              <div className="svc-work-prop">
-                {prep.length > 0 && <ol className="svc-tags" data-part="prep">{prep.map(j => tag(j))}</ol>}
+            {/* 작업 층: 왼쪽은 대기(차례를 기다리는 요청, 순번은 네 방을 합친 접수 순), 커튼 너머 오른쪽은 작업실 장면 */}
+            <div className="svc-room-stage">
+              <div className="svc-room-intake">
+                <small className="svc-zone">대기 {waiting.length}</small>
+                {waiting.length > 0 && <ol className="svc-tags" data-part="wait">{waiting.map(j => tag(j, received.indexOf(j) + 1))}</ol>}
               </div>
+              <span className="svc-curtain" aria-hidden="true" />
+              <RoomScene room={room.key} photo={prep[0] ? photoOf(prep[0]) : null} state={working ? 'working' : attending ? 'idle' : 'away'}
+                label={working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '대기 중' : '자리 비움'} onOpen={prep[0] ? () => pickRow(prep[0].id) : undefined} />
             </div>
             {/* 결과 보관: 끝난 요청이 방마다 다른 모습(옷 레일 · 쇼핑백 선반 · 사진 줄 · 카드 상자)으로 쌓인다 */}
             <div className="svc-room-done" data-art={hasArt(room.key, 'result')}>

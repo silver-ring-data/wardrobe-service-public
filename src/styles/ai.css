@@ -328,129 +328,92 @@
    폭은 최대 1340px로 모으고 방 사이에 간격(--room-gap)을 둔다. 화면을 다 쓰면 퍼져 보이고, 간격 없이 붙이면 답답했다(2026-11-20 주인 확인) */
 .concierge{max-width:1340px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1}
 html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65}
-.service-floor{--room-gap:28px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:36px 46px 48px 64px 112px minmax(0,1fr);column-gap:var(--room-gap);border-bottom:2px solid var(--wood-light);
-  height:calc(100dvh - 92px);min-height:620px;padding:10px 0 20px}
-html[data-desk=full] .service-floor{grid-template-rows:36px 46px 48px 96px 120px minmax(0,1fr)}
+.service-floor{--room-gap:40px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:48px 150px 40px 136px minmax(0,1fr);column-gap:var(--room-gap);background:url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px;
+  height:calc(100dvh - 92px);min-height:620px;padding:0 16px 12px}
+
 
 /* 층 안내 줄: 옷장의 층 띠(「2F · Clothing」)와 같은 글씨로 지금 있는 곳을 알린다. 아래 선은 옷장 그림과 같은 연필 선(GPT 스케치의 상판 선)을 가로로 잇는다.
    기본 테마는 원본 그대로, 다른 테마는 선만 잉크 필터로 그린다. 자리를 비웠을 때는 오른쪽에 안내가 붙는다 */
-.svc-floorline{position:relative;grid-column:1 / -1;grid-row:1;display:flex;align-items:baseline;justify-content:center;gap:10px;padding:0 16px 10px;color:var(--muted)}
+.svc-floorline{position:relative;grid-column:1 / -1;grid-row:1;display:flex;justify-content:center;gap:10px;padding:0 48px;color:var(--muted)}
 /* 아래 띠: 옷장 층 띠와 같은 결의 겹연필선 두 줄 (GPT 그림 타일) */
-.svc-floorline::after{content:'';position:absolute;left:-6px;right:-6px;top:calc(100% - 15px);height:30px;background:url('/interiors/concierge-floor-band-tile-v1.webp') 0 0 / 256px 30px repeat-x;pointer-events:none}
-html[data-theme=gallery] .svc-floorline::after,html[data-theme=noir] .svc-floorline::after{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
+.svc-floorline{align-items:center;margin-inline:-16px;background:url('/interiors/concierge-building-cornice-cap-l-v1.webp') left center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-cap-r-v1.webp') right center / 32px 48px no-repeat,url('/interiors/concierge-building-cornice-tile-v1.webp') 32px center / 128px 48px repeat-x}
 .svc-floorline b,.svc-floorline span{font:400 17px/1 'Cormorant Garamond',serif;letter-spacing:.14em;color:var(--ink)}
 .svc-floorline b::after{content:'·';margin-left:10px}
-.svc-floorline p{position:absolute;right:16px;bottom:10px;max-width:calc(50% - 110px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.svc-floorline p{position:absolute;right:48px;bottom:16px;max-width:calc(50% - 110px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .svc-floorline p{margin:0;font-size:11.5px}
 .svc-floorline p[data-away]{color:var(--alert)}
 .svc-room .concierge-empty{margin:0;font-size:11.5px}
 
 /* 방 한 기둥 */
-.svc-room{grid-row:2 / 7;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);min-height:0;position:relative;padding:0 16px 16px}
+.svc-room{grid-row:2 / 6;display:grid;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);min-height:0;position:relative}
 /* 방 사이 칸막이: 가는 세로 연필선 (GPT 그림 타일) */
-.svc-room + .svc-room::before{content:'';position:absolute;top:0;bottom:0;left:calc(var(--room-gap) / -2 - 3px);width:6px;background:url('/interiors/concierge-partition-tile-v1.webp') 0 0 / 6px 128px repeat-y;pointer-events:none}
-html[data-theme=gallery] .svc-room + .svc-room::before,html[data-theme=noir] .svc-room + .svc-room::before{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
+.svc-room + .svc-room::before{content:'';position:absolute;top:150px;bottom:0;left:calc(var(--room-gap) * -1 + 4px);width:32px;background:url('/interiors/concierge-building-pier-tile-v1.webp') 0 0 / 32px 64px repeat-y;pointer-events:none}
 /* 명패: 호실 번호 · 방 이름 · 표시등(응대 중이면 초록) */
-.svc-room-plate{display:flex;align-items:baseline;gap:10px;min-width:0;padding-top:16px}
-.svc-room-plate small{padding:3px 6px 2px;border:1px solid var(--wood-light);border-radius:2px;font:500 10.5px/1 'Noto Sans KR',sans-serif;letter-spacing:.12em;color:var(--wood);translate:0 -3px}
-.svc-room-plate h2{min-width:0;margin:0;overflow:hidden;font:400 20px/1.1 'Cormorant Garamond','Noto Serif KR',serif;white-space:nowrap;text-overflow:ellipsis}
+.svc-room-plate{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;padding:0 18px;background:url('/interiors/concierge-building-lintel-cap-l-v1.webp') left center / 16px 40px no-repeat,url('/interiors/concierge-building-lintel-cap-r-v1.webp') right center / 16px 40px no-repeat,url('/interiors/concierge-building-lintel-tile-v1.webp') 16px center / 128px 40px repeat-x}
+.svc-room-plate small{font:500 11px/1 'Noto Sans KR',sans-serif;letter-spacing:.12em;color:var(--wood)}
+.svc-room-plate h2{min-width:0;margin:0;overflow:hidden;font:400 18px/1.1 'Cormorant Garamond','Noto Serif KR',serif;white-space:nowrap;text-overflow:ellipsis}
 /* 방 이름 옆의 작은 부제 (100 프레싱 룸: 옷 맡기기 · 다시 손질) */
 .svc-room-sub{margin-left:8px;font:400 11px/1 'Noto Sans KR',sans-serif;letter-spacing:.02em;color:var(--muted)}
-.svc-lamp{align-self:center;flex:none;width:7px;height:7px;margin-left:auto;border-radius:50%;background:var(--line)}
+.svc-lamp{align-self:center;flex:none;width:7px;height:7px;border-radius:50%;background:var(--line)}
 .svc-lamp[data-on]{background:var(--ready);box-shadow:0 0 0 3px color-mix(in srgb,var(--ready) 22%,transparent)}
-/* 요청 버튼: 방의 문. 이 화면에서 색을 채운 버튼은 이 셋뿐이다 */
-.svc-room-ask{align-self:end;gap:9px;width:100%;min-height:40px;border-color:var(--wood);background:var(--wood);color:#f6efe4;font-size:13px;letter-spacing:.06em}
-.svc-room-ask:hover{filter:brightness(.9)}
-.svc-room-ask .kind-icon{width:16px;height:16px;color:currentColor}
-.svc-room-ask[data-closed]{visibility:hidden}
-/* 접수 · 작업실: 버튼에서 점선이 내려와 접수에 닿고, 접수에서 작업실로 이어진다.
-   실사 소품(handoff/gpt.md 1번)이 있는 구역은 data-art가 붙어 칸 테두리를 지우고 소품을 그린다. 없는 구역은 밝은 칸으로 둔다 */
-.svc-room-intake,.svc-room-work{position:relative;display:flex;align-items:center;gap:8px;min-height:0;padding:0 10px 0 8px;background:var(--surface);border:1px solid var(--line);border-radius:4px;transition:border-color .3s,box-shadow .3s}
-.svc-room-intake{margin-top:8px}
-.svc-room-work{margin-top:10px}
-.svc-room-intake[data-art],.svc-room-work[data-art]{background:none;border-color:transparent}
-.svc-room-intake::before,.svc-room-work::before,.svc-room-done::before{content:'';position:absolute;left:50%;border-left:1px dashed var(--wood-light)}
-.svc-room-intake::before{top:-9px;height:8px}
-.svc-room-work::before,.svc-room-done::before{top:-11px;height:10px}
-/* 구경 모드: 버튼이 없으므로 버튼에서 내려오는 점선도 그리지 않는다 */
-.svc-room-ask[data-closed] + .svc-room-intake::before{content:none}
-/* 구역 이름: 요청이 어디를 지나는지 알려 준다 */
-.svc-zone{align-self:flex-start;margin-top:6px;font-size:10px;letter-spacing:.06em;white-space:nowrap;color:var(--muted)}
-.svc-room-intake .concierge-empty{margin-left:auto;color:var(--muted)}
-/* 맡긴 요청 창이 작은 카드로 줄어들며 접수로 날아간다 (fly.ts). 도착한 자리는 잠깐 밝힌다 */
-.svc-fly{position:fixed;z-index:1000;transform-origin:0 0;pointer-events:none;background:var(--paper);border:1px solid var(--wood);border-radius:2px;box-shadow:0 10px 30px #0000002e}
-.svc-room-intake[data-arrived]{border-color:var(--wood);box-shadow:0 0 0 3px color-mix(in srgb,var(--wood) 18%,transparent)}
-/* 작업실: 왼쪽에 직원과 상태 글, 오른쪽에 작업대 */
-.svc-room-work .svc-staff{flex-direction:column;align-items:flex-start;gap:6px}
-.svc-room-work .svc-staff[data-state=working] small{color:var(--wood)}
-.svc-work-prop{position:relative;flex:1;align-self:stretch;display:grid;place-items:center;min-width:0}
-/* 작업대 그림(340×208, 표시 170×104)을 칸 가운데 아래에 두고, 지금 만드는 요청을 그 위에 올린다 (--work-y는 방마다 작업대 윗면 높이에 맞춘다) */
-.svc-room[data-room=pressing]{--work-art:url('/interiors/concierge-press-board-v1.webp')}
-.svc-room[data-room=atelier]{--work-art:url('/interiors/concierge-atelier-table-v1.webp')}
-.svc-room[data-room=studio]{--work-art:url('/interiors/concierge-studio-sweep-v1.webp')}
-.svc-room[data-room=private]{--work-art:url('/interiors/concierge-private-table-v1.webp')}
-.svc-room-work[data-art] .svc-work-prop{background:var(--work-art) center bottom / auto 104px no-repeat}
-.svc-room-work[data-art] .svc-work-prop > .svc-tags{translate:0 var(--work-y,-14px)}
+/* 접수 데스크 칸: 위에 말풍선 요청 버튼, 아래에 접수 직원. 데스크 상판(세 조각)은 칸 간격까지 늘여 층 전체로 잇고 직원의 아래 몸통을 가린다 */
+.svc-desk-cell{position:relative;display:grid;justify-items:center;align-content:start;gap:2px;min-height:0;padding-top:4px}
+.svc-desk-cell::after{content:'';position:absolute;left:calc(var(--room-gap) / -2);right:calc(var(--room-gap) / -2);bottom:0;height:28px;background:url('/interiors/concierge-building-desk-tile-v1.webp') left bottom / 90px 28px repeat-x;pointer-events:none}
+.svc-room:first-of-type .svc-desk-cell::after{left:-16px;background:url('/interiors/concierge-building-desk-cap-l-v1.webp') left bottom / 22px 28px no-repeat,url('/interiors/concierge-building-desk-tile-v1.webp') 22px bottom / 90px 28px repeat-x}
+.svc-room:last-of-type .svc-desk-cell::after{right:-16px;background:url('/interiors/concierge-building-desk-cap-r-v1.webp') right bottom / 22px 28px no-repeat,url('/interiors/concierge-building-desk-tile-v1.webp') left bottom / 90px 28px repeat-x}
+.svc-reception{position:absolute;bottom:14px;left:50%;translate:-50%;width:96px;height:80px}
+/* 말풍선 요청 버튼: 이 화면에서 주인이 가장 자주 누르는 곳. 꼬리가 아래 직원을 가리킨다 */
+.svc-bubble{position:relative;z-index:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 24px);min-height:42px;padding:0 16px;border:1px solid var(--wood-light);border-radius:22px;background:var(--white);color:var(--ink);font-size:14px;letter-spacing:.04em;cursor:pointer;box-shadow:0 4px 12px #0000001a;transition:translate .2s,box-shadow .2s}
+.svc-bubble::after{content:'';position:absolute;left:50%;bottom:-7px;width:12px;height:12px;translate:-50%;rotate:45deg;background:var(--white);border-right:1px solid var(--wood-light);border-bottom:1px solid var(--wood-light)}
+.svc-bubble:hover{translate:0 -2px;box-shadow:0 8px 18px #00000024}
+.svc-bubble .kind-icon{width:18px;height:18px;color:var(--wood)}
+.svc-bubble[data-closed]{visibility:hidden}
 
-/* 접수 소품 (요약 표시): 왼쪽 끝 · 요청마다 가운데 타일 · 오른쪽 끝. 그림은 요청 네모 앞에 겹친다.
-   실사: 끝 16px, 타일 44px, 높이 64px. 요청 네모(40px)를 4px 간격으로 놓고 양옆을 18px 띄우면 네모가 타일 가운데에 온다. 세로 자리(--in-top)는 방마다 앞턱·집게 높이에 맞춘다.
-   실사가 없을 때는 예전 연필 거치대(끝 12px, 높이 56px)를 쓴다. 프레싱 룸은 예전 그림이 없어 거치대 없이 둔다 */
-.svc-room{--in-cap:12px;--in-h:56px;--in-top:11px}
-.svc-room[data-room=atelier]{--in-l:url('/interiors/concierge-wait-atelier-cap-l-v1.webp');--in-tile:url('/interiors/concierge-wait-atelier-tile-v1.webp');--in-r:url('/interiors/concierge-wait-atelier-cap-r-v1.webp')}
-.svc-room[data-room=studio]{--in-l:url('/interiors/concierge-wait-studio-cap-l-v1.webp');--in-tile:url('/interiors/concierge-wait-studio-tile-v1.webp');--in-r:url('/interiors/concierge-wait-studio-cap-r-v1.webp')}
-.svc-room[data-room=private]{--in-l:url('/interiors/concierge-wait-private-cap-l-v1.webp');--in-tile:url('/interiors/concierge-wait-private-tile-v1.webp');--in-r:url('/interiors/concierge-wait-private-cap-r-v1.webp')}
-.svc-room:has(> .svc-room-intake[data-art]){--in-cap:16px;--in-h:64px}
-.svc-room[data-room=pressing]:has(> .svc-room-intake[data-art]){--in-l:url('/interiors/concierge-press-basket-cap-l-v1.webp');--in-tile:url('/interiors/concierge-press-basket-tile-v1.webp');--in-r:url('/interiors/concierge-press-basket-cap-r-v1.webp');--in-top:12px}
-.svc-room[data-room=atelier]:has(> .svc-room-intake[data-art]){--in-l:url('/interiors/concierge-atelier-rack-cap-l-v1.webp');--in-tile:url('/interiors/concierge-atelier-rack-tile-v1.webp');--in-r:url('/interiors/concierge-atelier-rack-cap-r-v1.webp');--in-top:14px}
-.svc-room[data-room=studio]:has(> .svc-room-intake[data-art]){--in-l:url('/interiors/concierge-studio-clipbar-cap-l-v1.webp');--in-tile:url('/interiors/concierge-studio-clipbar-tile-v1.webp');--in-r:url('/interiors/concierge-studio-clipbar-cap-r-v1.webp');--in-top:14px}
-.svc-room[data-room=private]:has(> .svc-room-intake[data-art]){--in-l:url('/interiors/concierge-private-stand-cap-l-v1.webp');--in-tile:url('/interiors/concierge-private-stand-tile-v1.webp');--in-r:url('/interiors/concierge-private-stand-cap-r-v1.webp');--in-top:18px}
-html:not([data-desk=full]) .svc-tags[data-part=wait]{margin-left:auto}
-html:not([data-desk=full]) .svc-tags[data-part=wait] .svc-tag-photo{opacity:.75}
-html:not([data-desk=full]) .svc-room:is(:not([data-room=pressing]),:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]{position:relative;flex:none;align-items:flex-start;gap:4px;height:var(--in-h);box-sizing:border-box;padding:var(--in-top) calc(var(--in-cap) + 2px) 0}
-html:not([data-desk=full]) .svc-room:is(:not([data-room=pressing]),:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::before,html:not([data-desk=full]) .svc-room:is(:not([data-room=pressing]),:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::after{content:'';position:absolute;z-index:2;pointer-events:none}
-html:not([data-desk=full]) .svc-room:is(:not([data-room=pressing]),:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::before{inset:0;background:var(--in-l) left top / var(--in-cap) var(--in-h) no-repeat,var(--in-r) right top / var(--in-cap) var(--in-h) no-repeat}
-html:not([data-desk=full]) .svc-room:is(:not([data-room=pressing]),:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::after{inset:0 var(--in-cap);background:var(--in-tile) left top / 44px var(--in-h) repeat-x}
-/* 예전 연필 거치대만 다른 테마에서 잉크 필터로 선을 그린다 (실사는 그대로) */
-html:is([data-theme=gallery],[data-theme=noir]):not([data-desk=full]) .svc-room:not([data-room=pressing]):not(:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::before,html:is([data-theme=gallery],[data-theme=noir]):not([data-desk=full]) .svc-room:not([data-room=pressing]):not(:has(> .svc-room-intake[data-art])) .svc-tags[data-part=wait]::after{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
-/* 작업실 위의 요청 (요약 표시): 접수의 네모보다 크게 */
-html:not([data-desk=full]) .svc-work-prop .svc-tag{width:56px;height:56px}
-/* 자세히 표시: 행택을 세로로 쌓고 칸 안에서 스크롤한다 (상태는 행택에 적혀 있다) */
-html[data-desk=full] .svc-room-work .svc-staff small{display:none}
-html[data-desk=full] .svc-room-intake > .svc-tags,html[data-desk=full] .svc-work-prop > .svc-tags{flex:1;align-self:stretch;align-content:start;margin:6px 0;overflow-y:auto;scrollbar-width:thin}
-html[data-desk=full] .svc-work-prop > .svc-tags{width:100%}
+/* 작업 층: 왼쪽 대기 · 커튼 · 오른쪽 작업실 장면. 아래에 얇은 오크 바닥 */
+.svc-room-stage{position:relative;display:flex;align-items:flex-end;gap:4px;min-height:0;padding:0 4px 12px}
+.svc-room-stage::after{content:'';position:absolute;left:0;right:0;bottom:0;height:16px;background:url('/interiors/concierge-building-floor-cap-l-v1.webp') left bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-cap-r-v1.webp') right bottom / 16px 16px no-repeat,url('/interiors/concierge-building-floor-tile-v1.webp') 16px bottom / 128px 16px repeat-x;pointer-events:none}
+.svc-room-intake{position:relative;flex:1;align-self:stretch;display:flex;flex-direction:column;gap:6px;min-width:0;padding-top:10px;border-radius:4px;transition:box-shadow .3s}
+.svc-zone{font-size:10.5px;letter-spacing:.06em;white-space:nowrap;color:var(--muted)}
+.svc-room-intake .svc-tags{display:grid;grid-template-columns:repeat(2,34px);gap:6px;overflow:hidden;max-height:74px}
+html:not([data-desk=full]) .svc-room-intake .svc-tag{width:34px;height:34px}
+.svc-fly{position:fixed;z-index:1000;transform-origin:0 0;pointer-events:none;background:var(--paper);border:1px solid var(--wood);border-radius:2px;box-shadow:0 10px 30px #0000002e}
+.svc-room-intake[data-arrived]{box-shadow:0 0 0 3px color-mix(in srgb,var(--wood) 22%,transparent)}
+.svc-curtain{flex:none;width:40px;height:107px;margin-bottom:2px;background:url('/interiors/concierge-building-curtain-v1.webp') center bottom / contain no-repeat}
+
+/* 작업실 장면 (160×120). 사진과 앞 그림의 자리는 GPT가 맞춘 좌표(원본 320×240의 절반) */
+.svc-scene{position:relative;flex:none;display:grid;justify-items:center}
+.svc-scene-stage{position:relative;display:block;width:160px;height:120px;padding:0;border:0;background:none}
+button.svc-scene-stage{cursor:pointer}
+button.svc-scene-stage:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.svc-scene-art{position:absolute;inset:0;width:100%;height:100%}
+.svc-scene-photo{position:absolute;left:var(--photo-x);top:var(--photo-y);width:var(--photo-w);height:var(--photo-h);display:grid;place-items:center;overflow:hidden}
+.svc-scene-photo img,.svc-scene-photo .ai-thumb-empty{width:100%;height:100%;object-fit:contain;background:transparent}
+.svc-scene-front{position:absolute;width:16px;height:16px}
+.svc-scene-front[data-part=work-front]{left:var(--front-x);top:var(--front-y);width:64px;height:32px}
+.svc-scene-front[data-part=front-paw-l]{left:var(--paw-l-x);top:var(--paw-y)}
+.svc-scene-front[data-part=front-paw-r]{left:var(--paw-r-x);top:var(--paw-y)}
+.svc-room[data-room=pressing]{--photo-x:71.5px;--photo-y:57.5px;--photo-w:72px;--photo-h:32px;--front-x:66.5px;--front-y:48px}
+/* 다리미판에는 상품컷을 가로로 눕힌다 */
+.svc-room[data-room=pressing] .svc-scene-photo img{position:absolute;left:50%;top:50%;width:32px;height:72px;translate:-50% -50%;rotate:90deg}
+.svc-room[data-room=atelier]{--photo-x:48px;--photo-y:56px;--photo-w:58px;--photo-h:53px;--paw-l-x:43px;--paw-r-x:94px;--paw-y:62px}
+.svc-room[data-room=studio]{--photo-x:75.5px;--photo-y:24.5px;--photo-w:71px;--photo-h:79px}
+.svc-room[data-room=studio] .svc-scene-photo img{object-fit:cover}
+.svc-room[data-room=private]{--photo-x:51px;--photo-y:60.5px;--photo-w:58px;--photo-h:50px;--paw-l-x:47px;--paw-r-x:97px;--paw-y:64.5px}
+.svc-scene small{position:absolute;left:50%;bottom:-11px;translate:-50%;z-index:1;padding:1px 9px;border-radius:99px;background:var(--white);font-size:10.5px;white-space:nowrap;color:var(--muted);box-shadow:0 1px 3px #0000001a}
+.svc-scene[data-state=working] small{color:var(--wood);font-weight:500}
+.svc-scene[data-state=away] .svc-scene-stage{opacity:.45}
+.svc-scene i{display:inline-block;width:14px;height:3px;margin-left:3px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.6px) 0 0 / 5px 3px repeat-x;animation:staff-dots 1.2s steps(3) infinite}
+@keyframes staff-dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -34% 0 0)}}
+/* 자세히 표시: 대기 행택을 한 줄씩 쌓는다 */
+html[data-desk=full] .svc-room-intake .svc-tags{grid-template-columns:1fr;overflow-y:auto;max-height:none}
+
 /* 완료 선반: 이 화면의 주인공. 밝은 면, 위에 나무색 선. 선반 안에서만 스크롤하고, 확인 전인 수는 오른쪽 위 모서리에 걸친다 */
-.svc-room-done{position:relative;display:flex;flex-direction:column;min-height:0;margin-top:10px;background:var(--white);border:1px solid var(--line);border-top:2px solid var(--wood);border-radius:3px;box-shadow:0 6px 18px #0000000f}
+.svc-room-done{position:relative;display:flex;flex-direction:column;min-height:0;margin-top:10px}
 .svc-room-shelf{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 12px;overscroll-behavior:contain;border-radius:0 0 3px 3px}
 .svc-room-new{position:absolute;z-index:1;right:12px;top:-10px;padding:2px 9px;border-radius:999px;font-style:normal;font-size:10px;letter-spacing:.02em}
 /* 확인 전 표시: 아직 열어 보지 않은 제안·도착한 답장의 수를 초록으로 단다 */
 .svc-room-new{background:var(--ready);color:#f6efe4}
 html[data-theme=noir] .svc-room-new{color:#1d1a17}
-
-/* 직원 (GPT 그림 v3, 자세별 4장): 그림 두 장을 겹쳐 놓고 번갈아 보여 준다. 대기는 가끔 눈을 감고, 준비 중은 두 작업 자세를 오가며, 자리 비움은 흐리게 멈춘다.
-   그림 자체 색을 그대로 쓴다(테마를 따르지 않는다). 발이 칸 아래에 닿도록 56px 그림을 44px 칸에 걸친다. 직원마다 시차를 둔다 */
-.svc-staff{display:inline-flex;align-items:center;gap:10px;flex:none;color:var(--muted)}
-.svc-staff-fig{position:relative;flex:none;width:44px;height:44px;transition:opacity .4s}
-.svc-staff-fig img{position:absolute;left:-6px;top:-9px;width:56px;height:56px;max-width:none}
-.svc-staff-fig img + img{opacity:0}
-.svc-staff small{font-size:10.5px;white-space:nowrap;color:inherit}
-.svc-staff[data-state=idle] img{animation:staff-swap 4.8s step-end infinite}
-.svc-staff[data-state=idle] img + img{animation-name:staff-swap-alt}
-.svc-staff[data-state=working]{color:var(--wood)}
-.svc-staff[data-state=working] img{animation:staff-work 2.6s step-end infinite}
-.svc-staff[data-state=working] img + img{animation-name:staff-work-alt}
-.svc-staff[data-who=fox] img{animation-delay:-1.3s}
-.svc-staff[data-who=raccoon] img{animation-delay:-2.9s}
-.svc-staff[data-who=owl] img{animation-delay:-.6s}
-.svc-staff[data-who=squirrel] img{animation-delay:-2.2s}
-.svc-staff[data-state=working] small{font-weight:500}
-.svc-staff[data-state=working] i{display:inline-block;width:14px;height:3px;margin-left:3px;background:radial-gradient(circle,currentColor 1.5px,transparent 1.6px) 0 0 / 5px 3px repeat-x;animation:staff-dots 1.2s steps(3) infinite}
-.svc-staff[data-state=away] .svc-staff-fig{opacity:.35}
-/* 두 자세가 겹쳐 보이면 윤곽이 이중이 되므로 한 장이 사라지는 순간에 다른 한 장을 켠다 (깜빡임 약 140ms, 두 번째 작업 자세 약 0.7초) */
-@keyframes staff-swap{0%{opacity:1}97%{opacity:0}}
-@keyframes staff-swap-alt{0%{opacity:0}97%{opacity:1}}
-@keyframes staff-work{0%{opacity:1}55%{opacity:0}82%{opacity:1}}
-@keyframes staff-work-alt{0%{opacity:0}55%{opacity:1}82%{opacity:0}}
-@keyframes staff-dots{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 -34% 0 0)}}
 
 /* 행택 (자세히): 행택 그림(GPT 스케치) 안에 맡긴 옷 사진, 오른쪽에 상태 도장.
    그림은 512px 가운데 행택 몸통(x174~339, y122~496)만 잘라 칸에 맞춘다. 면은 테마 색, 선은 기본 테마에서 원본 그대로·다른 테마에서 잉크 필터 */
@@ -583,7 +546,7 @@ html[data-theme=noir] .svc-bag-note[data-reply]{color:#1d1a17}
 .svc-shelf-empty p{margin:0}
 .svc-shelf-art{width:128px;aspect-ratio:4/5;background:url('/interiors/concierge-empty-shelf-sketch.webp') center / 133.33% 106.67% no-repeat;opacity:.9}
 html[data-theme=gallery] .svc-shelf-art,html[data-theme=noir] .svc-shelf-art{filter:url('/interiors/modular-ink.svg#ink') brightness(var(--sketch-light))}
-@media (prefers-reduced-motion: reduce){.svc-staff img,.svc-staff i,.svc-tag{animation:none!important}}
+@media (prefers-reduced-motion: reduce){.svc-scene i,.svc-tag{animation:none!important}}
 
 /* ── 펼친 요청: 층 위에 창으로 크게 연다. 세 칸: 왼쪽 = 결론(착샷·코디 배치·후보 옷), 가운데 = 근거와 재료, 오른쪽 = 쪽지.
    쪽지 칸은 제안이 도착한 요청에만 붙고, 편지 옆에 놓인 메모지 묶음처럼 면 색을 달리한다 */
