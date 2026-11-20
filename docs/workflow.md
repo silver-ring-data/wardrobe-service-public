@@ -76,5 +76,6 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 | 실행 | `npm run auto-register` (한 번만 돌리려면 `-- --once`) |
 | 로그인 때 창 없이 자동 시작 | 작업자를 돌릴 폴더에서 `scripts/auto-register/install-autostart.ps1`을 한 번 실행. 기록은 `auto-register.log` |
 | 켜고 끄기 | 앱 설정의 「AI 연결」. 꺼져 있으면 1분마다 확인만 하고 쉰다 |
+| 다시 켜기 | 작업자 폴더에서 `powershell -ExecutionPolicy Bypass -File scripts/auto-register/restart.ps1`. 처리 중인 작업이 있으면 멈추고(`-Force`로 무시), 이 폴더의 실행기·작업자 프로세스를 트리째 끈 뒤 다시 켜고 시작 기록을 확인한다. `Stop-ScheduledTask`만으로는 node 작업자가 남아 새 작업자가 뜨지 못할 수 있다 |
 
-작업자는 PC의 다른 작업 폴더(`main`을 체크아웃한 곳)에서 돈다. 작업자 코드나 그 API를 바꾼 PR을 합친 뒤에는 그 폴더를 최신으로 맞추고 작업자를 다시 켠다.
+작업자는 PC의 다른 작업 폴더(`main`을 체크아웃한 곳)에서 돈다. 작업자 코드나 그 API를 바꾼 PR을 합친 뒤에는 그 폴더를 최신으로 맞추고(`git pull`) `restart.ps1`로 작업자를 다시 켠다.
