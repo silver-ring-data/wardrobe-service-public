@@ -78,6 +78,16 @@ export async function saveLook(look: { title: string; item_ids: number[]; reason
   return error ? { ok: false, error: error.message } : { ok: true, id: data.id };
 }
 
+/** 룩(착샷 코디) 이름 고치기. 룩북의 인덱스·표지·쪽 제목에 그대로 쓰인다 (60자까지) */
+export async function renameLook(id: string, title: string): Promise<Result> {
+  if (!supabaseEnabled()) return { ok: false, local: true };
+  if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  const t = title.trim().slice(0, 60);
+  if (!t) return { ok: false, error: '이름을 입력해 주세요.' };
+  const { error } = await adminClient().from('outfits').update({ title: t }).eq('id', id);
+  return error ? { ok: false, error: error.message } : { ok: true };
+}
+
 export async function deleteLook(id: string): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };

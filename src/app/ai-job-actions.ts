@@ -208,6 +208,28 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
   } catch (e) { return failure(e); }
 }
 
+/**
+ * 착샷 이름 고치기: 요청의 이름(input.title)을 바꾼다. 룩북에 실린 착샷(result.look_id)이나
+ * 룩북의 룩을 다시 찍는 요청(input.look_id)이면 그 룩 이름도 함께 바꾼다
+ */
+export async function renameShotJob(id: number, title: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const t = title.trim().slice(0, 60);
+  if (!t) return { ok: false, error: '이름을 입력해 주세요.' };
+  try {
+    const job = await getJob(id);
+    if (job.kind !== 'look_image') return { ok: false, error: '착샷 요청이 아니에요.' };
+    const { error } = await adminClient().from('ai_jobs').update({ input: { ...job.input, title: t } }).eq('id', id);
+    if (error) return { ok: false, error: error.message };
+    const lookId = (job.result as LookImageResult | null)?.look_id ?? (job.input as { look_id?: string }).look_id;
+    if (lookId) {
+      const r = await adminClient().from('outfits').update({ title: t }).eq('id', lookId);
+      if (r.error) return { ok: false, error: r.error.message };
+    }
+    return { ok: true };
+  } catch (e) { return failure(e); }
+}
+
 /** 매장 모델 얼굴 샘플 요청 (스타일별 1장씩). styles를 주면 그 스타일만 만든다 */
 export async function requestModelSamples(styles?: string[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
