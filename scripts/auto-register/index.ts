@@ -10,7 +10,7 @@
 // 3. 실패하면 작업을 보류로 돌려 컨시어지에 사유를 보이고, 실패/<옷 id>/ 에 원본·결과·사유를 남긴다.
 //    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
 import { spawn, execSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
@@ -44,11 +44,39 @@ const IDLE_MS = 60_000;
 const STEP_TIMEOUT = 8 * 60_000;
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
-const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패');
+const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록');
+/** 실패/ · 기록/ 을 남겨 두는 기간. 작업자가 켜질 때 이보다 오래된 것을 지운다 */
+const KEEP_DAYS = 30;
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
 
-const log = (...a: unknown[]) => console.log(new Date().toLocaleTimeString('ko-KR'), ...a);
+// ── 기록 ─────────────────────────────────────────────
+// 한 줄 형식: 「11-20 17:01:56 #40 메시지」. 작업 중인 줄에는 작업 번호가 붙고, 같은 줄을 기록/작업-<번호>.log에도 남긴다.
+// 전체 기록(auto-register.log)은 실행기(start-hidden.ps1)가 이 출력을 모아 5MB마다 한 번 돌린다
+let currentJob: number | null = null;
+const stamp = (d = new Date()) => {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+const log = (...a: unknown[]) => {
+  const text = a.map(x => x instanceof Error ? x.message : String(x)).join(' ');
+  // 「작업 #40 …」처럼 이미 번호가 있는 줄에는 번호를 또 붙이지 않는다
+  const line = [stamp(), ...(currentJob && !text.startsWith(`작업 #${currentJob}`) ? [`#${currentJob}`] : []), text].join(' ');
+  console.log(line);
+  if (currentJob) try { appendFileSync(path.join(RECORDS, `작업-${currentJob}.log`), line + '\n'); } catch { /* 작업 기록을 못 남겨도 처리는 계속한다 */ }
+};
+/** 걸린 시간을 「3분 12초」처럼 */
+const took = (ms: number) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`; };
+/** 실패/ · 기록/ 에서 KEEP_DAYS보다 오래된 것을 지운다 */
+function pruneOld() {
+  const limit = Date.now() - KEEP_DAYS * 86_400_000;
+  let n = 0;
+  for (const dir of [FAILED, RECORDS]) for (const f of readdirSync(dir)) {
+    const p = path.join(dir, f);
+    try { if (statSync(p).mtimeMs < limit) { rmSync(p, { recursive: true, force: true }); n++; } } catch { /* 다음 것 */ }
+  }
+  if (n) log(`${KEEP_DAYS}일이 지난 실패·작업 기록 ${n}개를 지웠습니다.`);
+}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // ── 서버 ─────────────────────────────────────────────
@@ -123,6 +151,7 @@ function codexOnce(args: string[], prompt: string, cwd: string): Promise<string>
     child.on('close', code => {
       clearTimeout(timer);
       save(out, `종료 코드 ${code}`);
+      log(`    Codex ${code === 0 ? '응답' : `실패(${code})`} · ${took(Date.now() - started)}`);
       if (code === 0) resolve(out);
       else reject(new Error(`Codex 실패 (${code}): ${out.slice(-500)}`));
     });
@@ -261,7 +290,7 @@ function archiveFailure(name: number | string, reason: string, work: string) {
   rmSync(dest, { recursive: true, force: true });
   // 기록을 남기다 실패해도 작업의 실패 처리(보류)는 계속한다
   try { copyDir(work, dest); } catch (e) { log(`  실패 기록을 남기지 못했습니다: ${e instanceof Error ? e.message : e}`); return; }
-  writeFileSync(path.join(dest, '사유.txt'), reason + '\n\n다시 하려면 컨시어지에서 그 요청을 다시 맡깁니다. codex-<번호>.log에 단계별 Codex 출력이 있습니다.\n');
+  writeFileSync(path.join(dest, '사유.txt'), reason + `\n\n다시 하려면 컨시어지에서 그 요청을 다시 맡깁니다. codex-<번호>.log에 단계별 Codex 출력이 있습니다.${currentJob ? `\n작업 기록: ${path.join(RECORDS, `작업-${currentJob}.log`)}` : ''}\n`);
   log(`  실패 기록 → ${dest}`);
 }
 
@@ -723,7 +752,13 @@ async function processJob(job: Job) {
   // 작업 하나가 몇 분 걸리므로 처리하는 동안에도 1분마다 확인 시각을 남긴다.
   // 앱은 마지막 확인에서 2분이 지나면 「자리 비움」으로 보이므로, 작업과 작업 사이에만 남기면 작업 중에 자리 비움이 뜬다
   const beat = setInterval(() => { aiEnabled().catch(() => {}); }, HEARTBEAT_MS);
-  try { await runJob(job); } finally { clearInterval(beat); }
+  const started = Date.now();
+  currentJob = job.id;
+  try { await runJob(job); } finally {
+    clearInterval(beat);
+    log(`  걸린 시간 ${took(Date.now() - started)}`);
+    currentJob = null;
+  }
 }
 
 async function runJob(job: Job) {
@@ -855,6 +890,7 @@ async function processAll() {
 
 async function main() {
   log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
+  pruneOld();
   // 이전 실행에서 남은 작업 폴더는 지운다
   // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
   // 보류로 돌려 컨시어지에 사유를 보이고, 주인이 「다시 요청·다시 맡기기」로 다시 시작하게 한다
