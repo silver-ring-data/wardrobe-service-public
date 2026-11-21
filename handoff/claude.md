@@ -18,6 +18,24 @@ GPT가 그림을 만들면 아래 양식으로 적어 넘깁니다. Claude는 �
 
 ## 받은 그림
 
+### 101·102·103 작업 동작 두 번째 자세 (요청 1 D)
+
+기존 `work-back`에서 손·팔·도구 영역만 수정하였습니다. 새 파일은 `public/interiors/`의 320×240px 투명 WebP입니다. 표는 압축 후 표시 픽셀을 대조한 차이 영역입니다. 좌표는 원본 왼쪽 위 기준입니다.
+
+| 파일 | 변경 | x, y, w, h (px) |
+|---|---|---|
+| `concierge-room-atelier-work-b-v1.webp` | 줄자를 잡은 손과 줄자 윗부분을 아래로 이동 | 140, 102, 27, 77 |
+| `concierge-room-studio-work-b-v1.webp` | 카메라 쪽으로 앞발을 미세 이동 | 74, 155, 33, 22 |
+| `concierge-room-private-work-b-v1.webp` | 상판 아래로 보이는 펜촉과 날개를 옆으로 이동 | 95, 183, 47, 18 |
+
+100과 같은 무손실 압축을 적용했습니다. 위 범위 밖의 표시 픽셀은 동일합니다. 완전 투명 픽셀의 숨은 RGB는 비교에서 제외했습니다. 비교판은 `.screens/concierge-ribbon/art/pressing-motion/other-motion-preview.png`입니다. 앱의 0.7초 교대 재생은 확인하지 않았습니다.
+
+### 100 프레싱 룸 작업 동작 두 번째 자세 (요청 1 D, 주인 확인 대기)
+
+- `public/interiors/concierge-room-pressing-work-b-v1.webp` 1장(320×240px, 약 33.6KB). 기존 `work-back`의 손·팔·다리미 영역만 변형하여 다리미를 원본 오른쪽으로 최대 8px 움직였습니다. 새로 생성하지 않았습니다.
+- 최종 파일의 표시 픽셀 차이 경계는 원본 왼쪽 위 기준 **(x=90, y=141, w=69, h=40)px**입니다. 이 밖의 불투명·반투명 픽셀과 알파는 동일합니다. 완전 투명 픽셀의 숨은 RGB는 인코딩 과정에서 달라질 수 있습니다.
+- 픽셀 일치를 위해 `npm run art:optimize -- <파일> --lossless`로 압축하였습니다. 비교판은 `.screens/concierge-ribbon/art/pressing-motion/preview.png`입니다. 앱 애니메이션은 미확인입니다.
+
 ### 101·102·103 작업실 캐릭터와 가구 분리 (요청 1 A)
 
 - 표시 크기 보정: 100 머리 폭을 기준으로 101·102를 키우고 103을 소폭 조정하였습니다. 101 재단대는 여우 쪽으로 원본 기준 27px 이동하고 상판을 약 12px 낮췄습니다. 줄자가 상판 위로 온전히 보입니다. 최신 비교판은 `.screens/concierge-ribbon/art/approved-style/aligned-scale-preview.png`입니다.

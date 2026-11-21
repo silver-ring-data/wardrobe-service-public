@@ -326,12 +326,10 @@
    리본은 AiDesk의 buildRibbon이 SVG로 그린다. 줄 높이 --rail-y는 AiDesk의 RAIL_Y와 같아야 한다. 리본은 최신 결과에서 끝나고 지난 결과는 격자다.
    조명: 요청이 있는 칸(접수 · 작업실 따로)은 결과와 같은 흰 면, 빈 칸은 한 톤 어둡게. 빛을 그리지 않고 바탕색만 바꾼다.
    요청이 도착할 때 켜고 끈다(data-lit-*) */
-.concierge{max-width:1340px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1;--ribbon:#c3a27c;--ribbon-edge:#9a7a57;--dim:color-mix(in srgb,var(--soft) 80%,var(--wood-light))}
+.concierge{max-width:1420px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1;--ribbon:#c3a27c;--ribbon-edge:#9a7a57;--dim:color-mix(in srgb,var(--soft) 80%,var(--wood-light))}
 html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65;--ribbon:#a9875f;--ribbon-edge:#7d6247;--dim:color-mix(in srgb,var(--paper) 55%,#000)}
-/* 벽: 살롱(룩북)과 같은 아이보리 패브릭 벽지. 테마마다 위에 색을 덮는다(--wall-tint, lookbook.css의 .salon과 같은 값). 칸은 반투명 막이라 벽지가 비친다 */
-.service-floor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:44px minmax(0,1fr);height:calc(100dvh - 92px);min-height:640px;padding-bottom:12px;--wall-tint:transparent;background:linear-gradient(var(--wall-tint),var(--wall-tint)),url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px repeat,var(--paper)}
-html[data-theme=noir] .service-floor{--wall-tint:rgb(26 19 14 / .62)}
-html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
+/* 바탕: 테마 종이색 한 면. 칸은 반투명 막이라 바탕색이 비친다 */
+.service-floor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:44px minmax(0,1fr);height:calc(100dvh - 92px);min-height:640px;padding-bottom:12px;background:var(--paper)}
 
 /* 층 안내 줄: 옷장의 층 띠(「2F · Clothing」)와 같은 글씨. 자리를 비웠을 때 · 구경 모드일 때만 오른쪽에 안내가 붙는다 */
 .svc-floorline{grid-column:1 / -1;position:relative;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--muted)}
@@ -347,8 +345,7 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-room-plate{display:flex;align-items:baseline;gap:8px;padding:12px 16px 4px}
 .svc-room-plate small{font:500 11px/1 'Noto Sans KR',sans-serif;letter-spacing:.08em;color:var(--muted)}
 .svc-room-plate h2{min-width:0;margin:0;overflow:hidden;font:500 14px/1.2 'Noto Sans KR',sans-serif;letter-spacing:.06em;white-space:nowrap;text-overflow:ellipsis}
-.svc-room-status{margin-left:auto;font-size:11px;letter-spacing:.02em;white-space:nowrap;color:var(--muted)}
-.svc-lamp{align-self:center;flex:none;width:7px;height:7px;border-radius:50%;background:var(--line)}
+.svc-lamp{align-self:center;flex:none;width:7px;height:7px;margin-left:auto;border-radius:50%;background:var(--line)}
 .svc-lamp[data-on]{background:var(--ready);box-shadow:0 0 0 3px color-mix(in srgb,var(--ready) 22%,transparent)}
 /* 맡기기 버튼: 이 화면에서 주인이 가장 자주 누르는 곳. 리본이 이 아래에서 시작한다 */
 .svc-ask{position:relative;z-index:3;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:8px 16px 12px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:var(--ink);font:500 14px/1 'Noto Sans KR',sans-serif;letter-spacing:.04em;cursor:pointer;box-shadow:0 1px 0 var(--line);transition:border-color .2s,translate .2s}
@@ -357,7 +354,7 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-ask[data-closed]{visibility:hidden}
 
 /* 리본: 쉬는 동안은 가는 선. 요청이 움직이면 고리 주위만 굵어져 함께 미끄러진다(.live, AiDesk의 sleeve). 끝은 V자로 자른 꼬리 */
-.svc-run{--rail-y:30px;--arch-y:238px;position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
+.svc-run{--rail-y:30px;--arch-y:200px;position:relative;flex:1;display:flex;flex-direction:column;min-height:0}
 .svc-ribbon{position:absolute;left:0;top:0;z-index:1;overflow:visible;pointer-events:none;transition:opacity .8s}
 .svc-ribbon .band{fill:none;stroke:var(--ribbon);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .svc-ribbon .live{fill:none;stroke:var(--ribbon);stroke-linecap:round;stroke-linejoin:round}
@@ -365,14 +362,13 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-room[data-idle] .svc-ribbon{opacity:.45}
 
 /* 세 구역. 접수 · 작업실은 요청이 있으면 결과와 같은 흰 면, 비면 어둡다 */
-.svc-wait,.svc-work,.svc-done{position:relative;flex:none}
-.svc-wait{--mw:54px;--mf:8px;--sq:40px;height:92px}
-.svc-work{--mw:60px;--mf:9px;--sq:46px;--scene-size:.85;--scene-raise:4px;height:115px;border-top:1px dashed var(--line)}
+.svc-work,.svc-done{position:relative;flex:none}
+/* 작업실: 대기와 작업 중을 한 칸에 둔다. 직원 장면은 오른쪽 끝, 대기는 리본 왼쪽부터 */
+.svc-work{--mw:60px;--mf:9px;--sq:46px;--scene-size:.85;--scene-raise:18px;--scene-w:calc(160px * var(--scene-k, 1) * var(--scene-size));--scene-right:32px;height:140px}
 .svc-done{flex:1;min-height:300px;background:color-mix(in srgb,var(--white) 72%,transparent);border-top:1px solid var(--line)}
-.svc-wait,.svc-work{background:color-mix(in srgb,var(--dim) 78%,transparent);transition:background .8s}
-.svc-room[data-lit-wait] .svc-wait,.svc-room[data-lit-work] .svc-work{background:color-mix(in srgb,var(--white) 55%,transparent)}
-.svc-room:not([data-lit-wait]) .svc-wait .svc-zone,.svc-room:not([data-lit-work]) .svc-work .svc-zone{opacity:.6}
-.svc-wait[data-arrived]{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--wood) 30%,transparent)}
+.svc-work{background:color-mix(in srgb,var(--dim) 78%,transparent);transition:background .8s}
+.svc-room:is([data-lit-wait],[data-lit-work]) .svc-work{background:color-mix(in srgb,var(--white) 55%,transparent)}
+.svc-work[data-arrived]{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--wood) 30%,transparent)}
 .svc-fly{position:fixed;z-index:1000;transform-origin:0 0;pointer-events:none;background:var(--paper);border:1px solid var(--wood);border-radius:2px;box-shadow:0 10px 30px #0000002e}
 /* 칸 라벨은 화면에 두지 않고 화면 낭독기만 읽는다. 상황(대기 수 · 손질 중)은 명패 줄(.svc-room-status)에 모은다 */
 .svc-zone{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -381,7 +377,8 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-done > .svc-zone:not([data-part]){left:auto;right:30px}
 
 /* 작업실 장면 (160×120): 방 가운데에 둔다. 매달린 요청이 직원 손 높이에 오도록 장면을 칸 바닥에서 올린다(--scene-raise). 직원이 오른쪽에 오도록 좌우로 뒤집는다. 요청은 작업대 왼쪽 절반 위에 매달린다 */
-.svc-scene{position:absolute;left:50%;bottom:calc(var(--scene-lift, 0px) + var(--scene-raise));translate:-50% 0;width:calc(160px * var(--scene-k, 1) * var(--scene-size));height:calc(120px * var(--scene-k, 1) * var(--scene-size));scale:-1 1;transition:filter .8s,opacity .8s}
+/* 오른쪽으로 내려가는 리본(칸 오른쪽 끝에서 18px)과 겹치지 않게 그 안쪽에 둔다 */
+.svc-scene{position:absolute;right:var(--scene-right);bottom:calc(var(--scene-lift, 0px) + var(--scene-raise));width:calc(160px * var(--scene-k, 1) * var(--scene-size));height:calc(120px * var(--scene-k, 1) * var(--scene-size));scale:-1 1;transition:filter .8s,opacity .8s}
 /* 직원은 조연: 요청 사진보다 눈에 띄지 않게 반투명으로 물러나게 한다(--scene-fade). 채도는 그대로 두어 따뜻한 색을 지킨다. 빈 칸에서는 더 흐리다 */
 .svc-scene{opacity:var(--scene-fade, .42)}
 .svc-room:not([data-lit-work]) .svc-scene{opacity:calc(var(--scene-fade, .42) * .8)}
@@ -400,16 +397,17 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 /* 리본에 거는 줄: 줄의 위 끝이 리본 높이(--rail-y). 걸이의 걸리는 점이 리본에 오고, 나머지는 리본 아래로 매달린다 */
 .svc-line{position:absolute;top:var(--rail-y);left:44px;right:34px;z-index:2;display:flex;gap:10px;align-items:flex-start;margin:0;padding:0;list-style:none}
 /* 넘치는 요청은 가로로만 자른다(리본 위로 올라간 걸이는 보이게) */
-.svc-wait .svc-line{gap:12px;overflow-x:clip;overflow-y:visible}
+/* 대기: 리본 왼쪽부터. 작업 중 요청 자리 앞에서 끊고 넘치는 건 가로로만 자른다 */
+.svc-line[data-part=wait]{--mw:54px;--mf:8px;--sq:40px;right:calc(var(--scene-right) + var(--scene-w) * .75 + 34px);gap:12px;overflow-x:clip;overflow-y:visible}
 /* 작업대 왼쪽 절반의 가운데(장면 가운데에서 40px × 장면 배율 왼쪽)에 요청의 가운데를 맞춘다 */
-.svc-work .svc-line{left:calc(50% - 40px * var(--scene-size) - 23px);right:auto}
-.svc-line[data-part=latest]{--mw:100px;--mf:12px;--sq:96px;right:auto}
+.svc-work .svc-line:not([data-part]){left:calc(100% - var(--scene-right) - var(--scene-w) * .75 - var(--sq) / 2);right:auto}
+.svc-line[data-part=latest]{--mw:116px;--mf:12px;--sq:110px;right:auto}
 /* 걸리는 점(그림 위 --hp %, 갈고리 · 고리의 굽은 안쪽 꼭대기)이 리본에 오도록 그만큼 올린다. 사진 네모의 걸이는 --hw 폭으로 놓인다 */
 .svc-line .svc-mount{margin-top:calc(-1 * var(--mw) * 1.277 * var(--hp) / 100)}
 .svc-line .svc-mount[data-shape=square]{margin-top:calc(-1 * var(--hw) * 1.277 * var(--hp) / 100)}
 /* 지난 결과: 리본 없이 선반(3칸)에 방의 결과 포장 그림(옷걸이 · 쇼핑백 · 인화 사진 · 상담 카드)째 쌓는다. 글자는 숨기고 마우스를 올리면 제목이 뜬다 */
 /* 최신 결과와 지난 결과 사이는 가는 선으로 나눈다 (배포 화면의 선반과 같다) */
-.svc-past{--mw:56px;--mf:8px;--sq:52px;position:absolute;top:calc(var(--arch-y) - 16px);border-top:1px solid var(--line);padding-top:16px!important;bottom:0;left:24px;right:24px;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:14px 12px;margin:0;padding:6px 6px 16px;list-style:none;overflow-y:auto;overscroll-behavior:contain}
+.svc-past{--mw:80px;--mf:8px;--sq:74px;position:absolute;top:calc(var(--arch-y) - 16px);border-top:1px solid var(--line);padding-top:16px!important;bottom:0;left:24px;right:24px;z-index:2;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:14px 12px;margin:0;padding:6px 6px 16px;list-style:none;overflow-y:auto;overscroll-behavior:contain}
 .svc-past li{display:grid;justify-items:center}
 
 /* 리본에 건 요청 (그림 260×332): 사진은 그림의 투명 창 뒤에, 맡김표는 오른쪽 어깨에 */
@@ -423,13 +421,20 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-room[data-room=pressing] .svc-mount-photo{z-index:1;background:none}
 .svc-room[data-room=pressing] .svc-mount-photo img{object-position:top}
 .svc-room[data-room=studio] .svc-mount-photo img{object-fit:cover;object-position:top}
+/* 쇼핑백 · 상담 카드의 사진 창은 그림에서 뚫린 구멍이라, 뒤의 흰 칸이 비치지 않게 종이 색으로 채운다. 가장자리에서 반 픽셀 틈이 생기지 않게 둘레 3px까지 칠한다(그림이 덮는다) */
+.svc-room[data-room=atelier] .svc-mount:not([data-shape]) .svc-mount-photo{background:#e2d8ce;box-shadow:0 0 0 3px #e2d8ce}
+.svc-room[data-room=private] .svc-mount:not([data-shape]) .svc-mount-photo{background:#e8e2db;box-shadow:0 0 0 3px #e8e2db}
 /* 맡김표 번호는 아이콘에 두지 않는다(최신 결과 정보 칸과 마우스를 올렸을 때의 설명에 있다) */
 .svc-mount-tag{display:none!important;position:absolute;top:24%;left:62%;z-index:3;padding:.35em .45em;border:1px solid var(--line);border-radius:.25em;background:var(--white);color:var(--ink);font:600 .9em/1 'Noto Sans KR',sans-serif;white-space:nowrap;rotate:7deg;transform-origin:0 0;box-shadow:0 1px 2px #0000001f;font-variant-numeric:tabular-nums}
 .svc-mount-tag::before{content:'';position:absolute;left:-.7em;top:.25em;width:.8em;height:1px;background:var(--wood-light);rotate:-30deg}
 /* 상담 카드: 판정 전에는 물음표, 판정 뒤에는 도장(최신 결과에서만 보인다). 카드 종이 색은 테마를 따르지 않는다 */
 .svc-mount-q{position:absolute;left:0;right:0;top:64%;z-index:1;text-align:center;font:600 2.4em/1 'Cormorant Garamond',serif;color:#bfae95}
-/* 확인 전 · 답장 도착 · 확인 대기: 초록 점 */
-.svc-line li:is([data-fresh],[data-replied],[data-review]) .svc-mount::after,.svc-past li:is([data-fresh],[data-replied],[data-review]) .svc-mount::after{content:'';position:absolute;top:30%;left:4%;z-index:3;width:.65em;height:.65em;border-radius:50%;background:var(--ready);box-shadow:0 0 0 2px var(--white)}
+/* 결과의 띠: 그림 왼쪽 위에 걸친다. 확인할 것은 초록, 다시 요청이 필요한 것은 빨강 */
+.svc-mount-badge{position:absolute;top:calc(var(--hookh, 0px) + 18%);left:-6px;z-index:4;padding:3px 8px 3px 7px;background:var(--ready);color:#f6efe4;font:500 10px/1.2 'Noto Sans KR',sans-serif;font-style:normal;letter-spacing:.02em;white-space:nowrap;box-shadow:0 1px 3px #00000026}
+.svc-mount-badge[data-alert]{background:var(--alert)}
+html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
+.svc-mount[data-shape=square] .svc-mount-badge{top:calc(var(--hookh) + 6px)}
+.svc-past .svc-mount-badge{left:-4px;padding:2px 6px;font-size:9px}
 /* 작업 중: 은은하게 숨 쉰다 */
 .svc-mount[data-status=running]{animation:mount-breathe 2.4s ease-in-out infinite}
 @keyframes mount-breathe{50%{filter:drop-shadow(0 0 4px var(--ribbon))}}
@@ -451,7 +456,6 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-mount[data-shape=square]:has(.ai-thumb-empty) .svc-mount-kind{inset:var(--hookh) 0 0;width:auto;height:auto;border:0;background:none}
 .svc-mount[data-shape=square]:has(.ai-thumb-empty) .svc-mount-kind .kind-icon{width:16px;height:16px}
 .svc-mount[data-shape=square] .svc-mount-tag{top:calc(var(--hookh) + 5px);left:72%}
-.svc-line li:is([data-fresh],[data-replied],[data-review]) .svc-mount[data-shape=square]::after{top:calc(var(--hookh) + 4px);left:4px}
 .svc-past .svc-mount-tag{display:none}
 /* 그림 아래 제목(두 줄)과 번호 · 시각. 확인 전 · 답장 도착 · 다시 요청 필요는 초록 · 빨강 글자로 앞에 붙는다 */
 .svc-past-text{display:grid;gap:2px;width:100%;margin-top:6px;text-align:center;min-width:0}
@@ -474,7 +478,7 @@ html[data-theme=gallery] .service-floor{--wall-tint:rgb(250 250 248 / .45)}
 .svc-line[data-part=latest] .svc-card-verdict{display:block}
 
 /* 최신 결과의 정보 칸 (배포 화면의 Production 카드 자리) */
-.svc-latest-info{position:absolute;top:calc(var(--rail-y) + 14px);left:156px;right:22px;z-index:2;display:grid;gap:5px;align-content:start;min-width:0;transition:opacity .35s}
+.svc-latest-info{position:absolute;top:calc(var(--rail-y) + 14px);left:172px;right:22px;z-index:2;display:grid;gap:5px;align-content:start;min-width:0;transition:opacity .35s}
 /* 새 최신 결과가 리본을 따라 오는 동안은 숨겼다가, 도착하면 새 내용으로 보인다 */
 .svc-latest-info[data-arriving]{opacity:0}
 .svc-latest-info .eyebrow{font-size:9px;letter-spacing:.14em;color:var(--wood)}
