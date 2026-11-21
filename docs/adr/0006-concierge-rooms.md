@@ -1,7 +1,7 @@
 # 0006 컨시어지는 1층의 방 세 개(101~103호)다
 
 - 날짜: 2026-11-17
-- 상태: 유효. 구조는 [screens/concierge.md](../screens/concierge.md)
+- 상태: 구조는 [0013](0013-concierge-line-art.md)으로 바뀜. 예전 구조는 [screens/concierge.md](../screens/concierge.md)
 
 ## 결정
 
