@@ -115,26 +115,92 @@ const ROOMS: Room[] = [
   { key: 'studio', no: 102, ko: '포토 스튜디오', staff: 'raccoon', ask: 'look', kinds: ['look_image', 'model_samples'] },
   { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
-/** 방마다 결과 진열의 실사 소품 (handoff/claude.md). 이름 앞에 /interiors/concierge-, 뒤에 -v1.webp */
-const ROOM_ART: Record<string, { result: string }> = {
-  pressing: { result: 'press-hanger' }, atelier: { result: 'atelier-bag' }, studio: { result: 'studio-print' }, private: { result: 'private-card' },
+/**
+ * 리본에 거는 물건 (docs/adr/0014). 방마다 요청을 거는 방식이 다르고, 작업대를 떠나면 결과 포장으로 바뀐다.
+ * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. win은 사진 창의 [왼쪽, 위, 오른쪽, 아래] % (handoff/claude.md)
+ */
+const MOUNT_ART: Record<string, { wait: string; done: string }> = {
+  pressing: { wait: 'press-hanger', done: 'press-hanger' }, atelier: { wait: 'atelier-order', done: 'atelier-bag' },
+  studio: { wait: 'studio-polaroid', done: 'studio-print' }, private: { wait: 'private-card', done: 'private-card' },
 };
-/** 실사 소품 중 파일이 있는 것. 받은 그림부터 바뀌고, 없는 구역은 지금 모양을 유지한다 */
-function useRoomArt() {
-  const [ready, setReady] = useState<string[]>([]);
-  useEffect(() => {
-    for (const name of Object.values(ROOM_ART).flatMap(a => Object.values(a))) {
-      const img = new Image();
-      img.onload = () => setReady(r => r.includes(name) ? r : [...r, name]);
-      img.src = `/interiors/concierge-${name}-v1.webp`;
-    }
-  }, []);
-  return (room: string, zone: 'result') => ready.includes(ROOM_ART[room]?.[zone]) || undefined;
+const MOUNT_WIN: Record<string, [number, number, number, number]> = {
+  'press-hanger': [8, 22, 92, 100], 'atelier-order': [26.2, 30.1, 56.2, 53.9], 'atelier-bag': [20, 34.9, 80, 90.1],
+  'studio-polaroid': [16.2, 15.1, 83.8, 59.9], 'studio-print': [11.9, 12, 88.1, 78], 'private-card': [30, 22, 70, 55.1],
+};
+/** 작은 자리에서 쓰는 위에 달린 부분: 그림 위 가운데에서 잘라 낼 [폭, 높이] % (갈고리 · 핀 머리 · 손잡이 · 집게 · 고리) */
+const MOUNT_HOOK: Record<string, [number, number]> = {
+  'press-hanger': [22, 13], 'atelier-order': [10, 6], 'atelier-bag': [48, 23], 'studio-polaroid': [12, 15], 'studio-print': [12, 12.5], 'private-card': [26, 20],
+};
+/** 요청이 놓이는 자리. 리본을 따라 이 순서로 내려간다 */
+type Zone = 'wait' | 'work' | 'latest' | 'archive' | 'archive2';
+const ZONE_ORDER: Record<string, number> = { wait: 0, work: 1, latest: 2, archive: 3, archive2: 4 };
+/** 지난 결과: 첫 줄(→)에 4개, 리본이 꺾여 둘째 줄(←)에 3개까지. 그보다 많으면 「더 보기」 */
+const ARCHIVE_ROW = 4, ARCHIVE_MAX = 7;
+
+// 리본: 방마다 하나. 맡기기 버튼 아래 오른쪽에서 내려와 줄마다 가로로 지나고(접수 ← · 작업실 → · 최신 결과 ← · 지난 결과 → · 지난 결과 둘째 줄 ←),
+// 모서리는 둥글게 꺾는다. 끝은 V자로 자른 꼬리다. 줄 높이는 ai.css의 --rail-y · --arch-y · --arch2-y와 맞춘다.
+const RAIL_Y = 32, ARCH_Y = 236, ARCH2_Y = 316, STEP = 3;
+type Ribbon = { d: string; total: number; pts: { x: number; y: number }[] };
+function buildRibbon(room: HTMLElement): Ribbon | null {
+  const run = room.querySelector<HTMLElement>('.svc-run');
+  const svg = run?.querySelector<SVGSVGElement>('.svc-ribbon');
+  const band = svg?.querySelector<SVGPathElement>('.band');
+  const tail = svg?.querySelector<SVGPathElement>('.tail');
+  if (!run || !svg || !band || !tail) return null;
+  const top = (sel: string) => run.querySelector<HTMLElement>(sel)?.offsetTop ?? 0;
+  const W = run.clientWidth, H = run.clientHeight, L = 22, R = W - 18, r = 20, end = 56;
+  const yW = top('.svc-wait') + RAIL_Y, yK = top('.svc-work') + RAIL_Y, yM = top('.svc-done') + RAIL_Y, yA = top('.svc-done') + ARCH_Y, yB = top('.svc-done') + ARCH2_Y;
+  const d = `M${R},-14 V${yW - r} A${r} ${r} 0 0 1 ${R - r},${yW} H${L + r} A${r} ${r} 0 0 0 ${L},${yW + r}`
+    + ` V${yK - r} A${r} ${r} 0 0 0 ${L + r},${yK} H${R - r} A${r} ${r} 0 0 1 ${R},${yK + r}`
+    + ` V${yM - r} A${r} ${r} 0 0 1 ${R - r},${yM} H${L + r} A${r} ${r} 0 0 0 ${L},${yM + r}`
+    + ` V${yA - r} A${r} ${r} 0 0 0 ${L + r},${yA} H${R - r} A${r} ${r} 0 0 1 ${R},${yA + r}`
+    + ` V${yB - r} A${r} ${r} 0 0 1 ${R - r},${yB} H${end}`;
+  svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
+  band.setAttribute('d', d);
+  tail.setAttribute('transform', `translate(${end} ${yB}) rotate(158)`);
+  const total = band.getTotalLength(), pts: Ribbon['pts'] = [];
+  for (let l = 0; l <= total; l += STEP) { const p = band.getPointAtLength(l); pts.push({ x: p.x, y: p.y }); }
+  return { d, total, pts };
 }
-/** 흐름에서의 순서 (접수 → 준비 → 끝) */
-const STAGE: Record<string, number> = { pending: 0, running: 1, failed: 2, done: 2 };
-/** 방마다 처음 보여 주는 완료 수 (가장 최근 하나 + 작은 쇼핑백 두 줄) */
-const SHELF_MAX = 9;
+const nearestOn = (rib: Ribbon, x: number, y: number) => {
+  let best = 0, dist = Infinity;
+  rib.pts.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < dist) { dist = d; best = i; } });
+  return best;
+};
+// 움직이는 동안 고리 주위만 리본을 굵게 그린다. 같은 중심에 짧고 굵은 구간부터 길고 가는 구간까지 겹쳐 끝으로 갈수록 가늘어진다 ([길이, 굵기])
+const TAPER = [[14, 6], [26, 4.8], [40, 3.6], [56, 2.6], [74, 1.9]];
+function sleeve(svg: SVGSVGElement, rib: Ribbon, i0: number, i1: number, ms: number) {
+  const a = i0 * STEP, b = i1 * STEP, gap = rib.total + 200;
+  for (const [len, w] of TAPER) {
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('class', 'live'); p.setAttribute('d', rib.d);
+    Object.assign(p.style, { strokeWidth: String(w), strokeDasharray: `${len} ${gap}`, strokeDashoffset: String(-(a - len / 2)), opacity: '0' });
+    svg.insertBefore(p, svg.querySelector('.tail'));
+    const run = p.animate([{ strokeDashoffset: -(a - len / 2), opacity: 0 }, { opacity: 1, offset: .12 }, { opacity: 1, offset: .85 }, { strokeDashoffset: -(b - len / 2), opacity: 0 }],
+      { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+    run.onfinish = run.oncancel = () => p.remove();
+  }
+}
+/** 요청을 리본을 따라 옛 자리(from)에서 지금 자리로 옮긴다. 걸린 시간(ms)을 돌려준다. 리본 위로 갈 수 없으면 0 */
+function flowAlong(el: HTMLElement, from: DOMRect | null, room: HTMLElement, rib: Ribbon): number {
+  const run = room.querySelector<HTMLElement>('.svc-run'), svg = room.querySelector<SVGSVGElement>('.svc-ribbon');
+  const to = el.getBoundingClientRect();
+  if (!run || !svg || !to.width) return 0;
+  const f = run.getBoundingClientRect(), s0 = from ? from.width / to.width : 1;
+  const hx = to.left + to.width / 2 - f.left, hy = to.top - f.top;
+  const i1 = nearestOn(rib, hx, hy), i0 = from ? nearestOn(rib, from.left + from.width / 2 - f.left, from.top - f.top) : 0;
+  if (i1 <= i0) return 0;
+  const offX = hx - rib.pts[i1].x, offY = hy - rib.pts[i1].y;
+  const n = Math.max(8, Math.min(48, Math.round((i1 - i0) / 3))), frames: Keyframe[] = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, p = rib.pts[Math.round(i0 + (i1 - i0) * t)], sc = s0 + (1 - s0) * t;
+    frames.push({ transform: `translate(${f.left + p.x + offX - to.width * sc / 2 - to.left}px, ${f.top + p.y + offY - to.top}px) scale(${sc})`, opacity: !from && k === 0 ? 0 : 1 });
+  }
+  const ms = Math.min(2600, 500 + (i1 - i0) * STEP * 1.5);
+  el.animate(frames, { duration: ms, easing: 'ease-in-out' });
+  sleeve(svg, rib, i0, i1, ms);
+  return ms;
+}
 const VERDICT_LABEL = { skip: '보류 권장', think: '한 번 더 생각', buy: '구매 추천' } as const;
 
 // 시각은 서버와 브라우저가 같은 글자를 내도록 한국 시간(UTC+9)으로 직접 만든다 (toLocaleString은 환경마다 「AM」·「오전」이 달라 화면이 어긋났다)
@@ -207,35 +273,16 @@ function RepressForm({ onSubmit, initial = '', label = '다시 손질', placehol
 
 /**
  * 작업실 장면: 방마다 직원과 작업대를 한 그림(320×240, 표시 160×120)으로 그린다 (`concierge-room-{방}-*`, handoff/claude.md).
- * 준비 중인 요청이 없으면 대기 자세(idle), 있으면 작업 자세(work-back) 위 작업대에 요청 사진을 작은 네모 아이콘으로 올린다.
- * 사진을 작업대 모양에 맞춰 돌리거나 자르지 않는다(2026-11-20 주인 결정). 아이콘 자리는 ai.css의 방별 변수(--photo-*)
+ * 준비 중인 요청이 없으면 쉬는 자세(idle), 있으면 일하는 자세(work-back). 요청은 작업대 위에 리본으로 매달린다
  */
 type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';
 const sceneArt = (room: string, part: string) => `/interiors/concierge-room-${room}-${part}-v1.webp`;
-function RoomScene({ room, photo, state, label, onOpen }: { room: string; photo?: string | null; state: 'working' | 'idle' | 'away'; label: string; onOpen?: () => void }) {
-  const working = state === 'working';
-  const body = <>
-    {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
-    <img className="svc-scene-art" src={sceneArt(room, working ? 'work-back' : 'idle')} alt="" width={160} height={120} />
-    {working && <span className="svc-scene-photo">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {photo ? <img src={photo} alt="" /> : <span className="ai-thumb-empty" />}
-    </span>}
-  </>;
-  return (
-    <span className="svc-scene" data-state={state}>
-      {onOpen ? <button type="button" className="svc-scene-stage" onClick={onOpen} aria-label={`${label}인 요청 펼치기`}>{body}</button> : <span className="svc-scene-stage" aria-hidden="true">{body}</span>}
-      <small>{label}{working && <i aria-hidden="true" />}</small>
-    </span>
-  );
-}
 
 /** 컨시어지: 위에 데스크(요청 → 접수), 아래에 세 방(준비 → 완료 선반). 한 화면 안에 들어가고, 요청을 누르면 방 위에 창으로 펼친다 */
 export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest }: { status: AiStatus | null; jobs: JobView[]; items: Item[]; dataMode?: 'supabase' | 'local'; openRequest?: number }) {
   const router = useRouter();
   // 100 프레싱 룸의 「새 옷 맡기기」: 옷장과 같은 새 옷 넣기 창을 여기서 연다
   const pressRef = useRef<HTMLDialogElement>(null);
-  const hasArt = useRoomArt();
   const peek = useItemPeek();
   const [msg, setMsg] = useState('');
   // 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 완료 창에서 보고 「룩북에 저장」을 누른다
@@ -292,26 +339,61 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     if (!current && d.open) d.close();
   }, [current]);
 
-  // 앞으로 나아간 요청은 예전 자리에서 새 자리로 옮겨 놓는다 (데스크 → 방, 행택 → 쇼핑백). 새로 생긴 요청은 위에서 내려놓는다
+  // 리본을 그리고, 앞으로 나아간 요청을 옛 자리에서 리본을 따라 새 자리로 옮긴다.
+  // 조명(접수·작업실 따로)은 요청이 도착할 때 켜고 끈다. 그래서 React가 아니라 여기서 data-lit-*를 붙인다
   const floorRef = useRef<HTMLDivElement>(null);
-  const placed = useRef<Map<string, { status: string; x: number; y: number }> | null>(null);
+  const ribbons = useRef(new Map<string, Ribbon>());
+  const placed = useRef<Map<string, { zone: string; rect: DOMRect }> | null>(null);
   useLayoutEffect(() => {
     const root = floorRef.current;
     if (!root) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rooms = [...root.querySelectorAll<HTMLElement>('.svc-room')];
+    for (const room of rooms) { const rib = buildRibbon(room); if (rib) ribbons.current.set(room.dataset.room!, rib); }
     const before = placed.current;
-    const after = new Map<string, { status: string; x: number; y: number }>();
+    const after = new Map<string, { zone: string; rect: DOMRect }>();
+    const arrive = new Map<string, number>();
     root.querySelectorAll<HTMLElement>('[data-job]').forEach(el => {
-      const r = el.getBoundingClientRect();
-      const at = { status: el.dataset.status ?? '', x: r.left, y: r.top };
-      after.set(el.dataset.job!, at);
-      const was = before?.get(el.dataset.job!);
-      if (still || !before || (was && STAGE[was.status] >= STAGE[at.status])) return;
-      if (was) el.animate([{ transform: `translate(${was.x - at.x}px, ${was.y - at.y}px)`, opacity: .5 }, { transform: 'none', opacity: 1 }], { duration: 900, easing: 'cubic-bezier(.3,.7,.2,1)' });
-      else el.animate([{ transform: 'translateY(-16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 500, easing: 'ease-out' });
+      const rect = el.getBoundingClientRect(), zone = el.dataset.zone ?? '';
+      after.set(el.dataset.job!, { zone, rect });
+      if (still || !before) return;
+      const room = el.closest<HTMLElement>('.svc-room'), rib = room && ribbons.current.get(room.dataset.room!);
+      const was = before.get(el.dataset.job!);
+      let ms = 0;
+      if (room && rib && (!was ? zone === 'wait' : ZONE_ORDER[zone] > ZONE_ORDER[was.zone])) ms = flowAlong(el, was?.rect ?? null, room, rib);
+      else if (was && (Math.abs(was.rect.left - rect.left) > 1 || Math.abs(was.rect.top - rect.top) > 1)) {
+        ms = 420;
+        el.animate([{ transform: `translate(${was.rect.left - rect.left}px, ${was.rect.top - rect.top}px) scale(${was.rect.width / rect.width})` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.45,.05,.3,1)', composite: 'replace' });
+      } else if (!was) { ms = 400; el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms }); }
+      if (room && zone === 'latest' && ms > 500) {
+        const info = room.querySelector<HTMLElement>('.svc-latest-info');
+        info?.setAttribute('data-arriving', '');
+        setTimeout(() => info?.removeAttribute('data-arriving'), ms);
+      }
+      if (room) arrive.set(room.dataset.room!, Math.max(arrive.get(room.dataset.room!) ?? 0, ms));
     });
     placed.current = after;
+    for (const room of rooms) {
+      const lit = { wait: !!room.querySelector('.svc-wait [data-job]'), work: !!room.querySelector('.svc-work [data-job]') };
+      const light = () => {
+        room.toggleAttribute('data-lit-wait', lit.wait);
+        room.toggleAttribute('data-lit-work', lit.work);
+        room.toggleAttribute('data-idle', !lit.wait && !lit.work);
+      };
+      const ms = arrive.get(room.dataset.room!) ?? 0;
+      if (ms) setTimeout(light, ms); else light();
+    }
   });
+  // 칸 크기가 바뀌면 리본을 다시 그린다
+  useEffect(() => {
+    const root = floorRef.current;
+    if (!root) return;
+    const ro = new ResizeObserver(() => root.querySelectorAll<HTMLElement>('.svc-room').forEach(room => {
+      const rib = buildRibbon(room); if (rib) ribbons.current.set(room.dataset.room!, rib);
+    }));
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => { document.body.dataset.page = 'ai'; }, []);
   // 주소에 ?new=종류가 있으면 새 요청 창을 바로 연다
@@ -403,65 +485,66 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : job.kind === 'pressing' ? (job.result as PressingResult | null)?.image : null;
     return shot ? imgUrl(shot) : describe(job).thumb;
   };
-  // 행택 = 아직 끝나지 않은 요청 (데스크에 접수된 것, 방에서 준비 중인 것)
-  const tag = (job: JobView, queue?: number) => {
+  // 리본에 건 요청 하나. 방마다 거는 그림(옷걸이 · 주문서 · 폴라로이드 · 상담 카드, 결과는 쇼핑백 · 인화 사진)에 건다.
+  // 작은 자리(접수 · 작업실 · 지난 결과)는 그림 위에 달린 부분(갈고리 · 핀 · 집게 · 고리 · 손잡이)만 잘라 사진 네모 위에 붙이고 귀퉁이에 종류 아이콘을 단다.
+  // 최신 결과는 그림 전체에 사진을 창에 끼워 크게 건다
+  const mount = (job: JobView, room: Room, zone: Zone, queue?: number) => {
     const photo = photoOf(job);
+    const finished = zone === 'latest' || zone === 'archive' || zone === 'archive2';
+    const square = zone !== 'latest';
+    const art = MOUNT_ART[room.key][finished ? 'done' : 'wait'];
+    const [l, t, r, b] = MOUNT_WIN[art];
+    const failed = job.status === 'failed';
+    // 상담 카드에 찍는 판정 도장: 살까 말까는 그 판정, 비교는 고른 후보의 판정
+    const judged = failed ? null : job.result as (Partial<PurchaseResult> & Partial<CompareResult>) | null;
+    const verdict = job.kind === 'purchase' ? judged?.verdict : job.kind === 'compare' ? judged?.options?.[judged.pick ?? 0]?.verdict : undefined;
+    const fresh = finished && !failed && !!seen && !seen.includes(job.id);
+    const label = `${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`;
     return (
-      <li key={job.id}>
-        <button type="button" className="svc-tag" data-job={job.id} data-status={job.status} data-kind={job.kind} onClick={() => pickRow(job.id)}
-          aria-label={`${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}
-          data-tip={`${KIND_LABEL[job.kind]} · ${describe(job).subject} · ${queue ? `대기 ${queue}번째` : statusLabel(job)}`}>
-          <span className="svc-tag-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>
-          <span className="svc-tag-photo" aria-hidden="true">
+      <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={failed || undefined}>
+        <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
+          style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': MOUNT_HOOK[art][0], '--ch': MOUNT_HOOK[art][1] } as React.CSSProperties}>
+          <span className="svc-mount-photo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
           </span>
-          <span className="svc-tag-text">
-            <small className="kind-label"><KindIcon kind={job.kind} />{KIND_LABEL[job.kind]} · {tagNo(job.id)}</small>
-            <b>{describe(job).subject}</b>
-            <small>{queue ? `대기 ${queue}번째 · ` : ''}{statusLabel(job)} · {ago(job.status === 'pending' ? job.created_at : job.updated_at, now)}</small>
-          </span>
-          <span className="folder-stamp" data-status={job.status}>{statusStamp(job)}</span>
+          {square
+            // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
+            ? <><span className="svc-mount-hook" aria-hidden="true"><img src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} /></span>
+              <span className="svc-mount-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span></>
+            // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
+            : <img className="svc-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} />}
+          {!square && room.key === 'private' && (verdict ? <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em> : !finished && <span className="svc-mount-q" aria-hidden="true">?</span>)}
+          {failed && !square && <em className="svc-mount-stamp">{statusStamp(job)}</em>}
+          <span className="svc-mount-tag" aria-hidden="true">{tagNo(job.id)}</span>
         </button>
       </li>
     );
   };
-  // 쇼핑백 = 완료된 제안. 이어서 물은 질문이 아직 답을 기다리면 꼬리표를 단다
-  // 방마다 가장 최근 제안 하나는 크게 놓고 제안의 첫마디를 함께 보여 준다
+  // 제안의 첫마디 (최신 결과 정보 칸)
   const summaryOf = (job: JobView) => {
     const r = job.result as (Partial<OutfitResult> & { headline?: string; comment?: string; seg?: string }) | null;
     if (job.kind === 'pressing') return !r?.seg ? '' : reviewing(job) ? `확인 대기 · ${shelfOf(r.seg)}에 걸 예정` : `${shelfOf(r.seg)}에 진열`;
     return r?.headline || r?.comment || (r?.looks ?? []).map(l => l.title).join(' · ');
   };
-  const bag = (job: JobView, featured = false) => {
-    const photo = photoOf(job);
-    const waiting = questionsOf(job.id).filter(q => q.status !== 'done').length;
+  // 최신 결과의 정보 칸 (배포 화면의 Production 카드 자리): 무엇이 언제 끝났는지, 확인했는지, 무엇을 누르면 되는지
+  const latestInfo = (job: JobView) => {
     const failed = job.status === 'failed';
-    // 상담실 카드에 찍는 판정 도장: 살까 말까는 그 판정, 비교는 고른 후보의 판정
-    const judged = failed ? null : job.result as (Partial<PurchaseResult> & Partial<CompareResult>) | null;
-    const verdict = job.kind === 'purchase' ? judged?.verdict : job.kind === 'compare' ? judged?.options?.[judged.pick ?? 0]?.verdict : undefined;
-    const summary = !featured ? '' : failed ? job.error : summaryOf(job);
-    const fresh = !!seen && !seen.includes(job.id);
+    const waiting = questionsOf(job.id).filter(q => q.status !== 'done').length;
     const replied = unreadReplies(job.id).length;
+    const fresh = !failed && !!seen && !seen.includes(job.id);
+    const summary = failed ? job.error : summaryOf(job);
     return (
-      <li key={job.id} data-featured={featured || undefined} data-fresh={(fresh && !failed) || undefined} data-replied={replied > 0 || undefined} data-failed={failed || undefined}>
-        <button type="button" className="svc-bag" data-job={job.id} data-status={job.status} onClick={() => pickRow(job.id)} title={describe(job).subject}>
-          <span className="svc-bag-body">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
-            <small>MAISON EUN</small>
-            {verdict && <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em>}
-            {replied > 0 && !fresh ? <em className="svc-bag-note" data-reply>답장 도착</em> : waiting > 0 && <em className="svc-bag-note">쪽지 {waiting}</em>}
-            {failed ? <em className="svc-bag-stamp">{statusStamp(job)}</em> : fresh && <em className="svc-bag-new">{job.kind === 'pressing' ? (reviewing(job) ? '확인 대기' : '새로 진열') : '새 제안'}</em>}
-          </span>
-          <span className="svc-bag-text">
-            {featured && <small className="eyebrow">{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>}
-            <b>{describe(job).subject}</b>
-            {summary && <span className="svc-bag-summary">{summary}</span>}
-            <small>{failed && <strong>{statusLabel(job)} · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
-          </span>
-        </button>
-      </li>
+      <div className="svc-latest-info">
+        <small className="eyebrow" data-failed={failed || undefined}>{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>
+        <b>{describe(job).subject}</b>
+        {summary && <span className="svc-latest-summary">{summary}</span>}
+        <small>{failed && <strong>{statusLabel(job)} · </strong>}{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
+        <span className="svc-latest-act">
+          <button type="button" onClick={() => pickRow(job.id)}>{reviewing(job) ? '확인하기' : '펼쳐 보기'}</button>
+          {reviewing(job) ? <em className="svc-chip">확인 대기</em> : replied > 0 ? <em className="svc-chip">답장 도착</em> : fresh ? <em className="svc-chip">확인 전</em> : waiting > 0 && <em className="svc-chip" data-quiet>쪽지 {waiting}</em>}
+        </span>
+      </div>
     );
   };
 
@@ -785,14 +868,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
 
   // 아직 확인하지 않은 것: 열어 보지 않은 완료 제안과 도착한 답장
   const unseenOf = (list: JobView[]) => list.filter(unconfirmed).length;
-  // 매장 1층 복도에 방 네 개(100~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
-  // 접수 데스크(말풍선 요청 버튼 · 접수 직원) → 이름 띠(호실 번호 · 방 이름 · 표시등) → 작업 층(대기 · 커튼 · 작업실 장면) → 결과 진열
+  // 매장 1층에 방 네 개(100~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
+  // 명패(호실 번호 · 방 이름 · 표시등) → 맡기기 버튼 → 리본이 지나는 접수 · 작업실 · 최신 결과 · 지난 결과 (docs/adr/0014)
   const floor = (
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
           <b>1F</b><span>Concierge</span>
-          {/* 접수 데스크 명패 */}
-          <span className="svc-desk-plate" aria-hidden="true">접수 데스크</span>
           {awayNote ? <p data-away title={awayNote}>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
         </header>
         {ROOMS.map((room, i) => {
@@ -800,42 +881,48 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           const prep = list.filter(j => j.status === 'running');
           const waiting = waitingIn(room);
           const done = list.filter(j => j.status !== 'running').sort(shelfOrder);
+          const [latest, ...past] = done;
           const working = prep.length > 0;
           const open = unfolded.includes(room.key);
           const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
+          const workLabel = working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '쉬는 중' : '자리 비움';
           return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 1 }} aria-label={room.ko}>
-            {/* 접수 데스크 칸: 말풍선 요청 버튼. 직원은 작업실에만 둔다(데스크에도 두면 캐릭터가 화면을 차지한다). 데스크 상판은 층 전체에 이어진다 */}
-            <div className="svc-desk-cell">
-              {status.owner
-                ? <button type="button" className="svc-bubble" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
-                : <span className="svc-bubble" data-closed aria-hidden="true" />}
-            </div>
-            {/* 이름 띠: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
+            {/* 명패: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
             <header className="svc-room-plate">
               <small>{room.no}</small>
               <h2>{room.ko}</h2>
               <i className="svc-lamp" data-on={attending || undefined} role="img" aria-label={attending ? '응대 중' : '자리 비움'} />
             </header>
-            {/* 작업 층: 왼쪽은 대기(차례를 기다리는 요청, 순번은 네 방을 합친 접수 순), 커튼 너머 오른쪽은 작업실 장면 */}
-            <div className="svc-room-stage">
-              <div className="svc-room-intake">
-                <small className="svc-zone">대기 {waiting.length}</small>
-                {waiting.length > 0 && <ol className="svc-tags" data-part="wait">{waiting.map(j => tag(j, received.indexOf(j) + 1))}</ol>}
+            {status.owner
+              ? <button type="button" className="svc-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
+              : <span className="svc-ask" data-closed aria-hidden="true" />}
+            {/* 리본이 지나는 세 구역. 리본은 buildRibbon이 칸 위치에 맞춰 그린다 */}
+            <div className="svc-run">
+              <svg className="svc-ribbon" aria-hidden="true"><path className="band" /><path className="tail" d="M-1 -3H24L17 0L24 3H-1Z" /></svg>
+              <div className="svc-wait">
+                <small className="svc-zone">접수 · 대기 <b>{waiting.length}</b></small>
+                <ol className="svc-line">{waiting.map(j => mount(j, room, 'wait', received.indexOf(j) + 1))}</ol>
               </div>
-              <span className="svc-curtain" aria-hidden="true" />
-              <RoomScene room={room.key} photo={prep[0] ? photoOf(prep[0]) : null} state={working ? 'working' : attending ? 'idle' : 'away'}
-                label={working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '대기 중' : '자리 비움'} onOpen={prep[0] ? () => pickRow(prep[0].id) : undefined} />
-            </div>
-            {/* 결과 보관: 끝난 요청이 방마다 다른 모습(옷 레일 · 쇼핑백 선반 · 사진 줄 · 카드 상자)으로 쌓인다 */}
-            <div className="svc-room-done" data-art={hasArt(room.key, 'result')}>
-              <p className="svc-done-title"><small>{room.no} · {room.key.toUpperCase()}</small></p>
-              {unseenOf(done) > 0 && <em className="svc-room-new">확인 전 {unseenOf(done)}</em>}
-              <div className="svc-room-shelf">
-              {done.length ? <>
-                <ol className="svc-bags">{(open ? done : done.slice(0, SHELF_MAX)).map(j => bag(j))}</ol>
-                {done.length > SHELF_MAX && <button type="button" className="svc-fold" aria-expanded={open}
-                  onClick={() => setUnfolded(v => open ? v.filter(k => k !== room.key) : [...v, room.key])}>{open ? '지난 제안 접기' : `지난 제안 ${done.length - SHELF_MAX}건 더 보기`}</button>}
-              </> : <div className="svc-shelf-empty"><span className="svc-shelf-art" aria-hidden="true" /><p>아직 도착한 제안이 없어요.</p></div>}
+              <div className="svc-work">
+                <small className="svc-zone">작업실 · <b>{workLabel}</b></small>
+                {/* AI 연결이 꺼져 있고 하는 일도 없으면 직원 자리에 CLOSED 팻말을 리본에 걸어 둔다 */}
+                {!working && !attending
+                  ? <span className="svc-closed" role="img" aria-label="지금은 응대하지 않아요">CLOSED</span>
+                  // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
+                  : <img className="svc-scene" src={sceneArt(room.key, working ? 'work-back' : 'idle')} alt="" width={160} height={120} />}
+                <ol className="svc-line">{prep.map(j => mount(j, room, 'work'))}</ol>
+              </div>
+              <div className="svc-done">
+                <small className="svc-zone">최신 결과</small>
+                {latest ? <>
+                  <ol className="svc-line" data-part="latest">{mount(latest, room, 'latest')}</ol>
+                  {latestInfo(latest)}
+                </> : <p className="svc-done-empty">아직 도착한 제안이 없어요.</p>}
+                <small className="svc-zone" data-part="archive">지난 결과 <b>{past.length}</b> · 확인 전 <b>{unseenOf(done)}</b></small>
+                <ol className="svc-line" data-part="archive">{past.slice(0, ARCHIVE_ROW).map(j => mount(j, room, 'archive'))}</ol>
+                <ol className="svc-line" data-part="archive2" data-open={open || undefined}>{past.slice(ARCHIVE_ROW, open ? undefined : ARCHIVE_MAX).map(j => mount(j, room, 'archive2'))}</ol>
+                {past.length > ARCHIVE_MAX && <button type="button" className="svc-fold" aria-expanded={open}
+                  onClick={() => setUnfolded(v => open ? v.filter(k => k !== room.key) : [...v, room.key])}>{open ? '접기' : `${past.length - ARCHIVE_MAX}건 더 보기`}</button>}
               </div>
             </div>
           </section>;

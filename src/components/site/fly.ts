@@ -1,11 +1,11 @@
 // 컨시어지에서 요청을 맡기면 요청 창이 작은 카드로 줄어들며 그 방의 접수 자리로 날아간다.
 // 날아간 자리에 실제 대기 행택이 생기므로, 맡긴 요청이 어디로 가는지 보인다.
-// 움직임 CSS는 ai.css의 .svc-fly · .svc-room-intake[data-arrived]
+// 움직임 CSS는 ai.css의 .svc-fly · .svc-wait[data-arrived]
 
 /** 창 자리(from)에서 방(room: pressing · atelier · studio · private)의 접수 자리로 카드를 날린다 */
 export function flyToRoom(from: DOMRect, room: string) {
   if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const line = document.querySelector<HTMLElement>(`.svc-room[data-room="${room}"] .svc-room-intake`);
+  const line = document.querySelector<HTMLElement>(`.svc-room[data-room="${room}"] .svc-wait`);
   if (!line || !from.width || !from.height) return;
   const to = line.getBoundingClientRect();
   const size = 40;
