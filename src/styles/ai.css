@@ -327,7 +327,7 @@
    조명: 요청이 있는 칸(접수 · 작업실 따로)은 결과와 같은 흰 면, 빈 칸은 한 톤 어둡게. 빛을 그리지 않고 바탕색만 바꾼다.
    요청이 도착할 때 켜고 끈다(data-lit-*) */
 .concierge{max-width:1340px;padding-inline:24px;--alert:#a5402f;--ready:#3c6a52;--sketch-light:1;--ribbon:#c3a27c;--ribbon-edge:#9a7a57;--dim:color-mix(in srgb,var(--soft) 84%,var(--ink))}
-html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65;--ribbon:#a9875f;--ribbon-edge:#7d6247;--dim:color-mix(in srgb,var(--soft) 70%,#000)}
+html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:1.65;--ribbon:#a9875f;--ribbon-edge:#7d6247;--dim:color-mix(in srgb,var(--paper) 55%,#000)}
 .service-floor{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:44px minmax(0,1fr);height:calc(100dvh - 92px);min-height:640px;padding-bottom:12px}
 
 /* 층 안내 줄: 옷장의 층 띠(「2F · Clothing」)와 같은 글씨. 자리를 비웠을 때 · 구경 모드일 때만 오른쪽에 안내가 붙는다 */
@@ -460,7 +460,8 @@ html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:
 .svc-latest-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
 .svc-latest-act button{padding:5px 12px;border:0;border-radius:999px;background:var(--wood);color:#f6efe4;font:500 11.5px/1.2 'Noto Sans KR',sans-serif;cursor:pointer}
 .svc-latest-act button:hover{filter:brightness(.9)}
-html[data-theme=noir] .svc-latest-act button{color:#1d1a17}
+/* 누아르: 진한 나무색 바탕에서는 글자가 묻히므로 밝은 나무색 바탕에 어두운 글자 */
+html[data-theme=noir] .svc-latest-act button{background:var(--wood-light);color:#1d1a17}
 .svc-done-empty{position:absolute;top:calc(var(--rail-y) + 24px);left:44px;right:34px;margin:0;font-size:12px;color:var(--muted)}
 .svc-fold{position:absolute;top:calc(var(--arch-y) - 26px);right:28px;z-index:2;padding:0;border:0;background:none;font-size:10.5px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .svc-fold:hover{color:var(--ink)}
