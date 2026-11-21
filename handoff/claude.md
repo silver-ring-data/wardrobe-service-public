@@ -18,7 +18,38 @@ GPT가 그림을 만들면 아래 양식으로 적어 넘깁니다. Claude는 �
 
 ## 받은 그림
 
-### 103 프라이빗 상담실 낮은 상판 시안 (요청 1 A, 주인 확인 대기)
+### 101·102·103 작업실 캐릭터와 가구 분리 (요청 1 A)
+
+- 표시 크기 보정: 100 머리 폭을 기준으로 101·102를 키우고 103을 소폭 조정하였습니다. 101 재단대는 여우 쪽으로 원본 기준 27px 이동하고 상판을 약 12px 낮췄습니다. 줄자가 상판 위로 온전히 보입니다. 최신 비교판은 `.screens/concierge-ribbon/art/approved-style/aligned-scale-preview.png`입니다.
+- 후속 톤 보정: 100을 옆에 놓고 101·102·103 캐릭터의 채도, 눈 반사점, 외곽선과 안경 대비를 맞췄습니다. 102의 흰 배경지는 무광 웜 베이지로 교체하였습니다. 동일 가구 위치로 다시 합성한 네 방 비교판은 `.screens/concierge-ribbon/art/approved-style/harmonized-preview.png`입니다.
+- 100 확정본에 맞춰 `public/interiors/concierge-room-{atelier,studio,private}-{idle,work-back}-v1.webp` 6장을 교체하였습니다. 각 320×240px 투명 WebP입니다. 여우는 줄자를 들고, 너구리는 카메라에 손을 올리며, 부엉이는 찻잔을 들거나 카드에 펜을 댑니다.
+- 캐릭터 6장과 고정 소품은 `.screens/concierge-ribbon/art/approved-style/`에 분리해 보관하였습니다. 방마다 같은 위치에 동일한 가구를 합성했습니다. 101은 재단대와 실패·핀쿠션, 102는 삼각대와 옅은 배경지, 103은 의자와 상담 테이블입니다. 기존 앱 연결은 동일 파일명을 통해 유지됩니다.
+- 대기·작업 합성 비교판은 같은 폴더의 `preview.png`입니다. 좌우 반전과 합성 위치를 이미지로 확인했습니다. 앱 화면은 확인하지 않았습니다. 직전 WebP와 생성 원본도 같은 폴더에 있습니다.
+
+### 100 프레싱 룸 줄무늬 다람쥐 적용 (요청 1 A)
+
+- 최신본은 이전 두 작업 자세 사이로 고개 각도를 조정하고, 공통 다리미판의 상판과 교차 다리 자체에 무광 명암을 더했습니다. 두 장의 크기·판 위치는 같으며 비교판은 `.screens/concierge-ribbon/art/pressing-separated/middle-preview.png`입니다.
+- 최신 작업 자세는 대기 얼굴에 가깝게 고개를 아주 살짝 숙이고, 다리미 몸체와 밑판에 캐릭터와 같은 부드러운 무광 명암을 넣었습니다. 작업 파일만 교체하였습니다(320×240px, 약 14.0KB). 비교판은 `.screens/concierge-ribbon/art/pressing-separated/soft-dip-preview.png`입니다.
+- 다리미판의 외곽선을 굵게 조정하고, 작업 자세는 몸통을 유지하면서 고개를 조금 들도록 수정하였습니다. 두 자세의 판은 같은 크기와 위치입니다. 최신 비교판은 `.screens/concierge-ribbon/art/pressing-separated/room-refined-preview.png`입니다.
+- 최신 수정: 작업 자세에서 몸통과 고개를 다리미 쪽으로 돌리고 고개를 숙였습니다. 다리미판은 회갈색 윤곽이 있는 무광 웜 베이지로 다시 그렸습니다. 두 자세에 동일한 판을 원본 (74, 181)px에 합성하여 화면 기준 오른쪽으로 20px 이동하였습니다. 최신 비교판은 `.screens/concierge-ribbon/art/pressing-separated/room-turned-preview.png`입니다.
+- 작업 자세 보정: 화면 기준 다리미를 약 9px(320px 원본 기준) 오른쪽으로 이동하고 몸체와 밑판의 갈색 윤곽을 강화하였습니다. 눈 위치를 낮추어 작업 쪽을 향하도록 조정하였습니다. 작업 WebP만 교체했으며 다리미판 위치는 동일합니다. 최신 비교판은 `.screens/concierge-ribbon/art/pressing-separated/room-gaze-preview.png`입니다.
+- 승인한 무광 웜 베이지 줄무늬 다람쥐로 `public/interiors/concierge-room-pressing-{idle,work-back}-v1.webp` 두 장을 교체하였습니다. 각 320×240px, 투명 WebP입니다. 대기 자세는 팔을 내리고, 작업 자세는 다리미를 잡습니다.
+- 다람쥐와 다리미판을 독립 이미지로 제작했습니다. 두 장 모두 동일한 `board-fixed.png`를 원본 (94, 181)px에 합성하였으며, 상판은 약 y 76%입니다. 오른쪽 위 요청 공간을 비웠습니다. 레이어 파일, 직전 WebP, 좌우 반전 비교판은 `.screens/concierge-ribbon/art/pressing-separated/`에 보관하였습니다. 비교판 확인 완료, 앱 화면 미확인입니다.
+
+### 100·101·102 자세 레이어 전환 검토판
+
+- `.screens/concierge-ribbon/art/other-layered/index.html`에 3개 방의 자세 전환을 추가하였습니다. 기존 그림을 기준으로 100 다리미판 바깥쪽, 101 재단대 상판·앞보의 바깥쪽, 102 촬영 배경지를 자세와 별도 공통 레이어에 배치하였습니다. 직원이 닿는 영역은 자세 이미지에 포함됩니다. 독립 가구 원본의 제작이나 캐릭터 체형 재설계에 앞서 고정 영역을 확인하기 위한 검토판입니다. 최종 합성 비교판은 같은 폴더의 `preview.png`입니다.
+
+### 103 자세 레이어 전환 검토판
+
+- `.screens/concierge-ribbon/art/private-layered/index.html`에서 대기·작업을 전환할 수 있습니다. 승인된 합성본에서 머리와 앉은 체형, 탁자 끝·받침·의자 하부를 공통 레이어로 유지하고, 날개·찻잔·펜·카드와 그 아래 상판 일부만 교체합니다. 가려진 부분까지 복원한 독립 가구 원본은 아니며, 전환 시 위치 고정을 검토하기 위한 시안입니다. 기존 앱 이미지는 유지하였습니다.
+
+### 100·101·102 작업실 장면 수정 (요청 1 A)
+
+- 103 확인 후 `public/interiors/concierge-room-{pressing,atelier,studio}-{idle,work-back}-v1.webp` 6장을 교체하였습니다. 320×240 투명 WebP, 손실 품질 85입니다. 100·101은 상판 윗선 약 y 68%, 원본 오른쪽 위를 비웠습니다. 100은 다리미에서 손을 뗀 자세와 다림질 자세, 101은 쉬는 자세와 줄자를 든 자세이며 핀쿠션과 실패를 더했습니다. 102는 탁자 없이 옅은 배경지와 삼각대를 두었고, 대기 중에는 카메라에서 손을 뗍니다.
+- 좌우 반전한 네 방 두 자세는 `.screens/concierge-ribbon/art/remaining-low/preview.png`에서 확인하였습니다. 직전 파일은 같은 폴더에 보관하였습니다. 이번 교체 후 앱 화면은 미확인입니다.
+
+### 103 프라이빗 상담실 낮은 상판 시안 (요청 1 A, 주인 확인 완료)
 
 - 최신 보정은 두 자세의 머리 윗부분을 같은 비율로 낮추고, 작업 자세의 찻잔과 카드 아래 윤곽을 복구하였습니다. 공유 상판 끝과 받침의 알파 윤곽을 최종 WebP에서 대조하였습니다. 비교판은 `.screens/concierge-ribbon/art/private-lower/pair-flat.png`입니다.
 - 상판 길이 보정: 대기 장면의 상판 끝과 받침이 포함된 하부를 작업 장면에도 사용하였습니다. 압축 후 공유 영역의 알파 윤곽이 동일함을 검사하였습니다. 최신 비교판은 `.screens/concierge-ribbon/art/private-lower/pair-matched.png`입니다.
