@@ -363,7 +363,7 @@ html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:
 /* 세 구역. 접수 · 작업실은 요청이 있으면 결과와 같은 흰 면, 비면 어둡다 */
 .svc-wait,.svc-work,.svc-done{position:relative;flex:none}
 .svc-wait{--mw:54px;--mf:8px;--sq:40px;height:104px}
-.svc-work{--mw:60px;--mf:9px;--sq:46px;height:160px;border-top:1px dashed var(--line)}
+.svc-work{--mw:60px;--mf:9px;--sq:46px;height:145px;border-top:1px dashed var(--line)}
 .svc-done{flex:1;min-height:300px;background:var(--white);border-top:1px solid var(--line)}
 /* 지난 결과를 다 펼쳤을 때만 이 칸 안에서 스크롤한다 (평소에는 움직이는 요청이 잘리지 않게 넘침을 막지 않는다) */
 .svc-done:has(.svc-line[data-open]){overflow-y:auto}
@@ -377,8 +377,12 @@ html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:
 .svc-zone[data-part=archive]{top:calc(var(--arch-y) - 24px)}
 
 /* 작업실 장면 (160×120): 방 가운데에 둔다. 직원이 오른쪽에 오도록 좌우로 뒤집는다. 요청은 작업대 왼쪽 절반 위에 매달린다 */
-.svc-scene{position:absolute;left:50%;bottom:0;translate:-50% 0;width:160px;height:120px;scale:-1 1;transition:filter .8s,opacity .8s}
+.svc-scene{position:absolute;left:50%;bottom:0;translate:-50% 0;width:calc(160px * var(--scene-k, 1));height:calc(120px * var(--scene-k, 1));scale:-1 1;transition:filter .8s,opacity .8s}
 .svc-room:not([data-lit-work]) .svc-scene{filter:brightness(.85)}
+/* 캐릭터 머리 폭을 원본 110px로 맞춘다 (다람쥐 116 · 여우 105 · 너구리 113 · 부엉이 113, 2026-11-22). 작업대도 같은 배율 */
+.svc-room[data-room=pressing]{--scene-k:.95}
+.svc-room[data-room=atelier]{--scene-k:1.05}
+.svc-room:is([data-room=studio],[data-room=private]){--scene-k:.97}
 /* CLOSED 팻말: AI 연결이 꺼진 방의 직원 자리. 두 줄로 리본에 매단다 */
 .svc-closed{position:absolute;left:50%;top:calc(var(--rail-y) + 30px);z-index:2;translate:-50% 0;rotate:-2deg;padding:9px 16px 8px 20px;border:1px solid var(--wood-light);border-radius:3px;background:var(--white);font:500 14px/1 'Cormorant Garamond',serif;letter-spacing:.32em;color:var(--wood);box-shadow:0 2px 6px #0000001a}
 .svc-closed::before,.svc-closed::after{content:'';position:absolute;bottom:100%;width:1px;height:31px;background:var(--wood-light);transform-origin:bottom}
