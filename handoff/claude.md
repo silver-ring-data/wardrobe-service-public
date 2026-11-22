@@ -22,7 +22,7 @@ GPT가 그림을 만들면 아래 양식으로 적어 넘깁니다. Claude는 �
 
 ## Claude가 이어서 할 일
 
-- 쓰지 않는 컨시어지 그림 정리: 리본 구조(`docs/adr/0014`)로 바뀌며 코드가 부르지 않는 `concierge-wait-{atelier,studio,private}-*` 9장을 지우고 `docs/removed.md`에 적는다. 커밋하지 않은 옛 시안(건물형 `concierge-building-*`·`concierge-reception-*`, 방별 실사 소품 `concierge-{press,atelier,studio,private}-*`)은 레포 밖으로 옮긴다.
+- 쓰지 않는 컨시어지 그림 정리: 리본 구조(`docs/adr/0014`)로 바뀌며 코드가 부르지 않는 `concierge-wait-{atelier,studio,private}-*` 9장을 지우고 `docs/removed.md`에 적는다. 커밋하지 않은 옛 시안(건물형 `concierge-building-*`·`concierge-reception-*`, 방별 실사 소품 `concierge-{press,atelier,studio,private}-*`) 67장은 2026-11-22에 레포 밖 작업 폴더로 옮겼다(쓸지 주인이 정한다).
 - 실사로 바꾼 그림(살롱·컨시어지, 이후 옷장)의 화이트 갤러리·누아르 테마 조화를 맞춘다.
 - 살롱 북엔드(아이보리 하이힐)·독서대 받침은 주인 확인 대기다.
 - `boutique.css`·`building.css`를 화면 구획별로 정리하기 (그 화면을 고칠 때).

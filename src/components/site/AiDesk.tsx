@@ -516,6 +516,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     // 사진 네모는 접수 · 작업실. 최신 결과와 지난 결과는 방의 결과 포장 그림에 사진을 끼운다.
     // 프레싱 룸은 포장이 없으므로 결과도 접수 · 작업과 같은 사진 네모로 끝까지 내려간다
     const square = zone === 'wait' || zone === 'work' || room.key === 'pressing';
+    // 프라이빗 상담실 결과는 고리만 그림에서 잘라 쓰고(위 11.5%), 카드는 칸 폭 그대로 넓게 그려 사진을 크게 보인다 (그림의 사진 창이 폭의 40%라 작았다)
+    const card = !square && room.key === 'private';
     const art = MOUNT_ART[room.key][finished ? 'done' : 'wait'];
     const [l, t, r, b] = MOUNT_WIN[art];
     const hook = MOUNT_HOOK[art];
@@ -527,16 +529,16 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const label = `${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`;
     return (
       <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={failed || undefined}>
-        <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
-          style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': hook[0], '--ch': hook[1], '--hp': hook[2] } as React.CSSProperties}>
+        <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : card ? 'card' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
+          style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': hook[0], '--ch': card ? 11.5 : hook[1], '--hp': hook[2] } as React.CSSProperties}>
           <span className="svc-mount-photo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
           </span>
-          {square
+          {square || card
             // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             ? <><span className="svc-mount-hook" aria-hidden="true"><img src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} /></span>
-              <span className="svc-mount-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span></>
+              {square && <span className="svc-mount-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>}</>
             // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             : <img className="svc-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} />}
           {!square && room.key === 'private' && (verdict ? <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em> : !finished && <span className="svc-mount-q" aria-hidden="true">?</span>)}
