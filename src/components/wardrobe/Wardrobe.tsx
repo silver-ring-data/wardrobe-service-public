@@ -334,8 +334,8 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     saveEdit: async (id, patch) => {
       const next = items.map(it => (it.id === id ? { ...it, ...patch, seg: patch.seg as Item['seg'] } : it));
       setItems(next); setEditing(null);
-      if (dataMode === 'local') { const e = { ...edits, [id]: patch }; setEdits(e); persistLocal(next, e); toast('정보를 고쳤어요.'); }
-      else { const r = await updateItem(id, patch); toast(r.ok ? '정보를 고쳤어요.' : '저장하지 못했어요: ' + (r.error || '')); }
+      if (dataMode === 'local') { const e = { ...edits, [id]: patch }; setEdits(e); persistLocal(next, e); toast('정보를 고쳐 두었어요.'); }
+      else { const r = await updateItem(id, patch); toast(r.ok ? '정보를 고쳐 두었어요.' : '저장하지 못했어요: ' + (r.error || '')); }
     },
     exportEdits: () => {
       const data = {
@@ -361,11 +361,11 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
     const ids = r.items.map(x => x.id);
     if (dataMode === 'supabase') {
       const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood });
-      return toast(res.ok ? '룩북에 저장했어요.' : '저장하지 못했어요: ' + (res.error || ''));
+      return toast(res.ok ? '룩북에 보관해 드렸어요.' : '저장하지 못했어요: ' + (res.error || ''));
     }
     const looks = readLS<unknown[]>(KEYS.looks, []);
     writeLS(KEYS.looks, [{ id: Date.now().toString(), title, item_ids: ids, reason: r.reason, created_at: new Date().toISOString() }, ...looks]);
-    toast('룩북에 저장했어요.');
+    toast('룩북에 보관해 드렸어요.');
   };
 
   return <>

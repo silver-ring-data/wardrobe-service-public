@@ -26,7 +26,7 @@ import { NAV } from './PageFade';
 import { flyToRoom } from './fly';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
-const KIND_LABEL = { purchase: '살까 말까', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '살까 말까', question: '질문', pressing: '옷 맡기기' } as const;
+const KIND_LABEL = { purchase: '구매 상담', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '구매 상담', question: '질문', pressing: '옷 맡기기' } as const;
 /** 제안이 도착하면 이어서 물을 수 있는 요청 */
 const ASKABLE = ['outfit', 'look_image', 'purchase', 'compare'];
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
@@ -90,7 +90,7 @@ function PressFacts({ r }: { r: PressingResult }) {
     ...attrLabels(r.seg, r.subtype).map(([key, label]): [string, string, string] => [key, label, attrs[key] ?? '']),
   ].filter(([, , v]) => v) as [string, string, string][];
   return <div className="press-facts">
-    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸이 사진을 보고 채운 값이에요. 다르면 「정보 고치기」로 고친 뒤 진열에 걸어 주세요.</p>}
+    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸에서 사진을 보고 채워 둔 값이에요. 다른 부분이 있으면 「정보 고치기」로 바로잡은 뒤 진열해 주세요.</p>}
     <dl>{rows.map(([key, label, value]) => {
       const by = owned ? (owned.has(key) ? 'owner' : 'ai') : undefined;
       return <div key={key} data-by={by}><dt>{label}</dt><dd>{value}</dd>{by && <span className="press-by" data-by={by}>{by === 'owner' ? '직접' : 'AI'}</span>}</div>;
@@ -240,7 +240,7 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
     try {
       const r = await askConcierge(parentId, text);
       if (r.ok) setText('');
-      onAsked(r.ok ? '쪽지를 잘 받았어요. 답장은 제안 오른쪽 쪽지 칸에 도착해요.' : r.error);
+      onAsked(r.ok ? '쪽지 잘 받았어요. 담당 스타일리스트가 확인하고 오른쪽 쪽지 칸으로 답장 드릴게요.' : r.error);
     } finally { setBusy(false); }
   };
   return (
@@ -438,19 +438,19 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   }, [busy, router]);
 
   if (!status) return <>
-    <main className="lookbook ai-desk"><div className="empty"><p>컨시어지는 옷장 DB(Supabase)에 연결했을 때만 쓸 수 있어요.</p></div></main>
+    <main className="lookbook ai-desk"><div className="empty"><p>컨시어지는 옷장 DB(Supabase)에 연결했을 때만 이용하실 수 있어요.</p></div></main>
     <Footer />
   </>;
 
   const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     const r = await fn();
-    setMsg(r.ok ? done : r.error || '처리하지 못했어요.');
+    setMsg(r.ok ? done : r.error || '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
     router.refresh();
     announceJobs();
   };
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
     const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
-    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요.');
+    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
@@ -576,7 +576,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         {summary && <span className="svc-latest-summary">{summary}</span>}
         <small>{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
         <span className="svc-latest-act">
-          <button type="button" onClick={() => pickRow(job.id)}>{reviewing(job) ? '확인하기' : '펼쳐 보기'}</button>
+          <button type="button" onClick={() => pickRow(job.id)}>{reviewing(job) ? '확인하기' : '자세히 보기'}</button>
           {waiting > 0 && <em className="svc-chip" data-quiet>쪽지 {waiting}</em>}
         </span>
       </div>
@@ -605,7 +605,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <header>
           <span className="eyebrow">NOTES</span>
           <h3>쪽지</h3>
-          <p>이 제안에 궁금한 점을 남기면 컨시어지가 답장을 드려요.</p>
+          <p>이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.</p>
         </header>
         {/* 쪽지와 답장은 넘치면 이 안에서만 스크롤하고, 남기기 칸은 늘 보이게 둔다 */}
         <div className="qa-list">
@@ -623,8 +623,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                     <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>Styling room에 담기</button>
                   </div>}
                 </div> : q.status === 'failed'
-                  ? <p className="qa-a" data-state="error">답장을 쓰지 못했어요: {q.error} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 남겼어요.')}>다시 남기기</button></p>
-                  : <p className="qa-a" data-state="wait">컨시어지가 답장을 쓰고 있어요.</p>}
+                  ? <p className="qa-a" data-state="error">답장을 쓰지 못했어요: {q.error} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 전해 드렸어요.')}>다시 남기기</button></p>
+                  : <p className="qa-a" data-state="wait">담당 스타일리스트가 답장을 쓰고 있어요.</p>}
               </div>
             );
           })}
@@ -676,12 +676,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           {tries.map((t, i) => <figure key={t.image}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
-            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷을 쓰기로 했어요.' : '이 사진으로 정했어요. 정보를 확인하고 진열에 걸어 주세요.')}>이 사진 쓰기</button>}</figcaption>
+            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
         <div className="pane-note">
-          <p className="pane-wait" data-state="error">검수에서 통과하지 못했어요. 사진을 보고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 다듬어 다시 만들어 주세요.</p>
+          <p className="pane-wait" data-state="error">매장 검수 기준에 조금 못 미쳤어요. 사진을 보시고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 적어 다시 맡겨 주세요.</p>
         </div>
       </div>;
     } else if (shotResult) {
@@ -732,7 +732,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {dups.length ? <ItemList rows items={dups.map(x => x.it)} onOpen={peek.open} caption={it => {
               const d = dups.find(x => x.it === it)!.d;
               return `${d.level === 'same' ? '거의 같음' : '비슷함'} · ${d.why}`;
-            }} /> : <p className="muted">비슷한 옷이 없어요.</p>}
+            }} /> : <p className="muted">옷장에 비슷한 옷이 없어요.</p>}
             {!pl && <>
               <h4>같이 입을 수 있는 옷 {pairs.length}벌</h4>
               {pairs.length > 0 && <ItemList items={pairs} onOpen={peek.open} />}
@@ -758,7 +758,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 {photos[i] ? <img src={photos[i]} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
                 <div>
                   <span className="ai-verdict" data-verdict={o.verdict}><span className="ai-verdict-tag">{VERDICT_LABEL[o.verdict]}</span></span>
-                  {i === r.pick && <span className="pick-mark">이걸로</span>}
+                  {i === r.pick && <span className="pick-mark">추천</span>}
                   <b>{o.name}</b>
                   {input.candidates?.[i]?.note && <small className="compare-note">{input.candidates[i].note}</small>}
                   <p>{o.why}</p>
@@ -783,7 +783,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       const photo = pressed ? imgUrl(pressed.image) : before;
       body = review && pressed && !repair && pressEditing === job.id ? <div className="pane-body press-edit-body">
         <PressEditForm key={job.updated_at} r={pressed} toast={setMsg} onCancel={() => setPressEditing(null)}
-          onSave={async e => { await act(() => editPressingJob(job.id, e), '고친 정보를 저장했어요.'); setPressEditing(null); }} />
+          onSave={async e => { await act(() => editPressingJob(job.id, e), '고치신 정보로 바꿔 두었어요.'); setPressEditing(null); }} />
       </div> : <div className="pane-body is-waiting">
         {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {review && before && pressed
@@ -796,14 +796,14 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="pane-note">
           {job.status === 'failed'
             ? <p className="pane-wait" data-state="error">보류한 이유: {job.error}</p>
-            : <p className="pane-wait">{review && pressed && repair ? '상품컷을 고쳤어요. 보시고 마음에 들면 진열에 걸어 주세요. 지금 상품컷은 지우지 않아요.'
-              : pressed && repair ? '수선한 상품컷을 진열에 걸었어요.'
-              : repair && job.status === 'running' ? '맡기신 옷을 수선하고 있어요. 고친 상품컷을 만들면 여기서 보여 드려요.'
-              : repair ? '수선을 맡기셨어요. 앞의 일을 마치면 수선을 시작할게요.'
+            : <p className="pane-wait">{review && pressed && repair ? '상품컷을 다시 손봤어요. 보시고 마음에 드시면 진열해 주세요. 지금 상품컷은 그대로 두었어요.'
+              : pressed && repair ? '수선한 상품컷으로 진열을 바꿔 두었어요.'
+              : repair && job.status === 'running' ? '맡기신 옷을 정성껏 수선하고 있어요. 마치는 대로 이곳에서 보여 드릴게요.'
+              : repair ? '수선 맡기신 옷을 잘 받아 두었어요. 앞의 일을 마치는 대로 바로 시작할게요.'
               : review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
               : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
-              : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷을 만들고 분류를 마치면 진열장에 걸어 드려요.'
-              : status.enabled ? '맡기신 옷을 받았어요. 앞의 옷을 마치면 손질을 시작할게요.' : '맡기신 옷을 받았어요. 상단바에서 AI 연결을 켜면 손질을 시작할 수 있어요.'}</p>}
+              : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷과 분류를 마치는 대로 진열장에 걸어 드릴게요.'
+              : status.enabled ? '맡기신 옷을 잘 받아 두었어요. 앞의 옷을 마치는 대로 손질을 시작할게요.' : '맡기신 옷을 잘 받아 두었어요. 상단바에서 AI 연결을 켜 주시면 손질을 시작할게요.'}</p>}
           {pressed && !repair && <PressFacts r={pressed} />}
         </div>
       </div>;
@@ -819,8 +819,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           {job.status === 'failed'
             ? <p className="pane-wait" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
             : <p className="pane-wait">{job.status === 'running'
-              ? '맡기신 요청에 맞춰 제안을 준비하고 있어요. 준비를 마치면 이 방의 선반에 놓아드려요.'
-              : status.enabled ? '요청을 잘 받았어요. 앞의 요청을 마치면 준비를 시작할게요.' : '요청을 잘 받았어요. 상단바에서 AI 연결을 켜면 준비를 시작할 수 있어요.'}</p>}
+              ? '말씀하신 내용에 맞춰 제안을 준비하고 있어요. 준비되는 대로 이 방에 걸어 드릴게요.'
+              : status.enabled ? '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.' : '요청 잘 받았어요. 상단바에서 AI 연결을 켜 주시면 준비를 시작할게요.'}</p>}
         </div>
       </div>;
     }
@@ -848,21 +848,21 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {shotResult && (shotResult.look_id
                 ? <Link transitionTypes={NAV} className="button" href={`/lookbook?look=${shotResult.look_id}`}>룩북에서 보기</Link>
                 : input.look_id
-                  ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북의 착샷을 바꿨어요.')}>룩북 착샷 바꾸기</button>
-                  : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 저장했어요.')}>룩북에 저장</button>)}
+                  ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북의 착샷을 새것으로 바꿔 두었어요.')}>룩북 착샷 바꾸기</button>
+                  : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 보관해 드렸어요.')}>룩북에 저장</button>)}
               {shotResult && <RepressForm label="이름 고치기" initial={input.title ?? ''} placeholder="착샷 이름" submit="이름 저장" busyText="저장 중…" max={60}
-                onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿨어요. 룩북의 이름도 바꿨어요.' : '이름을 바꿨어요.')} />}
+                onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿔 두었어요. 룩북의 이름도 함께 바꿨어요.' : '이름을 바꿔 두었어요.')} />}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link transitionTypes={NAV} className="button" href="/wardrobe">진열장에서 보기</Link>}
-              {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열에 걸었어요.')}>진열에 걸기</button>}
+              {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}
               {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
-              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '고칠 점을 적어 다시 맡겼어요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '고칠 점을 적어 다시 맡겼어요.')} />}
+              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 다시 준비할게요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
               {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
-                ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡겼어요.')}>다시 맡기기</button>
-                : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청했어요.')}>다시 요청</button>)}
+                ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡아 두었어요.')}>다시 맡기기</button>
+                : <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 요청해 두었어요.')}>다시 요청</button>)}
             </div>
             {job.status !== 'running' && (() => {
               // 지우기 전에 무엇이 지워지는지 묻는다 (사진·결과는 되돌릴 수 없다)
@@ -870,7 +870,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               const [label, title, body, msg] = job.kind !== 'pressing'
                 ? ['요청 삭제', '이 요청을 지울까요?', '요청과 받은 제안·사진, 이어서 물은 질문이 함께 지워지고 되돌릴 수 없어요.', '요청을 지웠어요.']
                 : record ? ['기록 지우기', '이 기록을 지울까요?', '진열한 옷은 그대로 두고 컨시어지의 이 기록만 지워요. 되돌릴 수 없어요.', '기록을 지웠어요.']
-                : repair ? ['수선 취소', '수선을 취소할까요?', '만든 상품컷은 지워지고, 지금 진열된 상품컷은 그대로예요.', '수선을 취소했어요. 지금 상품컷은 그대로예요.']
+                : repair ? ['수선 취소', '수선을 취소할까요?', '만든 상품컷은 지워지고, 지금 진열된 상품컷은 그대로예요.', '수선을 취소했어요. 지금 상품컷은 그대로 두었어요.']
                 : ['맡김 취소', '맡김을 취소할까요?', '맡긴 사진과 만든 상품컷이 지워지고 옷은 목록에서 숨겨져요. 되돌릴 수 없어요.', '맡김을 취소했어요.'];
               return <button type="button" className="quiet" onClick={async () => {
                 if (await askConfirm({ title, body, confirm: label })) act(() => deleteAiJob(job.id), msg);
@@ -890,7 +890,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const presence = aiPresence(status, now);
   const attending = status.enabled && presence.online;
   // 자리를 비웠을 때만 층 안내 줄에 알린다 (평소에는 방 명패의 표시등이 켜져 있다)
-  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 상단바 전원 버튼에서 켤 수 있어요.';
+  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 상단바 전원 버튼으로 켜 주세요.';
   // 방에서 아직 끝나지 않은 요청: 준비 중인 것이 앞, 그 뒤에 대기 중인 것(전체 접수 순)
   const waitingIn = (room: Room) => received.filter(j => room.kinds.includes(j.kind));
   // 펼친 창에서 이전·다음: 같은 방의 요청끼리 넘긴다 (준비 중 → 대기 → 선반 순)
@@ -910,7 +910,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">
           <b>1F</b><span>Concierge</span>
-          {awayNote ? <p data-away title={awayNote}>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러볼 수 있어요.</p>}
+          {awayNote ? <p data-away title={awayNote}>{awayNote}</p> : !status.owner && <p>구경 모드에서는 도착한 제안을 둘러보실 수 있어요.</p>}
         </header>
         {ROOMS.map((room, i) => {
           const list = inRoom(room);
@@ -919,7 +919,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           const done = list.filter(j => j.status !== 'running').sort(shelfOrder);
           const [latest, ...past] = done;
           const working = prep.length > 0;
-          const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
+          const ask = room.ask === 'pressing' ? { key: 'pressing' as const, label: '새 옷', cta: '새 옷 맡기기', icon: 'pressing' as const } : REQUEST_KINDS.find(k => k.key === room.ask)!;
           const workLabel = working ? (room.key === 'pressing' ? '손질 중' : '준비 중') : attending ? '쉬는 중' : '자리 비움';
           return <section key={room.key} className="svc-room" data-room={room.key} style={{ gridColumn: i + 1 }} aria-label={room.ko}>
             {/* 명패: 호실 번호 · 방 이름, 오른쪽 끝의 표시등은 응대 중일 때 켜진다 */}
@@ -929,7 +929,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               <i className="svc-lamp" data-on={attending || undefined} role="img" aria-label={attending ? '응대 중' : '자리 비움'} />
             </header>
             {status.owner
-              ? <button type="button" className="svc-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.label} 맡기기</button>
+              ? <button type="button" className="svc-ask" onClick={() => ask.key === 'pressing' ? pressRef.current?.showModal() : request.open(ask.key)}><KindIcon kind={ask.icon} />{ask.cta}</button>
               : <span className="svc-ask" data-closed aria-hidden="true" />}
             {/* 리본이 지나는 세 구역. 리본은 buildRibbon이 칸 위치에 맞춰 그린다 */}
             <div className="svc-run">
@@ -941,7 +941,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 <ol className="svc-line" data-part="wait">{waiting.map(j => mount(j, room, 'wait', received.indexOf(j) + 1))}</ol>
                 {/* AI 연결이 꺼져 있고 하는 일도 없으면 직원 자리에 CLOSED 팻말을 리본에 걸어 둔다 */}
                 {!working && !attending
-                  ? <span className="svc-closed" role="img" aria-label="지금은 응대하지 않아요">CLOSED</span>
+                  ? <span className="svc-closed" role="img" aria-label="지금은 잠시 자리를 비웠어요">CLOSED</span>
                   : <SceneArt room={room.key} working={working} />}
                 <ol className="svc-line">{prep.map(j => mount(j, room, 'work'))}</ol>
               </div>
@@ -950,7 +950,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 {latest ? <>
                   <ol className="svc-line" data-part="latest">{mount(latest, room, 'latest')}</ol>
                   {latestInfo(latest)}
-                </> : <p className="svc-done-empty">아직 도착한 제안이 없어요.</p>}
+                </> : <p className="svc-done-empty">아직 준비된 제안이 없어요.</p>}
                 <small className="svc-zone" data-part="archive">지난 결과 <b>{past.length}</b> · 확인 전 <b>{unseenOf(done)}</b></small>
                 {/* 지난 결과는 모두 놓고, 넘치면 이 선반 안에서만 스크롤한다 (배포 화면의 선반과 같다) */}
                 <ol className="svc-past">{past.map(j => mount(j, room, 'archive'))}</ol>

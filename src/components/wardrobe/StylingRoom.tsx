@@ -93,7 +93,7 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
   const [board, setBoard] = useState(false);
-  const request = useConciergeRequest(api.items, m => onMessage?.(m + ' 컨시어지에서 확인할 수 있어요.'));
+  const request = useConciergeRequest(api.items, m => onMessage?.(m + ' 컨시어지에서 확인하실 수 있어요.'));
   const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -141,9 +141,9 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   );
   return <>
     <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
-      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르면 여기에 담겨요.</p>
+      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르시면 이곳에 담아 드려요.</p>
         {/* 담은 옷 모두 빼기(구경 모드에서는 없다) · 크게 보기 */}
-        {chosen.length > 0 && !api.readOnly && <button type="button" className="fitting-zoom" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 비웠어요.'); }}>비우기</button>}
+        {chosen.length > 0 && !api.readOnly && <button type="button" className="fitting-zoom" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
         {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}</div>
       <section className="selected-section">
         <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
@@ -180,7 +180,7 @@ type Occupied = { slot: FittingSlot; items: Item[] }[];
 /** 담은 옷을 몸의 위치대로 겹쳐 놓는 피팅 영역. 패널과 크게 보기 화면이 함께 쓴다. */
 function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api: Api; occupied: Occupied; top: number; heightPercent: number; id?: string; readOnly?: boolean }) {
   return <div className="fitting-room" id={id} style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
-    {!occupied.length && <p className="muted fitting-empty">코디에 담은 아이템이 여기에 보여요.</p>}
+    {!occupied.length && <p className="muted fitting-empty">코디에 담으신 아이템을 이곳에 놓아 드려요.</p>}
     {occupied.map(({ slot, items }) => {
       const [label, x, y, width, height, layer] = zoneOf(slot, occupied);
       return (
