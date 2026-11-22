@@ -47,7 +47,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [api]);
-  if (!it) return docked ? <p className="detail-empty">왼쪽 진열장에서 옷을 누르면 여기에 정보가 보여요.</p> : null;
+  if (!it) return docked ? <p className="detail-empty">왼쪽 진열장에서 옷을 누르시면 이곳에 자세히 안내해 드려요.</p> : null;
   const a = stylingAttrs(it), sel = api.isSelected(it.id), editing = api.editing === it.id;
 
   const fields = stylingFields(it);

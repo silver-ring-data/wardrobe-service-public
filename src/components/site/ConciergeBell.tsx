@@ -35,8 +35,8 @@ const KIND: Record<Kind, { label: string; icon: string }> = {
   outfit: { label: '코디 추천', icon: KIND_ICON.outfit },
   look_image: { label: '착샷', icon: KIND_ICON.look_image },
   model_samples: { label: '모델 얼굴', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6' },
-  purchase: { label: '살까 말까', icon: KIND_ICON.purchase },
-  compare: { label: '살까 말까', icon: KIND_ICON.purchase },
+  purchase: { label: '구매 상담', icon: KIND_ICON.purchase },
+  compare: { label: '구매 상담', icon: KIND_ICON.purchase },
   question: { label: '쪽지', icon: 'M4 6.5h16v11H4v-11Zm0 0 8 6 8-6' },
 };
 const WARN_ICON = 'M12 4 21 19.5H3L12 4Zm0 6v4.5m0 2.5v.5';

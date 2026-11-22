@@ -29,7 +29,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string };
     if (body.action === 'start') return NextResponse.json({ ok: await startJob(id) });
     // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
-    if (body.action === 'fail') { await failJob(id, String(body.error || '처리하지 못했습니다.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
+    if (body.action === 'fail') { await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
     if (body.action === 'done' && body.kind === 'purchase') {
       await finishJob(id, cleanPurchase(body.result, await getAllItems()));
       return NextResponse.json({ ok: true });
@@ -48,7 +48,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       const job = await getJob(id);
       const base = Array.isArray(job.input.base_ids) ? (job.input.base_ids as unknown[]).map(Number) : [];
       const result = cleanOutfit(body.result, await getAllItems(), base);
-      if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로 코디를 만들지 못했습니다.'); return NextResponse.json({ ok: true }); }
+      if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, result);
       return NextResponse.json({ ok: true });
     }
@@ -61,7 +61,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       // 작업자가 /api/inbox/[id]로 상품컷을 올린 뒤 부른다. 올린 상품컷은 이미 결과에 확인 대기로 담겨 있다
       const job = await getJob(id);
       const staged = job.result as { applied?: boolean } | null;
-      if (staged?.applied !== false) { await failJob(id, '만든 상품컷을 받지 못했습니다. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
+      if (staged?.applied !== false) { await failJob(id, '만든 상품컷을 받지 못했어요. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, staged);
       return NextResponse.json({ ok: true });
     }

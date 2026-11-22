@@ -40,7 +40,7 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
       {/* 왼쪽: 누가 입을지(모델·얼굴) / 오른쪽: 어떻게 찍을지(헤어·배경)와 요청 */}
       <div className="shot-who">
       <fieldset className="look-shot-models">
-        <legend>누가 입을까요?</legend>
+        <legend>어느 모델에게 입혀 드릴까요?</legend>
         {LOOK_MODELS.map(m => {
           const disabled = 'disabled' in m;
           return (

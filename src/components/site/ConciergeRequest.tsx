@@ -51,7 +51,7 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
       const r = await requestOutfit(text, useBase ? baseItems.map(it => it.id) : []);
       if (!r.ok) return onDone(r.error, false);
       setText('');
-      onDone('요청을 남겼어요. 제안이 준비되면 「받은 제안」에 도착해요.');
+      onDone('요청 잘 받았어요. 제안이 준비되는 대로 스타일링 아틀리에에서 전해 드릴게요.');
     } finally { setBusy(false); }
   };
   return (
@@ -87,7 +87,7 @@ function ShotRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: 
   if (chosen.length < 2) return (
     <div className="letter-compose">
       <span className="eyebrow">LOOK SHOT</span>
-      <p className="muted">착샷은 Styling room에 담은 옷으로 만들어요. 옷장에서 두 벌 이상 담아 주세요.</p>
+      <p className="muted">착샷은 Styling room에 담아 두신 옷으로 촬영해요. 옷장에서 두 벌 이상 담아 주세요.</p>
       <Link transitionTypes={NAV} className="button" href="/wardrobe">옷장으로</Link>
     </div>
   );
@@ -144,7 +144,7 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
         d.set('note', s.note.trim());
         const r = await requestPurchase(d);
         if (!r.ok) return setError(r.error);
-        return onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 프라이빗 상담실에 도착해요.');
+        return onDone('구매 상담 요청 잘 받았어요. 옷장과 견주어 본 의견을 프라이빗 상담실에서 전해 드릴게요.');
       }
       // 빈 칸은 건너뛰고 채운 후보만 순서대로 보낸다
       let n = 0, bytes = 0;
@@ -153,15 +153,15 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
         d.set(`note_${n}`, s.note.trim());
         n++;
       }
-      if (bytes > COMPARE_BYTES) return setError('사진 용량이 너무 커요. 일부 후보를 사진 대신 쇼핑몰 링크로 넣어 주세요.');
+      if (bytes > COMPARE_BYTES) return setError('사진 용량이 커서 한 번에 받기 어려워요. 일부 후보는 사진 대신 쇼핑몰 링크로 넣어 주세요.');
       const r = await requestCompare(d);
       if (!r.ok) return setError(r.error);
-      onDone('살까 말까를 요청했어요. 고른 후보와 이유가 프라이빗 상담실에 도착해요.');
+      onDone('구매 상담 요청 잘 받았어요. 어떤 후보가 좋을지 이유와 함께 프라이빗 상담실에서 전해 드릴게요.');
     } finally { setBusy(false); }
   };
   return (
     <form className="letter-compose compare-request" onSubmit={submit}>
-      <span className="eyebrow">SHOULD I BUY IT?</span>
+      <span className="eyebrow">PRIVATE CONSULTATION</span>
       <div className="compare-slots" ref={row}>
         {slots.map((s, i) => (
           <div key={i} className="compare-slot">
@@ -181,7 +181,7 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
           <button type="button" className="compare-add" onClick={add}>＋ 후보 추가<small>최대 {MAX_CANDIDATES}개</small></button>
         )}
       </div>
-      <p className="muted compare-hint">{chosen.length > 1 ? `후보 ${chosen.length}개 중 무엇을 살지 골라 드려요.` : '하나만 넣으면 살지 말지를, 둘 이상 넣으면 그중 무엇을 살지 봐 드려요.'}</p>
+      <p className="muted compare-hint">{chosen.length > 1 ? `후보 ${chosen.length}개 중 가장 잘 어울릴 하나를 골라 드릴게요.` : '하나만 넣으시면 들일지 말지를, 둘 이상 넣으시면 그중 어느 것이 좋을지 봐 드릴게요.'}</p>
       <label className="field">메모 (선택)
         <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요 / 예산은 15만 원이에요" />
       </label>
@@ -192,10 +192,10 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
 }
 
 export type RequestKind = 'outfit' | 'look' | 'purchase';
-export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
-  { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
-  { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
-  { key: 'purchase', label: '살까 말까', note: `후보 1~${MAX_CANDIDATES}개를 옷장과 비교`, icon: 'purchase' },
+export const REQUEST_KINDS: { key: RequestKind; label: string; cta: string; note: string; icon: keyof typeof KIND_ICON }[] = [
+  { key: 'outfit', label: '코디 추천', cta: '코디 추천 받기', note: '내 옷장으로 오늘의 코디를 제안해 드려요', icon: 'outfit' },
+  { key: 'look', label: '착샷', cta: '착샷 맡기기', note: '담으신 옷을 매장 모델이 입고 촬영해요', icon: 'look_image' },
+  { key: 'purchase', label: '구매 상담', cta: '구매 상담 받기', note: `후보 1~${MAX_CANDIDATES}개를 옷장과 견주어 상담해 드려요`, icon: 'purchase' },
 ];
 
 /**
@@ -228,7 +228,7 @@ export function useConciergeRequest(items: Item[], onSent: (msg: string) => void
       {session > 0 && kind === 'outfit' && <OutfitRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'look' && <ShotRequest key={session} byId={byId} onDone={done} />}
       {session > 0 && kind === 'purchase' && <PurchaseRequest key={session} onDone={done} />}
-      <p className="muted post-hint">요청과 제안은 컨시어지에 모여요. 새 옷 등록은 옷장의 「새 옷 넣기」에서 해요.</p>
+      <p className="muted post-hint">요청과 제안은 컨시어지에서 모아 보실 수 있어요. 새 옷은 옷장의 「새 옷 넣기」에서 맡겨 주세요.</p>
     </dialog>
   );
   return { open, dialog };

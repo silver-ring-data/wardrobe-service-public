@@ -249,7 +249,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             : <h2>{l.title}</h2>}
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
           {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
-            : <p className="mag-credit-note">착샷만 있는 참고 룩입니다.</p>}
+            : <p className="mag-credit-note">착샷만 있는 참고 룩이에요.</p>}
           {lookActions(l, list)}
         </div>
         {corner('right', folio + 1)}
@@ -259,7 +259,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
 
   const coverPage = <button type="button" className="mag-cover" onClick={() => goTo(CONTENTS)} aria-label={`${bookTitle} 펼치기`}>
-    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없습니다.</span>}
+    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없어요.</span>}
     <span>
       <span className="mag-cover-mast">Maison Eun</span>
       <span className="mag-cover-season">The Salon Lookbook · {season()}</span>
@@ -286,7 +286,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         <div className="mag-contents">
           {k === 0 && <h2 className="mag-index-title"><em>Index</em><span>{book ? bookTitle : 'All Looks'}</span></h2>}
           {indexGrid(2 * k)}
-          {k === 0 && !inBook.length && <p className="mag-index-empty">찾는 룩이 없어요. 룩 이름이나 입은 옷의 이름·색으로 찾아 주세요.</p>}
+          {k === 0 && !inBook.length && <p className="mag-index-empty">찾으시는 룩이 없어요. 룩 이름이나 입은 옷의 이름·색으로 찾아 주세요.</p>}
           {k === 0 && book && !searchBook && !readOnly && <div className="mag-actions"><button type="button" className="mag-action" onClick={() => editVolume(book)}>이 권 고치기</button></div>}
         </div>
         {corner('left', 2 + 2 * k)}
@@ -361,7 +361,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
         </div> : (
-          <div className="empty"><p>살롱에는 착샷이 있는 룩이 실려요. 컨시어지 102 포토 스튜디오에 착샷을 맡기면, 완성된 룩이 여기에 실려요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
+          <div className="empty"><p>살롱에는 착샷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착샷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
         )}
       </div>
       {/* 책상: 상판만 보인다 */}
