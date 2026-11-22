@@ -8,7 +8,7 @@ import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
-import { isCandidateId } from '@/lib/candidate';
+import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -86,8 +86,10 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     else if (imageUrl) {
       try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.' }; }
     } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
+    // 후보 칸의 가격·특이사항은 살까 말까 한 건에서는 메모 앞에 붙인다 (purchase 입력 형태는 그대로 둔다)
+    const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
-      name: name.slice(0, 100), memo: str('memo').slice(0, 300),
+      name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '',
     }, image);
     return { ok: true, id };
@@ -105,20 +107,20 @@ async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: 
   catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.`); }
 }
 
-/** 상품 비교 요청: 후보 2~3개(각각 사진 또는 쇼핑몰 링크) + 메모. 사진은 후보 순서대로 input.images에 둔다 */
+/** 상품 비교 요청: 후보 2~MAX_CANDIDATES개(각각 사진 또는 쇼핑몰 링크, 선택으로 가격·특이사항 note) + 메모. 사진은 후보 순서대로 input.images에 둔다 */
 export async function requestCompare(form: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
-    const picked: Awaited<ReturnType<typeof candidatePhoto>>[] = [];
-    for (let i = 0; i < 3; i++) {
+    const picked: (Awaited<ReturnType<typeof candidatePhoto>> & { note: string })[] = [];
+    for (let i = 0; i < MAX_CANDIDATES; i++) {
       const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim();
       if (!(file instanceof File && file.size) && !link) continue;
-      picked.push(await candidatePhoto(file, link, i + 1));
+      picked.push({ ...(await candidatePhoto(file, link, i + 1)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) });
     }
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
       memo: String(form.get('memo') || '').trim().slice(0, 300),
-      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url })),
+      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })),
     }, picked.map(p => p.image));
     return { ok: true, id };
   } catch (e) { return failure(e); }

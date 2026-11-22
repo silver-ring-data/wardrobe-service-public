@@ -6,6 +6,7 @@ import { requestCompare, requestOutfit, requestPurchase } from '@/app/ai-job-act
 import type { Item } from '@/lib/wardrobe';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { shrinkPhoto } from '@/components/wardrobe/shrink';
+import { MAX_CANDIDATES } from '@/lib/candidate';
 import { ShotForm } from './LookShot';
 import { NAV } from './PageFade';
 import { flyToRoom } from './fly';
@@ -101,13 +102,17 @@ function ShotRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg: 
   );
 }
 
-/** 후보 한 칸: 사진 또는 쇼핑몰 링크 */
-type Slot = { file: File | null; preview: string; link: string };
-const EMPTY_SLOT: Slot = { file: null, preview: '', link: '' };
+/** 후보 한 칸: 사진 또는 쇼핑몰 링크, 그리고 가격·특이사항 메모 */
+type Slot = { file: File | null; preview: string; link: string; note: string };
+const EMPTY_SLOT: Slot = { file: null, preview: '', link: '', note: '' };
 const filled = (s: Slot) => !!s.file || /^https:\/\//.test(s.link.trim());
+/** 비교 사진의 긴 변. 서버 액션 본문 한도(4MB) 안에 후보 사진이 모두 들어가도록 후보가 많을수록 작게 줄인다 */
+const compareSide = (count: number) => (count > 6 ? 1024 : 1280);
+/** 한 번에 보내는 사진 합계의 상한. 본문 한도 4MB에서 링크·메모 몫을 남긴다 */
+const COMPARE_BYTES = 3.8 * 1024 * 1024;
 
 /**
- * 새 요청 · 살까 말까: 사려는 후보 1~3개. 후보마다 사진이나 쇼핑몰 링크 하나.
+ * 새 요청 · 살까 말까: 사려는 후보 1~MAX_CANDIDATES개. 처음엔 세 칸이고 「후보 추가」로 늘린다. 후보마다 사진이나 쇼핑몰 링크 하나.
  * 하나면 살지 말지(purchase), 둘 이상이면 그중 무엇을 살지(compare) 요청으로 남긴다. 요청 종류는 서버·작업자 쪽에서 그대로 둘로 나뉜다
  */
 function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
@@ -121,6 +126,12 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
     set(i, { file: f, preview: URL.createObjectURL(f), link: '' });
   };
   const chosen = slots.filter(filled);
+  // 후보 칸을 더하면 줄 끝(새 칸)으로 가로 스크롤한다
+  const row = useRef<HTMLDivElement>(null);
+  const add = () => {
+    setSlots(all => [...all, EMPTY_SLOT]);
+    requestAnimationFrame(() => row.current?.scrollTo({ left: row.current.scrollWidth, behavior: 'smooth' }));
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
@@ -130,16 +141,19 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
       if (chosen.length === 1) {
         const s = chosen[0];
         if (s.file) d.set('image', await shrinkPhoto(s.file)); else d.set('source_url', s.link.trim());
+        d.set('note', s.note.trim());
         const r = await requestPurchase(d);
         if (!r.ok) return setError(r.error);
         return onDone('살까 말까를 요청했어요. 내 옷장과 비교한 제안이 프라이빗 상담실에 도착해요.');
       }
       // 빈 칸은 건너뛰고 채운 후보만 순서대로 보낸다
-      let n = 0;
+      let n = 0, bytes = 0;
       for (const s of chosen) {
-        if (s.file) d.set(`image_${n}`, await shrinkPhoto(s.file)); else d.set(`link_${n}`, s.link.trim());
+        if (s.file) { const f = await shrinkPhoto(s.file, compareSide(chosen.length)); bytes += f.size; d.set(`image_${n}`, f); } else d.set(`link_${n}`, s.link.trim());
+        d.set(`note_${n}`, s.note.trim());
         n++;
       }
+      if (bytes > COMPARE_BYTES) return setError('사진 용량이 너무 커요. 일부 후보를 사진 대신 쇼핑몰 링크로 넣어 주세요.');
       const r = await requestCompare(d);
       if (!r.ok) return setError(r.error);
       onDone('살까 말까를 요청했어요. 고른 후보와 이유가 프라이빗 상담실에 도착해요.');
@@ -148,7 +162,7 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
   return (
     <form className="letter-compose compare-request" onSubmit={submit}>
       <span className="eyebrow">SHOULD I BUY IT?</span>
-      <div className="compare-slots">
+      <div className="compare-slots" ref={row}>
         {slots.map((s, i) => (
           <div key={i} className="compare-slot">
             <small>후보 {i + 1}{i > 0 ? ' (선택)' : ''}</small>
@@ -159,12 +173,17 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
             </label>
             <input type="url" inputMode="url" aria-label={`후보 ${i + 1} 쇼핑몰 링크`} placeholder="또는 링크 https://…" value={s.link}
               onChange={e => set(i, { link: e.target.value, file: null, preview: '' })} />
+            <input type="text" maxLength={100} aria-label={`후보 ${i + 1} 가격·특이사항`} placeholder="가격·특이사항 (선택)" value={s.note}
+              onChange={e => set(i, { note: e.target.value })} />
           </div>
         ))}
+        {slots.length < MAX_CANDIDATES && (
+          <button type="button" className="compare-add" onClick={add}>＋ 후보 추가<small>최대 {MAX_CANDIDATES}개</small></button>
+        )}
       </div>
       <p className="muted compare-hint">{chosen.length > 1 ? `후보 ${chosen.length}개 중 무엇을 살지 골라 드려요.` : '하나만 넣으면 살지 말지를, 둘 이상 넣으면 그중 무엇을 살지 봐 드려요.'}</p>
       <label className="field">메모 (선택)
-        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요 / 검정 스커트만 보고 판단해 주세요" />
+        <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} placeholder="예: 출근용으로 하나만 살 거예요 / 예산은 15만 원이에요" />
       </label>
       {error && <p className="ai-status" data-state="error">{error}</p>}
       <button className="button primary" type="submit" disabled={busy || chosen.length < 1}>{busy ? '남기는 중…' : '요청 남기기'}</button>
@@ -176,7 +195,7 @@ export type RequestKind = 'outfit' | 'look' | 'purchase';
 export const REQUEST_KINDS: { key: RequestKind; label: string; note: string; icon: keyof typeof KIND_ICON }[] = [
   { key: 'outfit', label: '코디 추천', note: '내 옷장으로 하루의 코디', icon: 'outfit' },
   { key: 'look', label: '착샷', note: '담은 옷을 모델이 입은 사진', icon: 'look_image' },
-  { key: 'purchase', label: '살까 말까', note: '후보 1~3개를 옷장과 비교', icon: 'purchase' },
+  { key: 'purchase', label: '살까 말까', note: `후보 1~${MAX_CANDIDATES}개를 옷장과 비교`, icon: 'purchase' },
 ];
 
 /**
