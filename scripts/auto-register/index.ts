@@ -311,7 +311,7 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   const fixes = feedback ? [...(feedback.earlier ?? []), feedback.fix].filter(Boolean) : [];
   log(fixes.length ? `  다시 손질 (고칠 점: ${fixes.join(' / ')})` : '  분석');
   const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined }), [original], ANALYSIS_SCHEMA, work, 'analysis');
-  if (a.review_reason.trim()) throw new Error(`분석 보류: ${a.review_reason}. 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
+  if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 손질할지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
   const previous = feedback?.previous ? await download(feedback.previous.image, path.join(work, 'previous')) : '';
@@ -339,7 +339,7 @@ async function repairOne(job: Job, work: string) {
   const ref = fb?.previous ? await download(fb.previous.image, path.join(work, 'reference'))
     : job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'reference'))
     : i.current ? await download(i.current, path.join(work, 'reference')) : '';
-  if (!ref) throw new Error('수선할 참고 사진이 없습니다.');
+  if (!ref) throw new Error('수선에 참고할 사진이 없어요. 사진을 함께 맡겨 주세요.');
   const earlier = fb?.earlier ?? [];
   const repair = (fb?.previous
     ? [i.memo && `처음 요청: ${i.memo}.`, earlier.length && `앞서 고친 점: ${earlier.join(' / ')}.`, fb.fix && `이번 고칠 점: ${fb.fix}.`,
@@ -717,12 +717,12 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
 
 async function processLookImage(job: Job, work: string) {
   const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as ShotContext;
-  if (ctx.items.length < 2) throw new Error('상품컷이 있는 옷이 두 벌 이상 필요합니다.');
+  if (ctx.items.length < 2) throw new Error('착샷에는 상품컷이 있는 옷이 두 벌 이상 필요해요.');
   const refs: string[] = [];
   for (const it of ctx.items) refs.push(await download(it.image, path.join(work, `item-${it.id}`)));
   const hasFace = job.input.model === 'face' || !job.input.model;
   if (hasFace) {
-    if (!ctx.face) throw new Error('매장 모델 얼굴이 없습니다. 설정의 매장 모델에서 먼저 골라 주세요.');
+    if (!ctx.face) throw new Error('매장 모델 얼굴이 아직 없어요. 설정의 매장 모델에서 먼저 골라 주세요.');
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
   let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
@@ -791,7 +791,7 @@ async function runJob(job: Job) {
       log(`작업 #${job.id} 옷 맡기기 (옷 #${clothesId}) 시작`);
       const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
       const p = items.find(i => i.id === clothesId);
-      if (!p) throw new Error('맡긴 옷을 대기열에서 찾지 못했습니다. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
+      if (!p) throw new Error('맡기신 옷을 대기열에서 찾지 못했어요. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
       try { await pressOne(p, work, job.input.feedback); }
       catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
       await post({ action: 'done', kind: 'pressing' });
@@ -825,7 +825,7 @@ async function runJob(job: Job) {
     if (job.kind === 'compare') {
       log(`작업 #${job.id} 상품 비교 시작`);
       const paths = job.input.images ?? [];
-      if (paths.length < 2 || paths.length !== (job.input.candidates ?? []).length) throw new Error('후보 사진이 모자랍니다.');
+      if (paths.length < 2 || paths.length !== (job.input.candidates ?? []).length) throw new Error('후보 사진이 모두 오지 않았어요. 다시 요청해 주세요.');
       const photos: string[] = [];
       for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
       const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
@@ -843,15 +843,15 @@ async function runJob(job: Job) {
       log(`작업 #${job.id} 완료: ${result.headline}`);
       return;
     }
-    if (job.kind !== 'purchase') throw new Error('아직 처리할 수 없는 종류의 작업입니다.');
+    if (job.kind !== 'purchase') throw new Error('아직 준비해 드릴 수 없는 종류의 요청이에요.');
     log(`작업 #${job.id} 살까 말까 시작`);
-    if (!job.has_image) throw new Error('사진이 없는 요청입니다.');
+    if (!job.has_image) throw new Error('사진이 없는 요청이에요. 사진을 넣어 다시 요청해 주세요.');
     const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
     // 옷 등록과 같은 분석으로 종류·속성·디테일을 정한 뒤, 판단과 코디를 받고, 후보 옷 상품컷을 만든다
     log('  분석');
     const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
       [photo], ANALYSIS_SCHEMA, work, 'analysis');
-    if (a.review_reason.trim()) throw new Error(`사진에서 판단할 옷을 정하지 못했습니다: ${a.review_reason}. 메모에 대상 상품을 적어 다시 요청해 주세요.`);
+    if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 봐 드릴지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 요청해 주세요.`);
     const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
     log('  판단·코디');
     const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style), [photo], PURCHASE_SCHEMA, work, 'purchase');
@@ -907,7 +907,7 @@ async function main() {
   for (const d of readdirSync(WORK)) {
     const id = Number(d.match(/^job-(\d+)$/)?.[1]);
     if (id) await api(`/api/worker/jobs/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'fail', error: '작업자가 처리 중에 멈춰 마치지 못했습니다. 다시 맡겨 주세요.' }) })
+      body: JSON.stringify({ action: 'fail', error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }) })
       .then(() => log(`이전 실행에서 멈춘 작업 #${id}을 보류로 돌렸습니다.`)).catch(e => log(`멈춘 작업 #${id}을 보류로 돌리지 못했습니다:`, e instanceof Error ? e.message : e));
     rmSync(path.join(WORK, d), { recursive: true, force: true });
   }

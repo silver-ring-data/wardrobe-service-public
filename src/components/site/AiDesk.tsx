@@ -105,6 +105,15 @@ const stampDate = (iso: string) => {
 };
 const tagNo = (id: number) => 'No.' + String(id).padStart(3, '0');
 /** 제안을 보낸 스타일리스트. 지금은 Maison Eun 컨시어지 한 명이고, 스타일리스트가 늘면 결과에 이름이 실린다 */
+/**
+ * 실패 사유를 응대 문구로 바꾼다. 시간 초과나 작업자 내부 오류(Codex 출력 등)는 원문 대신 안내를 보이고,
+ * 주인이 고칠 수 있는 사유(메모를 적어 달라는 등)는 작업자가 쓴 문장을 그대로 보인다.
+ */
+const failNote = (error: string | null) =>
+  !error ? '이번에는 준비를 마치지 못했어요. 다시 요청해 주시면 바로 준비해 드릴게요.'
+  : /시간이 초과|시간 초과|timed? ?out/i.test(error) ? '준비가 예상보다 길어져 이번에는 마치지 못했어요. 다시 요청해 주시면 처음부터 정성껏 준비해 드릴게요.'
+  : /Codex|작업이 멈춰|작업자가|경로를 돌려|처리하지 못했/.test(error) ? '준비하던 중 문제가 생겨 마치지 못했어요. 다시 요청해 주시면 바로 준비해 드릴게요.'
+  : error;
 const stylistOf = (job: JobView) => String((job.result as { stylist?: unknown } | null)?.stylist || 'MAISON EUN');
 // 네 방. 요청은 처음부터 방으로 갈라진다: 방마다 맡는 요청(ask)이 하나씩 있고, 그 방에서 대기 → 준비 → 완료 선반으로 내려간다.
 // 왼쪽부터 쓰는 순서다: 100 프레싱 룸(옷 맡기기) → 101 코디 추천 → 102 착샷 → 103 살까 말까 (docs/adr/0011)
@@ -621,7 +630,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                     <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>Styling room에 담기</button>
                   </div>}
                 </div> : q.status === 'failed'
-                  ? <p className="qa-a" data-state="error">답장을 쓰지 못했어요: {q.error} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 전해 드렸어요.')}>다시 남기기</button></p>
+                  ? <p className="qa-a" data-state="error">{failNote(q.error)} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 전해 드렸어요.')}>다시 남기기</button></p>
                   : <p className="qa-a" data-state="wait">담당 스타일리스트가 답장을 쓰고 있어요.</p>}
               </div>
             );
@@ -793,7 +802,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         {/* eslint-enable @next/next/no-img-element */}
         <div className="pane-note">
           {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">보류한 이유: {job.error}</p>
+            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
             : <p className="pane-wait">{review && pressed && repair ? '상품컷을 다시 손봤어요. 보시고 마음에 드시면 진열해 주세요. 지금 상품컷은 그대로 두었어요.'
               : pressed && repair ? '수선한 상품컷으로 진열을 바꿔 두었어요.'
               : repair && job.status === 'running' ? '맡기신 옷을 정성껏 수선하고 있어요. 마치는 대로 이곳에서 보여 드릴게요.'
@@ -815,7 +824,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         {/* eslint-enable @next/next/no-img-element */}
         <div className="pane-note">
           {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">다시 요청이 필요한 이유: {job.error}</p>
+            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
             : <p className="pane-wait">{job.status === 'running'
               ? '말씀하신 내용에 맞춰 제안을 준비하고 있어요. 준비되는 대로 이 방에 걸어 드릴게요.'
               : status.enabled ? '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.' : '요청 잘 받았어요. 상단바에서 AI 연결을 켜 주시면 준비를 시작할게요.'}</p>}
