@@ -15,6 +15,9 @@ export type CandidateLook = { title: string; reason: string; item_ids: number[] 
 
 export const CANDIDATE_PREFIX = 'products/candidates/';
 
+/** 살까 말까 한 번에 받는 후보 수의 상한. 요청 창과 서버 액션이 같이 쓴다 */
+export const MAX_CANDIDATES = 10;
+
 /**
  * 후보 옷 id는 -(10억 + 요청 번호)로 둔다. 옷장에는 음수 id 옷도 있어(예전 가져오기) 단순한 음수로는 겹칠 수 있다.
  */

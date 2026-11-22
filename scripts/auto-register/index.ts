@@ -395,7 +395,7 @@ type Job = {
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
     fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
     styles?: string[];
-    candidates?: { name: string; source_url: string }[]; images?: string[]; parent_id?: number; question?: string;
+    candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
 };
 type Brief = Record<string, unknown> & { id: number };
@@ -489,20 +489,20 @@ const COMPARE_SCHEMA = {
 function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
   const cands = job.input.candidates ?? [];
   return [
-    `너는 개인 옷장 조언자다. 첨부 사진 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1, 2${cands.length > 2 ? ', 3' : ''})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
+    `너는 개인 옷장 조언자다. 첨부 사진 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1~${cands.length})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
     '',
     '[판단]',
     `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
     '- verdict 기준: skip 거의 같은 옷이 이미 있다 / think 비슷한 옷이 있거나 같이 입을 옷이 3벌 미만 / buy 겹치지 않고 같이 입을 옷이 충분하다',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
-    '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다',
+    '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다. 후보마다 적은 가격·특이사항(가격 차이, 소재, 할인, 사이즈 등)도 판단과 why에 반영한다',
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 왜 이 후보인지 3문장 이내 해요체',
     '- looks: 고른 후보 옷에 내 옷을 더한 코디',
     ...CANDIDATE_LOOK_RULES,
     '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
     '',
     '[주인이 남긴 정보]',
-    ...cands.map((c, i) => `- 후보 ${i + 1}: ${c.name || '(이름 없음)'}${c.source_url ? ` · ${c.source_url}` : ''}`),
+    ...cands.map((c, i) => `- 후보 ${i + 1}: ${c.name || '(이름 없음)'}${c.source_url ? ` · ${c.source_url}` : ''}${c.note ? ` · 가격·특이사항: ${c.note}` : ''}`),
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
     '',
     '[주인의 스타일 정보]',

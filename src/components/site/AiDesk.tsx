@@ -352,7 +352,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
     const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
-      candidates?: { name: string; source_url: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
+      candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
     // 프레싱 룸은 맡긴 원본 사진(대기열 경로)을, 새 사진 없는 수선은 지금 상품컷을 붙인다
@@ -621,6 +621,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   <span className="ai-verdict" data-verdict={o.verdict}><span className="ai-verdict-tag">{VERDICT_LABEL[o.verdict]}</span></span>
                   {i === r.pick && <span className="pick-mark">이걸로</span>}
                   <b>{o.name}</b>
+                  {input.candidates?.[i]?.note && <small className="compare-note">{input.candidates[i].note}</small>}
                   <p>{o.why}</p>
                   {o.duplicates.length > 0 && <small>겹치는 옷: {itemsOf(o.duplicates.map(d => d.id)).map(it => it.name).join(', ')}</small>}
                 </div>

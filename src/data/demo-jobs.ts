@@ -59,7 +59,7 @@ export function demoJobs(scene?: string): JobView[] {
       ], pair_ids: [2, 29, 3],
     } }),
     job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
-      input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
+      input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '', note: '32만 원 · 시즌오프 30% 할인 중' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
         images: [local('demo/jacket-wool.jpg'), local('demo/jacket-leather.jpg'), local('demo/jacket-cotton.jpg')] }, result: {
       pick: 1, headline: '브라운 레더 퍼 재킷을 추천해요', reason: '카키 계열 겉옷은 이미 있어 브라운 레더가 새 조합을 만듭니다.',
       options: [
