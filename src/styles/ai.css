@@ -497,10 +497,6 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 .svc-chip{justify-self:start;padding:1px 8px;border:1px solid color-mix(in srgb,var(--ready) 45%,transparent);border-radius:999px;color:var(--ready);font-size:10.5px;font-style:normal;font-weight:500}
 .svc-chip[data-quiet]{border-color:var(--line);color:var(--wood)}
 .svc-latest-act{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:2px}
-.svc-latest-act button{padding:5px 12px;border:0;border-radius:999px;background:var(--wood);color:#f6efe4;font:500 11.5px/1.2 'Noto Sans KR',sans-serif;cursor:pointer}
-.svc-latest-act button:hover{filter:brightness(.9)}
-/* 누아르: 진한 나무색 바탕에서는 글자가 묻히므로 밝은 나무색 바탕에 어두운 글자 */
-html[data-theme=noir] .svc-latest-act button{background:var(--wood-light);color:#1d1a17}
 .svc-done-empty{position:absolute;top:calc(var(--rail-y) + 24px);left:44px;right:34px;margin:0;font-size:12px;color:var(--muted)}
 
 /* ── 펼친 요청: 층 위에 창으로 크게 연다. 세 칸: 왼쪽 = 결론(착샷·코디 배치·후보 옷), 가운데 = 근거와 재료, 오른쪽 = 쪽지.

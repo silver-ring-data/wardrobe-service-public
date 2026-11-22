@@ -575,10 +575,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <b>{describe(job).subject}</b>
         {summary && <span className="svc-latest-summary">{summary}</span>}
         <small>{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
-        <span className="svc-latest-act">
-          <button type="button" onClick={() => pickRow(job.id)}>{reviewing(job) ? '확인하기' : '자세히 보기'}</button>
-          {waiting > 0 && <em className="svc-chip" data-quiet>쪽지 {waiting}</em>}
-        </span>
+        {/* 결과는 왼쪽 그림을 눌러 연다. 따로 여는 버튼은 두지 않는다 */}
+        {waiting > 0 && <span className="svc-latest-act"><em className="svc-chip" data-quiet>쪽지 {waiting}</em></span>}
       </div>
     );
   };
