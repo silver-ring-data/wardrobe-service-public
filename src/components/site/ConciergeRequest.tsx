@@ -126,6 +126,12 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
     set(i, { file: f, preview: URL.createObjectURL(f), link: '' });
   };
   const chosen = slots.filter(filled);
+  // 후보 칸을 더하면 줄 끝(새 칸)으로 가로 스크롤한다
+  const row = useRef<HTMLDivElement>(null);
+  const add = () => {
+    setSlots(all => [...all, EMPTY_SLOT]);
+    requestAnimationFrame(() => row.current?.scrollTo({ left: row.current.scrollWidth, behavior: 'smooth' }));
+  };
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setError('');
@@ -156,7 +162,7 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
   return (
     <form className="letter-compose compare-request" onSubmit={submit}>
       <span className="eyebrow">SHOULD I BUY IT?</span>
-      <div className="compare-slots">
+      <div className="compare-slots" ref={row}>
         {slots.map((s, i) => (
           <div key={i} className="compare-slot">
             <small>후보 {i + 1}{i > 0 ? ' (선택)' : ''}</small>
@@ -172,7 +178,7 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
           </div>
         ))}
         {slots.length < MAX_CANDIDATES && (
-          <button type="button" className="compare-add" onClick={() => setSlots(all => [...all, EMPTY_SLOT])}>＋ 후보 추가<small>최대 {MAX_CANDIDATES}개</small></button>
+          <button type="button" className="compare-add" onClick={add}>＋ 후보 추가<small>최대 {MAX_CANDIDATES}개</small></button>
         )}
       </div>
       <p className="muted compare-hint">{chosen.length > 1 ? `후보 ${chosen.length}개 중 무엇을 살지 골라 드려요.` : '하나만 넣으면 살지 말지를, 둘 이상 넣으면 그중 무엇을 살지 봐 드려요.'}</p>
