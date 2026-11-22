@@ -23,10 +23,10 @@ export const fittingZones = {
   dress: ['원피스 · 셋업', 23, 10, 54, 82, 4],
   belt: ['허리', 29, 46, 30, 9, 7],
   bottom: ['하의', 24, 35, 52, 41, 4],   // 상의와 같은 폭: 옷장 진열처럼 한 벌 폭을 같게 둔다
-  legwear: ['레그웨어', 31, 57, 36, 15, 1],
-  tights: ['스타킹', 30, 44, 40, 38, 1],   // 다리 자리. 스커트·레그워머가 위에 겹쳐도 다리가 보이게 폭을 하의에 맞춘다
+  legwear: ['레그웨어', 31, 66, 36, 15, 1],
+  tights: ['스타킹', 30, 53, 40, 38, 1],   // 다리 자리. 스커트·레그워머가 위에 겹쳐도 다리가 보이게 폭을 하의에 맞추고, 하의 아래로 내려 다리가 드러나게 한다
   // 레그워머는 종아리 아래쪽에서 신발 윗부분을 덮는다. 너무 크면 스타킹을 다 가리므로 종아리 높이만 쓴다
-  warmers: ['레그워머', 33, 61, 34, 18, 8],
+  warmers: ['레그워머', 33, 69, 34, 18, 8],
   wrist: ['손목', 15, 58, 15, 10, 8],
   hand: ['손', 15, 67, 14, 8, 8],
   bag: ['하의 오른쪽', 62, 27, 26, 24, 6],
@@ -35,6 +35,15 @@ export const fittingZones = {
 } as const;
 
 export type FittingSlot = keyof typeof fittingZones;
+type Zone = readonly [label: string, x: number, y: number, width: number, height: number, layer: number];
+
+/** 스타킹·양말·레그워머를 담으면 신발을 내려 하의 끝과 신발 사이로 다리가 보이게 한다 */
+const SHOES_LOW: Zone = ['발끝', 23, 77, 44, 22, 7];
+const LEG_SLOTS: FittingSlot[] = ['tights', 'legwear', 'warmers'];
+export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zone =>
+  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW : fittingZones[slot];
+/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 자리 포함) */
+export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW];
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', '헤어 소품': 'hair', 안경: 'eyes', 선글라스: 'eyes',
@@ -90,11 +99,11 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
     .map(slot => ({ slot, items: chosen.filter(item => fittingSlot(item) === slot) }))
     .filter(({ items }) => items.length);
-  const top = Math.min(...occupied.map(({ slot }) => fittingZones[slot][2]));
-  const bottom = Math.max(...occupied.map(({ slot }) => fittingZones[slot][2] + fittingZones[slot][4]));
+  const top = Math.min(...occupied.map(({ slot }) => zoneOf(slot, occupied)[2]));
+  const bottom = Math.max(...occupied.map(({ slot }) => zoneOf(slot, occupied)[2] + zoneOf(slot, occupied)[4]));
   const heightPercent = occupied.length ? Math.max(24, bottom - top + 8) : 16;
   // 패널의 피팅 영역은 담은 옷과 상관없이 전신 크기로 고정한다 (크게 보기는 담은 옷에 맞춘다)
-  const zones = Object.values(fittingZones);
+  const zones = allZones;
   const fixedTop = Math.min(...zones.map(z => z[2]));
   const fixedHeight = Math.max(...zones.map(z => z[2] + z[4])) - fixedTop + 8;
 
@@ -173,7 +182,7 @@ function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api:
   return <div className="fitting-room" id={id} style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
     {!occupied.length && <p className="muted fitting-empty">코디에 담은 아이템이 여기에 보여요.</p>}
     {occupied.map(({ slot, items }) => {
-      const [label, x, y, width, height, layer] = fittingZones[slot];
+      const [label, x, y, width, height, layer] = zoneOf(slot, occupied);
       return (
         <section key={slot} className="fitting-slot" data-slot={slot} aria-label={label} style={{ left: x + "%", top: ((y - top + 4) / heightPercent * 100) + "%", width: width + "%", "--zone-space": ((100 - x - width) / width * 100) + "%", "--item-height": (height * 150 / 106) + "cqw", zIndex: layer } as CSSProperties}>
           <span className="sr-only">{label}</span>
@@ -201,7 +210,7 @@ function FlatLay({ api, occupied, top, heightPercent, onClose }: { api: Api; occ
   const total = 1 + gutter * 2, fx = gutter / total * 100, fw = 100 / total;
   const vbW = 100 * total * ratio;                     // 화면 비율과 같은 viewBox라 화살표가 찌그러지지 않는다
   const notes = occupied.flatMap(({ slot, items }) => {
-    const [, x, y, width, height] = fittingZones[slot];
+    const [, x, y, width, height] = zoneOf(slot, occupied);
     const side: 'left' | 'right' = x + width / 2 < 50 ? 'left' : 'right';
     return items.map((it, i) => ({
       it, side,

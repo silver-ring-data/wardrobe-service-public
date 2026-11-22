@@ -3,7 +3,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { isCandidate } from '@/lib/candidate';
 import { cat, itemSubtype, type Item } from '@/lib/wardrobe';
 import { FitPhoto, Photo } from '@/components/wardrobe/ProductImage';
-import { fittingSlot, fittingZones, type FittingSlot } from '@/components/wardrobe/StylingRoom';
+import { allZones, fittingSlot, fittingZones, zoneOf, type FittingSlot } from '@/components/wardrobe/StylingRoom';
 
 /**
  * 코디를 Styling room처럼 몸의 위치대로 겹쳐 보여 준다 (배치 기준은 Styling room과 같다).
@@ -15,14 +15,14 @@ export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it:
     .map(slot => ({ slot, items: items.filter(item => fittingSlot(item) === slot) }))
     .filter(({ items }) => items.length);
   if (!occupied.length) return null;
-  const zones = full ? Object.values(fittingZones) : occupied.map(({ slot }) => fittingZones[slot]);
+  const zones = full ? allZones : occupied.map(({ slot }) => zoneOf(slot, occupied));
   const top = Math.min(...zones.map(z => z[2]));
   const bottom = Math.max(...zones.map(z => z[2] + z[4]));
   const heightPercent = Math.max(24, bottom - top + 8);
   return (
     <div className={'look-board' + (full ? ' is-full' : '')} style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
       {occupied.map(({ slot, items: list }) => {
-        const [label, x, y, width, height, layer] = fittingZones[slot];
+        const [label, x, y, width, height, layer] = zoneOf(slot, occupied);
         return (
           <section key={slot} className="fitting-slot" data-slot={slot} aria-label={label} style={{
             left: x + '%', top: ((y - top + 4) / heightPercent * 100) + '%', width: width + '%',
