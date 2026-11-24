@@ -287,10 +287,10 @@ export async function acceptAttemptJob(id: number, index: number): Promise<Resul
   try { await acceptAttempt(id, Number(index)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다 */
-export async function retryWithFixJob(id: number, fix: string): Promise<Result> {
+/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다 */
+export async function retryWithFixJob(id: number, fix: string, baseIndex?: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await retryWithFix(id, String(fix || '')); return { ok: true }; } catch (e) { return failure(e); }
+  try { await retryWithFix(id, String(fix || ''), baseIndex == null ? undefined : Number(baseIndex)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 프레싱 룸: 확인한 상품컷을 진열에 건다 */
@@ -306,9 +306,9 @@ export async function editPressingJob(id: number, e: PressEdit): Promise<Result>
 }
 
 /** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */
-export async function repressAiJob(id: number, memo: string): Promise<Result> {
+export async function repressAiJob(id: number, memo: string, fresh = false): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await repressJob(id, String(memo || '')); return { ok: true }; } catch (e) { return failure(e); }
+  try { await repressJob(id, String(memo || ''), !!fresh); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 export async function deleteAiJob(id: number): Promise<Result> {

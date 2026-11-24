@@ -212,6 +212,19 @@ export function cleanAttempts(raw: unknown): ReviewFailedResult | undefined {
 const attemptsOf = (job: Pick<AiJob, 'status' | 'result'>) =>
   job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
 
+/**
+ * 착샷 「이 사진으로 이어서」의 기준 사진(input.base, products/looks/). 작업자가 참고 사진으로 쓰고,
+ * 결과가 나오거나(완성·사진 고르기) 다른 기준으로 바꾸거나 요청을 지우면 지운다
+ */
+const baseOf = (job: Pick<AiJob, 'input'>) => {
+  const b = job.input.base;
+  return typeof b === 'string' && b.startsWith('products/looks/') ? b : null;
+};
+export async function dropBase(job: Pick<AiJob, 'input'>, keep?: string) {
+  const base = baseOf(job);
+  if (base && base !== keep) await db().storage.from(BUCKET).remove([base]);
+}
+
 /** 시도한 사진 파일을 지운다 (keep은 남긴다) */
 async function dropAttempts(job: Pick<AiJob, 'status' | 'result'>, keep?: string) {
   const files = attemptsOf(job).map(a => a.image).filter(p => p !== keep && ATTEMPT_PREFIXES.some(x => p.startsWith(x)));
@@ -240,6 +253,7 @@ export async function acceptAttempt(id: number, index: number) {
   if (!r || !att) throw new JobError('고를 수 있는 사진이 없습니다.');
   if (job.kind === 'look_image') {
     await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) });
+    await dropBase(job, att.image);
   } else if (job.kind === 'pressing') {
     const clothesId = Number(job.input.clothes_id);
     if (isRepair(job)) {
@@ -256,12 +270,20 @@ export async function acceptAttempt(id: number, index: number) {
   await dropAttempts(job, att.image);
 }
 
-/** 착샷 고쳐서 다시 만들기: 주인이 다듬은 고칠 점을 남기고 다시 대기로 돌린다 (줄마다 하나) */
-export async function retryWithFix(id: number, fix: string) {
+/**
+ * 착샷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
+ * baseIndex가 있으면 그 시도 사진을 기준(input.base)으로 남겨, 작업자가 그 사진에서 고칠 점만 반영한다(「이 사진으로 이어서」).
+ * 없으면 처음부터 새로 만든다
+ */
+export async function retryWithFix(id: number, fix: string, baseIndex?: number) {
   const job = await getJob(id);
   if (job.kind !== 'look_image' || job.status !== 'failed') throw new JobError('다시 만들 수 있는 착샷이 아닙니다.');
-  await dropAttempts(job);
-  const input = { ...job.input, fix: fix.trim().slice(0, 600) };
+  const base = baseIndex == null ? undefined : attemptsOf(job)[baseIndex]?.image;
+  if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없습니다.');
+  await dropAttempts(job, base);
+  await dropBase(job, base);
+  const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const input = { ...rest, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}) };
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }
@@ -296,6 +318,7 @@ export async function deleteJob(id: number) {
   const previous = feedbackOf(job)?.previous?.image;
   if (previous && previous !== staged) await dropStaged(previous);
   await dropAttempts(job);
+  await dropBase(job);
   if (job.kind !== 'question') {
     const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
     if (error) throw new JobError('질문을 지우지 못했습니다: ' + error.message);
@@ -557,7 +580,8 @@ export async function editPressing(id: number, e: PressEdit) {
 export type PressFeedback = { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
 const feedbackOf = (job: Pick<AiJob, 'input'>) => (job.input.feedback ?? null) as PressFeedback | null;
 
-export async function repressJob(id: number, memo: string) {
+/** fresh: 고칠 점은 남기되 지난 사진을 기준으로 삼지 않고 처음부터 다시 만든다 (「처음부터 다시」) */
+export async function repressJob(id: number, memo: string, fresh = false) {
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
@@ -568,7 +592,7 @@ export async function repressJob(id: number, memo: string) {
   // 지난 결과의 분류: 새 옷은 결과·분석에서, 수선은 맡길 때 담은 그 옷의 분류에서 가져온다
   const i = job.input as { seg?: string; subtype?: string; name?: string; option?: string; attrs?: Record<string, string> };
   const repairInfo = { seg: String(i.seg || r?.seg || ''), subtype: i.subtype ?? '', name: String(i.name || r?.name || ''), option: i.option ?? '', attrs: i.attrs ?? {} };
-  const previous: PressFeedback['previous'] = !note ? undefined
+  const previous: PressFeedback['previous'] = !note || fresh ? undefined
     : r?.image && r.applied === false ? { image: r.image, ...(isRepair(job) ? repairInfo : { seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }) }
     : last && isRepair(job) ? { image: last.image, ...repairInfo }
     : last && failed?.analysis ? { image: last.image, seg: failed.analysis.seg, subtype: failed.analysis.subtype ?? '', name: failed.analysis.name, option: failed.analysis.option ?? '', attrs: failed.analysis.attrs ?? {} }
