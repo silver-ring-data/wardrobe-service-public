@@ -343,6 +343,22 @@ function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>;
   })}</>;
 }
 
+type Fact = { k: string; v: string; href?: string };
+/**
+ * 요청하신 내용: 맡길 때 고른 옵션과 적은 글(AiDesk의 describe가 만든다).
+ * 짧으면(3항목 · 60자 이하) 펼쳐 두고, 길면 접어 둔다. folded: 결과 아래 줄처럼 자리가 좁은 곳은 늘 접어 둔다
+ */
+function RequestFacts({ facts, folded = false }: { facts: Fact[]; folded?: boolean }) {
+  if (!facts.length) return null;
+  const short = facts.length <= 3 && facts.reduce((n, f) => n + f.v.length, 0) <= 60;
+  return (
+    <details className="req-facts" open={!folded && short}>
+      <summary>요청하신 내용</summary>
+      <dl>{facts.map((f, k) => <div key={k}><dt>{f.k}</dt><dd>{f.href ? <a className="text-link" href={f.href} target="_blank" rel="noreferrer">{f.v}</a> : f.v}</dd></div>)}</dl>
+    </details>
+  );
+}
+
 /** 쪽지 남기기 칸. 쪽지(질문)는 원래 요청에 붙고, 답장이 오면 그 아래에 이어진다 */
 function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: string) => void }) {
   const [text, setText] = useState('');
@@ -669,8 +685,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
-    // 요청하신 내용: 맡길 때 고른 옵션과 적은 글. 쪽지 칸의 「접수」 기록 아래에 붙는다 (길면 접는다)
-    const facts: { k: string; v: string; href?: string }[] = [];
+    // 요청하신 내용: 맡길 때 고른 옵션과 적은 글. 작업 중에는 왼쪽 칸에, 결과가 나오면 아래 줄에 둔다
+    const facts: Fact[] = [];
     const add = (k: string, v: unknown, href?: string) => { if (v) facts.push({ k, v: String(v), ...(href ? { href } : {}) }); };
     if (job.kind === 'look_image') {
       add('코디', input.title); add('모델', LOOK_MODELS.find(m => m.key === input.model)?.label); add('얼굴', faceName);
@@ -795,7 +811,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     if (job.kind === 'question') return null;
     const asked = questionsOf(job.id);
     const canAsk = status.owner && job.status === 'done' && ASKABLE.includes(job.kind) && !isHoldPrep(job);
-    const { facts } = describe(job);
     type Entry = { at: string; notice?: Notice; q?: JobView };
     const timeline: Entry[] = [
       ...noticesOf(job).map(n => ({ at: n.at, notice: n })),
@@ -825,14 +840,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               <time dateTime={at}>{kst(at).full.slice(5)}</time>
               <span>{noticeText(job, notice.ev)}</span>
               {notice.note && <small>{notice.ev === 'failed' ? failNote(notice.note) : `고칠 점: ${notice.note.replace(/\n/g, ' · ')}`}</small>}
-              {notice.ev === 'received' && facts.length > 0 && (() => {
-                // 짧으면 펼쳐 두고, 항목이 많거나 길면 접어 둔다
-                const short = facts.length <= 3 && facts.reduce((n, f) => n + f.v.length, 0) <= 60;
-                return <details className="qa-facts" open={short}>
-                  <summary>요청하신 내용</summary>
-                  <dl>{facts.map((f, k) => <div key={k}><dt>{f.k}</dt><dd>{f.href ? <a className="text-link" href={f.href} target="_blank" rel="noreferrer">{f.v}</a> : f.v}</dd></div>)}</dl>
-                </details>;
-              })()}
             </div>
             : q && (() => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
@@ -861,7 +868,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   };
 
   const opened = (job: JobView) => {
-    const { input, baseItems, subject, photos } = describe(job);
+    const { input, baseItems, subject, photos, facts } = describe(job);
     const done = job.status === 'done' && job.result;
     const shotResult = done && job.kind === 'look_image' ? job.result as LookImageResult : null;
     const outfit = done && job.kind === 'outfit' ? (job.result as OutfitResult).looks : null;
@@ -1038,7 +1045,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
         {/* 진행 안내(접수 · 손질 중 · 확인 대기 · 진열 · 실패)는 오른쪽 쪽지 칸의 기록이 맡는다. 여기에는 분류 정보만 둔다 */}
-        {pressed && !repair && <div className="pane-note"><PressFacts r={pressed} /></div>}
+        {pressed && !repair ? <div className="pane-note"><PressFacts r={pressed} /></div>
+          : !pressed && facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
       </div>;
     } else {
       // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진). 진행 안내는 오른쪽 쪽지 칸의 기록에 있다
@@ -1048,10 +1056,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           : photos.length > 1 ? <div className="compare-photos">{photos.map((src, i) => <img key={i} src={src} alt={`후보 ${i + 1}`} />)}</div>
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
+        {/* 작업 중에는 맡긴 것 옆에 요청하신 내용을 둔다 (진행 안내는 쪽지 칸) */}
+        {facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
       </div>;
     }
 
-    // 아래: 누가 보냈는지(from)와 할 일 버튼. 요청 조건(옵션 · 메모 · 고칠 점)은 쪽지 칸의 기록에 있다
+    // 아래: 누가 보냈는지(from), 결과가 나온 요청의 요청하신 내용, 할 일 버튼
     // 살까 말까·비교는 고른 코디의 내 옷만 담는다 (후보 옷은 아직 옷장에 없다)
     const candLook = verdictResult?.looks?.[Math.min(lookIdx, verdictResult.looks.length - 1)];
     const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids ?? candLook?.item_ids;
@@ -1060,6 +1070,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="pane-from">
           {/* 지금은 Maison Eun 컨시어지 한 명. 스타일리스트가 늘면 보낸 사람이 바뀐다 */}
           {done && <span className="eyebrow">FROM · {stylistOf(job)} · {ago(job.updated_at, now)}</span>}
+          {/* 결과가 나왔거나 검수에서 떨어진 사진을 고르는 중이면 왼쪽 칸이 차 있으므로 아래에 둔다 */}
+          {(done || tries.length > 0) && <RequestFacts facts={facts} folded />}
         </div>
         {status.owner && (
           <div className="pane-actions">
