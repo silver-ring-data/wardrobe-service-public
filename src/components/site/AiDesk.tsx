@@ -704,9 +704,10 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const judged = failed ? null : job.result as (Partial<PurchaseResult> & Partial<CompareResult>) | null;
     const verdict = job.kind === 'purchase' ? judged?.verdict : job.kind === 'compare' ? judged?.options?.[judged.pick ?? 0]?.verdict : undefined;
     const fresh = finished && !failed && !!seen && !seen.includes(job.id);
+    // 흐리게 두는 것은 「다시 요청」(사진 없이 실패)뿐이다. 「확인 필요」는 사진을 보고 골라야 하므로 어느 방이든 그대로 보인다
     const label = `${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`;
     return (
-      <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={failed || undefined}>
+      <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={(failed && !attemptsOf(job).length) || undefined}>
         <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : card ? 'card' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
           style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': hook[0], '--ch': card ? 11.5 : hook[1], '--hp': hook[2] } as React.CSSProperties}>
           <span className="svc-mount-photo">
@@ -720,10 +721,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             : <img className="svc-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} />}
           {!square && room.key === 'private' && (verdict ? <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em> : !finished && <span className="svc-mount-q" aria-hidden="true">?</span>)}
-          {failed && !square && <em className="svc-mount-stamp">{statusStamp(job)}</em>}
           {/* 결과에 붙는 띠: 확인할 것(새 제안 · 확인 대기 · 답장 도착)은 초록, 다시 요청이 필요한 것은 빨강 (배포 화면의 띠와 같다) */}
           {finished && (() => {
-            const text = failed ? (square ? (attemptsOf(job).length ? '확인 필요' : '다시 요청') : '') : reviewing(job) ? '확인 대기' : unreadReplies(job.id).length > 0 ? '답장 도착' : fresh && job.kind !== 'pressing' ? '새 제안' : '';
+            const text = failed ? (attemptsOf(job).length ? '확인 필요' : '다시 요청') : reviewing(job) ? '확인 대기' : unreadReplies(job.id).length > 0 ? '답장 도착' : fresh && job.kind !== 'pressing' ? '새 제안' : '';
             return text && <em className="svc-mount-badge" data-alert={failed || undefined}>{text}</em>;
           })()}
           <span className="svc-mount-tag" aria-hidden="true">{tagNo(job.id)}</span>
@@ -749,7 +749,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const summary = failed ? job.error : summaryOf(job);
     return (
       <div className="svc-latest-info">
-        <small className="eyebrow" data-failed={failed || undefined}>{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>
+        {/* 상태(확인 필요 · 다시 요청)는 그림의 띠가 맡으므로 모든 방이 같은 LATEST를 쓴다 */}
+        <small className="eyebrow">LATEST · {KIND_LABEL[job.kind]}</small>
         <b>{describe(job).subject}</b>
         {summary && <span className="svc-latest-summary">{summary}</span>}
         <small>{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
@@ -919,15 +920,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         </div>
       </div>;
     } else if (done && isHoldPrep(job)) {
-      // Hold 준비: 만든 상품컷과 Hold에 담았다는 안내
+      // Hold 준비: 만든 상품컷. Hold에 담았다는 안내는 쪽지 칸의 기록에 있다
       const c = (job.result as { candidate?: Candidate } | null)?.candidate;
       body = <div className="pane-body is-waiting">
         {c ? board([candidateItem(c, job.id, imgUrl(c.image))])
           // eslint-disable-next-line @next/next/no-img-element
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
-        <div className="pane-note">
-          <p className="pane-wait">{heldOf(job.id) ? `「${input.name || c?.name}」을 상품컷으로 정리해 Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.` : 'Hold에서 빼 두신 옷이에요.'}</p>
-        </div>
       </div>;
     } else if (done && job.kind === 'purchase') {
       const r = job.result as PurchaseResult;
@@ -1014,35 +1012,17 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           </div>
           : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
-        <div className="pane-note">
-          {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
-            : <p className="pane-wait">{review && pressed && repair ? '상품컷을 다시 손봤어요. 보시고 마음에 드시면 진열해 주세요. 지금 상품컷은 그대로 두었어요.'
-              : pressed && repair ? '수선한 상품컷으로 진열을 바꿔 두었어요.'
-              : repair && job.status === 'running' ? '맡기신 옷을 정성껏 수선하고 있어요. 마치는 대로 이곳에서 보여 드릴게요.'
-              : repair ? '수선 맡기신 옷을 잘 받아 두었어요. 앞의 일을 마치는 대로 바로 시작할게요.'
-              : review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
-              : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
-              : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷과 분류를 마치는 대로 진열장에 걸어 드릴게요.'
-              : status.enabled ? '맡기신 옷을 잘 받아 두었어요. 앞의 옷을 마치는 대로 손질을 시작할게요.' : '맡기신 옷을 잘 받아 두었어요. 상단바에서 AI 연결을 켜 주시면 손질을 시작할게요.'}</p>}
-          {pressed && !repair && <PressFacts r={pressed} />}
-        </div>
+        {/* 진행 안내(접수 · 손질 중 · 확인 대기 · 진열 · 실패)는 오른쪽 쪽지 칸의 기록이 맡는다. 여기에는 분류 정보만 둔다 */}
+        {pressed && !repair && <div className="pane-note"><PressFacts r={pressed} /></div>}
       </div>;
     } else {
-      // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진)과 안내
+      // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진). 진행 안내는 오른쪽 쪽지 칸의 기록에 있다
       body = <div className="pane-body is-waiting">
         {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {baseItems.length ? board(baseItems)
           : photos.length > 1 ? <div className="compare-photos">{photos.map((src, i) => <img key={i} src={src} alt={`후보 ${i + 1}`} />)}</div>
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
-        <div className="pane-note">
-          {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
-            : <p className="pane-wait">{job.status === 'running'
-              ? '말씀하신 내용에 맞춰 제안을 준비하고 있어요. 준비되는 대로 이 방에 걸어 드릴게요.'
-              : status.enabled ? '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.' : '요청 잘 받았어요. 상단바에서 AI 연결을 켜 주시면 준비를 시작할게요.'}</p>}
-        </div>
       </div>;
     }
 
