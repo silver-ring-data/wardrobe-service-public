@@ -78,18 +78,16 @@ export function demoJobs(scene?: string): JobView[] {
       input: { clothes_id: 900001, name: '도톰 부클 레그워머' } }),
     job({ id: 53, kind: 'pressing', status: 'pending', created_at: ago(4), src: local('demo/skirt-check.jpg'), input: { clothes_id: 900002, name: '핑크 체크 플레어 미니스커트' } }),
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
-    // 검수 불통과: 시도한 사진과 검수 의견이 남아 주인이 보고 고르거나 고칠 점을 다듬어 다시 만든다
+    // 검수 불통과: 한 번 만든 사진과 검수 의견이 남아 주인이 보고 고르거나, 이 사진으로 이어서 고치거나, 처음부터 다시 만든다
     job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37] },
       error: '착샷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',
       result: { attempts: [
-        { image: local('demo/look-duffle.jpg'), problems: ['가방이 상품컷보다 세로로 길어 보여요. 납작한 정사각형으로 고쳐 주세요.'] },
         { image: local('demo/look-mustang.jpg'), problems: ['레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.'] },
       ], comment: '포근한 무스탕에 레그워머로 겨울 무드를 더했어요.' } }),
     job({ id: 58, kind: 'pressing', status: 'failed', created_at: ago(50), updated_at: ago(44), src: local('originals/legwarmer-ivory-support.webp'), input: { clothes_id: 900006, name: '부클 레그워머 차콜' },
       error: '상품컷 검수 불통과: 색이 원본보다 어두워요.',
       result: { attempts: [
         { image: local('products/scarfleg-00000000-38-v1.png'), problems: ['색이 원본보다 어두워요. 흰색이 섞인 차콜로 고쳐 주세요.'] },
-        { image: local('products/scarfleg-00000000-37-v1.png'), problems: ['원본의 차콜 대신 아이보리로 보여요.'] },
       ], analysis: { seg: 'scarfleg', subtype: '레그워머', name: '도톰 부클 레그워머', option: '차콜' } } }),
     // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
     job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', current: local('products/scarfleg-00000000-37-v1.png') },

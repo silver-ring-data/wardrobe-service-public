@@ -677,18 +677,21 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     let body: React.ReactNode = null;
     const tries = attemptsOf(job);
     if (tries.length) {
-      // 검수에서 떨어진 사진들: n차 사진과 검수 의견. 괜찮으면 골라 쓰고, 아니면 고칠 점을 다듬어 다시 만든다
+      // 검수에서 떨어진 사진과 검수 의견. 괜찮으면 골라 쓰고, 착샷은 이 사진을 기준으로 이어서 고치거나 처음부터 다시 만든다.
+      // 상품컷의 「다시 손질」은 고칠 점을 적으면 마지막 사진을 기준으로 이어서, 비우면 처음부터 만든다 (repressJob)
       body = <div className="pane-body is-waiting">
         <div className="compare-photos press-review try-list">
           {tries.map((t, i) => <figure key={t.image}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
-            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
+            <figcaption>{tries.length > 1 && `${i + 1}차`}{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
         <div className="pane-note">
-          <p className="pane-wait" data-state="error">매장 검수 기준에 조금 못 미쳤어요. 사진을 보시고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 적어 다시 맡겨 주세요.</p>
+          <p className="pane-wait" data-state="error">{job.kind === 'look_image'
+            ? '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를, 거의 마음에 드시면 「이 사진으로 이어서」로 고칠 점만 알려 주세요. 처음부터 새로 찍으려면 아래 「처음부터 다시」를 눌러 주세요.'
+            : '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를 눌러 주세요. 아래 「다시 손질」에 고칠 점을 적으시면 이 사진을 바탕으로 고치고, 비워 두시면 처음부터 다시 만들어 드려요.'}</p>
         </div>
       </div>;
     } else if (shotResult) {
@@ -865,7 +868,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}
               {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
               {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 다시 준비할게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="이 사진으로 이어서" initial={attemptsOf(job).at(-1)!.problems.join(' ')} placeholder="고칠 점 (예: 가방을 어깨에)" submit="이어서 맡기기"
+                onSubmit={fix => act(() => retryWithFixJob(job.id, fix, attemptsOf(job).length - 1), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="처음부터 다시" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
               {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡아 두었어요.')}>다시 맡기기</button>
