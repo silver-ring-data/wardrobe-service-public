@@ -9,6 +9,7 @@ import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
+import { keepMarks, markedIds } from '@/lib/item-marks';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -357,7 +358,7 @@ export function cleanCandidateLooks(raw: unknown, owned: Item[], candidate?: Can
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (!item_ids.length || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), new Set(byId.keys())), item_ids });
   }
   return looks.slice(0, 3);
 }
@@ -398,15 +399,20 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
   return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}) };
 }
 
-/** 이어서 묻기의 답. item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다) */
-export type QuestionResult = { answer: string; item_ids: number[] };
+/**
+ * 이어서 묻기의 답. answer는 한두 문장 결론, points는 짧은 항목(예전 답에는 없다).
+ * 글 속 `{{옷 id}}`는 화면이 옷 칩으로 바꾼다(item-marks.ts). item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다)
+ */
+export type QuestionResult = { answer: string; points?: string[]; item_ids: number[] };
 
 export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const o = (raw ?? {}) as Record<string, unknown>;
-  const answer = str(o.answer, 800);
-  if (!answer) throw new JobError('답이 비어 있습니다.');
   const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
-  return { answer, item_ids: [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id)))].slice(0, 8) };
+  const answer = keepMarks(str(o.answer, 400), ids);
+  if (!answer) throw new JobError('답이 비어 있습니다.');
+  const points = (Array.isArray(o.points) ? o.points : []).map(p => keepMarks(str(p, 200), ids)).filter(Boolean).slice(0, 5);
+  const item_ids = [...new Set([...(Array.isArray(o.item_ids) ? o.item_ids : []).map(Number), ...[answer, ...points].flatMap(markedIds)].filter(id => ids.has(id)))].slice(0, 8);
+  return { answer, ...(points.length ? { points } : {}), item_ids };
 }
 
 export type OutfitLook = { title: string; reason: string; item_ids: number[] };
@@ -430,7 +436,7 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (item_ids.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), ids), item_ids });
   }
   return { looks: looks.slice(0, 3) };
 }

@@ -518,10 +518,13 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
   ].join('\n');
 }
 
+/** 답장·코디 이유에서 옷을 가리키는 방법. 화면이 {{id}}를 옷 칩(사진 + 이름)으로 바꾼다 (src/lib/item-marks.ts) */
+const MARK_RULE = '처음 가리킬 때 이름 대신 {{옷 id}}를 쓴다(예: 「{{123}}에 {{45}}를 더하면 단정해요」). 화면이 사진이 달린 옷 이름으로 바꿔 보여 준다. 같은 옷을 다시 말할 때는 짧은 이름(예: 「그 셔츠」)으로 쓴다';
+
 // ── 컨시어지: 이어서 묻기 ────────────────────────────
 const QUESTION_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'item_ids'],
-  properties: { answer: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids'],
+  properties: { answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } } },
 };
 const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '구매 상담', compare: '구매 상담(후보 비교)' };
 
@@ -535,7 +538,9 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     TONE,
     '',
     '[규칙]',
-    '- answer: 질문에 대한 답. 4문장 이내 존댓말. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    '- answer: 질문에 대한 결론. 1~2문장 해요체로 먼저 답한다',
+    '- points: 결론을 뒷받침하는 짧은 항목 0~4개. 한 항목은 한 문장(40자 안팎)으로, 줄글로 길게 쓰지 않는다. 결론만으로 충분하면 빈 배열',
+    `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '',
@@ -584,7 +589,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     `- 오늘은 ${today}이다. 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
     '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
     '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
-    '- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
+    `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
     '',
     '[요청]',
