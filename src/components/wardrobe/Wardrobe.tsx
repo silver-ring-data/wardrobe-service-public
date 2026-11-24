@@ -179,13 +179,20 @@ export function Wardrobe({ initialItems, initialFloor, dataMode, readOnly = fals
   }, [floor, mode, expanded]);
 
   // 옷장은 2층(의류)에서 시작한다. 페이지 이동 뒤 맨 위로 올리는 동작, 글꼴·그림이 늦게 들어와 높이가 바뀌는 것보다
-  // 늦게도 맞추도록 몇 번 다시 맞추고, 사용자가 먼저 움직이면 멈춘다
+  // 늦게도 맞추도록 몇 번 다시 맞추고, 사용자가 먼저 움직이면 멈춘다.
+  // 스크롤바 끌기처럼 입력 이벤트가 없는 스크롤도 있으므로, 마지막으로 맞춘 위치에서 벗어나 있으면 사용자가 움직인 것으로 본다
   useEffect(() => {
     const target = floorFromHash(initialFloor);
     try { history.scrollRestoration = 'manual'; } catch { /* 무시 */ }
     let stopped = false;
+    let snappedY: number | null = null;
     const stop = () => { stopped = true; };
-    const snap = () => { if (!stopped) document.getElementById('building-floor-' + target)?.scrollIntoView({ behavior: 'instant', block: 'start' }); };
+    const snap = () => {
+      if (stopped) return;
+      if (snappedY != null && Math.abs(window.scrollY - snappedY) > 2) { stopped = true; return; }
+      document.getElementById('building-floor-' + target)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+      snappedY = window.scrollY;
+    };
     const timers = [0, 120, 400, 900, 1600].map(ms => setTimeout(() => requestAnimationFrame(snap), ms));
     document.fonts?.ready.then(() => requestAnimationFrame(snap));
     const events = ['wheel', 'keydown', 'pointerdown', 'touchstart'] as const;
