@@ -16,7 +16,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -396,7 +396,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -707,7 +707,8 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
