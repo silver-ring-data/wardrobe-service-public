@@ -177,8 +177,10 @@ function buildRibbon(room: HTMLElement): Ribbon | null {
   svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
   tail.setAttribute('transform', `translate(${end} ${yM}) rotate(158)`);
   const main = sample(band, d);
-  // 돌아가는 길: 꼬리 위에서 시작해 왼쪽 가장자리로 올라가 작업실 줄의 모서리에서 리본과 만난다
-  const back = ret ? sample(ret, `M${end + 6},${yM - 10} Q${L},${yM - 10} ${L},${yM - r - 10} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
+  // 돌아가는 길: 결과 줄의 리본 위(꼬리 바로 앞)에서 갈라져 왼쪽 가장자리로 올라가, 작업실 줄의 모서리에서 리본과 만난다.
+  // 양 끝이 모두 리본 위에 있어 끊겨 보이지 않는다
+  const fork = end + 34;
+  const back = ret ? sample(ret, `M${fork},${yM} Q${L},${yM} ${L},${yM - r} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
   return { ...main, back, join: nearestOn(main, L + r, yK) };
 }
 const nearestOn = (rib: Path, x: number, y: number) => {
