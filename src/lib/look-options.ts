@@ -1,4 +1,4 @@
-// 착샷 선택지 (모델·얼굴 스타일·헤어·배경). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
+// 착샷 선택지 (모델·얼굴 스타일·헤어·배경·시간대). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
 // 결정 기록: GitHub 이슈 #4
 import type { Item } from './wardrobe';
 
@@ -43,6 +43,8 @@ export const BACKGROUNDS = [
   { key: 'street', label: '도심 거리', prompt: '차분한 유럽풍 도심 거리. 배경은 흐릿하게' },
   { key: 'park', label: '공원', prompt: '초록 나무가 있는 공원 산책길. 배경은 흐릿하게' },
   { key: 'beach', label: '바닷가', prompt: '맑은 날 바닷가 모래사장. 배경은 흐릿하게' },
+  { key: 'office', label: '사무실', prompt: '창이 넓고 정돈된 현대적인 사무실. 배경은 흐릿하게' },
+  { key: 'home', label: '집 실내', prompt: '자연광이 드는 아늑한 거실. 배경은 흐릿하게' },
   { key: 'custom', label: '직접 적기' },
 ] as const;
 export type Background = (typeof BACKGROUNDS)[number]['key'];
@@ -53,6 +55,24 @@ export function backgroundPrompt(key?: string, note?: string): string {
   const b = BACKGROUNDS.find(x => x.key === key && 'prompt' in x) ?? BACKGROUNDS[0];
   return 'prompt' in b ? b.prompt : '';
 }
+
+/** 착샷 시간대. auto는 배경에 맞는 자연스러운 빛을 작업자가 고른다 */
+export const SHOT_TIMES = [
+  { key: 'auto', label: '배경에 맞게' },
+  { key: 'morning', label: '아침', prompt: '맑은 아침, 부드럽고 낮은 각도의 햇빛' },
+  { key: 'day', label: '한낮', prompt: '밝은 한낮, 고르게 퍼진 자연광' },
+  { key: 'sunset', label: '노을', prompt: '해 질 녘, 따뜻한 노을빛' },
+  { key: 'night', label: '밤', prompt: '밤, 가로등과 실내 조명이 비추는 분위기' },
+] as const;
+export type ShotTime = (typeof SHOT_TIMES)[number]['key'];
+export const isShotTime = (v: string): v is ShotTime => SHOT_TIMES.some(t => t.key === v);
+/** 착샷 프롬프트에 넣을 시간대 설명 (auto나 모르는 값이면 빈 문자열) */
+export function timePrompt(key?: string): string {
+  const t = SHOT_TIMES.find(x => x.key === key && 'prompt' in x);
+  return t && 'prompt' in t ? t.prompt : '';
+}
+/** 착샷 메모 길이 상한. 요청 창과 서버 액션이 같이 쓴다 */
+export const SHOT_MEMO_MAX = 120;
 
 /** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
 export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, 'auto'> {

@@ -5,7 +5,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
-import { FACE_STYLES, isBackground, isHair, isLookModel } from '@/lib/look-options';
+import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
@@ -156,13 +156,15 @@ export async function requestOutfit(request: string, baseIds: number[]): Promise
 
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
   const background = p.background && isBackground(p.background) ? p.background : 'studio';
   const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
   if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
+  const time = p.time && isShotTime(p.time) && p.time !== 'auto' ? p.time : '';
+  const memo = (p.memo ?? '').trim().slice(0, SHOT_MEMO_MAX);
   const item_ids = wardrobeIds(p.item_ids, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
@@ -172,7 +174,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
     const id = await createJob('look_image', {
-      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(face ? { face } : {}),
+      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
@@ -285,10 +287,10 @@ export async function acceptAttemptJob(id: number, index: number): Promise<Resul
   try { await acceptAttempt(id, Number(index)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다 */
-export async function retryWithFixJob(id: number, fix: string): Promise<Result> {
+/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다 */
+export async function retryWithFixJob(id: number, fix: string, baseIndex?: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await retryWithFix(id, String(fix || '')); return { ok: true }; } catch (e) { return failure(e); }
+  try { await retryWithFix(id, String(fix || ''), baseIndex == null ? undefined : Number(baseIndex)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 프레싱 룸: 확인한 상품컷을 진열에 건다 */

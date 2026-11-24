@@ -16,7 +16,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -249,14 +249,22 @@ async function localCheck(file: string): Promise<string[]> {
 /** 검수에서 떨어진 시도 한 번: 만든 파일과 검수 의견 */
 type Attempt = { file: string; problems: string[] };
 
+/**
+ * 이미지 생성은 한 번만 한다. 검수에서 떨어지면 다시 만들지 않고 사진과 의견을 남겨 주인이 고르게 한다
+ * (이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시). 다시 만들기는 이미지 사용량이 크다 (docs/adr/0015)
+ */
+const IMAGE_TRIES = 1;
+
 async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
   let fix: string[] = [];
   const attempts: Attempt[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  // 결과 파일을 저장하지 않은 경우만 한 번 더 시킨다 (생성 결과를 받지 못해 검수할 사진이 없다)
+  for (let attempt = 1, saved = 0; saved < IMAGE_TRIES && attempt <= IMAGE_TRIES + 1; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
     await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work);
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
+    saved++;
     const local = await localCheck(out);
     const review = local.length ? { pass: false, problems: local }
       : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [original, out], {
@@ -396,7 +404,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; base?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -693,7 +701,7 @@ type ShotContext = {
   body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
-function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[]): string {
+function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[], hasBase = false): string {
   const b = ctx.body;
   const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
   const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
@@ -712,7 +720,9 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    ...(hasBase ? [`${ctx.items.length + (hasFace ? 2 : 1)}번: 지난 착샷. 주인이 이 사진을 기준으로 골랐다. 구도·자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다`] : []),
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
@@ -731,12 +741,14 @@ async function processLookImage(job: Job, work: string) {
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
   let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  // 「이 사진으로 이어서」: 주인이 고른 지난 착샷을 마지막 참고 사진으로 넣고, 고칠 점만 반영하게 한다
+  const base = job.input.base ? await download(job.input.base, path.join(work, 'base')) : '';
   const attempts: Attempt[] = [];
   let comment = '';
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
-    await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    await imagegen(lookPrompt(job, ctx, out, hasFace, fix, !!base), base ? [...refs, base] : refs, out, work);
     // 룩북 지면과 같은 3:4로 자른다. 검수도 자른 사진으로 해서 신발이 잘렸으면 다시 만든다
     const shot = await cropToLookbook(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
