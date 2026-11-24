@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { getAiStatus, listAiJobs } from '@/app/ai-job-actions';
-import { getItems } from '@/lib/data';
+import { getHeld, getItems } from '@/lib/data';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { AiDesk } from '@/components/site/AiDesk';
 import { PageFade } from '@/components/site/PageFade';
@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: '컨시어지' };
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
   const openId = Number(await open) || undefined;
-  const [status, jobs, { items, mode }] = await Promise.all([getAiStatus(), listAiJobs(), getItems()]);
+  // Hold에 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
+  const [status, jobs, { items: owned, mode }, held] = await Promise.all([getAiStatus(), listAiJobs(), getItems(), getHeld()]);
+  const items = [...owned, ...held];
   // 로컬 모드 개발 서버에서는 예시 요청으로 화면 배치를 확인한다 (?demo=busy·away·guest·empty로 장면을 고른다)
   if (!supabaseEnabled() && process.env.NODE_ENV === 'development') {
     const demo = await import('@/data/demo-jobs');

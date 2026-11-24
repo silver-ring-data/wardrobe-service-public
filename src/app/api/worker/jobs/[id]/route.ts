@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, cleanAttempts, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanAttempts, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { isCandidateId } from '@/lib/candidate';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
-import { getAllItems } from '@/lib/worker-wardrobe';
+import { getAllItems, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 
 // AI 작업 하나 (PC 작업자 전용)
 // GET: 입력 사진 · POST: { action: 'start' | 'done' | 'fail', result?, error? }
@@ -41,20 +42,24 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
-      await finishJob(id, cleanQuestion(body.result, await getAllItems()));
+      await finishJob(id, cleanQuestion(body.result, await getAllItemsWithHeld()));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'outfit') {
       const job = await getJob(id);
       const base = Array.isArray(job.input.base_ids) ? (job.input.base_ids as unknown[]).map(Number) : [];
-      const result = cleanOutfit(body.result, await getAllItems(), base);
+      // Hold의 옷(아직 사지 않은 옷)은 기준 옷으로 고른 때만 코디에 넣는다
+      const all = await getAllItemsWithHeld();
+      const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base);
       if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, result);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'look_image') {
       // 완성돼도 룩북에 붙이지 않는다. 주인이 컨시어지에서 보고 저장한다 (saveShotToLookbook)
-      await finishJob(id, cleanLookImage(body.result));
+      const result = cleanLookImage(body.result);
+      await finishJob(id, result);
+      await dropBase(await getJob(id), result.image);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'pressing') {

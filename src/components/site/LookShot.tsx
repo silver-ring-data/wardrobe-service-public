@@ -2,14 +2,14 @@
 import { announceJobs } from './ConciergeBell';
 import { useEffect, useRef, useState } from 'react';
 import { getModelFaceView, requestLookImage, type ModelFaceView } from '@/app/ai-job-actions';
-import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
 
 export type ShotTarget = { look_id?: string; title: string; item_ids: number[] };
 
 const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.label ?? key;
 
 /**
- * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어, 배경(직접 적기 가능).
+ * 착샷 요청 입력: 모델(4종, 「현재 나의 외형」은 개발 예정), 얼굴 있는 AI 모델이면 이번에 쓸 얼굴, 헤어, 배경(직접 적기 가능), 시간대, 메모.
  * 착샷 만들기 창과 컨시어지 「새 요청 · 착샷」이 함께 쓴다.
  * 착샷은 완성돼도 룩북에 저절로 실리지 않는다. 컨시어지에서 보고 「룩북에 저장」(룩북 코디였다면 「룩북 착샷 바꾸기」)을 눌러야 실린다.
  */
@@ -18,6 +18,8 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
   const [hair, setHair] = useState('auto');
   const [background, setBackground] = useState('studio');
   const [backgroundNote, setBackgroundNote] = useState('');
+  const [time, setTime] = useState('auto');
+  const [memo, setMemo] = useState('');
   const [faces, setFaces] = useState<ModelFaceView>(null);
   const [face, setFace] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,7 +31,7 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
     e.preventDefault();
     setBusy(true);
     try {
-      const r = await requestLookImage({ ...target, model, hair, background, background_note: backgroundNote, ...(model === 'face' && face ? { face } : {}) });
+      const r = await requestLookImage({ ...target, model, hair, background, background_note: backgroundNote, time, memo, ...(model === 'face' && face ? { face } : {}) });
       if (!r.ok) return onDone(r.error, false);
       onDone(`「${target.title}」 착샷을 요청했어요. 도착하면 컨시어지에서 보고 룩북에 저장할 수 있어요.`, true);
     } finally { setBusy(false); }
@@ -77,8 +79,16 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
         </select>
       </label>
       {background === 'custom' && <label className="field">원하는 배경
-        <input value={backgroundNote} maxLength={80} placeholder="예: 벚꽃이 핀 한강 산책로, 해 질 녘" onChange={e => setBackgroundNote(e.target.value)} />
+        <input value={backgroundNote} maxLength={80} placeholder="예: 벚꽃이 핀 한강 산책로" onChange={e => setBackgroundNote(e.target.value)} />
       </label>}
+      <label className="field">시간대
+        <select value={time} onChange={e => setTime(e.target.value)}>
+          {SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}
+        </select>
+      </label>
+      <label className="field">메모 (선택)
+        <textarea value={memo} maxLength={SHOT_MEMO_MAX} rows={2} placeholder="예: 가방은 어깨에 메고, 걷는 듯한 자세로 부탁드려요" onChange={e => setMemo(e.target.value)} />
+      </label>
       <p className="muted">이미지 생성은 구독 사용량을 써요. 한 장에 1~3분 걸려요.</p>
       <div className="button-row">
         {onCancel && <button type="button" className="quiet" onClick={onCancel}>닫기</button>}

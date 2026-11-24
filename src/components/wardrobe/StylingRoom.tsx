@@ -93,8 +93,8 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
   const [board, setBoard] = useState(false);
-  const request = useConciergeRequest(api.items, m => onMessage?.(m + ' 컨시어지에서 확인하실 수 있어요.'));
-  const chosen = api.selection.map(id => api.items.find(x => x.id === id)).filter((x): x is Item => !!x);
+  const request = useConciergeRequest([...api.items, ...api.held], m => onMessage?.(m + ' 컨시어지에서 확인하실 수 있어요.'));
+  const chosen = api.selection.map(api.find).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
     .map(slot => ({ slot, items: chosen.filter(item => fittingSlot(item) === slot) }))
