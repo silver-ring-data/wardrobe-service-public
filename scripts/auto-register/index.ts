@@ -16,7 +16,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -249,14 +249,22 @@ async function localCheck(file: string): Promise<string[]> {
 /** 검수에서 떨어진 시도 한 번: 만든 파일과 검수 의견 */
 type Attempt = { file: string; problems: string[] };
 
+/**
+ * 이미지 생성은 한 번만 한다. 검수에서 떨어지면 다시 만들지 않고 사진과 의견을 남겨 주인이 고르게 한다
+ * (이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시). 다시 만들기는 이미지 사용량이 크다 (docs/adr/0015)
+ */
+const IMAGE_TRIES = 1;
+
 async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
   let fix: string[] = [];
   const attempts: Attempt[] = [];
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  // 결과 파일을 저장하지 않은 경우만 한 번 더 시킨다 (생성 결과를 받지 못해 검수할 사진이 없다)
+  for (let attempt = 1, saved = 0; saved < IMAGE_TRIES && attempt <= IMAGE_TRIES + 1; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
     await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work);
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
+    saved++;
     const local = await localCheck(out);
     const review = local.length ? { pass: false, problems: local }
       : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [original, out], {
@@ -396,7 +404,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; base?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
@@ -518,10 +526,13 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
   ].join('\n');
 }
 
+/** 답장·코디 이유에서 옷을 가리키는 방법. 화면이 {{id}}를 옷 칩(사진 + 이름)으로 바꾼다 (src/lib/item-marks.ts) */
+const MARK_RULE = '처음 가리킬 때 이름 대신 {{옷 id}}를 쓴다(예: 「{{123}}에 {{45}}를 더하면 단정해요」). 화면이 사진이 달린 옷 이름으로 바꿔 보여 준다. 같은 옷을 다시 말할 때는 짧은 이름(예: 「그 셔츠」)으로 쓴다';
+
 // ── 컨시어지: 이어서 묻기 ────────────────────────────
 const QUESTION_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'item_ids'],
-  properties: { answer: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids'],
+  properties: { answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } } },
 };
 const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '구매 상담', compare: '구매 상담(후보 비교)' };
 
@@ -535,7 +546,9 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     TONE,
     '',
     '[규칙]',
-    '- answer: 질문에 대한 답. 4문장 이내 존댓말. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    '- answer: 질문에 대한 결론. 1~2문장 해요체로 먼저 답한다',
+    '- points: 결론을 뒷받침하는 짧은 항목 0~4개. 한 항목은 한 문장(40자 안팎)으로, 줄글로 길게 쓰지 않는다. 결론만으로 충분하면 빈 배열',
+    `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '',
@@ -584,7 +597,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     `- 오늘은 ${today}이다. 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
     '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
     '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
-    '- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
+    `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
     '',
     '[요청]',
@@ -688,7 +701,7 @@ type ShotContext = {
   body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
-function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[]): string {
+function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[], hasBase = false): string {
   const b = ctx.body;
   const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
   const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
@@ -707,7 +720,9 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[참고 이미지]',
     ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
     ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}. 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    ...(hasBase ? [`${ctx.items.length + (hasFace ? 2 : 1)}번: 지난 착샷. 주인이 이 사진을 기준으로 골랐다. 구도·자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다`] : []),
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
+    ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
     '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
@@ -726,12 +741,14 @@ async function processLookImage(job: Job, work: string) {
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
   let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  // 「이 사진으로 이어서」: 주인이 고른 지난 착샷을 마지막 참고 사진으로 넣고, 고칠 점만 반영하게 한다
+  const base = job.input.base ? await download(job.input.base, path.join(work, 'base')) : '';
   const attempts: Attempt[] = [];
   let comment = '';
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
-    await imagegen(lookPrompt(job, ctx, out, hasFace, fix), refs, out, work);
+    await imagegen(lookPrompt(job, ctx, out, hasFace, fix, !!base), base ? [...refs, base] : refs, out, work);
     // 룩북 지면과 같은 3:4로 자른다. 검수도 자른 사진으로 해서 신발이 잘렸으면 다시 만든다
     const shot = await cropToLookbook(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([

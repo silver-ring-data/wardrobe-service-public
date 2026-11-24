@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
-import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { markedIds, plainMarks, splitMarks } from '@/lib/item-marks';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { cat, type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
@@ -285,6 +286,25 @@ function ItemList({ items, caption, onOpen, rows }: { items: Item[]; caption?: (
   ))}</ul>;
 }
 
+/**
+ * 컨시어지 글 속 옷 표시(`{{옷 id}}`, item-marks.ts)를 옷 칩(작은 사진 + 이름)으로 그린다. 누르면 그 옷 상세를 연다.
+ * 옷장에 없는 옷이면 표시를 지운다
+ */
+function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>; onOpen: (it: Item) => void }) {
+  return <>{splitMarks(text).map((part, i) => {
+    if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
+    const it = byId.get(part);
+    if (!it) return null;
+    return (
+      <button key={i} type="button" className="item-chip" onClick={() => onOpen(it)} title={it.name} aria-label={it.name + ' 상세 보기'}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+        <span>{it.name}</span>
+      </button>
+    );
+  })}</>;
+}
+
 /** 쪽지 남기기 칸. 쪽지(질문)는 원래 요청에 붙고, 답장이 오면 그 아래에 이어진다 */
 function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: string) => void }) {
   const [text, setText] = useState('');
@@ -507,7 +527,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     announceJobs();
   };
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
-    const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
+    // 룩북은 옷 칩을 그리지 않으므로 옷 표시를 이름으로 바꿔 저장한다
+    const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: plainMarks(look.reason, id => byId.get(id)?.name), mood: '' });
     setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
@@ -534,7 +555,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
+    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; face?: { style?: string };
       candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
@@ -553,7 +574,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
     const detail = job.kind === 'look_image'
       ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
-        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`].filter(Boolean).join(' · ')
+        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`,
+        input.time && SHOT_TIMES.find(t => t.key === input.time)?.label].filter(Boolean).join(' · ')
       : '';
     return { input, baseItems, thumb, subject, detail, photos };
   };
@@ -664,7 +686,16 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           <p>이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.</p>
         </header>
         {/* 쪽지와 답장은 넘치면 이 안에서만 스크롤하고, 남기기 칸은 늘 보이게 둔다 */}
-        <div className="qa-list">
+        <div className="qa-list" data-job={job.id} ref={el => {
+          // 창을 처음 열었을 때만 최신 쪽지가 보이게 맨 아래로 내린다 (새로 고칠 때마다 내리면 읽던 자리를 잃는다)
+          // 창이 펼쳐지는 동안은 높이가 잡히지 않아, 펼쳐진 뒤에 내린다
+          if (el && el.dataset.scrolled !== String(job.id)) {
+            el.dataset.scrolled = String(job.id);
+            const toEnd = () => { el.scrollTop = el.scrollHeight; };
+            requestAnimationFrame(toEnd);
+            setTimeout(toEnd, 450);
+          }
+        }}>
           {asked.length === 0 && <p className="qa-none">아직 주고받은 쪽지가 없어요.</p>}
           {asked.map(q => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
@@ -673,10 +704,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 <p className="qa-q"><small>내 쪽지 · {ago(q.created_at, now)}</small>{String(q.input.question ?? '')}</p>
                 {r ? <div className="qa-a">
                   <small>MAISON EUN 답장</small>
-                  <p>{r.answer}</p>
+                  <p className="qa-lead"><Marked text={r.answer} byId={byId} onOpen={peek.open} /></p>
+                  {r.points?.length ? <ul className="qa-points">{r.points.map((p, k) => <li key={k}><Marked text={p} byId={byId} onOpen={peek.open} /></li>)}</ul> : null}
+                  {/* 예전 답장은 글에 옷 표시가 없으므로 추천한 옷을 칩으로 따로 보인다 */}
                   {r.item_ids.length > 0 && <div className="qa-items">
-                    <ItemList items={itemsOf(r.item_ids)} onOpen={peek.open} />
-                    <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>Styling room에 담기</button>
+                    {!markedIds([r.answer, ...(r.points ?? [])].join(' ')).length && <p className="qa-chips"><Marked text={r.item_ids.map(id => `{{${id}}}`).join(' ')} byId={byId} onOpen={peek.open} /></p>}
+                    <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>추천하신 옷 {itemsOf(r.item_ids).length}벌을 Styling room에 담기</button>
                   </div>}
                 </div> : q.status === 'failed'
                   ? <p className="qa-a" data-state="error">{failNote(q.error)} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 전해 드렸어요.')}>다시 남기기</button></p>
@@ -714,7 +747,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           </span>
           <h2>{subject}</h2>
           {/* 한마디는 문장마다 줄을 바꾼다 */}
-          {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}>{line}</span>)}</p>}
+          {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}><Marked text={line} byId={byId} onOpen={peek.open} /></span>)}</p>}
         </div>
         {/* 우편 소인처럼 찍힌 상태 도장: 위에 매장 이름, 가운데 상태, 아래 날짜 (도착하면 도착일, 아니면 접수일) */}
         <span className="postmark" role="img" aria-label={`${statusLabel(job)} · ${kst(done ? job.updated_at : job.created_at).full}`} title={statusLabel(job)}>
@@ -726,18 +759,21 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     let body: React.ReactNode = null;
     const tries = attemptsOf(job);
     if (tries.length) {
-      // 검수에서 떨어진 사진들: n차 사진과 검수 의견. 괜찮으면 골라 쓰고, 아니면 고칠 점을 다듬어 다시 만든다
+      // 검수에서 떨어진 사진과 검수 의견. 괜찮으면 골라 쓰고, 착샷은 이 사진을 기준으로 이어서 고치거나 처음부터 다시 만든다.
+      // 상품컷의 「다시 손질」은 고칠 점을 적으면 마지막 사진을 기준으로 이어서, 비우면 처음부터 만든다 (repressJob)
       body = <div className="pane-body is-waiting">
         <div className="compare-photos press-review try-list">
           {tries.map((t, i) => <figure key={t.image}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
-            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
+            <figcaption>{tries.length > 1 && `${i + 1}차`}{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
         <div className="pane-note">
-          <p className="pane-wait" data-state="error">매장 검수 기준에 조금 못 미쳤어요. 사진을 보시고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 적어 다시 맡겨 주세요.</p>
+          <p className="pane-wait" data-state="error">{job.kind === 'look_image'
+            ? '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를, 거의 마음에 드시면 「이 사진으로 이어서」로 고칠 점만 알려 주세요. 처음부터 새로 찍으려면 아래 「처음부터 다시」를 눌러 주세요.'
+            : '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를 눌러 주세요. 아래 「다시 손질」에 고칠 점을 적으시면 이 사진을 바탕으로 고치고, 비워 두시면 처음부터 다시 만들어 드려요.'}</p>
         </div>
       </div>;
     } else if (shotResult) {
@@ -782,7 +818,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             <h3 className="letter-title">{r.headline}</h3>
             {pl && <>
               {lookTabs(looks, pl)}
-              <p className="look-reason"><b>{pl.title}</b> · {pl.reason}</p>
+              <p className="look-reason"><b>{pl.title}</b> · <Marked text={pl.reason} byId={byId} onOpen={peek.open} /></p>
             </>}
             <h4>겹치는 옷 {dups.length}벌</h4>
             {dups.length ? <ItemList rows items={dups.map(x => x.it)} onOpen={peek.open} caption={it => {
@@ -825,7 +861,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {pl && <>
               <h4>{r.options[r.pick]?.name}로 만든 코디</h4>
               {lookTabs(looks, pl)}
-              <p className="look-reason"><b>{pl.title}</b> · {pl.reason}</p>
+              <p className="look-reason"><b>{pl.title}</b> · <Marked text={pl.reason} byId={byId} onOpen={peek.open} /></p>
             </>}
           </div>
         </div>
@@ -914,7 +950,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}
               {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
               {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 다시 준비할게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="이 사진으로 이어서" initial={attemptsOf(job).at(-1)!.problems.join(' ')} placeholder="고칠 점 (예: 가방을 어깨에)" submit="이어서 맡기기"
+                onSubmit={fix => act(() => retryWithFixJob(job.id, fix, attemptsOf(job).length - 1), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="처음부터 다시" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
               {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡아 두었어요.')}>다시 맡기기</button>
