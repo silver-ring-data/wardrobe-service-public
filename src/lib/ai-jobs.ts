@@ -9,6 +9,7 @@ import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
+import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
@@ -213,6 +214,19 @@ export function cleanAttempts(raw: unknown): ReviewFailedResult | undefined {
 const attemptsOf = (job: Pick<AiJob, 'status' | 'result'>) =>
   job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
 
+/**
+ * 착샷 「이 사진으로 이어서」의 기준 사진(input.base, products/looks/). 작업자가 참고 사진으로 쓰고,
+ * 결과가 나오거나(완성·사진 고르기) 다른 기준으로 바꾸거나 요청을 지우면 지운다
+ */
+const baseOf = (job: Pick<AiJob, 'input'>) => {
+  const b = job.input.base;
+  return typeof b === 'string' && b.startsWith('products/looks/') ? b : null;
+};
+export async function dropBase(job: Pick<AiJob, 'input'>, keep?: string) {
+  const base = baseOf(job);
+  if (base && base !== keep) await db().storage.from(BUCKET).remove([base]);
+}
+
 /** 시도한 사진 파일을 지운다 (keep은 남긴다) */
 async function dropAttempts(job: Pick<AiJob, 'status' | 'result'>, keep?: string) {
   const files = attemptsOf(job).map(a => a.image).filter(p => p !== keep && ATTEMPT_PREFIXES.some(x => p.startsWith(x)));
@@ -241,6 +255,7 @@ export async function acceptAttempt(id: number, index: number) {
   if (!r || !att) throw new JobError('고를 수 있는 사진이 없습니다.');
   if (job.kind === 'look_image') {
     await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) });
+    await dropBase(job, att.image);
   } else if (job.kind === 'pressing') {
     const clothesId = Number(job.input.clothes_id);
     if (isRepair(job)) {
@@ -257,12 +272,20 @@ export async function acceptAttempt(id: number, index: number) {
   await dropAttempts(job, att.image);
 }
 
-/** 착샷 고쳐서 다시 만들기: 주인이 다듬은 고칠 점을 남기고 다시 대기로 돌린다 (줄마다 하나) */
-export async function retryWithFix(id: number, fix: string) {
+/**
+ * 착샷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
+ * baseIndex가 있으면 그 시도 사진을 기준(input.base)으로 남겨, 작업자가 그 사진에서 고칠 점만 반영한다(「이 사진으로 이어서」).
+ * 없으면 처음부터 새로 만든다
+ */
+export async function retryWithFix(id: number, fix: string, baseIndex?: number) {
   const job = await getJob(id);
   if (job.kind !== 'look_image' || job.status !== 'failed') throw new JobError('다시 만들 수 있는 착샷이 아닙니다.');
-  await dropAttempts(job);
-  const input = { ...job.input, fix: fix.trim().slice(0, 600) };
+  const base = baseIndex == null ? undefined : attemptsOf(job)[baseIndex]?.image;
+  if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없습니다.');
+  await dropAttempts(job, base);
+  await dropBase(job, base);
+  const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const input = { ...rest, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}) };
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }
@@ -299,6 +322,7 @@ export async function deleteJob(id: number) {
   const previous = feedbackOf(job)?.previous?.image;
   if (previous && previous !== staged) await dropStaged(previous);
   await dropAttempts(job);
+  await dropBase(job);
   if (job.kind !== 'question') {
     const { error } = await db().from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
     if (error) throw new JobError('질문을 지우지 못했습니다: ' + error.message);
@@ -360,7 +384,7 @@ export function cleanCandidateLooks(raw: unknown, owned: Item[], candidate?: Can
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (!item_ids.length || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), new Set(byId.keys())), item_ids });
   }
   return looks.slice(0, 3);
 }
@@ -401,15 +425,20 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
   return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}) };
 }
 
-/** 이어서 묻기의 답. item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다) */
-export type QuestionResult = { answer: string; item_ids: number[] };
+/**
+ * 이어서 묻기의 답. answer는 한두 문장 결론, points는 짧은 항목(예전 답에는 없다).
+ * 글 속 `{{옷 id}}`는 화면이 옷 칩으로 바꾼다(item-marks.ts). item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다)
+ */
+export type QuestionResult = { answer: string; points?: string[]; item_ids: number[] };
 
 export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const o = (raw ?? {}) as Record<string, unknown>;
-  const answer = str(o.answer, 800);
-  if (!answer) throw new JobError('답이 비어 있습니다.');
   const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
-  return { answer, item_ids: [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id)))].slice(0, 8) };
+  const answer = keepMarks(str(o.answer, 400), ids);
+  if (!answer) throw new JobError('답이 비어 있습니다.');
+  const points = (Array.isArray(o.points) ? o.points : []).map(p => keepMarks(str(p, 200), ids)).filter(Boolean).slice(0, 5);
+  const item_ids = [...new Set([...(Array.isArray(o.item_ids) ? o.item_ids : []).map(Number), ...[answer, ...points].flatMap(markedIds)].filter(id => ids.has(id)))].slice(0, 8);
+  return { answer, ...(points.length ? { points } : {}), item_ids };
 }
 
 export type OutfitLook = { title: string; reason: string; item_ids: number[] };
@@ -433,7 +462,7 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (item_ids.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: str(o.reason, 400), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), ids), item_ids });
   }
   return { looks: looks.slice(0, 3) };
 }

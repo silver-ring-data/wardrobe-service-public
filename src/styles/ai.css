@@ -364,6 +364,9 @@ html[data-theme=noir] .concierge{--alert:#dc7b68;--ready:#86b89d;--sketch-light:
 .svc-ribbon .band{fill:none;stroke:var(--ribbon);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
 .svc-ribbon .live{fill:none;stroke:var(--ribbon);stroke-linecap:round;stroke-linejoin:round}
 .svc-ribbon .tail{fill:var(--ribbon);stroke:var(--ribbon-edge);stroke-width:1;opacity:.75}
+/* 돌아가는 길: 리본과 구분되는 박음질 선. 다시 맡긴 요청이 지나갈 때만 점이 줄지어 따라 올라간다(.live-return) */
+.svc-ribbon .return{fill:none;stroke:var(--ribbon);stroke-width:1;stroke-dasharray:3 5;stroke-linecap:round;opacity:.5}
+.svc-ribbon .live-return{fill:none;stroke:var(--ribbon);stroke-width:3.2;stroke-linecap:round}
 .svc-room[data-idle] .svc-ribbon{opacity:.45}
 
 /* 세 구역. 접수 · 작업실은 요청이 있으면 결과와 같은 흰 면, 비면 어둡다 */
@@ -558,6 +561,17 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 .pane-notes .qa-a[data-state=error]{color:var(--alert)}
 .pane-notes .qa-items{padding:6px 0 0}
 .pane-notes .qa-items .text-link{font:12px/1.5 'Noto Sans KR',sans-serif}
+.pane-notes .qa-lead{margin:0}
+.qa-points{margin:8px 0 0;padding:8px 0 0;border-top:1px solid var(--line);list-style:none;display:grid;gap:6px;font:13px/1.65 'Noto Sans KR',sans-serif;color:var(--ink)}
+.qa-points li{position:relative;padding-left:12px}
+.qa-points li::before{content:'';position:absolute;left:0;top:.75em;width:5px;height:1px;background:var(--wood)}
+/* 글 속 옷 칩: 작은 사진과 이름. 누르면 옷 상세를 연다 */
+.item-chip{display:inline-flex;align-items:center;gap:5px;max-width:15em;margin:0 2px;padding:1px 8px 1px 2px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:12px/1.5 'Noto Sans KR',sans-serif;vertical-align:middle;cursor:pointer}
+.item-chip:hover{border-color:var(--wood)}
+.item-chip img,.item-chip .ai-thumb-empty{width:22px;height:22px;object-fit:contain;flex:none}
+.item-chip span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.qa-chips{display:flex;flex-wrap:wrap;gap:4px;margin:0}
+.qa-chips .item-chip{margin:0}
 .pane-notes .look-items{grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:10px 8px}
 .pane-notes .look-items img,.pane-notes .look-items .ai-thumb-empty{height:88px}
 .pane-notes .ask-form{flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}

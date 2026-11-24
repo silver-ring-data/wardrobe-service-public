@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
-import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { markedIds, plainMarks, splitMarks } from '@/lib/item-marks';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { cat, type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
@@ -149,13 +150,24 @@ const ZONE_ORDER: Record<string, number> = { wait: 0, work: 1, latest: 2, archiv
 
 // 리본: 방마다 하나. 맡기기 버튼 왼쪽 끝 아래에서 내려와 작업실(대기 · 작업 중)을 → 로 지나고, 오른쪽으로 내려가 최신 결과를 ← 로 지난다. 모서리는 둥글게 꺾는다.
 // 최신 결과에 도착하는 데서 끝나고, 끝은 V자로 자른 꼬리다. 지난 결과는 리본 없이 아래 격자에 놓는다. 줄 높이는 ai.css의 --rail-y와 맞춘다.
+// 돌아가는 길: 다시 맡긴 요청(결과 → 대기)은 리본 끝 옆에서 왼쪽 가장자리를 타고 올라가 작업실 줄로 돌아간다.
+// 처음 맡긴 길과 구분되도록 리본이 아니라 박음질처럼 끊긴 가는 선으로 그리고, 요청이 지나갈 때만 점이 따라 올라간다 (docs/adr/0014).
+// 두 길이 작업실을 한 바퀴 두른다.
 const RAIL_Y = 30, STEP = 3;
-type Ribbon = { d: string; total: number; pts: { x: number; y: number }[] };
+type Path = { d: string; total: number; pts: { x: number; y: number }[] };
+type Ribbon = Path & { back: Path | null; join: number };
+const sample = (el: SVGPathElement, d: string): Path => {
+  el.setAttribute('d', d);
+  const total = el.getTotalLength(), pts: Path['pts'] = [];
+  for (let l = 0; l <= total; l += STEP) { const p = el.getPointAtLength(l); pts.push({ x: p.x, y: p.y }); }
+  return { d, total, pts };
+};
 function buildRibbon(room: HTMLElement): Ribbon | null {
   const run = room.querySelector<HTMLElement>('.svc-run');
   const svg = run?.querySelector<SVGSVGElement>('.svc-ribbon');
   const band = svg?.querySelector<SVGPathElement>('.band');
   const tail = svg?.querySelector<SVGPathElement>('.tail');
+  const ret = svg?.querySelector<SVGPathElement>('.return');
   if (!run || !svg || !band || !tail) return null;
   const top = (sel: string) => run.querySelector<HTMLElement>(sel)?.offsetTop ?? 0;
   const W = run.clientWidth, H = run.clientHeight, L = 22, R = W - 18, r = 20, end = 30;
@@ -163,13 +175,13 @@ function buildRibbon(room: HTMLElement): Ribbon | null {
   const d = `M${L},-14 V${yK - r} A${r} ${r} 0 0 0 ${L + r},${yK} H${R - r} A${r} ${r} 0 0 1 ${R},${yK + r}`
     + ` V${yM - r} A${r} ${r} 0 0 1 ${R - r},${yM} H${end}`;
   svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
-  band.setAttribute('d', d);
   tail.setAttribute('transform', `translate(${end} ${yM}) rotate(158)`);
-  const total = band.getTotalLength(), pts: Ribbon['pts'] = [];
-  for (let l = 0; l <= total; l += STEP) { const p = band.getPointAtLength(l); pts.push({ x: p.x, y: p.y }); }
-  return { d, total, pts };
+  const main = sample(band, d);
+  // 돌아가는 길: 꼬리 위에서 시작해 왼쪽 가장자리로 올라가 작업실 줄의 모서리에서 리본과 만난다
+  const back = ret ? sample(ret, `M${end + 6},${yM - 10} Q${L},${yM - 10} ${L},${yM - r - 10} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
+  return { ...main, back, join: nearestOn(main, L + r, yK) };
 }
-const nearestOn = (rib: Ribbon, x: number, y: number) => {
+const nearestOn = (rib: Path, x: number, y: number) => {
   let best = 0, dist = Infinity;
   rib.pts.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < dist) { dist = d; best = i; } });
   return best;
@@ -187,6 +199,42 @@ function sleeve(svg: SVGSVGElement, rib: Ribbon, i0: number, i1: number, ms: num
       { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
     run.onfinish = run.oncancel = () => p.remove();
   }
+}
+/** 돌아가는 길에서는 리본이 굵어지는 대신 작은 점들이 줄지어 따라 올라간다 */
+function stitchRun(svg: SVGSVGElement, back: Path, ms: number) {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('class', 'live-return'); p.setAttribute('d', back.d);
+  const len = 46, gap = back.total + 200;
+  Object.assign(p.style, { strokeDasharray: `0 7 ${Array(6).fill('0 7').join(' ')} ${gap}`, strokeDashoffset: String(len) });
+  svg.insertBefore(p, svg.querySelector('.band'));
+  // 다시 맡긴 요청이 길의 끝에 닿을 때 점들도 끝에 닿는다
+  const run = p.animate([{ strokeDashoffset: len, opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .8 }, { strokeDashoffset: -back.total, opacity: 0 }],
+    { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+  run.onfinish = run.oncancel = () => p.remove();
+}
+/** 다시 맡긴 요청을 결과 자리(from)에서 돌아가는 길을 따라 작업실 줄로 옮긴다. 걸린 시간(ms)을 돌려준다 */
+function flowBack(el: HTMLElement, from: DOMRect, room: HTMLElement, rib: Ribbon): number {
+  const run = room.querySelector<HTMLElement>('.svc-run'), svg = room.querySelector<SVGSVGElement>('.svc-ribbon');
+  const to = el.getBoundingClientRect();
+  if (!run || !svg || !to.width || !rib.back) return 0;
+  const f = run.getBoundingClientRect();
+  const hx = to.left + to.width / 2 - f.left, hy = to.top - f.top;
+  const i1 = Math.max(rib.join, nearestOn(rib, hx, hy));
+  const offX = hx - rib.pts[i1].x, offY = hy - rib.pts[i1].y, s0 = from.width / to.width;
+  // 결과 자리 → 돌아가는 길 → 작업실 줄 (리본 위) 순으로 지나는 점들
+  const route = [...rib.back.pts, ...rib.pts.slice(rib.join, i1 + 1)];
+  const at = (x: number, y: number, sc: number) => `translate(${f.left + x + offX - to.width * sc / 2 - to.left}px, ${f.top + y + offY - to.top}px) scale(${sc})`;
+  const n = Math.max(10, Math.min(56, Math.round(route.length / 3))), frames: Keyframe[] = [
+    { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top - to.top}px) scale(${s0})` },
+  ];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, p = route[Math.round((route.length - 1) * t)];
+    frames.push({ transform: at(p.x, p.y, s0 + (1 - s0) * t) });
+  }
+  const ms = Math.min(3000, 700 + route.length * STEP * 1.4);
+  el.animate(frames, { duration: ms, easing: 'ease-in-out' });
+  stitchRun(svg, rib.back, ms * rib.back.pts.length / route.length);
+  return ms;
 }
 /** 요청을 리본을 따라 옛 자리(from)에서 지금 자리로 옮긴다. 걸린 시간(ms)을 돌려준다. 리본 위로 갈 수 없으면 0 */
 function flowAlong(el: HTMLElement, from: DOMRect | null, room: HTMLElement, rib: Ribbon): number {
@@ -236,6 +284,25 @@ function ItemList({ items, caption, onOpen, rows }: { items: Item[]; caption?: (
       </button>
     </li>
   ))}</ul>;
+}
+
+/**
+ * 컨시어지 글 속 옷 표시(`{{옷 id}}`, item-marks.ts)를 옷 칩(작은 사진 + 이름)으로 그린다. 누르면 그 옷 상세를 연다.
+ * 옷장에 없는 옷이면 표시를 지운다
+ */
+function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>; onOpen: (it: Item) => void }) {
+  return <>{splitMarks(text).map((part, i) => {
+    if (typeof part === 'string') return <Fragment key={i}>{part}</Fragment>;
+    const it = byId.get(part);
+    if (!it) return null;
+    return (
+      <button key={i} type="button" className="item-chip" onClick={() => onOpen(it)} title={it.name} aria-label={it.name + ' 상세 보기'}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
+        <span>{it.name}</span>
+      </button>
+    );
+  })}</>;
 }
 
 /** 쪽지 남기기 칸. 쪽지(질문)는 원래 요청에 붙고, 답장이 오면 그 아래에 이어진다 */
@@ -392,6 +459,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       const was = before.get(el.dataset.job!);
       let ms = 0;
       if (room && rib && zone !== 'archive' && (!was ? zone === 'wait' : ZONE_ORDER[zone] > ZONE_ORDER[was.zone])) ms = flowAlong(el, was?.rect ?? null, room, rib);
+      // 결과에서 다시 맡기면(결과 → 대기 · 작업 중) 돌아가는 길을 따라 작업실로 올라간다
+      else if (room && rib && was && ZONE_ORDER[zone] < ZONE_ORDER[was.zone] && ZONE_ORDER[zone] <= ZONE_ORDER.work) ms = flowBack(el, was.rect, room, rib);
       else if (was && (Math.abs(was.rect.left - rect.left) > 1 || Math.abs(was.rect.top - rect.top) > 1)) {
         ms = 420;
         el.animate([{ transform: `translate(${was.rect.left - rect.left}px, ${was.rect.top - rect.top}px) scale(${was.rect.width / rect.width})` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.45,.05,.3,1)', composite: 'replace' });
@@ -458,7 +527,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     announceJobs();
   };
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
-    const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: '' });
+    // 룩북은 옷 칩을 그리지 않으므로 옷 표시를 이름으로 바꿔 저장한다
+    const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: plainMarks(look.reason, id => byId.get(id)?.name), mood: '' });
     setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
@@ -485,7 +555,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
+    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; face?: { style?: string };
       candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
@@ -504,7 +574,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
     const detail = job.kind === 'look_image'
       ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
-        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`].filter(Boolean).join(' · ')
+        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`,
+        input.time && SHOT_TIMES.find(t => t.key === input.time)?.label].filter(Boolean).join(' · ')
       : '';
     return { input, baseItems, thumb, subject, detail, photos };
   };
@@ -615,7 +686,16 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           <p>이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.</p>
         </header>
         {/* 쪽지와 답장은 넘치면 이 안에서만 스크롤하고, 남기기 칸은 늘 보이게 둔다 */}
-        <div className="qa-list">
+        <div className="qa-list" data-job={job.id} ref={el => {
+          // 창을 처음 열었을 때만 최신 쪽지가 보이게 맨 아래로 내린다 (새로 고칠 때마다 내리면 읽던 자리를 잃는다)
+          // 창이 펼쳐지는 동안은 높이가 잡히지 않아, 펼쳐진 뒤에 내린다
+          if (el && el.dataset.scrolled !== String(job.id)) {
+            el.dataset.scrolled = String(job.id);
+            const toEnd = () => { el.scrollTop = el.scrollHeight; };
+            requestAnimationFrame(toEnd);
+            setTimeout(toEnd, 450);
+          }
+        }}>
           {asked.length === 0 && <p className="qa-none">아직 주고받은 쪽지가 없어요.</p>}
           {asked.map(q => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
@@ -624,10 +704,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 <p className="qa-q"><small>내 쪽지 · {ago(q.created_at, now)}</small>{String(q.input.question ?? '')}</p>
                 {r ? <div className="qa-a">
                   <small>MAISON EUN 답장</small>
-                  <p>{r.answer}</p>
+                  <p className="qa-lead"><Marked text={r.answer} byId={byId} onOpen={peek.open} /></p>
+                  {r.points?.length ? <ul className="qa-points">{r.points.map((p, k) => <li key={k}><Marked text={p} byId={byId} onOpen={peek.open} /></li>)}</ul> : null}
+                  {/* 예전 답장은 글에 옷 표시가 없으므로 추천한 옷을 칩으로 따로 보인다 */}
                   {r.item_ids.length > 0 && <div className="qa-items">
-                    <ItemList items={itemsOf(r.item_ids)} onOpen={peek.open} />
-                    <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>Styling room에 담기</button>
+                    {!markedIds([r.answer, ...(r.points ?? [])].join(' ')).length && <p className="qa-chips"><Marked text={r.item_ids.map(id => `{{${id}}}`).join(' ')} byId={byId} onOpen={peek.open} /></p>}
+                    <button type="button" className="text-link" onClick={() => toStylingRoom(r.item_ids)}>추천하신 옷 {itemsOf(r.item_ids).length}벌을 Styling room에 담기</button>
                   </div>}
                 </div> : q.status === 'failed'
                   ? <p className="qa-a" data-state="error">{failNote(q.error)} <button type="button" className="text-link" onClick={() => act(() => retryAiJob(q.id), '쪽지를 다시 전해 드렸어요.')}>다시 남기기</button></p>
@@ -665,7 +747,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           </span>
           <h2>{subject}</h2>
           {/* 한마디는 문장마다 줄을 바꾼다 */}
-          {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}>{line}</span>)}</p>}
+          {comment && <p className="pane-comment">{comment.split(/(?<=[.!?])\s+/).map((line, i) => <span key={i}><Marked text={line} byId={byId} onOpen={peek.open} /></span>)}</p>}
         </div>
         {/* 우편 소인처럼 찍힌 상태 도장: 위에 매장 이름, 가운데 상태, 아래 날짜 (도착하면 도착일, 아니면 접수일) */}
         <span className="postmark" role="img" aria-label={`${statusLabel(job)} · ${kst(done ? job.updated_at : job.created_at).full}`} title={statusLabel(job)}>
@@ -677,18 +759,21 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     let body: React.ReactNode = null;
     const tries = attemptsOf(job);
     if (tries.length) {
-      // 검수에서 떨어진 사진들: n차 사진과 검수 의견. 괜찮으면 골라 쓰고, 아니면 고칠 점을 다듬어 다시 만든다
+      // 검수에서 떨어진 사진과 검수 의견. 괜찮으면 골라 쓰고, 착샷은 이 사진을 기준으로 이어서 고치거나 처음부터 다시 만든다.
+      // 상품컷의 「다시 손질」은 고칠 점을 적으면 마지막 사진을 기준으로 이어서, 비우면 처음부터 만든다 (repressJob)
       body = <div className="pane-body is-waiting">
         <div className="compare-photos press-review try-list">
           {tries.map((t, i) => <figure key={t.image}>
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
-            <figcaption>{i + 1}차{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
+            <figcaption>{tries.length > 1 && `${i + 1}차`}{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
         <div className="pane-note">
-          <p className="pane-wait" data-state="error">매장 검수 기준에 조금 못 미쳤어요. 사진을 보시고 괜찮으면 「이 사진 쓰기」를, 아니면 고칠 점을 적어 다시 맡겨 주세요.</p>
+          <p className="pane-wait" data-state="error">{job.kind === 'look_image'
+            ? '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를, 거의 마음에 드시면 「이 사진으로 이어서」로 고칠 점만 알려 주세요. 처음부터 새로 찍으려면 아래 「처음부터 다시」를 눌러 주세요.'
+            : '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를 눌러 주세요. 아래 「다시 손질」에 고칠 점을 적으시면 이 사진을 바탕으로 고치고, 비워 두시면 처음부터 다시 만들어 드려요.'}</p>
         </div>
       </div>;
     } else if (shotResult) {
@@ -733,7 +818,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             <h3 className="letter-title">{r.headline}</h3>
             {pl && <>
               {lookTabs(looks, pl)}
-              <p className="look-reason"><b>{pl.title}</b> · {pl.reason}</p>
+              <p className="look-reason"><b>{pl.title}</b> · <Marked text={pl.reason} byId={byId} onOpen={peek.open} /></p>
             </>}
             <h4>겹치는 옷 {dups.length}벌</h4>
             {dups.length ? <ItemList rows items={dups.map(x => x.it)} onOpen={peek.open} caption={it => {
@@ -776,7 +861,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {pl && <>
               <h4>{r.options[r.pick]?.name}로 만든 코디</h4>
               {lookTabs(looks, pl)}
-              <p className="look-reason"><b>{pl.title}</b> · {pl.reason}</p>
+              <p className="look-reason"><b>{pl.title}</b> · <Marked text={pl.reason} byId={byId} onOpen={peek.open} /></p>
             </>}
           </div>
         </div>
@@ -869,7 +954,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}
               {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
               {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="고쳐서 다시 만들기" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 다시 준비할게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="이 사진으로 이어서" initial={attemptsOf(job).at(-1)!.problems.join(' ')} placeholder="고칠 점 (예: 가방을 어깨에)" submit="이어서 맡기기"
+                onSubmit={fix => act(() => retryWithFixJob(job.id, fix, attemptsOf(job).length - 1), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.')} />}
+              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="처음부터 다시" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
               {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡아 두었어요.')}>다시 맡기기</button>
@@ -944,7 +1031,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               : <span className="svc-ask" data-closed aria-hidden="true" />}
             {/* 리본이 지나는 세 구역. 리본은 buildRibbon이 칸 위치에 맞춰 그린다 */}
             <div className="svc-run">
-              <svg className="svc-ribbon" aria-hidden="true"><path className="band" /><path className="tail" d="M-1 -3H24L17 0L24 3H-1Z" /></svg>
+              <svg className="svc-ribbon" aria-hidden="true"><path className="return" /><path className="band" /><path className="tail" d="M-1 -3H24L17 0L24 3H-1Z" /></svg>
               {/* 작업실: 리본 왼쪽에 대기 요청이 서고, 오른쪽 직원 작업대 위에 지금 하는 요청이 걸린다 */}
               <div className="svc-work">
                 {/* 상황은 조명 · 직원 동작 · 걸린 요청으로 보이므로 화면에 글자로 쓰지 않는다(화면 낭독기만 읽는다) */}

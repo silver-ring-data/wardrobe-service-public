@@ -18,7 +18,12 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
       const parentId = Number(job.input.parent_id);
       const parent = await getJob(parentId);
       const thread = (await listQuestions(parentId)).filter(q => q.id < id && q.status === 'done')
-        .map(q => ({ question: String(q.input.question ?? ''), answer: String((q.result as { answer?: unknown } | null)?.answer ?? '') }));
+        .map(q => {
+          // 답장의 결론과 항목을 한 글로 넘긴다 (옷 표시 {{id}}는 작업자가 그대로 읽는다)
+          const r = q.result as { answer?: unknown; points?: unknown } | null;
+          const points = Array.isArray(r?.points) ? r.points.map(String) : [];
+          return { question: String(q.input.question ?? ''), answer: [String(r?.answer ?? ''), ...points.map(p => '- ' + p)].join('\n') };
+        });
       return NextResponse.json({ parent: { kind: parent.kind, input: parent.input, result: parent.result }, thread });
     }
     const ids = Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : [];
