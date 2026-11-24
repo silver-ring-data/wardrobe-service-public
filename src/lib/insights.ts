@@ -1,0 +1,65 @@
+// 소비 패턴 통계 (/insights, 이슈 #138). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
+// 화면과 서버가 같이 쓰므로 서버 전용 코드를 두지 않는다.
+import { CATS, colorOf, floorOf, SEASONS, type Item } from './wardrobe';
+import { COLORS } from './attr-options';
+
+export type Bar = { key: string; label: string; count: number };
+export type Insights = {
+  total: number; prepared: number; waiting: number; looks: number;
+  /** 룩북에 한 번 이상 들어간 옷의 비율 (0~1, 진열 옷 기준) */
+  usedRate: number;
+  floors: Bar[];
+  categories: Bar[];
+  colors: Bar[];
+  seasons: Bar[];
+  shops: Bar[];
+  /** 최근 12개월 달마다 들인 옷 (구매일 기준, 오래된 달부터) */
+  months: Bar[];
+  /** 구매일이 적힌 옷 수 (달별 그래프가 얼마나 믿을 만한지 함께 적는다) */
+  dated: number;
+  /** 룩북에 많이 쓰인 옷 (많은 순, 5벌) */
+  favorites: { item: Item; count: number }[];
+  /** 진열 중인데 룩북에 한 번도 쓰이지 않은 옷 (오래 산 순) */
+  unused: Item[];
+};
+
+const FLOOR_LABEL: Record<number, string> = { 2: '의류', 3: '슈즈 · 백', 4: '패션 소품', 5: '주얼리' };
+const tally = (keys: string[]) => keys.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map<string, number>());
+const sorted = (m: Map<string, number>, label = (k: string) => k): Bar[] =>
+  [...m].map(([key, count]) => ({ key, label: label(key), count })).sort((a, b) => b.count - a.count);
+
+/** 구매일 'YYYY-MM-DD'에서 'YYYY-MM' (없으면 빈 문자열) */
+const monthOf = (v: string | null) => (/^\d{4}-\d{2}/.test(v ?? '') ? v!.slice(0, 7) : '');
+
+export function computeInsights(all: Item[], lookItemIds: number[][], today = new Date()): Insights {
+  const items = all.filter(it => !it.hidden);
+  const shown = items.filter(it => it.prepared);
+  const uses = tally(lookItemIds.flat().map(String));
+  const useOf = (it: Item) => uses.get(String(it.id)) ?? 0;
+
+  const floors = [2, 3, 4, 5].map(f => ({ key: String(f), label: `${f}F ${FLOOR_LABEL[f]}`, count: items.filter(it => floorOf(it) === f).length }));
+  const categories = sorted(tally(items.map(it => it.seg)), k => CATS.find(c => c[0] === k)?.[1] ?? k);
+  // 색은 팔레트 순서가 아니라 많은 순. 팔레트에 없는 색(상품명에서 읽은 낱말)은 「기타」로 모은다
+  const colors = sorted(tally(items.map(colorOf).map(c => (c ? ((COLORS as readonly string[]).includes(c) ? c : '기타') : '모름'))));
+  const seasons = SEASONS.map(s => ({ key: s, label: s, count: items.filter(it => String(it.attrs.season ?? '').includes(s) || String(it.attrs.season ?? '').includes('사계절')).length }));
+  // 「첨부 사진」은 예전에 사진으로 가져온 옷의 구매처 자리값이라 구매처로 세지 않는다
+  const shops = sorted(tally(items.map(it => it.shop.trim()).filter(s => s && s !== '첨부 사진'))).slice(0, 6);
+
+  const months: Bar[] = [];
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    months.push({ key, label: `${d.getMonth() + 1}월`, count: 0 });
+  }
+  const byMonth = tally(items.map(it => monthOf(it.bought_at)).filter(Boolean));
+  for (const m of months) m.count = byMonth.get(m.key) ?? 0;
+
+  return {
+    total: items.length, prepared: shown.length, waiting: items.length - shown.length, looks: lookItemIds.length,
+    usedRate: shown.length ? shown.filter(it => useOf(it) > 0).length / shown.length : 0,
+    floors, categories, colors, seasons, shops, months,
+    dated: items.filter(it => monthOf(it.bought_at)).length,
+    favorites: shown.filter(it => useOf(it) > 0).sort((a, b) => useOf(b) - useOf(a)).slice(0, 5).map(item => ({ item, count: useOf(item) })),
+    unused: shown.filter(it => useOf(it) === 0).sort((a, b) => String(a.bought_at ?? '9').localeCompare(String(b.bought_at ?? '9'))),
+  };
+}
