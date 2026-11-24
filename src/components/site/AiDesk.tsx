@@ -493,7 +493,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const repair = job.kind === 'pressing' && input.mode === 'repair';
     const thumb = job.src || (job.kind === 'pressing' && input.image ? imgUrl(input.image) : repair && input.current ? imgUrl(input.current) : baseItems.find(it => it.src)?.src);
     const faceName = input.face?.style ? FACE_STYLES.find(f => f.key === input.face!.style)?.label : '';
-    const subject = job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
+    // 룩북 코디 상담(outfit, mode: 'review')은 원래 룩 이름으로 부른다
+    const subject = job.kind === 'outfit' && input.mode === 'review' ? `「${input.title || '룩북 코디'}」 코디 상담`
+      : job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
       : job.kind === 'look_image' ? input.title || '코디'
       : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종`
       : repair ? input.title || `${input.name} 수선`
@@ -505,6 +507,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const detail = job.kind === 'look_image'
       ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
         input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`].filter(Boolean).join(' · ')
+      : job.kind === 'outfit' && input.mode === 'review' ? (input.request ? `여쭤보신 점: ${input.request}` : '룩북 코디 전체 상담')
       : '';
     return { input, baseItems, thumb, subject, detail, photos };
   };

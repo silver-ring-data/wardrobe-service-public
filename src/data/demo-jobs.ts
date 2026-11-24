@@ -31,6 +31,11 @@ export function demoJobs(scene?: string): JobView[] {
       { title: '전시회의 오후', item_ids: [2, 1, 3], reason: '밝은 상의와 검은 스커트로 차분하게 맞췄습니다.' },
     ] }),
     moving(2, { id: 43, kind: 'look_image', status: 'pending', created_at: ago(1), input: { title: '아이보리 니트와 블랙 스커트', item_ids: [2, 1, 3] } }, {}),
+    // 룩북 코디 상담 (outfit, mode: 'review'): 원래 룩의 옷과 질문, 바꾼 코디 3개
+    job({ id: 47, kind: 'outfit', status: 'done', created_at: ago(70), updated_at: ago(62), input: { mode: 'review', look_id: '00000000-0000-0000-0000-000000000047', title: '첫 출근 코디', item_ids: [13, 2, 3], request: '신발을 바꾸면 더 가벼워 보일까요?' }, result: { looks: [
+      { title: '신발을 플랫으로', item_ids: [13, 2, 77], reason: '굽이 낮은 신발로 바꾸시면 걸음이 가벼워 보여요. 색은 그대로라 단정함은 남아요.' },
+      { title: '가방을 작게', item_ids: [13, 2, 3, -1033], reason: '작은 가방을 더하시면 시선이 위로 올라가 전체가 가벼워 보여요.' },
+    ] } }),
     // 다시 요청 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료
