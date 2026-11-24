@@ -1,0 +1,44 @@
+/* 소비 패턴 (/insights, src/components/site/Insights.tsx). 막대는 테마의 --wood 한 가지 색, 값은 글자색(--ink)으로 적는다 */
+.insights{max-width:1360px;margin:0 auto;padding:30px 40px 60px;color:var(--ink)}
+.ins-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
+.ins-head h1{margin:4px 0 6px;font:34px 'Cormorant Garamond','Noto Serif KR',serif}
+.ins-head p{margin:0;font-size:12.5px;color:var(--muted)}
+.ins-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:24px 0 18px}
+.ins-stats>div{padding:16px 18px;border:1px solid var(--line);background:var(--white)}
+.ins-stats dt{font-size:11.5px;color:var(--muted)}
+.ins-stats dd{margin:4px 0 2px;font:36px/1.1 'Cormorant Garamond',serif}
+.ins-stats dd small{margin-left:3px;font:13px 'Noto Sans KR',sans-serif;color:var(--muted)}
+.ins-stats p{margin:0;font-size:11px;color:var(--muted)}
+.ins-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.ins-grid.is-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ins-card{padding:16px 18px 18px;border:1px solid var(--line);background:var(--white);min-width:0}
+.ins-card h2{margin:14px 0 10px;font:500 12.5px 'Noto Sans KR',sans-serif;letter-spacing:.03em}
+.ins-card h2:first-child{margin-top:0}
+.ins-card h2 small{margin-left:4px;font-weight:400;color:var(--muted)}
+.ins-empty{margin:0;font-size:12px;color:var(--muted)}
+.ins-note{margin:6px 0 0;font-size:11px;color:var(--muted)}
+/* 가로 막대: 이름 · 막대(끝만 둥글게) · 값. 막대 사이는 2px 이상 띄운다 */
+.ins-bars{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.ins-bars li{display:grid;grid-template-columns:96px minmax(0,1fr) 28px;align-items:center;gap:8px;font-size:11.5px}
+.ins-label{display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--ink)}
+.ins-swatch{width:10px;height:10px;flex:none;border:1px solid var(--line);border-radius:50%}
+.ins-track{height:10px}
+.ins-fill{display:block;height:100%;min-width:2px;background:var(--wood);border-radius:0 4px 4px 0;opacity:.75;transition:opacity .15s}
+.ins-bars li:hover .ins-fill{opacity:1}
+.ins-value{font-weight:500;text-align:right;color:var(--ink)}
+/* 달별 세로 막대: 값은 가장 많은 달에만 적고, 나머지는 올렸을 때 보인다 */
+.ins-months{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:130px;margin:16px 0 0;padding:0;list-style:none}
+.ins-months li{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.ins-col{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line)}
+.ins-colfill{position:relative;display:block;width:min(14px,70%);min-height:0;background:var(--wood);border-radius:4px 4px 0 0;opacity:.75}
+.ins-colfill:not([data-value="0"]){min-height:2px}
+.ins-months li:hover .ins-colfill{opacity:1}
+.ins-months li:is([data-top],:hover) .ins-colfill:not([data-value="0"])::after{content:attr(data-value);position:absolute;bottom:100%;left:50%;translate:-50% -2px;font-size:10.5px;color:var(--ink)}
+.ins-months small{font-size:10px;color:var(--muted)}
+/* 옷 칩: 누르면 상세가 열린다 */
+.ins-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.ins-chips button{display:grid;grid-template-columns:44px minmax(0,1fr);grid-template-rows:auto auto;column-gap:8px;align-items:center;width:190px;padding:5px 8px 5px 5px;border:1px solid var(--line);background:var(--paper);color:var(--ink);text-align:left;cursor:pointer}
+.ins-chips button:hover{border-color:var(--wood)}
+.ins-chips img,.ins-chips .ai-thumb-empty{grid-row:span 2;width:44px;height:44px;object-fit:contain}
+.ins-chips span{font-size:11.5px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ins-chips small{font-size:10.5px;color:var(--muted)}

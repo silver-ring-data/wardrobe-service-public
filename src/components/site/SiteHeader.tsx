@@ -7,9 +7,9 @@ import { getSettings } from './settings';
 import { applyDesk, applyNotes, applyTheme } from './theme';
 import { NAV } from './PageFade';
 
-export type Page = 'home' | 'wardrobe' | 'lookbook' | 'ai' | 'profile' | 'settings';
+export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
 // 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
-const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '컨시어지'], ['lookbook', '/lookbook', '룩북']];
+const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '컨시어지'], ['lookbook', '/lookbook', '룩북'], ['insights', '/insights', '소비 패턴']];
 // 내 정보·설정은 개인 화면이라 메뉴가 아니라 오른쪽 끝 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
@@ -20,7 +20,7 @@ const ICONS: [Page, string, string, string][] = [
 export const FLOOR_EVENT = 'maison:floor';
 const pageOf = (path: string): Page | null =>
   path === '/' ? 'home' : path.startsWith('/wardrobe') ? 'wardrobe' : path.startsWith('/ai') ? 'ai'
-    : path.startsWith('/lookbook') ? 'lookbook' : path.startsWith('/profile') ? 'profile' : path.startsWith('/settings') ? 'settings' : null;
+    : path.startsWith('/lookbook') ? 'lookbook' : path.startsWith('/insights') ? 'insights' : path.startsWith('/profile') ? 'profile' : path.startsWith('/settings') ? 'settings' : null;
 
 /**
  * 상단 메뉴. 루트 레이아웃에서 한 번만 그려 페이지를 옮겨도 다시 그리지 않는다.
