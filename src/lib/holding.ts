@@ -7,6 +7,7 @@ import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { CANDIDATE_PREFIX, candidateItem, isCandidateId, type Candidate } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item } from '@/lib/wardrobe';
+import { appendLog, withLog } from '@/lib/ai-jobs';
 
 const isSeg = (s: string) => CATS.some(c => c[0] === s);
 
@@ -70,6 +71,7 @@ export async function holdFromJob(jobId: number, option?: number): Promise<'held
   const c = r?.candidate;
   if (at === pick && c?.image?.startsWith(CANDIDATE_PREFIX)) {
     await write([{ ...c, name: c.name || r?.name || '고민 중인 옷', job_id: jobId, source_url: source || '', added_at: new Date().toISOString() }, ...list]);
+    await appendLog(jobId, 'held');
     return 'held';
   }
   // 상품컷이 없는 후보: 이미 맡긴 Hold 준비가 있으면 다시 맡기지 않는다
@@ -85,7 +87,7 @@ export async function holdFromJob(jobId: number, option?: number): Promise<'held
   const name = (job.kind === 'compare' ? input.candidates?.[at]?.name || r?.options?.[at]?.name : input.name || r?.name) || '고민 중인 옷';
   const { error: e2 } = await db().from('ai_jobs').insert({
     kind: 'purchase', image: path,
-    input: { mode: 'hold', name: name.slice(0, 100), source_url: source || '', from_job: jobId, from_option: at, ...(input.memo ? { memo: input.memo } : {}) },
+    input: withLog({ mode: 'hold', name: name.slice(0, 100), source_url: source || '', from_job: jobId, from_option: at, ...(input.memo ? { memo: input.memo } : {}) }, 'received'),
   });
   if (e2) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('Hold 준비를 맡기지 못했습니다: ' + e2.message); }
   return 'converting';

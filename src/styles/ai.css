@@ -462,7 +462,6 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 @keyframes mount-breathe{50%{filter:drop-shadow(0 0 4px var(--ribbon))}}
 /* 다시 요청이 필요한 것: 빛바랜 사진과 비스듬한 도장 */
 .svc-line li[data-failed] .svc-mount-photo img{filter:grayscale(1);opacity:.45}
-.svc-mount-stamp{position:absolute;left:50%;top:50%;z-index:3;translate:-50% -50%;rotate:-14deg;padding:.3em .5em;border:2px solid var(--alert);border-radius:3px;background:color-mix(in srgb,var(--white) 70%,transparent);color:var(--alert);font:600 .85em/1 'Noto Sans KR',sans-serif;font-style:normal;letter-spacing:.08em;white-space:nowrap}
 /* 작은 자리(접수 · 작업실 · 지난 결과): 사진 네모 위에 거는 그림의 위에 달린 부분만 잘라 붙인다(--cw · --ch, AiDesk의 MOUNT_HOOK).
    그림은 --mw의 1.5배(--hw) 폭으로 놓고 그 위 가운데만 보인다(작은 칸에서도 갈고리가 보이게). 귀퉁이에 종류 아이콘, 준비 중은 테두리가 숨 쉰다 */
 .svc-mount[data-shape=square]{--hw:calc(var(--mw) * 1.5);--hookh:calc(var(--hw) * 1.277 * var(--ch) / 100);width:var(--sq);aspect-ratio:auto;padding-top:calc(var(--hookh) - 1px)}
@@ -565,6 +564,21 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 .pane-notes .qa-list{flex:1;gap:16px;padding:4px 4px 4px 2px}
 .pane-notes .qa-list:empty{display:flex}
 .qa-none{margin:auto 0;padding:18px 10px;border:1px dashed var(--line);font-size:12px;color:var(--muted);text-align:center}
+/* 안내 메시지(진행 기록): 쪽지 · 답장과 달리 종이 없이 가운데에 둔다. 시각 양옆에 가는 선을 그어 기록 줄처럼 보인다 */
+.qa-notice{display:grid;justify-items:center;gap:2px;margin:2px 6px;text-align:center;font-size:11.5px;line-height:1.55;color:var(--muted)}
+.qa-notice time{display:flex;align-items:center;gap:8px;width:100%;font:500 9.5px/1.4 'Noto Sans KR',sans-serif;letter-spacing:.08em;color:var(--wood)}
+.qa-notice time::before,.qa-notice time::after{content:'';flex:1;height:1px;background:var(--line)}
+.qa-notice span{color:var(--ink);opacity:.78}
+.qa-notice small{font-size:10.5px;color:var(--muted)}
+.qa-notice[data-ev=failed] span{color:var(--alert);opacity:1}
+.qa-notice:is([data-ev=done],[data-ev=held],[data-ev=applied],[data-ev=accept]) span{opacity:1}
+/* 요청하신 내용: 작업 중에는 왼쪽 칸, 결과가 나오면 아래 줄. 짧으면 펼치고 길면 접는다 (AiDesk의 RequestFacts) */
+.req-facts summary{width:max-content;font-size:11.5px;color:var(--wood);cursor:pointer}
+.req-facts dl{display:grid;gap:5px;margin:8px 0 0;padding:12px 14px;border:1px solid var(--line);background:var(--white);font-size:13px}
+.req-facts dl>div{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px}
+.req-facts dt{color:var(--muted)}
+.req-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.pane-from .req-facts dl{max-width:520px;padding:8px 12px;font-size:12px}
 .pane-notes .qa{gap:8px}
 /* 내 쪽지: 살짝 기울어진 메모지. 답장: 매장 이름이 찍힌 카드 */
 .pane-notes .qa-q{align-self:flex-end;max-width:88%;margin:0;padding:9px 12px 10px;background:var(--white);box-shadow:0 1px 3px #0000001f;rotate:.6deg;font-size:12.5px;line-height:1.6}

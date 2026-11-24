@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
+import type { CompareResult, JobLog, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { markedIds, plainMarks, splitMarks } from '@/lib/item-marks';
@@ -30,6 +30,42 @@ import { flyToRoom } from './fly';
 const KIND_LABEL = { purchase: '구매 상담', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '구매 상담', question: '질문', pressing: '옷 맡기기' } as const;
 /** 제안이 도착하면 이어서 물을 수 있는 요청 */
 const ASKABLE = ['outfit', 'look_image', 'purchase', 'compare'];
+
+/**
+ * 요청 기록(input.log, src/lib/ai-jobs.ts의 JobLog)을 쪽지 칸의 안내 메시지로 바꾼다.
+ * 기록이 없는 예전 요청은 접수 시각 · 마지막으로 바뀐 시각과 지금 상태로 만든다
+ */
+type Notice = { at: string; ev: JobLog['ev']; note?: string };
+function noticesOf(job: Pick<JobView, 'kind' | 'status' | 'input' | 'created_at' | 'updated_at' | 'error'>): Notice[] {
+  const log = Array.isArray(job.input.log) ? job.input.log as JobLog[] : null;
+  if (log?.length) return log;
+  const out: Notice[] = [{ at: job.created_at, ev: 'received' }];
+  if (job.status === 'running') out.push({ at: job.updated_at, ev: 'start' });
+  if (job.status === 'done') out.push({ at: job.updated_at, ev: 'done' });
+  if (job.status === 'failed') out.push({ at: job.updated_at, ev: 'failed', note: job.error });
+  return out;
+}
+function noticeText(job: Pick<JobView, 'kind' | 'input'>, ev: JobLog['ev']): string {
+  const k = job.kind, repair = job.input.mode === 'repair', hold = k === 'purchase' && job.input.mode === 'hold';
+  switch (ev) {
+    case 'received':
+      return hold ? '고민 중인 옷을 받아 두었어요. 상품컷으로 정리해 Hold에 맡아 둘게요.'
+        : k === 'pressing' ? (repair ? '수선 맡기신 옷을 잘 받아 두었어요. 앞의 일을 마치는 대로 바로 시작할게요.' : '맡기신 옷을 잘 받아 두었어요. 앞의 옷을 마치는 대로 손질을 시작할게요.')
+        : '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.';
+    case 'start':
+      return hold ? '상품컷으로 정리하기 시작했어요.' : k === 'pressing' ? (repair ? '수선을 시작했어요.' : '손질을 시작했어요.')
+        : k === 'look_image' ? '촬영을 시작했어요.' : k === 'outfit' ? '코디를 고르기 시작했어요.' : k === 'model_samples' ? '얼굴 샘플을 만들기 시작했어요.' : '상담을 준비하기 시작했어요.';
+    case 'done':
+      return hold ? '상품컷으로 정리했어요.' : k === 'pressing' ? '상품컷을 만들었어요. 보시고 마음에 드시면 진열에 걸어 주세요.'
+        : k === 'look_image' ? '착샷이 나왔어요.' : k === 'outfit' ? '코디를 골라 두었어요.' : k === 'model_samples' ? '얼굴 샘플이 나왔어요.' : '상담을 마쳤어요.';
+    case 'failed': return '준비를 마치지 못해 확인을 부탁드렸어요.';
+    case 'retry': return '다시 맡아 두었어요.';
+    case 'continue': return '고르신 사진을 바탕으로 다시 맡아 두었어요.';
+    case 'accept': return '고르신 사진으로 마무리했어요.';
+    case 'applied': return '진열장에 걸어 두었어요.';
+    case 'held': return 'Hold에 맡아 두었어요. 옷장의 Hold에서 보실 수 있어요.';
+  }
+}
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
 const STATUS_STAMP = { pending: 'RECEIVED', running: 'PREPARING', done: 'READY', failed: 'RETURNED' } as const;
 // 프레싱 룸(옷 맡기기)은 제안이 아니라 맡긴 옷의 손질이라 상태 이름이 다르다
@@ -305,6 +341,22 @@ function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>;
       </button>
     );
   })}</>;
+}
+
+type Fact = { k: string; v: string; href?: string };
+/**
+ * 요청하신 내용: 맡길 때 고른 옵션과 적은 글(AiDesk의 describe가 만든다).
+ * 왼쪽 칸은 자리가 넉넉해 펼쳐 두고, 아주 길 때(8항목 · 300자 넘게)만 접는다. folded: 결과 아래 줄처럼 자리가 좁은 곳은 늘 접어 둔다
+ */
+function RequestFacts({ facts, folded = false }: { facts: Fact[]; folded?: boolean }) {
+  if (!facts.length) return null;
+  const short = facts.length <= 8 && facts.reduce((n, f) => n + f.v.length, 0) <= 300;
+  return (
+    <details className="req-facts" open={!folded && short}>
+      <summary>요청하신 내용</summary>
+      <dl>{facts.map((f, k) => <div key={k}><dt>{f.k}</dt><dd>{f.href ? <a className="text-link" href={f.href} target="_blank" rel="noreferrer">{f.v}</a> : f.v}</dd></div>)}</dl>
+    </details>
+  );
 }
 
 /** 쪽지 남기기 칸. 쪽지(질문)는 원래 요청에 붙고, 답장이 오면 그 아래에 이어진다 */
@@ -633,13 +685,29 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
-    const detail = job.kind === 'look_image'
-      ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
-        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`,
-        input.time && SHOT_TIMES.find(t => t.key === input.time)?.label].filter(Boolean).join(' · ')
-      : job.kind === 'outfit' && input.mode === 'review' ? (input.request ? `여쭤보신 점: ${input.request}` : '룩북 코디 전체 상담')
-      : '';
-    return { input, baseItems, thumb, subject, detail, photos };
+    // 요청하신 내용: 맡길 때 고른 옵션과 적은 글. 작업 중에는 왼쪽 칸에, 결과가 나오면 아래 줄에 둔다
+    const facts: Fact[] = [];
+    const add = (k: string, v: unknown, href?: string) => { if (v) facts.push({ k, v: String(v), ...(href ? { href } : {}) }); };
+    if (job.kind === 'look_image') {
+      add('코디', input.title); add('모델', LOOK_MODELS.find(m => m.key === input.model)?.label); add('얼굴', faceName);
+      add('헤어', HAIRS.find(h => h.key === input.hair)?.label);
+      add('배경', input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label);
+      add('시간대', input.time && SHOT_TIMES.find(t => t.key === input.time)?.label);
+    } else if (job.kind === 'outfit' && input.mode === 'review') {
+      add('룩북 코디', input.title); add('여쭤보신 점', input.request || '전체를 봐 주세요');
+    } else if (job.kind === 'outfit') {
+      add('요청', input.request); add('기준 옷', baseItems.map(it => it.name).join(', '));
+    } else if (job.kind === 'compare') {
+      (input.candidates ?? []).forEach((c, i) => add(`후보 ${i + 1}`, [c.name || `후보 ${i + 1}`, c.note].filter(Boolean).join(' · '), c.source_url || undefined));
+    } else if (job.kind === 'purchase') {
+      add('상품', input.name, input.source_url || undefined);
+    } else if (repair) {
+      add('수선 요청', input.memo);
+    }
+    if (!repair) add('메모', input.memo);
+    // 기록이 생기기 전의 예전 요청은 다시 맡기며 적은 고칠 점도 여기에 둔다 (지금은 「다시 맡김」 기록에 붙는다)
+    if (!Array.isArray(job.input.log)) add('고칠 점', [...(input.feedback?.earlier ?? []), input.feedback?.fix].filter(Boolean).join(' → '));
+    return { input, baseItems, thumb, subject, photos, facts };
   };
 
   // 요청 한 건의 사진 (완료된 착샷은 착샷, 아니면 맡긴 옷·사진)
@@ -668,9 +736,10 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const judged = failed ? null : job.result as (Partial<PurchaseResult> & Partial<CompareResult>) | null;
     const verdict = job.kind === 'purchase' ? judged?.verdict : job.kind === 'compare' ? judged?.options?.[judged.pick ?? 0]?.verdict : undefined;
     const fresh = finished && !failed && !!seen && !seen.includes(job.id);
+    // 흐리게 두는 것은 「다시 요청」(사진 없이 실패)뿐이다. 「확인 필요」는 사진을 보고 골라야 하므로 어느 방이든 그대로 보인다
     const label = `${KIND_LABEL[job.kind]} ${tagNo(job.id)} ${describe(job).subject}, ${queue ? `대기 ${queue}번째` : statusLabel(job)}`;
     return (
-      <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={failed || undefined}>
+      <li key={job.id} data-fresh={fresh || undefined} data-replied={unreadReplies(job.id).length > 0 || undefined} data-review={reviewing(job) || undefined} data-failed={(failed && !attemptsOf(job).length) || undefined}>
         <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : card ? 'card' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
           style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': hook[0], '--ch': card ? 11.5 : hook[1], '--hp': hook[2] } as React.CSSProperties}>
           <span className="svc-mount-photo">
@@ -684,10 +753,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             : <img className="svc-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} />}
           {!square && room.key === 'private' && (verdict ? <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em> : !finished && <span className="svc-mount-q" aria-hidden="true">?</span>)}
-          {failed && !square && <em className="svc-mount-stamp">{statusStamp(job)}</em>}
           {/* 결과에 붙는 띠: 확인할 것(새 제안 · 확인 대기 · 답장 도착)은 초록, 다시 요청이 필요한 것은 빨강 (배포 화면의 띠와 같다) */}
           {finished && (() => {
-            const text = failed ? (square ? (attemptsOf(job).length ? '확인 필요' : '다시 요청') : '') : reviewing(job) ? '확인 대기' : unreadReplies(job.id).length > 0 ? '답장 도착' : fresh && job.kind !== 'pressing' ? '새 제안' : '';
+            const text = failed ? (attemptsOf(job).length ? '확인 필요' : '다시 요청') : reviewing(job) ? '확인 대기' : unreadReplies(job.id).length > 0 ? '답장 도착' : fresh && job.kind !== 'pressing' ? '새 제안' : '';
             return text && <em className="svc-mount-badge" data-alert={failed || undefined}>{text}</em>;
           })()}
           <span className="svc-mount-tag" aria-hidden="true">{tagNo(job.id)}</span>
@@ -713,7 +781,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const summary = failed ? job.error : summaryOf(job);
     return (
       <div className="svc-latest-info">
-        <small className="eyebrow" data-failed={failed || undefined}>{failed ? statusStamp(job) : 'LATEST'} · {KIND_LABEL[job.kind]}</small>
+        {/* 상태(확인 필요 · 다시 요청)는 그림의 띠가 맡으므로 모든 방이 같은 LATEST를 쓴다 */}
+        <small className="eyebrow">LATEST · {KIND_LABEL[job.kind]}</small>
         <b>{describe(job).subject}</b>
         {summary && <span className="svc-latest-summary">{summary}</span>}
         <small>{tagNo(job.id)} · {ago(job.updated_at, now)}</small>
@@ -736,16 +805,23 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     ))}</nav>
   );
 
-  // 쪽지: 받은 제안 오른쪽에 붙는 메모지 묶음. 내가 남긴 쪽지와 컨시어지의 답장이 번갈아 쌓이고, 맨 아래에서 새 쪽지를 남긴다
+  // 쪽지: 펼친 창 오른쪽 칸. 이 요청의 안내 메시지(접수 · 시작 · 도착 · 다시 맡김 …)와 내가 남긴 쪽지 · 답장을 시간순으로 쌓아
+  // 이 요청의 기록을 한곳에서 본다. 쪽지 남기기는 끝난 제안에만 둔다
   const notes = (job: JobView) => {
-    if (!status.owner || job.status !== 'done' || !ASKABLE.includes(job.kind)) return null;
+    if (job.kind === 'question') return null;
     const asked = questionsOf(job.id);
+    const canAsk = status.owner && job.status === 'done' && ASKABLE.includes(job.kind) && !isHoldPrep(job);
+    type Entry = { at: string; notice?: Notice; q?: JobView };
+    const timeline: Entry[] = [
+      ...noticesOf(job).map(n => ({ at: n.at, notice: n })),
+      ...asked.map(q => ({ at: q.created_at, q })),
+    ].sort((a, b) => a.at.localeCompare(b.at));
     return (
-      <aside className="pane-notes" aria-label="쪽지">
+      <aside className="pane-notes" aria-label="쪽지와 진행 기록">
         <header>
           <span className="eyebrow">NOTES</span>
           <h3>쪽지</h3>
-          <p>이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.</p>
+          <p>{canAsk ? '이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.' : '맡기신 뒤로 어떻게 진행됐는지 이곳에 적어 드려요.'}</p>
         </header>
         {/* 쪽지와 답장은 넘치면 이 안에서만 스크롤하고, 남기기 칸은 늘 보이게 둔다 */}
         <div className="qa-list" data-job={job.id} ref={el => {
@@ -758,8 +834,14 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             setTimeout(toEnd, 450);
           }
         }}>
-          {asked.length === 0 && <p className="qa-none">아직 주고받은 쪽지가 없어요.</p>}
-          {asked.map(q => {
+          {timeline.map(({ at, notice, q }, n) => notice
+            // 안내 메시지: 매장이 남긴 진행 기록. 쪽지 · 답장과 달리 종이 없이 가운데 한 줄로 둔다
+            ? <div key={'n' + n} className="qa-notice" data-ev={notice.ev}>
+              <time dateTime={at}>{kst(at).full.slice(5)}</time>
+              <span>{noticeText(job, notice.ev)}</span>
+              {notice.note && <small>{notice.ev === 'failed' ? failNote(notice.note) : `고칠 점: ${notice.note.replace(/\n/g, ' · ')}`}</small>}
+            </div>
+            : q && (() => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
             return (
               <div key={q.id} className="qa">
@@ -778,15 +860,15 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   : <p className="qa-a" data-state="wait">담당 스타일리스트가 답장을 쓰고 있어요.</p>}
               </div>
             );
-          })}
+          })())}
         </div>
-        <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); announceJobs(); }} />
+        {canAsk && <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); announceJobs(); }} />}
       </aside>
     );
   };
 
   const opened = (job: JobView) => {
-    const { input, baseItems, subject, detail, photos } = describe(job);
+    const { input, baseItems, subject, photos, facts } = describe(job);
     const done = job.status === 'done' && job.result;
     const shotResult = done && job.kind === 'look_image' ? job.result as LookImageResult : null;
     const outfit = done && job.kind === 'outfit' ? (job.result as OutfitResult).looks : null;
@@ -870,15 +952,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         </div>
       </div>;
     } else if (done && isHoldPrep(job)) {
-      // Hold 준비: 만든 상품컷과 Hold에 담았다는 안내
+      // Hold 준비: 만든 상품컷. Hold에 담았다는 안내는 쪽지 칸의 기록에 있다
       const c = (job.result as { candidate?: Candidate } | null)?.candidate;
       body = <div className="pane-body is-waiting">
         {c ? board([candidateItem(c, job.id, imgUrl(c.image))])
           // eslint-disable-next-line @next/next/no-img-element
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
-        <div className="pane-note">
-          <p className="pane-wait">{heldOf(job.id) ? `「${input.name || c?.name}」을 상품컷으로 정리해 Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.` : 'Hold에서 빼 두신 옷이에요.'}</p>
-        </div>
       </div>;
     } else if (done && job.kind === 'purchase') {
       const r = job.result as PurchaseResult;
@@ -965,42 +1044,24 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           </div>
           : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
-        <div className="pane-note">
-          {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
-            : <p className="pane-wait">{review && pressed && repair ? '상품컷을 다시 손봤어요. 보시고 마음에 드시면 진열해 주세요. 지금 상품컷은 그대로 두었어요.'
-              : pressed && repair ? '수선한 상품컷으로 진열을 바꿔 두었어요.'
-              : repair && job.status === 'running' ? '맡기신 옷을 정성껏 수선하고 있어요. 마치는 대로 이곳에서 보여 드릴게요.'
-              : repair ? '수선 맡기신 옷을 잘 받아 두었어요. 앞의 일을 마치는 대로 바로 시작할게요.'
-              : review && pressed ? `상품컷을 만들었어요. 「${pressed.name}」 · ${shelfOf(pressed.seg)}에 걸 예정이에요. 보시고 마음에 들면 진열에 걸어 주세요.`
-              : pressed ? `상품컷을 만들어 ${shelfOf(pressed.seg)}에 진열했어요.`
-              : job.status === 'running' ? '맡기신 옷을 손질하고 있어요. 상품컷과 분류를 마치는 대로 진열장에 걸어 드릴게요.'
-              : status.enabled ? '맡기신 옷을 잘 받아 두었어요. 앞의 옷을 마치는 대로 손질을 시작할게요.' : '맡기신 옷을 잘 받아 두었어요. 상단바에서 AI 연결을 켜 주시면 손질을 시작할게요.'}</p>}
-          {pressed && !repair && <PressFacts r={pressed} />}
-        </div>
+        {/* 진행 안내(접수 · 손질 중 · 확인 대기 · 진열 · 실패)는 오른쪽 쪽지 칸의 기록이 맡는다. 여기에는 분류 정보만 둔다 */}
+        {pressed && !repair ? <div className="pane-note"><PressFacts r={pressed} /></div>
+          : !pressed && facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
       </div>;
     } else {
-      // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진)과 안내
+      // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진). 진행 안내는 오른쪽 쪽지 칸의 기록에 있다
       body = <div className="pane-body is-waiting">
         {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {baseItems.length ? board(baseItems)
           : photos.length > 1 ? <div className="compare-photos">{photos.map((src, i) => <img key={i} src={src} alt={`후보 ${i + 1}`} />)}</div>
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
         {/* eslint-enable @next/next/no-img-element */}
-        <div className="pane-note">
-          {job.status === 'failed'
-            ? <p className="pane-wait" data-state="error">{failNote(job.error)}</p>
-            : <p className="pane-wait">{job.status === 'running'
-              ? '말씀하신 내용에 맞춰 제안을 준비하고 있어요. 준비되는 대로 이 방에 걸어 드릴게요.'
-              : status.enabled ? '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.' : '요청 잘 받았어요. 상단바에서 AI 연결을 켜 주시면 준비를 시작할게요.'}</p>}
-        </div>
+        {/* 작업 중에는 맡긴 것 옆에 요청하신 내용을 둔다 (진행 안내는 쪽지 칸) */}
+        {facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
       </div>;
     }
 
-    // 아래: 누가 보냈는지(from)와 요청 조건, 할 일 버튼
-    // 원래 요청(등록 메모)과 다시 손질하며 적은 고칠 점을 모두 보인다 (오래된 순)
-    const fixes = [...(input.feedback?.earlier ?? []), input.feedback?.fix].filter(Boolean);
-    const conditions = [detail, input.memo && `메모: ${input.memo}`, fixes.length && `고칠 점: ${fixes.join(' → ')}`].filter(Boolean).join(' · ');
+    // 아래: 누가 보냈는지(from), 결과가 나온 요청의 요청하신 내용, 할 일 버튼
     // 살까 말까·비교는 고른 코디의 내 옷만 담는다 (후보 옷은 아직 옷장에 없다)
     const candLook = verdictResult?.looks?.[Math.min(lookIdx, verdictResult.looks.length - 1)];
     const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids ?? candLook?.item_ids;
@@ -1009,9 +1070,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="pane-from">
           {/* 지금은 Maison Eun 컨시어지 한 명. 스타일리스트가 늘면 보낸 사람이 바뀐다 */}
           {done && <span className="eyebrow">FROM · {stylistOf(job)} · {ago(job.updated_at, now)}</span>}
-          {(conditions || input.source_url) && <p className="pane-meta">
-            요청 조건 · {conditions}{input.source_url && <> <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a></>}
-          </p>}
+          {/* 결과가 나왔거나 검수에서 떨어진 사진을 고르는 중이면 왼쪽 칸이 차 있으므로 아래에 둔다 */}
+          {(done || tries.length > 0) && <RequestFacts facts={facts} folded />}
         </div>
         {status.owner && (
           <div className="pane-actions">
