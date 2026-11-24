@@ -149,13 +149,24 @@ const ZONE_ORDER: Record<string, number> = { wait: 0, work: 1, latest: 2, archiv
 
 // 리본: 방마다 하나. 맡기기 버튼 왼쪽 끝 아래에서 내려와 작업실(대기 · 작업 중)을 → 로 지나고, 오른쪽으로 내려가 최신 결과를 ← 로 지난다. 모서리는 둥글게 꺾는다.
 // 최신 결과에 도착하는 데서 끝나고, 끝은 V자로 자른 꼬리다. 지난 결과는 리본 없이 아래 격자에 놓는다. 줄 높이는 ai.css의 --rail-y와 맞춘다.
+// 돌아가는 길: 다시 맡긴 요청(결과 → 대기)은 리본 끝 옆에서 왼쪽 가장자리를 타고 올라가 작업실 줄로 돌아간다.
+// 처음 맡긴 길과 구분되도록 리본이 아니라 박음질처럼 끊긴 가는 선으로 그리고, 요청이 지나갈 때만 점이 따라 올라간다 (docs/adr/0014).
+// 두 길이 작업실을 한 바퀴 두른다.
 const RAIL_Y = 30, STEP = 3;
-type Ribbon = { d: string; total: number; pts: { x: number; y: number }[] };
+type Path = { d: string; total: number; pts: { x: number; y: number }[] };
+type Ribbon = Path & { back: Path | null; join: number };
+const sample = (el: SVGPathElement, d: string): Path => {
+  el.setAttribute('d', d);
+  const total = el.getTotalLength(), pts: Path['pts'] = [];
+  for (let l = 0; l <= total; l += STEP) { const p = el.getPointAtLength(l); pts.push({ x: p.x, y: p.y }); }
+  return { d, total, pts };
+};
 function buildRibbon(room: HTMLElement): Ribbon | null {
   const run = room.querySelector<HTMLElement>('.svc-run');
   const svg = run?.querySelector<SVGSVGElement>('.svc-ribbon');
   const band = svg?.querySelector<SVGPathElement>('.band');
   const tail = svg?.querySelector<SVGPathElement>('.tail');
+  const ret = svg?.querySelector<SVGPathElement>('.return');
   if (!run || !svg || !band || !tail) return null;
   const top = (sel: string) => run.querySelector<HTMLElement>(sel)?.offsetTop ?? 0;
   const W = run.clientWidth, H = run.clientHeight, L = 22, R = W - 18, r = 20, end = 30;
@@ -163,13 +174,13 @@ function buildRibbon(room: HTMLElement): Ribbon | null {
   const d = `M${L},-14 V${yK - r} A${r} ${r} 0 0 0 ${L + r},${yK} H${R - r} A${r} ${r} 0 0 1 ${R},${yK + r}`
     + ` V${yM - r} A${r} ${r} 0 0 1 ${R - r},${yM} H${end}`;
   svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
-  band.setAttribute('d', d);
   tail.setAttribute('transform', `translate(${end} ${yM}) rotate(158)`);
-  const total = band.getTotalLength(), pts: Ribbon['pts'] = [];
-  for (let l = 0; l <= total; l += STEP) { const p = band.getPointAtLength(l); pts.push({ x: p.x, y: p.y }); }
-  return { d, total, pts };
+  const main = sample(band, d);
+  // 돌아가는 길: 꼬리 위에서 시작해 왼쪽 가장자리로 올라가 작업실 줄의 모서리에서 리본과 만난다
+  const back = ret ? sample(ret, `M${end + 6},${yM - 10} Q${L},${yM - 10} ${L},${yM - r - 10} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
+  return { ...main, back, join: nearestOn(main, L + r, yK) };
 }
-const nearestOn = (rib: Ribbon, x: number, y: number) => {
+const nearestOn = (rib: Path, x: number, y: number) => {
   let best = 0, dist = Infinity;
   rib.pts.forEach((p, i) => { const d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < dist) { dist = d; best = i; } });
   return best;
@@ -187,6 +198,42 @@ function sleeve(svg: SVGSVGElement, rib: Ribbon, i0: number, i1: number, ms: num
       { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
     run.onfinish = run.oncancel = () => p.remove();
   }
+}
+/** 돌아가는 길에서는 리본이 굵어지는 대신 작은 점들이 줄지어 따라 올라간다 */
+function stitchRun(svg: SVGSVGElement, back: Path, ms: number) {
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('class', 'live-return'); p.setAttribute('d', back.d);
+  const len = 46, gap = back.total + 200;
+  Object.assign(p.style, { strokeDasharray: `0 7 ${Array(6).fill('0 7').join(' ')} ${gap}`, strokeDashoffset: String(len) });
+  svg.insertBefore(p, svg.querySelector('.band'));
+  // 다시 맡긴 요청이 길의 끝에 닿을 때 점들도 끝에 닿는다
+  const run = p.animate([{ strokeDashoffset: len, opacity: 0 }, { opacity: 1, offset: .1 }, { opacity: 1, offset: .8 }, { strokeDashoffset: -back.total, opacity: 0 }],
+    { duration: ms, easing: 'ease-in-out', fill: 'forwards' });
+  run.onfinish = run.oncancel = () => p.remove();
+}
+/** 다시 맡긴 요청을 결과 자리(from)에서 돌아가는 길을 따라 작업실 줄로 옮긴다. 걸린 시간(ms)을 돌려준다 */
+function flowBack(el: HTMLElement, from: DOMRect, room: HTMLElement, rib: Ribbon): number {
+  const run = room.querySelector<HTMLElement>('.svc-run'), svg = room.querySelector<SVGSVGElement>('.svc-ribbon');
+  const to = el.getBoundingClientRect();
+  if (!run || !svg || !to.width || !rib.back) return 0;
+  const f = run.getBoundingClientRect();
+  const hx = to.left + to.width / 2 - f.left, hy = to.top - f.top;
+  const i1 = Math.max(rib.join, nearestOn(rib, hx, hy));
+  const offX = hx - rib.pts[i1].x, offY = hy - rib.pts[i1].y, s0 = from.width / to.width;
+  // 결과 자리 → 돌아가는 길 → 작업실 줄 (리본 위) 순으로 지나는 점들
+  const route = [...rib.back.pts, ...rib.pts.slice(rib.join, i1 + 1)];
+  const at = (x: number, y: number, sc: number) => `translate(${f.left + x + offX - to.width * sc / 2 - to.left}px, ${f.top + y + offY - to.top}px) scale(${sc})`;
+  const n = Math.max(10, Math.min(56, Math.round(route.length / 3))), frames: Keyframe[] = [
+    { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top - to.top}px) scale(${s0})` },
+  ];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, p = route[Math.round((route.length - 1) * t)];
+    frames.push({ transform: at(p.x, p.y, s0 + (1 - s0) * t) });
+  }
+  const ms = Math.min(3000, 700 + route.length * STEP * 1.4);
+  el.animate(frames, { duration: ms, easing: 'ease-in-out' });
+  stitchRun(svg, rib.back, ms * rib.back.pts.length / route.length);
+  return ms;
 }
 /** 요청을 리본을 따라 옛 자리(from)에서 지금 자리로 옮긴다. 걸린 시간(ms)을 돌려준다. 리본 위로 갈 수 없으면 0 */
 function flowAlong(el: HTMLElement, from: DOMRect | null, room: HTMLElement, rib: Ribbon): number {
@@ -392,6 +439,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       const was = before.get(el.dataset.job!);
       let ms = 0;
       if (room && rib && zone !== 'archive' && (!was ? zone === 'wait' : ZONE_ORDER[zone] > ZONE_ORDER[was.zone])) ms = flowAlong(el, was?.rect ?? null, room, rib);
+      // 결과에서 다시 맡기면(결과 → 대기 · 작업 중) 돌아가는 길을 따라 작업실로 올라간다
+      else if (room && rib && was && ZONE_ORDER[zone] < ZONE_ORDER[was.zone] && ZONE_ORDER[zone] <= ZONE_ORDER.work) ms = flowBack(el, was.rect, room, rib);
       else if (was && (Math.abs(was.rect.left - rect.left) > 1 || Math.abs(was.rect.top - rect.top) > 1)) {
         ms = 420;
         el.animate([{ transform: `translate(${was.rect.left - rect.left}px, ${was.rect.top - rect.top}px) scale(${was.rect.width / rect.width})` }, { transform: 'none' }], { duration: ms, easing: 'cubic-bezier(.45,.05,.3,1)', composite: 'replace' });
@@ -940,7 +989,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               : <span className="svc-ask" data-closed aria-hidden="true" />}
             {/* 리본이 지나는 세 구역. 리본은 buildRibbon이 칸 위치에 맞춰 그린다 */}
             <div className="svc-run">
-              <svg className="svc-ribbon" aria-hidden="true"><path className="band" /><path className="tail" d="M-1 -3H24L17 0L24 3H-1Z" /></svg>
+              <svg className="svc-ribbon" aria-hidden="true"><path className="return" /><path className="band" /><path className="tail" d="M-1 -3H24L17 0L24 3H-1Z" /></svg>
               {/* 작업실: 리본 왼쪽에 대기 요청이 서고, 오른쪽 직원 작업대 위에 지금 하는 요청이 걸린다 */}
               <div className="svc-work">
                 {/* 상황은 조명 · 직원 동작 · 걸린 요청으로 보이므로 화면에 글자로 쓰지 않는다(화면 낭독기만 읽는다) */}
