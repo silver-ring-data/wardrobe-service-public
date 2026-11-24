@@ -346,11 +346,11 @@ function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>;
 type Fact = { k: string; v: string; href?: string };
 /**
  * 요청하신 내용: 맡길 때 고른 옵션과 적은 글(AiDesk의 describe가 만든다).
- * 짧으면(3항목 · 60자 이하) 펼쳐 두고, 길면 접어 둔다. folded: 결과 아래 줄처럼 자리가 좁은 곳은 늘 접어 둔다
+ * 왼쪽 칸은 자리가 넉넉해 펼쳐 두고, 아주 길 때(8항목 · 300자 넘게)만 접는다. folded: 결과 아래 줄처럼 자리가 좁은 곳은 늘 접어 둔다
  */
 function RequestFacts({ facts, folded = false }: { facts: Fact[]; folded?: boolean }) {
   if (!facts.length) return null;
-  const short = facts.length <= 3 && facts.reduce((n, f) => n + f.v.length, 0) <= 60;
+  const short = facts.length <= 8 && facts.reduce((n, f) => n + f.v.length, 0) <= 300;
   return (
     <details className="req-facts" open={!folded && short}>
       <summary>요청하신 내용</summary>
