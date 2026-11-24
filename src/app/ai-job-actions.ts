@@ -310,9 +310,9 @@ export async function editPressingJob(id: number, e: PressEdit): Promise<Result>
 }
 
 /** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */
-export async function repressAiJob(id: number, memo: string): Promise<Result> {
+export async function repressAiJob(id: number, memo: string, fresh = false): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await repressJob(id, String(memo || '')); return { ok: true }; } catch (e) { return failure(e); }
+  try { await repressJob(id, String(memo || ''), !!fresh); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 export async function deleteAiJob(id: number): Promise<Result> {

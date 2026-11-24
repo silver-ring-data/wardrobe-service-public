@@ -300,6 +300,18 @@
 .try-list figcaption{display:flex;justify-content:center;align-items:center;gap:8px}
 .try-list figcaption .button{min-height:26px;padding:0 10px;font-size:11px}
 .try-problems{max-width:260px;margin:0;padding-left:16px;font-size:11.5px;line-height:1.55;color:var(--alert)}
+/* 고칠 점: 검수 의견을 골라 담고 아래에 직접 적는다 (AiDesk의 FixForm) */
+.fix-form{display:flex;flex-direction:column;gap:14px;margin-top:4px}
+.fix-form fieldset{margin:0;padding:12px 14px;border:1px solid var(--line);background:var(--white);display:grid;gap:8px}
+.fix-form legend{padding:0 4px;font-size:12.5px;font-weight:500;color:var(--ink)}
+.fix-form legend small,.fix-own small{font-weight:400;color:var(--muted);margin-left:4px}
+.fix-form fieldset label{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;line-height:1.6;color:var(--ink);cursor:pointer}
+.fix-form fieldset label input{margin-top:5px;accent-color:var(--wood)}
+.fix-form fieldset label:has(input:not(:checked)) span{color:var(--muted);text-decoration:line-through}
+.fix-own{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:500}
+.fix-own textarea{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:13.5px/1.6 'Noto Sans KR',sans-serif;resize:vertical}
+.fix-own textarea:focus-visible{outline:none;border-color:var(--wood)}
+.fix-actions{display:flex;gap:10px;justify-content:flex-end}
 /* 비교 요청 창: 후보 칸. 한 줄에 옆으로 늘어난다. 창에는 세 칸과 「후보 추가」가 보이고, 넘치면 가로로 스크롤한다 */
 .compare-slots{display:flex;gap:12px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:6px;scrollbar-width:thin}
 .compare-slots>.compare-slot{flex:0 0 calc((100% - 132px) / 3)}

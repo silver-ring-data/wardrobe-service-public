@@ -589,7 +589,8 @@ export async function editPressing(id: number, e: PressEdit) {
 export type PressFeedback = { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
 const feedbackOf = (job: Pick<AiJob, 'input'>) => (job.input.feedback ?? null) as PressFeedback | null;
 
-export async function repressJob(id: number, memo: string) {
+/** fresh: 고칠 점은 남기되 지난 사진을 기준으로 삼지 않고 처음부터 다시 만든다 (「처음부터 다시」) */
+export async function repressJob(id: number, memo: string, fresh = false) {
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('다시 손질할 수 있는 상태가 아닙니다.');
   const r = job.result as PressingResult | null;
@@ -600,7 +601,7 @@ export async function repressJob(id: number, memo: string) {
   // 지난 결과의 분류: 새 옷은 결과·분석에서, 수선은 맡길 때 담은 그 옷의 분류에서 가져온다
   const i = job.input as { seg?: string; subtype?: string; name?: string; option?: string; attrs?: Record<string, string> };
   const repairInfo = { seg: String(i.seg || r?.seg || ''), subtype: i.subtype ?? '', name: String(i.name || r?.name || ''), option: i.option ?? '', attrs: i.attrs ?? {} };
-  const previous: PressFeedback['previous'] = !note ? undefined
+  const previous: PressFeedback['previous'] = !note || fresh ? undefined
     : r?.image && r.applied === false ? { image: r.image, ...(isRepair(job) ? repairInfo : { seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }) }
     : last && isRepair(job) ? { image: last.image, ...repairInfo }
     : last && failed?.analysis ? { image: last.image, seg: failed.analysis.seg, subtype: failed.analysis.subtype ?? '', name: failed.analysis.name, option: failed.analysis.option ?? '', attrs: failed.analysis.attrs ?? {} }
