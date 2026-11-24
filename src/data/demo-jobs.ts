@@ -32,7 +32,7 @@ export function demoJobs(scene?: string): JobView[] {
     ] }),
     moving(2, { id: 43, kind: 'look_image', status: 'pending', created_at: ago(1), input: { title: '아이보리 니트와 블랙 스커트', item_ids: [2, 1, 3] } }, {}),
     // 룩북 코디 상담 (outfit, mode: 'review'): 원래 룩의 옷과 질문, 바꾼 코디 3개
-    job({ id: 47, kind: 'outfit', status: 'done', created_at: ago(70), updated_at: ago(62), input: { mode: 'review', look_id: '00000000-0000-0000-0000-000000000047', title: '첫 출근 코디', item_ids: [13, 2, 3], request: '신발을 바꾸면 더 가벼워 보일까요?' }, result: { looks: [
+    job({ id: 62, kind: 'outfit', status: 'done', created_at: ago(70), updated_at: ago(62), input: { mode: 'review', look_id: '00000000-0000-0000-0000-000000000062', title: '첫 출근 코디', item_ids: [13, 2, 3], request: '신발을 바꾸면 더 가벼워 보일까요?' }, result: { looks: [
       { title: '신발을 플랫으로', item_ids: [13, 2, 77], reason: '굽이 낮은 신발로 바꾸시면 걸음이 가벼워 보여요. 색은 그대로라 단정함은 남아요.' },
       { title: '가방을 작게', item_ids: [13, 2, 3, -1033], reason: '작은 가방을 더하시면 시선이 위로 올라가 전체가 가벼워 보여요.' },
     ] } }),
