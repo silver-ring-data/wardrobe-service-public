@@ -7,7 +7,7 @@ import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, rena
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
-import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS } from '@/lib/look-options';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { cat, type Item, type Seg } from '@/lib/wardrobe';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
@@ -485,7 +485,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
 
   // 요청 한 건의 공통 정보
   const describe = (job: JobView) => {
-    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; face?: { style?: string };
+    const input = job.input as { look_id?: string; clothes_id?: number; image?: string; name?: string; memo?: string; source_url?: string; request?: string; base_ids?: number[]; item_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; face?: { style?: string };
       candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; mode?: string; current?: string; feedback?: { fix?: string; earlier?: string[] } };
     const baseItems = itemsOf(input.base_ids ?? input.item_ids ?? []);
     // 입력 사진이 없는 요청은 기준 옷(착샷은 코디 옷) 사진을 붙인다
@@ -504,7 +504,8 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
     const detail = job.kind === 'look_image'
       ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
-        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`].filter(Boolean).join(' · ')
+        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`,
+        input.time && SHOT_TIMES.find(t => t.key === input.time)?.label].filter(Boolean).join(' · ')
       : '';
     return { input, baseItems, thumb, subject, detail, photos };
   };
