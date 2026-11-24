@@ -1,7 +1,8 @@
-// 소비 패턴 통계 (/insights, 이슈 #138). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
+// Client Book 통계 (/insights, 이슈 #138 · #149). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
 // 화면과 서버가 같이 쓰므로 서버 전용 코드를 두지 않는다.
 import { CATS, colorOf, floorOf, SEASONS, type Item } from './wardrobe';
 import { COLORS } from './attr-options';
+import { groupOf, POINT_STYLES, STYLE_GROUPS, styleTilt, type StyleGroupKey, type StyleKey } from './styles';
 
 export type Bar = { key: string; label: string; count: number };
 export type Insights = {
@@ -21,6 +22,22 @@ export type Insights = {
   favorites: { item: Item; count: number }[];
   /** 진열 중인데 룩북에 한 번도 쓰이지 않은 옷 (오래 산 순) */
   unused: Item[];
+  /** 스타일 (src/lib/styles.ts의 규칙으로 계산). 비율은 스타일이 잡힌 옷 기준 0~1 */
+  style: {
+    /** 가진 것: 진열 옷의 묶음별 비율 */
+    owned: Record<StyleGroupKey, number>;
+    /** 입은 것: 룩북 코디에 든 옷의 묶음별 비율 (코디에 스타일을 매기기 전까지는 옷으로 계산) */
+    worn: Record<StyleGroupKey, number>;
+    /** 포인트 스타일(레트로 · 에스닉 · 유니크)의 비율 */
+    point: { key: StyleKey; owned: number; worn: number }[];
+    /** 묶음 안의 세부 스타일 비율 (가진 것) */
+    detail: Partial<Record<StyleKey, number>>;
+    /** 스타일 단서가 약한 기본템(범용) 수와 스타일이 잡힌 옷 수 */
+    basic: number; styled: number;
+  };
+  /** 계절마다 완성되는 코디 수: (상의 × 하의 + 원피스) × 신발. 계절이 적히지 않은 옷은 따로 센다 */
+  outfitsBySeason: { season: string; tops: number; bottoms: number; dresses: number; shoes: number; outfits: number }[];
+  undatedSeason: number;
 };
 
 const FLOOR_LABEL: Record<number, string> = { 2: '의류', 3: '슈즈 · 백', 4: '패션 소품', 5: '주얼리' };
@@ -54,6 +71,41 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
   const byMonth = tally(items.map(it => monthOf(it.bought_at)).filter(Boolean));
   for (const m of months) m.count = byMonth.get(m.key) ?? 0;
 
+  // 스타일: 옷마다 기울기를 더해 묶음 · 세부 스타일 비율로 만든다
+  const groupKeys = STYLE_GROUPS.map(g => g.key);
+  const empty = () => Object.fromEntries(groupKeys.map(k => [k, 0])) as Record<StyleGroupKey, number>;
+  const tally2 = (list: Item[]) => {
+    const groups = empty(), styles: Partial<Record<StyleKey, number>> = {};
+    let basic = 0, styled = 0;
+    for (const it of list) {
+      const { basic: b, tilt } = styleTilt(it);
+      if (b) { basic++; continue; }
+      styled++;
+      for (const [k, v] of Object.entries(tilt) as [StyleKey, number][]) {
+        styles[k] = (styles[k] ?? 0) + v;
+        const g = groupOf(k);
+        if (g !== 'point') groups[g] += v;
+      }
+    }
+    const norm = <T extends Record<string, number>>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, styled ? v / styled : 0])) as T;
+    return { groups: norm(groups), styles: norm(styles as Record<string, number>) as Partial<Record<StyleKey, number>>, basic, styled };
+  };
+  const byId = new Map(items.map(it => [it.id, it]));
+  const ownedStyle = tally2(shown);
+  const wornStyle = tally2(lookItemIds.flat().map(id => byId.get(id)).filter((x): x is Item => !!x && x.prepared));
+
+  // 계절마다 완성되는 코디 수 (분류 · 계절만으로 계산)
+  const seasonsOf = (it: Item) => {
+    const v = String(it.attrs.season ?? '');
+    return v.includes('사계절') ? SEASONS : SEASONS.filter(s => v.includes(s));
+  };
+  const outfitsBySeason = SEASONS.map(season => {
+    const inSeason = shown.filter(it => seasonsOf(it).includes(season));
+    const n = (segs: string[]) => inSeason.filter(it => segs.includes(it.seg)).length;
+    const tops = n(['top']), bottoms = n(['bottom']), dresses = n(['dress']), shoes = n(['heels', 'casual']);
+    return { season, tops, bottoms, dresses, shoes, outfits: (tops * bottoms + dresses) * shoes };
+  });
+
   return {
     total: items.length, prepared: shown.length, waiting: items.length - shown.length, looks: lookItemIds.length,
     usedRate: shown.length ? shown.filter(it => useOf(it) > 0).length / shown.length : 0,
@@ -61,5 +113,12 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
     dated: items.filter(it => monthOf(it.bought_at)).length,
     favorites: shown.filter(it => useOf(it) > 0).sort((a, b) => useOf(b) - useOf(a)).slice(0, 5).map(item => ({ item, count: useOf(item) })),
     unused: shown.filter(it => useOf(it) === 0).sort((a, b) => String(a.bought_at ?? '9').localeCompare(String(b.bought_at ?? '9'))),
+    style: {
+      owned: ownedStyle.groups, worn: wornStyle.groups, detail: ownedStyle.styles,
+      point: POINT_STYLES.map(key => ({ key, owned: ownedStyle.styles[key] ?? 0, worn: wornStyle.styles[key] ?? 0 })),
+      basic: ownedStyle.basic, styled: ownedStyle.styled,
+    },
+    outfitsBySeason,
+    undatedSeason: shown.filter(it => ['top', 'bottom', 'dress', 'heels', 'casual'].includes(it.seg) && !seasonsOf(it).length).length,
   };
 }
