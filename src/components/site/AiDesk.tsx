@@ -177,8 +177,10 @@ function buildRibbon(room: HTMLElement): Ribbon | null {
   svg.setAttribute('width', String(W)); svg.setAttribute('height', String(H));
   tail.setAttribute('transform', `translate(${end} ${yM}) rotate(158)`);
   const main = sample(band, d);
-  // 돌아가는 길: 꼬리 위에서 시작해 왼쪽 가장자리로 올라가 작업실 줄의 모서리에서 리본과 만난다
-  const back = ret ? sample(ret, `M${end + 6},${yM - 10} Q${L},${yM - 10} ${L},${yM - r - 10} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
+  // 돌아가는 길: 결과 줄의 리본 위(꼬리 바로 앞)에서 갈라져 왼쪽 가장자리로 올라가, 작업실 줄의 모서리에서 리본과 만난다.
+  // 양 끝이 모두 리본 위에 있어 끊겨 보이지 않는다
+  const fork = end + 34;
+  const back = ret ? sample(ret, `M${fork},${yM} Q${L},${yM} ${L},${yM - r} V${yK + r} A${r} ${r} 0 0 1 ${L + r},${yK}`) : null;
   return { ...main, back, join: nearestOn(main, L + r, yK) };
 }
 const nearestOn = (rib: Path, x: number, y: number) => {
@@ -327,6 +329,40 @@ function AskForm({ parentId, onAsked }: { parentId: number; onAsked: (msg: strin
   );
 }
 
+/**
+ * 검수에서 떨어진 사진의 고칠 점: 검수 의견을 하나씩 고르거나 빼고, 아래 칸에 직접 적는다.
+ * 고른 의견과 직접 적은 글을 줄마다 하나로 합쳐 맡긴다 (이 사진으로 이어서 · 처음부터 다시)
+ */
+function FixForm({ problems, actions }: { problems: string[]; actions: { label: string; primary?: boolean; run: (fix: string) => Promise<void> }[] }) {
+  const [picked, setPicked] = useState(() => problems.map(() => true));
+  const [own, setOwn] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fix = [...problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
+  return (
+    <form className="fix-form" onSubmit={e => e.preventDefault()}>
+      {problems.length > 0 && <fieldset>
+        <legend>매장 검수 의견 <small>고칠 점으로 전할 것만 골라 주세요</small></legend>
+        {problems.map((p, i) => (
+          <label key={i}>
+            <input type="checkbox" checked={picked[i]} onChange={() => setPicked(v => v.map((x, k) => (k === i ? !x : x)))} />
+            <span>{p}</span>
+          </label>
+        ))}
+      </fieldset>}
+      <label className="fix-own">
+        <span>직접 적기 <small>(선택, 줄마다 하나씩)</small></span>
+        <textarea value={own} rows={4} maxLength={400} placeholder={'예: 가방은 어깨에 메게 해 주세요\n배경을 조금 더 밝게'} onChange={e => setOwn(e.target.value)} />
+      </label>
+      <div className="fix-actions">
+        {actions.map(a => (
+          <button key={a.label} type="button" className={a.primary ? 'button primary' : 'button'} disabled={busy}
+            onClick={async () => { setBusy(true); try { await a.run(fix); } finally { setBusy(false); } }}>{a.label}</button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
 /** 프레싱 룸 「다시 손질」: 고칠 점을 적어 다시 맡긴다. 처음에는 버튼만, 누르면 메모 칸이 열린다 */
 /** initial: 처음 채울 고칠 점(검수 의견). 주인이 그대로 두거나 지우거나 고쳐서 맡긴다 */
 /** 버튼을 누르면 한 줄 입력과 보내기 버튼으로 펼친다 (다시 손질·고쳐서 다시 만들기·이름 고치기) */
@@ -386,6 +422,28 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 이어서 묻기의 질문은 따로 두지 않고 원래 요청에 붙인다. 얼굴 샘플 완료분은 설정의 매장 모델에서 본다
   const requests = jobs.filter(j => j.kind !== 'question');
   const questionsOf = (parentId: number) => jobs.filter(j => j.kind === 'question' && Number(j.input.parent_id) === parentId).sort((a, b) => a.id - b.id);
+  // Hold 준비(purchase, input.mode = 'hold'): 상품컷이 없는 후보를 상품컷으로 만든 뒤 Hold에 담는 요청 (src/lib/holding.ts)
+  const isHoldPrep = (j: Pick<JobView, 'kind' | 'input'>) => j.kind === 'purchase' && j.input.mode === 'hold';
+  const heldOf = (jobId: number) => byId.has(candidateItem({ name: '', seg: 'top', subtype: '', image: '', bounds: null, attrs: {} }, jobId, '').id);
+  /** 상담 결과의 후보(option번)가 Hold에 있는지: held(담김) · converting(상품컷 만드는 중) · none */
+  const holdState = (job: JobView, option: number): 'held' | 'converting' | 'none' => {
+    const pick = job.kind === 'compare' ? (job.result as CompareResult | null)?.pick ?? 0 : 0;
+    if (option === pick && heldOf(job.id)) return 'held';
+    const prep = jobs.find(j => isHoldPrep(j) && Number(j.input.from_job) === job.id && Number(j.input.from_option) === option && j.status !== 'failed');
+    if (!prep) return 'none';
+    return prep.status === 'done' ? (heldOf(prep.id) ? 'held' : 'none') : 'converting';
+  };
+  const holdButton = (job: JobView, option: number, small = false) => {
+    const state = holdState(job, option), cls = small ? 'text-link' : 'button';
+    if (state === 'held') return <Link transitionTypes={NAV} className={cls} href="/wardrobe#hold">Hold에서 보기</Link>;
+    if (state === 'converting') return <span className={small ? 'hold-wait' : 'button'} aria-disabled="true">Hold 준비 중</span>;
+    return <button type="button" className={cls} onClick={async () => {
+      const r = await holdCandidateJob(job.id, option);
+      setMsg(!r.ok ? r.error : r.converting ? '사진을 상품컷으로 정리한 뒤 Hold에 맡아 둘게요. 103 프라이빗 상담실에서 진행을 보실 수 있어요.'
+        : 'Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.');
+      router.refresh(); announceJobs();
+    }}>Hold에 두기</button>;
+  };
   const received = requests.filter(j => j.status === 'pending').sort((a, b) => a.id - b.id);
   const inRoom = (room: Room) => requests.filter(j => j.status !== 'pending' && room.kinds.includes(j.kind) && !(j.kind === 'model_samples' && j.status === 'done'));
   const [openId, setOpenId] = useState<number | null>(null);
@@ -571,6 +629,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : repair ? input.title || `${input.name} 수선`
       : job.kind === 'pressing' ? (job.result as PressingResult | null)?.name || input.name || '맡긴 옷'
       : job.kind === 'compare' ? (input.candidates ?? []).map((c, i) => c.name || (job.result as CompareResult | null)?.options[i]?.name || `후보 ${i + 1}`).join(' · ')
+      : isHoldPrep(job) ? `「${input.name || '고민 중인 옷'}」 Hold 준비`
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
@@ -770,13 +829,19 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
             <figcaption>{tries.length > 1 && `${i + 1}차`}{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
-            {t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
+            {/* 마지막 사진의 의견은 오른쪽 고칠 점 칸에서 고르므로, 예전 작업처럼 사진이 여러 장일 때 앞 사진의 의견만 적는다 */}
+            {i < tries.length - 1 && t.problems.length > 0 && <ul className="try-problems">{t.problems.map((p, k) => <li key={k}>{p}</li>)}</ul>}
           </figure>)}
         </div>
         <div className="pane-note">
-          <p className="pane-wait" data-state="error">{job.kind === 'look_image'
-            ? '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를, 거의 마음에 드시면 「이 사진으로 이어서」로 고칠 점만 알려 주세요. 처음부터 새로 찍으려면 아래 「처음부터 다시」를 눌러 주세요.'
-            : '매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를 눌러 주세요. 아래 「다시 손질」에 고칠 점을 적으시면 이 사진을 바탕으로 고치고, 비워 두시면 처음부터 다시 만들어 드려요.'}</p>
+          <p className="pane-wait" data-state="error">매장 검수 기준에 조금 못 미쳤어요. 사진이 괜찮으시면 「이 사진 쓰기」를, 거의 마음에 드시면 고칠 점을 골라 「이 사진으로 이어서」를 눌러 주세요.</p>
+          {status.owner && <FixForm key={job.updated_at} problems={tries.at(-1)!.problems} actions={job.kind === 'look_image' ? [
+            { label: '이 사진으로 이어서', primary: true, run: fix => act(() => retryWithFixJob(job.id, fix, tries.length - 1), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.') },
+            { label: '처음부터 다시', run: fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.') },
+          ] : [
+            { label: '이 사진으로 이어서', primary: true, run: fix => act(() => repressAiJob(job.id, fix || '검수 의견대로 고쳐 주세요'), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.') },
+            { label: '처음부터 다시', run: fix => act(() => repressAiJob(job.id, fix, true), '처음부터 다시 손질해 드릴게요.') },
+          ]} />}
         </div>
       </div>;
     } else if (shotResult) {
@@ -802,6 +867,17 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             {/* 이 코디에 쓴 옷 목록 */}
             {list.length > 0 && <ItemList items={list} onOpen={peek.open} />}
           </div>
+        </div>
+      </div>;
+    } else if (done && isHoldPrep(job)) {
+      // Hold 준비: 만든 상품컷과 Hold에 담았다는 안내
+      const c = (job.result as { candidate?: Candidate } | null)?.candidate;
+      body = <div className="pane-body is-waiting">
+        {c ? board([candidateItem(c, job.id, imgUrl(c.image))])
+          // eslint-disable-next-line @next/next/no-img-element
+          : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
+        <div className="pane-note">
+          <p className="pane-wait">{heldOf(job.id) ? `「${input.name || c?.name}」을 상품컷으로 정리해 Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.` : 'Hold에서 빼 두신 옷이에요.'}</p>
         </div>
       </div>;
     } else if (done && job.kind === 'purchase') {
@@ -858,6 +934,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   {input.candidates?.[i]?.note && <small className="compare-note">{input.candidates[i].note}</small>}
                   <p>{o.why}</p>
                   {o.duplicates.length > 0 && <small>겹치는 옷: {itemsOf(o.duplicates.map(d => d.id)).map(it => it.name).join(', ')}</small>}
+                  {status.owner && <div className="compare-hold">{holdButton(job, i, true)}</div>}
                 </div>
               </li>
             ))}</ol>
@@ -949,17 +1026,13 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                 onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿔 두었어요. 룩북의 이름도 함께 바꿨어요.' : '이름을 바꿔 두었어요.')} />}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
               {/* 구매 상담 후보는 Hold에 맡아 두고 옷장에서 착샷 · 코디 추천에 쓸 수 있다 (src/lib/holding.ts) */}
-              {status.owner && verdictResult?.candidate && (byId.has(candidateItem(verdictResult.candidate, job.id, '').id)
-                ? <Link transitionTypes={NAV} className="button" href="/wardrobe#hold">Hold에서 보기</Link>
-                : <button type="button" className="button" onClick={() => act(() => holdCandidateJob(job.id), 'Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.')}>Hold에 두기</button>)}
+              {/* 상품컷이 없는 후보는 상품컷을 만든 뒤 담는다. 비교 상담은 후보마다 버튼이 있다 */}
+              {done && job.kind === 'purchase' && !isHoldPrep(job) && holdButton(job, 0)}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link transitionTypes={NAV} className="button" href="/wardrobe">진열장에서 보기</Link>}
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}
               {reviewing(job) && job.input.mode !== 'repair' && pressEditing !== job.id && <button type="button" className="button" onClick={() => setPressEditing(job.id)}>정보 고치기</button>}
-              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed')) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="이 사진으로 이어서" initial={attemptsOf(job).at(-1)!.problems.join(' ')} placeholder="고칠 점 (예: 가방을 어깨에)" submit="이어서 맡기기"
-                onSubmit={fix => act(() => retryWithFixJob(job.id, fix, attemptsOf(job).length - 1), '이 사진을 바탕으로 말씀하신 점만 고쳐 드릴게요.')} />}
-              {job.kind === 'look_image' && attemptsOf(job).length > 0 && <RepressForm label="처음부터 다시" initial={attemptsOf(job).at(-1)!.problems.join(' ')} onSubmit={fix => act(() => retryWithFixJob(job.id, fix), '말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.')} />}
+              {(reviewing(job) || (job.kind === 'pressing' && job.status === 'failed' && !attemptsOf(job).length)) && <RepressForm initial={attemptsOf(job).at(-1)?.problems.join(' ') ?? ''} onSubmit={memo => act(() => repressAiJob(job.id, memo), '말씀하신 점을 반영해 다시 준비할게요.')} />}
               {/* 검수 불통과로 사진이 남은 요청은 고칠 점 칸이 다시 맡기기를 겸한다 (비워 두면 그대로 다시) */}
               {(job.status === 'failed' || job.status === 'running') && !attemptsOf(job).length && (job.kind === 'pressing'
                 ? <button type="button" className="button" onClick={() => act(() => retryAiJob(job.id), '다시 맡아 두었어요.')}>다시 맡기기</button>

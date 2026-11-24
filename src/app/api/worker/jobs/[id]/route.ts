@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
-import { addToModelLibrary, cleanAttempts, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
+import { holdFromJob, HoldError } from '@/lib/holding';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 
@@ -31,6 +32,15 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'start') return NextResponse.json({ ok: await startJob(id) });
     // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
     if (body.action === 'fail') { await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
+    // Hold 준비(purchase, input.mode = 'hold'): 후보 상품컷만 만들어 오면 결과로 남기고 이어서 Hold에 담는다
+    if (body.action === 'done' && body.kind === 'purchase' && (await getJob(id)).input.mode === 'hold') {
+      const r = (body.result ?? {}) as { candidate?: unknown };
+      const candidate = cleanCandidate(r.candidate);
+      if (!candidate) { await failJob(id, '상품컷을 만들지 못했어요. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
+      await finishJob(id, { name: candidate.name, seg: candidate.seg, subtype: candidate.subtype, candidate, hold: true });
+      try { await holdFromJob(id); } catch (e) { await failJob(id, e instanceof HoldError ? e.message : 'Hold에 담지 못했어요. 다시 맡겨 주세요.'); }
+      return NextResponse.json({ ok: true });
+    }
     if (body.action === 'done' && body.kind === 'purchase') {
       await finishJob(id, cleanPurchase(body.result, await getAllItems()));
       return NextResponse.json({ ok: true });

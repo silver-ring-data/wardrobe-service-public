@@ -36,6 +36,8 @@ export function demoJobs(scene?: string): JobView[] {
       { title: '신발을 플랫으로', item_ids: [13, 2, 77], reason: '굽이 낮은 신발로 바꾸시면 걸음이 가벼워 보여요. 색은 그대로라 단정함은 남아요.' },
       { title: '가방을 작게', item_ids: [13, 2, 3, -1033], reason: '작은 가방을 더하시면 시선이 위로 올라가 전체가 가벼워 보여요.' },
     ] } }),
+    // Hold 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
+    job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
     // 다시 요청 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료
@@ -80,7 +82,7 @@ export function demoJobs(scene?: string): JobView[] {
       result: { answer: '검은 숄더백이 가장 단정합니다. 서류가 많다면 큰 가방도 좋습니다.', item_ids: [-1019, 24] } }),
     // 이어서 묻기 (31번 제안에 붙는다)
     // 새 형식 답장: 결론 + 짧은 항목, 글 속 {{옷 id}}는 옷 칩으로 보인다
-    job({ id: 46, kind: 'question', status: 'done', created_at: ago(10), updated_at: ago(4), input: { parent_id: 27, question: '날이 추우면 뭘 더 걸치면 좋을까요?' },
+    job({ id: 61, kind: 'question', status: 'done', created_at: ago(10), updated_at: ago(4), input: { parent_id: 27, question: '날이 추우면 뭘 더 걸치면 좋을까요?' },
       result: { answer: '{{106}}을 더하시면 출근 차림이 단정하게 유지돼요.', points: ['허리선이 보이는 길이라 와이드 팬츠와 비율이 맞아요', '{{90}}처럼 금장 단추가 있는 크롭도 잘 어울려요', '실내에서는 벗어 어깨에 두르셔도 좋아요'], item_ids: [106, 90] } }),
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
     // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image

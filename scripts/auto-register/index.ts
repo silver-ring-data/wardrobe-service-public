@@ -900,6 +900,23 @@ async function runJob(job: Job) {
       return;
     }
     if (job.kind !== 'purchase') throw new Error('아직 준비해 드릴 수 없는 종류의 요청이에요.');
+    // Hold 준비: 판단 없이 분석과 후보 상품컷만 만든다. 검수에서 떨어져도 만든 사진을 쓴다(주인이 Hold에서 보고 정한다)
+    if (job.input.mode === 'hold') {
+      log(`작업 #${job.id} Hold 준비 시작`);
+      const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
+      const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
+        [photo], ANALYSIS_SCHEMA, work, 'analysis');
+      if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷인지 정하지 못했어요(${a.review_reason}).`);
+      const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: job.input.memo };
+      const { cut, attempts } = await makeCut(piece, photo, work);
+      const file = cut || attempts.at(-1)?.file;
+      if (!file) throw new Error('상품컷을 만들지 못했어요.');
+      const { path: image, bounds } = await uploadFile(job.id, file, 'candidates');
+      const attrs = Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes'));
+      await post({ action: 'done', kind: 'purchase', result: { candidate: { name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, image, bounds, attrs } } });
+      log(`작업 #${job.id} 완료: Hold에 담음`);
+      return;
+    }
     log(`작업 #${job.id} 살까 말까 시작`);
     if (!job.has_image) throw new Error('사진이 없는 요청이에요. 사진을 넣어 다시 요청해 주세요.');
     const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
