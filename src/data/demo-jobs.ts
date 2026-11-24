@@ -31,6 +31,8 @@ export function demoJobs(scene?: string): JobView[] {
       { title: '전시회의 오후', item_ids: [2, 1, 3], reason: '밝은 상의와 검은 스커트로 차분하게 맞췄습니다.' },
     ] }),
     moving(2, { id: 43, kind: 'look_image', status: 'pending', created_at: ago(1), input: { title: '아이보리 니트와 블랙 스커트', item_ids: [2, 1, 3] } }, {}),
+    // Hold 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
+    job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
     // 다시 요청 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료

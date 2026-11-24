@@ -323,10 +323,11 @@ export async function deleteAiJob(id: number): Promise<Result> {
 // ── Hold: 고민 중인 옷 (src/lib/holding.ts) ──────────
 const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
 
-/** 구매 상담 결과의 후보 옷을 Hold에 둔다 */
-export async function holdCandidateJob(jobId: number): Promise<Result> {
+/** 구매 상담 결과의 후보 옷을 Hold에 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
+export async function holdCandidateJob(jobId: number, option?: number): Promise<Result & { converting?: boolean }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await holdFromJob(Number(jobId)); return { ok: true }; } catch (e) { return holdFailure(e); }
+  try { return { ok: true, converting: (await holdFromJob(Number(jobId), option == null ? undefined : Number(option))) === 'converting' }; }
+  catch (e) { return holdFailure(e); }
 }
 
 /** 안 살래요: Hold에서 뺀다 */

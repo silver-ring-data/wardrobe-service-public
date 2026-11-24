@@ -49,20 +49,46 @@ export async function heldByIds(ids: number[]): Promise<Item[]> {
   return (await listHeld()).filter(it => want.has(it.id));
 }
 
-/** 구매 상담 결과의 후보 옷을 Hold에 둔다 */
-export async function holdFromJob(jobId: number) {
-  const { data: job, error } = await db().from('ai_jobs').select('id,kind,status,input,result').eq('id', jobId).maybeSingle();
+/**
+ * 구매 상담 결과의 후보 옷을 Hold에 둔다. option은 비교 상담의 후보 번호(없으면 고른 후보).
+ * 후보 상품컷이 이미 있으면 바로 담고, 없으면(비교에서 고르지 않은 후보 · 예전 상담) 그 사진으로 상품컷을 만드는
+ * 「Hold 준비」 요청(purchase, input.mode = 'hold')을 맡긴다. 작업자가 상품컷을 만들면 서버가 이어서 Hold에 담는다.
+ * 돌려주는 값: 'held'(바로 담음) · 'converting'(상품컷을 만드는 중)
+ */
+export async function holdFromJob(jobId: number, option?: number): Promise<'held' | 'converting'> {
+  const { data: job, error } = await db().from('ai_jobs').select('id,kind,status,input,result,image').eq('id', jobId).maybeSingle();
   if (error || !job) throw new HoldError('요청을 찾지 못했습니다.');
   if (!['purchase', 'compare'].includes(job.kind) || job.status !== 'done') throw new HoldError('Hold에 둘 수 있는 상담 결과가 아닙니다.');
-  const r = job.result as { candidate?: Candidate; name?: string; pick?: number } | null;
-  const c = r?.candidate;
-  if (!c?.image?.startsWith(CANDIDATE_PREFIX)) throw new HoldError('상품컷이 없는 후보라 Hold에 둘 수 없습니다.');
+  const r = job.result as { candidate?: Candidate; name?: string; pick?: number; options?: { name?: string }[] } | null;
+  const input = job.input as { name?: string; memo?: string; source_url?: string; candidates?: { name?: string; source_url?: string }[]; images?: string[] };
+  const pick = r?.pick ?? 0;
+  const at = job.kind === 'compare' ? (option ?? pick) : 0;
   const list = await read();
-  if (list.some(h => h.job_id === jobId)) return;
+  if (at === pick && list.some(h => h.job_id === jobId)) return 'held';
   if (list.length >= HOLD_MAX) throw new HoldError(`Hold에는 ${HOLD_MAX}벌까지 둘 수 있습니다. 먼저 정리해 주세요.`);
-  const input = job.input as { source_url?: string; candidates?: { source_url?: string }[] };
-  const source = job.kind === 'compare' ? input.candidates?.[r?.pick ?? 0]?.source_url : input.source_url;
-  await write([{ ...c, name: c.name || r?.name || '고민 중인 옷', job_id: jobId, source_url: source || '', added_at: new Date().toISOString() }, ...list]);
+  const source = job.kind === 'compare' ? input.candidates?.[at]?.source_url : input.source_url;
+  const c = r?.candidate;
+  if (at === pick && c?.image?.startsWith(CANDIDATE_PREFIX)) {
+    await write([{ ...c, name: c.name || r?.name || '고민 중인 옷', job_id: jobId, source_url: source || '', added_at: new Date().toISOString() }, ...list]);
+    return 'held';
+  }
+  // 상품컷이 없는 후보: 이미 맡긴 Hold 준비가 있으면 다시 맡기지 않는다
+  const { data: dup } = await db().from('ai_jobs').select('id').eq('kind', 'purchase').eq('input->>mode', 'hold')
+    .eq('input->>from_job', String(jobId)).eq('input->>from_option', String(at)).neq('status', 'failed').limit(1);
+  if (dup?.length) return 'converting';
+  const photo = job.kind === 'compare' ? input.images?.[at] : job.image;
+  if (!photo) throw new HoldError('후보 사진이 없어 상품컷을 만들 수 없습니다.');
+  // 원래 상담을 지워도 사진이 남도록 사진을 새 요청의 자리로 복사한다
+  const path = `products/jobs/${Date.now()}-hold.webp`;
+  const cp = await db().storage.from(BUCKET).copy(photo, path);
+  if (cp.error) throw new HoldError('후보 사진을 옮기지 못했습니다: ' + cp.error.message);
+  const name = (job.kind === 'compare' ? input.candidates?.[at]?.name || r?.options?.[at]?.name : input.name || r?.name) || '고민 중인 옷';
+  const { error: e2 } = await db().from('ai_jobs').insert({
+    kind: 'purchase', image: path,
+    input: { mode: 'hold', name: name.slice(0, 100), source_url: source || '', from_job: jobId, from_option: at, ...(input.memo ? { memo: input.memo } : {}) },
+  });
+  if (e2) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('Hold 준비를 맡기지 못했습니다: ' + e2.message); }
+  return 'converting';
 }
 
 /** 안 살래요: Hold에서 뺀다. 요청이 남아 있으면 상품컷은 요청과 함께 두고, 요청을 지웠으면 상품컷도 지운다 */
