@@ -572,6 +572,13 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 .qa-notice small{font-size:10.5px;color:var(--muted)}
 .qa-notice[data-ev=failed] span{color:var(--alert);opacity:1}
 .qa-notice:is([data-ev=done],[data-ev=held],[data-ev=applied],[data-ev=accept]) span{opacity:1}
+/* 접수 기록 아래의 요청하신 내용: 짧으면 펼쳐 두고 길면 접는다 */
+.qa-facts{width:100%;margin-top:4px;text-align:left}
+.qa-facts summary{width:max-content;margin:0 auto;font-size:10.5px;color:var(--wood);cursor:pointer}
+.qa-facts dl{display:grid;gap:3px;margin:6px 0 0;padding:8px 10px;border:1px dashed var(--line);font-size:11.5px}
+.qa-facts dl>div{display:grid;grid-template-columns:62px minmax(0,1fr);gap:6px}
+.qa-facts dt{color:var(--muted)}
+.qa-facts dd{margin:0;color:var(--ink);overflow-wrap:anywhere}
 .pane-notes .qa{gap:8px}
 /* 내 쪽지: 살짝 기울어진 메모지. 답장: 매장 이름이 찍힌 카드 */
 .pane-notes .qa-q{align-self:flex-end;max-width:88%;margin:0;padding:9px 12px 10px;background:var(--white);box-shadow:0 1px 3px #0000001f;rotate:.6deg;font-size:12.5px;line-height:1.6}

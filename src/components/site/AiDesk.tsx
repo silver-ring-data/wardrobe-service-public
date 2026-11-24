@@ -669,13 +669,29 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
-    const detail = job.kind === 'look_image'
-      ? [LOOK_MODELS.find(m => m.key === input.model)?.label, faceName && `얼굴 ${faceName}`, HAIRS.find(h => h.key === input.hair)?.label,
-        input.background && `배경 ${input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label}`,
-        input.time && SHOT_TIMES.find(t => t.key === input.time)?.label].filter(Boolean).join(' · ')
-      : job.kind === 'outfit' && input.mode === 'review' ? (input.request ? `여쭤보신 점: ${input.request}` : '룩북 코디 전체 상담')
-      : '';
-    return { input, baseItems, thumb, subject, detail, photos };
+    // 요청하신 내용: 맡길 때 고른 옵션과 적은 글. 쪽지 칸의 「접수」 기록 아래에 붙는다 (길면 접는다)
+    const facts: { k: string; v: string; href?: string }[] = [];
+    const add = (k: string, v: unknown, href?: string) => { if (v) facts.push({ k, v: String(v), ...(href ? { href } : {}) }); };
+    if (job.kind === 'look_image') {
+      add('코디', input.title); add('모델', LOOK_MODELS.find(m => m.key === input.model)?.label); add('얼굴', faceName);
+      add('헤어', HAIRS.find(h => h.key === input.hair)?.label);
+      add('배경', input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label);
+      add('시간대', input.time && SHOT_TIMES.find(t => t.key === input.time)?.label);
+    } else if (job.kind === 'outfit' && input.mode === 'review') {
+      add('룩북 코디', input.title); add('여쭤보신 점', input.request || '전체를 봐 주세요');
+    } else if (job.kind === 'outfit') {
+      add('요청', input.request); add('기준 옷', baseItems.map(it => it.name).join(', '));
+    } else if (job.kind === 'compare') {
+      (input.candidates ?? []).forEach((c, i) => add(`후보 ${i + 1}`, [c.name || `후보 ${i + 1}`, c.note].filter(Boolean).join(' · '), c.source_url || undefined));
+    } else if (job.kind === 'purchase') {
+      add('상품', input.name, input.source_url || undefined);
+    } else if (repair) {
+      add('수선 요청', input.memo);
+    }
+    if (!repair) add('메모', input.memo);
+    // 기록이 생기기 전의 예전 요청은 다시 맡기며 적은 고칠 점도 여기에 둔다 (지금은 「다시 맡김」 기록에 붙는다)
+    if (!Array.isArray(job.input.log)) add('고칠 점', [...(input.feedback?.earlier ?? []), input.feedback?.fix].filter(Boolean).join(' → '));
+    return { input, baseItems, thumb, subject, photos, facts };
   };
 
   // 요청 한 건의 사진 (완료된 착샷은 착샷, 아니면 맡긴 옷·사진)
@@ -779,6 +795,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     if (job.kind === 'question') return null;
     const asked = questionsOf(job.id);
     const canAsk = status.owner && job.status === 'done' && ASKABLE.includes(job.kind) && !isHoldPrep(job);
+    const { facts } = describe(job);
     type Entry = { at: string; notice?: Notice; q?: JobView };
     const timeline: Entry[] = [
       ...noticesOf(job).map(n => ({ at: n.at, notice: n })),
@@ -804,11 +821,19 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         }}>
           {timeline.map(({ at, notice, q }, n) => notice
             // 안내 메시지: 매장이 남긴 진행 기록. 쪽지 · 답장과 달리 종이 없이 가운데 한 줄로 둔다
-            ? <p key={'n' + n} className="qa-notice" data-ev={notice.ev}>
+            ? <div key={'n' + n} className="qa-notice" data-ev={notice.ev}>
               <time dateTime={at}>{kst(at).full.slice(5)}</time>
               <span>{noticeText(job, notice.ev)}</span>
               {notice.note && <small>{notice.ev === 'failed' ? failNote(notice.note) : `고칠 점: ${notice.note.replace(/\n/g, ' · ')}`}</small>}
-            </p>
+              {notice.ev === 'received' && facts.length > 0 && (() => {
+                // 짧으면 펼쳐 두고, 항목이 많거나 길면 접어 둔다
+                const short = facts.length <= 3 && facts.reduce((n, f) => n + f.v.length, 0) <= 60;
+                return <details className="qa-facts" open={short}>
+                  <summary>요청하신 내용</summary>
+                  <dl>{facts.map((f, k) => <div key={k}><dt>{f.k}</dt><dd>{f.href ? <a className="text-link" href={f.href} target="_blank" rel="noreferrer">{f.v}</a> : f.v}</dd></div>)}</dl>
+                </details>;
+              })()}
+            </div>
             : q && (() => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
             return (
@@ -836,7 +861,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   };
 
   const opened = (job: JobView) => {
-    const { input, baseItems, subject, detail, photos } = describe(job);
+    const { input, baseItems, subject, photos } = describe(job);
     const done = job.status === 'done' && job.result;
     const shotResult = done && job.kind === 'look_image' ? job.result as LookImageResult : null;
     const outfit = done && job.kind === 'outfit' ? (job.result as OutfitResult).looks : null;
@@ -1026,10 +1051,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       </div>;
     }
 
-    // 아래: 누가 보냈는지(from)와 요청 조건, 할 일 버튼
-    // 원래 요청(등록 메모)과 다시 손질하며 적은 고칠 점을 모두 보인다 (오래된 순)
-    const fixes = [...(input.feedback?.earlier ?? []), input.feedback?.fix].filter(Boolean);
-    const conditions = [detail, input.memo && `메모: ${input.memo}`, fixes.length && `고칠 점: ${fixes.join(' → ')}`].filter(Boolean).join(' · ');
+    // 아래: 누가 보냈는지(from)와 할 일 버튼. 요청 조건(옵션 · 메모 · 고칠 점)은 쪽지 칸의 기록에 있다
     // 살까 말까·비교는 고른 코디의 내 옷만 담는다 (후보 옷은 아직 옷장에 없다)
     const candLook = verdictResult?.looks?.[Math.min(lookIdx, verdictResult.looks.length - 1)];
     const ids = shotResult ? baseItems.map(it => it.id) : look?.item_ids ?? candLook?.item_ids;
@@ -1038,9 +1060,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="pane-from">
           {/* 지금은 Maison Eun 컨시어지 한 명. 스타일리스트가 늘면 보낸 사람이 바뀐다 */}
           {done && <span className="eyebrow">FROM · {stylistOf(job)} · {ago(job.updated_at, now)}</span>}
-          {(conditions || input.source_url) && <p className="pane-meta">
-            요청 조건 · {conditions}{input.source_url && <> <a className="text-link" href={input.source_url} target="_blank" rel="noreferrer">상품 페이지</a></>}
-          </p>}
         </div>
         {status.owner && (
           <div className="pane-actions">
