@@ -25,6 +25,25 @@ export type AiJob = {
 export type AiState = { enabled: boolean; worker_seen_at: string | null };
 
 export class JobError extends Error {}
+
+/**
+ * 요청의 기록 (input.log). 접수 · 시작 · 도착 · 실패 · 다시 맡김 같은 일이 생길 때마다 하나씩 쌓아,
+ * 컨시어지 쪽지 칸에 안내 메시지로 보인다. 글은 화면이 일(ev)과 작업 종류로 정하고, note에는 고칠 점 같은 덧붙일 말만 둔다
+ */
+export type JobEvent = 'received' | 'start' | 'done' | 'failed' | 'retry' | 'continue' | 'accept' | 'applied' | 'held';
+export type JobLog = { at: string; ev: JobEvent; note?: string };
+const LOG_MAX = 40;
+/** input에 기록 하나를 더한 새 input */
+export const withLog = (input: Record<string, unknown>, ev: JobEvent, note?: string): Record<string, unknown> => {
+  const log = Array.isArray(input.log) ? (input.log as JobLog[]) : [];
+  return { ...input, log: [...log, { at: new Date().toISOString(), ev, ...(note?.trim() ? { note: note.trim().slice(0, 300) } : {}) }].slice(-LOG_MAX) };
+};
+/** 저장된 요청에 기록 하나를 더한다. 기록은 안내용이라 저장하지 못해도 하던 일을 멈추지 않는다 */
+export async function appendLog(id: number, ev: JobEvent, note?: string) {
+  const { data } = await db().from('ai_jobs').select('input').eq('id', id).maybeSingle();
+  if (!data) return;
+  await db().from('ai_jobs').update({ input: withLog((data.input ?? {}) as Record<string, unknown>, ev, note) }).eq('id', id);
+}
 const JOB_IMAGE_PREFIX = 'products/jobs/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
 
@@ -69,7 +88,7 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
     paths.push(path);
   }
   const { data, error } = await client.from('ai_jobs')
-    .insert({ kind, input: paths.length > 1 ? { ...input, images: paths } : input, image: paths[0] ?? null }).select('id').single();
+    .insert({ kind, input: withLog(paths.length > 1 ? { ...input, images: paths } : input, 'received'), image: paths[0] ?? null }).select('id').single();
   if (error) throw new JobError('작업을 저장하지 못했습니다: ' + error.message);
   return data.id;
 }
@@ -167,12 +186,15 @@ export async function startJob(id: number): Promise<boolean> {
   const { data, error } = await db().from('ai_jobs').update({ status: 'running', updated_at: new Date().toISOString() })
     .eq('id', id).eq('status', 'pending').select('id');
   if (error) throw new JobError('작업 상태를 바꾸지 못했습니다: ' + error.message);
+  if (data?.length) await appendLog(id, 'start');
   return !!data?.length;
 }
 
-export async function finishJob(id: number, result: Record<string, unknown>) {
+/** ev: 기록에 남길 일 (보통 도착, 주인이 사진을 골라 끝내면 accept) */
+export async function finishJob(id: number, result: Record<string, unknown>, ev: JobEvent = 'done') {
   const { error } = await db().from('ai_jobs').update({ status: 'done', result, error: '', updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('결과를 저장하지 못했습니다: ' + error.message);
+  await appendLog(id, ev);
 }
 
 /** 끝난 작업의 결과만 고친다 (도착 시각은 그대로) */
@@ -185,6 +207,8 @@ export async function setJobResult(id: number, result: Record<string, unknown>) 
 export async function failJob(id: number, message: string, result?: ReviewFailedResult) {
   const { error } = await db().from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('실패 상태를 저장하지 못했습니다: ' + error.message);
+  // 검수 불통과면 마지막 사진의 검수 의견을, 아니면 실패 까닭을 남긴다
+  await appendLog(id, 'failed', result?.attempts.at(-1)?.problems.join(' / ') || message);
 }
 
 // ── 검수 불통과: 시도한 사진을 주인이 보고 고르거나, 고칠 점을 다듬어 다시 만든다 ──
@@ -254,18 +278,18 @@ export async function acceptAttempt(id: number, index: number) {
   const att = attemptsOf(job)[index];
   if (!r || !att) throw new JobError('고를 수 있는 사진이 없습니다.');
   if (job.kind === 'look_image') {
-    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) });
+    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) }, 'accept');
     await dropBase(job, att.image);
   } else if (job.kind === 'pressing') {
     const clothesId = Number(job.input.clothes_id);
     if (isRepair(job)) {
       const { data: it, error } = await db().from('clothes').select('seg,name,image').eq('id', clothesId).maybeSingle();
       if (error || !it) throw new JobError('수선할 옷을 찾지 못했습니다.');
-      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
+      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: it.image, applied: false }, 'accept');
     } else {
       if (!r.analysis) throw new JobError('분류 정보가 없어 이 사진을 쓸 수 없습니다. 다시 맡겨 주세요.');
       const { staged } = stagedFrom(await inboxItem(clothesId), att.image, att.bounds, { ...r.analysis, attrs: r.analysis.attrs ?? {} });
-      await finishJob(id, { ...staged, clothes_id: clothesId, applied: false });
+      await finishJob(id, { ...staged, clothes_id: clothesId, applied: false }, 'accept');
     }
     // 진열은 하지 않고 확인 대기로 둔다. 주인이 이름·분류·속성을 보고(고치고) 「진열에 걸기」를 누른다
   } else throw new JobError('사진을 고를 수 있는 요청이 아닙니다.');
@@ -285,7 +309,7 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number) 
   await dropAttempts(job, base);
   await dropBase(job, base);
   const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
-  const input = { ...rest, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}) };
+  const input = withLog({ ...rest, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}) }, base ? 'continue' : 'retry', fix);
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }
@@ -296,6 +320,7 @@ export async function retryJob(id: number) {
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
+  await appendLog(id, 'retry');
 }
 
 /** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다.
@@ -545,6 +570,7 @@ export async function applyPressing(id: number) {
     await applyStaged(r.clothes_id, { image: r.image, bounds: r.bounds, seg: r.seg as Staged['seg'], subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} });
   }
   await setJobResult(id, { ...r, applied: true });
+  await appendLog(id, 'applied');
 }
 
 /** 확인 화면에서 주인이 고친 값 (정보 수정 창과 같은 칸) */
@@ -613,9 +639,9 @@ export async function repressJob(id: number, memo: string, fresh = false) {
   const { feedback: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
   const was = feedbackOf(job);
   const earlier = [...(was?.earlier ?? []), ...(was?.fix ? [was.fix] : [])].slice(-5);
-  const input = note || earlier.length
+  const input = withLog(note || earlier.length
     ? { ...rest, feedback: { fix: note, ...(earlier.length ? { earlier } : {}), ...(previous ? { previous } : {}) } satisfies PressFeedback }
-    : rest;
+    : rest, previous ? 'continue' : 'retry', note);
   const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError('다시 맡기지 못했습니다: ' + error.message);
 }

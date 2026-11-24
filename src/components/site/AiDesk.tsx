@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
-import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
+import type { CompareResult, JobLog, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { markedIds, plainMarks, splitMarks } from '@/lib/item-marks';
@@ -30,6 +30,42 @@ import { flyToRoom } from './fly';
 const KIND_LABEL = { purchase: '구매 상담', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '구매 상담', question: '질문', pressing: '옷 맡기기' } as const;
 /** 제안이 도착하면 이어서 물을 수 있는 요청 */
 const ASKABLE = ['outfit', 'look_image', 'purchase', 'compare'];
+
+/**
+ * 요청 기록(input.log, src/lib/ai-jobs.ts의 JobLog)을 쪽지 칸의 안내 메시지로 바꾼다.
+ * 기록이 없는 예전 요청은 접수 시각 · 마지막으로 바뀐 시각과 지금 상태로 만든다
+ */
+type Notice = { at: string; ev: JobLog['ev']; note?: string };
+function noticesOf(job: Pick<JobView, 'kind' | 'status' | 'input' | 'created_at' | 'updated_at' | 'error'>): Notice[] {
+  const log = Array.isArray(job.input.log) ? job.input.log as JobLog[] : null;
+  if (log?.length) return log;
+  const out: Notice[] = [{ at: job.created_at, ev: 'received' }];
+  if (job.status === 'running') out.push({ at: job.updated_at, ev: 'start' });
+  if (job.status === 'done') out.push({ at: job.updated_at, ev: 'done' });
+  if (job.status === 'failed') out.push({ at: job.updated_at, ev: 'failed', note: job.error });
+  return out;
+}
+function noticeText(job: Pick<JobView, 'kind' | 'input'>, ev: JobLog['ev']): string {
+  const k = job.kind, repair = job.input.mode === 'repair', hold = k === 'purchase' && job.input.mode === 'hold';
+  switch (ev) {
+    case 'received':
+      return hold ? '고민 중인 옷을 받아 두었어요. 상품컷으로 정리해 Hold에 맡아 둘게요.'
+        : k === 'pressing' ? (repair ? '수선 맡기신 옷을 잘 받아 두었어요. 앞의 일을 마치는 대로 바로 시작할게요.' : '맡기신 옷을 잘 받아 두었어요. 앞의 옷을 마치는 대로 손질을 시작할게요.')
+        : '요청 잘 받았어요. 앞의 요청을 마치는 대로 바로 준비해 드릴게요.';
+    case 'start':
+      return hold ? '상품컷으로 정리하기 시작했어요.' : k === 'pressing' ? (repair ? '수선을 시작했어요.' : '손질을 시작했어요.')
+        : k === 'look_image' ? '촬영을 시작했어요.' : k === 'outfit' ? '코디를 고르기 시작했어요.' : k === 'model_samples' ? '얼굴 샘플을 만들기 시작했어요.' : '상담을 준비하기 시작했어요.';
+    case 'done':
+      return hold ? '상품컷으로 정리했어요.' : k === 'pressing' ? '상품컷을 만들었어요. 보시고 마음에 드시면 진열에 걸어 주세요.'
+        : k === 'look_image' ? '착샷이 나왔어요.' : k === 'outfit' ? '코디를 골라 두었어요.' : k === 'model_samples' ? '얼굴 샘플이 나왔어요.' : '상담을 마쳤어요.';
+    case 'failed': return '준비를 마치지 못해 확인을 부탁드렸어요.';
+    case 'retry': return '다시 맡아 두었어요.';
+    case 'continue': return '고르신 사진을 바탕으로 다시 맡아 두었어요.';
+    case 'accept': return '고르신 사진으로 마무리했어요.';
+    case 'applied': return '진열장에 걸어 두었어요.';
+    case 'held': return 'Hold에 맡아 두었어요. 옷장의 Hold에서 보실 수 있어요.';
+  }
+}
 const STATUS_LABEL = { pending: '접수', running: '준비 중', done: '제안 도착', failed: '다시 요청 필요' } as const;
 const STATUS_STAMP = { pending: 'RECEIVED', running: 'PREPARING', done: 'READY', failed: 'RETURNED' } as const;
 // 프레싱 룸(옷 맡기기)은 제안이 아니라 맡긴 옷의 손질이라 상태 이름이 다르다
@@ -736,16 +772,23 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     ))}</nav>
   );
 
-  // 쪽지: 받은 제안 오른쪽에 붙는 메모지 묶음. 내가 남긴 쪽지와 컨시어지의 답장이 번갈아 쌓이고, 맨 아래에서 새 쪽지를 남긴다
+  // 쪽지: 펼친 창 오른쪽 칸. 이 요청의 안내 메시지(접수 · 시작 · 도착 · 다시 맡김 …)와 내가 남긴 쪽지 · 답장을 시간순으로 쌓아
+  // 이 요청의 기록을 한곳에서 본다. 쪽지 남기기는 끝난 제안에만 둔다
   const notes = (job: JobView) => {
-    if (!status.owner || job.status !== 'done' || !ASKABLE.includes(job.kind)) return null;
+    if (job.kind === 'question') return null;
     const asked = questionsOf(job.id);
+    const canAsk = status.owner && job.status === 'done' && ASKABLE.includes(job.kind) && !isHoldPrep(job);
+    type Entry = { at: string; notice?: Notice; q?: JobView };
+    const timeline: Entry[] = [
+      ...noticesOf(job).map(n => ({ at: n.at, notice: n })),
+      ...asked.map(q => ({ at: q.created_at, q })),
+    ].sort((a, b) => a.at.localeCompare(b.at));
     return (
-      <aside className="pane-notes" aria-label="쪽지">
+      <aside className="pane-notes" aria-label="쪽지와 진행 기록">
         <header>
           <span className="eyebrow">NOTES</span>
           <h3>쪽지</h3>
-          <p>이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.</p>
+          <p>{canAsk ? '이 제안에 궁금하신 점을 남겨 주시면 담당 스타일리스트가 답장 드려요.' : '맡기신 뒤로 어떻게 진행됐는지 이곳에 적어 드려요.'}</p>
         </header>
         {/* 쪽지와 답장은 넘치면 이 안에서만 스크롤하고, 남기기 칸은 늘 보이게 둔다 */}
         <div className="qa-list" data-job={job.id} ref={el => {
@@ -758,8 +801,14 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             setTimeout(toEnd, 450);
           }
         }}>
-          {asked.length === 0 && <p className="qa-none">아직 주고받은 쪽지가 없어요.</p>}
-          {asked.map(q => {
+          {timeline.map(({ at, notice, q }, n) => notice
+            // 안내 메시지: 매장이 남긴 진행 기록. 쪽지 · 답장과 달리 종이 없이 가운데 한 줄로 둔다
+            ? <p key={'n' + n} className="qa-notice" data-ev={notice.ev}>
+              <time dateTime={at}>{kst(at).full.slice(5)}</time>
+              <span>{noticeText(job, notice.ev)}</span>
+              {notice.note && <small>{notice.ev === 'failed' ? failNote(notice.note) : `고칠 점: ${notice.note.replace(/\n/g, ' · ')}`}</small>}
+            </p>
+            : q && (() => {
             const r = q.status === 'done' ? q.result as QuestionResult | null : null;
             return (
               <div key={q.id} className="qa">
@@ -778,9 +827,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   : <p className="qa-a" data-state="wait">담당 스타일리스트가 답장을 쓰고 있어요.</p>}
               </div>
             );
-          })}
+          })())}
         </div>
-        <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); announceJobs(); }} />
+        {canAsk && <AskForm key={job.id} parentId={job.id} onAsked={m => { setMsg(m); router.refresh(); announceJobs(); }} />}
       </aside>
     );
   };

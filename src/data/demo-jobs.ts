@@ -91,7 +91,9 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 53, kind: 'pressing', status: 'pending', created_at: ago(4), src: local('demo/skirt-check.jpg'), input: { clothes_id: 900002, name: '핑크 체크 플레어 미니스커트' } }),
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
     // 검수 불통과: 한 번 만든 사진과 검수 의견이 남아 주인이 보고 고르거나, 이 사진으로 이어서 고치거나, 처음부터 다시 만든다
-    job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37] },
+    job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37],
+      log: [{ at: ago(25), ev: 'received' }, { at: ago(24), ev: 'start' }, { at: ago(21), ev: 'failed', note: '가방이 상품컷보다 세로로 길어 보여요.' },
+        { at: ago(20), ev: 'continue', note: '가방을 납작한 정사각형으로' }, { at: ago(18), ev: 'start' }, { at: ago(15), ev: 'failed', note: '레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.' }] },
       error: '착샷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',
       result: { attempts: [
         { image: local('demo/look-mustang.jpg'), problems: ['레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.'] },
