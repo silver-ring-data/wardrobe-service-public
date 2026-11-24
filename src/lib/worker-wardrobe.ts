@@ -3,6 +3,7 @@ import 'server-only';
 import { adminClient } from '@/lib/supabase/admin';
 import { brief } from '@/lib/ai/rules';
 import type { Item } from '@/lib/wardrobe';
+import { listHeld } from '@/lib/holding';
 
 /** 숨기지 않은 옷 전체 (상품컷 대기 중인 옷 포함) */
 export async function getAllItems(): Promise<Item[]> {
@@ -11,9 +12,16 @@ export async function getAllItems(): Promise<Item[]> {
   return data as Item[];
 }
 
-/** 진열 중인 옷의 짧은 설명 목록 */
+/** 내 옷 + Hold에 둔 옷(아직 사지 않은 옷). 작업 결과를 검사할 때 Hold 옷 id도 받게 한다 */
+export async function getAllItemsWithHeld(): Promise<Item[]> {
+  const [owned, held] = await Promise.all([getAllItems(), listHeld()]);
+  return [...owned, ...held];
+}
+
+/** 진열 중인 옷의 짧은 설명 목록. Hold에 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다) */
 export async function wardrobeBriefs() {
-  return (await getAllItems()).filter(it => it.prepared).map(brief);
+  const [owned, held] = await Promise.all([getAllItems(), listHeld()]);
+  return [...owned.filter(it => it.prepared).map(brief), ...held.map(it => ({ ...brief(it), held: true }))];
 }
 
 /** 코디 판단에 참고할 내 정보 (스타일 메모·선호 분위기·피하는 것·퍼스널 컬러·체형 메모). 사이즈 숫자는 넣지 않는다 */

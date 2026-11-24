@@ -1,5 +1,6 @@
 'use server';
 // 옷장 데이터 변경. Supabase가 없으면 { ok:false, local:true } 를 돌려주고 화면이 브라우저에 저장한다.
+import { isCandidateId } from '@/lib/candidate';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { isAuthed, isOwner } from '@/lib/auth-server';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
@@ -73,6 +74,8 @@ export async function listLooks(): Promise<Look[] | null> {
 export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string }): Promise<Result & { id?: string }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
+  // Hold의 옷(아직 사지 않은 옷)은 옷장에 없어 룩북에서 보이지 않는다
+  if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. Hold에서 「샀어요」를 누르신 뒤 담아 주세요.' };
   const { data, error } = await adminClient().from('outfits')
     .insert({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: look.mood, mode: 'look' }).select('id').single();
   return error ? { ok: false, error: error.message } : { ok: true, id: data.id };

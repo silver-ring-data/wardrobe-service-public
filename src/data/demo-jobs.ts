@@ -67,6 +67,8 @@ export function demoJobs(scene?: string): JobView[] {
         { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디의 폭이 넓어집니다.', duplicates: [] },
         { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧습니다.', duplicates: [] },
       ],
+      // 고른 후보의 상품컷 (Hold에 둘 수 있다). 예시는 비슷한 옷장 사진을 빌려 쓴다
+      candidate: { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '재킷', image: local('products/jacket-black-v1.png'), bounds: { x: 0.1515, y: 0.0463, w: 0.6962, h: 0.9338, aspect: 1 }, attrs: {} },
     } }),
     // 답장이 도착한 쪽지 (27번 제안에 붙는다)
     job({ id: 45, kind: 'question', status: 'done', created_at: ago(30), updated_at: ago(12), input: { parent_id: 27, question: '가방은 뭐가 어울릴까요?' },

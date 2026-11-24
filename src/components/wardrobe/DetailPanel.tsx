@@ -10,6 +10,7 @@ import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
 import { Photo } from './ProductImage';
 import { RepairDialog } from './RepairDialog';
+import { isCandidate } from '@/lib/candidate';
 import type { Api } from './types';
 
 
@@ -30,7 +31,7 @@ function Facts({ title, rows, columns = false }: { title: string; columns?: bool
 /** 상품 상세: PC 오른쪽 패널 / 모바일 아래 시트. 열고 닫는 것만으로는 담긴 상태가 바뀌지 않는다 */
 /** docked: PC에서 Styling room 아래 칸에 핵심 정보만 넣는다. 전체 정보·수정은 넓은 창으로 띄운다 */
 export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (m: string) => void; docked?: boolean }) {
-  const it = api.items.find(x => x.id === api.detail);
+  const it = api.detail == null ? undefined : api.find(api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
   // 옷 수선 맡기기 창을 연 옷 (진열 중인 옷만, Supabase 모드에서 주인만)
@@ -99,10 +100,12 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             <Facts title="비고" rows={[[ "메모", a.notes ]]} />
             {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
   </>;
-  const canRepair = !api.readOnly && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
+  // Hold의 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (Hold에서 「샀어요」 · 「안 살래요」)
+  const held = isCandidate(it);
+  const canRepair = !api.readOnly && !held && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
   const repairButton = canRepair && <button type="button" className="text-button" onClick={() => setRepairing(it.id)}>수선 맡기기</button>;
   const repairDialog = repairing === it.id && <RepairDialog it={it} toast={toast} onClose={() => setRepairing(null)} />;
-  const manage = !api.readOnly && <div className="detail-manage">
+  const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}
               {it.hidden
@@ -134,7 +137,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
           {addButton}
           <div className="detail-more">
             <button type="button" className="text-button" data-detail-info onClick={() => api.setInfo(true)}>상세 정보</button>
-            {!api.readOnly && <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>}
+            {!api.readOnly && !held && <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>}
             {repairButton}
             {it.source_url && <a className="text-button" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 <span aria-hidden="true">↗</span></a>}
           </div>

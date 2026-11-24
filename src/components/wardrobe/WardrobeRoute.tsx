@@ -1,14 +1,14 @@
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { getItems } from '@/lib/data';
+import { getHeld, getItems } from '@/lib/data';
 import { getRole } from '@/lib/auth-server';
 import { Wardrobe } from './Wardrobe';
 
 // 옷 목록·서명 URL은 요청마다 새로 받아야 해서 요청 시점에 렌더 (Cache Components)
 async function WardrobeData({ floor }: { floor: number }) {
   await connection();
-  const [{ items, mode }, role] = await Promise.all([getItems(), getRole()]);
-  return <Wardrobe initialItems={items} initialFloor={floor} dataMode={mode} readOnly={role === 'guest'} />;
+  const [{ items, mode }, held, role] = await Promise.all([getItems(), getHeld(), getRole()]);
+  return <Wardrobe initialItems={items} initialHeld={held} initialFloor={floor} dataMode={mode} readOnly={role === 'guest'} />;
 }
 
 export function WardrobeRoute({ floor }: { floor: number }) {

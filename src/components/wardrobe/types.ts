@@ -12,6 +12,10 @@ export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {
   items: Item[];
+  /** Hold에 둔 고민 중인 옷 (아직 사지 않은 옷, src/lib/holding.ts). 진열 · 목록에는 나오지 않는다 */
+  held: Item[];
+  /** 옷장 옷과 Hold 옷에서 찾는다 (Styling room · 상세) */
+  find: (id: number) => Item | undefined;
   visible: Item[];
   floor: number;
   mode: Mode;

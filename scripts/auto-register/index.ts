@@ -401,7 +401,12 @@ type Job = {
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
   };
 };
-type Brief = Record<string, unknown> & { id: number };
+type Brief = Record<string, unknown> & { id: number; held?: boolean };
+/** 옷장 요약을 받는다. held: true는 Hold에 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
+async function wardrobe(owned = false) {
+  const r = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+  return owned ? { ...r, items: r.items.filter(i => !i.held) } : r;
+}
 
 const LOOKS_SCHEMA = {
   type: 'array', items: {
@@ -538,6 +543,7 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- answer: 질문에 대한 답. 4문장 이내 존댓말. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
+    '- held: true인 옷은 아직 사지 않고 고민 중인 옷이다. 원래 제안에 들어 있거나 주인이 물을 때만 말한다',
     '',
     `[원래 요청: ${PARENT_LABEL[ctx.parent.kind] ?? ctx.parent.kind}]`,
     JSON.stringify(input),
@@ -579,6 +585,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '',
     '[규칙]',
     '- item_ids에는 목록에 있는 id만 쓴다. 기준 옷이 있으면 모든 코디에 넣는다',
+    '- held: true인 옷은 아직 사지 않고 고민 중인 옷이다. 기준 옷일 때만 쓰고, 기준 옷이면 reason에 「사시면 이렇게 입으실 수 있어요」처럼 아직 없는 옷이라는 것을 살린다',
     '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나는 꼭 넣는다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
     '- 계절(season): 간절기(봄·가을) 옷은 유연하게 섞어도 된다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음)은 한 코디에 함께 넣지 않고, 겨울 전용 옷과 여름 옷(여름이 있고 가을·겨울이 없음)도 함께 넣지 않는다',
     `- 오늘은 ${today}이다. 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
@@ -807,7 +814,7 @@ async function runJob(job: Job) {
     }
     if (job.kind === 'outfit') {
       log(`작업 #${job.id} 코디 추천 시작`);
-      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const { items, style } = await wardrobe();
       const result = await codexJson<{ looks: { title: string }[] }>(outfitPrompt(job, items, style), [], OUTFIT_SCHEMA, work, 'outfit');
       await post({ action: 'done', kind: 'outfit', result });
       log(`작업 #${job.id} 완료: ${result.looks.map(l => l.title).join(' / ')}`);
@@ -816,7 +823,7 @@ async function runJob(job: Job) {
     if (job.kind === 'question') {
       log(`작업 #${job.id} 이어서 묻기 시작`);
       const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as QuestionContext;
-      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const { items, style } = await wardrobe();
       const result = await codexJson<{ answer: string }>(questionPrompt(job, ctx, items, style), [], QUESTION_SCHEMA, work, 'question');
       await post({ action: 'done', kind: 'question', result });
       log(`작업 #${job.id} 완료`);
@@ -828,7 +835,7 @@ async function runJob(job: Job) {
       if (paths.length < 2 || paths.length !== (job.input.candidates ?? []).length) throw new Error('후보 사진이 모두 오지 않았어요. 다시 요청해 주세요.');
       const photos: string[] = [];
       for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
-      const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+      const { items, style } = await wardrobe(true);
       const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style), photos, COMPARE_SCHEMA, work, 'compare');
       // 고른 후보만 상품컷을 만든다 (후보마다 만들면 이미지 한도를 많이 쓴다)
       const picked = photos[result.pick];
@@ -852,7 +859,7 @@ async function runJob(job: Job) {
     const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
       [photo], ANALYSIS_SCHEMA, work, 'analysis');
     if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 봐 드릴지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 요청해 주세요.`);
-    const { items, style } = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+    const { items, style } = await wardrobe(true);
     log('  판단·코디');
     const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style), [photo], PURCHASE_SCHEMA, work, 'purchase');
     const candidate = await candidateCut(job.id, a, photo, job.input.memo, work);
