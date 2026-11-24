@@ -158,6 +158,24 @@ export async function requestOutfit(request: string, baseIds: number[]): Promise
   try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
 }
 
+/**
+ * 룩북 코디 상담: 룩북에 실린 코디를 보고 바꾸면 좋을 곳을 묻는다 (이슈 #137).
+ * 새 작업 종류를 만들지 않고 코디 추천(outfit)에 mode: 'review'와 원래 코디(look_id · title · item_ids)를 담는다.
+ * 원래 옷은 기준 옷(base_ids)이 아니므로 바꿀 수 있다. 결과는 101 스타일링 아틀리에에 「이렇게 바꿔 보세요」 코디로 온다
+ */
+export async function requestLookReview(lookId: string, request: string): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '룩을 찾지 못했어요.' };
+  try {
+    const { data: look } = await adminClient().from('outfits').select('id,title,item_ids').eq('id', lookId).maybeSingle();
+    if (!look) return { ok: false, error: '룩을 찾지 못했어요.' };
+    const item_ids = await wardrobeOrHeldIds(look.item_ids ?? [], 10);
+    if (item_ids.length < 2) return { ok: false, error: '옷장에 있는 옷이 두 벌 이상 담긴 룩만 상담해 드릴 수 있어요.' };
+    const text = request.trim().slice(0, 300);
+    return { ok: true, id: await createJob('outfit', { mode: 'review', look_id: look.id, title: String(look.title).slice(0, 60), item_ids, request: text }) };
+  } catch (e) { return failure(e); }
+}
+
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
 export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string }): Promise<Result & { id?: number }> {

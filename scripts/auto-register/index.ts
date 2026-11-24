@@ -401,6 +401,8 @@ type Job = {
     clothes_id?: number; name?: string; memo?: string; source_url?: string;
     /** 옷 수선: mode 'repair', 지금 상품컷 current와 분류(seg·subtype·option·attrs). 새 사진은 작업 사진(has_image) */
     mode?: string; current?: string;
+    /** 룩북 코디 상담(outfit, mode 'review'): 원래 코디의 룩 id와 옷 (item_ids는 착샷과 같은 칸) */
+    look_id?: string; item_ids?: number[];
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
@@ -590,6 +592,7 @@ const OUTFIT_SCHEMA = {
 };
 
 function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  if (job.input.mode === 'review') return reviewPrompt(job, wardrobe, style);
   const base = (job.input.base_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
   const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
   return [
@@ -610,6 +613,35 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '[요청]',
     job.input.request || '(따로 없음. 기준 옷을 살리는 코디)',
     ...(base.length ? ['', '[기준 옷]', JSON.stringify(base)] : []),
+    '',
+    '[주인의 스타일 정보]',
+    Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '',
+    '[내 옷장 목록]',
+    JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
+/** 룩북 코디 상담 (outfit, mode: 'review'): 룩북에 실린 코디를 보고 바꾸면 좋을 곳을 코디 3개로 제안한다 */
+function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const look = (job.input.item_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
+  return [
+    '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 룩북에 실린 자기 코디를 보여 주며 어디를 바꾸면 더 좋을지 물었다. 내 옷장 목록에 있는 옷만 써서 고친 코디 3개를 JSON으로만 답한다.',
+    TONE,
+    '',
+    '[규칙]',
+    '- 세 코디 모두 원래 코디에서 1~2벌만 바꾼다. 바꾸지 않은 옷은 그대로 item_ids에 넣는다',
+    '- 세 코디는 바꾸는 곳이 서로 달라야 한다 (예: 하나는 신발, 하나는 아우터, 하나는 소품)',
+    '- 주인의 질문이 있으면 그 질문에 먼저 답하는 코디를 첫 번째로 둔다',
+    '- held: true인 옷(아직 사지 않은 옷)은 원래 코디에 들어 있을 때만 쓴다',
+    `- title: 무엇을 바꿨는지 짧게 (예: 「신발을 로퍼로」). reason: 무엇을 왜 바꿨는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
+    '- item_ids에는 목록에 있는 id만 쓴다',
+    '',
+    `[원래 코디: ${job.input.title || '룩북 코디'}]`,
+    JSON.stringify(look),
+    '',
+    '[주인의 질문]',
+    job.input.request || '(따로 없음. 전체를 보고 가장 효과가 큰 곳을 바꾼다)',
     '',
     '[주인의 스타일 정보]',
     Object.keys(style).length ? JSON.stringify(style) : '(없음)',
