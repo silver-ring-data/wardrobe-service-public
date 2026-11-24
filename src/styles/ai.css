@@ -265,6 +265,9 @@
 .look-reason b{font-weight:500}
 /* 비교: 후보마다 사진·판정·이유. 고른 후보는 테두리로 */
 .compare-options{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+/* 비교 후보마다 Hold에 두기 (상품컷이 없으면 상품컷을 만든 뒤 담는다) */
+.compare-hold{margin-top:4px;font-size:11.5px}
+.compare-hold .hold-wait{color:var(--muted)}
 .compare-options li{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:start;padding:8px;border:1px solid var(--line);background:var(--white)}
 .compare-options li[data-pick=true]{border-color:var(--wood);box-shadow:inset 3px 0 0 var(--wood)}
 .compare-options img,.compare-options .ai-thumb-empty{width:64px;height:80px;object-fit:contain;background:var(--surface)}

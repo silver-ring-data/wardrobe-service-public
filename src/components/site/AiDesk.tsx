@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { saveLook } from '@/app/actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, editPressingJob, renameShotJob, deleteAiJob, repressAiJob, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { CompareResult, LookImageResult, OutfitResult, PressingResult, PurchaseResult, QuestionResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
@@ -422,6 +422,28 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 이어서 묻기의 질문은 따로 두지 않고 원래 요청에 붙인다. 얼굴 샘플 완료분은 설정의 매장 모델에서 본다
   const requests = jobs.filter(j => j.kind !== 'question');
   const questionsOf = (parentId: number) => jobs.filter(j => j.kind === 'question' && Number(j.input.parent_id) === parentId).sort((a, b) => a.id - b.id);
+  // Hold 준비(purchase, input.mode = 'hold'): 상품컷이 없는 후보를 상품컷으로 만든 뒤 Hold에 담는 요청 (src/lib/holding.ts)
+  const isHoldPrep = (j: Pick<JobView, 'kind' | 'input'>) => j.kind === 'purchase' && j.input.mode === 'hold';
+  const heldOf = (jobId: number) => byId.has(candidateItem({ name: '', seg: 'top', subtype: '', image: '', bounds: null, attrs: {} }, jobId, '').id);
+  /** 상담 결과의 후보(option번)가 Hold에 있는지: held(담김) · converting(상품컷 만드는 중) · none */
+  const holdState = (job: JobView, option: number): 'held' | 'converting' | 'none' => {
+    const pick = job.kind === 'compare' ? (job.result as CompareResult | null)?.pick ?? 0 : 0;
+    if (option === pick && heldOf(job.id)) return 'held';
+    const prep = jobs.find(j => isHoldPrep(j) && Number(j.input.from_job) === job.id && Number(j.input.from_option) === option && j.status !== 'failed');
+    if (!prep) return 'none';
+    return prep.status === 'done' ? (heldOf(prep.id) ? 'held' : 'none') : 'converting';
+  };
+  const holdButton = (job: JobView, option: number, small = false) => {
+    const state = holdState(job, option), cls = small ? 'text-link' : 'button';
+    if (state === 'held') return <Link transitionTypes={NAV} className={cls} href="/wardrobe#hold">Hold에서 보기</Link>;
+    if (state === 'converting') return <span className={small ? 'hold-wait' : 'button'} aria-disabled="true">Hold 준비 중</span>;
+    return <button type="button" className={cls} onClick={async () => {
+      const r = await holdCandidateJob(job.id, option);
+      setMsg(!r.ok ? r.error : r.converting ? '사진을 상품컷으로 정리한 뒤 Hold에 맡아 둘게요. 103 프라이빗 상담실에서 진행을 보실 수 있어요.'
+        : 'Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.');
+      router.refresh(); announceJobs();
+    }}>Hold에 두기</button>;
+  };
   const received = requests.filter(j => j.status === 'pending').sort((a, b) => a.id - b.id);
   const inRoom = (room: Room) => requests.filter(j => j.status !== 'pending' && room.kinds.includes(j.kind) && !(j.kind === 'model_samples' && j.status === 'done'));
   const [openId, setOpenId] = useState<number | null>(null);
@@ -605,6 +627,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       : repair ? input.title || `${input.name} 수선`
       : job.kind === 'pressing' ? (job.result as PressingResult | null)?.name || input.name || '맡긴 옷'
       : job.kind === 'compare' ? (input.candidates ?? []).map((c, i) => c.name || (job.result as CompareResult | null)?.options[i]?.name || `후보 ${i + 1}`).join(' · ')
+      : isHoldPrep(job) ? `「${input.name || '고민 중인 옷'}」 Hold 준비`
       : input.name || (job.result as PurchaseResult | null)?.name || '이름 없는 옷';
     // 비교 후보 사진 (후보 순서대로)
     const photos = job.kind === 'compare' ? (input.images ?? []).map(imgUrl) : [];
@@ -843,6 +866,17 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
           </div>
         </div>
       </div>;
+    } else if (done && isHoldPrep(job)) {
+      // Hold 준비: 만든 상품컷과 Hold에 담았다는 안내
+      const c = (job.result as { candidate?: Candidate } | null)?.candidate;
+      body = <div className="pane-body is-waiting">
+        {c ? board([candidateItem(c, job.id, imgUrl(c.image))])
+          // eslint-disable-next-line @next/next/no-img-element
+          : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
+        <div className="pane-note">
+          <p className="pane-wait">{heldOf(job.id) ? `「${input.name || c?.name}」을 상품컷으로 정리해 Hold에 맡아 두었어요. 옷장의 Hold에서 착샷이나 코디 추천을 받아 보실 수 있어요.` : 'Hold에서 빼 두신 옷이에요.'}</p>
+        </div>
+      </div>;
     } else if (done && job.kind === 'purchase') {
       const r = job.result as PurchaseResult;
       const dups = r.duplicates.map(d => ({ d, it: byId.get(d.id) })).filter((x): x is { d: PurchaseResult['duplicates'][number]; it: Item } => !!x.it);
@@ -897,6 +931,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
                   {input.candidates?.[i]?.note && <small className="compare-note">{input.candidates[i].note}</small>}
                   <p>{o.why}</p>
                   {o.duplicates.length > 0 && <small>겹치는 옷: {itemsOf(o.duplicates.map(d => d.id)).map(it => it.name).join(', ')}</small>}
+                  {status.owner && <div className="compare-hold">{holdButton(job, i, true)}</div>}
                 </div>
               </li>
             ))}</ol>
@@ -987,6 +1022,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
               {shotResult && <RepressForm label="이름 고치기" initial={input.title ?? ''} placeholder="착샷 이름" submit="이름 저장" busyText="저장 중…" max={60}
                 onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿔 두었어요. 룩북의 이름도 함께 바꿨어요.' : '이름을 바꿔 두었어요.')} />}
               {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
+              {/* 구매 상담 후보는 Hold에 맡아 두고 옷장에서 착샷 · 코디 추천에 쓸 수 있다 (src/lib/holding.ts) */}
+              {/* 상품컷이 없는 후보는 상품컷을 만든 뒤 담는다. 비교 상담은 후보마다 버튼이 있다 */}
+              {done && job.kind === 'purchase' && !isHoldPrep(job) && holdButton(job, 0)}
               {look && <button type="button" className="button" onClick={() => shot.open({ title: look.title, item_ids: look.item_ids })}>착샷 만들기</button>}
               {job.kind === 'pressing' && done && !reviewing(job) && <Link transitionTypes={NAV} className="button" href="/wardrobe">진열장에서 보기</Link>}
               {reviewing(job) && <button type="button" className="button primary" onClick={() => act(() => applyPressingJob(job.id), '진열장에 걸어 두었어요.')}>진열에 걸기</button>}

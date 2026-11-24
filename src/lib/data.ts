@@ -12,6 +12,20 @@ const localSrc = (it: Item) => (it.image ? `/local-assets/${it.image}` : it.thum
 import { imgUrl } from './img-url';
 export { imgUrl };
 
+/**
+ * Hold에 둔 고민 중인 옷 (src/lib/holding.ts). 로컬 모드 개발 서버에서는 화면 확인용 예시를 돌려준다
+ */
+export async function getHeld(): Promise<Item[]> {
+  if (!supabaseEnabled()) {
+    if (process.env.NODE_ENV !== 'development') return [];
+    const { demoHeld } = await import('@/data/demo-held');
+    return demoHeld((seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) })));
+  }
+  if (!(await isAuthed())) return [];
+  const { listHeld } = await import('./holding');
+  return listHeld();
+}
+
 export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
   if (!supabaseEnabled()) {
     const items = (seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) }));

@@ -10,6 +10,7 @@ import { compatible } from '@/lib/ai/rules';
 import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
+import { heldImages } from '@/lib/holding';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -312,8 +313,10 @@ export async function deleteJob(id: number) {
   }
   const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
   const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
+  // Hold에 둔 후보 상품컷은 요청을 지워도 남긴다 (Hold에서 뺄 때 지운다, holding.ts)
+  const held = await heldImages();
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
-    .filter((p): p is string => !!p && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
+    .filter((p): p is string => !!p && !held.has(p) && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));
   if (files.length) await db().storage.from(BUCKET).remove(files);
   if (staged) await dropStaged(staged);
   const previous = feedbackOf(job)?.previous?.image;

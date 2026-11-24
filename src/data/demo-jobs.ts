@@ -31,6 +31,8 @@ export function demoJobs(scene?: string): JobView[] {
       { title: '전시회의 오후', item_ids: [2, 1, 3], reason: '밝은 상의와 검은 스커트로 차분하게 맞췄습니다.' },
     ] }),
     moving(2, { id: 43, kind: 'look_image', status: 'pending', created_at: ago(1), input: { title: '아이보리 니트와 블랙 스커트', item_ids: [2, 1, 3] } }, {}),
+    // Hold 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
+    job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
     // 다시 요청 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료
@@ -67,6 +69,8 @@ export function demoJobs(scene?: string): JobView[] {
         { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디의 폭이 넓어집니다.', duplicates: [] },
         { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧습니다.', duplicates: [] },
       ],
+      // 고른 후보의 상품컷 (Hold에 둘 수 있다). 예시는 비슷한 옷장 사진을 빌려 쓴다
+      candidate: { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '재킷', image: local('products/jacket-black-v1.png'), bounds: { x: 0.1515, y: 0.0463, w: 0.6962, h: 0.9338, aspect: 1 }, attrs: {} },
     } }),
     // 답장이 도착한 쪽지 (27번 제안에 붙는다)
     job({ id: 45, kind: 'question', status: 'done', created_at: ago(30), updated_at: ago(12), input: { parent_id: 27, question: '가방은 뭐가 어울릴까요?' },

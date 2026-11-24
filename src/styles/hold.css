@@ -1,0 +1,23 @@
+/* 옷장 Hold: 고민 중인 옷 (src/components/wardrobe/HoldShelf.tsx). 진열 자리에 세 줄(의류 · 슈즈·백 · 소품·주얼리)로 둔다 */
+.floor-hold{margin-left:14px;padding-left:16px!important;border-left:1px solid var(--line)!important}
+.floor-hold span{min-width:1.6em;padding:0 5px;border:1px solid var(--line);border-radius:9px;text-align:center;font-size:10px}
+.hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px;background:var(--paper)}
+.hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
+.hold-head h2{margin:4px 0 6px;font:30px 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink)}
+.hold-head p{margin:0;font-size:12.5px;color:var(--muted)}
+.hold-empty{margin:40px auto;padding:28px 32px;border:1px dashed var(--line);font-size:13px;color:var(--muted);text-align:center}
+.hold-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;align-items:start;padding-top:18px;border-top:1px solid var(--line)}
+.hold-row h3{margin:6px 0 0;font:500 12px 'Noto Sans KR',sans-serif;letter-spacing:.04em;color:var(--muted)}
+.hold-row ul{display:flex;flex-wrap:wrap;gap:16px;margin:0;padding:0;list-style:none}
+.hold-row li{width:170px;display:flex;flex-direction:column;gap:6px}
+.hold-card{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
+.hold-card:hover,.hold-row li[data-selected] .hold-card{border-color:var(--wood)}
+.hold-photo{height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.hold-photo :is(img,svg){max-width:100%;max-height:100%;object-fit:contain}
+.hold-name{font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hold-in{font-size:10.5px;color:var(--wood)}
+.hold-actions{display:flex;gap:14px;justify-content:center}
+/* 의류는 걸어 두는 레일, 슈즈·백은 선반, 소품·주얼리는 트레이처럼 카드 아래 선만 바꾼다 */
+.hold-row[data-row=rail] .hold-card{border-top:2px solid var(--wood-light)}
+.hold-row[data-row=shelf] .hold-card{border-bottom:3px solid var(--wood-light)}
+.hold-row[data-row=tray] .hold-card{background:var(--soft)}

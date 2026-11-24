@@ -9,6 +9,8 @@ import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, SHOT_MEMO_M
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
+import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
+import type { Item } from '@/lib/wardrobe';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -139,17 +141,19 @@ export async function askConcierge(parentId: number, question: string): Promise<
 }
 
 /**
- * 요청에 담을 내 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
- * 살까 말까 후보 옷(isCandidateId)은 옷장에 없으므로 뺀다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
+ * 요청에 담을 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
+ * 후보 옷 id(isCandidateId)는 Hold에 실제로 있는 옷만 받는다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
  */
-const wardrobeIds = (ids: unknown[], max: number) =>
-  [...new Set(ids.map(Number).filter(n => Number.isInteger(n) && n !== 0 && !isCandidateId(n)))].slice(0, max);
+const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
+  const held = new Set((await heldByIds(ids.map(Number))).map(it => it.id));
+  return [...new Set(ids.map(Number).filter(n => Number.isInteger(n) && n !== 0 && (!isCandidateId(n) || held.has(n))))].slice(0, max);
+};
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
-  const base_ids = wardrobeIds(baseIds, 6);
+  const base_ids = await wardrobeOrHeldIds(baseIds, 6);
   if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
 }
@@ -165,7 +169,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
   const time = p.time && isShotTime(p.time) && p.time !== 'auto' ? p.time : '';
   const memo = (p.memo ?? '').trim().slice(0, SHOT_MEMO_MAX);
-  const item_ids = wardrobeIds(p.item_ids, 10);
+  const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
   if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
@@ -204,7 +208,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
       // 그사이 코디를 지웠으면 새 코디로 싣는다
     }
     const { data, error } = await adminClient().from('outfits')
-      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: input.item_ids ?? [], reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
+      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: (input.item_ids ?? []).filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
     if (error) return { ok: false, error: error.message };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });
@@ -314,4 +318,31 @@ export async function repressAiJob(id: number, memo: string, fresh = false): Pro
 export async function deleteAiJob(id: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await deleteJob(id); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+// ── Hold: 고민 중인 옷 (src/lib/holding.ts) ──────────
+const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+
+/** 구매 상담 결과의 후보 옷을 Hold에 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
+export async function holdCandidateJob(jobId: number, option?: number): Promise<Result & { converting?: boolean }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { return { ok: true, converting: (await holdFromJob(Number(jobId), option == null ? undefined : Number(option))) === 'converting' }; }
+  catch (e) { return holdFailure(e); }
+}
+
+/** 안 살래요: Hold에서 뺀다 */
+export async function releaseHeldItem(jobId: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await releaseHeld(Number(jobId)); return { ok: true }; } catch (e) { return holdFailure(e); }
+}
+
+/** 샀어요: 옷장 진열 옷으로 옮긴다. 새 옷을 돌려준다 */
+export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const id = await buyHeld(Number(jobId));
+    const { data } = await adminClient().from('clothes').select('*').eq('id', id).single();
+    const it = data as Item;
+    return { ok: true, item: { ...it, src: it.image ? imgUrl(it.image) : undefined } };
+  } catch (e) { return holdFailure(e); }
 }
