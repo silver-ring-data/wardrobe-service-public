@@ -268,6 +268,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
               <button type="button" className="mag-action" onClick={() => setRenaming(null)}>취소</button>
             </form>
             : <h2>{l.title}</h2>}
+          {/* 옷장에 없는 옷(예시 옷)이 든 룩: 딱지와 예시 옷 이름 */}
+          {l.extras?.length ? <p className="mag-example"><em>예시 옷 포함</em>{l.extras.map(e => e.name).join(' · ')}</p> : null}
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
           {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
             : <p className="mag-credit-note">착샷만 있는 참고 룩이에요.</p>}

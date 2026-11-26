@@ -410,6 +410,19 @@ function toneOf(job: Job): string {
   return [st.tone === 'casual' ? CASUAL : POLITE, ...(rules.length ? ['[담당 기준]', ...rules] : [])].join('\n');
 }
 
+/** 예시 옷: 옷장에 없는 옷을 글자로만 (src/lib/example-items.ts) */
+type Extra = { slot: string; name: string };
+const EXTRAS_SCHEMA = {
+  type: 'array', items: { type: 'object', additionalProperties: false, required: ['slot', 'name'], properties: { slot: { type: 'string' }, name: { type: 'string' } } },
+};
+/** 나머지 자리를 무엇으로 채울지 (코디 추천 · 착샷 공통) */
+function fillRule(fill?: string): string[] {
+  if (fill === 'example') return ['- 나머지 자리(기준 옷 밖)는 내 옷장의 옷을 쓰지 않고 모두 예시 옷(extras)으로 채운다. item_ids에는 기준 옷만 둔다'];
+  if (fill === 'mixed') return ['- 나머지 자리는 내 옷장의 옷을 먼저 쓰고, 어울리는 옷이 없거나 새로운 조합이 더 나을 때 예시 옷(extras)을 더한다. 예시 옷은 한 코디에 2벌까지'];
+  return ['- 예시 옷은 쓰지 않는다(extras는 빈 배열)'];
+}
+const EXTRA_RULE = '- extras: 예시 옷(옷장에 없는 옷). slot은 자리(상의 · 하의 · 원피스 · 아우터 · 신발 · 가방 · 벨트 · 모자 · 주얼리 · 스카프 등), name은 사진 없이도 떠올릴 수 있게 색 · 소재 · 길이 · 모양을 담은 짧은 이름(예: 짙은 갈색 2cm 가죽 벨트). 실제 상표나 상품명은 쓰지 않는다';
+
 /** 고객 카드 (docs/adr/0017): 주인이 이번 글에서 밝힌 치수 · 취향. 내 정보에 적을지는 앱이 정한다 */
 const PROFILE_CHANGES_SCHEMA = {
   type: 'array', items: {
@@ -436,6 +449,8 @@ type Job = {
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
     stylist?: Stylist; consult?: number;
+    /** 나머지 자리 채우기(none · wardrobe · example · mixed)와 예시 옷 (src/lib/example-items.ts) */
+    fill?: string; extras?: Extra[];
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
@@ -570,8 +585,11 @@ const QUESTION_SCHEMA = {
     answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA,
     // 대화 중 맡기기: flow가 none이 아니면 앱이 같은 상담에 바로 맡긴다 (src/lib/handoff.ts)
     handoff: {
-      type: 'object', additionalProperties: false, required: ['flow', 'request', 'item_ids', 'title'],
-      properties: { flow: { type: 'string', enum: ['none', 'atelier', 'studio', 'repair'] }, request: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, title: { type: 'string' } },
+      type: 'object', additionalProperties: false, required: ['flow', 'request', 'item_ids', 'title', 'fill', 'extras'],
+      properties: {
+        flow: { type: 'string', enum: ['none', 'atelier', 'studio', 'repair'] }, request: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, title: { type: 'string' },
+        fill: { type: 'string', enum: ['none', 'wardrobe', 'example', 'mixed'] }, extras: EXTRAS_SCHEMA,
+      },
     },
   },
 };
@@ -580,7 +598,8 @@ const HANDOFF_RULE = [
   '  - atelier(코디 추천): request = 코디 요청 글(상황 · 바라는 점), item_ids = 꼭 넣을 내 옷 id',
   '  - studio(착샷): item_ids = 입힐 내 옷 id 두 벌 이상, title = 짧은 코디 이름, request = 촬영 메모(배경 · 자세 등, 없으면 빈 값). 착샷 여러 장을 원하면 한 번에 하나만 맡기고 나머지는 answer에서 이어서 맡기겠냐고 묻는다',
   '  - repair(상품컷 수선): item_ids = 손볼 내 옷 id 하나, request = 고칠 점',
-  '  - 옷장 목록에 없는 옷(아직 사지 않은 옷 · 추천만 한 옷)은 맡길 수 없다. 이때는 맡기지 말고 answer에 이유와 대안(비슷한 내 옷으로 찍기, 사진이나 링크로 구매 상담 받기)을 말한다',
+  '  - fill: 꼭 넣을 옷(item_ids) 밖의 자리를 채울 방식. none 고른 옷으로만 · wardrobe 내 옷장에서 · example 예시 옷(옷장에 없는 옷)으로 · mixed 섞어서. 주인이 없는 옷도 넣고 싶어 하면 example 또는 mixed',
+  '  - extras: 주인이 말한 옷장에 없는 옷(예: 「갈색 벨트 3종」)을 예시 옷으로 적는다. slot은 자리, name은 색 · 소재 · 모양을 담은 짧은 이름. 예시 옷은 상품컷 없이 설명대로 그려진다. 착샷 여러 장(예: 벨트 3종)은 한 번에 하나만 맡기고, 나머지는 answer에서 이어서 맡길지 묻는다',
   '  - 구매 상담 · 새 옷 맡기기는 사진이나 링크가 필요해 여기서 맡길 수 없다. 화면에서 사진이나 링크를 올려 달라고 말한다',
 ].join('\n');
 const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '구매 상담', compare: '구매 상담(후보 비교)' };
@@ -636,8 +655,8 @@ const OUTFIT_SCHEMA = {
     profile_changes: PROFILE_CHANGES_SCHEMA,
     looks: {
       type: 'array', items: {
-        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids'],
-        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } } },
+        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids', 'extras'],
+        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA },
       },
     },
   },
@@ -661,6 +680,8 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
     `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
+    ...fillRule(job.input.fill),
+    EXTRA_RULE,
     CARD_RULE,
     '',
     '[요청]',
@@ -794,6 +815,7 @@ type ShotContext = {
 };
 
 function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[], hasBase = false): string {
+  const extras = job.input.extras ?? [];
   const b = ctx.body;
   const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
   const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
@@ -816,15 +838,60 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자연스럽게 서 있는 자세. 사진처럼 사실적으로.`,
     ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
-    '', '[입힐 것]', '참고 이미지의 상품을 모두, 그리고 그것만 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.',
+    '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
+    // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
+    ...(extras.length ? ['', '[예시 옷 (상품컷 없음, 설명대로 자연스럽게 그린다)]', ...extras.map(e => `- ${e.slot}: ${e.name}`)] : []),
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
   ].join('\n');
 }
 
+const FILL_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['item_ids', 'extras'],
+  properties: { item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA },
+};
+
+/** 착샷의 나머지 자리 채우기 (input.fill): 꼭 넣을 옷과 예시 옷에 더해 한 벌을 완성한다 */
+function fillPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const base = (job.input.item_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
+  return [
+    '너는 Maison Eun 부티크의 담당 스타일리스트다. 착샷 한 장에 입힐 코디를 완성해 JSON으로만 답한다.',
+    '',
+    '[규칙]',
+    '- 꼭 넣을 옷과 이미 정한 예시 옷은 그대로 두고, 빈 자리만 채운다. item_ids와 extras에는 새로 더할 것만 적는다',
+    '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나가 있어야 한다. 아우터·가방·소품은 어울릴 때만',
+    ...fillRule(job.input.fill),
+    EXTRA_RULE,
+    '- item_ids에는 내 옷장 목록에 있는 id만 쓴다. held: true인 옷은 꼭 넣을 옷일 때만 쓴다',
+    '- 주인의 스타일 정보에서 피하는 것은 쓰지 않는다',
+    toneOf(job).split('\n').filter(l => l.startsWith('- ') || l === '[담당 기준]').join('\n'),
+    '',
+    `[코디 이름] ${job.input.title || '(없음)'}`,
+    ...(job.input.memo ? [`[주인 메모] ${job.input.memo}`] : []),
+    '', '[꼭 넣을 옷]', base.length ? JSON.stringify(base) : '(없음)',
+    ...(job.input.extras?.length ? ['', '[이미 정한 예시 옷]', ...job.input.extras.map(e => `- ${e.slot}: ${e.name}`)] : []),
+    '', '[주인의 스타일 정보]', Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    '', '[내 옷장 목록]', JSON.stringify(wardrobe),
+  ].join('\n');
+}
+
 async function processLookImage(job: Job, work: string) {
-  const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as ShotContext;
-  if (ctx.items.length < 2) throw new Error('착샷에는 상품컷이 있는 옷이 두 벌 이상 필요해요.');
+  // 나머지 자리를 채우라고 했으면(fill) 입힐 옷부터 고른다: 내 옷 id와 예시 옷
+  let picked: { item_ids: number[]; extras: Extra[] } | null = null;
+  if (job.input.fill && job.input.fill !== 'none') {
+    log(`  착샷 코디 채우기 (${job.input.fill})`);
+    const { items, style } = await wardrobe();
+    picked = await codexJson<{ item_ids: number[]; extras: Extra[] }>(fillPrompt(job, items, style), [], FILL_SCHEMA, work, 'fill');
+    const owned = new Set(items.filter(w => !w.held || (job.input.item_ids ?? []).includes(w.id)).map(w => w.id));
+    const ids = [...new Set([...(job.input.item_ids ?? []), ...(job.input.fill === 'example' ? [] : picked.item_ids.filter(id => owned.has(id)))])].slice(0, 10);
+    const extras = [...(job.input.extras ?? []), ...(job.input.fill === 'wardrobe' ? [] : picked.extras)].slice(0, 4);
+    picked = { item_ids: ids, extras };
+    job = { ...job, input: { ...job.input, item_ids: ids, extras } };
+  }
+  const extras = job.input.extras ?? [];
+  const ctx = await (await api(`/api/worker/jobs/${job.id}/context${picked ? `?ids=${picked.item_ids.join(',')}` : ''}`)).json() as ShotContext;
+  if (ctx.items.length + extras.length < 2) throw new Error('착샷에는 옷이 두 벌 이상 필요해요. 나머지를 옷장이나 예시 옷으로 채우게 해 주세요.');
+  if (!ctx.items.length) throw new Error('착샷에는 상품컷이 있는 내 옷이 한 벌 이상 필요해요.');
   const refs: string[] = [];
   for (const it of ctx.items) refs.push(await download(it.image, path.join(work, `item-${it.id}`)));
   const hasFace = job.input.model === 'face' || !job.input.model;
@@ -846,7 +913,9 @@ async function processLookImage(job: Job, work: string) {
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
       `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
       '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
-      '- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다',
+      ...(extras.length
+        ? ['- 아래 예시 옷이 설명에 맞게 있다 (상품컷이 없는 옷이라 모양은 설명만 맞으면 된다)', ...extras.map(e => `  - ${e.slot}: ${e.name}`), '- 상품컷과 예시 옷 밖의 옷·신발·가방·소품을 추가하지 않았다']
+        : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
       '- 전신이 잘리지 않고 보인다. 손·발·자세가 심하게 어색하지 않다',
       ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
       '- 글자·로고·워터마크가 없다',
@@ -858,7 +927,7 @@ async function processLookImage(job: Job, work: string) {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
     }, work, `shot-review-${attempt}`);
-    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment };
+    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment, ...(picked ? { item_ids: picked.item_ids, extras: picked.extras } : {}) };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
     attempts.push({ file: shot, problems: review.problems });
     comment = comment || review.comment;

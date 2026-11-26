@@ -1,5 +1,6 @@
 'use server';
 // 옷장 데이터 변경. Supabase가 없으면 { ok:false, local:true } 를 돌려주고 화면이 브라우저에 저장한다.
+import { cleanExtras, type Extra } from '@/lib/example-items';
 import { isCandidateId } from '@/lib/candidate';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { isAuthed, isOwner } from '@/lib/auth-server';
@@ -64,22 +65,25 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   }
 }
 
-/** image: 착샷 Storage 경로, src: 화면에서 쓸 주소 */
-export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string };
+/** image: 착샷 Storage 경로, src: 화면에서 쓸 주소, extras: 예시 옷(옷장에 없는 옷, src/lib/example-items.ts) */
+export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string; extras?: Extra[] | null };
 
 export async function listLooks(): Promise<Look[] | null> {
   if (!supabaseEnabled() || !(await isAuthed())) return null;
-  const { data } = await adminClient().from('outfits').select('id,title,item_ids,reason,created_at,image').order('created_at', { ascending: false });
+  // 칸을 이름으로 고르지 않는다: 예시 옷 칸(extras, 마이그레이션 20261127010000)이 없는 DB에서도 그대로 읽힌다
+  const { data } = await adminClient().from('outfits').select('*').order('created_at', { ascending: false });
   return ((data as Look[]) ?? []).map(l => ({ ...l, src: l.image ? imgUrl(l.image) : undefined }));
 }
 
-export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string }): Promise<Result & { id?: string }> {
+export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string; extras?: Extra[] }): Promise<Result & { id?: string }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   // Hold의 옷(아직 사지 않은 옷)은 옷장에 없어 룩북에서 보이지 않는다
   if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. Hold에서 「샀어요」를 누르신 뒤 담아 주세요.' };
+  // 예시 옷이 있을 때만 extras 칸을 쓴다 (룩북에 「예시 옷 포함」 딱지가 붙는다)
+  const extras = cleanExtras(look.extras);
   const { data, error } = await adminClient().from('outfits')
-    .insert({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: look.mood, mode: 'look' }).select('id').single();
+    .insert({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: look.mood, mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
   return error ? { ok: false, error: error.message } : { ok: true, id: data.id };
 }
 

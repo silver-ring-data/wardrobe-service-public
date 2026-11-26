@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cardFor, cleanProfileChanges, type CardState } from '@/lib/customer-card';
 import { cleanHandoff, runHandoff } from '@/lib/handoff';
+import { isFill } from '@/lib/example-items';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError } from '@/lib/holding';
@@ -66,7 +67,8 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       const base = Array.isArray(job.input.base_ids) ? (job.input.base_ids as unknown[]).map(Number) : [];
       // Hold의 옷(아직 사지 않은 옷)은 기준 옷으로 고른 때만 코디에 넣는다
       const all = await getAllItemsWithHeld();
-      const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base);
+      const fill = isFill(job.input.fill) ? job.input.fill : 'wardrobe';
+      const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base, fill);
       if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, await withCard(result, body.result));
       return NextResponse.json({ ok: true });

@@ -14,6 +14,7 @@ import { heldImages } from '@/lib/holding';
 import { consultStylist, ConsultStoreMissing, ensureConsult } from '@/lib/consults';
 import { defaultStylist } from '@/lib/customer-card';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
+import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
 //   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
@@ -492,14 +493,16 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   return { answer, ...(points.length ? { points } : {}), item_ids };
 }
 
-export type OutfitLook = { title: string; reason: string; item_ids: number[] };
+/** extras: 예시 옷 (input.fill이 example · mixed일 때만) */
+export type OutfitLook = { title: string; reason: string; item_ids: number[]; extras?: Extra[] };
 export type OutfitResult = { looks: OutfitLook[] };
 
 /**
  * 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다.
  * 기준 옷과 한여름·한겨울이 부딪히는 옷은 뺀다 (간절기 옷은 유연하게 둔다).
  */
-export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): OutfitResult {
+export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[], fill: Fill = 'wardrobe'): OutfitResult {
+  const allowExtras = fill === 'example' || fill === 'mixed';
   const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
   const ids = new Set(byId.keys());
   const base = baseIds.filter(id => ids.has(id));
@@ -509,11 +512,13 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[]): Out
   for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
     const o = (l ?? {}) as Record<string, unknown>;
     const picked = (Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id) && fits(id));
-    const item_ids = [...new Set([...base, ...picked])].slice(0, 8);
-    const key = [...item_ids].sort((a, b) => a - b).join(',');
-    if (item_ids.length < 2 || seen.has(key)) continue;
+    // 예시 옷만 채우라고 했으면 기준 옷 밖의 내 옷은 넣지 않는다
+    const item_ids = [...new Set([...base, ...(fill === 'example' ? [] : picked)])].slice(0, 8);
+    const extras = allowExtras ? cleanExtras(o.extras) : [];
+    const key = [...item_ids].sort((a, b) => a - b).join(',') + '|' + extras.map(e => e.name).join(',');
+    if (item_ids.length + extras.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), ids), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), ids), item_ids, ...(extras.length ? { extras } : {}) });
   }
   return { looks: looks.slice(0, 3) };
 }
@@ -676,7 +681,8 @@ export async function repressJob(id: number, memo: string, fresh = false) {
 
 export type ModelFace = { image: string; style: FaceStyle } | null;
 /** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
-export type LookImageResult = { image: string; look_id?: string; comment?: string };
+/** item_ids · extras: 작업자가 나머지 자리를 채웠을 때 실제로 입힌 내 옷과 예시 옷 (없으면 입력 그대로) */
+export type LookImageResult = { image: string; look_id?: string; comment?: string; item_ids?: number[]; extras?: Extra[] };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
 /** 지금 정해 둔 매장 모델 얼굴 (app_state key 'model') */
@@ -717,7 +723,11 @@ export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
   const image = String((raw as { image?: unknown })?.image ?? '');
   if (!image.startsWith('products/looks/')) throw new JobError('착샷 이미지 경로가 올바르지 않습니다.');
   const comment = String((raw as { comment?: unknown })?.comment ?? '').trim().slice(0, 200);
-  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}) };
+  // 작업자가 나머지 자리를 채웠으면(input.fill) 실제로 입힌 내 옷과 예시 옷을 남긴다
+  const o = (raw ?? {}) as { item_ids?: unknown; extras?: unknown };
+  const item_ids = Array.isArray(o.item_ids) ? [...new Set(o.item_ids.map(Number).filter(n => Number.isInteger(n) && n !== 0))].slice(0, 10) : [];
+  const extras = cleanExtras(o.extras);
+  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}), ...(item_ids.length ? { item_ids } : {}), ...(extras.length ? { extras } : {}) };
 }
 
 export function cleanModelSamples(raw: unknown): ModelSamplesResult {

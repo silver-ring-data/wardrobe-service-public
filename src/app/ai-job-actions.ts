@@ -11,6 +11,7 @@ import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-
 import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
+import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { settleCard, type CardState } from '@/lib/customer-card';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
@@ -172,12 +173,14 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 };
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
-export async function requestOutfit(request: string, baseIds: number[], consult?: number): Promise<Result & { id?: number }> {
+/** fill: 꼭 넣을 옷(base_ids) 밖의 자리를 무엇으로 채울지 (src/lib/example-items.ts, 기본 옷장에서) */
+export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe'): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
   const base_ids = await wardrobeOrHeldIds(baseIds, 6);
-  if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
-  try { return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids }) }; } catch (e) { return failure(e); }
+  if (!text && !base_ids.length && fill === 'wardrobe') return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
+  const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
+  try { return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}) }) }; } catch (e) { return failure(e); }
 }
 
 /**
@@ -200,7 +203,8 @@ export async function requestLookReview(lookId: string, request: string): Promis
 
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number }): Promise<Result & { id?: number }> {
+/** fill · extras: 나머지 자리를 채울 방식과 예시 옷 (고른 옷으로만이면 옷이 두 벌 이상이어야 한다) */
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[] }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
@@ -210,7 +214,9 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const time = p.time && isShotTime(p.time) && p.time !== 'auto' ? p.time : '';
   const memo = (p.memo ?? '').trim().slice(0, SHOT_MEMO_MAX);
   const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
-  if (item_ids.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요.' };
+  const extras = cleanExtras(p.extras);
+  const fill = isFill(p.fill) ? p.fill : 'none';
+  if (fill === 'none' && item_ids.length + extras.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
     if (p.model === 'face') {
@@ -218,7 +224,8 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
     const id = await createJob('look_image', {
-      ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
+      ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background,
+      ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
@@ -247,8 +254,11 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
       }
       // 그사이 코디를 지웠으면 새 코디로 싣는다
     }
+    // 실제로 입힌 옷(작업자가 채웠으면 결과의 것)과 예시 옷을 싣는다. 예시 옷이 있으면 룩북에 「예시 옷 포함」 딱지가 붙는다
+    const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
+    const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await adminClient().from('outfits')
-      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: (input.item_ids ?? []).filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look' }).select('id').single();
+      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
     if (error) return { ok: false, error: error.message };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });

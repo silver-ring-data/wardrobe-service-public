@@ -7,6 +7,7 @@ import type { Item } from '@/lib/wardrobe';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
+import type { Extra } from '@/lib/example-items';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
 import { attrLabels } from '@/lib/styling-fields';
@@ -35,13 +36,14 @@ const VERDICT: Record<Verdict, string> = { buy: '사셔도 좋아요', think: '�
 const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
 
 /** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
-export type Look = { title: string; ids: number[]; reason: string; base?: number[] };
+/** extras: 예시 옷(옷장에 없는 옷, 글자만, src/lib/example-items.ts) */
+export type Look = { title: string; ids: number[]; reason: string; base?: number[]; extras?: Extra[] };
 /** 결과물. 한 번에 하나의 답만 준다: 판정은 판정만, 코디는 사용자가 이어서 부탁할 때 따로 만든다 */
 export type Result =
   | { type: 'look'; looks: Look[] }
   /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
   /** saved: 이미 룩북에 실은 착샷 */
-  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean }
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[] }
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
@@ -159,9 +161,15 @@ function Tiles({ title, side, tiles, children, below, next, tone }: {
 }
 
 /** 옷 목록 칸: 사진과 이름 한 줄씩. 누를 수 있으면 그 옷을 고른다 */
-function ItemList({ ids, items, sel, added, onPick }: { ids: number[]; items: Record<number, ProtoItem>; sel?: number | null; added?: number[]; onPick?: (id: number) => void }) {
+/** 예시 옷 한 벌: 사진 없이 점선 칸에 「예시」 딱지와 자리 · 이름 */
+export function ExtraChip({ e }: { e: Extra }) {
+  return <span className="extra-chip" title={`예시 옷(옷장에 없는 옷) · ${e.slot}`}><em>예시</em>{e.name}</span>;
+}
+
+function ItemList({ ids, items, sel, added, onPick, extras = [] }: { ids: number[]; items: Record<number, ProtoItem>; sel?: number | null; added?: number[]; onPick?: (id: number) => void; extras?: Extra[] }) {
   return (
     <ul className="tile-rows">
+      {extras.map((e, k) => <li key={'x' + k} className="extra-row"><ExtraChip e={e} /></li>)}
       {ids.map(id => items[id] && (
         <li key={id} data-sel={sel === id || undefined} data-new={added?.includes(id) || undefined}>
           <button type="button" disabled={!onPick} aria-label={nameOf(id, items)} onClick={() => onPick?.(id)}>
@@ -216,6 +224,7 @@ function LookRow({ look, index, picked, items, wardrobe, onPick, onItem }: {
             </button>
           ))}
         </div>
+        {look.extras?.length ? <div className="cand-extras">{look.extras.map((x, k) => <ExtraChip key={k} e={x} />)}</div> : null}
       </div>
     </li>
   );
@@ -246,7 +255,7 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
       tiles={[
         { key: 'board', kind: 'board', label: 'Styling room',
           body: <div className="board-fill" id={scope}>{style}<LookBoard items={itemsOf(look.ids, wardrobe)} onOpen={it => setSel(sel === it.id ? null : it.id)} full /></div> },
-        { key: 'items', label: `옷 ${look.ids.length}벌`, body: <ItemList ids={look.ids} items={items} sel={sel} added={added} onPick={id => setSel(sel === id ? null : id)} /> },
+        { key: 'items', label: `옷 ${look.ids.length + (look.extras?.length ?? 0)}벌`, body: <ItemList ids={look.ids} items={items} sel={sel} added={added} extras={look.extras} onPick={id => setSel(sel === id ? null : id)} /> },
       ]} />
   );
 }
@@ -350,7 +359,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
       <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
         <ol className="cand-rows cand-cols photo-look">
           <li className="shot-col"><img src={r.src} alt="" /></li>
-          {r.ids?.length ? <LookRow look={{ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids, reason: '' }} index={-1} picked={false} items={items} wardrobe={wardrobe}
+          {r.ids?.length || r.extras?.length ? <LookRow look={{ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], reason: '', extras: r.extras }} index={-1} picked={false} items={items} wardrobe={wardrobe}
             onPick={() => {}} onItem={() => act.reshoot(r.ids!)} /> : null}
         </ol>
       </Tiles>

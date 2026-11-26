@@ -35,6 +35,8 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 62, kind: 'outfit', status: 'done', created_at: ago(70), updated_at: ago(62), input: { mode: 'review', look_id: '00000000-0000-0000-0000-000000000062', title: '첫 출근 코디', item_ids: [13, 2, 3], request: '신발을 바꾸면 더 가벼워 보일까요?' }, result: { looks: [
       { title: '신발을 플랫으로', item_ids: [13, 2, 77], reason: '굽이 낮은 신발로 바꾸시면 걸음이 가벼워 보여요. 색은 그대로라 단정함은 남아요.' },
       { title: '가방을 작게', item_ids: [13, 2, 3, -1033], reason: '작은 가방을 더하시면 시선이 위로 올라가 전체가 가벼워 보여요.' },
+      // 예시 옷(옷장에 없는 옷)이 든 코디: 글자만 보인다
+      { title: '벨트로 허리선을', item_ids: [13, 2, 3], extras: [{ slot: '벨트', name: '짙은 갈색 2cm 가죽 벨트' }], reason: '가는 가죽 벨트를 더하시면 허리선이 살아나 비율이 좋아 보여요.' },
     ] } }),
     // Hold 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
     job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),

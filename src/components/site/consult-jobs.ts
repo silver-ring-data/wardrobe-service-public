@@ -11,6 +11,7 @@ import { cat } from '@/lib/wardrobe';
 import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
+import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { AskRow, Attach, Msg, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
 
@@ -106,9 +107,9 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
     switch (j.kind) {
       case 'outfit': return i.mode === 'review'
         ? [['코디', str(i.title)], ['요청', str(i.request)]]
-        : [['요청', str(i.request)], ['기준 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')]];
+        : [['요청', str(i.request)], ['기준 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : '']];
       case 'look_image': return [
-        ['코디', str(i.title)], ['모델', label(LOOK_MODELS, i.model)], ['헤어', i.hair === 'auto' ? '' : label(HAIRS, i.hair)],
+        ['코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ['모델', label(LOOK_MODELS, i.model)], ['헤어', i.hair === 'auto' ? '' : label(HAIRS, i.hair)],
         ['배경', i.background === 'custom' ? str(i.background_note) : label(BACKGROUNDS, i.background)], ['시간대', label(SHOT_TIMES, i.time)], ['메모', str(i.memo)],
       ];
       case 'purchase': return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)]];
@@ -142,11 +143,13 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
     case 'outfit': {
       const r = j.result as OutfitResult;
       if (!r.looks?.length) return undefined;
-      return { type: 'look', looks: r.looks.map(l => ({ title: l.title, ids: l.item_ids, reason: plainMarks(l.reason, nameOf) })) };
+      return { type: 'look', looks: r.looks.map(l => ({ title: l.title, ids: l.item_ids, reason: plainMarks(l.reason, nameOf), ...(l.extras?.length ? { extras: l.extras } : {}) })) };
     }
     case 'look_image': {
       const r = j.result as LookImageResult;
-      return r.image ? { type: 'photo', title: `${str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: ids(i.item_ids), saved: !!r.look_id } : undefined;
+      // 작업자가 나머지를 채웠으면 결과의 옷 · 예시 옷, 아니면 맡긴 그대로
+      const extras = cleanExtras(r.extras ?? i.extras);
+      return r.image ? { type: 'photo', title: `${str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {
       const r = j.result as PurchaseResult;
