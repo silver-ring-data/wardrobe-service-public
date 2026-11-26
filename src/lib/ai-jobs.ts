@@ -521,7 +521,8 @@ export async function stagePressing(clothesId: number, staged: Staged): Promise<
  * 옷 수선을 맡긴다: 진열 중인 옷의 상품컷을 새 사진(있으면) 또는 지금 상품컷과 고칠 점으로 다시 만든다.
  * 같은 옷의 수선이 아직 끝나지 않았으면(맡김·손질 중·확인 대기) 받지 않는다
  */
-export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto): Promise<number> {
+/** extra: 입력에 함께 둘 값 (상담 번호 consult) */
+export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto, extra: { consult?: number } = {}): Promise<number> {
   const { data: it, error } = await db().from('clothes').select('id,seg,name,option,image,attrs,prepared,hidden').eq('id', clothesId).maybeSingle();
   if (error) throw new JobError('옷 정보를 불러오지 못했습니다: ' + error.message);
   if (!it || !it.prepared || it.hidden || !it.image) throw new JobError('진열 중인 옷만 수선할 수 있어요.');
@@ -534,7 +535,7 @@ export async function createRepair(clothesId: number, memo: string, photo?: JobP
   }
   const attrs = (it.attrs ?? {}) as Record<string, string>;
   return createJob('pressing', {
-    clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
+    ...extra, clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
     current: it.image, seg: it.seg, subtype: attrs.subtype ?? '', option: it.option ?? '', attrs,
   }, photo);
 }

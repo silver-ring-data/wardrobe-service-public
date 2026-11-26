@@ -20,8 +20,18 @@ const failure = (e: unknown): { ok: false; error: string } => {
   return { ok: false, error: '처리하지 못했어요.' };
 };
 
+/**
+ * 상담 번호 (input.consult). 한 상담에서 이어 맡긴 의뢰를 묶는 값으로, 그 상담의 첫 의뢰 번호다.
+ * 화면(src/components/site/consult-jobs.ts)만 읽고 PC 작업자는 쓰지 않는다. 첫 의뢰는 두지 않는다
+ */
+const consultOf = (v: unknown): { consult?: number } => {
+  const n = Number(v);
+  return Number.isInteger(n) && n > 0 ? { consult: n } : {};
+};
+
 export type AiStatus = { enabled: boolean; worker_seen_at: string | null; inbox: number; owner: boolean };
-export type JobView = AiJob & { src?: string };
+/** src: 작업 사진(첫 장)의 주소, srcs: 비교 후보처럼 사진이 여러 장이면 순서대로 모든 주소 */
+export type JobView = AiJob & { src?: string; srcs?: string[] };
 
 /** AI 연결 상태 · PC 마지막 확인 시각 · 상품컷 대기 수. Supabase가 없으면 null */
 export async function getAiStatus(): Promise<AiStatus | null> {
@@ -66,7 +76,10 @@ function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary 
 /** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */
 export async function listAiJobs(): Promise<JobView[]> {
   if (!(await isOwner()) || !supabaseEnabled()) return [];
-  return (await listJobs()).map(j => ({ ...j, src: j.image ? imgUrl(j.image) : undefined }));
+  return (await listJobs()).map(j => ({
+    ...j, src: j.image ? imgUrl(j.image) : undefined,
+    ...(Array.isArray(j.input.images) ? { srcs: (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) } : {}),
+  }));
 }
 
 /** 살까 말까 요청: 사진 또는 쇼핑몰 링크(대표 사진을 받아 둔다) + 메모 */
@@ -91,7 +104,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     // 후보 칸의 가격·특이사항은 살까 말까 한 건에서는 메모 앞에 붙인다 (purchase 입력 형태는 그대로 둔다)
     const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
-      name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
+      ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '',
     }, image);
     return { ok: true, id };
@@ -121,7 +134,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     }
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
-      memo: String(form.get('memo') || '').trim().slice(0, 300),
+      ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, 300),
       candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })),
     }, picked.map(p => p.image));
     return { ok: true, id };
@@ -150,12 +163,12 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 };
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
-export async function requestOutfit(request: string, baseIds: number[]): Promise<Result & { id?: number }> {
+export async function requestOutfit(request: string, baseIds: number[], consult?: number): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
   const base_ids = await wardrobeOrHeldIds(baseIds, 6);
   if (!text && !base_ids.length) return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
-  try { return { ok: true, id: await createJob('outfit', { request: text, base_ids }) }; } catch (e) { return failure(e); }
+  try { return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids }) }; } catch (e) { return failure(e); }
 }
 
 /**
@@ -178,7 +191,7 @@ export async function requestLookReview(lookId: string, request: string): Promis
 
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
@@ -196,7 +209,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
     const id = await createJob('look_image', {
-      title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
+      ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background, ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };
@@ -286,7 +299,7 @@ export async function retryAiJob(id: number): Promise<Result> {
 }
 
 /** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */
-export async function requestRepair(form: FormData): Promise<Result> {
+export async function requestRepair(form: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
     const id = Number(form.get('clothes_id'));
@@ -298,8 +311,7 @@ export async function requestRepair(form: FormData): Promise<Result> {
       try { photo = await fetchProductImage(link); }
       catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크에서 사진을 받지 못했어요. 사진으로 넣어 주세요.' }; }
     }
-    await createRepair(id, String(form.get('memo') || ''), photo);
-    return { ok: true };
+    return { ok: true, id: await createRepair(id, String(form.get('memo') || ''), photo, consultOf(form.get('consult'))) };
   } catch (e) { return failure(e); }
 }
 
