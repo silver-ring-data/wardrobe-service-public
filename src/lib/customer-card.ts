@@ -98,6 +98,12 @@ export async function settleCard(card: CardState, act: 'accept' | 'decline' | 'u
   return card;
 }
 
+/** 내 정보의 날씨용 기본 지역 (없으면 서울) */
+export async function homeRegion(): Promise<string> {
+  const v = (await readProfile()).profile.region;
+  return typeof v === 'string' && v.trim() ? v.trim() : '서울';
+}
+
 /** 이 상담 · 내 정보의 담당 스타일리스트 (의뢰에 실어 작업자의 말투 · 기준이 된다) */
 export async function defaultStylist(): Promise<unknown> {
   return (await readProfile()).profile.stylist;

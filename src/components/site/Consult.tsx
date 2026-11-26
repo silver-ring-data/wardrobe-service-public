@@ -12,6 +12,7 @@ import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
+import { previewWeather } from '@/app/ai-job-actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
@@ -56,21 +57,45 @@ const QUESTION: Record<StepKind, string> = {
 const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 채우기 정하기', base: '꼭 넣을 옷 더하기', shot: '촬영 조건 정하기', cand: '후보 더하기', product: '가격 · 메모 적기', info: '정보 · 전할 말 적기' };
 /** 더할 것 버튼을 눌렀을 때 내 말풍선에 남는 말 */
 const OPT_SAY: Partial<Record<StepKind, string>> = { fill: '나머지 자리를 정할게요.', base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', info: '정보랑 전할 말을 적을게요.' };
-const SCENES: [string, string[]][] = [
-  ['언제', ['출근', '주말', '저녁', '여행']],
-  ['어디서', ['실내', '야외', '면접', '전시회', '결혼식', '데이트']],
-  ['날씨', ['비', '추움', '더움']],
-  ['분위기', ['단정하게', '편안하게', '화사하게']],
-];
+/** 입을 자리: 대표 행사만 버튼으로, 나머지는 메모로 적는다. 날씨는 앱이 날짜 · 장소로 찾는다(src/lib/weather.ts) */
+const EVENTS = ['출근', '데이트', '하객', '모임', '여행', '면접'];
+/** 오늘부터 n일 뒤 (브라우저 날짜, YYYY-MM-DD) */
+const isoDay = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+/** 이번 주말(토요일, 오늘이 토 · 일이면 오늘) */
+const weekendDay = () => { const g = new Date().getDay(); return isoDay(g === 0 ? 0 : 6 - g); };
+/** 11월 29일 (토) */
+const dayLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
+type Scene = { events: string[]; date: string; place: string; memo: string };
+
+/** 입을 날 · 행사 · 장소 · 메모. 날씨는 맡기기 전에 앱이 찾아 확인 전표에 보인다 */
+function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
+  const [s, setS] = useState<Scene>({ events: [], date: '', place: '', memo: '' });
+  const days: [string, string][] = [['오늘', isoDay(0)], ['내일', isoDay(1)], ['이번 주말', weekendDay()]];
+  return (
+    <div className="scene-quick">
+      <div><span>날짜</span>
+        {days.map(([l, v]) => <button key={l} type="button" aria-pressed={s.date === v} onClick={() => setS(x => ({ ...x, date: x.date === v ? '' : v }))}>{l}</button>)}
+        <input type="date" aria-label="날짜 고르기" value={s.date} min={isoDay(0)} onChange={e => setS(x => ({ ...x, date: e.target.value }))} />
+      </div>
+      <div><span>행사</span>
+        {EVENTS.map(v => <button key={v} type="button" aria-pressed={s.events.includes(v)} onClick={() => setS(x => ({ ...x, events: x.events.includes(v) ? x.events.filter(y => y !== v) : [...x.events, v] }))}>{v}</button>)}
+      </div>
+      <div><span>장소</span><input className="scene-text" value={s.place} maxLength={40} onChange={e => setS(x => ({ ...x, place: e.target.value }))} placeholder="비워 두시면 내 정보의 사는 곳 (예: 부산, 도쿄)" /></div>
+      <div><span>메모</span><input className="scene-text" value={s.memo} maxLength={200} onChange={e => setS(x => ({ ...x, memo: e.target.value }))} placeholder="예: 오래 걸어요 · 전시회 · 사진을 많이 찍어요" /></div>
+      <div><span /><button type="button" className="strong" disabled={!s.events.length && !s.memo.trim() && !s.date} onClick={() => onDone(s)}>다 골랐어요</button></div>
+    </div>
+  );
+}
 
 /**
  * 의뢰 초안. asking은 확인 단계에서 고른 「더할 것」. said는 처음 건넨 말(코디 요청 글 · 구매 메모가 된다),
  * shotOpt · infoOpt는 촬영 조건 · 새 옷 정보의 실제 값(shot · info는 말풍선에 보일 요약)
  */
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
-type Draft = { flow: FlowKey; scene: string[]; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill };
+/** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill };
 const filled = (d: Draft, k: StepKind) =>
-  k === 'scene' ? d.scene.length > 0 : k === 'source' ? d.cands.length > 0 : k === 'cand' ? false
+  k === 'scene' ? d.scene.length > 0 || !!d.date || !!d.sceneMemo : k === 'source' ? d.cands.length > 0 : k === 'cand' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : !!d.pick[k as 'look'];
 /** 맡긴 조건 한 줄: [항목, 대답] */
 export type AskRow = [string, string];
@@ -79,7 +104,7 @@ const sentLine = (msgs: Msg[], i: number) => { const d = msgs.slice(i + 1).find(
 const PICK_LABEL: Record<string, string> = { look: '코디', base: '기준 옷', mine: '맡길 옷' };
 /** 여쭤 모은 칸을 항목별 행으로 정리한다 (맡김 말풍선에 그대로 보인다) */
 const askRows = (d: Draft): AskRow[] => ([
-  ['상황', d.scene.join(' · ')],
+  ['날짜', d.date ? dayLabel(d.date) : ''], ['행사', d.scene.join(' · ')], ['장소', d.place ?? ''], ['메모', d.sceneMemo ?? ''], ['날씨', d.weather ?? ''],
   ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
   d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
   ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['나머지', d.fill ? fillLabel(d.fill) : ''],
@@ -287,20 +312,17 @@ function guessFlow(text: string, attach: Attach[]): FlowKey | null {
 }
 /** 글에서 뽑을 수 있는 값은 미리 채워 다시 묻지 않는다 */
 function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
-  const words = SCENES.flatMap(([, vs]) => vs).filter(v => v !== '비' && text.includes(v));
-  if (/비\s?(와|온|오|가 와)/.test(text)) words.push('비');
-  if (/추워|추운|쌀쌀/.test(text)) words.push('추움');
-  if (/더워|더운/.test(text)) words.push('더움');
-  if (/오전|아침/.test(text) && !words.includes('출근')) words.unshift('오전');
-  if (/오후/.test(text)) words.unshift('오후');
-  if (/토요일|일요일|주말/.test(text) && !words.includes('주말')) words.unshift('주말');
+  const words = EVENTS.filter(v => text.includes(v));
+  if (/결혼식|웨딩/.test(text) && !words.includes('하객')) words.push('하객');
+  // 글에 날이 있으면 그 날짜로 (날씨를 찾는다)
+  const date = /모레/.test(text) ? isoDay(2) : /내일/.test(text) ? isoDay(1) : /오늘/.test(text) ? isoDay(0) : /주말|토요일/.test(text) ? weekendDay() : undefined;
   const size = text.match(/\b(XS|S|M|L|XL|FREE|\d{2,3})\b/)?.[1];
   const price = text.match(/(\d+(?:\.\d+)?\s*만\s*원)/)?.[1];
   const color = ['블랙', '화이트', '아이보리', '베이지', '브라운', '네이비', '그레이', '카키', '핑크'].find(c => text.includes(c));
   const look = attach.find(a => a.kind === 'look');
   const opt = [color, size, price].filter(Boolean).join(' · ');
   return {
-    flow, scene: [...new Set(words)], pick: look ? { look } : {},
+    flow, scene: [...new Set(words)], ...(date ? { date } : {}), pick: look ? { look } : {},
     cands: attach.filter(a => a.kind === 'photo' || a.kind === 'link'),
     product: flow === 'private' && opt ? opt : undefined,
     info: flow === 'pressing' && opt ? opt : undefined,
@@ -569,7 +591,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const since = (t: Talk) => t.started ?? daysAgo(0);
   const titled = (t: Talk, s: string) => t.title === '새 상담' && s ? s.slice(0, 18) : t.title;
   /** 상담 제목은 다시 찾을 때 떠올릴 말로 짓는다 (예: 출근 코디 상담). 첫 문장은 대화에 그대로 남는다 */
-  const OCCASIONS = ['출근', '면접', '주말', '저녁', '여행', '전시회', '결혼식', '데이트'];
+  const OCCASIONS = ['출근', '면접', '데이트', '하객', '모임', '여행', '주말', '저녁', '전시회', '결혼식'];
   const topic = (d: Draft) => d.flow === 'atelier' ? `${d.scene.find(x => OCCASIONS.includes(x)) ?? ''} 코디 상담`.trim()
     : d.flow === 'studio' ? '착샷 상담' : d.flow === 'private' ? `${d.cands[0]?.label ?? ''} 구매 상담`.trim()
     : d.flow === 'pressing' ? '새 옷 맡기기' : '수선 상담';
@@ -583,9 +605,28 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     const dept = DEPTS[FLOWS[d.flow].dept];
     return { by: 'stylist', at, text: `${flowLabel(d)}${d.flow === 'studio' ? '을' : '으로'} ${dept.no} ${dept.ko}에 맡겨 드릴게요. 이대로 괜찮으세요?`, rows: askRows(d), step: 'confirm' };
   };
+  /**
+   * 코디 추천의 그날 날씨를 찾아 초안과 확인 전표에 붙인다 (찾지 못하면 붙이지 않고, 작업자가 계절로 판단한다).
+   * 지금 묻는 상담에만 붙인다
+   */
+  const weatherFor = (d: Pick<Draft, 'flow' | 'date' | 'place'>) => {
+    if (!live || d.flow !== 'atelier' || !d.date) return;
+    const talkId = openId;
+    void previewWeather(d.date, d.place ?? '').then(w => {
+      if (!w) return;
+      setOverlay(o => {
+        const cur = o[talkId];
+        if (!cur?.draft || cur.draft.date !== d.date) return o;
+        const draft = { ...cur.draft, weather: w.text };
+        const msgs = cur.msgs.map((m, j) => j === cur.msgs.length - 1 && m.by === 'stylist' && m.step === 'confirm' ? { ...m, rows: askRows(draft) } : m);
+        return { ...o, [talkId]: { ...cur, draft, msgs } };
+      });
+    }).catch(() => {});
+  };
   const begin = (flow: FlowKey, said: string, att: Attach[], seed?: Partial<Draft>, memo: Msg[] = []) => {
     const at = now();
     const d = { ...draftFrom(flow, said, att), said, ...seed };
+    weatherFor(d);
     patch(t => ({ ...t, updated: '방금', title: autoTitle(t, d), draft: d,
       started: since(t), msgs: [...greet(t, at), ...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, nextAsk(d, at)] }));
   };
@@ -613,8 +654,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     switch (d.flow) {
       case 'atelier': {
         const base = d.pick.base ? d.pick.base.ids ?? (d.pick.base.id ? [d.pick.base.id] : []) : [];
-        const request = [d.said, d.scene.length ? `상황: ${d.scene.join(', ')}` : ''].filter(Boolean).join(' / ');
-        return requestOutfit(request, base, consult, d.fill ?? 'wardrobe');
+        const request = [d.said, d.scene.length ? `행사: ${d.scene.join(', ')}` : '', d.sceneMemo ? `메모: ${d.sceneMemo}` : ''].filter(Boolean).join(' / ');
+        return requestOutfit(request, base, consult, d.fill ?? 'wardrobe', { date: d.date, place: d.place, weather: d.weather });
       }
       case 'studio': {
         const look = d.pick.look;
@@ -959,12 +1000,12 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           </span>
         </>;
       }
-      case 'scene': return (
-        <div className="scene-quick">
-          {SCENES.map(([g, vs]) => <div key={g}><span>{g}</span>{vs.map(v => <button key={v} type="button" aria-pressed={scenePick.includes(v)} onClick={() => setScenePick(xs => xs.includes(v) ? xs.filter(x => x !== v) : [...xs, v])}>{v}</button>)}</div>)}
-          <div><span /><button type="button" className="strong" disabled={!scenePick.length} onClick={() => answer(scenePick.join(' · '), x => ({ ...x, scene: scenePick }))}>다 골랐어요</button></div>
-        </div>
-      );
+      case 'scene': return <SceneForm onDone={s => {
+        const said = [s.date && dayLabel(s.date), s.events.join(' · '), s.place.trim(), s.memo.trim()].filter(Boolean).join(' · ');
+        const next = { date: s.date || undefined, place: s.place.trim() || undefined, sceneMemo: s.memo.trim() || undefined };
+        answer(said, x => ({ ...x, scene: s.events, ...next }));
+        weatherFor({ ...d, ...next });
+      }} />;
       case 'look': return <>
         <button type="button" onClick={() => openRoom()}>Styling room에서 맞추기</button>
         {lastLookAttach && <button type="button" onClick={() => answer('', x => ({ ...x, pick: { ...x.pick, look: lastLookAttach } }), [lastLookAttach])}>{lastLookAttach.label}</button>}
