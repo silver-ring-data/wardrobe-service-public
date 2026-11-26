@@ -221,7 +221,8 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   if (j.kind === 'question') {
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id };
+      // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, items: r.item_ids };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}` }] : [];
       return [me, answer, ...fail];

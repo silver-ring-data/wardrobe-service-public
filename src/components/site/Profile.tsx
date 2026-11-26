@@ -111,6 +111,8 @@ export function Profile() {
           </section>
 
           <section className="form-section" role="tabpanel" hidden={tab !== 'consult'}>
+            <h2>날씨를 찾을 곳</h2><p>코디 추천을 맡길 때 입을 날의 날씨를 이 지역으로 찾아요. 장소를 따로 적으시면 그곳으로 찾고, 비워 두시면 서울이에요.</p>
+            <label className="field profile-region">사는 곳<input name="region" maxLength={40} placeholder="예: 서울 마포구" /></label>
             <h2>상담에서 알게 된 정보</h2><p>상담 중에 말한 치수 · 좋아하는 것 · 피하는 것을 내 정보에 어떻게 적을지 정해요.</p>
             <ul className="profile-stylists">
               {MEMORY_MODES.map(([key, name, note]) => (

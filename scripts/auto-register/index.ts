@@ -451,6 +451,8 @@ type Job = {
     stylist?: Stylist; consult?: number;
     /** 나머지 자리 채우기(none · wardrobe · example · mixed)와 예시 옷 (src/lib/example-items.ts) */
     fill?: string; extras?: Extra[];
+    /** 코디 추천: 입을 날짜 · 장소와 앱이 찾은 그날 날씨 한 줄 (src/lib/weather.ts) */
+    date?: string; place?: string; weather?: string;
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
@@ -675,7 +677,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- held: true인 옷은 아직 사지 않고 고민 중인 옷이다. 기준 옷일 때만 쓰고, 기준 옷이면 reason에 「사시면 이렇게 입으실 수 있어요」처럼 아직 없는 옷이라는 것을 살린다',
     '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나는 꼭 넣는다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
     '- 계절(season): 간절기(봄·가을) 옷은 유연하게 섞어도 된다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음)은 한 코디에 함께 넣지 않고, 겨울 전용 옷과 여름 옷(여름이 있고 가을·겨울이 없음)도 함께 넣지 않는다',
-    `- 오늘은 ${today}이다. 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
+    `- 오늘은 ${today}이다. 입을 날이 따로 있으면 그날 기준으로, 없으면 오늘 기준으로 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다`,
     '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
     '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
     `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
@@ -686,6 +688,8 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '',
     '[요청]',
     job.input.request || '(따로 없음. 기준 옷을 살리는 코디)',
+    // 입을 날짜와 그날 날씨: 날씨가 있으면 기온 · 비 · 눈에 맞추고, 없으면 그 날짜의 계절로 판단한다
+    ...(job.input.date ? ['', '[입을 날]', `${job.input.date}${job.input.place ? ` · ${job.input.place}` : ''}`, job.input.weather ? `날씨 예보: ${job.input.weather}. 이 기온과 비 · 눈에 맞춰 겉옷 · 신발 · 소재를 고르고, reason에 날씨를 한 번 짚는다` : '날씨 예보가 없다. 그 날짜의 계절과 장소로 판단한다'] : []),
     ...(base.length ? ['', '[기준 옷]', JSON.stringify(base)] : []),
     '',
     '[주인의 스타일 정보]',

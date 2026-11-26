@@ -12,7 +12,8 @@ import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
-import { settleCard, type CardState } from '@/lib/customer-card';
+import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
+import { dayWeather } from '@/lib/weather';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -173,14 +174,29 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 };
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
-/** fill: 꼭 넣을 옷(base_ids) 밖의 자리를 무엇으로 채울지 (src/lib/example-items.ts, 기본 옷장에서) */
-export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe'): Promise<Result & { id?: number }> {
+/** 그날 날씨 미리 보기 (확인 전표의 한 줄). place가 비면 내 정보의 기본 지역. 찾지 못하면 null */
+export async function previewWeather(date: string, place: string): Promise<{ text: string; place: string } | null> {
+  if (!(await isOwner())) return null;
+  const at = place.trim() || (supabaseEnabled() ? await homeRegion().catch(() => '서울') : '서울');
+  const w = await dayWeather(date, at);
+  return w ? { text: w.text, place: w.place } : null;
+}
+
+/**
+ * fill: 꼭 넣을 옷(base_ids) 밖의 자리를 무엇으로 채울지 (src/lib/example-items.ts, 기본 옷장에서).
+ * when: 입을 날짜 · 장소와 그날 날씨 한 줄(previewWeather). 작업자가 기온 · 비에 맞춰 고른다
+ */
+export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string } = {}): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
   const base_ids = await wardrobeOrHeldIds(baseIds, 6);
   if (!text && !base_ids.length && fill === 'wardrobe') return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
-  try { return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}) }) }; } catch (e) { return failure(e); }
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(when.date ?? '') ? when.date : undefined;
+  const place = (when.place ?? '').trim().slice(0, 40), weather = (when.weather ?? '').trim().slice(0, 120);
+  try {
+    return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}), ...(date ? { date } : {}), ...(place ? { place } : {}), ...(weather ? { weather } : {}) }) };
+  } catch (e) { return failure(e); }
 }
 
 /**
