@@ -1,0 +1,415 @@
+'use client';
+// 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착샷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착샷 조건 · 새 옷 정보).
+// 예전 펼친 창(AiDesk)과 요청 창(ConciergeRequest · AnalyzeDialog)에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
+import { createContext, useContext, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { Item } from '@/lib/wardrobe';
+import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
+import { fittingSlot } from '@/components/wardrobe/StylingRoom';
+import { LookBoard } from './LookBoard';
+
+export type ProtoItem = { name: string; img: string };
+
+export type Dept = 'pressing' | 'atelier' | 'studio' | 'private';
+export const DEPTS: Record<Dept, { no: number; ko: string; short: string; staff: string }> = {
+  atelier: { no: 101, ko: '스타일링 아틀리에', short: '아틀리에', staff: '여우' },
+  studio: { no: 102, ko: '포토 스튜디오', short: '스튜디오', staff: '너구리' },
+  private: { no: 103, ko: '프라이빗 상담실', short: '상담실', staff: '부엉이' },
+  pressing: { no: 100, ko: '프레싱 룸', short: '프레싱 룸', staff: '다람쥐' },
+};
+
+/** 시안에서 쓰는 옷의 짧은 이름 (예시 옷 목록의 상품명이 길어 대신 쓴다) */
+export const SHORT: Record<number, string> = {
+  13: '라운드 티', 1: '블랙 플레어 롱스커트', 3: '메리제인 펌프스 7cm', 8: '하트 귀걸이', 33: '플랫 메리제인',
+  2: '아이보리 골지 니트', 29: '체크 리본 블라우스', 106: '레더 크롭 재킷', 36: '부클 레그워머', 24: '미니 백팩', 77: '스트랩 슈즈', 10: '와이드 데님',
+};
+
+export type Verdict = 'buy' | 'think' | 'skip';
+/** 판정은 영어 도장(BUY · THINK) 대신 말로 보인다 */
+const VERDICT: Record<Verdict, string> = { buy: '사셔도 좋아요', think: '한 번 더 생각해요', skip: '이번엔 넘겨요' };
+/** 판정 기호: ○ 사도 좋다 · △ 한 번 더 생각 · ✕ 넘긴다 */
+const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
+
+/** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
+export type Look = { title: string; ids: number[]; reason: string; base?: number[] };
+/** 결과물. 한 번에 하나의 답만 준다: 판정은 판정만, 코디는 사용자가 이어서 부탁할 때 따로 만든다 */
+export type Result =
+  | { type: 'look'; looks: Look[] }
+  /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[] }
+  /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
+  | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[] }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[] }
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][] }
+  | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
+
+export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
+export const resultTitle = (r: Result) =>
+  r.type === 'look' ? r.looks[0].title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
+  : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? `${r.title} ${r.shots.length}장` : r.title;
+export const resultPic = (r: Result, items: Record<number, ProtoItem>) =>
+  r.type === 'look' ? items[r.looks[0].ids[0]]?.img : r.type === 'compare' ? r.options[r.pick].src : r.type === 'shots' ? r.shots[r.pick].src : r.type === 'review' ? r.attempts.at(-1)?.src : r.src;
+
+export type CardActions = {
+  feedback: (id: number, act: 'swap' | 'drop', why?: string) => void;
+  edit: (ids: number[]) => void;
+  say: (text: string) => void;
+  /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
+  redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product') => void;
+  /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
+  reshoot: (ids: number[]) => void;
+};
+
+/** 문장마다 줄을 바꿔 보인다 */
+export function Lines({ text, className = 'rcard-text' }: { text: string; className?: string }) {
+  const parts = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  return <p className={className}>{parts.map((t, i) => <span key={i} className="line">{t}</span>)}</p>;
+}
+
+const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
+/**
+ * 부서 직원이 결과와 함께 하는 말 (한 줄씩). 결론과 이유 · 코멘트는 모두 여기, 카드에는 정보만 둔다.
+ * 후보가 여럿이면(코디 여러 벌 · 비교) 후보마다의 이유는 행 안에 두고 여기에는 결론만 둔다.
+ */
+export const resultSay = (r: Result): string[] =>
+  // 코디: 첫 벌의 이유로 고민을 기억하고 있다는 걸 한두 문장으로 (몇 벌인지는 아래 열이 보여 준다)
+  r.type === 'look' ? sentences(r.looks[0].reason).slice(0, 2)
+  : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착샷을 찍었어요.'])
+  : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
+  : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
+  : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
+  : r.type === 'product' ? ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, '정보를 확인해 주시면 진열해 드릴게요.']
+  : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
+
+/** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
+export type Next = { label: string; run: () => void; done?: string; disabled?: boolean };
+/** 다음에 할 일이 적용될 후보: 코디는 고른 벌, 비교는 고른 후보 */
+export type Chosen = { look?: Look; index?: number };
+export function NextRow({ next, hint }: { next: Next[]; hint?: string }) {
+  const [done, setDone] = useState<string[]>([]);
+  return <>
+    {next.map((n, i) => {
+      const was = done.includes(n.label);
+      return (
+        <button key={n.label} type="button" className="next-chip" data-rec={i === 0 || undefined} disabled={was || n.disabled}
+          onClick={() => { if (n.done) setDone(xs => [...xs, n.label]); n.run(); }}>
+          {was ? n.done : n.label}
+        </button>
+      );
+    })}
+    {hint && <small className="rcard-hint">{hint}</small>}
+  </>;
+}
+
+const nameOf = (id: number, items: Record<number, ProtoItem>) => SHORT[id] ?? items[id]?.name ?? '';
+const itemsOf = (ids: number[], wardrobe: Item[]) => ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w);
+
+/**
+ * 결과물은 같은 크기의 칸(타일)을 나란히 붙여 보인다. 메신저에서 사진 · 파일 여러 개를 보낼 때처럼.
+ * 칸마다 내용은 하나(사진 · Styling room 배치 · 옷 목록 · 정보)이고, 이름은 칸 아래 짧게 단다.
+ * 말(결론 · 이유)은 카드 위 말풍선이 맡으므로 칸에는 문장을 두지 않는다.
+ */
+type Tile = { key: string; label: string; body: React.ReactNode; kind?: 'photo' | 'board' | 'list'; onOpen?: () => void; mark?: React.ReactNode };
+/**
+ * 말풍선 안에서 펼친 세부 내용의 「다음에 할 일」을 말풍선 밖 줄에 그리기 위한 자리.
+ * NextHost 안에서는 Tiles가 next를 이 자리로 옮겨 그린다(자리가 아직 없으면 그리지 않는다).
+ */
+const NextSlot = createContext<{ el: HTMLElement | null } | null>(null);
+export function NextHost({ bubble, children }: { bubble: React.ReactNode; children?: React.ReactNode }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  return (
+    <NextSlot.Provider value={{ el }}>
+      {bubble}
+      <div className="next-row" ref={setEl}>{children}</div>
+    </NextSlot.Provider>
+  );
+}
+
+function Tiles({ title, side, tiles, children, below, next, tone }: {
+  title: React.ReactNode; side?: React.ReactNode; tiles?: Tile[]; children?: React.ReactNode; below?: React.ReactNode; next?: React.ReactNode; tone?: 'review';
+}) {
+  const slot = useContext(NextSlot);
+  return (<>
+    <div className="tiles-set" data-tone={tone}>
+      <p className="tiles-title">{title}{side && <span className="tiles-side">{side}</span>}</p>
+      {tiles && <div className="tiles">
+        {tiles.map(t => (
+          <figure key={t.key} className="tile" data-kind={t.kind ?? 'list'}>
+            <div className="tile-body" onClick={t.onOpen} data-open={t.onOpen ? true : undefined}>
+              {t.body}<span className="tile-label">{t.label}</span>{t.mark && <span className="tile-mark">{t.mark}</span>}
+            </div>
+          </figure>
+        ))}
+      </div>}
+      {children}
+    </div>
+    {below}
+    {next && (slot ? slot.el && createPortal(next, slot.el) : <div className="next-row">{next}</div>)}
+  </>);
+}
+
+/** 옷 목록 칸: 사진과 이름 한 줄씩. 누를 수 있으면 그 옷을 고른다 */
+function ItemList({ ids, items, sel, added, onPick }: { ids: number[]; items: Record<number, ProtoItem>; sel?: number | null; added?: number[]; onPick?: (id: number) => void }) {
+  return (
+    <ul className="tile-rows">
+      {ids.map(id => items[id] && (
+        <li key={id} data-sel={sel === id || undefined} data-new={added?.includes(id) || undefined}>
+          <button type="button" disabled={!onPick} aria-label={nameOf(id, items)} onClick={() => onPick?.(id)}>
+            <img src={items[id].img} alt="" /><span>{nameOf(id, items)}</span>{added?.includes(id) && <em className="new-mark">바뀜</em>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 고쳐 만든 코디(base)와 견줘 새로 들어온 옷과 그 자리. 배치의 그 자리를 표시하는 style도 만든다 */
+function useChanges(look: Look, wardrobe: Item[], scope: string) {
+  const added = look.base ? look.ids.filter(id => !look.base!.includes(id)) : [];
+  const slotOf = (id: number) => { const w = wardrobe.find(x => x.id === id); return w ? fittingSlot(w) : null; };
+  const slots = added.map(slotOf).filter(Boolean);
+  const style = slots.length > 0 && <style>{slots.map(sl => `#${scope} .fitting-slot[data-slot="${sl}"]`).join(',') + '{outline:1.5px solid var(--accent);outline-offset:3px}' + slots.map(sl => `#${scope} .fitting-slot[data-slot="${sl}"]::after`).join(',') + "{content:'바뀜';position:absolute;right:-4px;top:-10px;font-size:9px;line-height:1;padding:2px 4px;background:var(--accent);color:var(--white)}"}</style>;
+  return { added, style };
+}
+
+/** 옷 하나를 눌렀을 때의 피드백 칸 */
+function ItemFeedback({ id, items, act, onDone }: { id: number; items: Record<number, ProtoItem>; act: CardActions; onDone: () => void }) {
+  const [why, setWhy] = useState<string | undefined>();
+  return (
+    <div className="item-feedback">
+      <p>「{nameOf(id, items)}」 어떤 점이 아쉬우세요?</p>
+      <div className="chips">{['색', '핏', '굽 · 기장', '분위기'].map(w => <button key={w} type="button" aria-pressed={why === w} onClick={() => setWhy(why === w ? undefined : w)}>{w}</button>)}</div>
+      <div className="chips">
+        <button type="button" className="strong" onClick={() => { act.feedback(id, 'swap', why); onDone(); }}>다른 걸로 바꿔 주세요</button>
+        <button type="button" className="strong" onClick={() => { act.feedback(id, 'drop', why); onDone(); }}>빼 주세요</button>
+      </div>
+    </div>
+  );
+}
+
+/** 코디 한 벌의 행: 작은 배치 + 이름 + 이유 + 옷 사진 줄. 행을 누르면 그 벌이 골라진다 */
+function LookRow({ look, index, picked, items, wardrobe, onPick, onItem }: {
+  look: Look; index: number; picked: boolean; items: Record<number, ProtoItem>; wardrobe: Item[]; onPick: () => void; onItem: (id: number) => void;
+}) {
+  const scope = 'lr' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const { style } = useChanges(look, wardrobe, scope);
+  return (
+    <li data-sel={picked || undefined} onClick={onPick}>
+      <div className="cand-board" id={scope}>{style}<LookBoard items={itemsOf(look.ids, wardrobe)} onOpen={it => { onPick(); onItem(it.id); }} full /></div>
+      <div>
+        <p className="cand-name">{index >= 0 && <span className="cand-no">{index + 1}</span>}<b>{look.title}</b></p>
+        {look.reason && <p className="cand-why">{look.reason}</p>}
+        <div className="cand-items">
+          {look.ids.map(id => items[id] && (
+            <button key={id} type="button" title={nameOf(id, items)} onClick={e => { e.stopPropagation(); onPick(); onItem(id); }}>
+              <img src={items[id].img} alt={nameOf(id, items)} />
+            </button>
+          ))}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * 코디. 한 벌이면 칸 [Styling room 배치] [옷 목록], 여러 벌이면 행으로 나열하고 행을 눌러 고른다.
+ * 고쳐 만든 코디면 바뀐 옷을 표시하고, 옷을 누르면 그 옷만 피드백한다. 다음에 할 일은 고른 벌에 적용된다.
+ */
+function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result, { type: 'look' }>; round?: number; items: Record<number, ProtoItem>; wardrobe: Item[]; act: CardActions; next: (sel?: Chosen) => Next[] }) {
+  const scope = 'lc' + useId().replace(/[^a-zA-Z0-9]/g, '');
+  const [at, setAt] = useState(0);
+  const [sel, setSel] = useState<number | null>(null);
+  const look = r.looks[Math.min(at, r.looks.length - 1)];
+  const { added, style } = useChanges(look, wardrobe, scope);
+  const feedback = sel != null && <ItemFeedback key={sel} id={sel} items={items} act={act} onDone={() => setSel(null)} />;
+  const roundMark = round ? <small>{round}차 제안</small> : null;
+  if (r.looks.length > 1) return (
+    <Tiles title={<><b>코디 {r.looks.length}벌</b>{roundMark}</>} below={feedback} next={<NextRow key={at} next={next({ look })} />}>
+      <ol className="cand-rows cand-cols">
+        {r.looks.map((l, i) => <LookRow key={i} look={l} index={i} picked={i === at} items={items} wardrobe={wardrobe}
+          onPick={() => { if (i !== at) { setAt(i); setSel(null); } }} onItem={id => setSel(sel === id ? null : id)} />)}
+      </ol>
+    </Tiles>
+  );
+  return (
+    <Tiles title={<><b>{look.title}</b>{roundMark}</>} below={feedback} next={<NextRow next={next({ look })} />}
+      tiles={[
+        { key: 'board', kind: 'board', label: 'Styling room',
+          body: <div className="board-fill" id={scope}>{style}<LookBoard items={itemsOf(look.ids, wardrobe)} onOpen={it => setSel(sel === it.id ? null : it.id)} full /></div> },
+        { key: 'items', label: `옷 ${look.ids.length}벌`, body: <ItemList ids={look.ids} items={items} sel={sel} added={added} onPick={id => setSel(sel === id ? null : id)} /> },
+      ]} />
+  );
+}
+
+/** 비교: 후보마다 한 행(사진 · 판정 · 이름 · 이유 · 메모 · 겹치는 옷). 추천 후보가 처음 골라져 있고, 행을 눌러 바꾼다 */
+/**
+ * 구매 후보 한 열. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 열을 쓰고, 후보 수만큼 열이 늘어난다.
+ * 사진 → 판정 기호(○ △ ✕) + 이름 → 가격 · 소재 한 줄 → 이유 → [겹치는 옷 블록]
+ * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다. 가격 · 소재는 판정의 근거라 이름 바로 아래 한 줄로.
+ */
+type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string }[] };
+function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
+  return <>
+    <img src={c.src} alt="" />
+    <div>
+      <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
+      {(c.price || c.material) && <p className="cand-spec">{[c.price, c.material].filter(Boolean).join(' · ')}</p>}
+      {c.why && <p className="cand-why">{c.why}</p>}
+      {c.dups.length > 0 && <div className="fact-block" data-by="ai">
+        <p className="fact-head">겹치는 옷</p>
+        <ul className="dup-list">{c.dups.map(d => (
+          <li key={d.id}>{items[d.id] && <img src={items[d.id].img} alt="" />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
+        ))}</ul>
+      </div>}
+    </div>
+  </>;
+}
+
+function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
+  const [at, setAt] = useState(r.pick);
+  return (
+    <Tiles title={<b>후보 {r.options.length}개 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
+      <ol className="cand-rows cand-cols">
+        {r.options.map((o, i) => (
+          <li key={i} data-sel={i === at || undefined} data-v={o.verdict} onClick={() => setAt(i)}>
+            <CandColumn c={{ ...o, dups: o.dups.map(id => ({ id })) }} items={items} />
+          </li>
+        ))}
+      </ol>
+    </Tiles>
+  );
+}
+
+/** 착샷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 고른 장에 다음에 할 일이 적용된다 */
+function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (sel?: Chosen) => Next[] }) {
+  const [at, setAt] = useState(r.pick);
+  return (
+    <Tiles title={<b>착샷 {r.shots.length}장 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
+      <ol className="cand-rows cand-cols">
+        {r.shots.map((s, i) => (
+          <li key={i} className="shot-cand" data-sel={i === at || undefined} onClick={() => setAt(i)}>
+            <img src={s.src} alt="" />
+            <div>
+              <p className="cand-name">{i === r.pick ? <i className="v-mark" data-v="buy" title="이쪽이 더 잘 어울려요" aria-label="이쪽이 더 잘 어울려요">○</i> : <span className="cand-no">{i + 1}</span>}<b>{s.title}</b></p>
+              <p className="cand-why">{s.note}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Tiles>
+  );
+}
+
+/** 확인 필요: [만든 사진] [고칠 점]. 검수 의견을 골라 빼고 직접 적어 이어서 고치거나 처음부터 다시 맡긴다 (예전 FixForm) */
+function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: CardActions }) {
+  const last = r.attempts.at(-1)!;
+  const [picked, setPicked] = useState(() => last.problems.map(() => true));
+  const [own, setOwn] = useState('');
+  const fix = [...last.problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
+  return (
+    <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">확인 필요</em></>}
+      tiles={[
+        { key: 'photo', kind: 'photo', label: '만든 사진', body: <img src={last.src} alt="" /> },
+        { key: 'fix', label: '고칠 점', body: (
+          <div className="tile-checks">
+            {last.problems.map((p, i) => <label key={i} data-off={!picked[i] || undefined}><input type="checkbox" checked={picked[i]} onChange={() => setPicked(xs => xs.map((v, j) => j === i ? !v : v))} />{p}</label>)}
+            <textarea rows={2} value={own} onChange={e => setOwn(e.target.value)} placeholder="직접 적기" />
+          </div>
+        ) },
+      ]}
+      // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
+      below={<div className="quick decide" data-step="confirm">
+        <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고른 점 고쳐 이어서 맡기기</button>
+        <span className="slip-links">
+          <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
+          <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
+        </span>
+      </div>} />
+  );
+}
+
+/** 결과물: 종류마다 칸 몇 개 */
+export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result; round?: number; items: Record<number, ProtoItem>; wardrobe: Item[]; act: CardActions; next: (sel?: Chosen) => Next[] }) {
+  switch (r.type) {
+    case 'look': return <LookCard r={r} round={round} items={items} wardrobe={wardrobe} act={act} next={next} />;
+    case 'review': return <ReviewCard r={r} act={act} />;
+    case 'shots': return <ShotsCard r={r} next={next} />;
+    // 착샷: [착샷] 옆에 스타일링 아틀리에의 코디 열을 그대로 품는다 (입힌 옷의 배치 · 이름 · 옷 목록). 누르면 Styling room에서 바꿔 다시 찍는다
+    case 'photo': return (
+      <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
+        <ol className="cand-rows cand-cols photo-look">
+          <li className="shot-col"><img src={r.src} alt="" /></li>
+          {r.ids?.length ? <LookRow look={{ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids, reason: '' }} index={-1} picked={false} items={items} wardrobe={wardrobe}
+            onPick={() => {}} onItem={() => act.reshoot(r.ids!)} /> : null}
+        </ol>
+      </Tiles>
+    );
+    // 살까 말까: 비교와 같은 후보 열 하나 (이유는 말풍선이 이미 말하므로 열에는 두지 않는다)
+    case 'verdict': return (
+      <Tiles title={<b>{r.name}</b>} next={<NextRow next={next()} />}>
+        <ol className="cand-rows cand-cols">
+          <li data-v={r.verdict}><CandColumn c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
+        </ol>
+      </Tiles>
+    );
+    case 'compare': return <CompareCard r={r} items={items} next={next} />;
+    // 상품컷: [사진] 옆에 [분류 정보 블록]. AI가 채운 값만 글자 바탕을 달리하고, 블록 아래 한 줄이 그 뜻을 알려 준다
+    case 'product': return (
+      <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
+        <div className="verdict-cols">
+          {r.before && <figure className="vc"><img src={r.before} alt="지금 상품컷" /></figure>}
+          <figure className="vc"><img src={r.src} alt={r.before ? '고친 상품컷' : '상품컷'} /></figure>
+          <figure className="vc vc-info">
+            <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? 'AI가 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
+            {r.attrs.some(x => x[2] === 'ai') && <p className="attrs-legend"><span data-by="ai">AI</span>가 채운 칸이에요</p>}
+          </figure>
+        </div>
+      </Tiles>
+    );
+  }
+}
+
+/** 착샷 촬영 조건 (예전 ShotForm과 같은 선택지) */
+export function ShotForm({ onDone }: { onDone: (summary: string) => void }) {
+  const [model, setModel] = useState<string>('face');
+  const [face, setFace] = useState<string>('pure');
+  const [hair, setHair] = useState<string>('auto');
+  const [bg, setBg] = useState<string>('studio');
+  const [bgNote, setBgNote] = useState('');
+  const [time, setTime] = useState<string>('auto');
+  const [memo, setMemo] = useState('');
+  const label = <T extends { key: string; label: string }>(xs: readonly T[], k: string) => xs.find(x => x.key === k)?.label ?? '';
+  const sum = () => [label(LOOK_MODELS, model), model === 'face' ? label(FACE_STYLES, face) : '', hair === 'auto' ? '' : label(HAIRS, hair),
+    bg === 'custom' ? bgNote.trim() : label(BACKGROUNDS, bg), time === 'auto' ? '' : label(SHOT_TIMES, time), memo.trim() ? `메모: ${memo.trim()}` : ''].filter(Boolean).join(' · ');
+  return (
+    <div className="opt-form">
+      <label>모델<select value={model} onChange={e => setModel(e.target.value)}>{LOOK_MODELS.map(m => <option key={m.key} value={m.key} disabled={'disabled' in m}>{m.label}{'disabled' in m ? ' (준비 중)' : ''}</option>)}</select></label>
+      {model === 'face' && <label>얼굴<select value={face} onChange={e => setFace(e.target.value)}>{FACE_STYLES.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>}
+      <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
+      <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
+      {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+      <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+      <label className="wide">메모<input value={memo} maxLength={SHOT_MEMO_MAX} onChange={e => setMemo(e.target.value)} placeholder="예: 가방은 어깨에 메고, 걷는 듯한 자세로" /></label>
+      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(sum())}>이렇게 찍어 주세요</button>
+    </div>
+  );
+}
+
+/** 새 옷 정보 (예전 새 옷 넣기 창과 같은 칸). 비워 두면 프레싱 룸이 사진을 보고 채운다 */
+export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string) => void }) {
+  const [v, setV] = useState({ name: '', option: '', memo: '', size: '', shop: shop ?? '', bought: '' });
+  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }));
+  const sum = () => [v.name, v.option, v.size && `구매 사이즈 ${v.size}`, v.shop && `마켓 ${v.shop}`, v.bought && `구매일 ${v.bought}`, v.memo && `메모: ${v.memo}`].filter(Boolean).join(' · ');
+  return (
+    <div className="opt-form">
+      <label className="wide">이름<input value={v.name} maxLength={100} onChange={set('name')} placeholder="예: 아이보리 리브 니트" /></label>
+      <label>색상 · 사이즈<input value={v.option} maxLength={100} onChange={set('option')} placeholder="예: 아이보리 / FREE" /></label>
+      <label>구매 사이즈<input value={v.size} maxLength={60} onChange={set('size')} /></label>
+      <label>마켓<input value={v.shop} maxLength={100} onChange={set('shop')} /></label>
+      <label>구매일<input type="date" value={v.bought} onChange={set('bought')} /></label>
+      <label className="wide">메모<input value={v.memo} maxLength={300} onChange={set('memo')} placeholder="예: 셋업 상하의 / 한 쌍만" /></label>
+      <button type="button" className="strong" disabled={!sum()} onClick={() => onDone(sum())}>붙이기</button>
+    </div>
+  );
+}
