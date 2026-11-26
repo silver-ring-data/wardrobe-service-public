@@ -64,6 +64,8 @@ export type CardActions = {
   say: (text: string) => void;
   /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
   redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product') => void;
+  /** 맡김 · 수선을 취소한다 (상품컷 결과에만, 확인 창을 거친다). label은 버튼 문구 */
+  discard?: { label: string; run: () => void };
   /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
 };
@@ -331,6 +333,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <span className="slip-links">
           <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
           <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
+          {act.discard && <button type="button" onClick={act.discard.run}>{act.discard.label}</button>}
         </span>
       </div>} />
   );

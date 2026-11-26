@@ -12,9 +12,10 @@ import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
+import { askConfirm } from './ConfirmDialog';
 import { talksFromJobs } from './consult-jobs';
 import { DEPTS, InfoForm, KIND_NAME, Lines, NextHost, ResultCard, SHORT, ShotForm, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
@@ -96,7 +97,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; repair?: boolean }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -739,7 +740,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     if (!said && !att.length) return;
     setText(''); setAttach([]); setMenu(false); setLinkHint(false);
     // 묻는 중에 「아니야 · 그만 · 취소 · 처음으로」라고 하면 답으로 받지 않고 그만둔다
-    if (step && said && /^(아니(야|요|에요)?|취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘/.test(said)) return cancel(said);
+    if (step && said && /^(취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘|그만할/.test(said)) return cancel(said);
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said }));
     if (step === 'scene' && said) return answer(said, d => ({ ...d, scene: [said] }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
@@ -749,6 +750,13 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     const changes = consent && !live ? findChanges(said, profile) : [];
     if (changes.length) saveProfile(changes);
     const memo: Msg[] = changes.length ? [{ by: 'card', at: now(), changes }] : [];
+    // 묻는 중에 버튼 대신 글로 말하면(답으로 받을 수 없는 말) 낱말 규칙으로 새 일을 고르지 않고 담당에게 넘긴다.
+    // 담당이 지금까지의 조건과 함께 읽고 대화로 답하거나 바로 맡긴다
+    if (live && step && talk.draft) {
+      const d = talk.draft;
+      const rows = askRows(d).map(([k, v]) => `${k} ${v}`).join(', ');
+      return void freeTalk(said, att, `${said}\n(지금 「${flowLabel(d)}」을 맡기려고 조건을 묻는 중이었다. 처음 말: ${d.said ?? ''}. 정한 조건: ${rows || '아직 없음'})`);
+    }
     const flow = guessFlow(said, att);
     if (flow) return begin(flow, said || '이 옷이에요.', att, undefined, memo);
     if (live) return void freeTalk(said, att);
@@ -804,8 +812,20 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   /** 결과에서 아쉬운 옷이 들어 있는 마지막 코디 */
   const lookWith = (id: number) => talk.msgs.flatMap(m => m.by === 'dept' && m.result?.type === 'look' ? m.result.looks : []).findLast(l => l.ids.includes(id));
   /** 결과 한 건(job)의 카드에서 하는 일. 실제 연결에서는 서버 액션을 부른다 */
-  const actFor = (job?: number): CardActions => !live ? act : {
+  /**
+   * 새 옷 맡김 · 수선 취소 (예전 화면의 「맡김 취소」 · 「수선 취소」와 같다). 맡김을 취소하면 대기 중인 옷은 목록에서 숨겨진다
+   */
+  const discardOf = (m?: Msg) => {
+    if (!live || m?.by !== 'dept' || m.dept !== 'pressing' || !m.job || !live.status?.owner) return undefined;
+    const job = m.job;
+    const [label, title, body, msg] = m.repair
+      ? ['수선 취소', '수선을 취소할까요?', '만든 상품컷은 지워지고, 지금 진열된 상품컷은 그대로예요.', '수선을 취소했어요. 지금 상품컷은 그대로 두었어요.']
+      : ['맡김 취소', '맡김을 취소할까요?', '맡긴 사진과 만든 상품컷이 지워지고 옷은 목록에서 숨겨져요. 되돌릴 수 없어요.', '맡김을 취소했어요.'];
+    return { label, run: async () => { if (await askConfirm({ title, body, confirm: label })) void call(deleteAiJob(job), msg); } };
+  };
+  const actFor = (job?: number, m?: Msg): CardActions => !live ? act : {
     ...act,
+    discard: discardOf(m),
     feedback: async (id, how, why) => {
       const said = `「${nm(id)}」 ${how === 'swap' ? '다른 걸로 바꿔 주세요' : '빼 주세요'}${why ? ` (${why}이 아쉬워요)` : ''}`;
       const look = lookWith(id);
@@ -840,7 +860,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
    * 결과마다 「다음에 할 일」. 첫 번째가 스타일리스트의 추천이고, 판정에 따라 순서가 바뀐다.
    * (Amazon Rufus의 이어서 할 말 제안을 결과 카드의 버튼 줄로 합쳤다)
    */
-  const nextFor = (r: Result, job?: number) => (sel?: Chosen): Next[] => {
+  const nextFor = (r: Result, job?: number, m?: Msg) => (sel?: Chosen): Next[] => {
     const look = sel?.look;
     switch (r.type) {
       case 'look': return look ? [
@@ -892,6 +912,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
         return r.applied ? (r.id ? [repair] : []) : [
           { label: '진열에 걸기', run: () => { if (job) void call(applyPressingJob(job), '진열장에 걸어 두었어요.'); }, done: '진열했어요' },
           { label: '정보 고치기', run: () => router.push(`/ai/classic?open=${job}`) },
+          ...((d => d ? [{ label: d.label, run: () => void d.run() }] : [])(discardOf(m))),
         ];
       }
       case 'review': return [];
@@ -1121,7 +1142,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
                   {/* 결과 없이 실패한 의뢰: 까닭과 다시 맡기기 */}
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
-                    <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>
+                    <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}
+                      {(d => d && <button type="button" onClick={d.run}>{d.label}</button>)(discardOf(m))}</p>
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
@@ -1136,7 +1158,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
                         {/* 말한 이: 스타일리스트의 M 동그라미와 같은 자리에 부서 직원 그림 */}
                         <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/concierge-room-${m.dept}-idle-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && k === 0) || undefined}>{speak(l)}</span>)}</p>
-                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={actFor(m.job)} next={nextFor(r, m.job)} /></div>
+                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={actFor(m.job, m)} next={nextFor(r, m.job, m)} /></div>
                         <time>{m.at}</time>
                       </div>
                     } />

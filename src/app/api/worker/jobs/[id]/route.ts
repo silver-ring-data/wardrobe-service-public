@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cardFor, cleanProfileChanges, type CardState } from '@/lib/customer-card';
+import { cleanHandoff, runHandoff } from '@/lib/handoff';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError } from '@/lib/holding';
@@ -53,7 +54,11 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
-      await finishJob(id, await withCard(cleanQuestion(body.result, await getAllItemsWithHeld()), body.result));
+      const result = await withCard(cleanQuestion(body.result, await getAllItemsWithHeld()), body.result);
+      // 주인이 대화 중에 맡겨 달라고 했으면 같은 상담에 바로 맡긴다 (src/lib/handoff.ts)
+      const h = cleanHandoff((body.result as { handoff?: unknown } | null)?.handoff);
+      const handoff = h ? await runHandoff(await getJob(id), h, await getAllItems()) : undefined;
+      await finishJob(id, handoff ? { ...result, handoff } : result);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'outfit') {
