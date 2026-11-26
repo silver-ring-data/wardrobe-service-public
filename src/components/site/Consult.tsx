@@ -76,9 +76,15 @@ const PICK_LABEL: Record<string, string> = { look: '코디', base: '기준 옷',
 const askRows = (d: Draft): AskRow[] => ([
   ['상황', d.scene.join(' · ')],
   ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
-  d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : ['판정할 옷', d.cands[0]?.label ?? ''],
-  ['상품 정보', d.product ?? ''], ['촬영 조건', d.shot ?? ''], ['옷 정보', d.info ?? ''], ['요청', d.note ?? ''],
+  d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
+  ['상품 정보', d.product ?? ''], ['촬영 조건', d.shot ?? ''], ...infoRows(d), ['요청', d.note ?? ''],
 ] as AskRow[]).filter(([, v]) => v);
+/** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
+function infoRows(d: Draft): AskRow[] {
+  const v = d.infoOpt;
+  if (!v) return [['옷 정보', d.info ?? '']];
+  return [['이름', v.name], ['색상 · 사이즈', v.option], ['구매 사이즈', v.size], ['마켓', v.shop], ['구매일', v.bought], ['메모', v.memo]];
+}
 const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `구매 상담(후보 ${d.cands.length}개 비교)` : FLOWS[d.flow].label;
 
 export type Msg =
@@ -306,7 +312,9 @@ function AttachView({ a, onRemove, wardrobe }: { a: Attach; onRemove?: () => voi
   // Styling room에서 맞춰 보낸 코디: 말풍선 안에 작은 배치로 보인다
   const look = a.kind === 'look' && a.ids && wardrobe ? a.ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w) : [];
   if (look.length) return <span className="look-attach"><span className="look-attach-board"><LookBoard items={look} onOpen={() => undefined} full /></span><small>{a.label}</small>{x}</span>;
-  if (a.kind === 'link') return <span className="rich-link">{a.src && <img src={a.src} alt="" />}<span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
+  // 사진이 있는 첨부(사진 · 내 옷 · 상품 링크)는 사진을 크게, 이름은 그 아래 작게
+  if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><img src={a.src} alt="" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
+  if (a.kind === 'link') return <span className="rich-link"><span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
   return <span className={`tag tag-${a.kind}`}>{a.src && <img src={a.src} alt="" />}{a.label}{x}</span>;
 }
 
@@ -690,7 +698,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     const f = e.target.files?.[0];
     e.target.value = '';
     if (!f) return;
-    const a: Attach = { kind: 'photo', label: f.name.replace(/\.[^.]+$/, '').slice(0, 30) || '사진', src: URL.createObjectURL(f), file: f };
+    const a: Attach = { kind: 'photo', label: '올린 사진', src: URL.createObjectURL(f), file: f };
     if (fileFor.current === 'answer' && (step === 'source' || step === 'cand')) return answer('', x => ({ ...x, cands: [...x.cands, a] }), [a]);
     setAttach(xs => [...xs, a]);
   };
@@ -856,7 +864,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '이대로 맡길게요'}</button>
           <span className="slip-links">
             {opts.map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
-            <button type="button" onClick={plain}>말로만 답해 주세요</button>
+            {/* 맡기지 않고 대화로만 답받기. 실제 연결에서는 받을 곳이 생기는 2단계(대화 저장)까지 숨긴다 */}
+            {!live && <button type="button" onClick={plain}>말로만 답해 주세요</button>}
           </span>
         </>;
       }
@@ -900,7 +909,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           <button type="button" onClick={() => setShotOpen(true)}>새로 정하기</button>
           {skip}
         </>;
-      case 'info': return <InfoForm shop={d.cands.find(c => c.site)?.site} onDone={(v, vals) => answer(v, x => ({ ...x, info: v, infoOpt: vals }))} />;
+      case 'info': return <InfoForm shop={d.cands.find(c => c.site)?.site} onDone={(v, vals) => answer('정보를 적었어요.', x => ({ ...x, info: v, infoOpt: vals }))} />;
       default: return null;
     }
   };
