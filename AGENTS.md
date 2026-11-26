@@ -37,7 +37,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 유료 API·로컬 LLM 쓰지 않기. 앱 안에서는 AI를 부르지 않기 | 무료 운영 (`docs/adr/0001`) |
 | CSS는 덧붙이지 말고 그 자리를 고치기. 색은 테마 변수만 | `docs/workflow.md`의 「CSS 규칙」 |
 | PR은 성격별로 나누기 (구조 변경 / 정리 / 삭제 / 계약 변경) | 문제가 생기면 그것만 되돌린다 |
-| 주석·문서는 짧게, 한국어, 격식체. 화면 문구와 컨시어지 답장은 명품 매장 직원이 응대하듯 해요체 (「보관해 드렸어요」 「준비되는 대로 전해 드릴게요」, 작업자 프롬프트의 `TONE`) | 주인 선호. 사용자가 응대받는 느낌이 나야 한다 |
+| 주석·문서는 짧게, 한국어, 격식체. 화면 문구는 명품 매장 직원이 응대하듯 해요체 (「보관해 드렸어요」 「준비되는 대로 전해 드릴게요」). 컨시어지 답장은 담당 스타일리스트의 말투를 따른다: 기본 담당은 해요체, 반말 담당은 반말 (작업자 프롬프트의 `toneOf`, `docs/adr/0017`) | 주인 선호. 사용자가 응대받는 느낌이 나야 한다 |
 
 ## 디자인에서 지킬 것
 
@@ -67,7 +67,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 입구 `/` | `src/app/page.tsx`, `src/components/site/Entrance.tsx` | `docs/screens/entrance.md` |
 | 옷장 `/wardrobe` (진열·목록·Styling room·새 옷 넣기) | `src/components/wardrobe/`, `src/styles/boutique.css`·`building.css`·`room-tabs.css`·`catalog-grid.css`·`filters.css` | `docs/screens/wardrobe.md` |
-| 컨시어지 `/ai` | `src/components/site/AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css`, `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts` | `docs/screens/concierge.md` |
+| 컨시어지 `/ai` (상담) · `/ai/classic` (예전 방 네 칸) | `src/components/site/Consult.tsx`·`ConsultParts.tsx`·`consult-jobs.ts`, `src/styles/letters.css` · 예전: `AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css` · 서버 `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts` | `docs/screens/concierge.md` |
 | 룩북 `/lookbook` | `src/components/site/Lookbook.tsx`·`LookBoard.tsx`·`LookShot.tsx` | `docs/screens/lookbook.md` |
 | 소비 패턴 `/insights` | `src/components/site/Insights.tsx`, `src/lib/insights.ts`, `src/styles/insights.css` | `docs/screens/insights.md` |
 | 상단 메뉴·화면 설정 | `src/components/site/SiteHeader.tsx`(루트 레이아웃에서 한 번만 그린다), `src/app/settings-actions.ts`, `theme.ts` | `docs/contracts.md` |

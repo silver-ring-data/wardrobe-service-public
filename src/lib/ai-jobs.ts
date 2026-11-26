@@ -11,6 +11,8 @@ import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } f
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
+import { consultStylist, ConsultStoreMissing, ensureConsult } from '@/lib/consults';
+import { defaultStylist } from '@/lib/customer-card';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -75,6 +77,7 @@ type JobPhoto = { buf: Blob | Buffer; type: string };
 /** 작업을 넣는다. 사진이 여러 장이면(비교 후보) 첫 장을 image에, 전부를 input.images에 순서대로 둔다 */
 export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: JobPhoto | JobPhoto[]): Promise<number> {
   const client = db();
+  input = await withConsult(kind, input);
   const photos = image ? (Array.isArray(image) ? image : [image]) : [];
   const paths: string[] = [];
   for (const [i, p] of photos.entries()) {
@@ -91,6 +94,29 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
     .insert({ kind, input: withLog(paths.length > 1 ? { ...input, images: paths } : input, 'received'), image: paths[0] ?? null }).select('id').single();
   if (error) throw new JobError('작업을 저장하지 못했습니다: ' + error.message);
   return data.id;
+}
+
+/**
+ * 모든 의뢰는 상담에 속한다 (docs/adr/0017): input.consult가 있는 상담이면 그대로, 없으면 새 상담을 만든다.
+ * 이어 묻기는 원래 의뢰(parent_id)가 있으면 그 상담에 들어간다. 얼굴 샘플은 상담에 넣지 않는다.
+ * 담당 스타일리스트(그 상담의 담당, 없으면 내 정보의 기본 담당)를 input.stylist로 실어 작업자의 말투 · 기준이 되게 한다.
+ * 상담 표가 아직 없으면(마이그레이션 전) 상담 없이 넣는다
+ */
+async function withConsult(kind: JobKind, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (kind === 'model_samples') return input;
+  let consult: number | undefined;
+  try {
+    let asked = Number(input.consult) || undefined;
+    if (kind === 'question' && input.parent_id) {
+      const { data } = await db().from('ai_jobs').select('input').eq('id', Number(input.parent_id)).maybeSingle();
+      asked = Number((data?.input as Record<string, unknown> | undefined)?.consult) || asked;
+    }
+    consult = await ensureConsult(asked);
+  } catch (e) {
+    if (!(e instanceof ConsultStoreMissing)) throw e;
+  }
+  const stylist = (consult ? await consultStylist(consult).catch(() => null) : null) ?? await defaultStylist().catch(() => null);
+  return { ...input, ...(consult ? { consult } : {}), ...(stylist ? { stylist } : {}) };
 }
 
 /** 이어서 묻기의 질문들 (오래된 순) */
@@ -521,7 +547,8 @@ export async function stagePressing(clothesId: number, staged: Staged): Promise<
  * 옷 수선을 맡긴다: 진열 중인 옷의 상품컷을 새 사진(있으면) 또는 지금 상품컷과 고칠 점으로 다시 만든다.
  * 같은 옷의 수선이 아직 끝나지 않았으면(맡김·손질 중·확인 대기) 받지 않는다
  */
-export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto): Promise<number> {
+/** extra: 입력에 함께 둘 값 (상담 번호 consult) */
+export async function createRepair(clothesId: number, memo: string, photo?: JobPhoto, extra: { consult?: number } = {}): Promise<number> {
   const { data: it, error } = await db().from('clothes').select('id,seg,name,option,image,attrs,prepared,hidden').eq('id', clothesId).maybeSingle();
   if (error) throw new JobError('옷 정보를 불러오지 못했습니다: ' + error.message);
   if (!it || !it.prepared || it.hidden || !it.image) throw new JobError('진열 중인 옷만 수선할 수 있어요.');
@@ -534,7 +561,7 @@ export async function createRepair(clothesId: number, memo: string, photo?: JobP
   }
   const attrs = (it.attrs ?? {}) as Record<string, string>;
   return createJob('pressing', {
-    clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
+    ...extra, clothes_id: clothesId, mode: 'repair', name: it.name, title: `${it.name} 수선`, memo: note,
     current: it.image, seg: it.seg, subtype: attrs.subtype ?? '', option: it.option ?? '', attrs,
   }, photo);
 }

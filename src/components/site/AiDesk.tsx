@@ -613,7 +613,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const kind = want === 'compare' ? 'purchase' : want;
     if (kind !== 'outfit' && kind !== 'purchase' && kind !== 'look') return;
     request.open(kind);
-    window.history.replaceState(null, '', '/ai');
+    window.history.replaceState(null, '', window.location.pathname);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 들어올 때 한 번만 연다
   }, []);
   // 처리할 것이 남아 있으면 5초마다 새로 읽는다 (알림 벨과 같은 간격)

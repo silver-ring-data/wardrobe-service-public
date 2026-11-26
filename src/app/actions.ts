@@ -34,7 +34,8 @@ export async function setHidden(ids: number[], hidden: boolean): Promise<Result>
  * 앱 등록 창: 사진(또는 링크의 상품 사진)을 상품컷 대기열에 넣는다.
  * PC의 자동 등록이 규칙대로 상품컷을 만들고 분류·속성을 채우면, 주인이 컨시어지에서 확인한 뒤 진열장에 표시한다.
  */
-export async function registerItem(form: FormData): Promise<Result & { id?: number; path?: string }> {
+/** consult: 컨시어지 상담에서 맡기면 그 상담 번호. job: 만든 프레싱 룸 맡김 작업 번호 */
+export async function registerItem(form: FormData): Promise<Result & { id?: number; path?: string; job?: number }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const str = (k: string) => String(form.get(k) || '').trim();
@@ -55,8 +56,9 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
     const r = await addToInbox({
       image, source, seg: str('seg'), subtype: str('subtype'), name: str('name'), option: str('option'),
       source_url: str('source_url'), memo: str('memo'), attrs, shop: str('shop'), bought_at: str('bought_at'),
+      consult: Number(str('consult')) || undefined,
     });
-    return { ok: true, id: r.id, path: r.path };
+    return { ok: true, id: r.id, path: r.path, job: r.job };
   } catch (e) {
     return { ok: false, error: e instanceof InboxError ? e.message : '등록하지 못했어요.' };
   }
