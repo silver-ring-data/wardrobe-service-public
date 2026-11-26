@@ -1,19 +1,26 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { MOODS } from '@/lib/wardrobe';
+import { STYLISTS, STYLIST_AXES, axisLabel, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
 
 const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
-type ProfileData = Record<string, string | string[]> & { moods?: string[]; avoid?: string[] };
+type ProfileData = Record<string, unknown> & { moods?: string[]; avoid?: string[]; stylist?: unknown; consult_memory?: boolean };
 
-// 사이즈·취향·테마. Supabase 모드의 주인은 DB(profile)에 저장해 기기끼리 같게, 그 외엔 이 브라우저에 저장
-/** account: 아래에 붙는 계정(로그아웃) 칸. 서버에서 잠금 여부를 보고 만든다 */
+/** 내 정보 탭. 주소의 ?tab= 으로 바로 열 수 있다(컨시어지의 「내 정보에서 기본 담당 정하기」 등) */
+const TABS = [['size', '사이즈 · 체형'], ['style', '취향'], ['stylist', '담당 스타일리스트'], ['consult', '상담 기록']] as const;
+type Tab = typeof TABS[number][0];
+
+// 사이즈·취향·담당 스타일리스트·상담 기록 설정. Supabase 모드의 주인은 DB(profile)에 저장해 기기끼리 같게, 그 외엔 이 브라우저에 저장
 export function Profile() {
   const form = useRef<HTMLFormElement>(null);
+  const [tab, setTab] = useState<Tab>('size');
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
+  const [stylist, setStylist] = useState<Stylist>(STYLISTS[0]);
+  const [memory, setMemory] = useState(true);
   const [msg, setMsg] = useState('');
   const [store, setStore] = useState<'sync' | 'guest' | 'local'>('local');
 
@@ -21,12 +28,16 @@ export function Profile() {
     for (const el of form.current?.querySelectorAll<HTMLInputElement>('[name]') || []) if (typeof p[el.name] === 'string') el.value = p[el.name] as string;
     if (p.moods) setMoods(p.moods);
     if (p.avoid) setAvoid(p.avoid);
+    setStylist(readStylist(p.stylist));
+    setMemory(p.consult_memory !== false);
   };
 
   useEffect(() => {
     document.body.dataset.page = 'profile';
-    /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 저장값 복원 */
+    /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 저장값 · 주소의 탭 복원 */
     fill(readLS<ProfileData>(KEYS.profile, {}));
+    const t = new URLSearchParams(location.search).get('tab');
+    if (TABS.some(([k]) => k === t)) setTab(t as Tab);
     /* eslint-enable react-hooks/set-state-in-effect */
     getSettings().then(s => {
       if (!s) return;
@@ -35,13 +46,15 @@ export function Profile() {
     });
   }, []);
 
+  const open = (t: Tab) => { setTab(t); history.replaceState(null, '', `?tab=${t}`); };
   const toggle = (list: string[], set: (v: string[]) => void, v: string) => set(list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
   const chips = (values: string[], list: string[], set: (v: string[]) => void) => (
     <div className="moods">{values.map(v => <button key={v} type="button" className="mood" aria-pressed={list.includes(v)} onClick={() => toggle(list, set, v)}>{v}</button>)}</div>
   );
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid };
+    // 숨은 탭의 칸도 폼에 남아 있어 한 번에 저장된다
+    const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid, stylist, consult_memory: memory };
     writeLS(KEYS.profile, data);
     if (store !== 'sync') return setMsg('내 정보를 이 브라우저에 저장했어요.');
     setMsg('저장하는 중…');
@@ -53,26 +66,55 @@ export function Profile() {
       <div className="page-head"><div><span className="eyebrow">A FEW THINGS ABOUT YOU</span><h1>Personal notes</h1><p>내 사이즈와 좋아하는 스타일을 남겨두세요.</p></div></div>
       <div className="profile-layout">
         <form ref={form} onSubmit={submit}>
-          <section className="form-section">
+          <nav className="profile-tabs" role="tablist" aria-label="내 정보">
+            {TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => open(k)}>{label}</button>)}
+          </nav>
+
+          <section className="form-section" role="tabpanel" hidden={tab !== 'size'}>
             <h2>편하게 입는 사이즈</h2><p>알고 있는 정보만 적어도 괜찮아요.</p>
             <div className="form-grid">
               <label className="field">키 · cm<input name="height" type="number" min={80} max={250} placeholder="예: 163" /></label>
+              <label className="field">몸무게 · kg<input name="weight" type="number" min={25} max={200} step={0.5} placeholder="예: 52" /></label>
               <label className="field">상의 사이즈<select name="top_size" defaultValue=""><option value="">선택 안 함</option>{['XS', 'S', 'M', 'L', 'XL'].map(s => <option key={s}>{s}</option>)}</select></label>
               <label className="field">허리 · inch<input name="waist" type="number" min={15} max={80} step={0.5} placeholder="예: 26" /></label>
               <label className="field">신발 · mm<input name="shoe" type="number" min={150} max={350} step={5} placeholder="예: 225" /></label>
             </div>
             <label className="field">입을 때 신경 쓰는 부분<textarea name="body_note" rows={2} placeholder="예: 어깨가 편한 옷, 허리가 맞는 하의를 선호해요." /></label>
           </section>
-          <section className="form-section">
+
+          <section className="form-section" role="tabpanel" hidden={tab !== 'style'}>
             <h2>좋아하는 분위기</h2><p>지금 내가 입고 싶은 스타일을 골라보세요.</p>
             {chips(MOODS, moods, setMoods)}
             <label className="field">내 말로 표현하면<input name="style_note" placeholder="예: 단정하면서도 여리여리한 느낌" /></label>
             <label className="field">퍼스널 컬러<select name="personal_color" defaultValue="모름">{['모름', '봄 웜', '여름 쿨', '가을 웜', '겨울 쿨'].map(s => <option key={s}>{s}</option>)}</select></label>
-          </section>
-          <section className="form-section">
-            <h2>피하고 싶은 스타일</h2><p>컨시어지가 코디를 고를 때 이런 스타일은 피해요.</p>
+            <h2 className="sub-head">피하고 싶은 스타일</h2><p>컨시어지가 코디를 고를 때 이런 스타일은 피해요.</p>
             {chips(AVOID, avoid, setAvoid)}
           </section>
+
+          <section className="form-section" role="tabpanel" hidden={tab !== 'stylist'}>
+            <h2>기본 담당 스타일리스트</h2><p>새 상담을 열면 이 담당이 맞아요. 상담마다 바꿀 수도 있어요.</p>
+            <ul className="profile-stylists">
+              {STYLISTS.map(x => (
+                <li key={x.key}><button type="button" aria-pressed={sameStylist(x, stylist)} onClick={() => setStylist({ mark: x.mark, tone: x.tone, field: x.field, fit: x.fit, tries: x.tries, budget: x.budget })}>
+                  <b>{x.mark}</b><strong>{x.name}</strong>
+                </button></li>
+              ))}
+            </ul>
+            <h2 className="sub-head">맞춤</h2><p>담당의 말투와 고르는 기준을 하나씩 바꿀 수 있어요.</p>
+            <dl className="profile-axes">
+              {STYLIST_AXES.map(([label, opts, key]) => (
+                <div key={key}><dt>{label}</dt><dd>{opts.map(o => (
+                  <button key={o} type="button" className="mood" aria-pressed={stylist[key] === o} onClick={() => setStylist(s => ({ ...s, [key]: o } as Stylist))}>{axisLabel(key, o)}</button>
+                ))}</dd></div>
+              ))}
+            </dl>
+          </section>
+
+          <section className="form-section" role="tabpanel" hidden={tab !== 'consult'}>
+            <h2>상담에서 알게 된 정보</h2><p>상담 중에 말한 치수 · 좋아하는 것 · 피하는 것을 내 정보에 바로 적어 둘지 정해요. 적어 둔 뒤에도 상담 화면에서 되돌릴 수 있어요.</p>
+            <label className="profile-switch"><input type="checkbox" checked={memory} onChange={e => setMemory(e.target.checked)} />상담에서 알게 된 정보를 내 정보에 적어 두기</label>
+          </section>
+
           <button className="button primary" type="submit">내 정보 저장</button>
           <p className="prototype-note">
             {store === 'sync' ? '정보는 내 옷장에 저장돼서 폰·PC 어디서 열어도 같아요.' : store === 'guest' ? '구경 모드라 이 브라우저에만 저장돼요.' : '정보는 현재 브라우저에 저장돼요.'}
