@@ -83,7 +83,7 @@ const askRows = (d: Draft): AskRow[] => ([
 function infoRows(d: Draft): AskRow[] {
   const v = d.infoOpt;
   if (!v) return [['옷 정보', d.info ?? '']];
-  return [['이름', v.name], ['색상 · 사이즈', v.option], ['구매 사이즈', v.size], ['마켓', v.shop], ['구매일', v.bought], ['전할 말', v.memo]];
+  return [...v.rows, ['전할 말', v.memo]];
 }
 const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `구매 상담(후보 ${d.cands.length}개 비교)` : FLOWS[d.flow].label;
 
@@ -567,7 +567,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     const msgs = t.msgs.map((x, j) => j === t.msgs.length - 1 && x.by === 'stylist' && x.step === 'confirm' ? { ...x, sentAt: at } : x);
     return { ...t, draft: undefined, msgs: dispatch ? [...msgs, { by: 'dept', at, viaSlip: true, dept: f.dept, state: 'sent', ask: askRows(d).length ? askRows(d) : [['맡긴 일', f.label]], round }] : msgs };
   };
-  /** 초안을 실제 의뢰로 보낸다. 새 옷 맡기기는 요청 번호를 돌려받지 못해(registerItem) id 없이 끝난다 */
+  /** 초안을 실제 의뢰로 보낸다. 돌려받은 요청 번호(id)를 기다려 같은 상담에 붙인다 */
   const dispatchDraft = async (d: Draft): Promise<Res> => {
     const consult = openId > 0 ? openId : undefined;
     const withConsult = (f: FormData) => { if (consult) f.set('consult', String(consult)); return f; };
@@ -618,11 +618,13 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
         } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
         if (v) {
           if (v.name) f.set('name', v.name);
-          f.set('option', v.option); f.set('shop', v.shop); f.set('bought_at', v.bought);
-          f.set('memo', [v.memo, v.size && `구매 사이즈 ${v.size}`].filter(Boolean).join(' / '));
+          if (v.seg) { f.set('seg', v.seg); f.set('subtype', v.subtype); }
+          f.set('option', v.option); f.set('shop', v.shop); f.set('bought_at', v.bought); f.set('memo', v.memo);
+          f.set('attrs', JSON.stringify(v.attrs));
         }
+        if (consult) f.set('consult', String(consult));
         const r = await registerItem(f);
-        return r.ok ? { ok: true } : { ok: false, error: ('error' in r && r.error) || '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' };
+        return r.ok ? { ok: true, id: r.job } : { ok: false, error: ('error' in r && r.error) || '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' };
       }
     }
   };
@@ -638,8 +640,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     // 맡기지 못했으면 까닭을 말하고 확인 전표를 다시 내민다
     if (!r.ok) return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] }));
     if (r.id == null) {
-      // 새 옷 맡기기: 프레싱 룸의 맡김은 따로 상담으로 열린다
-      patch(t => { const s = markSent(t, at, d, false); return { ...s, msgs: [...s.msgs, { by: 'stylist', at, text: '100 프레싱 룸에 맡겼어요. 준비 상황은 상담 목록의 「새 옷 맡기기」에서 보실 수 있어요.' }] }; });
+      // 요청 번호를 돌려받지 못한 경우: 맡김만 알린다 (진행은 목록을 다시 읽으면 보인다)
+      patch(t => { const s = markSent(t, at, d, false); return { ...s, msgs: [...s.msgs, { by: 'stylist', at, text: `${DEPTS[FLOWS[d.flow].dept].no} ${DEPTS[FLOWS[d.flow].dept].ko}에 맡겼어요.` }] }; });
     } else {
       patch(t => markSent(t, at, d, true));
       awaitJob(r.id);
@@ -681,7 +683,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said }));
     if (step === 'scene' && said) return answer(said, d => ({ ...d, scene: [said] }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
-    if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: { name: '', option: '', size: '', shop: '', bought: '', memo: said } }));
+    if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }));
     if ((step === 'source' || step === 'cand') && att.length) return answer(said || '이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att] }), att);
     // 고객 카드 자동 기록은 2단계(작업자가 답장과 함께 찾는다)라 실제 연결에서는 하지 않는다
     const changes = consent && !live ? findChanges(said, profile) : [];

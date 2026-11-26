@@ -486,10 +486,22 @@
 
 /* 옵션 서식 (착샷 조건 · 새 옷 정보): 물음 말풍선 안에 펼친다 */
 .opt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; background: var(--white); border: 1px solid var(--line); padding: 12px 14px; max-width: 560px; }
-.opt-form label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
-.opt-form label.wide { grid-column: 1 / -1; }
-.opt-form select, .opt-form input { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
+.opt-form > label, .info-block > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.opt-form > label.wide, .info-block > label.wide { grid-column: 1 / -1; }
+:is(.opt-form, .info-block) > label > :is(select, input), .info-block > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
 .opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
+/* 새 옷 정보: 옷 정보 블록(흰 면)과 프레싱 룸에 전할 말 블록(한 톤 짙은 면)을 나눈다 */
+.opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; max-width: 640px; }
+.info-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0; border: 1px solid var(--line); background: var(--white); padding: 10px 14px 12px; min-width: 0; }
+.info-block > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; color: var(--ink); }
+.info-block > legend small { margin-left: 8px; font-size: 10px; color: var(--muted); }
+.info-block > .field { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.info-block.info-note { grid-template-columns: 1fr; background: var(--surface); }
+.info-note textarea { width: 100%; border: 1px solid var(--line); background: var(--white); padding: 6px 8px; font: inherit; font-size: 12px; color: var(--ink); resize: vertical; }
+.info-more { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.info-more summary { cursor: pointer; padding: 4px 0; }
+.info-more .edit-3col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 8px; }
+.info-form > .strong { align-self: flex-end; }
 .prod-quick label.wide input { width: 200px; }
 .quick .quiet-chip { border-style: dashed; color: var(--muted); }
 .look-split-list button:disabled { opacity: 1; cursor: default; }

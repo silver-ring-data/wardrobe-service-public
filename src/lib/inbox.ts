@@ -37,10 +37,13 @@ export type NewPiece = {
   bought_at?: string;
   /** 등록하는 사람이 남긴 메모. 자동 등록 스크립트가 분석할 때 참고한다 */
   memo?: string;
+  /** 컨시어지 상담 번호. 상담에서 맡겼으면 프레싱 룸 맡김 작업의 input.consult에 둔다 */
+  consult?: number;
 };
 
 /** 원본을 올리고 대기 상태(prepared=false)로 옷을 추가한다. 분류를 모르면 상의로 두고 자동 등록이 고친다 */
-export async function addToInbox(p: NewPiece): Promise<{ id: number; path: string; dropped: string[] }> {
+/** id: 옷 번호, job: 프레싱 룸 맡김 작업 번호 */
+export async function addToInbox(p: NewPiece): Promise<{ id: number; path: string; dropped: string[]; job: number }> {
   if (!IMAGE_TYPE.test(p.image.type)) throw new InboxError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
   const size = p.image.buf instanceof Blob ? p.image.buf.size : p.image.buf.length;
   if (size > MAX_ORIGINAL) throw new InboxError('사진은 8MB 이하만 올릴 수 있습니다.');
@@ -67,13 +70,15 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   if (error) throw new InboxError('옷을 저장하지 못했습니다: ' + error.message);
   // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
   // 등록 메모는 작업에도 담아 컨시어지의 요청 조건에 보인다 (작업자는 옷의 메모를 읽는다)
-  try { await createJob('pressing', { clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}) }); }
+  const consult = Number.isInteger(p.consult) && p.consult! > 0 ? { consult: p.consult } : {};
+  let job: number;
+  try { job = await createJob('pressing', { ...consult, clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}) }); }
   catch {
     // 작업 없이 남은 옷은 누구도 처리하지 않으므로 숨겨 둔다
     await client.from('clothes').update({ hidden: true }).eq('id', data.id);
     throw new InboxError('옷은 받았지만 프레싱 룸에 맡기지 못했습니다. 잠시 뒤 다시 넣어 주세요.');
   }
-  return { id: data.id, path, dropped };
+  return { id: data.id, path, dropped, job };
 }
 
 /** 상품컷을 기다리는 옷 (오래된 순) */

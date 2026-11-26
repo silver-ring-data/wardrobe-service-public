@@ -7,6 +7,10 @@ import type { Item } from '@/lib/wardrobe';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
+import { CategoryFields } from '@/components/wardrobe/CategoryFields';
+import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
+import { attrLabels } from '@/lib/styling-fields';
+import { cat, type Seg } from '@/lib/wardrobe';
 
 export type ProtoItem = { name: string; img: string };
 
@@ -400,24 +404,60 @@ export function ShotForm({ onDone }: { onDone: (summary: string, opt: ShotOpt) =
   );
 }
 
-/** 새 옷 정보의 실제 값 (새 옷 맡기기 registerItem에 넘긴다) */
-export type InfoValues = { name: string; option: string; memo: string; size: string; shop: string; bought: string };
+/**
+ * 새 옷 정보의 실제 값 (새 옷 맡기기 registerItem에 넘긴다). 예전 「새 옷 넣기」 창과 같은 칸이다.
+ * rows는 확인 전표에 한 행씩 보일 [항목, 값], memo는 프레싱 룸에 전할 말(옷 기록에도 남는다)
+ */
+export type InfoValues = { name: string; option: string; memo: string; shop: string; bought: string; seg: string; subtype: string; attrs: Record<string, string>; rows: [string, string][] };
 
-/** 새 옷 정보 (예전 새 옷 넣기 창과 같은 칸). 비워 두면 프레싱 룸이 사진을 보고 채운다 */
+/**
+ * 새 옷 정보. 위 블록은 옷 정보(이름 · 분류 · 색상 · 구매 정보, 펼치면 색 · 소재 · 스타일),
+ * 아래 블록은 프레싱 룸에 전할 말. 비워 둔 칸은 프레싱 룸이 사진을 보고 채운다
+ */
 export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string, values: InfoValues) => void }) {
-  const [v, setV] = useState({ name: '', option: '', memo: '', size: '', shop: shop ?? '', bought: '' });
-  const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }));
-  const sum = () => [v.name, v.option, v.size && `구매 사이즈 ${v.size}`, v.shop && `마켓 ${v.shop}`, v.bought && `구매일 ${v.bought}`, v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · ');
+  const [category, setCategory] = useState<{ seg: Seg; subtype: string }>({ seg: 'outer', subtype: '' });
+  const draft = { id: 0, seg: category.seg, name: '', option: '', attrs: { subtype: category.subtype } } as unknown as Item;
+  const done = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const d = new FormData(e.currentTarget);
+    const t = (k: string) => String(d.get(k) || '').trim();
+    // 고른 칸만 남긴다. 분류는 소분류까지 골랐을 때만 넘긴다 (처음 보이는 층은 고른 값이 아니다)
+    const attrs = Object.fromEntries(Object.entries({ ...readAttrColumns(d, draft), purchase_size: t('purchase_size') }).filter(([, x]) => x));
+    const picked = !!category.subtype;
+    const v: InfoValues = {
+      name: t('name'), option: t('option'), memo: t('memo'), shop: t('shop'), bought: t('bought_at'),
+      seg: picked ? category.seg : '', subtype: picked ? category.subtype : '', attrs, rows: [],
+    };
+    const labels = new Map(attrLabels(category.seg, category.subtype));
+    v.rows = ([
+      ['이름', v.name], ['분류', picked ? [cat(category.seg)?.[1], category.subtype].join(' · ') : ''], ['색상 · 사이즈', v.option],
+      ['구매 사이즈', attrs.purchase_size ?? ''], ['마켓', v.shop], ['구매일', v.bought],
+      ...Object.entries(attrs).filter(([k]) => k !== 'purchase_size').map(([k, x]): [string, string] => [labels.get(k) ?? k, x]),
+    ] as [string, string][]).filter(([, x]) => x);
+    if (!v.rows.length && !v.memo) return;
+    onDone([...v.rows.map(([k, x]) => `${k} ${x}`), v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · '), v);
+  };
   return (
-    <div className="opt-form">
-      <label className="wide">이름<input value={v.name} maxLength={100} onChange={set('name')} placeholder="예: 아이보리 리브 니트" /></label>
-      <label>색상 · 사이즈<input value={v.option} maxLength={100} onChange={set('option')} placeholder="예: 아이보리 / FREE" /></label>
-      <label>구매 사이즈<input value={v.size} maxLength={60} onChange={set('size')} /></label>
-      <label>마켓<input value={v.shop} maxLength={100} onChange={set('shop')} /></label>
-      <label>구매일<input type="date" value={v.bought} onChange={set('bought')} /></label>
-      {/* 이 칸은 옷 기록(메모)에 남고, 프레싱 룸이 분류 · 상품컷을 만들 때 가장 먼저 따른다 */}
-      <label className="wide">프레싱 룸에 전할 말<input value={v.memo} maxLength={300} onChange={set('memo')} placeholder="예: 한 쌍만 / 총장을 소매 길이까지 줄인 모습으로 / 셋업 상의만" /></label>
-      <button type="button" className="strong" disabled={!sum()} onClick={() => onDone(sum(), v)}>붙이기</button>
-    </div>
+    <form className="opt-form info-form" onSubmit={done}>
+      <fieldset className="info-block">
+        <legend>옷 정보 <small>비워 두시면 프레싱 룸이 사진을 보고 채워요</small></legend>
+        <label className="wide">이름<input name="name" maxLength={100} placeholder="예: 아이보리 리브 니트" /></label>
+        <CategoryFields onChange={(seg, subtype) => setCategory({ seg, subtype })} />
+        <label>색상 · 사이즈<input name="option" maxLength={100} placeholder="예: 아이보리 / FREE" /></label>
+        <label>구매 사이즈<input name="purchase_size" maxLength={60} /></label>
+        <label>마켓<input name="shop" maxLength={100} defaultValue={shop ?? ''} /></label>
+        <label>구매일<input type="date" name="bought_at" /></label>
+        <details className="wide info-more" key={category.seg + category.subtype}>
+          <summary>색 · 소재 · 스타일 더 적기</summary>
+          <div className="edit-3col"><AttrColumns it={draft} a={{}} toast={() => {}} /></div>
+        </details>
+      </fieldset>
+      {/* 전할 말: 옷 기록에 남고, 프레싱 룸이 분류 · 상품컷을 만들 때 가장 먼저 따른다 */}
+      <fieldset className="info-block info-note">
+        <legend>프레싱 룸에 전할 말 <small>분류 · 상품컷을 만들 때 가장 먼저 따라요</small></legend>
+        <textarea name="memo" maxLength={300} rows={2} placeholder="예: 한 쌍만 / 총장을 소매 길이까지 줄인 모습으로 / 셋업 상의만" />
+      </fieldset>
+      <button type="submit" className="strong">붙이기</button>
+    </form>
   );
 }
