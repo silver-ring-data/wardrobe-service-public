@@ -12,7 +12,7 @@ import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
 import { talksFromJobs } from './consult-jobs';
@@ -101,7 +101,8 @@ export type Msg =
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
   /** 고객 카드에 적은 것: 스타일리스트가 짧게 알리고, 잘못 알아들었으면 되돌린다 */
-  | { by: 'card'; at: string; changes: Change[]; undone?: boolean };
+  /** 실제 연결: job은 이 카드가 붙은 의뢰, state는 물어보는 중(ask) · 적음(applied) · 적지 않음(declined) · 되돌림(undone) */
+  | { by: 'card'; at: string; changes: Change[]; undone?: boolean; job?: number; state?: 'ask' | 'applied' | 'declined' | 'undone' };
 
 /** 부서가 준비하는 동안 하는 일 */
 const DOING: Record<Dept, string> = { atelier: '코디를 고르고 있어요', studio: '착샷을 찍고 있어요', private: '꼼꼼히 살펴보고 있어요', pressing: '상품컷을 만들고 있어요' };
@@ -692,26 +693,30 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
    * 부서에 맡기지 않는 말. 실제 연결에서는 이 상담에 도착한 결과(코디 · 착샷 · 판정 · 비교)에 이어 묻고,
    * 물을 결과가 없으면 아직 받을 곳이 없다고 답한다
    */
-  const freeTalk = async (said: string, att: Attach[] = []) => {
+  const freeTalk = async (said: string, att: Attach[] = [], question = said) => {
     const at = now();
     const me: Msg = { by: 'me', at, text: said, attach: att.length ? att : undefined };
-    const parent = talk.msgs.findLast(m => m.by === 'dept' && !!m.job && !!m.result && ['look', 'photo', 'verdict', 'compare'].includes(m.result.type));
-    if (parent?.by !== 'dept' || !parent.job) {
-      const reply: Msg[] = [...greet(talk, at), me, { by: 'stylist', at, text: NO_FREE }];
-      patch(t => ({ ...t, draft: undefined, updated: '방금', title: titled(t, said), started: since(t), msgs: [...t.msgs, ...reply] }));
-      // 결과 없는 상담의 말도 저장해 새로고침해도 남게 한다
-      const consult = await consultId();
-      const s = consult ? await saveConsultMessages(consult, toStore(reply)).catch(() => null) : null;
-      if (consult && s?.ok) { settle(consult, { saved: s.last }); router.refresh(); }
-      return;
-    }
-    patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, me, { by: 'typing', at }] }));
-    const r = await call(askConcierge(parent.job, said));
-    if (r.ok && r.id) awaitJob(r.id);
-    else patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing') }));
+    // 도착한 결과가 있으면 그 결과에 이어 묻는다 (작업자가 원래 요청과 결과를 함께 본다)
+    const found = talk.msgs.findLast(m => m.by === 'dept' && !!m.job && !!m.result && ['look', 'photo', 'verdict', 'compare'].includes(m.result.type));
+    const parent = found?.by === 'dept' ? found.job ?? null : null;
+    const base = serverTalks.find(t => t.id === openId);
+    const before = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing'), ...greet(talk, at), me];
+    patch(t => ({ ...t, draft: undefined, updated: '방금', title: titled(t, said), started: since(t), msgs: [...t.msgs.filter(m => m.by !== 'typing'), ...greet(t, at), me, { by: 'typing', at }] }));
+    const consult = await consultId();
+    // 상담 표가 없고 이어 물을 결과도 없으면 아직 받을 곳이 없다
+    if (!consult && !parent) return patch(t => ({ ...t, msgs: [...t.msgs.filter(m => m.by !== 'typing'), { by: 'stylist', at, text: NO_FREE }] }));
+    const r = await call(askConcierge(parent, question, consult));
+    if (!r.ok || !r.id) return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing') }));
+    // 묻기 전까지의 대화를 그 질문과 함께 저장한다 (새로고침해도 남는다)
+    const s = consult ? await saveConsultMessages(consult, toStore(before), r.id).catch(() => null) : null;
+    settle(consult ?? (openId > 0 ? openId : r.id), { job: r.id, saved: s?.ok ? s.last : undefined });
   };
-  const plain = () => live ? void freeTalk('말로만 답해 주세요.')
-    : patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, { by: 'me', at: now(), text: '말로만 답해 주세요.' }, { by: 'typing', at: now() }] }));
+  /** 확인 전표에서 「맡기지 말고 말로만」: 처음 건넨 말을 담당에게 대화로 묻는다 */
+  const plain = () => {
+    const said = talk.draft?.said;
+    if (live) return void freeTalk('맡기지 말고 말로만 답해 주세요.', [], said ? `${said}\n(부서에 맡기지 말고 대화로 답해 주세요)` : '대화로 답해 주세요.');
+    patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, { by: 'me', at: now(), text: '말로만 답해 주세요.' }, { by: 'typing', at: now() }] }));
+  };
 
   /** 지금 답을 기다리는 칸: 마지막 말이 스타일리스트의 물음이면 그 칸 */
   const lastMsg = talk.msgs.at(-1);
@@ -912,8 +917,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '이대로 맡길게요'}</button>
           <span className="slip-links">
             {opts.map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
-            {/* 맡기지 않고 대화로만 답받기. 실제 연결에서는 받을 곳이 생기는 2단계(대화 저장)까지 숨긴다 */}
-            {!live && <button type="button" onClick={plain}>말로만 답해 주세요</button>}
+            {/* 맡기지 않고 대화로만 답받기 */}
+            <button type="button" onClick={plain}>맡기지 말고 말로만</button>
           </span>
         </>;
       }
@@ -987,7 +992,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
             const lastDept = t.msgs.findLast(m => m.by === 'dept');
             // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다
             const attn = (last?.by === 'stylist' && last.step === 'confirm')
-              || (lastDept?.by === 'dept' && (lastDept.result?.type === 'review' || (lastDept.result?.type === 'product' && lastDept.result.applied === false) || !!lastDept.failed));
+              || (lastDept?.by === 'dept' && (lastDept.result?.type === 'review' || (lastDept.result?.type === 'product' && lastDept.result.applied === false) || !!lastDept.failed))
+              || t.msgs.some(m => m.by === 'card' && m.state === 'ask');
             return (
               <li key={t.id}>
                 <button type="button" aria-current={t.id === openId || undefined} data-attn={attn || undefined} onClick={() => open(t.id)}>
@@ -1127,12 +1133,24 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
               {m.by === 'card' && (
                 <div className="msg-stylist">
                   {/* 고객 카드: 대화 · 부서 의뢰서와 다른 「카드」 모양. 머리에 무엇을 했는지, 몸에 바뀐 값 */}
-                  <div className="bubble card-say">
-                    <p className="card-head"><b>고객 카드</b><span>{speak(m.undone ? '이전대로 되돌렸어요' : '적어 둘게요')}</span>
-                      {!m.undone && <button type="button" onClick={() => undoNote(i)}>되돌리기</button>}</p>
-                    {!m.undone && <dl className="card-rows">{m.changes.map(c => (
-                      <div key={c.key + c.to}><dt>{PROFILE_LABEL[c.key]}</dt><dd>{c.add ? `+ ${showValue(c.key, c.to)}` : c.from ? <><s>{showValue(c.key, c.from)}</s> → {showValue(c.key, c.to)}</> : showValue(c.key, c.to)}</dd></div>
-                    ))}</dl>}
+                  <div className="bubble card-say" data-attn={(live && m.state === 'ask') || undefined}>
+                    {(() => {
+                      // 실제 연결은 의뢰의 카드 상태(내 정보의 「상담에서 알게 된 정보」 설정에 따라 물어보거나 바로 적는다), 예시는 바로 적기
+                      const state = live ? m.state ?? 'applied' : m.undone ? 'undone' : 'applied';
+                      const line = { ask: '내 정보에 적어 둘까요?', applied: '적어 둘게요', declined: '적지 않았어요', undone: '이전대로 되돌렸어요' }[state];
+                      const undo = () => live ? m.job && void call(settleCardAction(m.job, 'undo'), '이전대로 되돌렸어요.') : undoNote(i);
+                      return <>
+                        <p className="card-head"><b>고객 카드</b><span>{speak(line)}</span>
+                          {state === 'applied' && <button type="button" onClick={undo}>되돌리기</button>}</p>
+                        {(state === 'ask' || state === 'applied') && <dl className="card-rows">{m.changes.map(c => (
+                          <div key={c.key + c.to}><dt>{PROFILE_LABEL[c.key]}</dt><dd>{c.add ? `+ ${showValue(c.key, c.to)}` : c.from ? <><s>{showValue(c.key, c.from)}</s> → {showValue(c.key, c.to)}</> : showValue(c.key, c.to)}</dd></div>
+                        ))}</dl>}
+                        {state === 'ask' && m.job && <div className="quick" data-step="confirm">
+                          <button type="button" className="slip-primary" onClick={() => void call(settleCardAction(m.job!, 'accept'), '내 정보에 적어 두었어요.')}>네, 적어 주세요</button>
+                          <span className="slip-links"><button type="button" onClick={() => void call(settleCardAction(m.job!, 'decline'))}>적지 않을게요</button></span>
+                        </div>}
+                      </>;
+                    })()}
                     <time>{m.at}</time>
                   </div>
                 </div>

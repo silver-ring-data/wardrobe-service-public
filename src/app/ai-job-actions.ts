@@ -11,6 +11,7 @@ import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-
 import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
+import { settleCard, type CardState } from '@/lib/customer-card';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -142,15 +143,22 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
   } catch (e) { return failure(e); }
 }
 
-/** 받은 제안에 이어서 묻기. 질문은 원래 요청에 붙고, 작업자가 앞의 대화와 함께 답한다 */
-export async function askConcierge(parentId: number, question: string): Promise<Result & { id?: number }> {
+/**
+ * 담당 스타일리스트에게 묻기. parentId가 있으면 받은 제안에 이어 묻고(원래 요청에 붙는다),
+ * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다
+ */
+export async function askConcierge(parentId: number | null, question: string, consult?: number): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const text = question.trim().slice(0, 300);
+  const text = question.trim().slice(0, 600);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
   try {
+    if (parentId == null) {
+      if (!consultOf(consult).consult) return { ok: false, error: '상담을 찾지 못했어요.' };
+      return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text }) };
+    }
     const parent = await getJob(parentId);
     if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare'].includes(parent.kind)) return { ok: false, error: '제안이 도착한 요청에만 물어볼 수 있어요.' };
-    return { ok: true, id: await createJob('question', { parent_id: parentId, question: text }) };
+    return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult) }) };
   } catch (e) { return failure(e); }
 }
 
@@ -400,6 +408,18 @@ export async function saveConsultMessages(consult: number | null, msgs: NewMessa
     const job = jobId && Number.isInteger(jobId) && jobId > 0 ? jobId : undefined;
     return { ok: true, consult: id, last: msgs.length ? await addMessages(id, msgs, job) : undefined };
   } catch (e) { return consultFailure(e); }
+}
+
+/** 고객 카드에 답한다: 적기(accept) · 적지 않기(decline) · 되돌리기(undo) */
+export async function settleCardAction(jobId: number, act: 'accept' | 'decline' | 'undo'): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const job = await getJob(jobId);
+    const card = (job.result as { card?: CardState } | null)?.card;
+    if (!card) return { ok: false, error: '고객 카드를 찾지 못했어요.' };
+    await setJobResult(jobId, { ...job.result, card: await settleCard(card, act) });
+    return { ok: true };
+  } catch (e) { return failure(e); }
 }
 
 /** 이 상담의 담당 스타일리스트를 바꾼다 */

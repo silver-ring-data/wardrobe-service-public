@@ -73,3 +73,20 @@ export async function setConsultStylist(id: number, stylist: unknown) {
   const { error } = await adminClient().from('consults').update({ stylist: stylist ?? null }).eq('id', id);
   if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('담당을 바꾸지 못했습니다: ' + error.message); }
 }
+
+/** 상담에서 바꾼 담당 (없으면 null) */
+export async function consultStylist(id: number): Promise<unknown> {
+  const { data } = await adminClient().from('consults').select('stylist').eq('id', id).maybeSingle();
+  return (data as { stylist?: unknown } | null)?.stylist ?? null;
+}
+
+/** 이어 묻기 문맥 (작업자용): 상담의 최근 말과, 그 상담에서 이 질문 전에 맡긴 의뢰 · 앞선 질문 */
+export async function consultContext(id: number, beforeJob: number) {
+  const db = adminClient();
+  const [{ data: msgs }, { data: jobs }] = await Promise.all([
+    db.from('consult_messages').select('by,text').eq('consult_id', id).order('id', { ascending: false }).limit(30),
+    db.from('ai_jobs').select('id,kind,status,input,result').eq('input->>consult', String(id)).lt('id', beforeJob).order('id', { ascending: false }).limit(12),
+  ]);
+  type J = { id: number; kind: string; status: string; input: Record<string, unknown>; result: Record<string, unknown> | null };
+  return { messages: ((msgs ?? []) as { by: string; text: string }[]).reverse(), jobs: ((jobs ?? []) as J[]).reverse() };
+}

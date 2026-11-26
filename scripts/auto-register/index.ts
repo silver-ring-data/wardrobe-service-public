@@ -392,7 +392,32 @@ async function intakeFolder() {
 }
 
 /** 컨시어지 답장 말투: 명품 부티크의 담당 스타일리스트가 고객을 응대하는 느낌 */
-const TONE = '[말투] 명품 부티크의 담당 스타일리스트가 단골 고객을 응대하듯 정중하고 따뜻한 해요체로 쓴다. 주인을 부를 때는 「고객님」이라 하고, 「~해 드릴게요」 「~를 권해 드려요」 「~가 잘 어울리세요」처럼 모시는 표현을 쓴다. 반말·유행어·이모지·과장된 감탄은 쓰지 않는다.';
+/** 담당 스타일리스트 (의뢰의 input.stylist, src/lib/stylist.ts). 없으면 기본 담당(존댓말, 모든 기준이 가운데) */
+type Stylist = { tone?: string; field?: string; fit?: string; tries?: string; budget?: string };
+const POLITE = '[말투] 명품 부티크의 담당 스타일리스트가 단골 고객을 응대하듯 정중하고 따뜻한 해요체로 쓴다. 주인을 부를 때는 「고객님」이라 하고, 「~해 드릴게요」 「~를 권해 드려요」 「~가 잘 어울리세요」처럼 모시는 표현을 쓴다. 반말·유행어·이모지·과장된 감탄은 쓰지 않는다.';
+const CASUAL = '[말투] 오래 알고 지낸 친구 같은 담당 스타일리스트가 편하게 반말로 쓴다. 「~해 봐」 「~가 잘 어울려」 「~는 어때?」처럼 다정하고 짧게 말하고, 주인을 부를 때 호칭은 쓰지 않는다. 아래 규칙에 「해요체」라고 적힌 곳도 이 담당은 반말로 쓴다. 유행어·이모지·과장된 감탄·비속어는 쓰지 않는다.';
+/**
+ * 의뢰를 맡은 담당의 말투와 고르는 기준 (docs/adr/0017). 기준은 담당 분야 · 핏 · 시도 정도 · 가격 중 정해진 것만 적는다
+ */
+function toneOf(job: Job): string {
+  const st = job.input.stylist ?? {};
+  const rules = [
+    st.field && st.field !== '두루두루' && `- 담당 분야: ${st.field}. 이 분야의 옷과 조합을 먼저 생각한다`,
+    st.fit && `- 핏 기준: ${st.fit}`,
+    st.tries && `- 시도 정도: ${st.tries}. 「익숙한 것 위주」면 주인이 자주 입는 조합에 가깝게, 「과감하게」면 새로운 조합을 한 가지 이상 넣는다`,
+    st.budget && `- 가격 기준: ${st.budget}. 구매 판단과 후보 비교에서 이 기준을 먼저 본다`,
+  ].filter(Boolean);
+  return [st.tone === 'casual' ? CASUAL : POLITE, ...(rules.length ? ['[담당 기준]', ...rules] : [])].join('\n');
+}
+
+/** 고객 카드 (docs/adr/0017): 주인이 이번 글에서 밝힌 치수 · 취향. 내 정보에 적을지는 앱이 정한다 */
+const PROFILE_CHANGES_SCHEMA = {
+  type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['key', 'to'],
+    properties: { key: { type: 'string', enum: ['height', 'weight', 'top_size', 'waist', 'shoe', 'moods', 'avoid', 'personal_color'] }, to: { type: 'string' } },
+  },
+};
+const CARD_RULE = '- profile_changes: 주인이 이번 글에서 자기 치수 · 취향을 새로 밝혔을 때만 적는다(없으면 빈 배열). key는 height(키 cm) · weight(몸무게 kg) · top_size(XS·S·M·L·XL) · waist(허리 inch) · shoe(신발 mm) · moods(좋아하는 분위기·색·옷, 한 항목에 하나) · avoid(피하는 것, 한 항목에 하나) · personal_color(봄 웜·여름 쿨·가을 웜·겨울 쿨) 중 하나. to는 숫자 또는 짧은 낱말. 「3kg 빠졌어요」처럼 차이만 말하면 주인의 스타일 정보에 있는 지금 값으로 계산하고, 계산할 수 없으면 적지 않는다';
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
 type Job = {
@@ -409,6 +434,8 @@ type Job = {
     fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; base?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
+    /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
+    stylist?: Stylist; consult?: number;
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
@@ -453,7 +480,7 @@ const CANDIDATE_LOOK_RULES = [
 function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>): string {
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고, 이 옷을 넣은 코디를 만들어 JSON으로만 답한다.',
-    TONE,
+    toneOf(job),
     '',
     '[판단 기준]',
     '- skip: 거의 같은 옷(같은 종류·비슷한 색·비슷한 형태)이 이미 있다',
@@ -509,7 +536,7 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
   const cands = job.input.candidates ?? [];
   return [
     `너는 Maison Eun 부티크의 담당 스타일리스트다. 첨부 사진 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1~${cands.length})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
-    TONE,
+    toneOf(job),
     '',
     '[판단]',
     `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
@@ -538,19 +565,29 @@ const MARK_RULE = '처음 가리킬 때 이름 대신 {{옷 id}}를 쓴다(예: 
 
 // ── 컨시어지: 이어서 묻기 ────────────────────────────
 const QUESTION_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids'],
-  properties: { answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } } },
+  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids', 'profile_changes'],
+  properties: { answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA },
 };
 const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '구매 상담', compare: '구매 상담(후보 비교)' };
 
-type QuestionContext = { parent: { kind: string; input: Record<string, unknown>; result: Record<string, unknown> | null }; thread: { question: string; answer: string }[] };
+/** parent: 이어 묻는 원래 요청 (상담에 바로 물었으면 null). consult: 상담의 최근 대화와 그 상담에서 맡긴 일 */
+type QuestionContext = {
+  parent: { kind: string; input: Record<string, unknown>; result: Record<string, unknown> | null } | null;
+  thread: { question: string; answer: string }[];
+  consult?: { messages: { by: string; text: string }[]; jobs: { kind: string; status: string; input: Record<string, unknown> | null; result: Record<string, unknown> | null }[] } | null;
+};
+const SPEAKER: Record<string, string> = { me: '주인', stylist: '스타일리스트', card: '고객 카드' };
 
 function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style: Record<string, unknown>): string {
   // 사진 경로처럼 판단에 쓰지 않는 값은 뺀다
-  const input = Object.fromEntries(Object.entries(ctx.parent.input).filter(([k]) => k !== 'images' && k !== 'face'));
+  const p = ctx.parent;
+  const input = p && Object.fromEntries(Object.entries(p.input).filter(([k]) => !['images', 'face', 'log', 'stylist', 'consult'].includes(k)));
+  const talk = ctx.consult?.messages ?? [];
+  const jobs = (ctx.consult?.jobs ?? []).filter(j => j.status === 'done');
   return [
-    '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 앞서 받은 제안에 대해 이어서 물었다. 아래 원래 요청·제안·앞선 대화와 내 옷장을 보고 JSON으로만 답한다.',
-    TONE,
+    p ? '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 앞서 받은 제안에 대해 이어서 물었다. 아래 원래 요청·제안·앞선 대화와 내 옷장을 보고 JSON으로만 답한다.'
+      : '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 상담에서 말을 걸었다. 부서에 맡기지 않고 대화로 답한다. 아래 상담의 앞선 대화·맡긴 일과 내 옷장을 보고 JSON으로만 답한다.',
+    toneOf(job),
     '',
     '[규칙]',
     '- answer: 질문에 대한 결론. 1~2문장 해요체로 먼저 답한다',
@@ -559,12 +596,11 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '- held: true인 옷은 아직 사지 않고 고민 중인 옷이다. 원래 제안에 들어 있거나 주인이 물을 때만 말한다',
-    '',
-    `[원래 요청: ${PARENT_LABEL[ctx.parent.kind] ?? ctx.parent.kind}]`,
-    JSON.stringify(input),
-    '',
-    '[받은 제안]',
-    JSON.stringify(ctx.parent.result ?? {}),
+    '- 코디 추천 · 착샷 · 구매 판단처럼 부서에 맡길 일을 원하면, 대화로 간단히 답하고 「코디 추천으로 맡겨 주시면 골라 드릴게요」처럼 맡기는 길을 한 문장으로 알려 준다',
+    CARD_RULE,
+    ...(p ? ['', `[원래 요청: ${PARENT_LABEL[p.kind] ?? p.kind}]`, JSON.stringify(input), '', '[받은 제안]', JSON.stringify(p.result ?? {})] : []),
+    ...(jobs.length ? ['', '[이 상담에서 맡긴 일과 결과]', ...jobs.map(j => `- ${PARENT_LABEL[j.kind] ?? j.kind}: ${JSON.stringify({ input: j.input, result: j.result })}`)] : []),
+    ...(talk.length ? ['', '[상담의 앞선 대화]', ...talk.map(m => `- ${SPEAKER[m.by] ?? m.by}: ${m.text}`)] : []),
     ...(ctx.thread.length ? ['', '[앞선 대화]', ...ctx.thread.map(t => `- 질문: ${t.question}\n  답: ${t.answer}`)] : []),
     '',
     '[이번 질문]',
@@ -580,8 +616,9 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
 
 // ── AI 작업함: 코디 추천 ─────────────────────────────
 const OUTFIT_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['looks'],
+  type: 'object', additionalProperties: false, required: ['looks', 'profile_changes'],
   properties: {
+    profile_changes: PROFILE_CHANGES_SCHEMA,
     looks: {
       type: 'array', items: {
         type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids'],
@@ -597,7 +634,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
   const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 아래 내 옷장 목록에 있는 옷만 써서 서로 다른 코디 3개를 만들고 JSON으로만 답한다.',
-    TONE,
+    toneOf(job),
     '',
     '[규칙]',
     '- item_ids에는 목록에 있는 id만 쓴다. 기준 옷이 있으면 모든 코디에 넣는다',
@@ -609,6 +646,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 주인의 스타일 정보에서 피하는 것은 쓰지 않고, 선호 분위기와 퍼스널 컬러를 참고한다',
     `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
+    CARD_RULE,
     '',
     '[요청]',
     job.input.request || '(따로 없음. 기준 옷을 살리는 코디)',
@@ -627,7 +665,7 @@ function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
   const look = (job.input.item_ids ?? []).map(id => wardrobe.find(w => w.id === id)).filter(Boolean);
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 룩북에 실린 자기 코디를 보여 주며 어디를 바꾸면 더 좋을지 물었다. 내 옷장 목록에 있는 옷만 써서 고친 코디 3개를 JSON으로만 답한다.',
-    TONE,
+    toneOf(job),
     '',
     '[규칙]',
     '- 세 코디 모두 원래 코디에서 1~2벌만 바꾼다. 바꾸지 않은 옷은 그대로 item_ids에 넣는다',

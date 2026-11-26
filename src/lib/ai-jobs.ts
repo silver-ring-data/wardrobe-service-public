@@ -11,7 +11,8 @@ import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } f
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
-import { ConsultStoreMissing, ensureConsult } from '@/lib/consults';
+import { consultStylist, ConsultStoreMissing, ensureConsult } from '@/lib/consults';
+import { defaultStylist } from '@/lib/customer-card';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -97,22 +98,25 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
 
 /**
  * 모든 의뢰는 상담에 속한다 (docs/adr/0017): input.consult가 있는 상담이면 그대로, 없으면 새 상담을 만든다.
- * 이어 묻기는 원래 의뢰의 상담에 들어간다. 얼굴 샘플은 상담에 넣지 않는다.
+ * 이어 묻기는 원래 의뢰(parent_id)가 있으면 그 상담에 들어간다. 얼굴 샘플은 상담에 넣지 않는다.
+ * 담당 스타일리스트(그 상담의 담당, 없으면 내 정보의 기본 담당)를 input.stylist로 실어 작업자의 말투 · 기준이 되게 한다.
  * 상담 표가 아직 없으면(마이그레이션 전) 상담 없이 넣는다
  */
 async function withConsult(kind: JobKind, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (kind === 'model_samples') return input;
+  let consult: number | undefined;
   try {
     let asked = Number(input.consult) || undefined;
-    if (kind === 'question') {
+    if (kind === 'question' && input.parent_id) {
       const { data } = await db().from('ai_jobs').select('input').eq('id', Number(input.parent_id)).maybeSingle();
-      asked = Number((data?.input as Record<string, unknown> | undefined)?.consult) || undefined;
+      asked = Number((data?.input as Record<string, unknown> | undefined)?.consult) || asked;
     }
-    return { ...input, consult: await ensureConsult(asked) };
+    consult = await ensureConsult(asked);
   } catch (e) {
-    if (e instanceof ConsultStoreMissing) return input;
-    throw e;
+    if (!(e instanceof ConsultStoreMissing)) throw e;
   }
+  const stylist = (consult ? await consultStylist(consult).catch(() => null) : null) ?? await defaultStylist().catch(() => null);
+  return { ...input, ...(consult ? { consult } : {}), ...(stylist ? { stylist } : {}) };
 }
 
 /** 이어서 묻기의 질문들 (오래된 순) */

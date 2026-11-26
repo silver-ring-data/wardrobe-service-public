@@ -9,6 +9,7 @@ import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options'
 import { attrLabels } from '@/lib/styling-fields';
 import { cat } from '@/lib/wardrobe';
 import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
+import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import type { AskRow, Attach, Msg, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
@@ -43,11 +44,11 @@ type NameOf = (id: number) => string | undefined;
 
 /** 상담 번호: 이어 묻기는 원래 의뢰의 상담, 그 밖은 input.consult(없으면 자기 번호) */
 function consultOf(j: JobView, byId: Map<number, JobView>): number {
-  if (j.kind === 'question') {
+  const c = Number(j.input.consult);
+  if (j.kind === 'question' && !(Number.isInteger(c) && c > 0)) {
     const parent = byId.get(Number(j.input.parent_id));
     return parent ? consultOf(parent, byId) : j.id;
   }
-  const c = Number(j.input.consult);
   return Number.isInteger(c) && c > 0 ? c : j.id;
 }
 
@@ -197,13 +198,21 @@ function storedMsg(m: ConsultMessageRow): Msg {
  * 그 안의 올린 사진에는 의뢰에 저장된 사진을 차례로 채운다 (브라우저의 임시 주소는 저장하지 않는다)
  */
 function msgsOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[] = []): Msg[] {
+  // 고객 카드(답과 함께 알게 된 치수 · 취향)는 답 뒤에 둔다
+  const card = (j.result as { card?: CardState } | null)?.card;
+  const cardMsg: Msg[] = card ? [{ by: 'card', at: hm(j.updated_at), changes: card.changes as Extract<Msg, { by: 'card' }>['changes'], job: j.id, state: card.state }] : [];
+  return [...talkOf(j, nameOf, saved), ...cardMsg];
+}
+function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const said = saidOf(j, nameOf);
   const me: Msg = { by: 'me', at: hm(j.created_at), text: said.text, attach: said.attach };
-  if (saved.length && j.kind !== 'question') {
+  // 상담에 묻기: 묻기 전까지 저장한 대화가 있으면 다시 만든 「내 말」 대신 그 대화
+  if (saved.length && j.kind === 'question') return [...saved.map(storedMsg), ...talkOf(j, nameOf, []).slice(1)];
+  if (saved.length) {
     const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
     const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
       ? { ...m, attach: m.attach.map(a => a.kind === 'photo' && !a.src ? { ...a, src: photos.shift() } : a) } : m);
-    const [, dispatch] = msgsOf(j, nameOf);
+    const [, dispatch] = talkOf(j, nameOf, []);
     return [...talk, { ...dispatch, viaSlip: true } as Msg];
   }
   if (j.kind === 'question') {

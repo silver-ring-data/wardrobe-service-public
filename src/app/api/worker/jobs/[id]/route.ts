@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { cardFor, cleanProfileChanges, type CardState } from '@/lib/customer-card';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError } from '@/lib/holding';
@@ -52,7 +53,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
-      await finishJob(id, cleanQuestion(body.result, await getAllItemsWithHeld()));
+      await finishJob(id, await withCard(cleanQuestion(body.result, await getAllItemsWithHeld()), body.result));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'outfit') {
@@ -62,7 +63,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       const all = await getAllItemsWithHeld();
       const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base);
       if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
-      await finishJob(id, result);
+      await finishJob(id, await withCard(result, body.result));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'look_image') {
@@ -91,4 +92,12 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (e instanceof SyntaxError) return NextResponse.json({ error: 'JSON 형식이 올바르지 않습니다.' }, { status: 400 });
     return inboxFailure(e);
   }
+}
+
+/** 답과 함께 온 치수 · 취향(profile_changes)을 고객 카드로 붙인다 (src/lib/customer-card.ts). 카드를 만들지 못해도 답은 저장한다 */
+async function withCard<T extends object>(result: T, raw: unknown): Promise<T & { card?: CardState }> {
+  try {
+    const card = await cardFor(cleanProfileChanges((raw as { profile_changes?: unknown } | null)?.profile_changes));
+    return card ? { ...result, card } : result;
+  } catch (e) { console.error('[customer-card]', e); return result; }
 }
