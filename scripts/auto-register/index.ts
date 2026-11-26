@@ -851,7 +851,9 @@ async function processLookImage(job: Job, work: string) {
       ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
-      'comment에는 매장 스타일리스트로서 이 코디의 포인트를 손님에게 건네는 한마디를 1~2문장 존댓말로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지).',
+      // 한마디는 이 의뢰를 맡은 담당의 말투로 쓴다 (기본 담당은 존댓말, 반말 담당은 반말)
+      'comment에는 담당 스타일리스트로서 이 코디의 포인트를 건네는 한마디를 1~2문장으로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지). 말투는 아래를 따른다.',
+      toneOf(job),
     ].join('\n'), [...refs, shot], {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
