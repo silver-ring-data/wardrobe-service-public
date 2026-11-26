@@ -762,6 +762,11 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .cand-no { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--wood-light); font-size: 10px; color: var(--wood); }
 .cand-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .cand-items button { position: relative; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); padding: 2px; }
+/* 예시 옷(옷장에 없는 옷): 사진 없이 점선 칸에 「예시」 딱지와 이름 */
+.cand-extras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.extra-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--wood-light); background: var(--white); padding: 3px 8px; font-size: 11px; line-height: 1.4; color: var(--ink); }
+.extra-chip em { font-style: normal; font-size: 9px; letter-spacing: .04em; color: var(--wood); }
+.tile-rows .extra-row { padding: 4px 0; }
 .cand-items button[data-new] { border-color: var(--accent); }
 .cand-items img { width: 100%; height: 100%; object-fit: contain; }
 .cand-items .new-mark { position: absolute; right: -4px; top: -7px; margin: 0; font-size: 8px; padding: 0 3px; }

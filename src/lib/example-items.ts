@@ -1,0 +1,26 @@
+// 예시 옷: 옷장에 없는 옷을 코디 · 착샷에 넣을 때 쓰는 설명 (사진 없이 글자만). 서버 · 화면 · 작업자가 같은 모양을 쓴다.
+// 코디 추천 · 착샷의 「나머지는」(fill): 꼭 넣을 옷 밖의 자리를 무엇으로 채울지.
+
+/** 예시 옷 한 벌. slot은 자리(예: 벨트 · 상의 · 신발), name은 모습(색 · 소재 · 길이 · 모양을 담은 짧은 이름) */
+export type Extra = { slot: string; name: string };
+
+/**
+ * 나머지는: none 고른 옷으로만 · wardrobe 옷장에서 채우기 · example 예시 옷으로 채우기 · mixed 옷장 + 예시 섞어서
+ * 코디 추천의 기본은 wardrobe, 착샷의 기본은 none
+ */
+export type Fill = 'none' | 'wardrobe' | 'example' | 'mixed';
+export const FILLS: [Fill, string][] = [
+  ['none', '고른 옷으로만'], ['wardrobe', '옷장에서 채우기'], ['example', '예시 옷으로 채우기'], ['mixed', '옷장 + 예시 섞어서'],
+];
+export const fillLabel = (f?: string) => FILLS.find(([k]) => k === f)?.[1] ?? '';
+export const isFill = (v: unknown): v is Fill => FILLS.some(([k]) => k === v);
+
+const MAX_EXTRAS = 4;
+/** 예시 옷 목록을 다듬는다 (자리 · 이름이 있는 것만, 최대 4벌) */
+export function cleanExtras(raw: unknown): Extra[] {
+  return (Array.isArray(raw) ? raw : []).flatMap((x): Extra[] => {
+    const o = (x ?? {}) as Record<string, unknown>;
+    const slot = String(o.slot ?? '').trim().slice(0, 12), name = String(o.name ?? '').trim().slice(0, 60);
+    return name ? [{ slot: slot || '소품', name }] : [];
+  }).slice(0, MAX_EXTRAS);
+}

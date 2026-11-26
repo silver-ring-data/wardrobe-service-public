@@ -141,6 +141,9 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 [data-layout=crop] .mag-copy{top:calc(48px + var(--page-h) * .2 + 14px);bottom:auto;max-height:calc(100% - var(--page-h) * .2 - 118px)}
 [data-layout=crop] .mag-credit-note{display:none}
 [data-layout=crop] .mag-standfirst{-webkit-line-clamp:2}
+/* 예시 옷(옷장에 없는 옷)이 든 룩: 제목 아래 딱지와 예시 옷 이름 */
+.mag-example{margin:0 0 10px;font-size:11px;line-height:1.6;color:var(--muted)}
+.mag-example em{font-style:normal;display:inline-block;margin-right:8px;padding:1px 6px;border:1px dashed var(--wood-light);color:var(--wood);font-size:10px}
 .mag-kicker{font:italic 400 15px/1 'Cormorant Garamond',serif;letter-spacing:.06em;color:var(--wood)}
 .mag-copy h2{margin:8px 0 12px;font:400 min(38px,calc(var(--page-w) * .1))/1.15 'Cormorant Garamond','Noto Serif KR',serif;letter-spacing:-.01em;word-break:keep-all}
 [data-layout=credits] .mag-copy h2{font-size:min(30px,calc(var(--page-w) * .085));margin-bottom:12px}
