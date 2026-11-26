@@ -1041,7 +1041,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       }} />;
       case 'look': return <>
         {/* 방금 이 상담에 나온 옷으로 (한 벌이면 다음에 나머지 채우기를 묻는다) */}
-        {recentIds.map(id => <button key={id} type="button" onClick={() => answer('', x => ({ ...x, pick: { ...x.pick, look: { kind: 'look', label: nm(id), ids: [id] } } }), [{ kind: 'item', id, label: nm(id), src: items[id]?.img }]) title={nm(id)}>{short(nm(id))}</button>)}
+        {recentIds.map(id => <button key={id} type="button" onClick={() => answer('', x => ({ ...x, pick: { ...x.pick, look: { kind: 'look', label: nm(id), ids: [id] } } }), [{ kind: 'item', id, label: nm(id), src: items[id]?.img }])} title={nm(id)}>{short(nm(id))}</button>)}
         <button type="button" onClick={() => openRoom()}>Styling room에서 맞추기</button>
         {lastLookAttach && <button type="button" onClick={() => answer('', x => ({ ...x, pick: { ...x.pick, look: lastLookAttach } }), [lastLookAttach])}>{lastLookAttach.label}</button>}
         {!live && <button type="button" onClick={() => answer('룩북의 「갤러리 오후」로 할게요.', x => ({ ...x, pick: { ...x.pick, look: { kind: 'look', label: '룩북 · 갤러리 오후' } } }))}>룩북에서 고르기</button>}
@@ -1057,7 +1057,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       </>;
       case 'mine': case 'base': return <>
         {/* 방금 이 상담에 나온 옷 */}
-        {recentIds.map(id => <button key={id} type="button" onClick={() => { const a: Attach = { kind: 'item', id, ids: [id], label: nm(id), src: items[id]?.img }; answer('', x => ({ ...x, pick: { ...x.pick, [step]: a } }), [a]); } title={nm(id)}>{short(nm(id))}</button>)}
+        {recentIds.map(id => <button key={id} type="button" onClick={() => { const a: Attach = { kind: 'item', id, ids: [id], label: nm(id), src: items[id]?.img }; answer('', x => ({ ...x, pick: { ...x.pick, [step]: a } }), [a]); }} title={nm(id)}>{short(nm(id))}</button>)}
         {step === 'base' && <button type="button" onClick={() => openRoom()}>Styling room에서 맞추기</button>}
         <button type="button" onClick={() => setPicker(step)}>내 옷에서 고르기</button>
         {step === 'base' && <button type="button" onClick={() => answer('없어요, 알아서 골라 주세요.', x => ({ ...x, baseSkip: true }))}>없어요, 알아서</button>}
