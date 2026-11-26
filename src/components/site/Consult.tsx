@@ -68,7 +68,7 @@ const dayLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString
 type Scene = { events: string[]; date: string; place: string; memo: string };
 
 /** 입을 날 · 행사 · 장소 · 메모. 날씨는 맡기기 전에 앱이 찾아 확인 전표에 보인다 */
-function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
+function SceneForm({ onDone, onSkip }: { onDone: (s: Scene) => void; onSkip: () => void }) {
   const [s, setS] = useState<Scene>({ events: [], date: '', place: '', memo: '' });
   const days: [string, string][] = [['오늘', isoDay(0)], ['내일', isoDay(1)], ['이번 주말', weekendDay()]];
   return (
@@ -82,7 +82,9 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
       </div>
       <div><span>장소</span><input className="scene-text" value={s.place} maxLength={40} onChange={e => setS(x => ({ ...x, place: e.target.value }))} placeholder="비워 두시면 내 정보의 사는 곳 (예: 부산, 도쿄)" /></div>
       <div><span>메모</span><input className="scene-text" value={s.memo} maxLength={200} onChange={e => setS(x => ({ ...x, memo: e.target.value }))} placeholder="예: 오래 걸어요 · 전시회 · 사진을 많이 찍어요" /></div>
-      <div><span /><button type="button" className="strong" disabled={!s.events.length && !s.memo.trim() && !s.date} onClick={() => onDone(s)}>다 골랐어요</button></div>
+      <div><span /><button type="button" className="strong" disabled={!s.events.length && !s.memo.trim() && !s.date} onClick={() => onDone(s)}>다 골랐어요</button>
+        {/* 참고로만 볼 때: 아무것도 고르지 않고 넘어간다 (작업자가 오늘의 계절로 고른다) */}
+        <button type="button" onClick={onSkip}>알아서 골라 주세요</button></div>
     </div>
   );
 }
@@ -93,9 +95,9 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
  */
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill };
 const filled = (d: Draft, k: StepKind) =>
-  k === 'scene' ? d.scene.length > 0 || !!d.date || !!d.sceneMemo : k === 'source' ? d.cands.length > 0 : k === 'cand' ? false
+  k === 'scene' ? d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : !!d.pick[k as 'look'];
 /** 맡긴 조건 한 줄: [항목, 대답] */
 export type AskRow = [string, string];
@@ -787,7 +789,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     // 묻는 중에 「아니야 · 그만 · 취소 · 처음으로」라고 하면 답으로 받지 않고 그만둔다
     if (step && said && /^(취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘|그만할/.test(said)) return cancel(said);
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said }));
-    if (step === 'scene' && said) return answer(said, d => ({ ...d, scene: [said] }));
+    // 입을 자리를 글로 적으면 메모로 받는다 (행사 버튼에 없는 자리 · 「아무거나」 같은 말)
+    if (step === 'scene' && said) return answer(said, d => ({ ...d, sceneMemo: said }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
     if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }));
     if ((step === 'source' || step === 'cand') && att.length) return answer(said || '이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att] }), att);
@@ -1000,7 +1003,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           </span>
         </>;
       }
-      case 'scene': return <SceneForm onDone={s => {
+      case 'scene': return <SceneForm onSkip={() => answer('알아서 골라 주세요.', x => ({ ...x, sceneSkip: true }))} onDone={s => {
         const said = [s.date && dayLabel(s.date), s.events.join(' · '), s.place.trim(), s.memo.trim()].filter(Boolean).join(' · ');
         const next = { date: s.date || undefined, place: s.place.trim() || undefined, sceneMemo: s.memo.trim() || undefined };
         answer(said, x => ({ ...x, scene: s.events, ...next }));
