@@ -407,7 +407,7 @@ export type InfoValues = { name: string; option: string; memo: string; size: str
 export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string, values: InfoValues) => void }) {
   const [v, setV] = useState({ name: '', option: '', memo: '', size: '', shop: shop ?? '', bought: '' });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }));
-  const sum = () => [v.name, v.option, v.size && `구매 사이즈 ${v.size}`, v.shop && `마켓 ${v.shop}`, v.bought && `구매일 ${v.bought}`, v.memo && `메모: ${v.memo}`].filter(Boolean).join(' · ');
+  const sum = () => [v.name, v.option, v.size && `구매 사이즈 ${v.size}`, v.shop && `마켓 ${v.shop}`, v.bought && `구매일 ${v.bought}`, v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · ');
   return (
     <div className="opt-form">
       <label className="wide">이름<input value={v.name} maxLength={100} onChange={set('name')} placeholder="예: 아이보리 리브 니트" /></label>
@@ -415,7 +415,8 @@ export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: st
       <label>구매 사이즈<input value={v.size} maxLength={60} onChange={set('size')} /></label>
       <label>마켓<input value={v.shop} maxLength={100} onChange={set('shop')} /></label>
       <label>구매일<input type="date" value={v.bought} onChange={set('bought')} /></label>
-      <label className="wide">메모<input value={v.memo} maxLength={300} onChange={set('memo')} placeholder="예: 셋업 상하의 / 한 쌍만" /></label>
+      {/* 이 칸은 옷 기록(메모)에 남고, 프레싱 룸이 분류 · 상품컷을 만들 때 가장 먼저 따른다 */}
+      <label className="wide">프레싱 룸에 전할 말<input value={v.memo} maxLength={300} onChange={set('memo')} placeholder="예: 한 쌍만 / 총장을 소매 길이까지 줄인 모습으로 / 셋업 상의만" /></label>
       <button type="button" className="strong" disabled={!sum()} onClick={() => onDone(sum(), v)}>붙이기</button>
     </div>
   );

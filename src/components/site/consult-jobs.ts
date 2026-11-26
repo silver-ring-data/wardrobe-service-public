@@ -113,7 +113,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)]];
       }
-      case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['메모', str(i.memo)]];
+      case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['전할 말', str(i.memo)]];
       default: return [];
     }
   })();

@@ -45,13 +45,13 @@ const QUESTION: Record<StepKind, string> = {
   cand: '함께 견줄 후보도 사진이나 링크로 보여 주세요. 최대 10개까지 받을게요.',
   product: '가격이나 특이사항이 있으면 적어 주세요. 예산도 좋아요.',
   shot: '어떻게 찍어 드릴까요? 지난번 조건으로 찍거나 새로 정하실 수 있어요.',
-  info: '아시는 정보를 적어 주세요. 비워 두시면 사진을 보고 채워 드릴게요.',
+  info: '아시는 정보와 프레싱 룸에 전할 말을 적어 주세요. 비워 두시면 사진을 보고 채워 드릴게요.',
   mine: '어떤 옷을 손봐 드릴까요?',
   note: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.',
 };
-const OPT_LABEL: Partial<Record<StepKind, string>> = { base: '꼭 넣을 옷 더하기', shot: '촬영 조건 정하기', cand: '후보 더하기', product: '가격 · 메모 적기', info: '정보 더 적기' };
+const OPT_LABEL: Partial<Record<StepKind, string>> = { base: '꼭 넣을 옷 더하기', shot: '촬영 조건 정하기', cand: '후보 더하기', product: '가격 · 메모 적기', info: '정보 · 전할 말 적기' };
 /** 더할 것 버튼을 눌렀을 때 내 말풍선에 남는 말 */
-const OPT_SAY: Partial<Record<StepKind, string>> = { base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', info: '정보를 더 적을게요.' };
+const OPT_SAY: Partial<Record<StepKind, string>> = { base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', info: '정보랑 전할 말을 적을게요.' };
 const SCENES: [string, string[]][] = [
   ['언제', ['출근', '주말', '저녁', '여행']],
   ['어디서', ['실내', '야외', '면접', '전시회', '결혼식', '데이트']],
@@ -83,7 +83,7 @@ const askRows = (d: Draft): AskRow[] => ([
 function infoRows(d: Draft): AskRow[] {
   const v = d.infoOpt;
   if (!v) return [['옷 정보', d.info ?? '']];
-  return [['이름', v.name], ['색상 · 사이즈', v.option], ['구매 사이즈', v.size], ['마켓', v.shop], ['구매일', v.bought], ['메모', v.memo]];
+  return [['이름', v.name], ['색상 · 사이즈', v.option], ['구매 사이즈', v.size], ['마켓', v.shop], ['구매일', v.bought], ['전할 말', v.memo]];
 }
 const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `구매 상담(후보 ${d.cands.length}개 비교)` : FLOWS[d.flow].label;
 
