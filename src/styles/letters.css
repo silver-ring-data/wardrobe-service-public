@@ -1,0 +1,938 @@
+/* 컨시어지 상담 시안 (/ai/letters). 색은 테마 변수만 쓴다. */
+.consult {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 340px;
+  height: calc(100vh - 91px);
+  min-height: 640px;
+}
+
+/* 상담 목록: 지켜보는 쪽이라 한 톤 어둡게, 제목과 상태만 */
+.consult-list { background: var(--surface); border-right: 1px solid var(--line); padding: 22px 14px; overflow-y: auto; }
+.consult-list > .eyebrow { margin: 0 8px 12px; }
+.consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
+.consult-new:hover { border-color: var(--wood-light); }
+.consult-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.consult-list li button { position: relative; width: 100%; text-align: left; border: 0; background: none; padding: 9px 26px 9px 10px; display: grid; gap: 1px; }
+.consult-list li button:hover { background: var(--paper); }
+.consult-list li button[aria-current] { background: var(--white); }
+.consult-list li span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.consult-list li small { font-size: 10px; color: var(--muted); }
+.consult-list .dot { position: absolute; right: 10px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.consult-list .dot-busy { background: none; border: 1px solid var(--wood-light); }
+
+/* 대화: 주인공. 흰 면 */
+.consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 40px 12px; border-bottom: 1px solid var(--line); }
+.chat-head h1 { font-size: 26px; margin: 0; }
+.stylist-sign { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+.stylist-sign b { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
+.chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.msg { display: flex; }
+.msg-me { justify-content: flex-end; }
+.bubble { max-width: 78%; position: relative; }
+.bubble p { margin: 0; font-size: 14px; line-height: 1.75; word-break: keep-all; }
+.bubble time { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
+.msg-me .bubble { background: var(--soft); padding: 10px 14px 8px; }
+.msg-me .bubble time { text-align: right; }
+.msg-stylist .bubble { padding: 2px 0 0 36px; }
+.msg-stylist .bubble::before { content: var(--mark, 'M'); position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
+.bubble ul { margin: 6px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.85; color: var(--ink); }
+.offer { margin-top: 10px; min-height: 36px; font-size: 12px; border-color: var(--wood-light); }
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--paper); padding: 0 6px 0 2px; margin: 0 2px; font-size: 12px; vertical-align: 1px; }
+.chip img { width: 18px; height: 18px; object-fit: contain; }
+.typing { margin: 0; padding-left: 36px; font-size: 12px; color: var(--muted); }
+.typing span { margin-left: 4px; animation: consult-blink 1.4s infinite; }
+
+/* 부서 의뢰: 대화 사이의 가는 줄. 도착하면 결과물 카드가 붙는다 */
+.dispatch { width: 100%; }
+.dispatch-line { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 11px; color: var(--muted); }
+.dispatch-line img { width: 36px; height: 27px; object-fit: contain; opacity: .55; }
+.dispatch[data-state=working] .dispatch-line img, .dispatch[data-state=sent] .dispatch-line img { opacity: .9; }
+.dispatch-line span { flex: 1; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0; }
+.dispatch-line b { font-weight: 500; color: var(--ink); }
+.dispatch-line small { flex-basis: 100%; font-size: 10px; }
+.dispatch[data-state=working] .dispatch-line span::after, .dispatch[data-state=sent] .dispatch-line span::after { content: '···'; margin-left: 6px; color: var(--wood); animation: consult-blink 1.4s infinite; }
+.dispatch-line time { font-size: 10px; }
+@keyframes consult-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .typing span, .dispatch-line span::after { animation: none !important; } }
+
+.result { margin: 8px 0 0 46px; border: 1px solid var(--line); background: var(--paper); padding: 14px 16px 10px; }
+.result-label { margin: 0 0 10px; font-size: 10px; letter-spacing: .12em; color: var(--muted); }
+.result-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.result-board figure { margin: 0; background: var(--white); padding: 10px; display: grid; gap: 6px; }
+.result-board img { width: 100%; height: 120px; object-fit: contain; }
+.result-board figcaption { font-size: 10px; color: var(--muted); text-align: center; }
+.result-photo { position: relative; background: var(--white); display: grid; place-items: center; padding: 10px; }
+.result-photo img { max-height: 220px; object-fit: contain; }
+.verdict-stamp { position: absolute; right: 12px; top: 12px; transform: rotate(-8deg); border: 2px solid var(--accent); color: var(--accent); padding: 3px 10px; font: 600 15px 'Cormorant Garamond', serif; letter-spacing: .18em; }
+.result-verdict { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.result-verdict .pairs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.result-verdict .pairs img { width: 100%; height: 80px; object-fit: contain; background: var(--white); padding: 4px; }
+.result-note { margin: 10px 0 4px; font-size: 13px; line-height: 1.7; word-break: keep-all; }
+.result-actions { display: flex; gap: 18px; }
+.result-actions .text-link { font-size: 11px; }
+
+/* 한 통에 붙은 옵션 꼬리표 (보낸 편지와 입력 칸이 같은 모양) */
+.tags { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.tag { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; border: 1px solid var(--line); background: var(--white); padding: 2px 8px; min-height: 24px; }
+.tag img { width: 30px; height: 30px; object-fit: cover; margin: -1px 0 -1px -6px; }
+.tag button { border: 0; background: none; padding: 0 0 0 2px; color: var(--muted); }
+.tag-task { border-color: var(--wood); color: var(--wood); }
+.tag-link::before { content: '↗'; color: var(--wood); }
+.tag-scene::before { content: '상황'; font-size: 9px; color: var(--muted); }
+.tag-product::before { content: '옵션'; font-size: 9px; color: var(--muted); }
+.tag-look::before { content: '▦'; color: var(--wood); }
+
+/* 입력: 위에서 아래로 「무엇을 할지 → 필요한 것 → 하고 싶은 말」 */
+.composer { padding: 10px max(36px, calc((100% - 780px) / 2)) 14px; border-top: 1px solid var(--line); background: var(--white); }
+.flow-pick { display: flex; gap: 0; border: 1px solid var(--line); border-bottom: 0; }
+.flow-pick button { flex: 1; border: 0; background: var(--surface); padding: 7px 4px 6px; display: grid; gap: 0; text-align: center; color: var(--muted); }
+.flow-pick button + button { border-left: 1px solid var(--line); }
+.flow-pick b { font-weight: 500; font-size: 12px; }
+.flow-pick small { font-size: 9px; letter-spacing: .02em; }
+.flow-pick button:hover { color: var(--ink); }
+.flow-pick button[aria-checked=true] { background: var(--paper); color: var(--ink); box-shadow: inset 0 2px 0 var(--wood); }
+.composer-box { border: 1px solid var(--line); background: var(--paper); padding: 10px 12px 8px; }
+.composer-box > .tags { margin: 0 0 4px; }
+.steps { list-style: none; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid var(--line); display: grid; gap: 8px; }
+.steps li { display: grid; grid-template-columns: 190px 1fr; align-items: start; gap: 10px; }
+.step-q { margin: 0; padding-top: 4px; font-size: 12px; display: flex; align-items: center; gap: 7px; }
+.step-q small { font-size: 9px; color: var(--muted); }
+.step-no { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--wood-light); color: var(--wood); display: grid; place-items: center; font-size: 10px; }
+.steps li[data-done] .step-no { background: var(--wood); border-color: var(--wood); color: var(--white); }
+.opts { display: flex; flex-wrap: wrap; gap: 5px; }
+.opts button, .scene-rows button { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--white); padding: 3px 10px; font-size: 11px; min-height: 26px; }
+.opts button img { width: 24px; height: 24px; object-fit: contain; margin-left: -6px; }
+.opts button[aria-pressed=true], .scene-rows button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
+.link-input { border: 0; border-bottom: 1px solid var(--wood-light); background: none; padding: 4px 2px; font-size: 12px; min-width: 260px; outline: none; }
+.scene-rows { display: grid; gap: 4px; }
+.scene-rows div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.scene-rows span { width: 44px; font-size: 10px; color: var(--muted); }
+.scene-rows button { padding: 1px 9px; min-height: 22px; }
+.product-row, .shot-row { display: flex; flex-wrap: wrap; gap: 14px; }
+.product-row label, .shot-row label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.product-row input { width: 92px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font-size: 12px; color: var(--ink); }
+.shot-row select { border: 1px solid var(--line); background: var(--white); padding: 3px 6px; font-size: 11px; color: var(--ink); }
+.say { display: flex; align-items: flex-end; gap: 8px; }
+.say textarea { flex: 1; resize: none; border: 0; background: none; padding: 6px 2px; font-size: 14px; outline: none; }
+.say-send { display: grid; justify-items: end; gap: 2px; }
+.say-send small { font-size: 9px; color: var(--muted); }
+.say-send .button { min-height: 36px; }
+.tool { position: relative; }
+.plus { width: 34px; height: 34px; border: 1px solid var(--line); background: var(--white); font-size: 16px; }
+.pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 5; background: var(--white); border: 1px solid var(--line); box-shadow: 0 8px 22px var(--line); display: grid; min-width: 160px; }
+.pop > button { border: 0; background: none; text-align: left; padding: 9px 14px; font-size: 12px; }
+.pop > button:hover { background: var(--soft); }
+
+/* 오른쪽: Styling room + 받은 결과물 */
+.consult-side { background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: 18px 20px; display: grid; align-content: start; gap: 18px; }
+.consult-side .eyebrow { margin: 0; }
+.consult-side .small { font-size: 11px; margin: 0; text-align: center; padding: 0 20px; }
+.side-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.side-head .quiet { padding: 0; }
+.side-room { background: var(--white); border: 1px solid var(--line); padding: 14px 14px 12px; }
+.room-stage { height: 300px; display: grid; place-items: center; }
+.room-stage .look-board.is-full { height: 100%; }
+.room-hint { margin: 6px 0 0; font-size: 10px; color: var(--muted); text-align: center; }
+.room-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 10px; }
+.room-actions .button { min-height: 34px; padding: 6px 4px; font-size: 11px; }
+.side-results > .eyebrow { margin-bottom: 8px; }
+.result-group + .result-group { margin-top: 12px; }
+.group-head { margin: 0 0 5px; font-size: 11px; display: flex; align-items: baseline; gap: 5px; }
+.group-head b { font: 15px 'Cormorant Garamond', serif; }
+.group-head small { margin-left: auto; font-size: 10px; color: var(--muted); }
+.result-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.result-group button { width: 100%; display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 4px 8px 4px 4px; font-size: 12px; }
+.result-group button:hover { border-color: var(--wood-light); }
+.result-group .pic { width: 40px; height: 40px; background: var(--white); display: grid; place-items: center; }
+.result-group .pic img { width: 100%; height: 100%; object-fit: contain; }
+.result-group small { display: block; font-size: 10px; color: var(--muted); }
+
+/* 입력 칸 높이 고정: 일을 바꿔도 높이가 그대로다. 단계는 steps-area 안에서만 스크롤한다 */
+.composer-box { display: flex; flex-direction: column; height: 216px; }
+.steps-area { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 6px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.steps-area .steps { border-bottom: 0; margin: 0; padding: 0; }
+.suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.suggest .eyebrow { flex-basis: 100%; margin: 0 0 2px; }
+.suggest button { border: 1px dashed var(--line); background: none; padding: 4px 10px; font-size: 12px; color: var(--muted); }
+.suggest button:hover { color: var(--ink); border-color: var(--wood-light); }
+
+/* 시안 B: 대화 오른쪽에 위아래 꽉 찬 의뢰서 칸. 위에서 일을 고르고 맨 아래에서 보낸다 */
+.consult[data-layout=column] { grid-template-columns: 190px minmax(0, 1fr) 360px 300px; }
+.consult-compose { background: var(--paper); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding: 18px 18px 14px; }
+.consult-compose > .eyebrow { margin: 0 0 10px; }
+.consult-compose .composer { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; border: 0; background: none; }
+.consult-compose .flow-pick { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--line); }
+.consult-compose .flow-pick button { border-left: 0 !important; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 9px 4px 8px; }
+.consult-compose .flow-pick button:nth-child(3n) { border-right: 0; }
+.consult-compose .flow-pick button:nth-last-child(-n+3) { border-bottom: 0; }
+.consult-compose .composer-box { flex: 1; height: auto; min-height: 0; border-top: 0; background: var(--white); }
+.consult-compose .steps li { grid-template-columns: 1fr; gap: 6px; }
+.consult-compose .steps { gap: 14px; }
+.consult-compose .say { flex-direction: column; align-items: stretch; border-top: 0; }
+.consult-compose .say textarea { min-height: 88px; border: 1px solid var(--line); background: var(--paper); padding: 8px 10px; }
+.consult-compose .say-send { grid-template-columns: 1fr auto; align-items: center; justify-items: start; }
+.consult-compose .say-send .button { justify-self: end; }
+.consult-compose .tool { align-self: flex-start; }
+.consult-compose .suggest { flex-direction: column; align-items: stretch; }
+.consult-compose .suggest button { text-align: left; }
+.consult[data-layout=column] .room-stage { height: 240px; }
+.consult[data-layout=column] .chat-feed { padding: 24px 28px; }
+
+/* 시안 C: 목록 · 대화 · 작업대(Styling room + 의뢰서). 받은 결과물은 왼쪽 목록에서 보고 있는 상담 아래에 펼친다 */
+.consult[data-layout=bench] { grid-template-columns: 240px minmax(0, 1fr) 400px; }
+.list-results { margin: 4px 0 10px 12px; padding-left: 10px; border-left: 1px solid var(--line); }
+.list-results .result-group + .result-group { margin-top: 8px; }
+.list-results .group-head { font-size: 10px; margin-bottom: 3px; }
+.list-results .group-head b { font-size: 13px; }
+.list-results .group-head small { display: none; }
+.list-results .result-group button { grid-template-columns: 30px 1fr; gap: 8px; padding: 3px 6px 3px 3px; font-size: 11px; background: var(--paper); }
+.list-results .result-group .pic { width: 30px; height: 30px; }
+.list-results .muted { font-size: 10px; margin: 2px 0 0; }
+.consult-bench { background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; min-height: 0; }
+.consult-bench .side-room { display: grid; grid-template-columns: 150px 1fr; grid-template-rows: auto 1fr; column-gap: 12px; padding: 10px 12px; }
+.consult-bench .side-head { grid-column: 1 / -1; margin-bottom: 4px; }
+.consult-bench .room-stage { height: 170px; }
+.consult-bench .room-hint { display: none; }
+.consult-bench .room-actions { grid-template-columns: 1fr; align-content: center; margin: 0; }
+.consult-bench .consult-compose { flex: 1; border: 0; padding: 0; background: none; }
+.consult-bench .consult-compose > .eyebrow { margin: 0 0 6px; }
+.consult-bench .consult-compose .say textarea { min-height: 64px; }
+
+/* 시안 D: 목록 · 대화(넓게). 입력은 글과 첨부만, 되묻기는 대화 속 확인 카드, Styling room은 오른쪽 서랍 */
+.consult[data-layout=free] { grid-template-columns: 240px minmax(0, 1fr); }
+.consult[data-layout=free] .consult-chat { position: relative; }
+.free-input { padding: 10px max(40px, calc((100% - 780px) / 2)) 8px; border-top: 1px solid var(--line); background: var(--white); }
+.free-box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--line); background: var(--paper); padding: 6px; }
+.free-box textarea { flex: 1; resize: none; border: 0; background: none; padding: 7px 4px; font-size: 14px; outline: none; }
+.free-box .button { min-height: 38px; }
+.free-guess { margin: 5px 2px 0; min-height: 15px; font-size: 10px; color: var(--wood); }
+.bubble.confirm { max-width: 88%; }
+.task-form { margin-top: 10px; border: 1px solid var(--line); background: var(--paper); padding: 12px 14px 10px; }
+.task-form .steps { border: 0; margin: 0 0 10px; padding: 0; }
+.task-form-foot { display: flex; align-items: center; gap: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+.task-form-foot .button { min-height: 34px; }
+.task-form-foot .text-link { font-size: 11px; }
+.other-flow { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 10px; color: var(--muted); }
+.other-flow select { border: 1px solid var(--line); background: var(--white); font-size: 11px; padding: 2px 4px; color: var(--ink); }
+.confirm-done { margin-top: 6px !important; font-size: 12px !important; color: var(--wood); }
+.drawer-tab { position: absolute; right: 0; top: 50%; transform: translateY(-50%); writing-mode: vertical-rl; border: 1px solid var(--line); border-right: 0; background: var(--surface); padding: 14px 6px; font-size: 10px; letter-spacing: .16em; color: var(--muted); z-index: 4; }
+.drawer-tab[aria-expanded=true] { right: 300px; color: var(--ink); background: var(--white); }
+.drawer { position: absolute; right: 0; top: 0; bottom: 0; width: 300px; background: var(--surface); border-left: 1px solid var(--line); padding: 16px; z-index: 3; box-shadow: -10px 0 24px var(--line); overflow-y: auto; }
+.drawer .side-room { margin: 0; }
+.drawer .room-stage { height: 320px; }
+
+/* 새 상담 첫 화면: 스타일리스트 인사 + 할 수 있는 일 여섯 개 */
+.welcome { overflow-y: auto; padding: 40px max(40px, calc((100% - 720px) / 2)); display: grid; align-content: start; gap: 22px; }
+.welcome-cards { list-style: none; margin: 0 0 0 36px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.welcome-cards button { width: 100%; height: 100%; text-align: left; display: grid; gap: 4px; align-content: start; border: 1px solid var(--line); background: var(--paper); padding: 14px 16px; }
+.welcome-cards button:hover { border-color: var(--wood-light); background: var(--white); }
+.welcome-cards b { font-weight: 500; font-size: 13px; }
+.welcome-cards span { font-size: 12px; color: var(--muted); line-height: 1.6; }
+.welcome-cards small { margin-top: 4px; font-size: 10px; color: var(--wood); }
+
+/* ── 최종 방향 (Consult) ── */
+.consult-final .stylist-sign { flex-wrap: wrap; justify-content: flex-end; }
+.on-duty { font-style: normal; font-size: 10px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+.on-duty::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+/* 바로 답하기 버튼: 물음 말풍선 바로 아래 */
+.quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.quick button, .chips button { border: 1px solid var(--line); background: var(--white); padding: 5px 12px; font-size: 12px; border-radius: 16px; }
+.quick button:hover, .chips button:hover { border-color: var(--wood-light); }
+.quick button.strong, .chips button.strong { border-color: var(--wood); color: var(--wood); }
+.quick button[aria-pressed=true], .chips button[aria-pressed=true] { background: var(--soft); border-color: var(--wood); }
+.quick.follow { margin: 8px 0 0 46px; }
+.quick.follow button { border-style: dashed; color: var(--muted); }
+.quick.follow button:hover { color: var(--ink); border-style: solid; }
+.scene-quick { display: grid; gap: 5px; }
+.scene-quick > div { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.scene-quick span { width: 42px; font-size: 10px; color: var(--muted); }
+.scene-quick button { padding: 3px 11px; font-size: 11px; }
+.prod-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+.prod-quick input { width: 78px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font-size: 12px; color: var(--ink); }
+
+/* 링크 미리보기 */
+.rich-link { display: inline-grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; background: var(--white); border: 1px solid var(--line); padding: 4px 10px 4px 4px; max-width: 300px; text-align: left; }
+.rich-link img { width: 52px; height: 52px; object-fit: cover; }
+.rich-link b { display: block; font-weight: 500; font-size: 12px; }
+.rich-link small { font-size: 10px; color: var(--muted); }
+.tag .x, .rich-link .x { border: 0; background: none; color: var(--muted); padding: 0 2px; }
+
+/* 결과물 카드: 차수 넘기기 · 옷마다 피드백 */
+.result-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.result-top .result-label { margin: 0; }
+.carousel { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.carousel button { width: 24px; height: 24px; border: 1px solid var(--line); background: var(--white); border-radius: 50%; font-size: 13px; line-height: 1; }
+.result-board figure > button { border: 0; background: none; padding: 0; cursor: pointer; }
+.result-board figure[data-sel] { outline: 1px solid var(--wood); }
+.result-hint { margin: 0 0 2px; font-size: 10px; color: var(--muted); }
+.item-feedback { margin-top: 10px; padding: 10px 12px; background: var(--white); border: 1px solid var(--wood-light); display: grid; gap: 8px; }
+.item-feedback p { margin: 0; font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* 내 옷에서 고르기 */
+.picker { position: absolute; left: max(40px, calc((100% - 780px) / 2)); right: max(40px, calc((100% - 780px) / 2)); bottom: 108px; z-index: 6; background: var(--white); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--line); padding: 12px 14px; }
+.picker-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+.picker-tabs { display: flex; gap: 4px; margin: 8px 0 10px; }
+.picker-tabs button { border: 1px solid var(--line); background: none; padding: 3px 10px; font-size: 11px; }
+.picker-tabs button[aria-pressed=true] { background: var(--soft); border-color: var(--wood); }
+.picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; }
+.picker-grid button { width: 100%; border: 1px solid var(--line); background: var(--paper); padding: 6px; display: grid; gap: 4px; }
+.picker-grid button:hover { border-color: var(--wood-light); }
+.picker-grid img { width: 100%; height: 80px; object-fit: contain; }
+.picker-grid span { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 하단 메뉴: 메뉴를 열면 글 칸 자리에 정해진 일이 나온다 */
+.menu-toggle { flex: none; }
+.menu-panel { flex: 1; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.menu-panel button { border: 1px solid var(--line); background: var(--white); padding: 8px 6px; display: grid; gap: 1px; text-align: center; }
+.menu-panel button:hover { border-color: var(--wood-light); }
+.menu-panel b { font-weight: 500; font-size: 12px; }
+.menu-panel small { font-size: 9px; color: var(--muted); }
+.consult-final .welcome-cards li:last-child button { border-style: dashed; }
+
+/* 최종 방향: 목록 · 대화 · 오른쪽 칸(Styling room + 받은 자료) */
+.consult.consult-final { grid-template-columns: 220px minmax(0, 1fr) 320px; }
+.consult-side2 { background: var(--surface); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px 16px 20px; display: grid; align-content: start; gap: 16px; }
+.consult-side2 .small { font-size: 11px; margin: 0; }
+.room2 { background: var(--white); border: 1px solid var(--line); padding: 10px 12px 12px; }
+.room2-head { display: flex; justify-content: space-between; align-items: center; }
+.room2-toggle { border: 0; background: none; padding: 2px 0; display: inline-flex; align-items: baseline; gap: 8px; }
+.room2-toggle .eyebrow { margin: 0; }
+.room2-toggle small { font-size: 10px; color: var(--muted); }
+.room2-toggle i { font-style: normal; font-size: 9px; color: var(--muted); }
+.room2-head .quiet { padding: 0; }
+.room2-strip { display: flex; gap: 4px; margin: 8px 0 10px; overflow-x: auto; }
+.room2-strip img { width: 44px; height: 44px; object-fit: contain; background: var(--paper); padding: 3px; flex: none; }
+.room2-stage { height: 220px; display: grid; place-items: center; margin: 8px 0; }
+.room2-stage .look-board.is-full { height: 100%; }
+.room2-stage .small { text-align: center; padding: 0 16px; }
+.room2-list { list-style: none; margin: 0 0 10px; padding: 8px 0 0; border-top: 1px solid var(--line); display: grid; gap: 3px; }
+.room2-list li { display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 8px; font-size: 12px; }
+.room2-list img { width: 30px; height: 30px; object-fit: contain; background: var(--paper); }
+.room2-list li > button { border: 0; background: none; color: var(--muted); font-size: 14px; padding: 0 4px; }
+.room2-list li > button:hover { color: var(--ink); }
+.room2-add { display: block !important; }
+.room2-add button { width: 100%; border: 1px dashed var(--line) !important; padding: 6px !important; font-size: 11px !important; text-align: center; }
+.room2 .room-actions { grid-template-columns: 1fr 1fr 1fr; margin: 0; }
+.room2 .room-actions .button { min-height: 32px; font-size: 11px; padding: 4px; }
+
+.papers > .eyebrow { margin: 0 0 8px; }
+.paper-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.paper-filter button { border: 1px solid var(--line); background: none; padding: 2px 10px; font-size: 11px; border-radius: 12px; }
+.paper-filter button[aria-pressed=true] { background: var(--white); border-color: var(--wood); }
+.papers ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.papers li { position: relative; }
+.papers li > button:first-child { width: 100%; display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 5px 8px 5px 5px; }
+.papers li > button:first-child:hover { border-color: var(--wood-light); background: var(--white); }
+.papers .pic { width: 44px; height: 44px; background: var(--white); display: grid; place-items: center; }
+.papers .pic img { width: 100%; height: 100%; object-fit: contain; }
+.papers .what b { display: block; font-weight: 500; font-size: 12px; }
+.papers .what small { font-size: 10px; color: var(--muted); }
+.papers em { font-style: normal; font-size: 9px; color: var(--wood); border: 1px solid var(--wood-light); padding: 0 5px; white-space: nowrap; }
+.paper-put { position: absolute; right: 6px; bottom: 5px; border: 0; background: none; font-size: 10px; color: var(--wood); text-decoration: underline; padding: 0; opacity: 0; }
+.papers li:hover .paper-put, .paper-put:focus-visible { opacity: 1; }
+.picker-head span { display: inline-flex; align-items: center; gap: 8px; }
+.picker-head .button { min-height: 30px; padding: 4px 14px; font-size: 11px; }
+.picker-grid button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
+
+/* 목록 | 고른 상담의 자료 | 대화. 자료 칸은 목록 바로 옆에 붙어 고른 상담의 것만 보인다 */
+.consult.consult-final { grid-template-columns: 210px 270px minmax(0, 1fr); }
+.consult-papers { border-left: 0; border-right: 1px solid var(--line); background: var(--paper); padding: 18px 14px 20px; }
+.consult-papers .room2-stage { height: 200px; }
+.consult-final .consult-list li button[aria-current] { background: var(--paper); }
+
+/* Styling room 시트: 대화 위에 꺼내 쓰는 도구 (Styling room 자체는 옷장의 것 하나) */
+.room-sheet { position: absolute; left: max(40px, calc((100% - 780px) / 2)); right: max(40px, calc((100% - 780px) / 2)); bottom: 108px; z-index: 5; background: var(--white); border: 1px solid var(--line); box-shadow: 0 12px 34px var(--line); padding: 12px 16px 12px; }
+.room-sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.room-sheet-head b { font-weight: 500; font-size: 13px; margin-right: 8px; }
+.room-sheet-head small { font-size: 10px; color: var(--muted); }
+.room-sheet-head .quiet { padding: 4px 6px; }
+.room-sheet-body { display: grid; grid-template-columns: 220px 1fr; gap: 18px; margin: 8px 0 10px; }
+.room-sheet .room2-stage { height: 250px; margin: 0; }
+.room-sheet .room2-list { border-top: 0; padding: 0; margin: 0; align-content: start; }
+.room-sheet-foot { display: flex; justify-content: flex-end; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.room-sheet-foot small { font-size: 10px; color: var(--muted); }
+.room-sheet-foot .button { min-height: 34px; }
+.picker { z-index: 7; }
+
+/* 대화 안의 Styling room: 받은 코디 배치 · 내가 보낸 코디 · 고정 줄 */
+.consult-final .consult-chat { display: flex; flex-direction: column; min-height: 0; }
+.consult-final .chat-feed, .consult-final .welcome { flex: 1; min-height: 0; }
+.look-split { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
+.look-split-board { height: 260px; background: var(--white); padding: 8px; display: grid; place-items: center; }
+.look-split-board .look-board.is-full { height: 100%; }
+.look-split-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.look-split-list button { width: 100%; display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; text-align: left; border: 1px solid transparent; background: var(--white); padding: 4px 8px 4px 4px; font-size: 12px; }
+.look-split-list button:hover { border-color: var(--line); }
+.look-split-list li[data-sel] button { border-color: var(--wood); }
+.look-split-list img { width: 40px; height: 40px; object-fit: contain; }
+.look-attach { display: inline-grid; grid-template-columns: 96px; gap: 3px; background: var(--white); border: 1px solid var(--line); padding: 4px; }
+.look-attach-board { height: 120px; display: grid; place-items: center; }
+.look-attach-board .look-board.is-full { height: 100%; border: 0; }
+.look-attach small { font-size: 9px; color: var(--muted); text-align: center; }
+.pinned-look { display: flex; align-items: center; gap: 12px; padding: 8px max(40px, calc((100% - 780px) / 2)); border-bottom: 1px solid var(--line); background: var(--paper); }
+.pinned-look .eyebrow { margin: 0; }
+.pinned-thumbs { display: flex; gap: 3px; border: 0; background: none; padding: 0; }
+.pinned-thumbs img { width: 34px; height: 34px; object-fit: contain; background: var(--white); padding: 2px; }
+.pinned-label { font-size: 12px; }
+.pinned-look .text-link { margin-left: auto; font-size: 11px; }
+
+/* 받은 자료: 작업실별 탭 */
+.paper-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--line); margin-bottom: 10px; }
+.paper-tabs button { border: 0; background: none; padding: 6px 0 7px; font-size: 11px; color: var(--muted); display: grid; justify-items: center; gap: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.paper-tabs button small { font-size: 9px; }
+.paper-tabs button:hover { color: var(--ink); }
+.paper-tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--wood); }
+.paper-tabs button[data-empty] { opacity: .45; }
+
+/* 판정 카드 안쪽 (카드 자체의 result-verdict와 이름을 나눈다) */
+.consult-final .result.result-verdict { display: block; }
+.verdict-body { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; }
+.verdict-body .pairs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+.verdict-body .pairs img { width: 100%; height: 80px; object-fit: contain; background: var(--white); padding: 4px; }
+
+/* 바뀐 옷 표시 */
+.diff-line { flex-basis: 100%; order: 3; margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.diff-line b { font-weight: 500; font-size: 10px; color: var(--accent); letter-spacing: .04em; }
+.diff-line s { color: var(--muted); }
+.result-top { flex-wrap: wrap; }
+.look-split-list li[data-new] button { border-color: var(--accent); }
+.new-mark { font-style: normal; font-size: 9px; color: var(--white); background: var(--accent); padding: 1px 5px; margin-left: 6px; }
+.look-split-list button span { display: inline-flex; align-items: center; }
+
+/* 받은 자료: 촘촘하게 */
+.paper-tabs { grid-template-columns: none; display: flex; gap: 0; }
+.paper-tabs button { flex: 1; padding: 5px 4px 6px; grid-auto-flow: column; gap: 4px; align-items: baseline; justify-content: center; white-space: nowrap; }
+.papers li > button:first-child { grid-template-columns: 40px 1fr; gap: 9px; padding: 4px 8px 4px 4px; }
+.papers .pic { width: 40px; height: 40px; }
+.papers .what b { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.papers .what em { flex: none; font-size: 9px; font-weight: 400; padding: 0 4px; }
+.papers .what small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.papers .pic { overflow: hidden; }
+
+/* ── 결과물 카드: 예전 펼친 창의 내용을 대화 안으로 ── */
+.consult-final .result { max-width: 680px; }
+.dot-tab { width: 22px !important; height: 22px !important; font-size: 10px !important; }
+.dot-tab[aria-pressed=true] { background: var(--wood) !important; color: var(--white); border-color: var(--wood) !important; }
+.look-view .diff-line { margin: 0 0 8px; }
+.card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.card-actions .button { min-height: 32px; padding: 4px 14px; font-size: 11px; }
+.card-actions .text-link { font-size: 11px; }
+.card-actions .text-link:disabled, .card-actions .button:disabled { opacity: .55; }
+.result-photo-card .result-photo img { max-height: 300px; }
+
+.judge-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
+.judge-head b { font: 20px 'Cormorant Garamond', 'Noto Sans KR', serif; font-weight: 500; }
+.judge-head small { font-size: 11px; color: var(--muted); }
+.dups { margin-top: 10px; }
+.dups .eyebrow, .pair-look .eyebrow { margin: 0 0 6px; }
+.dups ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.dups li { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; background: var(--white); padding: 4px; }
+.dups img { width: 44px; height: 44px; object-fit: contain; }
+.dups b { display: block; font-weight: 500; font-size: 12px; }
+.dups small { font-size: 11px; color: var(--muted); }
+.pair-look { margin-top: 12px; }
+.pair-row { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; }
+.pair-row .cand { margin: 0; background: var(--white); padding: 6px; display: grid; gap: 4px; }
+.pair-row .cand img { width: 100%; height: 150px; object-fit: contain; }
+.pair-row .cand figcaption { font-size: 9px; color: var(--accent); text-align: center; }
+.pair-row .look-split { grid-template-columns: 150px 1fr; }
+.pair-row .look-split-board { height: 190px; }
+.compare-rows { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 5px; }
+.compare-rows li { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; background: var(--white); padding: 6px 10px 6px 6px; border: 1px solid transparent; }
+.compare-rows li[data-pick] { border-color: var(--accent); }
+.compare-rows img { width: 56px; height: 56px; object-fit: cover; }
+.compare-rows .what b { display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px; }
+.compare-rows .what em { font-style: normal; font-size: 9px; color: var(--white); background: var(--accent); padding: 1px 5px; }
+.compare-rows .what small { display: block; font-size: 11px; color: var(--muted); }
+.compare-rows .what small.note { font-size: 10px; }
+
+.product-body { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.product-shots { display: flex; gap: 8px; }
+.product-shots figure { margin: 0; background: var(--white); padding: 8px; display: grid; gap: 4px; }
+.product-shots img { width: 150px; height: 170px; object-fit: contain; }
+.product-shots figcaption { font-size: 10px; color: var(--muted); text-align: center; }
+.product-info .shelf { margin: 0 0 8px; font-size: 12px; color: var(--wood); }
+.product-info dl { margin: 0; display: grid; gap: 3px; }
+.product-info dl div { display: grid; grid-template-columns: 68px 1fr; font-size: 12px; }
+.product-info dt { color: var(--muted); }
+.product-info dd { margin: 0; display: flex; align-items: center; gap: 6px; }
+.product-info em, .legend em { font-style: normal; font-size: 8px; letter-spacing: .06em; padding: 0 4px; border: 1px solid var(--line); color: var(--muted); }
+.product-info em[data-by=me] { border-color: var(--wood-light); color: var(--wood); }
+.product-info .legend { margin: 8px 0 0; font-size: 10px; color: var(--muted); }
+
+.result-review { border-color: var(--accent); }
+.review-lead { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+.review-body { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; }
+.review-tries { display: flex; gap: 8px; }
+.review-tries figure { margin: 0; }
+.review-tries img { width: 150px; height: 200px; object-fit: cover; }
+.review-tries figcaption { font-size: 10px; color: var(--muted); text-align: center; }
+.review-fix { display: grid; gap: 6px; }
+.review-fix .eyebrow { margin: 0; }
+.review-fix label { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.55; }
+.review-fix label[data-off] { color: var(--muted); text-decoration: line-through; }
+.review-fix textarea { border: 1px solid var(--line); background: var(--white); padding: 6px 8px; font-size: 12px; resize: none; }
+.consult-final .papers li > button[data-review] { border-color: var(--accent); }
+
+/* 옵션 서식 (착샷 조건 · 새 옷 정보): 물음 말풍선 안에 펼친다 */
+.opt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; background: var(--white); border: 1px solid var(--line); padding: 12px 14px; max-width: 560px; }
+.opt-form label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.opt-form label.wide { grid-column: 1 / -1; }
+.opt-form select, .opt-form input { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
+.opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
+.prod-quick label.wide input { width: 200px; }
+.quick .quiet-chip { border-style: dashed; color: var(--muted); }
+.look-split-list button:disabled { opacity: 1; cursor: default; }
+.look-split-list button:disabled:hover { border-color: transparent; }
+
+/* ── 결과물 카드: 모든 종류가 같은 틀 (머리 / 그림 · 설명 / 할 일) ── */
+.rcard { margin: 8px 0 0 46px; max-width: 680px; border: 1px solid var(--line); background: var(--paper); }
+.rcard[data-tone=review] { border-color: var(--accent); }
+.rcard-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.rcard-kind { font-size: 10px; letter-spacing: .1em; color: var(--muted); white-space: nowrap; }
+.rcard-head b { font-weight: 500; font-size: 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rcard[data-tone=review] .rcard-kind { color: var(--accent); }
+.rcard-side { margin-left: auto; }
+.rcard-main { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; padding: 14px; }
+.rcard-media { position: relative; height: 240px; background: var(--white); display: grid; place-items: center; overflow: hidden; }
+.rcard-media > img { width: 100%; height: 100%; object-fit: contain; }
+.rcard-media > img.before { position: absolute; left: 6px; bottom: 6px; width: 56px; height: 64px; border: 1px solid var(--line); background: var(--white); z-index: 1; }
+.rcard-board { width: 100%; height: 100%; padding: 8px; display: grid; place-items: center; }
+.rcard-board .look-board.is-full { height: 100%; }
+.rcard-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.rcard-body .eyebrow { margin: 4px 0 0; }
+.rcard-lead { margin: 0; font-size: 15px; font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.rcard-lead small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.rcard-text { margin: 0; font-size: 13px; line-height: 1.7; word-break: keep-all; }
+.rcard-hint { font-size: 10px; color: var(--muted); }
+.rcard-hint em, .rcard-attrs em { font-style: normal; font-size: 8px; letter-spacing: .06em; padding: 0 4px; border: 1px solid var(--line); color: var(--muted); }
+.rcard-attrs em[data-by=me] { border-color: var(--wood-light); color: var(--wood); }
+.card-actions .rcard-hint { margin-left: auto; }
+
+/* 설명 칸의 줄 목록: 코디의 옷 · 겹치는 옷 · 비교 후보가 같은 모양 */
+.rcard-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rcard-rows li > button, .rcard-rows .row { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left; border: 1px solid transparent; background: var(--white); padding: 3px 8px 3px 3px; font-size: 12px; }
+.rcard-rows li > button:hover { border-color: var(--line); }
+.rcard-rows img { width: 36px; height: 36px; object-fit: contain; }
+.rcard-rows small { display: block; font-size: 10px; color: var(--muted); line-height: 1.5; }
+.rcard-rows li[data-sel] > button, .rcard-rows li[data-pick] .row { border-color: var(--wood); }
+.rcard-rows li[data-new] > button { border-color: var(--accent); }
+.rcard-attrs { margin: 0; display: grid; gap: 3px; }
+.rcard-attrs div { display: grid; grid-template-columns: 64px 1fr; font-size: 12px; }
+.rcard-attrs dt { color: var(--muted); }
+.rcard-attrs dd { margin: 0; display: flex; align-items: center; gap: 6px; }
+.rcard-checks { display: grid; gap: 6px; }
+.rcard-checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 12px; line-height: 1.55; }
+.rcard-checks label[data-off] { color: var(--muted); text-decoration: line-through; }
+.rcard-checks textarea { border: 1px solid var(--line); background: var(--white); padding: 6px 8px; font-size: 12px; resize: none; }
+.rcard .item-feedback { margin: 0 14px 12px; }
+.rcard .card-actions { margin: 0; padding: 10px 14px; }
+.rcard .diff-line { margin: 0; }
+
+/* 받은 자료: 작업실 태그 */
+.dept-tag { font-style: normal; display: inline-block; font-size: 9px; letter-spacing: .02em; padding: 0 6px; border: 1px solid var(--line); background: var(--white); color: var(--muted); margin-right: 6px; line-height: 1.6; }
+.dept-tag[data-dept=atelier] { border-color: var(--wood-light); color: var(--wood); }
+.dept-tag[data-dept=studio] { border-color: var(--metal); color: var(--metal); }
+.dept-tag[data-dept=private] { border-color: var(--accent); color: var(--accent); }
+.paper-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 8px; }
+.paper-tags .dept-tag { font-size: 10px; padding: 2px 9px; border-radius: 12px; cursor: pointer; margin: 0; }
+.paper-tags .dept-tag[aria-pressed=true] { background: var(--soft); box-shadow: inset 0 0 0 1px currentColor; }
+.paper-tags .quiet { padding: 2px 6px; font-size: 10px; }
+
+/* 고객 카드 메모 · 고객 카드 */
+.chat-head { position: relative; }
+.client-card-btn { position: relative; border: 1px solid var(--line); background: var(--white); padding: 3px 10px; font-size: 11px; margin-right: 10px; }
+.client-card-btn i { position: absolute; top: -3px; right: -3px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.client-card { position: absolute; right: 40px; top: calc(100% - 4px); z-index: 8; width: 300px; background: var(--white); border: 1px solid var(--line); box-shadow: 0 10px 30px var(--line); padding: 12px 14px; display: grid; gap: 10px; }
+.client-card-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.client-card-head b { font-weight: 500; }
+.client-card dl { margin: 0; display: grid; gap: 3px; }
+.client-card dl div { display: grid; grid-template-columns: 80px 1fr; font-size: 12px; padding: 2px 4px; }
+.client-card dl div[data-recent] { background: var(--soft); }
+.client-card dt { color: var(--muted); }
+.client-card dd { margin: 0; display: flex; gap: 6px; align-items: center; }
+.client-card dd em { font-style: normal; font-size: 9px; color: var(--accent); }
+.client-consent { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); }
+.client-card .text-link { justify-self: start; font-size: 11px; }
+
+/* 착샷 잘림 수정: 그림 칸 안에서 사진 전체가 보이게 한다 (칸보다 커지지 않게) */
+.rcard-media { display: flex; align-items: center; justify-content: center; }
+.rcard-media > img { width: auto; height: auto; max-width: 100%; max-height: 100%; }
+.rcard-media > img.before { width: 56px; height: 64px; object-fit: contain; }
+.rcard-board { height: 240px; }
+
+/* 문장마다 줄 바꿈 */
+.line { display: block; }
+
+/* 부서 메시지: 보낸 사람(직원 · 작업실) → 한마디 말풍선 → 카드. 대화처럼 읽히게 한다 */
+.consult-final .dispatch { display: grid; gap: 6px; }
+.sender { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+.sender img { width: 34px; height: 26px; object-fit: contain; opacity: .75; }
+.dispatch[data-state=working] .sender img, .dispatch[data-state=sent] .sender img { opacity: 1; }
+.sender b { font-weight: 500; color: var(--ink); font-size: 12px; }
+.sender time { margin-left: auto; font-size: 10px; }
+.dept-bubble { margin-left: 42px; max-width: 78%; background: var(--white); border: 1px solid var(--line); padding: 8px 14px; justify-self: start; }
+.dept-bubble p { margin: 0; font-size: 14px; line-height: 1.7; }
+.dept-bubble small { display: block; font-size: 10px; color: var(--muted); }
+.dept-bubble .dots { margin-left: 6px; color: var(--wood); animation: consult-blink 1.4s infinite; }
+.consult-final .rcard { margin-left: 42px; }
+.consult-final .quick.follow { margin-left: 42px; }
+
+/* 카드: 머리 대신 설명 맨 위의 제목 줄 */
+.rcard-title { margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.rcard-title b { font-weight: 500; display: inline-flex; align-items: baseline; gap: 8px; }
+.rcard-title .round { font-size: 10px; font-weight: 400; color: var(--muted); }
+.rcard-title .rcard-side { margin-left: auto; }
+.review-mark { font-style: normal; font-size: 9px; color: var(--white); background: var(--alert); padding: 1px 5px; }
+
+/* 대화 사이 안내 한 줄 */
+.msg-note { justify-content: center; }
+.client-consent b { color: var(--ink); font-weight: 500; }
+.client-consent .quiet { font-size: 10px; padding: 0 4px; }
+
+/* 다음에 할 일: 첫 버튼이 추천 */
+.rec-mark { font-style: normal; font-size: 9px; letter-spacing: .04em; margin-right: 6px; padding: 0 4px; border: 1px solid currentColor; opacity: .85; }
+.card-actions .button.primary:disabled { background: var(--soft); border-color: var(--line); color: var(--muted); opacity: 1; }
+
+/* 다음에 할 일: 카드 아래 점선 버튼. 추천은 나무색 글자와 표시 */
+.next-row { margin: 8px 0 0 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.next-chip { border: 1px dashed var(--line); background: none; padding: 5px 13px; font-size: 12px; border-radius: 16px; color: var(--muted); }
+.next-chip:hover { color: var(--ink); border-style: solid; border-color: var(--wood-light); }
+.next-chip[data-rec] { color: var(--wood); border-color: var(--wood-light); }
+.next-chip .rec-mark { border: 0; padding: 0; margin-right: 6px; font-size: 10px; color: var(--accent); }
+.next-chip:disabled { border-style: solid; color: var(--muted); opacity: .7; }
+.next-row .rcard-hint { margin-left: 6px; }
+
+/* 스타일리스트의 말도 부서 직원의 한마디와 같은 흰 말풍선. 동그라미(M)는 말풍선 바깥 왼쪽 */
+.consult-final .msg-stylist .bubble { margin-left: 42px; padding: 8px 14px 6px; background: var(--white); border: 1px solid var(--line); }
+.consult-final .msg-stylist .bubble::before { left: -42px; top: 4px; }
+.consult-final .welcome .msg-stylist .bubble { margin-left: 42px; }
+.consult-final .welcome { gap: 0; }
+.consult-final .welcome > .next-row { margin-top: 10px; }
+.consult-final .msg-stylist .bubble ul { margin-bottom: 2px; }
+
+/* 고객 카드 확인도 스타일리스트의 말: 같은 흰 말풍선, 동그라미는 바깥 왼쪽 */
+
+/* 안내 한 줄: 진행과 처리 결과 (예전 쪽지 칸의 기록처럼 가운데, 시각과 함께) */
+.date-line { display: grid; justify-items: center; gap: 2px; margin: 4px 0 6px; font-size: 11px; color: var(--muted); }
+.date-line span { padding: 3px 12px; background: var(--surface); border-radius: 3px; color: var(--ink); }
+.working-card .dots { color: var(--wood); animation: consult-blink 1.4s infinite; }
+/* 고객 카드에 적은 것: 바뀐 값은 작게, 되돌리기는 글자 버튼 */
+/* 고객 카드: 명함처럼 아이보리 면 + 얇은 실선 테두리, 둥근 모서리. 말(테두리 없음) · 의뢰서(점선)와 구분된다 */
+.consult-final .msg-stylist .bubble.card-say { background: var(--paper); border: 1px solid var(--wood-light); border-radius: 8px; padding: 10px 16px 12px; min-width: 260px; }
+.card-head { margin: 0 0 6px !important; display: flex; align-items: baseline; gap: 8px; font-size: 13px !important; line-height: 1.5 !important; }
+.card-head b { font-weight: 500; letter-spacing: .04em; color: var(--wood); }
+.card-head span { color: var(--ink); }
+.card-head button { margin-left: auto; border: 0; background: none; padding: 0; font-size: 11px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.card-head button:hover { color: var(--ink); }
+.card-rows { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); display: grid; gap: 4px; font-size: 13px; }
+.card-rows div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
+.card-rows dt { color: var(--muted); }
+.card-rows dd { margin: 0; }
+.card-rows s { color: var(--muted); }
+/* 부서가 준비하는 동안: 작업실 그림 + 하는 일 한 줄 */
+.working-card { margin-left: 42px; display: flex; align-items: center; gap: 14px; }
+.working-card img { width: 120px; height: 90px; object-fit: contain; }
+.working-card[data-state=sent] img { opacity: .6; }
+.working-card p { margin: 0; display: grid; gap: 2px; }
+.working-card b { font-weight: 400; font-size: 13px; color: var(--ink); }
+.working-card small { font-size: 11px; color: var(--muted); }
+
+/* 첫 인사 말풍선 안의 여섯 가지 일 */
+.greet-bubble { max-width: 640px !important; }
+.greet-bubble .welcome-cards { margin: 12px 0 2px; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.greet-bubble .welcome-cards button { padding: 10px 12px; background: var(--paper); }
+.greet-bubble .welcome-cards span { font-size: 11px; }
+
+/* 착샷 카드의 입은 옷: 작은 Styling room 배치 + 옷 목록 */
+.worn { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: start; margin-top: 4px; }
+.worn-board { height: 130px; background: var(--white); padding: 4px; display: grid; place-items: center; cursor: pointer; }
+.worn-board .look-board.is-full { height: 100%; }
+
+/* 그림 칸 두 개(착샷 사진 | 입은 옷 배치): 같은 크기로 나란히 */
+.rcard[data-wide] .rcard-main { grid-template-columns: 406px minmax(0, 1fr); }
+.rcard[data-wide] .rcard-media { background: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.media-cell { height: 240px; background: var(--white); display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.media-cell > img { max-width: 100%; max-height: 100%; }
+.media-cell.board { padding: 8px; cursor: pointer; }
+.media-cell.board .look-board.is-full { height: 100%; }
+.rcard:not([data-wide]) .rcard-media > .media-cell { width: 100%; }
+.worn { display: block; }
+.worn .eyebrow { margin: 2px 0 4px; }
+
+/* ── 결과물: 같은 크기의 칸을 나란히 (메신저의 사진 · 파일 여러 장처럼) ── */
+.tiles { margin: 6px 0 0 42px; display: flex; flex-wrap: wrap; gap: 8px; }
+.tile { margin: 0; width: 200px; display: grid; gap: 5px; }
+.tile-body { position: relative; height: 240px; background: var(--white); border: 1px solid var(--line); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.tile-body[data-open] { cursor: pointer; }
+.tile-body[data-open]:hover { border-color: var(--wood-light); }
+.tiles[data-tone=review] .tile:first-child .tile-body { border-color: var(--accent); }
+.tile[data-kind=photo] .tile-body > img { max-width: 100%; max-height: 100%; }
+.tile[data-kind=list] .tile-body { align-items: stretch; justify-content: stretch; }
+.board-fill { width: 100%; height: 100%; padding: 10px; display: grid; place-items: center; }
+.board-fill .look-board.is-full { height: 100%; }
+.tile-mark { position: absolute; right: 8px; top: 8px; }
+.tile figcaption { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); min-height: 22px; }
+.tile figcaption b { font-weight: 500; color: var(--ink); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile figcaption small { font-size: 10px; }
+.tile figcaption .carousel { margin-left: auto; gap: 4px; font-size: 10px; }
+.tile figcaption .carousel button { width: 20px; height: 20px; font-size: 11px; }
+
+/* 목록 칸: 옷 · 후보 한 줄씩 */
+.tile-rows { list-style: none; margin: 0; padding: 6px; width: 100%; overflow-y: auto; display: grid; gap: 3px; align-content: start; }
+.tile-rows li > button, .tile-rows .row { width: 100%; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 8px; align-items: center; text-align: left; border: 1px solid transparent; background: var(--paper); padding: 3px 6px 3px 3px; font-size: 12px; }
+.tile-rows li > button:disabled { opacity: 1; cursor: default; }
+.tile-rows li > button:not(:disabled):hover { border-color: var(--line); }
+.tile-rows img { width: 40px; height: 40px; object-fit: contain; background: var(--white); }
+.tile-rows span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-rows li[data-sel] > button, .tile-rows li[data-sel] .row { border-color: var(--wood); }
+.tile-rows li[data-new] > button { border-color: var(--accent); }
+
+/* 정보 칸 · 고칠 점 칸 */
+.tile-checks { padding: 12px 16px; width: 100%; display: grid; gap: 10px; align-content: start; }
+.tile-checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.tile-checks label[data-off] { color: var(--muted); text-decoration: line-through; }
+.tile-checks textarea { border: 1px solid var(--line); background: var(--paper); padding: 8px 10px; font-size: 14px; resize: none; }
+.consult-final .tiles + .item-feedback { margin: 8px 0 0 42px; max-width: 616px; }
+
+/* 결과 한 묶음: 맨 위 제목 하나 + 칸들. 칸 이름은 칸 안쪽 왼쪽 위 이름표 */
+.tiles-set { margin: 6px 0 0 42px; max-width: 640px; background: var(--paper); border: 1px solid var(--line); padding: 10px 12px 12px; }
+.tiles-set[data-tone=review] { border-color: var(--alert); }
+.tiles-set .tiles { margin: 0; gap: 8px; }
+.tiles-set .tile { width: 196px; }
+.tiles-title { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tiles-title b { font-weight: 500; }
+.tiles-title small { font-size: 10px; color: var(--muted); }
+.tiles-side { margin-left: auto; }
+.tiles-side .carousel { gap: 6px; font-size: 11px; }
+.tile-label { position: absolute; left: 6px; top: 6px; z-index: 2; font-size: 9px; letter-spacing: .04em; color: var(--muted); background: var(--white); border: 1px solid var(--line); padding: 1px 6px; }
+.tile[data-kind=list] .tile-body .tile-rows, .tile[data-kind=list] .tile-body .tile-checks { padding-top: 26px; }
+.tiles-set + .item-feedback { margin: 8px 0 0 42px; max-width: 640px; }
+
+/* 비교: 후보마다 한 줄 — 사진 옆에 판정 · 이름 · 이유 · 메모 · 겹치는 옷 */
+.cand-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cand-rows > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: start; background: var(--white); border: 1px solid var(--line); padding: 8px; }
+.cand-rows > li[data-pick] { border-color: var(--wood); }
+.cand-rows > li > img { width: 84px; height: 100px; object-fit: cover; }
+.cand-rows p { margin: 0; }
+.cand-name { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.cand-name b { font-weight: 500; }
+.cand-why { margin-top: 4px !important; font-size: 12px; line-height: 1.6; }
+.cand-note { font-size: 11px; color: var(--muted); }
+
+/* 후보 행: 코디 여러 벌 · 비교 후보. 행을 누르면 그 후보가 골라지고, 아래 다음에 할 일이 그 후보에 적용된다 */
+.cand-rows > li { cursor: pointer; }
+.cand-rows > li:hover { border-color: var(--wood-light); }
+.cand-rows > li[data-sel] { border-color: var(--wood); }
+.cand-rows > li[data-pick] { border-color: var(--line); }
+.cand-rows > li[data-pick][data-sel] { border-color: var(--wood); }
+/* 결과 말풍선 안 열: 선 없이 면으로 나누고, 고른 열만 월넛 선 */
+.reply-say .cand-rows > li, .reply-say .vc { background: var(--paper); border-color: transparent; }
+.reply-say .cand-rows > li:hover { border-color: var(--line); }
+.reply-say .cand-rows > li[data-sel] { border-color: var(--wood); }
+.reply-say .photo-look > li, .reply-say .photo-look > li:hover { border-color: transparent; }
+.cand-board { width: 84px; height: 110px; display: grid; place-items: center; }
+.cand-board .look-board.is-full { height: 100%; border: 0; }
+.cand-no { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--wood-light); font-size: 10px; color: var(--wood); }
+.cand-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.cand-items button { position: relative; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); padding: 2px; }
+.cand-items button[data-new] { border-color: var(--accent); }
+.cand-items img { width: 100%; height: 100%; object-fit: contain; }
+.cand-items .new-mark { position: absolute; right: -4px; top: -7px; margin: 0; font-size: 8px; padding: 0 3px; }
+.cand-rows > li:has(.cand-board) { grid-template-columns: 120px minmax(0, 1fr); }
+/* 상품 비교: 후보마다 한 열 (사진 → 판정 · 이름 → 이유) */
+/* 후보 열은 개수와 상관없이 같은 폭이라 하나든 셋이든 같은 모양이고, 말풍선은 열 수만큼 넓어진다 */
+.cand-cols { grid-auto-flow: column; grid-auto-columns: 240px; gap: 8px; }
+.cand-cols > li { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.cand-cols > li > img { width: 100%; height: 260px; object-fit: contain; background: var(--paper); }
+.cand-cols .cand-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cand-cols .cand-why { font-size: 13px; line-height: 1.6; }
+.cand-cols > li > .cand-board { width: 100%; height: 340px; padding: 8px; }
+/* 착샷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착샷 비율」) */
+/* 착샷 열은 옆 코디 열(높이 약 446px)과 높이가 같도록 3:4에 맞춰 넓힌다: 사진 320 × 427 + 안쪽 여백 */
+.photo-look { grid-template-columns: 342px 240px; }
+.photo-look > li.shot-col { padding: 10px; cursor: default; }
+.photo-look > li.shot-col > img, .cand-cols > li.shot-cand > img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; object-position: 50% 100%; background: var(--white); }
+.photo-look > li:not(.shot-col) { cursor: default; }
+/* 살까 말까: 후보 열 + 겹치는 옷 열 */
+.verdict-cols { display: flex; gap: 8px; }
+.vc { position: relative; margin: 0; flex: 0 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; background: var(--white); border: 1px solid var(--line); padding: 10px; }
+.vc img { width: 100%; height: 320px; object-fit: contain; background: var(--paper); }
+.vc .hand-off-rows { margin: 0; }
+.vc-info { flex: 0 1 320px; justify-content: flex-start; }
+.vc-info .hand-off-rows { gap: 8px; font-size: 14px; }
+.vc-info .attrs-legend { margin: 0; font-size: 11px; color: var(--muted); }
+.vc .hand-off-rows span[data-by=ai], .attrs-legend span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
+/* 판정 기호: 이름 앞에 ○ △ ✕만 (뜻은 마우스를 올리면). ○는 초록, △는 황토, ✕는 흐리게 */
+.reply-say .v-mark { font-style: normal; font-size: 19px; line-height: 1; margin-right: 6px; color: var(--hold); -webkit-text-stroke: .8px currentColor; }
+.reply-say .v-mark[data-v=buy] { color: var(--ready); }
+.reply-say .v-mark[data-v=skip] { color: var(--muted); }
+.cand-cols > li[data-v=skip] > img, .cand-cols > li[data-v=skip] > div { opacity: .55; }
+.vc .hand-off-rows div { grid-template-columns: 64px 1fr; }
+.vc .hand-off-rows dd { line-height: 1.6; }
+.cand-cols > li > div:not(.cand-board) { display: grid; gap: 6px; }
+/* 후보 열의 세부: 가격 · 소재 한 줄, 상담실이 찾은 겹치는 옷 블록 */
+.reply-say .cand-spec { margin: 0; font-size: 12px; color: var(--muted); }
+.reply-say .fact-block { margin-top: 4px; padding: 8px 12px; border-radius: 3px; display: grid; gap: 6px; font-size: 12px; }
+.reply-say .fact-block[data-by=ai] { background: color-mix(in srgb, var(--surface) 60%, transparent); }
+.reply-say .fact-head { margin: 0; line-height: 1.4; font-size: 11px; letter-spacing: .06em; color: var(--muted); }
+.reply-say .fact-block dl { margin: 0; display: grid; gap: 2px; }
+.reply-say .fact-block dl div { display: grid; grid-template-columns: 40px 1fr; gap: 8px; }
+.reply-say .fact-block dt { color: var(--muted); }
+.reply-say .fact-block dd { margin: 0; color: var(--ink); }
+.reply-say .dup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reply-say .dup-list li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; }
+.reply-say .dup-list img { width: 44px; height: 44px; object-fit: contain; background: var(--white); }
+.reply-say .dup-list span { display: grid; gap: 1px; }
+.reply-say .dup-list b { font-weight: 500; font-size: 12px; color: var(--ink); }
+.reply-say .dup-list small { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.cand-board { width: 120px; height: 160px; overflow: hidden; background: var(--white); padding: 6px; }
+.cand-board .look-board.is-full { height: 100%; max-width: 100%; }
+
+/* ═════ 11-27: 상담 데스크에 펼친 편지지 (GPT 디자인 피드백 반영) ═════
+   자리: 상담 목록(스톤) | 대화(아이보리, 본문 720 가운데). 자료는 평소 닫고 오른쪽 서랍으로 펼친다.
+   색: 글은 먹갈색(--ink), 내 말은 샌드(--soft), 스타일리스트 말은 밝은 면(--white)에 테두리 없이. 월넛(--wood)은 보내기 · 지금 고를 버튼에만. */
+/* 대화 본문 너비: 결과 칸 셋이 넉넉히 들어가게 넓히고, 글 말풍선은 읽기 좋은 폭으로 따로 막는다 */
+/* --ready · --hold는 판정 색(사도 좋다 · 한 번 더 생각). 예전 컨시어지의 --ready와 같은 초록 */
+.consult.consult-final { grid-template-columns: 220px minmax(0, 1fr); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
+html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
+.consult-final .consult-list { background: var(--surface); }
+/* 확인이 필요한 것(의뢰 확인 · 고객 카드 변경 · 확인 필요 결과)은 예전 컨시어지처럼 빨강(--alert)으로 표시한다 */
+.consult-list .dot-attn { background: var(--alert); }
+.consult-final .consult-list li button[data-attn] small { color: var(--alert); }
+.consult-final .consult-list li button { color: var(--ink); }
+.consult-final .consult-list li small { color: var(--muted); }
+.consult-final .consult-chat { background: var(--paper); position: relative; }
+.consult-final .chat-feed, .consult-final .welcome { padding-left: max(28px, calc((100% - var(--col)) / 2)); padding-right: max(28px, calc((100% - var(--col)) / 2)); }
+.consult-final .free-input { padding-left: max(28px, calc((100% - var(--col)) / 2)); padding-right: max(28px, calc((100% - var(--col)) / 2)); background: var(--paper); border-top: 0; }
+
+/* 머리: 큰 명조 제목, 그 아래 작은 담당 스타일리스트 */
+.consult-final .chat-head { align-items: center; padding: 18px max(28px, calc((100% - var(--col)) / 2)) 14px; background: var(--paper); }
+.chat-title h1 { font-size: 30px; margin: 0; line-height: 1.2; color: var(--ink); }
+.stylist-line { margin: 6px 0 0; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); border: 0; background: none; padding: 0; }
+.stylist-line:hover, .stylist-line[aria-expanded=true] { color: var(--ink); }
+/* 담당 스타일리스트 고르기 */
+.stylist-card { left: max(28px, calc((100% - var(--col)) / 2)); right: auto; width: 400px; }
+.stylist-presets { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.stylist-presets button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 1px solid var(--line); background: none; padding: 8px 10px; border-radius: 3px; }
+.stylist-presets button[aria-pressed=true] { border-color: var(--wood); background: var(--paper); }
+.stylist-presets b { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
+.stylist-presets strong { font-weight: 500; font-size: 13px; }
+.stylist-custom-head { margin: 4px 0 0; font-size: 11px; color: var(--muted); letter-spacing: .06em; }
+.stylist-custom { margin: 0; display: grid; gap: 6px; }
+.stylist-custom div { display: grid; grid-template-columns: 64px 1fr; align-items: start; font-size: 12px; }
+.stylist-custom dt { color: var(--muted); padding-top: 4px; }
+.stylist-custom dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px; }
+.stylist-custom dd button { border: 1px solid var(--line); background: none; padding: 3px 8px; font-size: 11px; border-radius: 3px; color: var(--ink); }
+.stylist-custom dd button[aria-pressed=true] { border-color: var(--wood); color: var(--wood); background: var(--paper); }
+.stylist-line b { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 12px 'Cormorant Garamond', serif; color: var(--wood); }
+.head-tools { margin-left: auto; display: flex; gap: 6px; }
+.head-tools .client-card-btn { margin: 0; background: none; border-color: var(--line); color: var(--ink); border-radius: 3px; }
+.head-tools .client-card-btn[aria-expanded=true] { background: var(--white); border-color: var(--wood-light); }
+
+/* 말: 테두리 없이 밝은 면, 글은 진하고 크게 */
+.consult-final .msg-stylist .bubble { border: 0; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; }
+.consult-final .msg-stylist .bubble p, .consult-final .msg-stylist .bubble .rcard-text { font-size: 15px; line-height: 1.85; color: var(--ink); }
+.consult-final .msg-me .bubble { background: var(--soft); border-radius: 3px; padding: 10px 16px 8px; }
+.consult-final .msg-me .bubble p { font-size: 15px; line-height: 1.8; color: var(--ink); }
+.consult-final .bubble time { font-size: 10px; color: var(--muted); }
+/* 시간은 카카오톡처럼 말풍선 바로 옆 아래에 (내 말은 왼쪽, 받은 말은 오른쪽) */
+.consult-final .bubble { position: relative; }
+.consult-final .bubble > time { position: absolute; bottom: 2px; margin: 0; white-space: nowrap; line-height: 1.2; }
+.consult-final .msg-stylist .bubble > time, .consult-final .msg-dept .bubble > time { left: calc(100% + 8px); text-align: left; }
+.consult-final .msg-me .bubble > time { right: calc(100% + 8px); text-align: right; }
+.consult-final .msg-me .bubble { max-width: min(600px, calc(100% - 70px)); }
+.consult-final .msg-stylist .bubble { max-width: min(600px, calc(100% - 42px - 60px)); }
+
+/* 확인할 것만 전표: 얇은 선, 진한 버튼 하나, 나머지는 가벼운 글자 */
+.consult-final .msg-stylist .bubble.slip { background: var(--white); border: 1px solid var(--line); }
+/* 확인이 필요한 말풍선(의뢰 확인 · 확인 필요 결과)은 같은 모양: 빨강 실선 테두리, 경고 문장은 빨강 글자 */
+.consult-final .bubble[data-attn], .consult-final .msg-stylist .bubble.slip[data-attn] { border: 1px solid var(--alert); }
+.consult-final .bubble [data-warn] { color: var(--alert); }
+.quick[data-step=confirm] { align-items: center; gap: 4px 14px; }
+.slip-primary { border: 0; background: var(--wood); color: var(--white); padding: 7px 16px; font-size: 13px; border-radius: 3px; }
+.slip-primary:hover { opacity: .9; }
+/* 진한 버튼 옆의 다른 선택지: 같은 높이의 얇은 테두리 버튼 (글자 링크 대신) */
+.slip-links { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.slip-links button { border: 1px solid var(--line); background: none; padding: 7px 14px; font-size: 13px; color: var(--ink); border-radius: 3px; }
+.slip-links button:hover { border-color: var(--wood-light); }
+
+/* 버튼 모서리는 살짝만 (알약형 대신) */
+.consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
+.consult-final .next-chip[data-rec] { border-color: var(--wood); background: none; }
+
+/* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
+/* 부서 답장의 말한 이: M 동그라미와 같은 크기 · 자리 */
+.dept-avatar { position: absolute; left: -42px; top: 4px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--wood-light); background: var(--white); overflow: hidden; }
+.dept-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 28% 22%; transform: scale(1.9); transform-origin: 28% 22%; }
+/* 맡김 말: 세부 조건은 한 단계 아래 작은 줄 */
+/* 세부 사항은 말풍선 안의 네모 블록에 담는다. 면은 흰색 대신 말풍선보다 한 톤 깊은 옅은 스톤으로 */
+.hand-off-rows { margin: 8px 0 6px; padding: 10px 14px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--surface) 60%, transparent); display: grid; gap: 4px; font-size: 13px; }
+.hand-off-rows div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
+.hand-off-rows dt { color: var(--muted); }
+.hand-off-rows dd { margin: 0; color: var(--ink); }
+/* 답장 말풍선 안의 제안서 카드와 펼친 세부 내용 */
+/* 펼쳐도 너비가 바뀌지 않게 처음부터 펼친 너비로 둔다 */
+.consult-final .reply-say { justify-self: start; margin-left: 42px; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; display: grid; gap: 10px; width: fit-content; max-width: calc(100% - 42px - 60px); }
+/* 펼친 세부 내용의 제목은 제안서 카드와 겹치므로 숨긴다 */
+.reply-say .inline-detail .tiles-title, .reply-say .tile-label { display: none; }
+/* 펼친 세부 칸: 카드 자리에 한 줄로 (칸 높이를 줄이고 줄바꿈하지 않는다) */
+.reply-say .inline-detail { position: relative; display: grid; gap: 6px; }
+.reply-say .inline-detail .tiles { margin: 0; flex-wrap: nowrap; }
+.reply-say .inline-detail .tile { width: auto; flex: 1 1 0; min-width: 360px; }
+/* 사진 칸은 세로 사진 폭만큼만, 남는 폭은 고칠 점 · 옷 목록 칸이 쓴다 */
+.reply-say .inline-detail .tile[data-kind=photo] { flex: 0 0 270px; }
+/* 검수(확인 필요): 만든 착샷은 착샷 결과와 같은 3:4 크기(320 × 427), 남는 폭은 고칠 점이 넓게 쓴다 */
+.reply-say .tiles-set[data-tone=review] .tile[data-kind=photo] { flex: 0 0 320px; min-width: 0; }
+.reply-say .tiles-set[data-tone=review] .tile-body { height: 427px; }
+.reply-say .tiles-set[data-tone=review] .tile[data-kind=photo] .tile-body > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; background: var(--white); }
+.reply-say .tiles-set[data-tone=review] .tile:not([data-kind=photo]) { flex: 1 1 420px; }
+.reply-say .inline-detail .tile-body { height: 330px; }
+.reply-say .inline-detail .tile-rows img { width: 56px; height: 56px; }
+.reply-say .inline-detail .tile-rows li > button, .reply-say .inline-detail .tile-rows .row { grid-template-columns: 56px minmax(0, 1fr) auto; font-size: 13px; }
+/* 맡김: 스타일리스트의 말이라 말풍선은 두되, 다시 확인할 일이 드문 기록이라 옅은 스톤 면에 작고 흐린 글로 */
+.consult-final .msg-stylist .bubble.order { background: color-mix(in srgb, var(--surface) 70%, transparent); border: 0; padding: 8px 14px 8px; }
+/* 상하 관계: 한 일(13px, 먹색에 가깝게) 아래에 세부 조건(11px, 더 흐리게, 한 단 들여서) */
+.consult-final .bubble.order p, .consult-final .bubble.order .line { font-size: 13px !important; line-height: 1.6 !important; color: color-mix(in srgb, var(--ink) 70%, var(--muted)) !important; }
+.consult-final .bubble.order .hand-off-rows { margin: 2px 0 0 14px; padding: 0; background: none; font-size: 11px; line-height: 1.6; gap: 0; color: var(--muted); }
+.consult-final .bubble.order .hand-off-rows div { grid-template-columns: 56px 1fr; }
+.consult-final .bubble.order .hand-off-rows dt { opacity: .75; }
+.consult-final .bubble.order .hand-off-rows dd { color: var(--muted); }
+/* 다른 말 안에 감싼 스타일리스트 말풍선(고객 카드 · 부서 의뢰서)도 보통 말풍선처럼 글 길이만큼 늘고 줄게.
+   감싼 칸이 내용 폭으로 줄어들면 말풍선의 % 최대 폭이 그 좁은 폭을 기준으로 잡혀 글이 갈라진다 */
+.consult-final .msg > .msg-stylist, .consult-final .dispatch .msg-stylist { flex: 1; min-width: 0; display: flex; align-items: flex-start; }
+.reply-say .inline-detail .tiles-set, .reply-say .inline-detail .item-feedback { margin-left: 0 !important; max-width: none; background: none; border: 0; padding: 0; }
+.letter-text { margin: 0; font-size: 15px; line-height: 1.85; color: var(--ink); }
+/* 다음에 할 일: 결과 바로 아래 왼쪽. 면 없이 점선만, 첫 번째(추천)는 월넛 점선 */
+.consult-final .next-chip { border-color: color-mix(in srgb, var(--wood-light) 55%, var(--line)); background: none; color: var(--ink); }
+.consult-final .next-chip:hover:not(:disabled) { border-color: var(--wood); }
+.see-more { border: 0; background: none; font-size: 12px; color: var(--muted); padding: 4px 2px; }
+.see-more:hover { color: var(--ink); }
+
+/* 자료 서랍: 받은 자료 목록만 오른쪽에서 펼친다. 세부 내용은 대화 안에서 펼친다 */
+.paper-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 360px; z-index: 6; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -14px 0 30px var(--line); overflow-y: auto; padding: 16px 18px 24px; display: grid; align-content: start; gap: 12px; }
+.drawer-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.drawer-head b { font-weight: 500; }
+.paper-drawer .papers > .eyebrow { display: none; }
+
+/* 입력창: 흰 면, 아이콘은 가는 선만, 글을 쓰면 보내기가 월넛으로 */
+/* 입력창: 윗줄은 글, 아랫줄은 메뉴 · 첨부와 보내기 */
+.consult-final .free-box { display: grid; grid-template-columns: auto auto 1fr auto; grid-template-areas: "text text text text" "menu tool . send"; align-items: center; gap: 2px 4px; background: var(--white); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px 6px; }
+.consult-final .free-box .menu-toggle { grid-area: menu; }
+.consult-final .free-box .tool { grid-area: tool; }
+.consult-final .free-box .menu-panel { grid-area: text; }
+.consult-final .free-box .button.primary { grid-area: send; }
+.consult-final .free-box .plus { border: 0; background: none; width: 30px; height: 30px; font-size: 17px; color: var(--muted); }
+.consult-final .free-box .plus:hover { color: var(--ink); }
+.consult-final .free-box textarea { grid-area: text; font-size: 15px; color: var(--ink); padding: 6px 4px; }
+.consult-final .free-box .button.primary { border-radius: 3px; min-height: 34px; }
+.consult-final .free-box .button.primary:disabled { background: none; border-color: var(--line); color: var(--muted); opacity: 1; }
+
+/* 전표의 진한 버튼: 바로 답하기 버튼 규칙보다 앞서게 */
+.consult-final .quick .slip-primary { background: var(--wood); border: 1px solid var(--wood); color: var(--white); border-radius: 3px; padding: 7px 16px; font-size: 13px; }
+.consult-final .quick .slip-links button { border: 1px solid var(--line); background: none; padding: 7px 14px; border-radius: 3px; font-size: 13px; }
+/* 입력창: 아이콘과 글을 한 줄 가운데로 */
