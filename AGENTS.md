@@ -67,7 +67,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 입구 `/` | `src/app/page.tsx`, `src/components/site/Entrance.tsx` | `docs/screens/entrance.md` |
 | 옷장 `/wardrobe` (진열·목록·Styling room·새 옷 넣기) | `src/components/wardrobe/`, `src/styles/boutique.css`·`building.css`·`room-tabs.css`·`catalog-grid.css`·`filters.css` | `docs/screens/wardrobe.md` |
-| 컨시어지 `/ai` | `src/components/site/AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css`, `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts` | `docs/screens/concierge.md` |
+| 컨시어지 `/ai` (상담) · `/ai/classic` (예전 방 네 칸) | `src/components/site/Consult.tsx`·`ConsultParts.tsx`·`consult-jobs.ts`, `src/styles/letters.css` · 예전: `AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css` · 서버 `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts` | `docs/screens/concierge.md` |
 | 룩북 `/lookbook` | `src/components/site/Lookbook.tsx`·`LookBoard.tsx`·`LookShot.tsx` | `docs/screens/lookbook.md` |
 | 소비 패턴 `/insights` | `src/components/site/Insights.tsx`, `src/lib/insights.ts`, `src/styles/insights.css` | `docs/screens/insights.md` |
 | 상단 메뉴·화면 설정 | `src/components/site/SiteHeader.tsx`(루트 레이아웃에서 한 번만 그린다), `src/app/settings-actions.ts`, `theme.ts` | `docs/contracts.md` |

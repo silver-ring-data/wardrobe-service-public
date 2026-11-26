@@ -4,7 +4,7 @@
 import { createContext, useContext, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
-import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
+import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
 
@@ -36,12 +36,15 @@ export type Look = { title: string; ids: number[]; reason: string; base?: number
 export type Result =
   | { type: 'look'; looks: Look[] }
   /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
-  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[] }
+  /** saved: 이미 룩북에 실은 착샷 */
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean }
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[] }
+  /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[] }
-  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][] }
+  /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다) */
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
@@ -79,7 +82,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, '정보를 확인해 주시면 진열해 드릴게요.']
+  : r.type === 'product' ? (r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, '정보를 확인해 주시면 진열해 드릴게요.'])
   : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -102,7 +105,7 @@ export function NextRow({ next, hint }: { next: Next[]; hint?: string }) {
   </>;
 }
 
-const nameOf = (id: number, items: Record<number, ProtoItem>) => SHORT[id] ?? items[id]?.name ?? '';
+const nameOf = (id: number, items: Record<number, ProtoItem>) => items[id]?.name ?? '';
 const itemsOf = (ids: number[], wardrobe: Item[]) => ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w);
 
 /**
@@ -251,7 +254,7 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string }[] };
 function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
   return <>
-    <img src={c.src} alt="" />
+    {c.src ? <img src={c.src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />}
     <div>
       <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
       {(c.price || c.material) && <p className="cand-spec">{[c.price, c.material].filter(Boolean).join(' · ')}</p>}
@@ -370,34 +373,38 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
   }
 }
 
+/** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
+export type ShotOpt = { model: string; hair: string; background: string; background_note?: string; time: string; memo?: string };
+
 /** 착샷 촬영 조건 (예전 ShotForm과 같은 선택지) */
-export function ShotForm({ onDone }: { onDone: (summary: string) => void }) {
+export function ShotForm({ onDone }: { onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>('face');
-  const [face, setFace] = useState<string>('pure');
   const [hair, setHair] = useState<string>('auto');
   const [bg, setBg] = useState<string>('studio');
   const [bgNote, setBgNote] = useState('');
   const [time, setTime] = useState<string>('auto');
   const [memo, setMemo] = useState('');
   const label = <T extends { key: string; label: string }>(xs: readonly T[], k: string) => xs.find(x => x.key === k)?.label ?? '';
-  const sum = () => [label(LOOK_MODELS, model), model === 'face' ? label(FACE_STYLES, face) : '', hair === 'auto' ? '' : label(HAIRS, hair),
+  const sum = () => [label(LOOK_MODELS, model), hair === 'auto' ? '' : label(HAIRS, hair),
     bg === 'custom' ? bgNote.trim() : label(BACKGROUNDS, bg), time === 'auto' ? '' : label(SHOT_TIMES, time), memo.trim() ? `메모: ${memo.trim()}` : ''].filter(Boolean).join(' · ');
   return (
     <div className="opt-form">
       <label>모델<select value={model} onChange={e => setModel(e.target.value)}>{LOOK_MODELS.map(m => <option key={m.key} value={m.key} disabled={'disabled' in m}>{m.label}{'disabled' in m ? ' (준비 중)' : ''}</option>)}</select></label>
-      {model === 'face' && <label>얼굴<select value={face} onChange={e => setFace(e.target.value)}>{FACE_STYLES.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>}
       <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
       <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
       {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
       <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
       <label className="wide">메모<input value={memo} maxLength={SHOT_MEMO_MAX} onChange={e => setMemo(e.target.value)} placeholder="예: 가방은 어깨에 메고, 걷는 듯한 자세로" /></label>
-      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(sum())}>이렇게 찍어 주세요</button>
+      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(sum(), { model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, ...(memo.trim() ? { memo: memo.trim() } : {}) })}>이렇게 찍어 주세요</button>
     </div>
   );
 }
 
+/** 새 옷 정보의 실제 값 (새 옷 맡기기 registerItem에 넘긴다) */
+export type InfoValues = { name: string; option: string; memo: string; size: string; shop: string; bought: string };
+
 /** 새 옷 정보 (예전 새 옷 넣기 창과 같은 칸). 비워 두면 프레싱 룸이 사진을 보고 채운다 */
-export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string) => void }) {
+export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string, values: InfoValues) => void }) {
   const [v, setV] = useState({ name: '', option: '', memo: '', size: '', shop: shop ?? '', bought: '' });
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV(x => ({ ...x, [k]: e.target.value }));
   const sum = () => [v.name, v.option, v.size && `구매 사이즈 ${v.size}`, v.shop && `마켓 ${v.shop}`, v.bought && `구매일 ${v.bought}`, v.memo && `메모: ${v.memo}`].filter(Boolean).join(' · ');
@@ -409,7 +416,7 @@ export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: st
       <label>마켓<input value={v.shop} maxLength={100} onChange={set('shop')} /></label>
       <label>구매일<input type="date" value={v.bought} onChange={set('bought')} /></label>
       <label className="wide">메모<input value={v.memo} maxLength={300} onChange={set('memo')} placeholder="예: 셋업 상하의 / 한 쌍만" /></label>
-      <button type="button" className="strong" disabled={!sum()} onClick={() => onDone(sum())}>붙이기</button>
+      <button type="button" className="strong" disabled={!sum()} onClick={() => onDone(sum(), v)}>붙이기</button>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { getItems } from '@/lib/data';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Letters, type ProtoItem } from '@/components/site/Letters';
 import { Consult } from '@/components/site/Consult';
+import { SHORT } from '@/components/site/ConsultParts';
 import '@/styles/letters.css';
 
 export const metadata: Metadata = { title: '컨시어지 · 상담 시안' };
@@ -15,7 +16,8 @@ const LAYOUTS = ['free', 'bottom', 'column', 'bench'] as const;
 async function LettersData({ layout }: { layout: Promise<string | undefined> }) {
   const { items: wardrobe } = await getItems();
   const items: Record<number, ProtoItem> = {};
-  for (const i of wardrobe) if (i.image) items[i.id] = { name: i.name, img: '/local-assets/' + i.image };
+  // 예시 옷 목록의 상품명이 길어 시안에서는 짧은 이름(SHORT)을 쓴다
+  for (const i of wardrobe) if (i.image) items[i.id] = { name: SHORT[i.id] ?? i.name, img: '/local-assets/' + i.image };
   const asked = await layout;
   const old = LAYOUTS.find(l => l === asked);
   return old ? <Letters items={items} wardrobe={wardrobe} layout={old} /> : <Consult items={items} wardrobe={wardrobe} />;

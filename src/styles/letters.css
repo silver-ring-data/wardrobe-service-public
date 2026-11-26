@@ -748,7 +748,7 @@
 /* 후보 열은 개수와 상관없이 같은 폭이라 하나든 셋이든 같은 모양이고, 말풍선은 열 수만큼 넓어진다 */
 .cand-cols { grid-auto-flow: column; grid-auto-columns: 240px; gap: 8px; }
 .cand-cols > li { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
-.cand-cols > li > img { width: 100%; height: 260px; object-fit: contain; background: var(--paper); }
+.cand-cols > li > img, .cand-cols > li > .cand-noimg { display: block; width: 100%; height: 260px; object-fit: contain; background: var(--paper); }
 .cand-cols .cand-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cand-cols .cand-why { font-size: 13px; line-height: 1.6; }
 .cand-cols > li > .cand-board { width: 100%; height: 340px; padding: 8px; }
@@ -809,6 +809,10 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-final .consult-chat { background: var(--paper); position: relative; }
 .consult-final .chat-feed, .consult-final .welcome { padding-left: max(28px, calc((100% - var(--col)) / 2)); padding-right: max(28px, calc((100% - var(--col)) / 2)); }
 .consult-final .free-input { padding-left: max(28px, calc((100% - var(--col)) / 2)); padding-right: max(28px, calc((100% - var(--col)) / 2)); background: var(--paper); border-top: 0; }
+.consult-final .consult-guest { margin: 0; padding-top: 16px; padding-bottom: 20px; font-size: 12px; color: var(--muted); }
+/* 머리 아래 한 줄 알림: 처리 결과 · AI 연결 꺼짐 */
+.consult-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 8px max(28px, calc((100% - var(--col)) / 2)); font-size: 12px; color: var(--ink); background: var(--surface); border-bottom: 1px solid var(--line); }
+.consult-notice button { border: 0; background: none; color: var(--muted); font-size: 14px; padding: 0 2px; }
 
 /* 머리: 큰 명조 제목, 그 아래 작은 담당 스타일리스트 */
 .consult-final .chat-head { align-items: center; padding: 18px max(28px, calc((100% - var(--col)) / 2)) 14px; background: var(--paper); }
@@ -853,6 +857,9 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 확인이 필요한 말풍선(의뢰 확인 · 확인 필요 결과)은 같은 모양: 빨강 실선 테두리, 경고 문장은 빨강 글자 */
 .consult-final .bubble[data-attn], .consult-final .msg-stylist .bubble.slip[data-attn] { border: 1px solid var(--alert); }
 .consult-final .bubble [data-warn] { color: var(--alert); }
+/* 준비하지 못한 까닭과 다시 맡기기 */
+.failed-why { margin: 6px 0 0; display: flex; align-items: baseline; gap: 12px; font-size: 12px; color: var(--muted); }
+.failed-why button { border: 0; background: none; padding: 0; font-size: 12px; color: var(--alert); text-decoration: underline; text-underline-offset: 3px; }
 .quick[data-step=confirm] { align-items: center; gap: 4px 14px; }
 .slip-primary { border: 0; background: var(--wood); color: var(--white); padding: 7px 16px; font-size: 13px; border-radius: 3px; }
 .slip-primary:hover { opacity: .9; }

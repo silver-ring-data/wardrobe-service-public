@@ -35,7 +35,7 @@ const bag = (page, id) => page.locator(`.svc-mount[data-job="${id}"]`).click({ t
 
 /**
  * 화면 상태 목록. 이름 → 그 상태로 만드는 함수. 화면을 새로 만들거나 구조를 바꾸면 여기에 상태를 더한다.
- * 컨시어지 예시는 /ai?demo= 로 고른다 (src/data/demo-jobs.ts): 기본(20초마다 진행) · busy · away · guest · empty
+ * 예전 컨시어지 예시는 /ai/classic?demo= 로 고른다 (src/data/demo-jobs.ts): 기본(20초마다 진행) · busy · away · guest · empty
  */
 export const STATES = [
   ['entrance', p => go(p, '/')],
@@ -47,7 +47,8 @@ export const STATES = [
   ['wardrobe-add', async p => { await go(p, '/wardrobe'); await p.locator('.tool-add').click({ timeout: 4000 }); }],
   ['wardrobe-grid', async p => { await go(p, '/wardrobe'); await view(p, 1); }],
   ['wardrobe-table', async p => { await view(p, 2); }],
-  ['concierge-busy', p => go(p, '/ai?demo=busy')],
+  ['concierge-chat', p => go(p, '/ai?demo=busy')],
+  ['concierge-busy', p => go(p, '/ai/classic?demo=busy')],
   ['concierge-open-outfit', async p => { await bag(p, 27); }, esc],
   ['concierge-open-shot', async p => { await bag(p, 34); }, esc],
   ['concierge-open-purchase', async p => { await bag(p, 33); }, esc],
@@ -55,11 +56,11 @@ export const STATES = [
   ['concierge-open-failed', async p => { await bag(p, 36); }, esc],
   ['concierge-open-running', async p => { await p.locator('.svc-mount[data-status=running]').first().click({ timeout: 4000 }); }, esc],
   ['concierge-request', async p => { await p.locator('.svc-ask').nth(2).click({ timeout: 4000 }); }, esc],
-  ['concierge-away', p => go(p, '/ai?demo=away')],
-  ['concierge-guest', p => go(p, '/ai?demo=guest')],
-  ['concierge-empty', p => go(p, '/ai?demo=empty')],
+  ['concierge-away', p => go(p, '/ai/classic?demo=away')],
+  ['concierge-guest', p => go(p, '/ai/classic?demo=guest')],
+  ['concierge-empty', p => go(p, '/ai/classic?demo=empty')],
   // 100 프레싱 룸: 진열 완료와 보류를 펼친 모습, 「새 옷 맡기기」 창
-  ['concierge-pressing-done', async p => { await go(p, '/ai?demo=busy'); await p.locator('.svc-room[data-room=pressing] .svc-done .svc-mount').first().click({ timeout: 4000 }); }, esc],
+  ['concierge-pressing-done', async p => { await go(p, '/ai/classic?demo=busy'); await p.locator('.svc-room[data-room=pressing] .svc-done .svc-mount').first().click({ timeout: 4000 }); }, esc],
   ['concierge-pressing-hold', async p => { await p.locator('.svc-room[data-room=pressing] li[data-failed] .svc-mount').first().click({ timeout: 4000 }); }, esc],
   ['concierge-pressing-ask', async p => { await p.locator('.svc-room[data-room=pressing] .svc-ask').click({ timeout: 4000 }); }, esc],
   ['lookbook', p => go(p, '/lookbook')],
