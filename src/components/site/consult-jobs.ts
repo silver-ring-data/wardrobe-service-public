@@ -8,6 +8,8 @@ import { plainMarks } from '@/lib/item-marks';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { attrLabels } from '@/lib/styling-fields';
 import { cat } from '@/lib/wardrobe';
+import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
+import { readStylist } from '@/lib/stylist';
 import type { AskRow, Attach, Msg, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
 
@@ -181,9 +183,29 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
 }
 
 /** 의뢰 한 건의 말풍선들 */
-function msgsOf(j: JobView, nameOf: NameOf): Msg[] {
+/** 저장된 말 한 줄을 말풍선으로 */
+function storedMsg(m: ConsultMessageRow): Msg {
+  const d = m.data as Record<string, unknown>;
+  const at = hm(m.created_at);
+  if (m.by === 'card') return { by: 'card', at, changes: (d.changes ?? []) as Extract<Msg, { by: 'card' }>['changes'], undone: !!d.undone };
+  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined };
+  return { by: 'me', at, text: m.text, attach: d.attach as Attach[] | undefined };
+}
+
+/**
+ * 의뢰 한 건의 말풍선들. 맡길 때 저장한 대화(said)가 있으면 다시 만든 「내 말」 대신 그 대화를 보이고,
+ * 그 안의 올린 사진에는 의뢰에 저장된 사진을 차례로 채운다 (브라우저의 임시 주소는 저장하지 않는다)
+ */
+function msgsOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[] = []): Msg[] {
   const said = saidOf(j, nameOf);
   const me: Msg = { by: 'me', at: hm(j.created_at), text: said.text, attach: said.attach };
+  if (saved.length && j.kind !== 'question') {
+    const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
+    const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
+      ? { ...m, attach: m.attach.map(a => a.kind === 'photo' && !a.src ? { ...a, src: photos.shift() } : a) } : m);
+    const [, dispatch] = msgsOf(j, nameOf);
+    return [...talk, { ...dispatch, viaSlip: true } as Msg];
+  }
   if (j.kind === 'question') {
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult;
@@ -212,7 +234,11 @@ function numberRounds(msgs: Msg[]) {
 }
 
 /** 요청 목록을 상담 목록으로 (최근에 움직인 상담이 위) */
-export function talksFromJobs(jobs: JobView[], nameOf: NameOf, now = Date.now()): Talk[] {
+/**
+ * 요청 목록과 저장된 상담을 상담 목록으로 (최근에 움직인 상담이 위).
+ * 상담 표가 없으면(consults가 비면) 1단계처럼 요청만으로 묶는다
+ */
+export function talksFromJobs(jobs: JobView[], nameOf: NameOf, consults: ConsultView[] = [], now = Date.now()): Talk[] {
   const byId = new Map(jobs.map(j => [j.id, j]));
   const groups = new Map<number, JobView[]>();
   for (const j of [...jobs].sort((a, b) => a.id - b.id)) {
@@ -220,13 +246,28 @@ export function talksFromJobs(jobs: JobView[], nameOf: NameOf, now = Date.now())
     const c = consultOf(j, byId);
     groups.set(c, [...(groups.get(c) ?? []), j]);
   }
-  const talks = [...groups.entries()].map(([id, js]): Talk & { last: number } => {
-    const first = js[0];
-    const latest = js.reduce((a, b) => (a.updated_at > b.updated_at ? a : b));
+  const stored = new Map(consults.map(c => [c.id, c]));
+  const ids = new Set([...groups.keys(), ...consults.filter(c => c.messages.length).map(c => c.id)]);
+  const time = (iso: string) => new Date(iso).getTime();
+  const talks = [...ids].map((id): Talk & { last: number } => {
+    const js = groups.get(id) ?? [];
+    const c = stored.get(id);
+    const msgs = c?.messages ?? [];
+    const jobIds = new Set(js.map(j => j.id));
+    // 의뢰와 함께 맡긴 말은 그 의뢰 자리에, 나머지 말은 그 말의 시각에 놓는다
+    const entries: [number, Msg[]][] = [
+      ...js.map((j): [number, Msg[]] => [time(j.created_at), msgsOf(j, nameOf, msgs.filter(m => m.job_id === j.id))]),
+      ...msgs.filter(m => !m.job_id || !jobIds.has(m.job_id)).map((m): [number, Msg[]] => [time(m.created_at), [storedMsg(m)]]),
+    ].sort((a, b) => a[0] - b[0]);
+    const firstMe = msgs.find(m => m.by === 'me')?.text ?? '';
+    const times = [...js.map(j => time(j.updated_at)), ...msgs.map(m => time(m.created_at)), ...(c ? [time(c.updated_at)] : [])];
+    const last = Math.max(...times);
+    const started = Math.min(...js.map(j => time(j.created_at)), ...msgs.map(m => time(m.created_at)));
     return {
-      id, title: titleOf(first), updated: ago(latest.updated_at, now), started: day(first.created_at), live: true,
-      msgs: numberRounds(js.flatMap(j => msgsOf(j, nameOf))), jobs: js.map(j => j.id),
-      last: Math.max(...js.map(j => new Date(j.updated_at).getTime())),
+      id, title: c?.title || (js[0] ? titleOf(js[0]) : firstMe ? clip(firstMe, 16) : '새 상담'),
+      updated: ago(new Date(last).toISOString(), now), started: day(new Date(started).toISOString()), live: true,
+      msgs: numberRounds(entries.flatMap(([, m]) => m)), jobs: js.map(j => j.id),
+      stylist: c?.stylist ? readStylist(c.stylist) : undefined, saved: msgs.length ? Math.max(...msgs.map(m => m.id)) : 0, last,
     };
   });
   return talks.sort((a, b) => b.last - a.last).map(t => { const { last, ...talk } = t; void last; return talk; });

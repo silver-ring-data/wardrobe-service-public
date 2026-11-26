@@ -9,10 +9,11 @@ import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
-import { STYLISTS, STYLIST_AXES, axisLabel, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
+import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveShotToLookbook, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, applyPressingJob, askConcierge, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
 import { talksFromJobs } from './consult-jobs';
 import { DEPTS, InfoForm, KIND_NAME, Lines, NextHost, ResultCard, SHORT, ShotForm, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
@@ -104,10 +105,10 @@ export type Msg =
 
 /** 부서가 준비하는 동안 하는 일 */
 const DOING: Record<Dept, string> = { atelier: '코디를 고르고 있어요', studio: '착샷을 찍고 있어요', private: '꼼꼼히 살펴보고 있어요', pressing: '상품컷을 만들고 있어요' };
-/** live: 실제 요청에서 만든 상담(id = 상담 번호), jobs: 그 상담의 요청 번호들 */
-export type Talk = { id: number; title: string; updated: string; unread?: boolean; msgs: Msg[]; draft?: Draft; started?: string; stylist?: Stylist; live?: boolean; jobs?: number[] };
+/** live: 실제 요청에서 만든 상담(id = 상담 번호), jobs: 그 상담의 요청 번호들, saved: 저장된 말 중 가장 늦은 번호 (맡긴 직후 붙여 둔 말을 언제 지울지 정한다) */
+export type Talk = { id: number; title: string; updated: string; unread?: boolean; msgs: Msg[]; draft?: Draft; started?: string; stylist?: Stylist; live?: boolean; jobs?: number[]; saved?: number };
 /** n일 전 날짜(YYYY-MM-DD). 시안의 예시 상담 시작일에 쓴다 */
-const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('sv-SE'); };
 /** 상담 시작일 안내: 2026년 11월 27일 목요일 */
 const dayLine = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
@@ -342,10 +343,10 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
   );
 }
 
-/** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) */
-export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number };
-/** 아직 맡기지 않은 대화(묻는 말 · 확인 전표)와 맡긴 직후의 말. 실제 상담 뒤에 붙여 보이고, wait 요청이 목록에 나타나면 지운다 */
-type Overlay = { msgs: Msg[]; draft?: Draft; title?: string; started?: string; stylist?: Stylist; wait?: number };
+/** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
+export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number; consults?: ConsultView[] };
+/** 아직 저장하지 않은 대화(묻는 말 · 확인 전표)와 맡긴 직후의 말. 실제 상담 뒤에 붙여 보이고, wait 요청 · waitSaved 말이 목록에 나타나면 지운다 */
+type Overlay = { msgs: Msg[]; draft?: Draft; title?: string; started?: string; stylist?: Stylist; wait?: number; waitSaved?: number };
 type Res = { ok: boolean; error?: string; id?: number };
 /** 앱 안에서 AI를 부르지 않으므로(adr/0001) 맡길 결과가 없는 자유 대화는 아직 받을 곳이 없다 (2단계에서 대화 저장과 함께) */
 const NO_FREE = '지금은 코디 추천 · 착샷 · 구매 상담 · 새 옷 맡기기 · 수선을 부서에 맡겨 드릴 수 있어요. 결과가 도착한 뒤에는 그 결과에 대해 편하게 물어보셔도 돼요.';
@@ -359,8 +360,9 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
   // 요청 목록이 바뀔 때만 다시 만든다 (items는 같은 화면에서 바뀌지 않는다)
+  const liveConsults = live?.consults;
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const serverTalks = useMemo(() => liveJobs ? talksFromJobs(liveJobs, id => items[id]?.name) : [], [liveJobs]);
+  const serverTalks = useMemo(() => liveJobs ? talksFromJobs(liveJobs, id => items[id]?.name, liveConsults) : [], [liveJobs, liveConsults]);
   const [overlay, setOverlay] = useState<Record<number, Overlay>>({});
   const [demoTalks, setDemoTalks] = useState(live ? [] : TALKS);
   const merged = (t: Talk, o?: Overlay): Talk => o ? { ...t, msgs: [...t.msgs, ...o.msgs], draft: o.draft, title: o.title ?? t.title, stylist: o.stylist ?? t.stylist } : t;
@@ -379,7 +381,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   // 기본 담당은 「내 정보」에서 정하고, 상담마다 바꿀 수 있다
   // 기본 담당은 「내 정보」에서 정한다(profile의 stylist). 상담마다 머리에서 바꿀 수 있다
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
-  useEffect(() => { const p = readLS<{ stylist?: unknown; consult_memory?: boolean }>(KEYS.profile, {}); setBaseStylist(readStylist(p.stylist)); setConsent(p.consult_memory !== false); }, []);
+  useEffect(() => { const p = readLS<{ stylist?: unknown; consult_memory?: unknown }>(KEYS.profile, {}); setBaseStylist(readStylist(p.stylist)); setConsent(readMemory(p.consult_memory) !== 'off'); }, []);
   const [stylistOpen, setStylistOpen] = useState(false);
   const [openId, setOpenId] = useState(() => {
     if (!live) return 9;
@@ -424,20 +426,22 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const feed = useRef<HTMLOListElement>(null);
   const talk: Talk = talks.find(t => t.id === openId) ?? { id: openId, title: '새 상담', updated: '방금', msgs: [] };
 
-  // 맡긴 요청이 목록에 나타나면 브라우저에 붙여 둔 말을 지운다 (실제 상담이 같은 말을 다시 그린다)
+  // 맡긴 요청과 저장한 말이 목록에 나타나면 브라우저에 붙여 둔 말을 지운다 (실제 상담이 같은 말을 다시 그린다)
   useEffect(() => {
     if (!liveJobs) return;
     const have = new Set(liveJobs.map(j => j.id));
+    const saved = new Map(serverTalks.map(t => [t.id, t.saved ?? 0]));
     setOverlay(o => {
-      const gone = Object.entries(o).filter(([, v]) => v.wait && have.has(v.wait) && !v.draft).map(([k]) => k);
+      const gone = Object.entries(o).filter(([k, v]) => (v.wait || v.waitSaved) && !v.draft
+        && (!v.wait || have.has(v.wait)) && (!v.waitSaved || (saved.get(Number(k)) ?? 0) >= v.waitSaved)).map(([k]) => k);
       if (!gone.length) return o;
       const n = { ...o };
       for (const k of gone) delete n[Number(k)];
       return n;
     });
-  }, [liveJobs]);
+  }, [liveJobs, serverTalks]);
   // 준비 중인 요청이 있으면 5초마다, 없으면 30초마다 새로 읽는다
-  const waiting = !!liveJobs?.some(j => j.status === 'pending' || j.status === 'running') || Object.values(overlay).some(o => o.wait);
+  const waiting = !!liveJobs?.some(j => j.status === 'pending' || j.status === 'running') || Object.values(overlay).some(o => o.wait || o.waitSaved);
   const isLive = !!live;
   useEffect(() => {
     if (!isLive) return;
@@ -454,7 +458,12 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const st = talk.stylist ?? baseStylist;
   /** 담당의 말투로 말한다 */
   const speak = (t: string) => st.tone === 'casual' ? casual(t) : t;
-  const setTalkStylist = (x: Stylist) => patch(t => ({ ...t, stylist: { mark: x.mark, tone: x.tone, field: x.field, fit: x.fit, tries: x.tries, budget: x.budget } }));
+  const setTalkStylist = (x: Stylist) => {
+    const s: Stylist = { mark: x.mark, tone: x.tone, field: x.field, fit: x.fit, tries: x.tries, budget: x.budget };
+    patch(t => ({ ...t, stylist: s }));
+    // 저장된 상담이면 담당도 저장한다 (새 상담은 처음 저장할 때 함께)
+    if (live && openId > 0) void call(setConsultStylistAction(openId, s));
+  };
   const roomItems = room.map(id => wardrobe.find(w => w.id === id)).filter((x): x is Item => !!x);
   const roomLook: Attach | undefined = roomItems.length ? { kind: 'look', label: `Styling room 코디 ${roomItems.length}벌`, ids: roomItems.map(it => it.id) } : undefined;
 
@@ -501,20 +510,43 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       const mine = o[openId];
       const cur = base ? merged(base, mine) : { id: openId, title: mine?.title ?? '새 상담', updated: '방금', msgs: mine?.msgs ?? [], draft: mine?.draft, started: mine?.started, stylist: mine?.stylist };
       const next = f(cur);
-      return { ...o, [openId]: { msgs: next.msgs.slice(base?.msgs.length ?? 0), draft: next.draft, title: next.title, started: next.started, stylist: next.stylist, wait: mine?.wait } };
+      return { ...o, [openId]: { msgs: next.msgs.slice(base?.msgs.length ?? 0), draft: next.draft, title: next.title, started: next.started, stylist: next.stylist, wait: mine?.wait, waitSaved: mine?.waitSaved } };
     });
   };
-  /** 맡긴 요청을 기다린다. 새 상담이면 그 요청 번호가 상담 번호가 된다 */
-  const awaitJob = (id: number) => {
+  /**
+   * 맡긴 요청(job) · 저장한 말(saved)이 목록에 나타날 때까지 붙여 둔 말을 남긴다.
+   * 새 상담(음수 번호)이면 받은 상담 번호(consult)로 옮겨 연다. 상담 표가 없으면 1단계처럼 첫 요청 번호가 상담 번호다
+   */
+  const settle = (consult: number, wait: { job?: number; saved?: number }) => {
     const from = openId;
     setOverlay(o => {
       const cur = o[from];
       if (!cur) return o;
-      if (from > 0) return { ...o, [from]: { ...cur, wait: id } };
-      const { [from]: moved, ...rest } = o;
-      return { ...rest, [id]: { ...moved, wait: id } };
+      const next = { ...cur, wait: wait.job ?? cur.wait, waitSaved: wait.saved ?? cur.waitSaved };
+      if (from === consult) return { ...o, [from]: next };
+      const { [from]: _moved, ...rest } = o;
+      void _moved;
+      return { ...rest, [consult]: next };
     });
-    if (from < 0) setOpenId(id);
+    if (from !== consult) {
+      setOpenId(consult);
+      const s = overlay[from]?.stylist;
+      if (s) void setConsultStylistAction(consult, s);
+    }
+  };
+  const awaitJob = (id: number) => settle(openId > 0 ? openId : id, { job: id });
+  /** 화면에 붙여 둔 말(아직 저장 안 한 말)을 저장할 모양으로. 올린 사진의 파일 · 임시 주소는 저장하지 않는다 */
+  const toStore = (msgs: Msg[]): NewMessage[] => msgs.flatMap((m): NewMessage[] => {
+    if (m.by === 'me') return [{ by: 'me', text: m.text, data: m.attach?.length ? { attach: m.attach.map(a => ({ kind: a.kind, label: a.label, ...(a.src && !a.src.startsWith('blob:') ? { src: a.src } : {}), ...(a.site ? { site: a.site } : {}), ...(a.ids ? { ids: a.ids } : {}), ...(a.id ? { id: a.id } : {}), ...(a.url ? { url: a.url } : {}) })) } : {} }];
+    if (m.by === 'stylist') return [{ by: 'stylist', text: m.text, data: { ...(m.rows ? { rows: m.rows } : {}), ...(m.points ? { points: m.points } : {}), ...(m.step === 'confirm' ? { step: 'confirm' } : {}), ...(m.sentAt ? { sentAt: m.sentAt } : {}) } }];
+    if (m.by === 'card') return [{ by: 'card', text: '', data: { changes: m.changes, ...(m.undone ? { undone: true } : {}) } }];
+    return [];
+  });
+  /** 상담 번호: 저장된 상담이면 그 번호, 새 상담이면 지금 만든다 (표가 없으면 undefined) */
+  const consultId = async () => {
+    if (openId > 0) return openId;
+    const c = await saveConsultMessages(null, []).catch(() => null);
+    return c?.ok ? c.consult : undefined;
   };
   const open = (id: number) => { setOpenId(id); setTag(null); setStylistOpen(false); setDrawer(false); setMenu(false); setPicker(null); setSheet(false); setText(''); setAttach([]); setNotice(''); if (!live) setDemoTalks(ts => ts.map(t => t.id === id ? { ...t, unread: false } : t)); };
   const newTalk = () => {
@@ -568,8 +600,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     return { ...t, draft: undefined, msgs: dispatch ? [...msgs, { by: 'dept', at, viaSlip: true, dept: f.dept, state: 'sent', ask: askRows(d).length ? askRows(d) : [['맡긴 일', f.label]], round }] : msgs };
   };
   /** 초안을 실제 의뢰로 보낸다. 돌려받은 요청 번호(id)를 기다려 같은 상담에 붙인다 */
-  const dispatchDraft = async (d: Draft): Promise<Res> => {
-    const consult = openId > 0 ? openId : undefined;
+  const dispatchDraft = async (d: Draft, consult?: number): Promise<Res> => {
     const withConsult = (f: FormData) => { if (consult) f.set('consult', String(consult)); return f; };
     switch (d.flow) {
       case 'atelier': {
@@ -635,7 +666,16 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     if (d.shot && d.shotOpt) setLastShot({ sum: d.shot, opt: d.shotOpt });
     if (!live) return patch(t => markSent(t, at, d, true));
     setSending(true);
-    const r = await dispatchDraft(d).catch((): Res => ({ ok: false, error: '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' }));
+    const consult = await consultId();
+    const r = await dispatchDraft(d, consult).catch((): Res => ({ ok: false, error: '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' }));
+    // 맡김과 함께 그때까지의 대화(묻는 말 · 답 · 확인 전표)를 저장한다
+    let saved: number | undefined;
+    if (r.ok && r.id && consult) {
+      const base = serverTalks.find(t => t.id === openId);
+      const mine = markSent({ ...talk, msgs: talk.msgs.slice(base?.msgs.length ?? 0) }, at, d, false).msgs;
+      const s = await saveConsultMessages(consult, toStore(mine), r.id).catch(() => null);
+      saved = s?.ok ? s.last : undefined;
+    }
     setSending(false);
     // 맡기지 못했으면 까닭을 말하고 확인 전표를 다시 내민다
     if (!r.ok) return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] }));
@@ -644,7 +684,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       patch(t => { const s = markSent(t, at, d, false); return { ...s, msgs: [...s.msgs, { by: 'stylist', at, text: `${DEPTS[FLOWS[d.flow].dept].no} ${DEPTS[FLOWS[d.flow].dept].ko}에 맡겼어요.` }] }; });
     } else {
       patch(t => markSent(t, at, d, true));
-      awaitJob(r.id);
+      settle(consult ?? (openId > 0 ? openId : r.id), { job: r.id, saved });
     }
     router.refresh(); announceJobs();
   };
@@ -657,7 +697,13 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     const me: Msg = { by: 'me', at, text: said, attach: att.length ? att : undefined };
     const parent = talk.msgs.findLast(m => m.by === 'dept' && !!m.job && !!m.result && ['look', 'photo', 'verdict', 'compare'].includes(m.result.type));
     if (parent?.by !== 'dept' || !parent.job) {
-      return patch(t => ({ ...t, draft: undefined, updated: '방금', title: titled(t, said), started: since(t), msgs: [...greet(t, at), ...t.msgs, me, { by: 'stylist', at, text: NO_FREE }] }));
+      const reply: Msg[] = [...greet(talk, at), me, { by: 'stylist', at, text: NO_FREE }];
+      patch(t => ({ ...t, draft: undefined, updated: '방금', title: titled(t, said), started: since(t), msgs: [...t.msgs, ...reply] }));
+      // 결과 없는 상담의 말도 저장해 새로고침해도 남게 한다
+      const consult = await consultId();
+      const s = consult ? await saveConsultMessages(consult, toStore(reply)).catch(() => null) : null;
+      if (consult && s?.ok) { settle(consult, { saved: s.last }); router.refresh(); }
+      return;
     }
     patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, me, { by: 'typing', at }] }));
     const r = await call(askConcierge(parent.job, said));
@@ -750,7 +796,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       const said = `「${nm(id)}」 ${how === 'swap' ? '다른 걸로 바꿔 주세요' : '빼 주세요'}${why ? ` (${why}이 아쉬워요)` : ''}`;
       const look = lookWith(id);
       patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: said }] }));
-      const r = await call(requestOutfit(said, look ? look.ids.filter(x => x !== id) : [], openId > 0 ? openId : undefined));
+      const r = await call(requestOutfit(said, look ? look.ids.filter(x => x !== id) : [], await consultId()));
       if (r.ok && r.id) awaitJob(r.id);
     },
     redo: (how, fix, of) => {

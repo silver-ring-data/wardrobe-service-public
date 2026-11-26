@@ -387,12 +387,13 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 .profile-stylists button[aria-pressed=true] { border-color: var(--wood); background: var(--white); }
 .profile-stylists b { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 15px 'Cormorant Garamond', serif; color: var(--wood); }
 .profile-stylists strong { font-weight: 500; font-size: 14px; }
+.profile-mode { display: grid; gap: 2px; }
+.profile-mode small { font-size: 11px; color: var(--muted); }
 .profile-axes { margin: 0; display: grid; gap: 12px; }
 .profile-axes div { display: grid; grid-template-columns: 90px 1fr; align-items: start; }
 .profile-axes dt { font-size: 12px; color: var(--muted); padding-top: 8px; }
 .profile-axes dd { margin: 0; }
 .profile-axes dd .mood { margin: 0 6px 6px 0; }
-.profile-switch { display: flex; align-items: center; gap: 10px; font-size: 13px; }
 
 /* 내 정보 테마 선택: 옷 정보 수정용 색 칩 규칙(.swatches span)이 덮어쓰지 않게 되돌린다. */
 .profile-page .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }

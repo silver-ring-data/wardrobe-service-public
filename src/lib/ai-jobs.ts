@@ -11,6 +11,7 @@ import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } f
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
+import { ConsultStoreMissing, ensureConsult } from '@/lib/consults';
 import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -75,6 +76,7 @@ type JobPhoto = { buf: Blob | Buffer; type: string };
 /** 작업을 넣는다. 사진이 여러 장이면(비교 후보) 첫 장을 image에, 전부를 input.images에 순서대로 둔다 */
 export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: JobPhoto | JobPhoto[]): Promise<number> {
   const client = db();
+  input = await withConsult(kind, input);
   const photos = image ? (Array.isArray(image) ? image : [image]) : [];
   const paths: string[] = [];
   for (const [i, p] of photos.entries()) {
@@ -91,6 +93,26 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
     .insert({ kind, input: withLog(paths.length > 1 ? { ...input, images: paths } : input, 'received'), image: paths[0] ?? null }).select('id').single();
   if (error) throw new JobError('작업을 저장하지 못했습니다: ' + error.message);
   return data.id;
+}
+
+/**
+ * 모든 의뢰는 상담에 속한다 (docs/adr/0017): input.consult가 있는 상담이면 그대로, 없으면 새 상담을 만든다.
+ * 이어 묻기는 원래 의뢰의 상담에 들어간다. 얼굴 샘플은 상담에 넣지 않는다.
+ * 상담 표가 아직 없으면(마이그레이션 전) 상담 없이 넣는다
+ */
+async function withConsult(kind: JobKind, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (kind === 'model_samples') return input;
+  try {
+    let asked = Number(input.consult) || undefined;
+    if (kind === 'question') {
+      const { data } = await db().from('ai_jobs').select('input').eq('id', Number(input.parent_id)).maybeSingle();
+      asked = Number((data?.input as Record<string, unknown> | undefined)?.consult) || undefined;
+    }
+    return { ...input, consult: await ensureConsult(asked) };
+  } catch (e) {
+    if (e instanceof ConsultStoreMissing) return input;
+    throw e;
+  }
 }
 
 /** 이어서 묻기의 질문들 (오래된 순) */

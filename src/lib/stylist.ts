@@ -31,3 +31,17 @@ export const readStylist = (v: unknown): Stylist => {
   const s = v as Partial<Stylist> | undefined;
   return s && s.mark && s.tone ? { ...STYLISTS[0], ...s } as Stylist : STYLISTS[0];
 };
+
+/**
+ * 상담에서 알게 된 정보(치수 · 취향)를 내 정보에 적는 방식. 내 정보(profile 데이터)의 `consult_memory` 키 (docs/adr/0017).
+ * ask: 바뀔 때 물어보기(기본) · auto: 바로 적고 되돌리기 · off: 적지 않기
+ */
+export type MemoryMode = 'ask' | 'auto' | 'off';
+export const MEMORY_MODES: [MemoryMode, string, string][] = [
+  ['ask', '바뀔 때 물어보기', '「몸무게 55 → 52로 적어 둘까요?」처럼 여쭤보고, 네를 누르면 적어요.'],
+  ['auto', '바로 적기', '바로 적고, 상담 화면에서 되돌릴 수 있어요.'],
+  ['off', '적지 않기', '그 상담 안에서만 참고하고 내 정보에는 남기지 않아요.'],
+];
+/** 저장값을 읽는다. 예전 켜기/끄기 값은 true → 바로 적기, false → 적지 않기 */
+export const readMemory = (v: unknown): MemoryMode =>
+  v === true ? 'auto' : v === false ? 'off' : MEMORY_MODES.some(([k]) => k === v) ? v as MemoryMode : 'ask';

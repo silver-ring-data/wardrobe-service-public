@@ -1,0 +1,75 @@
+import 'server-only';
+// 컨시어지 상담과 그 대화 (docs/adr/0017). 의뢰(ai_jobs)는 input.consult로 상담을 가리킨다.
+// 표가 아직 없으면(마이그레이션 20261127000000_consults 전) 읽기는 빈 목록, 쓰기는 ConsultStoreMissing을 던진다.
+import { adminClient } from '@/lib/supabase/admin';
+
+export type ConsultRow = { id: number; title: string; stylist: unknown; created_at: string; updated_at: string };
+export type ConsultMessageRow = { id: number; consult_id: number; by: 'me' | 'stylist' | 'card'; text: string; data: Record<string, unknown>; job_id: number | null; created_at: string };
+/** 상담 하나와 그 말 (오래된 순) */
+export type ConsultView = ConsultRow & { messages: ConsultMessageRow[] };
+/** 저장할 말 한 줄 (화면이 보낸 값, 서버가 다듬는다) */
+export type NewMessage = { by: 'me' | 'stylist' | 'card'; text: string; data?: Record<string, unknown> };
+
+export class ConsultStoreMissing extends Error {}
+const MAX_TEXT = 2000;
+const MAX_DATA = 20_000;
+/** 표가 없을 때의 오류 (relation does not exist) */
+const missing = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || /does not exist|schema cache/i.test(e.message ?? ''));
+
+/** 최근 상담과 그 말. 표가 없으면 빈 목록 */
+export async function listConsults(limit = 60): Promise<ConsultView[]> {
+  const db = adminClient();
+  const { data, error } = await db.from('consults').select('*').order('updated_at', { ascending: false }).limit(limit);
+  if (error) { if (missing(error)) return []; throw new Error('상담을 불러오지 못했습니다: ' + error.message); }
+  const rows = (data ?? []) as ConsultRow[];
+  if (!rows.length) return [];
+  const { data: msgs, error: e2 } = await db.from('consult_messages').select('*').in('consult_id', rows.map(r => r.id)).order('id');
+  if (e2) throw new Error('상담 대화를 불러오지 못했습니다: ' + e2.message);
+  const by = new Map<number, ConsultMessageRow[]>();
+  for (const m of (msgs ?? []) as ConsultMessageRow[]) by.set(m.consult_id, [...(by.get(m.consult_id) ?? []), m]);
+  return rows.map(r => ({ ...r, messages: by.get(r.id) ?? [] }));
+}
+
+/** 새 상담을 만든다 */
+export async function createConsult(): Promise<number> {
+  const { data, error } = await adminClient().from('consults').insert({}).select('id').single();
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('상담을 만들지 못했습니다: ' + error.message); }
+  return data.id as number;
+}
+
+/** 있는 상담이면 그 번호, 없으면 새 상담 번호 */
+export async function ensureConsult(id?: number): Promise<number> {
+  if (id && Number.isInteger(id) && id > 0) {
+    const { data, error } = await adminClient().from('consults').select('id').eq('id', id).maybeSingle();
+    if (error && missing(error)) throw new ConsultStoreMissing();
+    if (data) { await touchConsult(id); return id; }
+  }
+  return createConsult();
+}
+
+/** 상담이 움직인 시각을 남긴다 (목록 순서) */
+export async function touchConsult(id: number) {
+  await adminClient().from('consults').update({ updated_at: new Date().toISOString() }).eq('id', id);
+}
+
+/** 말을 더한다. jobId가 있으면 그 의뢰와 함께 맡긴 말로 묶는다. 마지막 말의 번호를 돌려준다 */
+export async function addMessages(consultId: number, msgs: NewMessage[], jobId?: number): Promise<number> {
+  const rows = msgs.slice(0, 40).map(m => {
+    const data = m.data ?? {};
+    return {
+      consult_id: consultId, by: (['me', 'stylist', 'card'] as const).includes(m.by) ? m.by : 'me',
+      text: String(m.text ?? '').slice(0, MAX_TEXT), data: JSON.stringify(data).length > MAX_DATA ? {} : data, job_id: jobId ?? null,
+    };
+  });
+  if (!rows.length) return 0;
+  const { data, error } = await adminClient().from('consult_messages').insert(rows).select('id');
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('대화를 저장하지 못했습니다: ' + error.message); }
+  await touchConsult(consultId);
+  return Math.max(...(data ?? []).map(r => r.id as number));
+}
+
+/** 이 상담의 담당 스타일리스트를 바꾼다 (null이면 내 정보의 기본 담당) */
+export async function setConsultStylist(id: number, stylist: unknown) {
+  const { error } = await adminClient().from('consults').update({ stylist: stylist ?? null }).eq('id', id);
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('담당을 바꾸지 못했습니다: ' + error.message); }
+}

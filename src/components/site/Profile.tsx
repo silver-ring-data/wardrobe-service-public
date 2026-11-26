@@ -1,13 +1,13 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { MOODS } from '@/lib/wardrobe';
-import { STYLISTS, STYLIST_AXES, axisLabel, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
+import { MEMORY_MODES, STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type MemoryMode, type Stylist } from '@/lib/stylist';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
 
 const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
-type ProfileData = Record<string, unknown> & { moods?: string[]; avoid?: string[]; stylist?: unknown; consult_memory?: boolean };
+type ProfileData = Record<string, unknown> & { moods?: string[]; avoid?: string[]; stylist?: unknown; consult_memory?: unknown };
 
 /** 내 정보 탭. 주소의 ?tab= 으로 바로 열 수 있다(컨시어지의 「내 정보에서 기본 담당 정하기」 등) */
 const TABS = [['size', '사이즈 · 체형'], ['style', '취향'], ['stylist', '담당 스타일리스트'], ['consult', '상담 기록']] as const;
@@ -20,7 +20,7 @@ export function Profile() {
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [stylist, setStylist] = useState<Stylist>(STYLISTS[0]);
-  const [memory, setMemory] = useState(true);
+  const [memory, setMemory] = useState<MemoryMode>('ask');
   const [msg, setMsg] = useState('');
   const [store, setStore] = useState<'sync' | 'guest' | 'local'>('local');
 
@@ -29,7 +29,7 @@ export function Profile() {
     if (p.moods) setMoods(p.moods);
     if (p.avoid) setAvoid(p.avoid);
     setStylist(readStylist(p.stylist));
-    setMemory(p.consult_memory !== false);
+    setMemory(readMemory(p.consult_memory));
   };
 
   useEffect(() => {
@@ -111,8 +111,14 @@ export function Profile() {
           </section>
 
           <section className="form-section" role="tabpanel" hidden={tab !== 'consult'}>
-            <h2>상담에서 알게 된 정보</h2><p>상담 중에 말한 치수 · 좋아하는 것 · 피하는 것을 내 정보에 바로 적어 둘지 정해요. 적어 둔 뒤에도 상담 화면에서 되돌릴 수 있어요.</p>
-            <label className="profile-switch"><input type="checkbox" checked={memory} onChange={e => setMemory(e.target.checked)} />상담에서 알게 된 정보를 내 정보에 적어 두기</label>
+            <h2>상담에서 알게 된 정보</h2><p>상담 중에 말한 치수 · 좋아하는 것 · 피하는 것을 내 정보에 어떻게 적을지 정해요.</p>
+            <ul className="profile-stylists">
+              {MEMORY_MODES.map(([key, name, note]) => (
+                <li key={key}><button type="button" aria-pressed={memory === key} onClick={() => setMemory(key)}>
+                  <span className="profile-mode"><strong>{name}</strong><small>{note}</small></span>
+                </button></li>
+              ))}
+            </ul>
           </section>
 
           <button className="button primary" type="submit">내 정보 저장</button>

@@ -11,6 +11,7 @@ import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-
 import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
+import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
 const GUEST = '구경 모드에서는 쓸 수 없어요.';
@@ -375,4 +376,34 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
     const it = data as Item;
     return { ok: true, item: { ...it, src: it.image ? imgUrl(it.image) : undefined } };
   } catch (e) { return holdFailure(e); }
+}
+
+// ── 상담 (docs/adr/0017) ─────────────────────────────
+const NOT_READY = '상담 저장을 아직 준비하지 못했어요. 잠시 후 다시 시도해 주세요.';
+const consultFailure = (e: unknown): { ok: false; error: string } => e instanceof ConsultStoreMissing ? { ok: false, error: NOT_READY } : failure(e);
+
+/** 최근 상담과 대화. 주인만, Supabase가 없거나 표가 없으면 빈 목록 */
+export async function listConsultViews(): Promise<ConsultView[]> {
+  if (!(await isOwner()) || !supabaseEnabled()) return [];
+  try { return await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
+}
+
+/**
+ * 상담에 말을 더한다. consult가 없으면 새 상담을 만든다(맡기기 전에 상담 번호가 필요할 때 msgs 없이 부른다).
+ * jobId는 이 말과 함께 맡긴 의뢰. 상담 번호와 마지막 말 번호를 돌려준다
+ */
+export async function saveConsultMessages(consult: number | null, msgs: NewMessage[], jobId?: number): Promise<Result & { consult?: number; last?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  if (!supabaseEnabled()) return { ok: false, error: 'Supabase가 설정되지 않아 상담을 저장할 수 없습니다.' };
+  try {
+    const id = await ensureConsult(consult ?? undefined);
+    const job = jobId && Number.isInteger(jobId) && jobId > 0 ? jobId : undefined;
+    return { ok: true, consult: id, last: msgs.length ? await addMessages(id, msgs, job) : undefined };
+  } catch (e) { return consultFailure(e); }
+}
+
+/** 이 상담의 담당 스타일리스트를 바꾼다 */
+export async function setConsultStylistAction(consult: number, stylist: unknown): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await setConsultStylist(consult, stylist); return { ok: true }; } catch (e) { return consultFailure(e); }
 }

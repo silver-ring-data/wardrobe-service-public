@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
-import { getAiStatus, listAiJobs } from '@/app/ai-job-actions';
+import { getAiStatus, listAiJobs, listConsultViews } from '@/app/ai-job-actions';
 import { getHeld, getItems } from '@/lib/data';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Consult, type ProtoItem } from '@/components/site/Consult';
@@ -16,7 +16,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
   await connection();
   const openId = Number(await open) || undefined;
   // Hold에 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
-  const [status, jobs, { items: owned }, held] = await Promise.all([getAiStatus(), listAiJobs(), getItems(), getHeld()]);
+  const [status, jobs, consults, { items: owned }, held] = await Promise.all([getAiStatus(), listAiJobs(), listConsultViews(), getItems(), getHeld()]);
   const wardrobe = [...owned, ...held];
   const items: Record<number, ProtoItem> = {};
   for (const it of wardrobe) {
@@ -29,7 +29,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
     const name = await scene;
     return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} />;
   }
-  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId }} />;
+  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults }} />;
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {
