@@ -273,7 +273,8 @@ function guessFlow(text: string, attach: Attach[]): FlowKey | null {
   if (/수선|다시 손질|손봐|색이 .*(어둡|밝)|상품컷.*(이상|다르|어둡)/.test(text)) return 'repair';
   // 「착샷 비교」는 구매 비교가 아니라 착샷 여러 장
   if (/착샷|입은 모습/.test(text) && /비교|견줘|나란히/.test(text)) return 'studio';
-  if (/등록|맡길|맡겨|진열|새로 샀|샀어요/.test(text)) return 'pressing';
+  // 「맡겨 줘」만으로는 새 옷 맡기기로 보지 않는다 (다른 일을 맡기라는 말일 때가 많다)
+  if (/등록|새 옷|새로 (산|샀)|샀어|옷장에 (넣|맡|걸)|진열해/.test(text)) return 'pressing';
   if (/살까|사도 될|살지|구매|사려고|고민돼|비교/.test(text) || attach.some(a => a.kind === 'link')) return 'private';
   if (/착샷|입은 모습|입혀|사진으로 보여/.test(text)) return 'studio';
   if (/코디|뭐 입|입을|입고 싶|차림|조합/.test(text)) return 'atelier';
@@ -329,7 +330,8 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
 }) {
   const [tab, setTab] = useState(0);
   const [sel, setSel] = useState<number[]>(multi?.selected ?? []);
-  const list = wardrobe.filter(w => PICK_TABS[tab][1].includes(w.seg) && items[w.id]).slice(0, 60);
+  // 진열 중인 옷만 (상품컷을 기다리거나 숨긴 옷은 고르지 않는다)
+  const list = wardrobe.filter(w => PICK_TABS[tab][1].includes(w.seg) && items[w.id] && w.prepared !== false && !w.hidden).slice(0, 60);
   const pick = (w: Item) => multi ? setSel(xs => xs.includes(w.id) ? xs.filter(x => x !== w.id) : [...xs, w.id]) : onPick(w);
   return (
     <div className="picker" role="dialog" aria-label="내 옷에서 고르기">
@@ -723,6 +725,11 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
 
   /** 입력 칸에서 보내기. 묻는 중인 칸이 글로 답할 수 있는 칸이면 답으로 받는다 */
+  /** 묻는 중인 의뢰를 그만둔다 */
+  const cancel = (said: string) => {
+    const at = now();
+    patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said }, { by: 'stylist', at, text: '알겠어요. 맡기지 않을게요. 다른 도움이 필요하시면 편하게 말씀해 주세요.' }] }));
+  };
   const sendText = () => {
     let said = text.trim();
     let att = attach;
@@ -731,6 +738,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     if (url) { att = [...att, { kind: 'link', label: hostOf(url), url, site: hostOf(url) }]; said = ''; }
     if (!said && !att.length) return;
     setText(''); setAttach([]); setMenu(false); setLinkHint(false);
+    // 묻는 중에 「아니야 · 그만 · 취소 · 처음으로」라고 하면 답으로 받지 않고 그만둔다
+    if (step && said && /^(아니(야|요|에요)?|취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘/.test(said)) return cancel(said);
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said }));
     if (step === 'scene' && said) return answer(said, d => ({ ...d, scene: [said] }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
@@ -917,8 +926,11 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '이대로 맡길게요'}</button>
           <span className="slip-links">
             {opts.map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
+            {/* 꼭 물을 칸부터 다시 묻는다 (처음 건넨 말은 그대로) */}
+            <button type="button" onClick={() => answer('조건을 고칠게요.', x => ({ flow: x.flow, said: x.said, scene: [], pick: {}, cands: [] }))}>조건 고치기</button>
             {/* 맡기지 않고 대화로만 답받기 */}
             <button type="button" onClick={plain}>맡기지 말고 말로만</button>
+            <button type="button" onClick={() => cancel('그만둘게요.')}>그만두기</button>
           </span>
         </>;
       }
@@ -1090,7 +1102,8 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
                   {m.failed && <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>}
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-                  {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <div className="quick" data-step={step}>{quick()}</div>}
+                  {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <div className="quick" data-step={step}>{quick()}
+                    {step !== 'confirm' && <button type="button" className="quick-cancel" onClick={() => cancel('그만둘게요.')}>그만두기</button>}</div>}
                   <time>{m.sentAt ?? m.at}</time>
                 </div>
               )}
