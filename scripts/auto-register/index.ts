@@ -565,9 +565,24 @@ const MARK_RULE = '처음 가리킬 때 이름 대신 {{옷 id}}를 쓴다(예: 
 
 // ── 컨시어지: 이어서 묻기 ────────────────────────────
 const QUESTION_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids', 'profile_changes'],
-  properties: { answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA },
+  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids', 'profile_changes', 'handoff'],
+  properties: {
+    answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA,
+    // 대화 중 맡기기: flow가 none이 아니면 앱이 같은 상담에 바로 맡긴다 (src/lib/handoff.ts)
+    handoff: {
+      type: 'object', additionalProperties: false, required: ['flow', 'request', 'item_ids', 'title'],
+      properties: { flow: { type: 'string', enum: ['none', 'atelier', 'studio', 'repair'] }, request: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, title: { type: 'string' } },
+    },
+  },
 };
+const HANDOFF_RULE = [
+  '- handoff: 주인이 일을 해 달라고 분명히 말했을 때만 채운다(예: 「그렇게 맡겨 줘」 「착샷 만들어 줘」 「코디 골라 줘」). 채우면 앱이 그 부서에 바로 맡기므로, answer에는 「101 스타일링 아틀리에에 맡겼어요」처럼 맡겼다고 말한다. 맡길 일이 아니면 flow는 none, 나머지는 빈 값',
+  '  - atelier(코디 추천): request = 코디 요청 글(상황 · 바라는 점), item_ids = 꼭 넣을 내 옷 id',
+  '  - studio(착샷): item_ids = 입힐 내 옷 id 두 벌 이상, title = 짧은 코디 이름, request = 촬영 메모(배경 · 자세 등, 없으면 빈 값). 착샷 여러 장을 원하면 한 번에 하나만 맡기고 나머지는 answer에서 이어서 맡기겠냐고 묻는다',
+  '  - repair(상품컷 수선): item_ids = 손볼 내 옷 id 하나, request = 고칠 점',
+  '  - 옷장 목록에 없는 옷(아직 사지 않은 옷 · 추천만 한 옷)은 맡길 수 없다. 이때는 맡기지 말고 answer에 이유와 대안(비슷한 내 옷으로 찍기, 사진이나 링크로 구매 상담 받기)을 말한다',
+  '  - 구매 상담 · 새 옷 맡기기는 사진이나 링크가 필요해 여기서 맡길 수 없다. 화면에서 사진이나 링크를 올려 달라고 말한다',
+].join('\n');
 const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_image: '착샷', purchase: '구매 상담', compare: '구매 상담(후보 비교)' };
 
 /** parent: 이어 묻는 원래 요청 (상담에 바로 물었으면 null). consult: 상담의 최근 대화와 그 상담에서 맡긴 일 */
@@ -596,7 +611,7 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '- held: true인 옷은 아직 사지 않고 고민 중인 옷이다. 원래 제안에 들어 있거나 주인이 물을 때만 말한다',
-    '- 코디 추천 · 착샷 · 구매 판단처럼 부서에 맡길 일을 원하면, 대화로 간단히 답하고 「코디 추천으로 맡겨 주시면 골라 드릴게요」처럼 맡기는 길을 한 문장으로 알려 준다',
+    HANDOFF_RULE,
     CARD_RULE,
     ...(p ? ['', `[원래 요청: ${PARENT_LABEL[p.kind] ?? p.kind}]`, JSON.stringify(input), '', '[받은 제안]', JSON.stringify(p.result ?? {})] : []),
     ...(jobs.length ? ['', '[이 상담에서 맡긴 일과 결과]', ...jobs.map(j => `- ${PARENT_LABEL[j.kind] ?? j.kind}: ${JSON.stringify({ input: j.input, result: j.result })}`)] : []),
@@ -836,7 +851,9 @@ async function processLookImage(job: Job, work: string) {
       ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
-      'comment에는 매장 스타일리스트로서 이 코디의 포인트를 손님에게 건네는 한마디를 1~2문장 존댓말로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지).',
+      // 한마디는 이 의뢰를 맡은 담당의 말투로 쓴다 (기본 담당은 존댓말, 반말 담당은 반말)
+      'comment에는 담당 스타일리스트로서 이 코디의 포인트를 건네는 한마디를 1~2문장으로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지). 말투는 아래를 따른다.',
+      toneOf(job),
     ].join('\n'), [...refs, shot], {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },

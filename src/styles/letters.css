@@ -18,7 +18,11 @@
 .consult-list li span { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .consult-list li small { font-size: 10px; color: var(--muted); }
 .consult-list .dot { position: absolute; right: 10px; top: 15px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.consult-list .dot-busy { background: none; border: 1px solid var(--wood-light); }
+/* 부서에서 준비 중: 알림처럼 천천히 깜빡인다 */
+.consult-list .dot-busy { background: var(--wood); animation: busy-blink 1.4s ease-in-out infinite; }
+@keyframes busy-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .consult-list .dot-busy { animation: none; } }
+.quick .quick-cancel { border: 0; background: none; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* 대화: 주인공. 흰 면 */
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
@@ -38,8 +42,8 @@
 .msg-stylist .bubble::before { content: var(--mark, 'M'); position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
 .bubble ul { margin: 6px 0 0; padding-left: 18px; font-size: 15px; line-height: 1.85; color: var(--ink); }
 .offer { margin-top: 10px; min-height: 36px; font-size: 12px; border-color: var(--wood-light); }
-.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--paper); padding: 0 6px 0 2px; margin: 0 2px; font-size: 12px; vertical-align: 1px; }
-.chip img { width: 18px; height: 18px; object-fit: contain; }
+span.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--paper); padding: 0 6px 0 2px; margin: 0 2px; font-size: 12px; vertical-align: 1px; }
+span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .typing { margin: 0; padding-left: 36px; font-size: 12px; color: var(--muted); }
 .typing span { margin-left: 4px; animation: consult-blink 1.4s infinite; }
 

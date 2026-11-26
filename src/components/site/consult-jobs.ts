@@ -217,8 +217,11 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   }
   if (j.kind === 'question') {
     if (j.status === 'done' && j.result) {
-      const r = j.result as QuestionResult;
-      return [me, { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id }];
+      const r = j.result as QuestionResult & { handoff?: { error?: string } };
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id };
+      // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
+      const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}` }] : [];
+      return [me, answer, ...fail];
     }
     if (j.status === 'failed') return [me, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '처리하지 못했어요.', job: j.id }];
     return [me, { by: 'typing', at: hm(j.created_at) }];
@@ -229,7 +232,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const dispatch: Msg = {
     by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept, job: j.id, ask: askOf(j, nameOf),
     state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done',
-    sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, result,
+    sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
     // 결과 없이 실패한 의뢰: 까닭과 다시 맡기기
     failed: j.status === 'failed' && !result ? j.error || '처리하지 못했어요.' : undefined,
   };

@@ -64,6 +64,8 @@ export type CardActions = {
   say: (text: string) => void;
   /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
   redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product') => void;
+  /** 맡김 · 수선을 취소한다 (상품컷 결과에만, 확인 창을 거친다). label은 버튼 문구 */
+  discard?: { label: string; run: () => void };
   /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
 };
@@ -86,7 +88,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, '정보를 확인해 주시면 진열해 드릴게요.'])
+  : r.type === 'product' ? (r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
   : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -331,6 +333,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <span className="slip-links">
           <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
           <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
+          {act.discard && <button type="button" onClick={act.discard.run}>{act.discard.label}</button>}
         </span>
       </div>} />
   );
@@ -369,7 +372,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
           <figure className="vc"><img src={r.src} alt={r.before ? '고친 상품컷' : '상품컷'} /></figure>
           <figure className="vc vc-info">
             <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? 'AI가 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
-            {r.attrs.some(x => x[2] === 'ai') && <p className="attrs-legend"><span data-by="ai">AI</span>가 채운 칸이에요</p>}
+
           </figure>
         </div>
       </Tiles>
