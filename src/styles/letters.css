@@ -332,6 +332,11 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
+/* 코디 추천의 옷 고르기 단계 줄: 물음 말풍선 밖 위. 지금 단계는 진하게, 지난 단계는 옅은 나무색 */
+.chat-feed > li:has(> .step-line) { flex-wrap: wrap; }
+.step-line { flex: 1 0 100%; list-style: none; display: flex; gap: 14px; margin: 0 0 6px 42px; padding: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.step-line li[data-done] { color: var(--wood-light); }
+.step-line li[aria-current] { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(--wood); }
 /* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
@@ -1028,6 +1033,8 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .reply-say .inline-detail { position: relative; display: grid; gap: 6px; }
 .reply-say .inline-detail .tiles { margin: 0; flex-wrap: nowrap; }
 .reply-say .inline-detail .tile { width: auto; flex: 1 1 0; min-width: 360px; }
+/* Styling room 곁칸이 열려 대화가 좁을 때는 결과 칸도 줄어든다 */
+.consult-final[data-dock] .reply-say .inline-detail .tile { min-width: 220px; }
 /* 사진 칸은 세로 사진 폭만큼만, 남는 폭은 고칠 점 · 옷 목록 칸이 쓴다 */
 .reply-say .inline-detail .tile[data-kind=photo] { flex: 0 0 270px; }
 /* 검수(확인 필요): 만든 착샷은 착샷 결과와 같은 3:4 크기(320 × 427), 남는 폭은 고칠 점이 넓게 쓴다 */
