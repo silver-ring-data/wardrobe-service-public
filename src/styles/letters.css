@@ -866,6 +866,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .verdict-cols { display: flex; gap: 8px; }
 .vc { position: relative; margin: 0; flex: 0 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 8px; background: var(--white); border: 1px solid var(--line); padding: 10px; }
 .vc img { width: 100%; height: 320px; object-fit: contain; background: var(--paper); }
+/* 수선 결과의 사진 제목 (원본 · 수선한 사진) */
+.vc figcaption { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
 .vc .hand-off-rows { margin: 0; }
 .vc-info { flex: 0 1 320px; justify-content: flex-start; }
 .vc-info .hand-off-rows { gap: 8px; font-size: 14px; }
@@ -904,6 +906,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* --ready · --hold는 판정 색(사도 좋다 · 한 번 더 생각). 예전 컨시어지의 --ready와 같은 초록 */
 .consult.consult-final { grid-template-columns: 220px minmax(0, 1fr); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
+/* 상담을 열면 목록 | 흐름 지도 | 대화 */
+.consult.consult-final[data-map] { grid-template-columns: 220px 230px minmax(0, 1fr); }
 .consult-final .consult-list { background: var(--surface); }
 /* 확인이 필요한 것(의뢰 확인 · 고객 카드 변경 · 확인 필요 결과)은 예전 컨시어지처럼 빨강(--alert)으로 표시한다 */
 .consult-list .dot-attn { background: var(--alert); }
@@ -1034,11 +1038,31 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .see-more { border: 0; background: none; font-size: 12px; color: var(--muted); padding: 4px 2px; }
 .see-more:hover { color: var(--ink); }
 
-/* 자료 서랍: 받은 자료 목록만 오른쪽에서 펼친다. 세부 내용은 대화 안에서 펼친다 */
-.paper-drawer { position: absolute; top: 0; right: 0; bottom: 0; width: 360px; z-index: 6; background: var(--surface); border-left: 1px solid var(--line); box-shadow: -14px 0 30px var(--line); overflow-y: auto; padding: 16px 18px 24px; display: grid; align-content: start; gap: 12px; }
-.drawer-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
-.drawer-head b { font-weight: 500; }
-.paper-drawer .papers > .eyebrow { display: none; }
+/* 흐름 지도 (목록과 대화 사이, 이슈 #166): 맡긴 일과 자료를 줄기 · 갈래 선으로 잇는다. 그림 결은 나중에 다듬고 지금은 가는 선과 점만 */
+.consult-map { border-right: 1px solid var(--line); background: var(--paper); overflow-y: auto; padding: 18px 12px 24px; min-height: 0; }
+.consult-map .eyebrow { margin: 0 0 6px 4px; }
+.map-empty { margin: 8px 4px; font-size: 12px; color: var(--muted); }
+.map-body { position: relative; }
+.map-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.map-lines line, .map-lines path { stroke: var(--wood-light); stroke-width: 1.2; fill: none; }
+.map-start { fill: var(--wood-light); }
+.map-dot { fill: var(--paper); stroke: var(--wood); stroke-width: 1.4; }
+.map-dot[data-state=wait] { stroke: var(--muted); stroke-dasharray: 2 2; }
+.map-dot[data-state=check] { fill: var(--alert); stroke: var(--alert); }
+.map-dot[data-state=done] { fill: var(--wood); }
+.map-dot[data-state=ended] { stroke: var(--muted); fill: var(--muted); opacity: .6; }
+.map-dot[data-state=failed] { stroke: var(--alert); }
+.map-nodes { list-style: none; margin: 0; padding: 30px 0 0 calc(var(--map-w) + 4px); }
+.map-nodes li { display: flex; align-items: center; }
+.map-nodes button { width: 100%; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: center; text-align: left; border: 1px solid transparent; background: none; padding: 3px 6px 3px 3px; border-radius: 3px; }
+.map-nodes button:hover, .map-nodes button[aria-current] { background: var(--white); border-color: var(--line); }
+.map-nodes button[data-state=ended] { opacity: .55; }
+.map-pic { width: 36px; height: 36px; background: var(--white); display: grid; place-items: center; overflow: hidden; }
+.map-pic img { width: 100%; height: 100%; object-fit: contain; }
+.map-text { display: grid; gap: 1px; min-width: 0; }
+.map-text b { font-weight: 500; font-size: 12px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.map-text small { font-size: 10.5px; color: var(--muted); }
+.map-nodes button[data-state=check] small { color: var(--alert); }
 
 /* 입력창: 흰 면, 아이콘은 가는 선만, 글을 쓰면 보내기가 월넛으로 */
 /* 입력창: 윗줄은 글, 아랫줄은 메뉴 · 첨부와 보내기 */

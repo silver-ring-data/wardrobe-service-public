@@ -50,7 +50,7 @@ export type Result =
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
-  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean }
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
@@ -385,8 +385,9 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
     case 'product': return (
       <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
         <div className="verdict-cols">
-          {r.before && <figure className="vc"><img src={r.before} alt="지금 상품컷" /></figure>}
-          <figure className="vc"><img src={r.src} alt={r.before ? '고친 상품컷' : '상품컷'} /></figure>
+          {/* 수선은 원본과 수선한 사진을 나란히, 제목을 붙여 보인다 */}
+          {r.before && <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>}
+          <figure className="vc">{r.before && <figcaption>수선한 사진</figcaption>}<img src={r.src} alt={r.before ? '수선한 상품컷' : '상품컷'} /></figure>
           <figure className="vc vc-info">
             <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? 'AI가 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
 
