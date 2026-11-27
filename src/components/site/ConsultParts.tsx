@@ -71,6 +71,8 @@ export type CardActions = {
   discard?: { label: string; run: () => void };
   /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
+  /** 구매 전 확인할 것에 답한 줄들을 스타일리스트에게 보낸다 */
+  checks?: (lines: string) => void;
 };
 
 /** 문장마다 줄을 바꿔 보인다 */
@@ -286,12 +288,22 @@ function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> })
 }
 
 /** 구매 전 확인할 것 (이슈 #152): 판매자에게 그대로 물을 수 있는 문장. 없으면 그리지 않는다 */
-function BuyChecks({ checks }: { checks?: string[] }) {
+/** 구매 전 확인할 것: 항목마다 짧게 답을 적거나 「모르겠어요」를 누르고, 답한 것을 스타일리스트에게 보내 다시 봐 달라고 한다 */
+function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: string) => void }) {
+  const [ans, setAns] = useState<Record<number, string>>({});
+  const [sent, setSent] = useState(false);
   if (!checks?.length) return null;
-  return <div className="buy-checks"><b>구매 전 확인할 것</b><ul>{checks.map((c, i) => <li key={i}>{c}</li>)}</ul></div>;
+  const n = Object.values(ans).filter(v => v.trim()).length;
+  return <div className="buy-checks"><b>구매 전 확인할 것</b>
+    <ul>{checks.map((c, i) => <li key={i}><span>{c}</span>
+      {onSend && <span className="check-answers"><input value={ans[i] === '모르겠어요' ? '' : ans[i] ?? ''} maxLength={80} disabled={sent} placeholder="답 적기" aria-label={c + ' 답'} onChange={e => setAns(x => { const v = e.target.value; const { [i]: _drop, ...rest } = x; void _drop; return v.trim() ? { ...x, [i]: v } : rest; })} />
+        <button type="button" aria-pressed={ans[i] === '모르겠어요'} disabled={sent} onClick={() => setAns(x => ({ ...x, [i]: '모르겠어요' }))}>모르겠어요</button></span>}
+    </li>)}</ul>
+    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`- ${c}: ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답 보내고 다시 봐 달라기${n ? ` (${n})` : ''}`}</button>}
+  </div>;
 }
 
-function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
+function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[]; act?: CardActions }) {
   const [at, setAt] = useState(r.pick);
   return (
     <Tiles title={<b>후보 {r.options.length}개 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
@@ -302,7 +314,7 @@ function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' 
           </li>
         ))}
       </ol>
-      <BuyChecks checks={r.checks} />
+      <BuyChecks checks={r.checks} onSend={act?.checks} />
     </Tiles>
   );
 }
@@ -378,10 +390,10 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         <ol className="cand-rows cand-cols">
           <li data-v={r.verdict}><CandColumn c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
         </ol>
-        <BuyChecks checks={r.checks} />
+        <BuyChecks checks={r.checks} onSend={act.checks} />
       </Tiles>
     );
-    case 'compare': return <CompareCard r={r} items={items} next={next} />;
+    case 'compare': return <CompareCard r={r} items={items} next={next} act={act} />;
     // 상품컷: [사진] 옆에 [분류 정보 블록]. AI가 채운 값만 글자 바탕을 달리하고, 블록 아래 한 줄이 그 뜻을 알려 준다
     case 'product': return (
       <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>

@@ -856,6 +856,14 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .buy-checks { margin-top: 8px; padding: 8px 12px; background: var(--paper); font-size: 12px; line-height: 1.6; }
 .buy-checks b { font-weight: 500; font-size: 11px; color: var(--wood); }
 .buy-checks ul { margin: 2px 0 0; padding-left: 18px; }
+/* 구매 전 확인: 항목마다 답 버튼 (작게), 아래에 답 보내기 */
+.buy-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 0; }
+.check-answers { display: inline-flex; gap: 4px; margin-left: auto; }
+.check-answers input { width: 150px; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 2px 4px; font-size: 11.5px; }
+.check-answers button, .buy-checks .check-send { border: 1px solid var(--line); background: var(--white); padding: 2px 9px; font-size: 11px; border-radius: 3px; color: var(--ink); }
+.check-answers button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
+.buy-checks .check-send { margin-top: 6px; border-color: var(--wood-light); color: var(--wood); }
+.buy-checks .check-send:disabled { opacity: .55; }
 
 /* 후보 행: 코디 여러 벌 · 비교 후보. 행을 누르면 그 후보가 골라지고, 아래 다음에 할 일이 그 후보에 적용된다 */
 .cand-rows > li { cursor: pointer; }
