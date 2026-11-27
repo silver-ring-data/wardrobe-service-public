@@ -28,10 +28,9 @@
 .consult-list .dot-busy { background: var(--wood); animation: busy-blink 1.4s ease-in-out infinite; }
 @keyframes busy-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .consult-list .dot-busy { animation: none; } }
-/* 모든 물음 아래 같은 줄: 다른 요청은 버튼, 작업 그만두기는 작은 빨간 글자 (누르면 확인 창) */
-.quick-links { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line); }
-.quick-links .other-ask { border: 1px solid var(--line); background: var(--white); padding: 5px 12px; font-size: 12px; border-radius: 3px; color: var(--ink); }
-.quick-links .other-ask:hover { border-color: var(--wood-light); }
+/* 답 버튼 줄 끝의 다른 요청: 페이지 바탕색으로 다른 답과 구분한다. 아래 줄은 작업 그만두기(작은 빨간 글자, 누르면 확인 창)만 */
+.quick .other-ask { background: var(--paper); border-color: var(--line); color: var(--ink); }
+.quick-links { display: flex; justify-content: flex-end; margin: 8px 0 0; }
 .quick-links .quit { margin-left: auto; border: 0; background: none; padding: 0; font-size: 11px; color: var(--alert); }
 .quick-links .quit:hover { text-decoration: underline; }
 

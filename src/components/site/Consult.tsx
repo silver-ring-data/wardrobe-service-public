@@ -37,7 +37,7 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[] };
 
 type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'edit' | 'add' | 'change';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
@@ -52,7 +52,6 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
 const QUESTION: Record<StepKind, string> = {
-  edit: '추가할까요, 변경할까요?',
   add: '무엇을 추가할까요?',
   change: '무엇을 변경할까요?',
   purpose: '어떤 코디로 보여 드릴까요? 구경용 샘플은 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.',
@@ -121,7 +120,7 @@ type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sc
 const filled = (d: Draft, k: StepKind) =>
   k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
-  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'edit' || k === 'add' || k === 'change' ? false : !!d.pick[k as 'look'];
+  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
@@ -1250,19 +1249,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const skip = FLOWS[d.flow].opt.includes(step as StepKind) && <button type="button" onClick={() => answer('괜찮아요.', x => x)}>건너뛰기</button>;
     const nextSource = SOURCES[d.cands.length % SOURCES.length];
     switch (step) {
-      // 확인 전표: 맡기기 · 내용 추가 및 수정. 더하거나 고치는 것은 다음 말풍선(edit → add · change)에서 고른다
+      // 확인 전표: 맡기기 · 추가 · 변경 (다른 요청은 줄 끝). 무엇을 추가 · 변경할지는 다음 말풍선에서 고른다
       case 'confirm': return <>
         <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '맡기기'}</button>
-        <button type="button" onClick={() => answer('내용을 더하거나 고칠게요.', x => ({ ...x, asking: 'edit' }))}>내용 추가 및 수정</button>
-      </>;
-      // 내용 추가 및 수정: 먼저 추가 · 변경 · 변경 없음을 고르고, 다음 말풍선에서 무엇을 고른다
-      case 'edit': return <>
         {addable(d).length > 0 && <button type="button" onClick={() => answer('추가할게요.', x => ({ ...x, asking: 'add' }))}>추가</button>}
         <button type="button" onClick={() => answer('변경할게요.', x => ({ ...x, asking: 'change' }))}>변경</button>
-        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
+      // 무엇을 추가 · 변경할지. 「변경 없음」으로 확인 전표에 돌아간다
       case 'add': return <>
         {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
+        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
       case 'change': {
         const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample'));
@@ -1272,6 +1268,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
           {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
           <button type="button" onClick={() => answer('작업을 처음부터 다시 맡길게요.', x => ({ flow: x.flow, said: x.said, scene: [], pick: {}, cands: [] }))}>처음부터 다시</button>
+          <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
       case 'scene': return <SceneForm onSkip={() => answer('알아서 골라 주세요.', x => ({ ...x, sceneSkip: true }))} onDone={s => {
@@ -1533,12 +1530,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.pics && m.pics.length > 0 && <div className="slip-pics">{m.pics.map((src, k) => <img key={k} src={src} alt="" />)}</div>}
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
                   {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <>
-                    <div className="quick" data-step={step}>{quick()}</div>
-                    {/* 모든 물음 아래 같은 줄: 다른 요청(버튼) · 작업 그만두기(작은 빨간 글자, 고른 내용이 있으면 확인 창) */}
-                    <p className="quick-links">
-                      <button type="button" className="other-ask" onClick={openChat}>다른 요청</button>
-                      <button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button>
-                    </p>
+                    {/* 답 버튼 줄 끝에 다른 요청(바탕색 버튼), 아래 줄에는 작업 그만두기(작은 빨간 글자, 고른 내용이 있으면 확인 창)만 */}
+                    <div className="quick" data-step={step}>{quick()}<button type="button" className="other-ask" onClick={openChat}>다른 요청</button></div>
+                    <p className="quick-links"><button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button></p>
                   </>}
                   <time>{m.sentAt ?? m.at}</time>
                 </div>
