@@ -332,6 +332,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
+/* Hold에서 고르기: 상품컷 작은 사진 + 이름 */
+.consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
+.held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
 /* 처음 기능 메뉴: 답 버튼과 다른 모양. 묶음마다 세로 목록, 버튼마다 이름 + 한 줄 설명 */
 .flow-menu { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 10px 14px; margin-top: 12px; }
 .flow-group { display: grid; gap: 6px; align-content: start; }
