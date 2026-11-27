@@ -53,9 +53,11 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
     const raw: unknown = JSON.parse(str('attrs') || '{}');
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) attrs = Object.fromEntries(Object.entries(raw).filter(([, v]) => typeof v === 'string').map(([k, v]) => [k, (v as string).slice(0, 200)]));
   } catch { return { ok: false, error: '자세한 정보를 읽지 못했어요. 다시 시도해 주세요.' }; }
+  // 함께 맡긴 참고 사진 (사이즈표 · 다른 각도). 첫 사진이 상품이고 나머지는 작업자가 분석에 함께 본다
+  const photos = [1, 2, 3, 4].map(i => form.get(`photo_${i}`)).filter((f): f is File => f instanceof File && f.size > 0).map(f => ({ buf: f as Blob, type: f.type }));
   try {
     const r = await addToInbox({
-      image, source, seg: str('seg'), subtype: str('subtype'), name: str('name'), option: str('option'),
+      image, source, photos, seg: str('seg'), subtype: str('subtype'), name: str('name'), option: str('option'),
       source_url: str('source_url'), memo: str('memo'), attrs, shop: str('shop'), bought_at: str('bought_at'),
       consult: Number(str('consult')) || undefined,
     });

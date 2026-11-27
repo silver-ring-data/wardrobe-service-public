@@ -115,14 +115,15 @@ export async function holdFromPressing(jobId: number): Promise<void> {
  * Hold 옷의 판정을 다시 맡긴다: 지금 상품컷과 Hold에 쌓은 메모 · 참고 링크로 구매 상담(purchase)을 넣는다.
  * 처음 의뢰의 상담에 붙이고, 결과가 오면 setHeldVerdict가 Hold에 판정을 남긴다. 새 요청 번호를 돌려준다
  */
-export async function rejudgeHeld(jobId: number): Promise<number> {
+/** consult: 지금 상담에 붙이고 싶을 때 (없으면 처음 의뢰의 상담) */
+export async function rejudgeHeld(jobId: number, consultHint?: number): Promise<number> {
   const list = await read();
   const h = list.find(x => x.job_id === jobId);
   if (!h) throw new HoldError('Hold에 없는 옷입니다.');
   const { data: blob, error } = await db().storage.from(BUCKET).download(h.image);
   if (error || !blob) throw new HoldError('Hold의 상품컷을 읽지 못했습니다.');
   const { data: from } = await db().from('ai_jobs').select('input').eq('id', jobId).maybeSingle();
-  const consult = Number((from?.input as Record<string, unknown> | undefined)?.consult) || undefined;
+  const consult = consultHint || Number((from?.input as Record<string, unknown> | undefined)?.consult) || undefined;
   const refs = cleanRefs(h.refs);
   const id = await createJob('purchase', {
     ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 판정`,
@@ -156,6 +157,15 @@ export async function holdFromPhoto(p: { name: string; image: { buf: Blob | Buff
   }).select('id').single();
   if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('Hold 준비를 맡기지 못했습니다: ' + error.message); }
   return data.id as number;
+}
+
+/** Hold 옷의 상품컷 · 이름 · 상품 링크 (구매 상담 비교에 Hold 옷을 후보로 넣을 때) */
+export async function heldPhoto(jobId: number): Promise<{ image: { buf: Blob; type: string }; name: string; source_url: string }> {
+  const h = (await read()).find(x => x.job_id === jobId);
+  if (!h) throw new HoldError('Hold에 없는 옷입니다.');
+  const { data, error } = await db().storage.from(BUCKET).download(h.image);
+  if (error || !data) throw new HoldError('Hold의 상품컷을 읽지 못했습니다.');
+  return { image: { buf: data, type: data.type || 'image/webp' }, name: h.name, source_url: h.source_url ?? '' };
 }
 
 /** 다시 맡긴 판정의 결과를 Hold에 남긴다 (작업자 결과 받기에서 부른다). Hold에서 이미 뺐으면 하지 않는다 */

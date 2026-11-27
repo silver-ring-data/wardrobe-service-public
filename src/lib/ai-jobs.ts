@@ -363,7 +363,8 @@ export async function deleteJob(id: number) {
       if (error) throw new JobError('맡긴 옷을 정리하지 못했습니다: ' + error.message);
     }
   }
-  const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
+  // 비교 후보 사진(images)과 새 옷 맡기기의 참고 사진(photos)
+  const images = ['images', 'photos'].flatMap(k => Array.isArray(job.input[k]) ? (job.input[k] as unknown[]).map(String) : []);
   // Hold로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
   const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;
   const cut = res?.held ? res.image : res?.candidate?.image;
@@ -604,6 +605,9 @@ export async function applyPressing(id: number) {
   const job = await getJob(id);
   if (!awaitingReview(job)) throw new JobError('진열에 걸 상품컷이 없습니다.');
   const r = job.result as PressingResult;
+  // 참고 사진(사이즈표 · 다른 각도)은 진열하면 더 쓰지 않으므로 지운다
+  const photos = Array.isArray(job.input.photos) ? (job.input.photos as unknown[]).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX)) : [];
+  if (photos.length) await db().storage.from(BUCKET).remove(photos);
   if (r.mode === 'repair') {
     // 수선: 상품컷만 새 경로로 바꿔 건다. 예전 상품컷은 지우지 않는다(결과의 before에 남는다)
     const { error } = await db().from('clothes').update({ image: r.image, bounds: r.bounds, updated_at: new Date().toISOString() }).eq('id', r.clothes_id);

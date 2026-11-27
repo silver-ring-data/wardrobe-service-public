@@ -26,9 +26,10 @@ export async function updateHeldItem(jobId: number, patch: { stage?: HoldStage; 
 }
 
 /** Hold 옷의 판정을 다시 맡긴다. 새 요청 번호를 돌려준다 */
-export async function rejudgeHeldItem(jobId: number): Promise<Result & { id?: number }> {
+/** consult: 상담 화면에서 맡기면 지금 상담 번호 (없으면 처음 의뢰의 상담) */
+export async function rejudgeHeldItem(jobId: number, consult?: number): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { return { ok: true, id: await rejudgeHeld(id(jobId)) }; } catch (e) { return fail(e); }
+  try { return { ok: true, id: await rejudgeHeld(id(jobId), Number(consult) > 0 ? Number(consult) : undefined) }; } catch (e) { return fail(e); }
 }
 
 /** 새 옷 맡기기의 확인 대기 상품컷을 Hold에 둔다 (아직 사지 않은 옷) */

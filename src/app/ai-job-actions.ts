@@ -5,11 +5,11 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
-import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, SHOT_MEMO_MAX } from '@/lib/look-options';
+import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
-import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
+import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
@@ -144,7 +144,13 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
   try {
     const picked: (Awaited<ReturnType<typeof candidatePhoto>> & { note: string })[] = [];
     for (let i = 0; i < MAX_CANDIDATES; i++) {
-      const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim();
+      const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim(), held = Number(form.get(`held_${i}`));
+      // Hold에 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 Hold 옷 넣기)
+      if (Number.isInteger(held) && held > 0) {
+        try { picked.push({ ...(await heldPhoto(held)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) }); }
+        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 Hold 옷을 읽지 못했어요.` }; }
+        continue;
+      }
       if (!(file instanceof File && file.size) && !link) continue;
       picked.push({ ...(await candidatePhoto(file, link, i + 1)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) });
     }
@@ -232,7 +238,7 @@ export async function requestLookReview(lookId: string, request: string): Promis
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
 /** fill · extras: 나머지 자리를 채울 방식과 예시 옷 (고른 옷으로만이면 옷이 두 벌 이상이어야 한다) */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[] }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
@@ -240,6 +246,8 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const background_note = background === 'custom' ? (p.background_note ?? '').trim().slice(0, 80) : '';
   if (background === 'custom' && !background_note) return { ok: false, error: '원하는 배경을 적어 주세요.' };
   const time = p.time && isShotTime(p.time) && p.time !== 'auto' ? p.time : '';
+  // 포즈: 기본(서기)이면 담지 않는다
+  const pose = p.pose && isPose(p.pose) && p.pose !== 'stand' ? p.pose : '';
   const memo = (p.memo ?? '').trim().slice(0, SHOT_MEMO_MAX);
   const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
   const extras = cleanExtras(p.extras);
@@ -253,7 +261,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
     }
     const id = await createJob('look_image', {
       ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background,
-      ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
+      ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(pose ? { pose } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
     return { ok: true, id };

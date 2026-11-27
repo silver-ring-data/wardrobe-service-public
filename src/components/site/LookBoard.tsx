@@ -10,7 +10,8 @@ import { allZones, fittingSlot, fittingZones, zoneOf, type FittingSlot } from '@
  * full이면 Styling room 패널처럼 담은 옷과 상관없이 전신 크기 틀(점선 상자)로 그린다.
  * 옷을 누르면 상세를 연다.
  */
-export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it: Item) => void; full?: boolean }) {
+/** plain: 아직 안 산 옷 표시를 달지 않는다 (컨시어지 코디 보드) */
+export function LookBoard({ items, onOpen, full, plain }: { items: Item[]; onOpen: (it: Item) => void; full?: boolean; plain?: boolean }) {
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
     .map(slot => ({ slot, items: items.filter(item => fittingSlot(item) === slot) }))
     .filter(({ items }) => items.length);
@@ -35,7 +36,7 @@ export function LookBoard({ items, onOpen, full }: { items: Item[]; onOpen: (it:
                     <FitPhoto it={it} />
                   </button>
                   {/* 아직 사지 않은 옷(살까 말까·비교 후보)에는 표시를 단다 */}
-                  {isCandidate(it) && <span className="candidate-mark">아직 안 산 옷</span>}
+                  {isCandidate(it) && !plain && <span className="candidate-mark">아직 안 산 옷</span>}
                 </li>
               ))}
             </ul>

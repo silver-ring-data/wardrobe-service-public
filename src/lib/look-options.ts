@@ -71,6 +71,20 @@ export function timePrompt(key?: string): string {
   const t = SHOT_TIMES.find(x => x.key === key && 'prompt' in x);
   return t && 'prompt' in t ? t.prompt : '';
 }
+/** 착샷 포즈. 기본은 자연스럽게 서기. 전신이 다 보이게 찍으므로 앉은 자세도 신발까지 보이게 한다 */
+export const POSES = [
+  { key: 'stand', label: '자연스럽게 서기', prompt: '자연스럽게 서 있는 자세' },
+  { key: 'walk', label: '걷는 모습', prompt: '한 발을 앞으로 내디디며 걷는 자연스러운 자세' },
+  { key: 'turn', label: '살짝 비켜 서기', prompt: '몸을 살짝 옆으로 돌리고 얼굴은 카메라를 보는 자세' },
+  { key: 'hand', label: '주머니 · 가방에 손', prompt: '한 손을 주머니나 가방에 가볍게 얹은 편한 자세' },
+  { key: 'sit', label: '의자에 앉기', prompt: '등받이 없는 의자에 앉은 자세. 신발까지 다 보이게' },
+] as const;
+export type Pose = (typeof POSES)[number]['key'];
+export const isPose = (v: string): v is Pose => POSES.some(p => p.key === v);
+/** 착샷 프롬프트에 넣을 포즈 설명 (없거나 모르는 값이면 서 있는 자세) */
+export function posePrompt(key?: string): string {
+  return (POSES.find(p => p.key === key) ?? POSES[0]).prompt;
+}
 /** 착샷 메모 길이 상한. 요청 창과 서버 액션이 같이 쓴다 */
 export const SHOT_MEMO_MAX = 120;
 
