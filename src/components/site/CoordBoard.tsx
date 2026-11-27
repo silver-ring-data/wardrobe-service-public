@@ -7,6 +7,7 @@ import { isCandidateId } from '@/lib/candidate';
 import { CATS, type Item } from '@/lib/wardrobe';
 import type { Extra } from '@/lib/example-items';
 import type { ProtoItem } from './ConsultParts';
+import { LookBoard } from './LookBoard';
 
 /** 없는 옷의 자리 (예시 옷의 slot) */
 const SLOTS = ['상의', '하의', '아우터', '원피스', '신발', '가방', '소품'];
@@ -40,6 +41,7 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
     setName('');
   };
   const pic = (id: number) => items[id]?.img;
+  const stage = ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w);
   const cell = (id: number) => (
     <button key={id} type="button" className="board-cell" aria-pressed={ids.includes(id)} title={nm(id)} onClick={() => toggle(id)}>
       {/* eslint-disable-next-line @next/next/no-img-element -- 상품컷 고정 주소 */}
@@ -49,15 +51,12 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
 
   return (
     <div className="coord-board">
-      {/* 담은 옷: 가진 옷 · 고민 중(딱지) · 없는 옷(점선) */}
+      {/* 담은 옷: 옷장의 Styling room과 같은 배치. 옷을 누르면 빠진다. 없는 옷은 아래 점선 딱지 */}
+      <div className="board-stage">
+        {stage.length ? <LookBoard items={stage} onOpen={it => toggle(it.id)} full /> : <span className="board-empty">아직 담은 옷이 없어요. 아래에서 골라 담아 주세요.</span>}
+      </div>
+      {stage.length > 0 && <small className="board-hint">옷을 누르면 빠져요</small>}
       <div className="board-chosen">
-        {!ids.length && !extras.length && <span className="board-empty">아직 담은 옷이 없어요. 아래에서 골라 담아 주세요.</span>}
-        {ids.map(id => (
-          <button key={id} type="button" className="board-chip" title="빼기" onClick={() => toggle(id)}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 상품컷 고정 주소 */}
-            {pic(id) && <img src={pic(id)} alt="" />}{isCandidateId(id) && <i>고민 중</i>}{short(nm(id) || '고른 옷')} ×
-          </button>
-        ))}
         {extras.map((x, k) => (
           <button key={'x' + k} type="button" className="board-chip board-extra" title="빼기" onClick={() => onExtras(extras.filter((_, j) => j !== k))}>
             <i>{x.slot === '고민 중' ? '고민 중' : '없는 옷'}</i>{x.slot === '고민 중' ? '' : `${x.slot} · `}{short(x.name)} ×

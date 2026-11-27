@@ -10,7 +10,7 @@ import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
-import { saveLook, registerItem } from '@/app/actions';
+import { saveLook, registerItem, updateItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
 import { previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
@@ -37,7 +37,7 @@ export type { ProtoItem } from './ConsultParts';
  */
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[] };
 
-type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair';
+type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair' | 'details';
 type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
@@ -50,6 +50,8 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   // 첫 사진으로 상품컷을 만들고, 더한 사진(사이즈표 · 다른 각도)은 정보를 채우는 데 참고한다
   pressing: { label: '새 옷 맡기기', dept: 'pressing', need: ['source', 'info'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
   repair: { label: '수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
+  // 옷의 정보(이름 · 분류 · 사이즈 · 색 · 소재)만 고친다. 상품컷의 모양을 바꾸는 수선과 달리 작업실에 맡기지 않고 바로 저장한다
+  details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
 const QUESTION: Record<StepKind, string> = {
@@ -155,7 +157,7 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 /** 답장 위치: 이번 차례의 시작을 대화 칸 위에서 이만큼 띄워 둔다 (px) */
 const ANCHOR_GAP = 24;
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
-type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix' | 'redoOk'; job?: number; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
+type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix' | 'redoOk' | 'item'; job?: number; item?: number; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -338,6 +340,7 @@ const TALKS: Talk[] = [
 
 /** 글을 낱말 규칙으로 가른다. 앱 안에서는 AI를 부르지 않는다(adr/0001). 어디에도 안 걸리면 말로 답한다 */
 function guessFlow(text: string, attach: Attach[]): FlowKey | null {
+  if (/정보.*(수정|고쳐|고치|바꿔)|사이즈.*(수정|고쳐|고치|바꿔)|이름.*(바꿔|고쳐)/.test(text)) return 'details';
   if (/수선|다시 손질|손봐|색이 .*(어둡|밝)|상품컷.*(이상|다르|어둡)/.test(text)) return 'repair';
   // 「착샷 비교」는 구매 비교가 아니라 착샷 여러 장
   if (/착샷|입은 모습/.test(text) && /비교|견줘|나란히/.test(text)) return 'studio';
@@ -657,7 +660,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const nextAsk = (d: Draft, at: string): Msg => {
     if (d.asking) return { by: 'stylist', at, text: QUESTION[d.asking], step: d.asking };
     const miss = FLOWS[d.flow].need.find(k => !filled(d, k));
-    if (miss) return { by: 'stylist', at, text: QUESTION[miss], step: miss };
+    if (miss) return { by: 'stylist', at, text: d.flow === 'details' && miss === 'mine' ? '어떤 옷의 정보를 고칠까요?' : QUESTION[miss], step: miss };
+    // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
+    if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 } };
     if (d.flow === 'studio' && !d.fill && lookCount(d) < 2) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지는 어떻게 채울까요? 옷장에 없는 옷은 예시 옷으로 그려 드려요.', step: 'fill' };
     const dept = DEPTS[FLOWS[d.flow].dept];
     const label = flowLabel(d);
@@ -688,7 +693,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const d = { ...draftFrom(flow, said, att), said, ...(origin.current != null ? { from: origin.current } : {}), ...seed };
     origin.current = undefined;
     weatherFor(d);
-    patch(t => ({ ...t, updated: '방금', title: autoTitle(t, d), draft: d,
+    patch(t => ({ ...t, updated: '방금', title: autoTitle(t, d), draft: d.flow === 'details' && d.pick.mine?.id ? undefined : d,
       started: since(t), msgs: [...greet(t, at), ...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, nextAsk(d, at)] }));
   };
   /** 물음에 답한다: 내 말풍선으로 답을 남기고 다음 물음으로 */
@@ -698,7 +703,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       if (!t.draft) return t;
       // 답하면 고른 「더할 것」은 끝난다. 이번 답이 새로 「더할 것」을 고른 경우만 남는다
       const d = change({ ...t.draft, asking: undefined });
-      return { ...t, draft: d, title: autoTitle(t, d), msgs: [...t.msgs, { by: 'me', at, text: said, attach: att }, nextAsk(d, at)] };
+      const ended = d.flow === 'details' && !!d.pick.mine?.id;
+      return { ...t, draft: ended ? undefined : d, title: autoTitle(t, d), msgs: [...t.msgs, { by: 'me', at, text: said, attach: att }, nextAsk(d, at)] };
     });
     setPicker(null); setScenePick([]); setShotOpen(false);
   };
@@ -745,6 +751,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         for (const [i, c] of d.cands.entries()) { if (c.id && isCandidateId(c.id)) f.set(`held_${i}`, String(jobOfCandidate(c.id))); else if (c.file) f.set(`image_${i}`, await shrink(c.file, side)); else if (c.url) f.set(`link_${i}`, c.url); }
         return requestCompare(f);
       }
+      // 정보 수정은 작업실에 맡기지 않는다 (서식에서 바로 저장한다)
+      case 'details': return { ok: false, error: '정보 수정은 서식에서 바로 저장해요.' };
       case 'repair': {
         const it = d.pick.mine;
         if (!it?.id) return { ok: false, error: '손볼 옷을 골라 주세요.' };
@@ -832,6 +840,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   /** 지금 답을 기다리는 칸: 마지막 말이 스타일리스트의 물음이면 그 칸 */
   const lastMsg = talk.msgs.at(-1);
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
+  /** 코디 추천의 Styling room 곁칸: 꼭 넣을 옷을 묻는 때부터 맡길 때까지 연다 (접으면 말풍선에서 다시 연다) */
+  const [dockOpen, setDockOpen] = useState(true);
+  const dockOn = dockOpen && talk.draft?.flow === 'atelier' && (step === 'base' || !!talk.draft.baseDone);
+  // 꼭 넣을 옷을 처음 물을 때, 비어 있으면 옷장 Styling room에 담아 둔 옷으로 채워 둔다 (비우기로 뺄 수 있다)
+  const roomFilled = useRef(new Set<number>());
+  useEffect(() => {
+    const d = talk.draft;
+    if (step !== 'base' || !d || d.baseDone || roomFilled.current.has(openId)) return;
+    roomFilled.current.add(openId);
+    setDockOpen(true);
+    if (!d.pick.base && !d.extras?.length && room.length) setBase(room);
+  }, [step, openId]); // eslint-disable-line react-hooks/exhaustive-deps
   /** 다시 작업의 고칠 점을 묻는 중인 말풍선 */
   const fixAt = lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'fix' && !lastMsg.act.done ? talk.msgs.length - 1 : -1;
   /** 버튼 없이 글로만 받는 물음: 입력 말풍선을 처음부터 펼쳐 둔다 */
@@ -1126,7 +1146,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const state: MapNode['state'] = m.failed ? 'failed' : m.state !== 'done' || !r ? 'wait'
       : r.type === 'product' ? (r.applied || r.held || r.discarded || r.redone ? 'ended' : 'check') : r.type === 'review' ? 'check' : 'done';
     const end = r?.type === 'product' ? (r.applied ? '진열' : r.held ? 'Hold' : r.discarded ? '취소' : r.redone ? '다시 작업함' : '확인 필요') : r?.type === 'review' ? '골라 주세요' : r ? KIND_NAME[r.type] : '';
-    return [{ i, parent, state, pic: r ? resultPic(r, items) : undefined,
+    const lane = m.dept === 'atelier' ? '코디' : m.dept === 'studio' ? '착샷' : m.dept === 'private' ? '구매' : m.repair || r?.type === 'product' && r.repair ? '수선' : '새 옷';
+    return [{ i, lane, parent, state, pic: r ? resultPic(r, items) : undefined,
       title: r ? resultTitle(r) + (m.round && m.round > 1 ? ` ${m.round}차` : '') : `${DEPTS[m.dept].ko}`,
       sub: m.failed ? '준비하지 못했어요' : state === 'wait' ? `준비 중 · ${m.at}` : `${end} · ${m.at}` }];
   });
@@ -1379,8 +1400,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         const done = () => answer([has ? `꼭 넣을 옷: ${[...chosen.map(nm).filter(Boolean), ...(d.extras ?? []).map(e => `${e.name}(없는 옷)`)].join(' · ') || d.pick.base?.label}` : '꼭 넣을 옷은 없어요.', `나머지: ${fills.find(([k]) => k === fill)?.[1] ?? fillLabel(fill)}`, d.fillNote ? `원하는 옷: ${d.fillNote}` : ''].filter(Boolean).join(' / '),
           x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length, fill: x.fill ?? defaultFill(x) }));
         return <div className="base-form">
-          <CoordBoard items={items} wardrobe={wardrobe} ids={chosen} extras={d.extras ?? []} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
-            onIds={setBase} onExtras={x => patchDraft(y => ({ ...y, extras: x }))} />
+          {/* 옷은 오른쪽 Styling room 곁칸에서 담는다. 말풍선에는 몇 벌인지와 곁칸 열기만 */}
+          <span className="base-dock"><small>꼭 넣을 옷</small>{chosen.length + (d.extras?.length ?? 0) ? `${chosen.length + (d.extras?.length ?? 0)}벌 · 오른쪽 Styling room에서 바꿀 수 있어요` : '오른쪽 Styling room에서 담아 주세요'}
+            {!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
           <span className="base-fill"><small>나머지 자리</small>{fills.map(([k, l]) => <button key={k} type="button" aria-pressed={fill === k} onClick={() => patchDraft(x => ({ ...x, fill: k }))}>{l}</button>)}</span>
           <label className="base-note"><small>원하는 옷 · 느낌 (선택)</small><input value={d.fillNote ?? ''} maxLength={120} onChange={e => patchDraft(x => ({ ...x, fillNote: e.target.value }))} placeholder="예: 브라운 로퍼, 짧은 가디건 · 차분한 느낌" /></label>
           <span className="base-done"><button type="button" className="strong" onClick={done}>{has ? '이대로 정할게요' : '꼭 넣을 옷 없이 정할게요'}</button></span>
@@ -1440,7 +1462,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
 
   return (
-    <div className="consult consult-final" data-layout="free" data-map={openId !== HOME || undefined}>
+    <div className="consult consult-final" data-layout="free" data-map={openId !== HOME || undefined} data-dock={(openId !== HOME && dockOn) || undefined}>
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">Concierge</p>
         <button type="button" className="consult-new" onClick={newTalk}>+ 새 상담</button>
@@ -1596,6 +1618,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.act && !m.act.done && (a => {
                     const res = talk.msgs[a.at];
                     const product = res?.by === 'dept' && res.result?.type === 'product' ? res.result : undefined;
+                    if (a.kind === 'item') {
+                      const it = wardrobe.find(w => w.id === a.item);
+                      if (!it) return <p className="failed-why">옷을 찾지 못했어요.</p>;
+                      const pr = { clothes_id: it.id, seg: it.seg, subtype: it.attrs?.subtype ?? '', name: it.name, image: '', option: it.option ?? '', attrs: it.attrs ?? {} } as PressingResult;
+                      return <div className="press-edit-inline"><PressEditForm r={pr} toast={setNotice} onCancel={() => closeAct(i, '정보는 그대로 둘게요.')}
+                        onSave={async e => {
+                          if (live) {
+                            const r = await call(updateItem(it.id, { name: e.name, seg: e.seg, option: e.option, shop: it.shop, bought_at: it.bought_at, attrs: { ...e.attrs, subtype: e.subtype } }));
+                            if (!r.ok) return;
+                          }
+                          closeAct(i, '정보를 고쳤어요.'); stylistSays('고치신 정보로 바꿔 두었어요. 옷장에도 바로 보여요.');
+                        }} /></div>;
+                    }
                     if (a.kind === 'redo') return <div className="quick">
                       <button type="button" onClick={() => { closeAct(i, '원래 사진을 기준으로 다시 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'fresh' }, '고칠 점을 적어 주세요.'); }}>원래 사진 기준</button>
                       <button type="button" onClick={() => { closeAct(i, '수선한 사진을 기준으로 이어서 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'continue' }, '고칠 점을 적어 주세요.'); }}>수선한 사진 기준</button>
@@ -1784,6 +1819,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
+      {dockOn && talk.draft && <aside className="coord-dock" aria-label="Styling room">
+        <div className="dock-head"><b>Styling room</b><small>{baseIds(talk.draft).length + (talk.draft.extras?.length ?? 0)}벌</small>
+          <span>{(baseIds(talk.draft).length > 0 || !!talk.draft.extras?.length) && <button type="button" className="quiet" onClick={() => { setBase([]); patchDraft(y => ({ ...y, extras: [] })); }}>비우기</button>}
+            <button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
+        {/* 답 버튼과 같은 버튼 모양을 쓰도록 quick 안에 둔다 */}
+        <div className="quick dock-board"><CoordBoard items={items} wardrobe={wardrobe} ids={baseIds(talk.draft)} extras={talk.draft.extras ?? []} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
+          onIds={setBase} onExtras={x => patchDraft(y => ({ ...y, extras: x }))} /></div>
+      </aside>}
       </>)}
     </div>
   );
