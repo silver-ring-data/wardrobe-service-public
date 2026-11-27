@@ -60,6 +60,7 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
+const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
 /** 처음 기능 메뉴: 묶음마다 세로 한 줄. 이름 아래 한 줄 설명 */
 const FLOW_GROUPS: { title: string; keys: FlowKey[] }[] = [
   { title: '코디', keys: ['atelier', 'critique', 'studio'] },
@@ -70,16 +71,16 @@ const FLOW_NOTE: Record<FlowKey, string> = {
   private: '살까 말까 · 후보 비교', pressing: '산 옷을 상품컷으로 등록해요', repair: '상품컷 모양을 고쳐요', details: '이름 · 사이즈 같은 정보를 고쳐요',
 };
 /** 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다 */
-function FlowMenu({ pick, ask }: { pick: (k: FlowKey) => void; ask: () => void }) {
+function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () => void; chosen?: string }) {
   return (
-    <div className="flow-menu">
+    <div className="flow-menu" data-done={chosen ? true : undefined}>
       {FLOW_GROUPS.map(g => (
         <div key={g.title} className="flow-group">
           <small>{g.title}</small>
-          {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} onClick={() => pick(k)}><b>{FLOWS[k].label}</b><span>{FLOW_NOTE[k]}</span></button>)}
+          {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}><b>{FLOWS[k].label}</b><span>{FLOW_NOTE[k]}</span></button>)}
         </div>
       ))}
-      <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>
+      {!chosen && <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>}
     </div>
   );
 }
@@ -96,7 +97,7 @@ const QUESTION: Record<StepKind, string> = {
   scene: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.',
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
   fill: '꼭 넣을 옷 말고 나머지 자리는 어떻게 채울까요? 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.',
-  base: '① 넣을 옷(꼭 들어갈 옷)을 오른쪽 Styling room에 담아 주세요. 여러 벌이어도 되고, 없으면 넘어가셔도 돼요.',
+  base: '① 넣을 옷(꼭 들어갈 옷)을 오른쪽 Styling room에 담아 주세요.',
   combo: '조합에서 무엇을 바꿀까요?',
   pinfo: '더 알려 주실 정보가 있으세요? 가격 · 예산 같은 추가 정보나 같은 옷의 후기 링크, 비교할 후보를 주시면 함께 봐 드려요.',
   etc: '③ 그 밖에 바라시는 점이 있으세요? 원하는 옷이나 느낌을 「다른 요청」으로 적어 주세요.',
@@ -202,7 +203,7 @@ export type Msg =
    * step이 있으면 그 칸을 묻는 말이고, 대화의 마지막 물음이면 아래에 바로 답하기 버튼이 붙는다.
    * job은 이 말이 답한 요청(이어 묻기), failed는 답하지 못한 까닭(다시 맡기기 버튼이 붙는다)
    */
-  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold' }
+  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
   | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; repair?: boolean; from?: number }
   | { by: 'typing'; at: string }
@@ -666,7 +667,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   /** 화면에 붙여 둔 말(아직 저장 안 한 말)을 저장할 모양으로. 올린 사진의 파일 · 임시 주소는 저장하지 않는다 */
   const toStore = (msgs: Msg[]): NewMessage[] => msgs.flatMap((m): NewMessage[] => {
     if (m.by === 'me') return [{ by: 'me', text: m.text, data: m.attach?.length ? { attach: m.attach.map(a => ({ kind: a.kind, label: a.label, ...(a.src && !a.src.startsWith('blob:') ? { src: a.src } : {}), ...(a.site ? { site: a.site } : {}), ...(a.ids ? { ids: a.ids } : {}), ...(a.id ? { id: a.id } : {}), ...(a.url ? { url: a.url } : {}) })) } : {} }];
-    if (m.by === 'stylist') return [{ by: 'stylist', text: m.text, data: { ...(m.rows ? { rows: m.rows } : {}), ...(m.points ? { points: m.points } : {}), ...(m.step === 'confirm' ? { step: 'confirm' } : {}), ...(m.sentAt ? { sentAt: m.sentAt } : {}), ...(m.fromJob ? { fromJob: m.fromJob } : {}), ...(m.intent ? { intent: m.intent } : {}) } }];
+    if (m.by === 'stylist') return [{ by: 'stylist', text: m.text, data: { ...(m.rows ? { rows: m.rows } : {}), ...(m.points ? { points: m.points } : {}), ...(m.step === 'confirm' ? { step: 'confirm' } : {}), ...(m.sentAt ? { sentAt: m.sentAt } : {}), ...(m.fromJob ? { fromJob: m.fromJob } : {}), ...(m.intent ? { intent: m.intent } : {}), ...(m.menu ? { menu: m.menu } : {}) } }];
     if (m.by === 'card') return [{ by: 'card', text: '', data: { changes: m.changes, ...(m.undone ? { undone: true } : {}) } }];
     return [];
   });
@@ -684,7 +685,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     setOverlay(o => ({ ...o, [id]: { msgs: [] } }));
     open(id);
   };
-  const greet = (t: Talk, at: string): Msg[] => t.msgs.length ? [] : [{ by: 'stylist', at, text: GREETING }];
+  /** 첫 인사. menu가 있으면 처음 메뉴에서 그 일을 골랐다는 표시를 남긴다 */
+  const greet = (t: Talk, at: string, menu?: string): Msg[] => t.msgs.length ? [] : [{ by: 'stylist', at, text: GREETING, ...(menu ? { menu } : {}) }];
+  /** 「다음엔 무엇을 도와드릴까요?」 메뉴에서 고른 일 (begin이 그 말풍선을 대화에 남긴다) */
+  const menuPick = useRef<string | undefined>(undefined);
   /** 첫 말을 건넨 날을 상담 시작일로 둔다 */
   const since = (t: Talk) => t.started ?? daysAgo(0);
   const titled = (t: Talk, s: string) => t.title === '새 상담' && s ? s.slice(0, 18) : t.title;
@@ -697,7 +701,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
 
   /** 초안의 다음 물음: 고른 「더할 것」 → 꼭 필요한 빈 칸 → 확인 */
   const nextAsk = (d: Draft, at: string): Msg => {
-    if (d.asking) return { by: 'stylist', at, text: QUESTION[d.asking], step: d.asking };
+    if (d.asking) return { by: 'stylist', at, text: askText(d, d.asking) ?? QUESTION[d.asking], step: d.asking };
     const miss = FLOWS[d.flow].need.find(k => !filled(d, k));
     if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? (d.flow === 'atelier' && miss === 'fill' ? '② 넣을 옷 말고 나머지는 무엇으로 채울까요? 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.' : QUESTION[miss]), step: miss };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
@@ -731,9 +735,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const at = now();
     const d = { ...draftFrom(flow, said, att), said, ...(origin.current != null ? { from: origin.current } : {}), ...seed };
     origin.current = undefined;
+    const picked = menuPick.current;
+    menuPick.current = undefined;
     weatherFor(d);
     patch(t => ({ ...t, updated: '방금', title: autoTitle(t, d), draft: d.flow === 'details' && d.pick.mine?.id ? undefined : told(d),
-      started: since(t), msgs: [...greet(t, at), ...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, ...asks(d, at)] }));
+      started: since(t), msgs: [...greet(t, at, flow), ...t.msgs.filter(m => m.by !== 'typing'), ...(picked && t.msgs.length ? [{ by: 'stylist' as const, at, text: NEXT_ASK, menu: picked }] : []), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, ...asks(d, at)] }));
   };
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
@@ -1517,8 +1523,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         const use = (a: Attach, said: string) => answer(said, x => ({ ...x, lookVia: undefined, pick: { ...x.pick, look: a } }), [a]);
         const back = <button type="button" onClick={() => answer('다른 방법으로 할게요.', x => ({ ...x, lookVia: undefined }))}>다른 방법으로</button>;
         if (d.lookVia === 'own') return <div className="base-form">
-          <span className="base-dock"><small>{d.flow === 'critique' ? '코디' : '입힐 코디'}</small>{lids.length + lextras.length ? `${lids.length + lextras.length}벌 · 오른쪽 Styling room에서 맞춰 주세요` : '오른쪽 Styling room에 옷을 담아 주세요'}
-            {!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
+          {!dockOpen && <span className="base-dock"><button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button></span>}
           <span className="base-done"><button type="button" className="strong" disabled={!lids.length && !lextras.length}
             onClick={() => answer(`코디: ${[...lids.map(nm).filter(Boolean), ...lextras.map(e => `${e.name}(없는 옷)`)].join(' · ')}`, x => ({ ...x, lookVia: undefined }))}>{d.flow === 'critique' ? '이 코디로 봐 주세요' : '이 코디로 찍을게요'}</button>
             {back}</span>
@@ -1540,7 +1545,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           <span className="base-done">{back}</span>
         </div>;
         return <>
-          {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」로 ${verb}.`)}>받은 코디 · {short(lastLook.look.title)}</button>}
+          {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」로 ${verb}.`)}>받은 코디</button>}
           <button type="button" onClick={() => { answer('룩북에서 고를게요.', x => ({ ...x, lookVia: 'book' })); if (savedLooks === undefined || savedLooks === null) void listLooks().then(ls => setSavedLooks(ls ?? [])).catch(() => setSavedLooks([])); }}>룩북에서 고르기</button>
           {roomLook && <button type="button" onClick={() => use(roomLook, `Styling room에 담아 둔 옷으로 ${verb}.`)}>Styling room에서 가져오기</button>}
           {/* 코디 만들기: 착샷은 다음 말풍선에서 직접 만들기 · 코디 추천받기, 평가는 바로 직접 만들기 */}
@@ -1562,12 +1567,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             <button key={h.id} type="button" className="held-pick" title={h.name} onClick={() => { const a: Attach = { kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }; answer(`Hold의 「${short(h.name)}」이에요.`, x => ({ ...x, heldPick: false, cands: [...x.cands, a] }), [a]); }}>
               {/* eslint-disable-next-line @next/next/no-img-element -- Hold 옷 상품컷 */}
               {(items[h.id]?.img ?? h.src) && <img src={items[h.id]?.img ?? h.src} alt="" />}{short(h.name)}</button>))}
-          <button type="button" onClick={() => answer('다른 방법으로 할게요.', x => ({ ...x, heldPick: false }))}>다른 방법으로</button>
+          <button type="button" onClick={() => answer('다른 방법으로 할게요.', x => ({ ...x, heldPick: false, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>다른 방법으로</button>
         </> : <>
           <button type="button" onClick={() => pickPhoto(false)}>사진</button>
           <button type="button" onClick={askLink}>링크</button>
           {/* 구매 상담은 Hold에 둔 옷도 판정할 옷 · 후보로 넣는다 */}
-          {d.flow === 'private' && heldItems.length > 0 && <button type="button" onClick={() => answer('Hold에서 고를게요.', x => ({ ...x, heldPick: true }))}>Hold에서 고르기</button>}
+          {d.flow === 'private' && heldItems.length > 0 && <button type="button" onClick={() => answer('Hold에서 고를게요.', x => ({ ...x, heldPick: true, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>Hold에서 고르기</button>}
           {step === 'cand' && skip}
         </>}
       </> : <>
@@ -1583,8 +1588,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length }));
         return <div className="base-form">
           {/* 옷은 오른쪽 Styling room 곁칸에서 담는다. 말풍선에는 몇 벌인지와 곁칸 열기만 */}
-          <span className="base-dock"><small>넣을 옷</small>{chosen.length + (d.extras?.length ?? 0) ? `${chosen.length + (d.extras?.length ?? 0)}벌 · 오른쪽 Styling room에서 바꿀 수 있어요` : '오른쪽 Styling room에서 담아 주세요'}
-            {!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
+          {!dockOpen && <span className="base-dock"><button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button></span>}
           <span className="base-done"><button type="button" className="strong" onClick={done}>{has ? '이대로 정할게요' : '없이 넘어갈게요'}</button></span>
         </div>;
       }
@@ -1811,6 +1815,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               {m.by === 'stylist' && (
                 <div className={'bubble' + (m.sentAt ? ' order' : m.step === 'confirm' ? ' slip' : '')} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
                   <Lines text={speak(m.sentAt ? sentLine(talk.msgs, i) : m.text)} />
+                  {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
                   {m.failed && <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>}
                   {/* eslint-disable-next-line @next/next/no-img-element -- 올린 사진(브라우저 안의 주소) · 옷 사진 */}
@@ -1964,8 +1969,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && !talk.msgs.some((m, j) => j > talk.msgs.findLastIndex(x => x.by === 'me') && undecided(m, j)) && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
             ? null
             : <li className="msg msg-stylist next-start"><div className="bubble">
-              <Lines text={speak('다음엔 무엇을 도와드릴까요?')} />
-              <FlowMenu pick={k => begin(k, `${FLOWS[k].label} 부탁드려요.`, [])} ask={openChat} />
+              <Lines text={speak(NEXT_ASK)} />
+              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} />
             </div></li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">

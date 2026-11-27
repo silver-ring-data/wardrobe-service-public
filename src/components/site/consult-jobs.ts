@@ -197,7 +197,7 @@ function storedMsg(m: ConsultMessageRow): Msg {
   const d = m.data as Record<string, unknown>;
   const at = hm(m.created_at);
   if (m.by === 'card') return { by: 'card', at, changes: (d.changes ?? []) as Extract<Msg, { by: 'card' }>['changes'], undone: !!d.undone };
-  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined };
+  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined };
   return { by: 'me', at, text: m.text, attach: d.attach as Attach[] | undefined };
 }
 
