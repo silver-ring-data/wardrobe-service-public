@@ -245,6 +245,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .compose-bubble textarea { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; resize: vertical; font: inherit; font-size: 14px; padding: 4px 2px; }
 .compose-bubble .free-guess { margin: 0; font-size: 11px; color: var(--muted); min-height: 1em; }
 .compose-actions { display: flex; justify-content: flex-end; gap: 6px; }
+/* 입력 말풍선 아래 줄 왼쪽: 사진 · 링크 붙이기 */
+.compose-actions .compose-attach { display: flex; gap: 6px; margin-right: auto; }
 .compose-actions button { border: 1px solid var(--line); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 3px; }
 .compose-actions .strong { border-color: var(--wood); color: var(--wood); }
 .free-box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--line); background: var(--paper); padding: 6px; }
@@ -438,6 +440,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 대화 안의 Styling room: 받은 코디 배치 · 내가 보낸 코디 · 고정 줄 */
 .consult-final .consult-chat { display: flex; flex-direction: column; min-height: 0; }
 .consult-final .chat-feed, .consult-final .welcome { flex: 1; min-height: 0; }
+/* 대화 끝의 빈 자리: 내용이 짧아도 이번 차례의 시작(내 마지막 말)을 대화 칸 위쪽까지 올릴 수 있게 한다 */
+.consult-final .chat-feed::after { content: ""; flex: none; height: 45vh; }
 .look-split { display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: start; }
 .look-split-board { height: 260px; background: var(--white); padding: 8px; display: grid; place-items: center; }
 .look-split-board .look-board.is-full { height: 100%; }
@@ -978,7 +982,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
 .consult-final .quick { align-items: center; }
 .consult-final .quick > :is(form, .base-form, .scene-quick, .prod-quick) { flex: 1 1 100%; }
-.consult-final .next-chip[data-rec] { border-color: var(--wood); background: none; }
 
 /* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
 /* 부서 답장의 말한 이: M 동그라미와 같은 크기 · 자리 */
@@ -1026,7 +1029,8 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .reply-say .inline-detail .tiles-set, .reply-say .inline-detail .item-feedback { margin-left: 0 !important; max-width: none; background: none; border: 0; padding: 0; }
 .letter-text { margin: 0; font-size: 15px; line-height: 1.85; color: var(--ink); }
 /* 다음에 할 일: 결과 바로 아래 왼쪽. 면 없이 점선만, 첫 번째(추천)는 월넛 점선 */
-.consult-final .next-chip { border-color: color-mix(in srgb, var(--wood-light) 55%, var(--line)); background: none; color: var(--ink); }
+/* 결과 아래 · 다음 일 버튼도 답 버튼 줄과 같은 모양 · 크기 (추천 순서로 모양을 나누지 않는다) */
+.consult-final .next-chip, .consult-final .next-chip[data-rec] { border: 1px solid var(--line); background: var(--white); color: var(--ink); padding: 6px 14px; font-size: 13px; line-height: 1.4; }
 .consult-final .next-chip:hover:not(:disabled) { border-color: var(--wood); }
 .see-more { border: 0; background: none; font-size: 12px; color: var(--muted); padding: 4px 2px; }
 .see-more:hover { color: var(--ink); }

@@ -151,7 +151,10 @@ function infoRows(d: Draft): AskRow[] {
 const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `구매 상담(후보 ${d.cands.length}개 비교)` : FLOWS[d.flow].label;
 
 /** 결과 뒤 이어 묻는 말풍선: 옷 등록하기(구매함 · 구매 안 함) · 정보 수정(서식). at은 그 결과 말풍선의 자리, done이면 버튼을 거둔다 */
-type ResultAct = { kind: 'register' | 'edit'; job?: number; at: number; done?: boolean };
+/** 답장 위치: 이번 차례의 시작을 대화 칸 위에서 이만큼 띄워 둔다 (px) */
+const ANCHOR_GAP = 24;
+/** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준) */
+type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix'; job?: number; at: number; done?: boolean; how?: 'fresh' | 'continue' };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -467,7 +470,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   useEffect(() => {
     const t = askedOpen ? serverTalks.find(x => x.jobs?.includes(askedOpen)) : undefined;
     if (t) setOpenId(t.id);
-  }, [askedOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [askedOpen]);
   const [sending, setSending] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
@@ -479,7 +482,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   // 실제 연결에서는 옷장의 Styling room에 담아 둔 옷으로 시작한다
   useEffect(() => {
     if (live) setRoom(readLS<number[]>(KEYS.selection, []).filter(id => items[id]));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
   const [sheet, setSheet] = useState(false);
   // 시트를 연 까닭: 착샷을 옷 바꿔 다시 찍으려고 열었으면 보내기가 착샷 의뢰가 된다
   const [sheetFor, setSheetFor] = useState<'reshoot' | null>(null);
@@ -542,18 +545,25 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const roomItems = room.map(id => wardrobe.find(w => w.id === id)).filter((x): x is Item => !!x);
   const roomLook: Attach | undefined = roomItems.length ? { kind: 'look', label: `Styling room 코디 ${roomItems.length}벌`, ids: roomItems.map(it => it.id) } : undefined;
 
-  // 상담을 열면 맨 아래에서 바로 시작한다(위에서 굴러 내려오지 않게). 사진이 늦게 뜨며 높이가 늘어도
-  // 사용자가 위로 올려 보기 전까지는 맨 아래에 붙여 둔다. 새 말이 오면 부드럽게 내려간다.
+  // 답장 위치: 이번 차례의 시작(내 마지막 말, 그 뒤에 도착한 결과가 있으면 그 결과)을 대화 칸 위에서 ANCHOR_GAP 자리에 둔다.
+  // 답장은 그 아래로 이어지므로 화면 아래 끝이 아니라 눈높이에서 읽힌다. 사진이 늦게 떠 높이가 늘어도
+  // 사용자가 위로 올려 보기 전까지는 그 자리에 붙여 둔다
   const pinned = useRef(true);
+  const anchorTop = (el: HTMLElement) => {
+    const lis = Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me, :scope > li.msg-dept[data-done]'));
+    const a = lis.at(-1);
+    const max = el.scrollHeight - el.clientHeight;
+    return a ? Math.min(max, a.offsetTop - el.offsetTop - ANCHOR_GAP) : max;
+  };
   useLayoutEffect(() => {
     const el = feed.current;
     if (!el) return;
     pinned.current = true;
-    el.scrollTop = el.scrollHeight;
-    const stick = () => { if (pinned.current) el.scrollTop = el.scrollHeight; };
+    el.scrollTop = anchorTop(el);
+    const stick = () => { if (pinned.current) el.scrollTop = anchorTop(el); };
     // 사용자가 직접 위로 올릴 때만 풀고(휠 · 키), 다시 맨 아래로 내려오면 붙인다.
     // scroll 이벤트만으로 판단하면 높이가 늘어난 직후의 이벤트에 잘못 풀린다
-    const onScroll = () => { if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true; };
+    const onScroll = () => { if (Math.abs(anchorTop(el) - el.scrollTop) < 40 || el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true; };
     const onWheel = (e: WheelEvent) => { if (e.deltaY < 0) pinned.current = false; };
     const onKey = (e: KeyboardEvent) => { if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) pinned.current = false; };
     // 사진이 뜨거나 버튼 줄이 늦게 그려져 말 높이가 바뀌어도 맨 아래에 붙여 둔다
@@ -565,12 +575,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     el.addEventListener('keydown', onKey);
     return () => { ro.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel); el.removeEventListener('keydown', onKey); };
   }, [openId]);
-  // 같은 상담에 새 말이 붙었을 때만 부드럽게 내려간다 (상담을 바꾼 것은 위에서 바로 맨 아래로 맞춘다)
+  // 같은 상담에 새 말이 붙었을 때만 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다)
   const seen = useRef({ id: openId, n: talk.msgs.length });
   useEffect(() => {
     const grew = seen.current.id === openId && talk.msgs.length > seen.current.n;
     seen.current = { id: openId, n: talk.msgs.length };
-    if (grew) feed.current?.scrollTo({ top: feed.current.scrollHeight, behavior: 'smooth' });
+    if (grew && feed.current) { pinned.current = true; feed.current.scrollTo({ top: anchorTop(feed.current), behavior: 'smooth' }); }
   }, [openId, talk.msgs.length]);
 
   const now = () => new Date().toTimeString().slice(0, 5);
@@ -819,6 +829,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   /** 지금 답을 기다리는 칸: 마지막 말이 스타일리스트의 물음이면 그 칸 */
   const lastMsg = talk.msgs.at(-1);
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
+  /** 다시 작업의 고칠 점을 묻는 중인 말풍선 */
+  const fixAt = lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'fix' && !lastMsg.act.done ? talk.msgs.length - 1 : -1;
+  /** 버튼 없이 글로만 받는 물음: 입력 말풍선을 처음부터 펼쳐 둔다 */
+  const textOnly = step === 'note' || fixAt >= 0;
+  useEffect(() => { if (textOnly) openChat(); }, [textOnly, openId]);
 
   /** 입력 칸에서 보내기. 묻는 중인 칸이 글로 답할 수 있는 칸이면 답으로 받는다 */
   /** 묻는 중인 의뢰를 그만둔다 */
@@ -834,6 +849,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (url) { att = [...att, { kind: 'link', label: hostOf(url), url, site: hostOf(url) }]; said = ''; }
     if (!said && !att.length) return;
     setText(''); setAttach([]); setLinkHint(false); setChatOpen(false);
+    // 다시 작업의 고칠 점: 고른 기준 사진으로 다시 맡긴다
+    if (fixAt >= 0 && said) {
+      const a = (lastMsg as Extract<Msg, { by: 'stylist' }>).act!;
+      const res = talk.msgs[a.at];
+      closeAct(fixAt);
+      if (live) patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: said }] }));
+      return void actFor(a.job, res).redo(a.how ?? 'continue', said, 'product');
+    }
     // 묻는 중에 「아니야 · 그만 · 취소 · 처음으로」라고 하면 답으로 받지 않고 그만둔다
     if (step && said && /^(취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘|그만할/.test(said)) return cancel(said);
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said }));
@@ -1074,6 +1097,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         // 수선 결과는 지금 상품컷을 바꾸기만 한다. 새 옷은 「옷 등록하기」에서 구매 여부를 묻는다
         if (r.repair) return [
           { label: '수선한 상품컷으로 바꾸기', run: () => finishProduct(at, job, 'apply') },
+          { label: '다시 작업', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 기준으로 다시 고칠까요? 원래 사진에서 새로 고치거나, 수선한 사진에서 이어서 고칠 수 있어요.') },
           ...((d => d ? [{ label: d.label, run: () => void d.run() }] : [])(discardOf(m))),
         ];
         return [
@@ -1125,7 +1149,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         timers.push(setTimeout(() => setMsg(t.id, i, () => ({ by: 'stylist', at: now(), text: '(리허설 답장) 실제로는 담당 스타일리스트가 지금까지의 대화와 받은 결과를 보고 답해 드려요. 「그렇게 맡겨 주세요」처럼 말씀하시면 바로 맡기기도 해요.' })), 1500));
       }
     });
-  }, [demoTalks, live]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [demoTalks, live]);
   /** 옷장에서 종류별로 한 벌씩 (예시 코디) */
   const pickSeg = (segs: string[], skip: number[] = []) => wardrobe.find(w => segs.includes(w.seg) && !skip.includes(w.id) && !isCandidate(w) && items[w.id]?.img)?.id;
   const anyPic = (id?: number) => (id != null ? items[id]?.img : undefined) ?? Object.values(items)[0]?.img ?? '';
@@ -1217,7 +1241,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (!startFlow || openId === HOME || talk.msgs.length) return;
     begin(startFlow, live || rehearsal ? `${FLOWS[startFlow].label} 부탁드려요.` : FLOWS[startFlow].ex, []);
     setStartFlow(null);
-  }, [startFlow, openId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [startFlow, openId]);
 
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.
@@ -1395,7 +1419,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (step === 'look') return answer('', x => ({ ...x, pick: { ...x.pick, look: roomLook } }), [roomLook]);
     setAttach(xs => [...xs, roomLook]);
   };
-  const placeholder = linkHint ? '상품 링크를 붙여 넣어 주세요 (https://…)' : step === 'note' ? '고칠 점을 적어 주세요 (예: 색이 실제보다 어두워요)' : step === 'scene' ? '버튼으로 고르시거나 직접 적어 주세요'
+  const placeholder = linkHint ? '상품 링크를 붙여 넣어 주세요 (https://…)' : fixAt >= 0 ? '고칠 점을 적어 주세요 (예: 단추를 금색으로)' : step === 'note' ? '고칠 점을 적어 주세요 (예: 색이 실제보다 어두워요)' : step === 'scene' ? '버튼으로 고르시거나 직접 적어 주세요'
     : step === 'product' || step === 'info' ? '버튼 대신 글로 적으셔도 돼요' : '담당 스타일리스트에게 말씀해 주세요.';
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
 
@@ -1530,15 +1554,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             {/* 할 수 있는 일: 결과 아래 「다음에 할 일」과 같은 점선 버튼 (예시 문장은 마우스를 올리면 보인다) */}
             <div className="next-row">
               {FLOW_KEYS.map(k => <button key={k} type="button" className="next-chip" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])}>{FLOWS[k].label}</button>)}
-              <button type="button" className="next-chip" title="「니트 보풀은 어떻게 관리해요?」 · 스타일리스트가 바로 답해요" onClick={() => setText('니트 보풀은 어떻게 관리해요?')}>물어보기</button>
+              <button type="button" className="next-chip" title="「니트 보풀은 어떻게 관리해요?」 · 스타일리스트가 바로 답해요" onClick={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }}>물어보기</button>
             </div>
           </div>
         )}
 
-        <ol ref={feed} className="chat-feed" hidden={talk.msgs.length === 0}>
+        <ol ref={feed} className="chat-feed" hidden={talk.msgs.length === 0 && !chatOpen}>
           {talk.started && <li className="date-line"><span>{dayLine(talk.started)}</span></li>}
           {talk.msgs.map((m, i) => (
-            <li key={i} data-i={i} className={`msg msg-${m.by}`}>
+            <li key={i} data-i={i} data-done={(m.by === 'dept' && m.state === 'done') || undefined} className={`msg msg-${m.by}`}>
               {m.by === 'me' && (
                 <div className="bubble">
                   {m.attach?.length ? <div className="tags">{m.attach.map((a, j) => <AttachView key={j} a={a} wardrobe={wardrobe} />)}</div> : null}
@@ -1556,6 +1580,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.act && !m.act.done && (a => {
                     const res = talk.msgs[a.at];
                     const product = res?.by === 'dept' && res.result?.type === 'product' ? res.result : undefined;
+                    if (a.kind === 'redo') return <div className="quick">
+                      <button type="button" onClick={() => { closeAct(i, '원래 사진을 기준으로 다시 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'fresh' }, '고칠 점을 적어 주세요.'); }}>원래 사진 기준</button>
+                      <button type="button" onClick={() => { closeAct(i, '수선한 사진을 기준으로 이어서 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'continue' }, '고칠 점을 적어 주세요.'); }}>수선한 사진 기준</button>
+                    </div>;
+                    if (a.kind === 'fix') return null;
                     if (a.kind === 'register') return <div className="quick">
                       <button type="button" onClick={() => { closeAct(i, '구매했어요.'); void finishProduct(a.at, a.job, 'apply'); }}>구매함</button>
                       <button type="button" onClick={() => { closeAct(i, '아직 구매하지 않았어요.'); void finishProduct(a.at, a.job, 'hold'); }}>구매 안 함</button>
@@ -1572,7 +1601,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
                   {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <>
                     {/* 답 버튼 줄 끝에 다른 요청(바탕색 버튼), 아래 줄에는 작업 그만두기(작은 빨간 글자, 고른 내용이 있으면 확인 창)만 */}
-                    <div className="quick" data-step={step}>{quick()}<button type="button" className="other-ask" onClick={openChat}>다른 요청</button></div>
+                    {!textOnly && <div className="quick" data-step={step}>{quick()}<button type="button" className="other-ask" onClick={openChat}>다른 요청</button></div>}
                     <p className="quick-links"><button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button></p>
                   </>}
                   <time>{m.sentAt ?? m.at}</time>
@@ -1645,8 +1674,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             </li>
           ))}
           {/* 일이 끝났으면(묻는 중 · 준비 중 · 답장 쓰는 중이 아니면) 다음에 맡길 일을 버튼으로 띄운다. 준비 중이면 기다린다는 말만 */}
-          {talk.msgs.length > 0 && !talk.draft && talk.msgs.at(-1)?.by !== 'typing' && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
-            ? <li className="msg msg-stylist next-start"><p className="next-start-wait">{speak('준비되는 대로 전해 드릴게요.')}</p></li>
+          {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
+            ? <li className="msg msg-stylist next-start"><p className="next-start-wait">{speak('준비되는 대로 전해 드릴게요.')}</p><div className="next-row"><button type="button" className="next-chip" onClick={openChat}>다른 요청</button></div></li>
             : <li className="msg msg-stylist next-start">
               <p>{speak('다음엔 무엇을 도와드릴까요?')}</p>
               <div className="next-row">
@@ -1661,12 +1690,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} rows={2} placeholder={placeholder}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }} />
               <p className="free-guess" aria-live="polite">{(() => {
-                if (step) return '';
+                if (step || fixAt >= 0) return '';
                 const g = text.trim() || attach.length ? guessFlow(text, attach) : null;
                 return g ? `「${FLOWS[g].label}」으로 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
               })()}</p>
               <div className="compose-actions">
-                <button type="button" onClick={() => { setChatOpen(false); setText(''); setAttach([]); setLinkHint(false); }}>취소</button>
+                <span className="compose-attach">
+                  <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else setAttach(xs => [...xs, SOURCES[0]]); }}>사진</button>
+                  <button type="button" onClick={() => { if (live || rehearsal) askLink(); else setAttach(xs => [...xs, SOURCES[1]]); }}>링크</button>
+                </span>
+                {step !== 'note' && <button type="button" onClick={() => { setChatOpen(false); setText(''); setAttach([]); setLinkHint(false); if (fixAt >= 0) closeAct(fixAt, '다시 작업은 하지 않을게요.'); }}>취소</button>}
                 <button type="submit" className="strong" disabled={!text.trim() && !attach.length}>보내기</button>
               </div>
             </form>
@@ -1752,14 +1785,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           </div>
         )}
 
-        {/* 아래 줄: 사진 · 상품 링크 붙이기와 직접 말하기. 쓰는 곳은 대화 끝의 내 말풍선이다 */}
+        {/* 사진 · 링크는 입력 말풍선 아래 줄에서 붙인다 */}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
-        {live && !live.status?.owner ? <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p> :
-        <div className="attach-bar">
-          <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else { setAttach(xs => [...xs, SOURCES[0]]); openChat(); } }}>사진</button>
-          <button type="button" onClick={() => { if (live || rehearsal) askLink(); else { setAttach(xs => [...xs, SOURCES[1]]); openChat(); } }}>링크</button>
-          <button type="button" className="attach-talk" onClick={openChat}>다른 요청</button>
-        </div>}
+        {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
       )}
     </div>
