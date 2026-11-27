@@ -1,10 +1,11 @@
 'use client';
 // 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착샷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착샷 조건 · 새 옷 정보).
 // 예전 펼친 창(AiDesk)과 요청 창(ConciergeRequest · AnalyzeDialog)에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
-import { createContext, useContext, useId, useState } from 'react';
+import { createContext, useContext, useId, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
-import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
+import { BACKGROUNDS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
+import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
 import type { Extra } from '@/lib/example-items';
@@ -399,28 +400,63 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
 }
 
 /** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
-export type ShotOpt = { model: string; hair: string; background: string; background_note?: string; time: string; memo?: string };
+export type ShotOpt = { model: string; hair: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
 
-/** 착샷 촬영 조건 (예전 ShotForm과 같은 선택지) */
-export function ShotForm({ onDone }: { onDone: (summary: string, opt: ShotOpt) => void }) {
-  const [model, setModel] = useState<string>('face');
-  const [hair, setHair] = useState<string>('auto');
-  const [bg, setBg] = useState<string>('studio');
-  const [bgNote, setBgNote] = useState('');
-  const [time, setTime] = useState<string>('auto');
-  const [memo, setMemo] = useState('');
-  const label = <T extends { key: string; label: string }>(xs: readonly T[], k: string) => xs.find(x => x.key === k)?.label ?? '';
-  const sum = () => [label(LOOK_MODELS, model), hair === 'auto' ? '' : label(HAIRS, hair),
-    bg === 'custom' ? bgNote.trim() : label(BACKGROUNDS, bg), time === 'auto' ? '' : label(SHOT_TIMES, time), memo.trim() ? `메모: ${memo.trim()}` : ''].filter(Boolean).join(' · ');
+/** 촬영 조건을 풀어 쓴 행 [항목, 값] (확인 전표 · 지난 조건 목록) */
+export function shotRows(o: ShotOpt): [string, string][] {
+  const label = <T extends { key: string; label: string }>(xs: readonly T[], k?: string) => xs.find(x => x.key === k)?.label ?? '';
+  return ([
+    ['모델', label(LOOK_MODELS, o.model)], ['얼굴', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''],
+    ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
+    ['포즈', label(POSES, o.pose ?? 'stand')], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)], ['메모', o.memo ?? ''],
+  ] as [string, string][]).filter(([, v]) => v);
+}
+export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).join(' · ');
+
+/**
+ * 착샷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
+ * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대 · 메모). init이 있으면 그 값으로 채운다
+ */
+export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
+  const [model, setModel] = useState<string>(init?.model ?? 'face');
+  const [face, setFace] = useState(init?.face ?? '');
+  const [hair, setHair] = useState<string>(init?.hair ?? 'auto');
+  const [bg, setBg] = useState<string>(init?.background ?? 'studio');
+  const [bgNote, setBgNote] = useState(init?.background_note ?? '');
+  const [pose, setPose] = useState<string>(init?.pose ?? 'stand');
+  const [time, setTime] = useState<string>(init?.time ?? 'auto');
+  const [memo, setMemo] = useState(init?.memo ?? '');
+  const [faces, setFaces] = useState<ModelFaceView>(null);
+  // 얼굴 보관함을 읽어 기본 얼굴을 먼저 고른다 (리허설 · 키 없는 로컬은 비어 있다)
+  useEffect(() => { getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, []);
+  const library = faces?.library ?? [];
+  const faceStyle = library.find(f => f.image === face)?.style;
+  const opt = (): ShotOpt => ({ model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
+    ...(memo.trim() ? { memo: memo.trim() } : {}), ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   return (
-    <div className="opt-form">
-      <label>모델<select value={model} onChange={e => setModel(e.target.value)}>{LOOK_MODELS.map(m => <option key={m.key} value={m.key} disabled={'disabled' in m}>{m.label}{'disabled' in m ? ' (준비 중)' : ''}</option>)}</select></label>
-      <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
-      <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
-      {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
-      <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
-      <label className="wide">메모<input value={memo} maxLength={SHOT_MEMO_MAX} onChange={e => setMemo(e.target.value)} placeholder="예: 가방은 어깨에 메고, 걷는 듯한 자세로" /></label>
-      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(sum(), { model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, ...(memo.trim() ? { memo: memo.trim() } : {}) })}>이렇게 찍어 주세요</button>
+    <div className="opt-form shot-opt">
+      <div className="shot-models">
+        {LOOK_MODELS.map(m => (
+          <button key={m.key} type="button" aria-pressed={model === m.key} disabled={'disabled' in m} onClick={() => setModel(m.key)}>
+            <b>{m.label}</b><small>{'disabled' in m ? '준비 중' : m.note}</small>
+          </button>
+        ))}
+      </div>
+      {model === 'face' && (library.length ? <div className="shot-faces-row">{library.map(f => (
+        <button key={f.image} type="button" aria-pressed={face === f.image} title={FACE_STYLES.find(x => x.key === f.style)?.label} onClick={() => setFace(f.image)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- 얼굴 보관함 사진 */}
+          <img src={f.src} alt="" loading="lazy" /><small>{FACE_STYLES.find(x => x.key === f.style)?.label}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
+        </button>
+      ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
+      <div className="shot-how-grid">
+        <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
+        <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
+        <label>포즈<select value={pose} onChange={e => setPose(e.target.value)}>{POSES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
+        <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+        {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+        <label className="wide">메모<input value={memo} maxLength={SHOT_MEMO_MAX} onChange={e => setMemo(e.target.value)} placeholder="예: 가방은 어깨에 메고" /></label>
+      </div>
+      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
     </div>
   );
 }

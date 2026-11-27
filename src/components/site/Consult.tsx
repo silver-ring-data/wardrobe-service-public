@@ -28,7 +28,7 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { talksFromJobs } from './consult-jobs';
 import { ConsultMap, type MapNode } from './ConsultMap';
-import { DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -39,7 +39,7 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[] };
 
 type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair' | 'details';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
@@ -48,7 +48,7 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   // 옷은 단계별로 정한다: 꼭 넣을 옷 → 나머지 자리 → 다른 요청
   atelier: { label: '코디 추천', dept: 'atelier', need: ['purpose', 'scene', 'base', 'fill', 'etc'], opt: [], ex: '토요일 데이트에 뭐 입을까요?' },
   // 착샷은 입힐 코디와 촬영 조건(배경 등)을 꼭 묻는다
-  studio: { label: '착샷', dept: 'studio', need: ['look', 'shot'], opt: ['fill'], ex: '이 코디 입은 모습이 보고 싶어요' },
+  studio: { label: '착샷', dept: 'studio', need: ['look', 'shot'], opt: [], ex: '이 코디 입은 모습이 보고 싶어요' },
   private: { label: '구매 상담', dept: 'private', need: ['source'], opt: ['cand', 'product', 'ref'], ex: '이 재킷 살까 말까 고민돼요' },
   // 첫 사진으로 상품컷을 만들고, 더한 사진(사이즈표 · 다른 각도)은 정보를 채우는 데 참고한다
   pressing: { label: '새 옷 맡기기', dept: 'pressing', need: ['source', 'info'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
@@ -58,6 +58,8 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
 /** 코디 추천의 채우기: 넣을 옷 말고 나머지를 무엇으로 채울지 */
+/** 코디 추천의 조합 (변경 목록에서는 「조합 변경」 하나로 묶는다) */
+const COMBO = new Set<StepKind>(['base', 'fill', 'etc']);
 const ATELIER_FILLS: [Fill, string][] = [['wardrobe', '내 옷으로만'], ['mixed', '새 옷도 제안'], ['none', '넣을 옷만']];
 const QUESTION: Record<StepKind, string> = {
   add: '무엇을 추가할까요?',
@@ -67,6 +69,7 @@ const QUESTION: Record<StepKind, string> = {
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
   fill: '꼭 넣을 옷 말고 나머지 자리는 어떻게 채울까요? 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.',
   base: '① 넣을 옷(꼭 들어갈 옷)을 오른쪽 Styling room에 담아 주세요. 여러 벌이어도 되고, 없으면 넘어가셔도 돼요.',
+  combo: '조합에서 무엇을 바꿀까요?',
   etc: '③ 그 밖에 바라시는 점이 있으세요? 원하는 옷이나 느낌을 「다른 요청」으로 적어 주세요.',
   look: '어떤 코디를 입어 볼까요?',
   source: '어떤 옷인지 사진이나 링크로 보여 주세요.',
@@ -129,7 +132,7 @@ type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sc
 const filled = (d: Draft, k: StepKind) =>
   k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
-  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' ? false : !!d.pick[k as 'look'];
+  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' || k === 'combo' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
@@ -149,7 +152,7 @@ const askRows = (d: Draft): AskRow[] => ([
   ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
   d.flow === 'pressing' && d.cands.length > 1 ? ['맡길 옷', `${d.cands[0].label} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
   ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? (d.flow === 'atelier' ? ATELIER_FILLS.find(([k]) => k === d.fill)?.[1] ?? fillLabel(d.fill) : fillLabel(d.fill)) : ''], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ['요청 사항', d.fillNote ?? ''],
-  ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ['촬영 조건', d.shot ?? ''], ...infoRows(d), ['요청', d.note ?? ''],
+  ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ...(d.shotOpt ? shotRows(d.shotOpt) : [['촬영 조건', d.shot ?? ''] as AskRow]), ...infoRows(d), ['요청', d.note ?? ''],
 ] as AskRow[]).filter(([, v]) => v);
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
 function infoRows(d: Draft): AskRow[] {
@@ -433,7 +436,8 @@ type Overlay = { msgs: Msg[]; draft?: Draft; title?: string; started?: string; s
 type Res = { ok: boolean; error?: string; id?: number };
 /** 앱 안에서 AI를 부르지 않으므로(adr/0001) 맡길 결과가 없는 자유 대화는 아직 받을 곳이 없다 (2단계에서 대화 저장과 함께) */
 const NO_FREE = '지금은 코디 추천 · 착샷 · 구매 상담 · 새 옷 맡기기 · 수선을 부서에 맡겨 드릴 수 있어요. 결과가 도착한 뒤에는 그 결과에 대해 편하게 물어보셔도 돼요.';
-const DEFAULT_SHOT: { sum: string; opt: ShotOpt } = { sum: '얼굴 있는 AI 모델 · 아이보리 스튜디오', opt: { model: 'face', hair: 'auto', background: 'studio', time: 'auto' } };
+const DEFAULT_SHOT_OPT: ShotOpt = { model: 'face', hair: 'auto', background: 'studio', time: 'auto', pose: 'stand' };
+const DEFAULT_SHOT: { sum: string; opt: ShotOpt } = { sum: shotSum(DEFAULT_SHOT_OPT), opt: DEFAULT_SHOT_OPT };
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 사진은 긴 변 2048px로 줄여 보낸다(서버 액션 본문 한도 4MB). 비교 후보가 많으면 더 줄인다 */
 const shrink = async (f: File, side = 2048) => (await import('@/components/wardrobe/shrink')).shrinkPhoto(f, side);
@@ -1389,13 +1393,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
         <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
+      case 'combo': return <>
+        {(['base', 'fill', 'etc'] as StepKind[]).map(k => <button key={k} type="button" onClick={() => answer(`${EDIT_LABEL[k]}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{EDIT_LABEL[k]}</button>)}
+        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
+      </>;
       case 'change': {
-        const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample'));
+        const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample') && !(d.flow === 'atelier' && COMBO.has(k)));
         const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '판정할 옷' : EDIT_LABEL[k]!);
         const opts = FLOWS[d.flow].opt.filter(k => OPT_CHANGE.has(k) && filled(d, k));
         return <>
           {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
           {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
+          {d.flow === 'atelier' && <button type="button" onClick={() => answer('조합을 바꿀게요.', x => ({ ...x, asking: 'combo' }))}>조합 변경</button>}
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
@@ -1478,12 +1487,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       case 'etc': return <>
         <button type="button" onClick={() => answer('다른 요청은 없어요.', x => ({ ...x, etcDone: true }))}>없어요</button>
       </>;
+      // 촬영 조건: 지난 조건을 풀어 쓴 목록 아래 「지난 조건 그대로 · 새로 정하기」. 새로 정하면 지난 값으로 채운 서식
       case 'shot': return shotOpen
-        ? <ShotForm onDone={(v, opt) => answer(v, x => ({ ...x, shot: v, shotOpt: opt }))} />
+        ? <ShotForm init={lastShot.opt} onDone={(v, opt) => { setShotOpen(false); answer(v, x => ({ ...x, shot: v, shotOpt: opt })); }} />
         : <>
-          <button type="button" className="strong" onClick={() => answer(`지난번처럼 찍어 주세요. (${lastShot.sum})`, x => ({ ...x, shot: lastShot.sum, shotOpt: lastShot.opt }))}>지난번처럼 · {lastShot.sum}</button>
+          <dl className="hand-off-rows shot-last"><div className="shot-last-head"><dt>지난 조건</dt><dd /></div>{shotRows(lastShot.opt).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <button type="button" className="strong" onClick={() => answer('지난 조건 그대로 찍어 주세요.', x => ({ ...x, shot: lastShot.sum, shotOpt: lastShot.opt }))}>지난 조건 그대로</button>
           <button type="button" onClick={() => setShotOpen(true)}>새로 정하기</button>
-          {skip}
         </>;
       // 옷 정보: 넣기를 누르면 전체 칸을 펼친다(접지 않는다), 건너뛰면 프레싱 룸이 채운다
       case 'info': return infoOpen
