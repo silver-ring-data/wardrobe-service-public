@@ -26,7 +26,7 @@ import { announceJobs } from './ConciergeBell';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { talksFromJobs } from './consult-jobs';
-import { DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, NextHost, ResultCard, SHORT, ShotForm, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -1090,9 +1090,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         ];
       }
       case 'product': {
-        const repair: Next = { label: '수선 맡기기', run: () => begin('repair', '상품컷을 다시 손질해 주세요.', [], { pick: { mine: { kind: 'item', label: r.title, src: r.src, id: r.id } } }) };
         if (r.held) return [{ label: 'Hold에서 보기', run: () => router.push('/wardrobe#hold') }];
-        if (r.applied) return r.id || !live ? [repair] : [];
+        if (r.applied) return [];
         const at = m ? talk.msgs.indexOf(m) : -1;
         // 수선 결과는 지금 상품컷을 바꾸기만 한다. 새 옷은 「옷 등록하기」에서 구매 여부를 묻는다
         if (r.repair) return [
@@ -1550,12 +1549,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {talk.msgs.length === 0 && (
           <div className="welcome">
-            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} /></div></div>
-            {/* 할 수 있는 일: 결과 아래 「다음에 할 일」과 같은 점선 버튼 (예시 문장은 마우스를 올리면 보인다) */}
-            <div className="next-row">
-              {FLOW_KEYS.map(k => <button key={k} type="button" className="next-chip" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])}>{FLOWS[k].label}</button>)}
-              <button type="button" className="next-chip" title="「니트 보풀은 어떻게 관리해요?」 · 스타일리스트가 바로 답해요" onClick={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }}>물어보기</button>
-            </div>
+            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
+            {/* 할 수 있는 일: 답 버튼과 같은 버튼을 말풍선 안에 (예시 문장은 마우스를 올리면 보인다) */}
+            <div className="quick">
+              {FLOW_KEYS.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])}>{FLOWS[k].label}</button>)}
+              <button type="button" className="other-ask" title="「니트 보풀은 어떻게 관리해요?」 · 스타일리스트가 바로 답해요" onClick={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }}>물어보기</button>
+            </div></div></div>
           </div>
         )}
 
@@ -1631,8 +1630,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                       <small>{m.state === 'working' ? `${m.startAt ?? m.at}부터 · ${speak('보통 몇 분 걸려요')}` : '곧 시작해요'}</small></p>
                   </div>}
                   {m.state === 'done' && m.result && (r => <>
-                    {/* 결과는 말풍선 안에 바로 보인다. 다음에 할 일은 말풍선 밖 줄로 옮겨 그린다(고른 후보에 맞춰 바뀐다) */}
-                    <NextHost bubble={
+                    {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
+                    {
                       <div className="bubble reply-say" data-attn={r.type === 'review' || undefined}>
                         {/* 말한 이: 스타일리스트의 M 동그라미와 같은 자리에 부서 직원 그림 */}
                         <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/concierge-room-${m.dept}-idle-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
@@ -1641,7 +1640,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                         {m.job && r.type !== 'review' && <button type="button" className="keep-btn" aria-pressed={shelf.kept.includes(m.job)} onClick={() => toggleKeep(m.job!)}>{shelf.kept.includes(m.job) ? '보관함에 있어요' : '보관'}</button>}
                         <time>{m.at}</time>
                       </div>
-                    } />
+                    }
                   </>)(m.result)}
                 </div>
               )}
@@ -1675,14 +1674,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           ))}
           {/* 일이 끝났으면(묻는 중 · 준비 중 · 답장 쓰는 중이 아니면) 다음에 맡길 일을 버튼으로 띄운다. 준비 중이면 기다린다는 말만 */}
           {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
-            ? <li className="msg msg-stylist next-start"><p className="next-start-wait">{speak('준비되는 대로 전해 드릴게요.')}</p><div className="next-row"><button type="button" className="next-chip" onClick={openChat}>다른 요청</button></div></li>
-            : <li className="msg msg-stylist next-start">
-              <p>{speak('다음엔 무엇을 도와드릴까요?')}</p>
-              <div className="next-row">
-                {FLOW_KEYS.map(k => <button key={k} type="button" className="next-chip" onClick={() => begin(k, `${FLOWS[k].label} 부탁드려요.`, [])}>{FLOWS[k].label}</button>)}
-                <button type="button" className="next-chip" onClick={openChat}>물어보기</button>
+            ? <li className="msg msg-stylist next-start"><div className="bubble">
+              <Lines text={speak('준비되는 대로 전해 드릴게요.')} />
+              <div className="quick"><button type="button" className="other-ask" onClick={openChat}>다른 요청</button></div>
+            </div></li>
+            : <li className="msg msg-stylist next-start"><div className="bubble">
+              <Lines text={speak('다음엔 무엇을 도와드릴까요?')} />
+              <div className="quick">
+                {FLOW_KEYS.map(k => <button key={k} type="button" onClick={() => begin(k, `${FLOWS[k].label} 부탁드려요.`, [])}>{FLOWS[k].label}</button>)}
+                <button type="button" className="other-ask" onClick={openChat}>물어보기</button>
               </div>
-            </li>)}
+            </div></li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">
             <form className="bubble compose-bubble" onSubmit={e => { e.preventDefault(); sendText(); }}>

@@ -694,21 +694,20 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 
 /* 다음에 할 일: 카드 아래 점선 버튼. 추천은 나무색 글자와 표시 */
 .next-row { margin: 8px 0 0 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* 일이 끝난 뒤 대화 맨 아래: 다음에 맡길 일 */
-.next-start > p { margin: 6px 0 0 42px; font-size: 13px; color: var(--muted); }
 .next-chip { border: 1px dashed var(--line); background: none; padding: 5px 13px; font-size: 12px; border-radius: 16px; color: var(--muted); }
 .next-chip:hover { color: var(--ink); border-style: solid; border-color: var(--wood-light); }
 .next-chip[data-rec] { color: var(--wood); border-color: var(--wood-light); }
 .next-chip .rec-mark { border: 0; padding: 0; margin-right: 6px; font-size: 10px; color: var(--accent); }
 .next-chip:disabled { border-style: solid; color: var(--muted); opacity: .7; }
 .next-row .rcard-hint { margin-left: 6px; }
+/* 결과 말풍선 안의 다음 일 줄 */
+.reply-say .next-row { margin: 2px 0 0; }
 
 /* 스타일리스트의 말도 부서 직원의 한마디와 같은 흰 말풍선. 동그라미(M)는 말풍선 바깥 왼쪽 */
 .consult-final .msg-stylist .bubble { margin-left: 42px; padding: 8px 14px 6px; background: var(--white); border: 1px solid var(--line); }
 .consult-final .msg-stylist .bubble::before { left: -42px; top: 4px; }
 .consult-final .welcome .msg-stylist .bubble { margin-left: 42px; }
 .consult-final .welcome { gap: 0; }
-.consult-final .welcome > .next-row { margin-top: 10px; }
 .consult-final .msg-stylist .bubble ul { margin-bottom: 2px; }
 
 /* 고객 카드 확인도 스타일리스트의 말: 같은 흰 말풍선, 동그라미는 바깥 왼쪽 */
@@ -966,7 +965,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 준비하지 못한 까닭과 다시 맡기기 */
 .failed-why { margin: 6px 0 0; display: flex; align-items: baseline; gap: 12px; font-size: 12px; color: var(--muted); }
 .failed-why button { border: 0; background: none; padding: 0; font-size: 12px; color: var(--alert); text-decoration: underline; text-underline-offset: 3px; }
-.quick[data-step=confirm] { align-items: center; gap: 4px 14px; }
 .slip-primary { border: 0; background: var(--wood); color: var(--white); padding: 7px 16px; font-size: 13px; border-radius: 3px; }
 .slip-primary:hover { opacity: .9; }
 /* 진한 버튼 옆의 다른 선택지: 같은 높이의 얇은 테두리 버튼 (글자 링크 대신) */
@@ -977,8 +975,9 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 
 /* 버튼 모서리는 살짝만 (알약형 대신) */
 .consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
-/* 답 버튼 줄의 버튼은 맡기기 · 다른 요청과 같은 크기 (안쪽 서식 · 보드의 버튼은 제 크기) */
-.consult-final .quick > button { padding: 6px 14px; font-size: 13px; line-height: 1.4; }
+/* 답 버튼은 어느 물음에서나 같은 크기 · 간격(가로 6px, 줄 사이 8px): 답 버튼 줄, 나머지 자리 · 정하기 줄, 입을 자리 줄. 보드 · 서식 안의 작은 버튼은 제 크기 */
+.consult-final .quick > button, .consult-final .quick :is(.base-fill, .base-done, .scene-quick > div) > button { padding: 6px 14px; font-size: 13px; line-height: 1.4; }
+.consult-final .quick { row-gap: 8px; }
 /* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
 .consult-final .quick { align-items: center; }
 .consult-final .quick > :is(form, .base-form, .scene-quick, .prod-quick) { flex: 1 1 100%; }
