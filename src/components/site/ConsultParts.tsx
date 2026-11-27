@@ -467,10 +467,8 @@ export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: st
         <label>구매 사이즈<input name="purchase_size" maxLength={60} /></label>
         <label>마켓<input name="shop" maxLength={100} defaultValue={shop ?? ''} /></label>
         <label>구매일<input type="date" name="bought_at" /></label>
-        <details className="wide info-more" key={category.seg + category.subtype}>
-          <summary>색 · 소재 · 스타일 더 적기</summary>
-          <div className="edit-3col"><AttrColumns it={draft} a={{}} toast={() => {}} /></div>
-        </details>
+        {/* 색 · 소재 · 스타일 · 모양: 접지 않고 다 보인다 */}
+        <div className="wide info-more edit-3col" key={category.seg + category.subtype}><AttrColumns it={draft} a={{}} toast={() => {}} /></div>
       </fieldset>
       {/* 전할 말: 옷 기록에 남고, 프레싱 룸이 분류 · 상품컷을 만들 때 가장 먼저 따른다 */}
       <fieldset className="info-block info-note">

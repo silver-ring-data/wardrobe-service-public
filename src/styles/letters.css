@@ -30,7 +30,7 @@
 @media (prefers-reduced-motion: reduce) { .consult-list .dot-busy { animation: none; } }
 /* 답 버튼 줄 끝의 다른 요청: 페이지 바탕색으로 다른 답과 구분한다. 아래 줄은 작업 그만두기(작은 빨간 글자, 누르면 확인 창)만 */
 .quick .other-ask { background: var(--paper); border-color: var(--line); color: var(--ink); }
-.quick-links { display: flex; justify-content: flex-end; margin: 8px 0 0; }
+.quick-links { display: flex; justify-content: flex-end; margin: 16px 0 0; }
 .quick-links .quit { margin-left: auto; border: 0; background: none; padding: 0; font-size: 11px; color: var(--alert); }
 .quick-links .quit:hover { text-decoration: underline; }
 
@@ -562,16 +562,17 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 :is(.opt-form, .info-block) > label > :is(select, input), .info-block > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
 .opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
 /* 새 옷 정보: 옷 정보 블록(흰 면)과 프레싱 룸에 전할 말 블록(한 톤 짙은 면)을 나눈다 */
-.opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; max-width: 640px; }
+.opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; width: 100%; max-width: none; }
+/* 옷 정보 · 정보 수정 서식이 든 말풍선은 대화 칸 폭을 다 쓴다 */
+.consult-final .msg-stylist .bubble:has(.info-form, .press-edit-inline) { max-width: 100%; }
+.press-edit-inline { margin-top: 10px; }
 .info-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0; border: 1px solid var(--line); background: var(--white); padding: 10px 14px 12px; min-width: 0; }
 .info-block > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; color: var(--ink); }
 .info-block > legend small { margin-left: 8px; font-size: 10px; color: var(--muted); }
 .info-block > .field { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
 .info-block.info-note { grid-template-columns: 1fr; background: var(--surface); }
 .info-note textarea { width: 100%; border: 1px solid var(--line); background: var(--white); padding: 6px 8px; font: inherit; font-size: 12px; color: var(--ink); resize: vertical; }
-.info-more { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
-.info-more summary { cursor: pointer; padding: 4px 0; }
-.info-more .edit-3col { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 8px; }
+.info-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 4px; font-size: 11px; color: var(--muted); }
 .info-form > .strong { align-self: flex-end; }
 .prod-quick label.wide input { width: 200px; }
 .quick .quiet-chip { border-style: dashed; color: var(--muted); }
@@ -972,6 +973,11 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 
 /* 버튼 모서리는 살짝만 (알약형 대신) */
 .consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
+/* 답 버튼 줄의 버튼은 맡기기 · 다른 요청과 같은 크기 (안쪽 서식 · 보드의 버튼은 제 크기) */
+.consult-final .quick > button { padding: 6px 14px; font-size: 13px; line-height: 1.4; }
+/* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
+.consult-final .quick { align-items: center; }
+.consult-final .quick > :is(form, .base-form, .scene-quick, .prod-quick) { flex: 1 1 100%; }
 .consult-final .next-chip[data-rec] { border-color: var(--wood); background: none; }
 
 /* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
@@ -1043,6 +1049,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-final .free-box .button.primary:disabled { background: none; border-color: var(--line); color: var(--muted); opacity: 1; }
 
 /* 전표의 진한 버튼: 바로 답하기 버튼 규칙보다 앞서게 */
-.consult-final .quick .slip-primary { background: var(--wood); border: 1px solid var(--wood); color: var(--white); border-radius: 3px; padding: 7px 16px; font-size: 13px; }
+.consult-final .quick .slip-primary { background: var(--wood); border: 1px solid var(--wood); color: var(--white); border-radius: 3px; padding: 6px 14px; font-size: 13px; }
 
 /* 입력창: 아이콘과 글을 한 줄 가운데로 */
