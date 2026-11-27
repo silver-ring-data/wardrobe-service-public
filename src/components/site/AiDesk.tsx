@@ -9,10 +9,7 @@ import { candidateItem, type Candidate, type CandidateLook } from '@/lib/candida
 import { imgUrl } from '@/lib/img-url';
 import { markedIds, plainMarks, splitMarks } from '@/lib/item-marks';
 import { BACKGROUNDS, FACE_STYLES, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
-import { cat, type Item, type Seg } from '@/lib/wardrobe';
-import { CategoryFields } from '@/components/wardrobe/CategoryFields';
-import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
-import type { PressEdit } from '@/lib/ai-jobs';
+import { cat, type Item } from '@/lib/wardrobe';
 import { attrLabels } from '@/lib/styling-fields';
 import { AnalyzeDialog } from '@/components/wardrobe/AnalyzeDialog';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
@@ -24,6 +21,7 @@ import { useLookShot } from './LookShot';
 import { KindIcon, REQUEST_KINDS, useConciergeRequest, type RequestKind } from './ConciergeRequest';
 import { Footer } from './SiteHeader';
 import { NAV } from './PageFade';
+import { PressEditForm } from './PressEditForm';
 import { flyToRoom } from './fly';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
@@ -80,38 +78,6 @@ const statusLabel = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemp
 const statusStamp = (job: Pick<JobView, 'kind' | 'status' | 'result'>) => attemptsOf(job).length || reviewing(job) ? 'TO REVIEW' : (job.kind === 'pressing' ? PRESS_STAMP : STATUS_STAMP)[job.status];
 /** 진열된 층과 칸 이름. 예: 4F 스카프 · 레그웨어 */
 const shelfOf = (seg: string) => { const c = cat(seg); return c ? `${c[2]}F ${c[1]}` : '진열장'; };
-
-/** 확인 대기 결과 고치기: 정보 수정 창과 같은 칸. 저장하면 바꾼 칸이 「직접」이 된다 */
-function PressEditForm({ r, toast, onSave, onCancel }: { r: PressingResult; toast: (m: string) => void; onSave: (e: PressEdit) => Promise<void>; onCancel: () => void }) {
-  const [category, setCategory] = useState({ seg: r.seg as Seg, subtype: r.subtype ?? '' });
-  const [busy, setBusy] = useState(false);
-  const a = r.attrs ?? {};
-  // 분류에 맞는 칸을 그리기 위한 임시 옷 (지금 값으로 칸을 채운다)
-  const draft = { id: r.clothes_id, seg: category.seg, name: r.name, option: r.option ?? '', attrs: { ...a, subtype: category.subtype } } as unknown as Item;
-  return (
-    <form className="press-edit edit-3col" onSubmit={async e => {
-      e.preventDefault();
-      const d = new FormData(e.currentTarget);
-      setBusy(true);
-      await onSave({
-        name: String(d.get('name') || ''), seg: String(d.get('seg') || ''), subtype: String(d.get('subtype') || ''), option: String(d.get('option') || ''),
-        attrs: { ...a, ...readAttrColumns(d, draft), purchase_size: String(d.get('purchase_size') || '').trim() },
-      });
-      setBusy(false);
-    }}>
-      <div className="edit-col">
-        <label className="field">이름<input name="name" defaultValue={r.name} required maxLength={100} /></label>
-        <div className="detail-edit-categories"><CategoryFields initialSeg={r.seg as Seg} initialSubtype={r.subtype ?? ''} onChange={(seg, subtype) => setCategory({ seg, subtype })} /></div>
-        <div className="edit-purchase">
-          <label className="field">옵션<input name="option" defaultValue={r.option ?? ''} maxLength={100} /></label>
-          <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size ?? ''} maxLength={60} /></label>
-        </div>
-        <div className="edit-actions"><button type="submit" className="button primary" disabled={busy}>{busy ? '저장 중…' : '저장'}</button><button type="button" className="button" onClick={onCancel}>취소</button></div>
-      </div>
-      <AttrColumns it={draft} a={a} toast={toast} />
-    </form>
-  );
-}
 
 /**
  * 프레싱 룸이 정리한 이름·분류·속성. 주인이 등록할 때 넣은 값은 「직접」, 프레싱 룸이 채운 값은 「AI」로 나눠 보인다.

@@ -19,6 +19,7 @@ import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
+import { MEASURE_KEYS } from '../../src/lib/measures';
 
 // ── 설정 ─────────────────────────────────────────────
 function loadEnv() {
@@ -193,7 +194,7 @@ async function codexJson<T>(prompt: string, images: string[], schema: object, cw
 type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; review_reason: string };
 
 const ALL_SUBTYPES = [...new Set(Object.values(SUBTYPES).flat())];
-const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, 'notes'];
+const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, ...MEASURE_KEYS, 'notes'];
 const ANALYSIS_SCHEMA = {
   type: 'object', additionalProperties: false,
   required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'review_reason'],
@@ -212,7 +213,7 @@ const ANALYSIS_SCHEMA = {
 };
 
 /** fix: 다시 손질에서 주인이 적은 이번 고칠 점 */
-type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg; fix?: string };
+type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg; fix?: string; extra?: number };
 
 function analysisPrompt(p: AnalysisInput): string {
   const memo = p.attrs.notes || '';
@@ -230,6 +231,7 @@ function analysisPrompt(p: AnalysisInput): string {
     '- season은 비우지 않는다. 사진만으로 확실하지 않아도 소재·두께·소매·비침으로 입을 계절을 추정한다 (코디 추천이 계절로 옷을 고르기 때문이다).',
     ...OPTION_KEYS.map(k => `- ${k} (${ATTR_OPTIONS[k].label}${isMulti(k) ? ', 여러 개' : ''}): ${ATTR_OPTIONS[k].values.join(', ')}`),
     '- heel_height: 굽 높이(예: 7cm), set_pieces: 셋업 구성(예: 조끼, 스커트), purchase_size: 구매 사이즈. 모르면 빈 문자열',
+    '- m_length(총장) · m_chest(가슴 단면) · m_shoulder(어깨) · m_sleeve(소매) · m_waist(허리 단면) · m_thigh(허벅지 단면) · m_rise(밑위): 구매 사이즈의 실측 cm 숫자만 (예: 53). 사이즈표 · 상품 설명에 적혀 있을 때만 쓰고, 사진으로 어림하지 않는다. 모르면 빈 문자열',
     '',
     '[나머지 항목]',
     '- name: 이미 있는 상품명이 짧은 이름이면 그대로 쓴다. 쇼핑몰 제목처럼 검색어·홍보 문구·색상 수(7color 등)·판매자 이름이 나열돼 있으면, 상품 고유 이름과 핵심 특징·종류만 남겨 30자 안팎의 짧은 한국어 이름으로 정리한다. 상품명이 없으면 「색 + 특징 + 종류」로 만든다.',
@@ -247,6 +249,7 @@ function analysisPrompt(p: AnalysisInput): string {
     ...(memo ? [`- 주인 메모 (가장 우선한다): ${memo}`] : []),
     ...(p.fix ? [`- 이번에 다시 맡기며 적은 고칠 점 (가장 우선한다): ${p.fix}`] : []),
     ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
+    ...(p.extra ? [`- 첨부 사진 중 첫 장이 등록할 상품이고, 나머지 ${p.extra}장은 주인이 함께 맡긴 참고 사진(사이즈표 · 다른 각도 · 디테일)이다. 분류 · 속성 · 디테일 · 실측에 참고하고, 참고 사진 속 다른 상품은 등록하지 않는다`] : []),
   ].join('\n');
 }
 
@@ -327,7 +330,7 @@ function archiveFailure(name: number | string, reason: string, work: string) {
  * 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다)
  * feedback: 다시 손질. 분석에 고칠 점을 넘기고, 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다
  */
-async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedback']) {
+async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedback'], photos: string[] = []) {
   const res = await api(`/api/inbox/${p.id}`);
   const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
   const original = path.join(work, 'original' + ext);
@@ -336,7 +339,10 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   // 분석에는 앞서 적은 고칠 점까지 모두 넘긴다 (원본 사진에서 다시 분석하므로 앞의 고칠 점이 되돌아가지 않게)
   const fixes = feedback ? [...(feedback.earlier ?? []), feedback.fix].filter(Boolean) : [];
   log(fixes.length ? `  다시 손질 (고칠 점: ${fixes.join(' / ')})` : '  분석');
-  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined }), [original], ANALYSIS_SCHEMA, work, 'analysis');
+  // 함께 맡긴 참고 사진(사이즈표 · 다른 각도)은 분석에만 함께 본다. 상품컷은 첫 사진으로 만든다
+  const extras: string[] = [];
+  for (const [i, ph] of photos.slice(0, 4).entries()) { try { extras.push(await download(ph, path.join(work, `extra-${i + 1}`))); } catch { log(`  참고 사진 ${i + 1}을 받지 못해 건너뜁니다.`); } }
+  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined, extra: extras.length }), [original, ...extras], ANALYSIS_SCHEMA, work, 'analysis');
   if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 손질할지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
@@ -473,6 +479,8 @@ type Job = {
     date?: string; place?: string; weather?: string;
     /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). Hold에서 다시 맡긴 판정이면 held_from에 그 Hold 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
+    /** 새 옷 맡기기에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도, Storage 경로) */
+    photos?: string[];
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
@@ -1024,7 +1032,7 @@ async function runJob(job: Job) {
       const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
       const p = items.find(i => i.id === clothesId);
       if (!p) throw new Error('맡기신 옷을 대기열에서 찾지 못했어요. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
-      try { await pressOne(p, work, job.input.feedback); }
+      try { await pressOne(p, work, job.input.feedback, job.input.photos ?? []); }
       catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
       await post({ action: 'done', kind: 'pressing' });
       log(`작업 #${job.id} 완료`);

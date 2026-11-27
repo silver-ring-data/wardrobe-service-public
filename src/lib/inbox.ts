@@ -25,6 +25,8 @@ function db() {
 
 export type NewPiece = {
   image: { buf: Buffer | Blob; type: string };
+  /** 함께 맡긴 참고 사진 (사이즈표 · 다른 각도, 최대 4장). 맡김 작업의 input.photos에 경로로 둔다 */
+  photos?: { buf: Buffer | Blob; type: string }[];
   source: 'photo' | 'link';
   seg?: string;
   subtype?: string;
@@ -71,8 +73,18 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
   // 등록 메모는 작업에도 담아 컨시어지의 요청 조건에 보인다 (작업자는 옷의 메모를 읽는다)
   const consult = Number.isInteger(p.consult) && p.consult! > 0 ? { consult: p.consult } : {};
+  // 참고 사진은 줄여서 작업 사진 자리(products/jobs/)에 둔다. 읽을 수 없는 사진은 건너뛴다
+  const photos: string[] = [];
+  for (const [i, ph] of (p.photos ?? []).slice(0, 4).entries()) {
+    if (!IMAGE_TYPE.test(ph.type)) continue;
+    try {
+      const s = await shrinkOriginal(ph.buf);
+      const at = `products/jobs/${Date.now()}-p${i + 1}.webp`;
+      if (!(await client.storage.from(BUCKET).upload(at, s.buf, { contentType: s.type })).error) photos.push(at);
+    } catch { /* 다음 사진 */ }
+  }
   let job: number;
-  try { job = await createJob('pressing', { ...consult, clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}) }); }
+  try { job = await createJob('pressing', { ...consult, clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}), ...(photos.length ? { photos } : {}) }); }
   catch {
     // 작업 없이 남은 옷은 누구도 처리하지 않으므로 숨겨 둔다
     await client.from('clothes').update({ hidden: true }).eq('id', data.id);

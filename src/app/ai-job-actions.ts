@@ -9,7 +9,7 @@ import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, SHOT_MEMO_M
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
-import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
+import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
@@ -144,7 +144,13 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
   try {
     const picked: (Awaited<ReturnType<typeof candidatePhoto>> & { note: string })[] = [];
     for (let i = 0; i < MAX_CANDIDATES; i++) {
-      const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim();
+      const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim(), held = Number(form.get(`held_${i}`));
+      // Hold에 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 Hold 옷 넣기)
+      if (Number.isInteger(held) && held > 0) {
+        try { picked.push({ ...(await heldPhoto(held)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) }); }
+        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 Hold 옷을 읽지 못했어요.` }; }
+        continue;
+      }
       if (!(file instanceof File && file.size) && !link) continue;
       picked.push({ ...(await candidatePhoto(file, link, i + 1)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) });
     }

@@ -279,6 +279,13 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .scene-quick input[type=date], .scene-quick .scene-text { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font: inherit; font-size: 12px; color: var(--ink); }
 .scene-quick .scene-text { flex: 1; min-width: 240px; }
 .prod-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+/* 꼭 넣을 옷 · 나머지 자리 (코디 추천): 고른 옷 → 더할 곳 → 나머지는 → 이대로 정할게요, 한 줄씩 */
+.quick .base-form { display: grid; gap: 8px; width: 100%; }
+.base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.base-chosen button { background: var(--soft); border-color: var(--wood); }
+.base-fill small { margin-right: 4px; font-size: 11px; color: var(--muted); }
+/* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
+.held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .prod-quick input { width: 78px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font-size: 12px; color: var(--ink); }
 
@@ -936,6 +943,9 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 맡김 말: 세부 조건은 한 단계 아래 작은 줄 */
 /* 세부 사항은 말풍선 안의 네모 블록에 담는다. 면은 흰색 대신 말풍선보다 한 톤 깊은 옅은 스톤으로 */
 .hand-off-rows { margin: 8px 0 6px; padding: 10px 14px; border: 0; border-radius: 3px; background: color-mix(in srgb, var(--surface) 60%, transparent); display: grid; gap: 4px; font-size: 13px; }
+/* 확인 전표의 사진: 맡길 옷 · 판정할 옷 · 기준 옷을 글자 행 위에 작게 */
+.slip-pics { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.slip-pics img { width: 64px; height: 64px; object-fit: cover; border: 1px solid var(--line); background: var(--white); }
 .hand-off-rows div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
 .hand-off-rows dt { color: var(--muted); }
 .hand-off-rows dd { margin: 0; color: var(--ink); }
