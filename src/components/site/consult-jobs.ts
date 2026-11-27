@@ -64,7 +64,7 @@ function titleOf(j: JobView): string {
       return occ ? `${occ} 코디 상담` : req ? clip(req, 16) : '코디 상담';
     }
     case 'look_image': return `${str(i.title) || '코디'} 착샷`;
-    case 'purchase': return `${str(i.name) || '옷'} 구매 상담`;
+    case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 판정` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
     case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '새 옷'} 맡기기`;
     default: return '물어보기';
@@ -80,7 +80,8 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
       if (i.mode === 'review') return { text: `룩북의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
     case 'look_image': return { text: `「${str(i.title) || '코디'}」 착샷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
-    case 'purchase': return { text: str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
+    case 'purchase': return { text: i.held_from ? `Hold에 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
+${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
     case 'compare': {
       const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string; source_url?: string }[]) : [];
       return {
@@ -97,6 +98,8 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
   }
 }
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
+/** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
+const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
 /** 비교 후보처럼 사진이 여러 장인 요청의 사진 주소 (목록이 채운 srcs, 없으면 input.images) */
 const srcsOf = (j: JobView) => j.srcs ?? (Array.isArray(j.input.images) ? (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : []);
 
@@ -112,10 +115,10 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ['코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ['모델', label(LOOK_MODELS, i.model)], ['헤어', i.hair === 'auto' ? '' : label(HAIRS, i.hair)],
         ['배경', i.background === 'custom' ? str(i.background_note) : label(BACKGROUNDS, i.background)], ['시간대', label(SHOT_TIMES, i.time)], ['메모', str(i.memo)],
       ];
-      case 'purchase': return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)]];
+      case 'purchase': return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
-        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)]];
+        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       }
       case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['전할 말', str(i.memo)]];
       default: return [];
@@ -174,7 +177,8 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const attrs = r.attrs ?? {};
       const shelf = cat(r.seg)?.[1] ?? '';
       return {
-        type: 'product', title: r.name, src: imgUrl(r.image), before: r.before ? imgUrl(r.before) : undefined, shelf, applied: r.applied !== false, id: r.clothes_id,
+        type: 'product', title: r.name, src: imgUrl(r.image), before: r.before ? imgUrl(r.before) : undefined, shelf, applied: r.applied !== false, id: r.held ? undefined : r.clothes_id,
+        ...(r.held ? { held: true } : {}), ...(i.mode === 'repair' ? { repair: true } : {}),
         attrs: ([
           ['분류', [shelf, r.subtype].filter(Boolean).join(' · '), by('category')],
           ['옵션', r.option ?? '', by('option')],

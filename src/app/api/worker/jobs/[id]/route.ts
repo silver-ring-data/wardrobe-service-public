@@ -4,7 +4,7 @@ import { cleanHandoff, runHandoff } from '@/lib/handoff';
 import { isFill } from '@/lib/example-items';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
-import { holdFromJob, HoldError } from '@/lib/holding';
+import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { getAllItems, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 
@@ -45,7 +45,11 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'purchase') {
-      await finishJob(id, cleanPurchase(body.result, await getAllItems()));
+      const result = cleanPurchase(body.result, await getAllItems());
+      await finishJob(id, result);
+      // Hold에서 다시 맡긴 판정이면 그 Hold 옷에 판정을 남긴다 (src/lib/holding.ts의 rejudgeHeld)
+      const from = Number((await getJob(id)).input.held_from);
+      if (Number.isInteger(from) && from > 0) await setHeldVerdict(from, id, result).catch(e => console.error('[holding]', e));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'compare') {

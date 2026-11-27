@@ -13,6 +13,7 @@ import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist
 import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
 import { previewWeather } from '@/app/ai-job-actions';
+import { holdPressingJob } from '@/app/hold-actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
@@ -30,14 +31,14 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[] };
 
 type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
   // 꼭 넣을 옷은 꼭 묻는다 (없으면 「없어요, 알아서」). 방금 이야기한 옷으로 코디를 받는 일이 많다
   atelier: { label: '코디 추천', dept: 'atelier', need: ['scene', 'base'], opt: ['fill'], ex: '토요일 데이트에 뭐 입을까요?' },
   studio: { label: '착샷', dept: 'studio', need: ['look'], opt: ['fill', 'shot'], ex: '이 코디 입은 모습이 보고 싶어요' },
-  private: { label: '구매 상담', dept: 'private', need: ['source'], opt: ['cand', 'product'], ex: '이 재킷 살까 말까 고민돼요' },
+  private: { label: '구매 상담', dept: 'private', need: ['source'], opt: ['cand', 'product', 'ref'], ex: '이 재킷 살까 말까 고민돼요' },
   pressing: { label: '새 옷 맡기기', dept: 'pressing', need: ['source'], opt: ['info'], ex: '새로 산 옷 등록해 주세요' },
   repair: { label: '수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
 };
@@ -50,14 +51,15 @@ const QUESTION: Record<StepKind, string> = {
   source: '어떤 옷인지 사진이나 링크로 보여 주세요.',
   cand: '함께 견줄 후보도 사진이나 링크로 보여 주세요. 최대 10개까지 받을게요.',
   product: '가격이나 특이사항이 있으면 적어 주세요. 예산도 좋아요.',
+  ref: '같은 옷으로 보이는 다른 판매 글이나 후기가 있으면 링크로 보여 주세요. 후보로 세지 않고 실측 · 소재를 보는 근거로만 쓸게요.',
   shot: '어떻게 찍어 드릴까요? 지난번 조건으로 찍거나 새로 정하실 수 있어요.',
   info: '아시는 정보와 프레싱 룸에 전할 말을 적어 주세요. 비워 두시면 사진을 보고 채워 드릴게요.',
   mine: '어떤 옷을 손봐 드릴까요?',
   note: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.',
 };
-const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 채우기 정하기', base: '꼭 넣을 옷 더하기', shot: '촬영 조건 정하기', cand: '후보 더하기', product: '가격 · 메모 적기', info: '정보 · 전할 말 적기' };
+const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 채우기 정하기', base: '꼭 넣을 옷 더하기', shot: '촬영 조건 정하기', cand: '후보 더하기', product: '가격 · 메모 적기', ref: '참고 링크 더하기', info: '정보 · 전할 말 적기' };
 /** 더할 것 버튼을 눌렀을 때 내 말풍선에 남는 말 */
-const OPT_SAY: Partial<Record<StepKind, string>> = { fill: '나머지 자리를 정할게요.', base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', info: '정보랑 전할 말을 적을게요.' };
+const OPT_SAY: Partial<Record<StepKind, string>> = { fill: '나머지 자리를 정할게요.', base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', ref: '같은 옷으로 보이는 글이 있어요.', info: '정보랑 전할 말을 적을게요.' };
 /** 입을 자리: 대표 행사만 버튼으로, 나머지는 메모로 적는다. 날씨는 앱이 날짜 · 장소로 찾는다(src/lib/weather.ts) */
 const EVENTS = ['출근', '데이트', '하객', '모임', '여행', '면접'];
 /** 오늘부터 n일 뒤 (브라우저 날짜, YYYY-MM-DD) */
@@ -97,10 +99,10 @@ function SceneForm({ onDone, onSkip }: { onDone: (s: Scene) => void; onSkip: () 
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** baseSkip: 꼭 넣을 옷 없이 알아서 */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[] };
 const filled = (d: Draft, k: StepKind) =>
   k === 'scene' ? d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' ? false
-  : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill
+  : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
   : k === 'base' ? !!d.pick.base || !!d.baseSkip : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
@@ -121,7 +123,7 @@ const askRows = (d: Draft): AskRow[] => ([
   ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
   d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
   ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['나머지', d.fill ? fillLabel(d.fill) : ''],
-  ['상품 정보', d.product ?? ''], ['촬영 조건', d.shot ?? ''], ...infoRows(d), ['요청', d.note ?? ''],
+  ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ['촬영 조건', d.shot ?? ''], ...infoRows(d), ['요청', d.note ?? ''],
 ] as AskRow[]).filter(([, v]) => v);
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
 function infoRows(d: Draft): AskRow[] {
@@ -683,6 +685,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
         if (!d.cands.length) return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
         const f = withConsult(new FormData());
         f.set('memo', memo);
+        if (d.refs?.length) f.set('refs', JSON.stringify(d.refs.map(a => a.url).filter(Boolean)));
         if (d.cands.length === 1) {
           const c = d.cands[0];
           if (c.file) f.set('image', await shrink(c.file)); else if (c.url) f.set('source_url', c.url); else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
@@ -806,6 +809,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
     if (step === 'scene' && said) return answer(said, d => ({ ...d, sceneMemo: said }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
     if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }));
+    if (step === 'ref' && att.some(a => a.url)) return answer(said || '이 글도 함께 봐 주세요.', d => ({ ...d, refs: [...(d.refs ?? []), ...att.filter(a => a.url)] }), att);
     if ((step === 'source' || step === 'cand') && att.length) return answer(said || '이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att] }), att);
     // 고객 카드 자동 기록은 2단계(작업자가 답장과 함께 찾는다)라 실제 연결에서는 하지 않는다
     const changes = consent && !live ? findChanges(said, profile) : [];
@@ -964,15 +968,19 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       }
       case 'product': {
         const repair: Next = { label: '수선 맡기기', run: () => begin('repair', '상품컷을 다시 손질해 주세요.', [], { pick: { mine: { kind: 'item', label: r.title, src: r.src, id: r.id } } }) };
+        // 아직 사지 않은 옷을 먼저 맡긴 경우: 진열하지 않고 Hold에 둔다 (이슈 #160, src/lib/holding.ts의 holdFromPressing)
+        const toHold: Next = { label: '아직 안 샀어요 · Hold에 두기', run: () => { if (live && job) void call(holdPressingJob(job), 'Hold에 맡아 두었어요. 옷장의 Hold에서 보실 수 있어요.'); }, done: 'Hold에 두었어요' };
+        if (r.held) return [{ label: 'Hold에서 보기', run: () => router.push('/wardrobe#hold') }];
         if (!live) return [
           { label: '진열에 걸기', run: () => {}, done: '진열했어요' },
           { label: '정보 고치기', run: () => stylistSays('바꿀 정보를 말씀해 주세요. 예: 소재는 아크릴이에요.') },
-          repair,
+          ...(r.applied || r.repair ? [repair] : [toHold]),
         ];
         // 정보 고치기 서식은 아직 예전 화면에만 있다
         return r.applied ? (r.id ? [repair] : []) : [
           { label: '진열에 걸기', run: () => { if (job) void call(applyPressingJob(job), '진열장에 걸어 두었어요.'); }, done: '진열했어요' },
           { label: '정보 고치기', run: () => router.push(`/ai/classic?open=${job}`) },
+          ...(r.repair ? [] : [toHold]),
           ...((d => d ? [{ label: d.label, run: () => void d.run() }] : [])(discardOf(m))),
         ];
       }
@@ -1061,6 +1069,10 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
         {step === 'base' && <button type="button" onClick={() => openRoom()}>Styling room에서 맞추기</button>}
         <button type="button" onClick={() => setPicker(step)}>내 옷에서 고르기</button>
         {step === 'base' && <button type="button" onClick={() => answer('없어요, 알아서 골라 주세요.', x => ({ ...x, baseSkip: true }))}>없어요, 알아서</button>}
+        {skip}
+      </>;
+      case 'ref': return <>
+        <button type="button" onClick={live ? askLink : () => answer('', x => ({ ...x, refs: [...(x.refs ?? []), { kind: 'link', label: '같은 모델 판매 글', url: 'https://blog.example.com/post', site: 'blog.example.com' }] }), [{ kind: 'link', label: '같은 모델 판매 글', site: 'blog.example.com' }])}>링크 붙이기</button>
         {skip}
       </>;
       case 'product': return (

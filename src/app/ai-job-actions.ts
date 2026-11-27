@@ -8,7 +8,7 @@ import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
-import { isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
+import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
@@ -109,11 +109,22 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
       ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
-      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '',
+      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form),
     }, image);
     return { ok: true, id };
   } catch (e) { return failure(e); }
 }
+
+/**
+ * 참고 링크 (input.refs, 이슈 #160): 같은 옷으로 보이는 다른 판매 글 · 후기. 판정의 근거(실측 · 소재)로만 쓰고 후보로 세지 않는다.
+ * 화면은 refs에 JSON 배열로 넘긴다
+ */
+const refsOf = (form: FormData): { refs?: string[] } => {
+  let raw: unknown = [];
+  try { raw = JSON.parse(String(form.get('refs') || '[]')); } catch { /* 형식이 틀리면 없는 것으로 본다 */ }
+  const refs = cleanRefs(raw);
+  return refs.length ? { refs } : {};
+};
 
 /** 후보 하나의 사진: 올린 사진, 또는 쇼핑몰 링크의 대표 사진과 상품명 */
 async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: number) {
@@ -139,7 +150,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
       ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, 300),
-      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })),
+      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form),
     }, picked.map(p => p.image));
     return { ok: true, id };
   } catch (e) { return failure(e); }

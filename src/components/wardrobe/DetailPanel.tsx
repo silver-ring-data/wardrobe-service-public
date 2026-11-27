@@ -108,6 +108,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}
+              {canRepair && <button type="button" className="text-button" onClick={() => api.reportMisfit(it)}>맞지 않았어요</button>}
               {it.hidden
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}

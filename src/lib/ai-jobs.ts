@@ -364,7 +364,9 @@ export async function deleteJob(id: number) {
     }
   }
   const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
-  const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
+  // Hold로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
+  const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;
+  const cut = res?.held ? res.image : res?.candidate?.image;
   // Hold에 둔 후보 상품컷은 요청을 지워도 남긴다 (Hold에서 뺄 때 지운다, holding.ts)
   const held = await heldImages();
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
@@ -528,7 +530,7 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[], fill
  * 프레싱 룸 결과. 확인 대기 중에는 만들어 둔 상품컷과 분류(Staged)를 담고 applied: false.
  * 진열에 걸면 applied: true. applied가 없는 예전 결과는 진열된 옷(진열 완료)이다
  */
-export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
+export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null; held?: boolean } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
 const isRepair = (job: Pick<AiJob, 'input'>) => job.input.mode === 'repair';
 /** 프레싱 결과가 주인의 확인을 기다리는가 */
 export const awaitingReview = (job: Pick<AiJob, 'kind' | 'status' | 'result'>) =>

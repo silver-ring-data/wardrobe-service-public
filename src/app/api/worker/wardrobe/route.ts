@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
 import { styleProfile, wardrobeBriefs } from '@/lib/worker-wardrobe';
+import { misfitBriefs } from '@/lib/misfits';
 
-// PC 작업자용 옷장 요약과 내 스타일 정보 (살까 말까·코디 추천 판단에 쓴다)
+// PC 작업자용 옷장 요약과 내 스타일 정보 (살까 말까·코디 추천 판단에 쓴다).
+// style.misfits는 받아 보니 맞지 않았던 옷의 최근 기록이다 (src/lib/misfits.ts, 이슈 #160)
 export async function GET(req: Request) {
   if (!inboxAuthorized(req)) return unauthorized();
   try {
-    const [items, style] = await Promise.all([wardrobeBriefs(), styleProfile()]);
-    return NextResponse.json({ items, style });
+    const [items, style, misfits] = await Promise.all([wardrobeBriefs(), styleProfile(), misfitBriefs()]);
+    return NextResponse.json({ items, style: misfits.length ? { ...style, misfits } : style });
   } catch (e) { return inboxFailure(e); }
 }

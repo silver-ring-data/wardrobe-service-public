@@ -1,4 +1,5 @@
 import 'server-only';
+import type { MisfitView } from '@/lib/misfit-options';
 import seed from '@/data/seed-items.json';
 import type { Item } from './wardrobe';
 import { adminClient, supabaseEnabled } from './supabase/admin';
@@ -24,6 +25,18 @@ export async function getHeld(): Promise<Item[]> {
   if (!(await isAuthed())) return [];
   const { listHeld } = await import('./holding');
   return listHeld();
+}
+
+/** 받아 보니 맞지 않았던 옷의 기록 (src/lib/misfits.ts, 이슈 #160). 로컬 모드 개발 서버에서는 화면 확인용 예시 */
+export async function getMisfits(): Promise<MisfitView[]> {
+  if (!supabaseEnabled()) {
+    if (process.env.NODE_ENV !== 'development') return [];
+    const { demoMisfits } = await import('@/data/demo-held');
+    return demoMisfits((seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) })));
+  }
+  if (!(await isAuthed())) return [];
+  const { listMisfits } = await import('./misfits');
+  return listMisfits();
 }
 
 export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
