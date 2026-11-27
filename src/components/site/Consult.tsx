@@ -37,7 +37,7 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[] };
 
 type FlowKey = 'atelier' | 'studio' | 'private' | 'pressing' | 'repair';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'edit';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'edit' | 'add' | 'change';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
@@ -52,7 +52,9 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
 const QUESTION: Record<StepKind, string> = {
-  edit: '무엇을 더하거나 고칠까요?',
+  edit: '추가할까요, 변경할까요?',
+  add: '무엇을 추가할까요?',
+  change: '무엇을 변경할까요?',
   purpose: '어떤 코디로 보여 드릴까요? 구경용 샘플은 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.',
   scene: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.',
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
@@ -68,11 +70,12 @@ const QUESTION: Record<StepKind, string> = {
   mine: '어떤 옷을 손봐 드릴까요?',
   note: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.',
 };
-/** 더할 것: 추가(아직 없을 때) · 변경(이미 적었을 때). 버튼 모양도 둘이 다르다 */
-const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리 추가', base: '꼭 넣을 옷 추가', shot: '촬영 조건 추가', cand: '후보 추가', product: '가격 · 메모 추가', ref: '참고 링크 추가', info: '텍스트 정보 추가', more: '사진 추가' };
-const OPT_CHANGE: Partial<Record<StepKind, string>> = { fill: '나머지 자리 변경', shot: '촬영 조건 변경', product: '가격 · 메모 변경', info: '텍스트 정보 변경' };
+/** 더할 것의 이름 (「무엇을 추가할까요?」 · 이미 적은 것은 「무엇을 변경할까요?」에도 나온다) */
+const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리', base: '꼭 넣을 옷', shot: '촬영 조건', cand: '후보', product: '가격 · 메모', ref: '참고 링크', info: '텍스트 정보', more: '사진' };
+/** 다시 적으면 바뀌는 더할 것 (이미 적었으면 변경에 나온다) */
+const OPT_CHANGE = new Set<StepKind>(['fill', 'shot', 'product', 'info']);
 /** 「내용 추가 및 수정」에서 다시 고를 수 있는 꼭 물을 칸 (그 칸을 비우고 다시 묻는다) */
-const EDIT_LABEL: Partial<Record<StepKind, string>> = { purpose: '보기 방식 변경', scene: '입을 자리 변경', base: '꼭 넣을 옷 변경', look: '입힐 코디 변경', source: '사진 변경', mine: '맡길 옷 변경', note: '고칠 점 변경' };
+const EDIT_LABEL: Partial<Record<StepKind, string>> = { purpose: '보기 방식', scene: '입을 자리', base: '꼭 넣을 옷', look: '입힐 코디', source: '사진', mine: '맡길 옷', note: '고칠 점' };
 /** 더할 것 버튼을 눌렀을 때 내 말풍선에 남는 말 */
 const OPT_SAY: Partial<Record<StepKind, string>> = { fill: '나머지 자리를 정할게요.', base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '가격이랑 메모를 적을게요.', ref: '같은 옷으로 보이는 글이 있어요.', info: '정보랑 전할 말을 적을게요.', more: '사진을 더 붙일게요.' };
 /** 입을 자리: 대표 행사만 버튼으로, 나머지는 메모로 적는다. 날씨는 앱이 날짜 · 장소로 찾는다(src/lib/weather.ts) */
@@ -118,7 +121,7 @@ type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sc
 const filled = (d: Draft, k: StepKind) =>
   k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
-  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'edit' ? false : !!d.pick[k as 'look'];
+  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'edit' || k === 'add' || k === 'change' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
@@ -954,6 +957,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (k === 'note') return { ...x, note: undefined };
     return x;
   };
+  /** 추가할 수 있는 더할 것: 아직 적지 않았거나 여러 개 받는 것(후보 · 참고 링크 · 사진) */
+  const addable = (d: Draft) => FLOWS[d.flow].opt.filter(k => !(OPT_CHANGE.has(k) && filled(d, k)) && !(k === 'cand' && d.cands.length >= 10) && !(k === 'more' && d.cands.length >= 5) && !(k === 'ref' && (d.refs?.length ?? 0) >= 5));
+  /** 작업 그만두기: 고른 내용이 있으면 확인 창으로 한 번 더 묻는다 */
+  const quit = async () => {
+    const d = talk.draft;
+    const has = !!d && (d.cands.length > 0 || Object.keys(d.pick).length > 0 || d.scene.length > 0 || !!d.date || !!d.product || !!d.info || !!d.note || !!d.refs?.length || !!d.extras?.length || !!d.fillNote || !!d.shot || !!d.purpose);
+    if (has && !(await askConfirm({ title: '작업을 그만둘까요?', body: '지금까지 고른 사진 · 옷 · 조건이 사라지고 되돌릴 수 없어요. 맡긴 다른 일은 그대로예요.', confirm: '작업 그만두기' }))) return;
+    cancel('작업을 그만둘게요.');
+  };
   /** 말풍선 없이 묻는 중인 초안만 고친다 (꼭 넣을 옷을 쌓거나 나머지 자리를 고를 때) */
   const patchDraft = (fn: (d: Draft) => Draft) => patch(t => (t.draft ? { ...t, draft: fn(t.draft) } : t));
   const baseIds = (d: Draft) => d.pick.base?.ids ?? (d.pick.base?.id ? [d.pick.base.id] : []);
@@ -1238,27 +1250,28 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const skip = FLOWS[d.flow].opt.includes(step as StepKind) && <button type="button" onClick={() => answer('괜찮아요.', x => x)}>건너뛰기</button>;
     const nextSource = SOURCES[d.cands.length % SOURCES.length];
     switch (step) {
-      // 확인 전표는 네 버튼만. 더하거나 고치는 것은 다음 말풍선(edit)에서 고른다
+      // 확인 전표: 맡기기 · 내용 추가 및 수정. 더하거나 고치는 것은 다음 말풍선(edit → add · change)에서 고른다
       case 'confirm': return <>
         <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '맡기기'}</button>
-        <button type="button" className="act-change" onClick={() => answer('내용을 더하거나 고칠게요.', x => ({ ...x, asking: 'edit' }))}>내용 추가 및 수정</button>
-        <button type="button" onClick={openChat}>다른 요청</button>
-        <button type="button" className="act-cancel" onClick={() => cancel('작업을 그만둘게요.')}>작업 그만두기</button>
+        <button type="button" onClick={() => answer('내용을 더하거나 고칠게요.', x => ({ ...x, asking: 'edit' }))}>내용 추가 및 수정</button>
       </>;
-      // 내용 추가 및 수정: 더할 것(후보 · 가격 · 참고 링크 · 사진 · 옷 정보)과 다시 고를 칸, 처음부터 다시
-      case 'edit': {
-        const opts = FLOWS[d.flow].opt.filter(k => !(k === 'cand' && d.cands.length >= 10) && !(k === 'more' && d.cands.length >= 5));
+      // 내용 추가 및 수정: 먼저 추가 · 변경 · 변경 없음을 고르고, 다음 말풍선에서 무엇을 고른다
+      case 'edit': return <>
+        {addable(d).length > 0 && <button type="button" onClick={() => answer('추가할게요.', x => ({ ...x, asking: 'add' }))}>추가</button>}
+        <button type="button" onClick={() => answer('변경할게요.', x => ({ ...x, asking: 'change' }))}>변경</button>
+        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
+      </>;
+      case 'add': return <>
+        {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
+      </>;
+      case 'change': {
         const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample'));
-        const editLabel = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '판정할 옷 변경' : EDIT_LABEL[k]!);
-        const redo = (k: StepKind) => answer(`${editLabel(k)}할게요.`, x => ({ ...clearStep(x, k), asking: k }));
-        // 이미 적은 것은 변경, 아직 없는 것은 추가
-        const changes = opts.filter(k => OPT_CHANGE[k] && filled(d, k)), adds = opts.filter(k => !changes.includes(k));
+        const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '판정할 옷' : EDIT_LABEL[k]!);
+        const opts = FLOWS[d.flow].opt.filter(k => OPT_CHANGE.has(k) && filled(d, k));
         return <>
-          {adds.map(k => <button key={k} type="button" className="act-add" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
-          {needs.map(k => <button key={k} type="button" className="act-change" onClick={() => redo(k)}>{editLabel(k)}</button>)}
-          {changes.map(k => <button key={k} type="button" className="act-change" onClick={() => answer(`${OPT_CHANGE[k]}할게요.`, x => ({ ...x, asking: k }))}>{OPT_CHANGE[k]}</button>)}
-          <button type="button" className="act-change" onClick={() => answer('작업을 처음부터 다시 맡길게요.', x => ({ flow: x.flow, said: x.said, scene: [], pick: {}, cands: [] }))}>작업 다시 맡기기</button>
-          <button type="button" className="act-keep" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
+          {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
+          {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
+          <button type="button" onClick={() => answer('작업을 처음부터 다시 맡길게요.', x => ({ flow: x.flow, said: x.said, scene: [], pick: {}, cands: [] }))}>처음부터 다시</button>
         </>;
       }
       case 'scene': return <SceneForm onSkip={() => answer('알아서 골라 주세요.', x => ({ ...x, sceneSkip: true }))} onDone={s => {
@@ -1284,20 +1297,20 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <button type="button" onClick={() => answer('실제로 입을 코디예요.', x => ({ ...x, purpose: 'real' }))}>실제로 입을 코디</button>
       </>;
       case 'more': return <>
-        <button type="button" onClick={() => pickPhoto(true)}>사진 올리기</button>
+        <button type="button" onClick={() => pickPhoto(true)}>사진</button>
         {skip}
       </>;
       case 'source': case 'cand': return live || rehearsal ? <>
-        <button type="button" onClick={() => pickPhoto(true)}>{d.flow === 'pressing' ? '사진 올리기 · 여러 장' : '사진 올리기'}</button>
-        <button type="button" onClick={askLink}>링크 붙이기</button>
+        <button type="button" onClick={() => pickPhoto(true)}>사진</button>
+        <button type="button" onClick={askLink}>링크</button>
         {/* 구매 상담은 Hold에 둔 옷도 판정할 옷 · 후보로 넣는다 */}
         {d.flow === 'private' && heldItems.length > 0 && <button type="button" aria-expanded={heldOpen} onClick={() => setHeldOpen(v => !v)}>Hold에서 고르기</button>}
         {step === 'cand' && skip}
         {d.flow === 'private' && heldOpen && <span className="held-picks">{heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => (
           <button key={h.id} type="button" title={h.name} onClick={() => { setHeldOpen(false); const a: Attach = { kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }; answer('', x => ({ ...x, cands: [...x.cands, a] }), [a]); }}>{short(h.name)}</button>))}</span>}
       </> : <>
-        <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'photo' }] }), [{ ...nextSource, kind: 'photo', site: undefined }])}>사진 올리기</button>
-        <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'link', site: 'shop.example.com' }] }), [{ ...nextSource, kind: 'link', site: 'shop.example.com' }])}>링크 붙이기</button>
+        <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'photo' }] }), [{ ...nextSource, kind: 'photo', site: undefined }])}>사진</button>
+        <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'link', site: 'shop.example.com' }] }), [{ ...nextSource, kind: 'link', site: 'shop.example.com' }])}>링크</button>
         {step === 'cand' && skip}
       </>;
       // 꼭 넣을 옷(여러 벌)과 나머지 자리를 한 번에 정한다. 고른 옷은 바로 아래에 쌓이고, 「이대로 정할게요」로 넘어간다
@@ -1324,7 +1337,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {skip}
       </>;
       case 'ref': return <>
-        <button type="button" onClick={live || rehearsal ? askLink : () => answer('', x => ({ ...x, refs: [...(x.refs ?? []), { kind: 'link', label: '같은 모델 판매 글', url: 'https://blog.example.com/post', site: 'blog.example.com' }] }), [{ kind: 'link', label: '같은 모델 판매 글', site: 'blog.example.com' }])}>링크 붙이기</button>
+        <button type="button" onClick={live || rehearsal ? askLink : () => answer('', x => ({ ...x, refs: [...(x.refs ?? []), { kind: 'link', label: '같은 모델 판매 글', url: 'https://blog.example.com/post', site: 'blog.example.com' }] }), [{ kind: 'link', label: '같은 모델 판매 글', site: 'blog.example.com' }])}>링크</button>
         {skip}
       </>;
       case 'product': return (
@@ -1521,11 +1534,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
                   {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <>
                     <div className="quick" data-step={step}>{quick()}</div>
-                    {/* 확인 전표 밖의 물음: 버튼 대신 다른 요청 · 작업 그만두기 (같은 자리) */}
-                    {step !== 'confirm' && <p className="quick-links">
-                      <button type="button" onClick={openChat}>다른 요청</button>
-                      <button type="button" className="act-cancel" onClick={() => cancel('작업을 그만둘게요.')}>작업 그만두기</button>
-                    </p>}
+                    {/* 모든 물음 아래 같은 줄: 다른 요청(버튼) · 작업 그만두기(작은 빨간 글자, 고른 내용이 있으면 확인 창) */}
+                    <p className="quick-links">
+                      <button type="button" className="other-ask" onClick={openChat}>다른 요청</button>
+                      <button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button>
+                    </p>
                   </>}
                   <time>{m.sentAt ?? m.at}</time>
                 </div>
@@ -1710,8 +1723,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
         {live && !live.status?.owner ? <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p> :
         <div className="attach-bar">
-          <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else { setAttach(xs => [...xs, SOURCES[0]]); openChat(); } }}>사진 붙이기</button>
-          <button type="button" onClick={() => { if (live || rehearsal) askLink(); else { setAttach(xs => [...xs, SOURCES[1]]); openChat(); } }}>상품 링크 붙이기</button>
+          <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else { setAttach(xs => [...xs, SOURCES[0]]); openChat(); } }}>사진</button>
+          <button type="button" onClick={() => { if (live || rehearsal) askLink(); else { setAttach(xs => [...xs, SOURCES[1]]); openChat(); } }}>링크</button>
           <button type="button" className="attach-talk" onClick={openChat}>다른 요청</button>
         </div>}
       </main>
