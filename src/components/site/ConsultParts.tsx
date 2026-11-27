@@ -47,8 +47,8 @@ export type Result =
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string }
-  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[] }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
@@ -284,6 +284,12 @@ function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> })
   </>;
 }
 
+/** 구매 전 확인할 것 (이슈 #152): 판매자에게 그대로 물을 수 있는 문장. 없으면 그리지 않는다 */
+function BuyChecks({ checks }: { checks?: string[] }) {
+  if (!checks?.length) return null;
+  return <div className="buy-checks"><b>구매 전 확인할 것</b><ul>{checks.map((c, i) => <li key={i}>{c}</li>)}</ul></div>;
+}
+
 function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
   return (
@@ -295,6 +301,7 @@ function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' 
           </li>
         ))}
       </ol>
+      <BuyChecks checks={r.checks} />
     </Tiles>
   );
 }
@@ -370,6 +377,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         <ol className="cand-rows cand-cols">
           <li data-v={r.verdict}><CandColumn c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
         </ol>
+        <BuyChecks checks={r.checks} />
       </Tiles>
     );
     case 'compare': return <CompareCard r={r} items={items} next={next} />;

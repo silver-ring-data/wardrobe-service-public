@@ -747,6 +747,10 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .cand-name b { font-weight: 500; }
 .cand-why { margin-top: 4px !important; font-size: 12px; line-height: 1.6; }
 .cand-note { font-size: 11px; color: var(--muted); }
+/* 구매 전 확인할 것 (이슈 #152): 후보 열 아래 짧은 목록. 판매자에게 그대로 물을 수 있는 문장 */
+.buy-checks { margin-top: 8px; padding: 8px 12px; background: var(--paper); font-size: 12px; line-height: 1.6; }
+.buy-checks b { font-weight: 500; font-size: 11px; color: var(--wood); }
+.buy-checks ul { margin: 2px 0 0; padding-left: 18px; }
 
 /* 후보 행: 코디 여러 벌 · 비교 후보. 행을 누르면 그 후보가 골라지고, 아래 다음에 할 일이 그 후보에 적용된다 */
 .cand-rows > li { cursor: pointer; }

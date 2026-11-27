@@ -405,6 +405,14 @@ export type PurchaseResult = {
   pair_ids: number[];
   candidate?: Candidate;
   looks?: CandidateLook[];
+  /** 구매 전 확인할 것: 판매자에게 그대로 물을 수 있는 문장 (이슈 #152, 예전 결과에는 없다) */
+  checks?: string[];
+};
+
+/** 구매 전 확인할 것을 4개까지, 한 줄 120자까지 */
+const cleanChecks = (raw: unknown): { checks?: string[] } => {
+  const checks = (Array.isArray(raw) ? raw : []).map(v => str(v, 120)).filter(Boolean).slice(0, 4);
+  return checks.length ? { checks } : {};
 };
 
 /** 작업자가 만든 후보 옷 상품컷 정보를 확인한다. 형식이 맞지 않으면 버린다 (화면은 코디 보드 대신 원본 사진을 보여 준다) */
@@ -455,13 +463,13 @@ export function cleanPurchase(raw: unknown, owned: Item[]): PurchaseResult {
     name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
     verdict: verdictOf(o.verdict), headline: str(o.headline, 60), reason: str(o.reason, 600),
     duplicates: cleanDuplicates(o.duplicates, ids), pair_ids,
-    ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}),
+    ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks),
   };
 }
 
 /** 상품 비교 결과: 후보마다 판정과 이유, 고른 후보(pick, 0부터)의 상품컷과 그 옷을 넣은 코디 */
 export type CompareOption = { name: string; seg: string; subtype: string; verdict: Verdict; why: string; duplicates: Duplicate[] };
-export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[] };
+export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[]; checks?: string[] };
 
 export function cleanCompare(raw: unknown, owned: Item[], count: number): CompareResult {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -476,7 +484,7 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
   if (!Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('고른 후보 번호가 올바르지 않습니다.');
   const candidate = cleanCandidate(o.candidate);
   const looks = cleanCandidateLooks(o.looks, owned, candidate);
-  return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}) };
+  return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks) };
 }
 
 /**

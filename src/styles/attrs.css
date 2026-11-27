@@ -63,6 +63,10 @@
   .edit-3col .detail-edit-categories { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .edit-3col .detail-edit-categories > :first-child { grid-column: 1 / -1; }
   .edit-3col .edit-purchase { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  /* 실측(cm) 네 칸과 기준 옷 표시 (이슈 #152) */
+  .edit-3col .edit-measures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; padding: 0; border: 0; }
+  .edit-3col .edit-measures legend { margin-bottom: 4px; font-size: 10.5px; color: var(--muted); }
+  .edit-3col .edit-fit-ref { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 11px; }
   .edit-3col .edit-actions { margin-top: 4px; }
   /* 촘촘하게: 견본·칩·그림 버튼을 줄인다 */
   .edit-3col .color-palette, .edit-3col .coord-chips fieldset, .edit-3col .icon-picker { grid-template-columns: 52px minmax(0, 1fr); }

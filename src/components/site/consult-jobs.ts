@@ -159,7 +159,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       return {
         type: 'verdict', name: r.name || str(i.name) || '보내 주신 옷', src: j.src ?? (r.candidate ? imgUrl(r.candidate.image) : ''), verdict: r.verdict,
         headline: r.headline, reason: plainMarks(r.reason, nameOf), dups: (r.duplicates ?? []).map(d => ({ id: d.id, why: d.why })),
-        url: str(i.source_url) || undefined,
+        url: str(i.source_url) || undefined, ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
     case 'compare': {
@@ -167,6 +167,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       return {
         type: 'compare', headline: r.headline, reason: plainMarks(r.reason, nameOf), pick: r.pick,
         options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id) })),
+        ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
     case 'pressing': {
