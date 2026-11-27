@@ -14,6 +14,7 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
+import { archiveConsult, deleteConsult, keepResult, readShelf, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -445,6 +446,30 @@ export async function saveConsultMessages(consult: number | null, msgs: NewMessa
     const job = jobId && Number.isInteger(jobId) && jobId > 0 ? jobId : undefined;
     return { ok: true, consult: id, last: msgs.length ? await addMessages(id, msgs, job) : undefined };
   } catch (e) { return consultFailure(e); }
+}
+
+/** 보관한 상담 · 결과 표시 (이슈 #155). 주인만, Supabase가 없으면 빈 값 */
+export async function getConsultShelf(): Promise<Shelf> {
+  if (!(await isOwner()) || !supabaseEnabled()) return { archived: [], kept: [] };
+  try { return await readShelf(); } catch (e) { console.error('[consult-shelf]', e); return { archived: [], kept: [] }; }
+}
+
+/** 상담을 보관함으로 옮기거나(on) 목록으로 되돌린다 */
+export async function archiveConsultAction(consult: number, on: boolean): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await archiveConsult(Number(consult), !!on); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 결과에 보관 표시를 하거나 뗀다 */
+export async function keepResultAction(jobId: number, on: boolean): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await keepResult(Number(jobId), !!on); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담을 지운다 (대화와 의뢰, 진열한 옷 · 룩북 착샷은 남는다) */
+export async function deleteConsultAction(consult: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await deleteConsult(Number(consult)); return { ok: true }; } catch (e) { return consultFailure(e); }
 }
 
 /** 고객 카드에 답한다: 적기(accept) · 적지 않기(decline) · 되돌리기(undo) */
