@@ -14,6 +14,7 @@ import { saveLook, registerItem } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
 import { previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob } from '@/app/hold-actions';
+import { archiveConsultAction, deleteConsultAction, keepResultAction } from '@/app/ai-job-actions';
 import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
@@ -389,7 +390,11 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
 }
 
 /** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
-export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number; consults?: ConsultView[] };
+/** 보관한 상담 · 결과 (이슈 #155, app_state의 concierge_shelf) */
+export type ConsultShelf = { archived: number[]; kept: number[] };
+export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number; consults?: ConsultView[]; shelf?: ConsultShelf };
+/** 첫 화면(이슈 #158)의 상담 번호. 저장된 상담은 양수, 맡기기 전 새 상담은 음수다 */
+const HOME = 0;
 /** 아직 저장하지 않은 대화(묻는 말 · 확인 전표)와 맡긴 직후의 말. 실제 상담 뒤에 붙여 보이고, wait 요청 · waitSaved 말이 목록에 나타나면 지운다 */
 type Overlay = { msgs: Msg[]; draft?: Draft; title?: string; started?: string; stylist?: Stylist; wait?: number; waitSaved?: number };
 type Res = { ok: boolean; error?: string; id?: number };
@@ -431,7 +436,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const [openId, setOpenId] = useState(() => {
     if (!live) return 9;
     const asked = live.open ? serverTalks.find(t => t.jobs?.includes(live.open!)) : undefined;
-    return asked?.id ?? serverTalks[0]?.id ?? -1;
+    return asked?.id ?? HOME;
   });
   const [notice, setNotice] = useState('');
   // 이미 열린 화면에서 상단바 알림으로 다른 요청을 고르면(?open=) 그 요청이 든 상담으로 옮긴다
@@ -1003,6 +1008,56 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
   const shown = tag ? papers.filter(p => p.dept === tag) : papers;
   const jump = (i: number) => feed.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
+  // ── 보관 (이슈 #155): 보관한 상담은 목록 대신 보관함에, 보관 표시한 결과는 첫 화면과 자료 서랍의 「보관한 자료」에 모인다
+  const liveShelf = live?.shelf;
+  const [shelf, setShelf] = useState<ConsultShelf>(liveShelf ?? { archived: [], kept: [] });
+  const [serverShelf, setServerShelf] = useState(liveShelf);
+  if (liveShelf !== serverShelf) { setServerShelf(liveShelf); if (liveShelf) setShelf(liveShelf); }
+  const [showArchive, setShowArchive] = useState(false);
+  const toggleKeep = (job: number) => {
+    const on = !shelf.kept.includes(job);
+    setShelf(x => ({ ...x, kept: on ? [job, ...x.kept] : x.kept.filter(k => k !== job) }));
+    // 저장하지 못하면 표시를 되돌린다
+    if (live) void call(keepResultAction(job, on), on ? '보관한 자료에 넣어 두었어요.' : '보관을 풀었어요.').then(r => { if (!r.ok) setShelf(x => ({ ...x, kept: on ? x.kept.filter(k => k !== job) : [job, ...x.kept] })); });
+  };
+  const toggleArchive = (id: number) => {
+    const on = !shelf.archived.includes(id);
+    setShelf(x => ({ ...x, archived: on ? [id, ...x.archived] : x.archived.filter(k => k !== id) }));
+    if (live) void call(archiveConsultAction(id, on), on ? '상담을 보관함에 옮겨 두었어요.' : '상담을 목록으로 되돌렸어요.').then(r => { if (!r.ok) setShelf(x => ({ ...x, archived: on ? x.archived.filter(k => k !== id) : [id, ...x.archived] })); });
+    if (on) open(HOME);
+  };
+  const removeTalk = async (t: Talk) => {
+    if (!(await askConfirm({ title: `「${t.title}」 상담을 지울까요?`, body: '대화와 이 상담에서 맡긴 의뢰 기록이 지워지고 되돌릴 수 없어요. 진열한 옷, 룩북에 실은 착샷, Hold의 옷은 그대로예요.', confirm: '상담 지우기' }))) return;
+    if (!live) { setDemoTalks(ts => ts.filter(x => x.id !== t.id)); return open(HOME); }
+    if (t.id < 0) { setOverlay(o => { const { [t.id]: _gone, ...rest } = o; void _gone; return rest; }); return open(HOME); }
+    const r = await call(deleteConsultAction(t.id), '상담을 지웠어요.');
+    if (r.ok) { setShelf(x => ({ archived: x.archived.filter(k => k !== t.id), kept: x.kept.filter(k => !t.jobs?.includes(k)) })); open(HOME); }
+  };
+  /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과 · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
+  const attnOf = (t: Talk): string | null => {
+    const last = t.msgs.at(-1), lastDept = t.msgs.findLast(m => m.by === 'dept');
+    if (last?.by === 'stylist' && last.step === 'confirm') return '맡기기 전 확인 전표를 기다리고 있어요';
+    if (lastDept?.by === 'dept') {
+      if (lastDept.result?.type === 'review') return '검수 의견을 보고 정해 주세요';
+      if (lastDept.result?.type === 'product' && lastDept.result.applied === false) return '상품컷을 확인하고 진열해 주세요';
+      if (lastDept.failed) return '다시 맡길지 정해 주세요';
+    }
+    if (t.msgs.some(m => m.by === 'card' && m.state === 'ask')) return '고객 카드에 적을지 정해 주세요';
+    return null;
+  };
+  /** 보관 표시한 결과 (모든 상담, 최근 의뢰 먼저) */
+  const keptPapers = talks.flatMap(t => t.msgs.flatMap((m, i) => m.by === 'dept' && m.result && m.job && shelf.kept.includes(m.job)
+    ? [{ talk: t.id, i, r: m.result, dept: m.dept, at: m.at, job: m.job, title: t.title }] : [])).sort((a, b) => b.job - a.job);
+  /** 다른 상담의 결과로 간다: 그 상담을 열고 그려진 뒤 그 자리로 내린다 */
+  const goPaper = (talkId: number, i: number) => { open(talkId); setTimeout(() => jump(i), 350); };
+  // 첫 화면의 일 버튼: 새 상담을 열고 그 일로 시작한다 (새 상담이 열린 뒤 begin)
+  const [startFlow, setStartFlow] = useState<FlowKey | null>(null);
+  useEffect(() => {
+    if (!startFlow || openId === HOME || talk.msgs.length) return;
+    begin(startFlow, live ? `${FLOWS[startFlow].label} 부탁드려요.` : FLOWS[startFlow].ex, []);
+    setStartFlow(null);
+  }, [startFlow, openId]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.
    * 「방금 그 옷으로」를 버튼 하나로 고른다. 진열 중인 옷만
@@ -1116,16 +1171,14 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">Concierge</p>
         <button type="button" className="consult-new" onClick={newTalk}>+ 새 상담</button>
+        <button type="button" className="consult-home-link" aria-current={openId === HOME || undefined} onClick={() => open(HOME)}>처음 화면</button>
+        {showArchive && <p className="consult-archive-head">보관한 상담</p>}
         <ul>
-          {talks.map(t => {
+          {talks.filter(t => shelf.archived.includes(t.id) === showArchive).map(t => {
             const busy = t.msgs.some(m => m.by === 'dept' && m.state !== 'done');
             // 확인이 필요한 상담: 의뢰 확인 전표가 답을 기다리거나, 마지막 결과가 확인 필요일 때
-            const last = t.msgs.at(-1);
-            const lastDept = t.msgs.findLast(m => m.by === 'dept');
-            // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다
-            const attn = (last?.by === 'stylist' && last.step === 'confirm')
-              || (lastDept?.by === 'dept' && (lastDept.result?.type === 'review' || (lastDept.result?.type === 'product' && lastDept.result.applied === false) || !!lastDept.failed))
-              || t.msgs.some(m => m.by === 'card' && m.state === 'ask');
+            // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다 (attnOf)
+            const attn = !!attnOf(t);
             return (
               <li key={t.id}>
                 <button type="button" aria-current={t.id === openId || undefined} data-attn={attn || undefined} onClick={() => open(t.id)}>
@@ -1138,9 +1191,48 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
             );
           })}
         </ul>
+        {(showArchive || shelf.archived.length > 0) && <button type="button" className="consult-archive-toggle" onClick={() => setShowArchive(v => !v)}>
+          {showArchive ? '상담 목록으로' : `보관함 ${talks.filter(t => shelf.archived.includes(t.id)).length}`}</button>}
       </nav>
 
 
+      {openId === HOME ? (
+        <main className="consult-chat consult-home" style={{ ['--mark' as string]: `'${st.mark}'` }}>
+          <header className="chat-head"><div className="chat-title"><h1 className="serif">Concierge</h1></div></header>
+          {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
+          {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
+          <div className="welcome">
+            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} /></div></div>
+            <div className="next-row">
+              {FLOW_KEYS.map(k => <button key={k} type="button" className="next-chip" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => { setStartFlow(k); newTalk(); }}>{FLOWS[k].label}</button>)}
+              <button type="button" className="next-chip" onClick={newTalk}>물어보기</button>
+            </div>
+          </div>
+          {(() => {
+            const todo = talks.filter(t => !shelf.archived.includes(t.id)).map(t => ({ t, why: attnOf(t) })).filter((x): x is { t: Talk; why: string } => !!x.why);
+            return todo.length > 0 && <section className="home-block">
+              <h2>확인할 것</h2>
+              <ul className="home-todo">{todo.map(({ t, why }) => {
+                const r = t.msgs.findLast(m => m.by === 'dept' && !!m.result);
+                const pic = r?.by === 'dept' && r.result ? resultPic(r.result, items) : undefined;
+                return <li key={t.id}><button type="button" onClick={() => open(t.id)}>
+                  <span className="pic">{pic && <img src={pic} alt="" />}</span>
+                  <span className="what"><b>{t.title}</b><small>{why}</small></span>
+                </button></li>;
+              })}</ul>
+            </section>;
+          })()}
+          <section className="home-block">
+            <h2>보관한 자료</h2>
+            {keptPapers.length ? <ul className="home-kept">{keptPapers.map(p => (
+              <li key={p.job}><button type="button" onClick={() => goPaper(p.talk, p.i)}>
+                <span className="pic">{resultPic(p.r, items) && <img src={resultPic(p.r, items)} alt="" />}</span>
+                <span className="what"><b>{resultTitle(p.r)}</b><small><i className="dept-tag" data-dept={p.dept}>{DEPTS[p.dept].short}</i>{p.title}</small></span>
+              </button></li>
+            ))}</ul> : <p className="muted small">결과 말풍선의 「보관」을 누르시면 다시 보고 싶은 코디 · 착샷 · 판정을 이곳에 모아 드려요.</p>}
+          </section>
+        </main>
+      ) : (
       <main className="consult-chat" style={{ ['--mark' as string]: `'${st.mark}'` }}>
         <header className="chat-head">
           <div className="chat-title">
@@ -1152,7 +1244,9 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           <span className="head-tools">
             {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다 */}
             {!live && <button type="button" className="client-card-btn" aria-expanded={cardOpen} onClick={() => { setCardOpen(v => !v); setStylistOpen(false); }}>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</button>}
-            <button type="button" className="client-card-btn" aria-expanded={drawer} disabled={!papers.length} onClick={() => setDrawer(v => !v)}>자료 {papers.length || ''}</button>
+            <button type="button" className="client-card-btn" aria-expanded={drawer} disabled={!papers.length && !keptPapers.length} onClick={() => setDrawer(v => !v)}>자료 {papers.length || ''}</button>
+            {openId > 0 && <button type="button" className="client-card-btn" onClick={() => toggleArchive(openId)}>{shelf.archived.includes(openId) ? '보관 풀기' : '보관'}</button>}
+            {talk.msgs.length > 0 && <button type="button" className="client-card-btn danger" onClick={() => void removeTalk(talk)}>지우기</button>}
           </span>
           {/* 이 상담의 담당 바꾸기: 이름 붙은 담당 셋 + 맞춤 */}
           {stylistOpen && (
@@ -1258,6 +1352,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
                         <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/concierge-room-${m.dept}-idle-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={actFor(m.job, m)} next={nextFor(r, m.job, m)} /></div>
+                        {m.job && r.type !== 'review' && <button type="button" className="keep-btn" aria-pressed={shelf.kept.includes(m.job)} onClick={() => toggleKeep(m.job!)}>{shelf.kept.includes(m.job) ? '보관함에 있어요' : '보관'}</button>}
                         <time>{m.at}</time>
                       </div>
                     } />
@@ -1323,6 +1418,15 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
                 </ul>
               ) : <p className="muted small">아직 받은 자료가 없어요. 부서에서 도착하면 여기에 모여요.</p>}
             </section>
+            {keptPapers.length > 0 && <section className="papers">
+              <p className="eyebrow">보관한 자료 · 모든 상담</p>
+              <ul>{keptPapers.map(p => (
+                <li key={p.job}><button type="button" onClick={() => { setDrawer(false); goPaper(p.talk, p.i); }}>
+                  <span className="pic">{resultPic(p.r, items) && <img src={resultPic(p.r, items)} alt="" />}</span>
+                  <span className="what"><b>{resultTitle(p.r)}</b><small><i className="dept-tag" data-dept={p.dept}>{DEPTS[p.dept].short}</i>{p.title}</small></span>
+                </button></li>
+              ))}</ul>
+            </section>}
           </aside>
         )}
 
@@ -1396,6 +1500,7 @@ export function Consult({ items, wardrobe, live }: { items: Record<number, Proto
           })()}</p>
         </form>}
       </main>
+      )}
     </div>
   );
 }

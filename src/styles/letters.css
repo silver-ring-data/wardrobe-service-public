@@ -11,6 +11,12 @@
 .consult-list > .eyebrow { margin: 0 8px 12px; }
 .consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
 .consult-new:hover { border-color: var(--wood-light); }
+/* 처음 화면 링크 · 보관함 (이슈 #155 · #158): 목록 위아래의 글자 버튼 */
+.consult-home-link, .consult-archive-toggle { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 12px; color: var(--muted); }
+.consult-home-link { margin: -6px 0 8px; }
+.consult-home-link[aria-current] { color: var(--ink); background: var(--white); }
+.consult-archive-toggle { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.consult-archive-head { margin: 0 10px 6px; font-size: 11px; color: var(--wood); }
 .consult-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .consult-list li button { position: relative; width: 100%; text-align: left; border: 0; background: none; padding: 9px 26px 9px 10px; display: grid; gap: 1px; }
 .consult-list li button:hover { background: var(--paper); }
@@ -28,6 +34,20 @@
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 40px 12px; border-bottom: 1px solid var(--line); }
 .chat-head h1 { font-size: 26px; margin: 0; }
+/* 첫 화면 (이슈 #158): 인사와 맡길 수 있는 일 → 확인할 것 → 보관한 자료. 대화와 같은 흰 면에 위에서 아래로 */
+.consult-final .consult-home { display: block; overflow-y: auto; }
+.consult-final .consult-home .welcome { flex: none; overflow: visible; padding-bottom: 18px; }
+.home-block { padding: 6px max(28px, calc((100% - var(--col, 720px)) / 2)) 22px; margin-left: 42px; }
+.home-block h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; }
+.home-todo, .home-kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.home-kept { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.home-todo button, .home-kept button { width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 6px 10px 6px 6px; }
+.home-todo button:hover, .home-kept button:hover { border-color: var(--wood-light); }
+.home-block .pic { width: 52px; height: 52px; background: var(--white); display: grid; place-items: center; overflow: hidden; }
+.home-block .pic img { width: 100%; height: 100%; object-fit: contain; }
+.home-block .what { display: grid; gap: 2px; min-width: 0; }
+.home-block .what b { font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-block .what small { font-size: 11px; color: var(--muted); }
 .stylist-sign { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .stylist-sign b { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
 .chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
@@ -36,6 +56,9 @@
 .bubble { max-width: 78%; position: relative; }
 .bubble p { margin: 0; font-size: 14px; line-height: 1.75; word-break: keep-all; }
 .bubble time { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
+/* 결과 보관 (이슈 #155): 말풍선 아래 시각 옆의 작은 글자 버튼 */
+.keep-btn { display: block; width: max-content; margin: 4px 0 0 auto; border: 0; background: none; padding: 0; font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.keep-btn[aria-pressed=true] { color: var(--wood); text-decoration: none; }
 .msg-me .bubble { background: var(--soft); padding: 10px 14px 8px; }
 .msg-me .bubble time { text-align: right; }
 .msg-stylist .bubble { padding: 2px 0 0 36px; }
@@ -869,6 +892,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .stylist-line b { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 12px 'Cormorant Garamond', serif; color: var(--wood); }
 .head-tools { margin-left: auto; display: flex; gap: 6px; }
 .head-tools .client-card-btn { margin: 0; background: none; border-color: var(--line); color: var(--ink); border-radius: 3px; }
+.head-tools .client-card-btn.danger { color: var(--muted); }
 .head-tools .client-card-btn[aria-expanded=true] { background: var(--white); border-color: var(--wood-light); }
 
 /* 말: 테두리 없이 밝은 면, 글은 진하고 크게 */
