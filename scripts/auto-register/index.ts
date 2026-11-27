@@ -9,6 +9,7 @@
 //    작업을 하나씩 가져와 Codex CLI(ChatGPT 구독 로그인)로 분석 → 상품컷 생성 → 검수하고, 통과하면 서버에 저장한다.
 // 3. 실패하면 작업을 보류로 돌려 컨시어지에 사유를 보이고, 실패/<옷 id>/ 에 원본·결과·사유를 남긴다.
 //    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn, execSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -42,6 +43,13 @@ const HEARTBEAT_MS = 60_000;
 /** AI 연결이 꺼져 있을 때 확인 간격 */
 const IDLE_MS = 60_000;
 const STEP_TIMEOUT = 8 * 60_000;
+/** 이보다 오래 걸린 Codex 단계는 기록에 「느림」을 붙인다 (이슈 #108) */
+const SLOW_STEP_MS = 4 * 60_000;
+/**
+ * 동시에 처리할 요청 수 (이슈 #102). .env.local의 WORKER_CONCURRENCY로 정하고, 없으면 1(지금처럼 하나씩).
+ * 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 늘어난다. 같은 옷의 맡김 · 수선은 늘려도 차례대로 한다
+ */
+const CONCURRENCY = Math.min(3, Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 1));
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
 const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록');
@@ -53,7 +61,10 @@ const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpe
 // ── 기록 ─────────────────────────────────────────────
 // 한 줄 형식: 「11-20 17:01:56 #40 메시지」. 작업 중인 줄에는 작업 번호가 붙고, 같은 줄을 기록/작업-<번호>.log에도 남긴다.
 // 전체 기록(auto-register.log)은 실행기(start-hidden.ps1)가 이 출력을 모아 5MB마다 한 번 돌린다
-let currentJob: number | null = null;
+/** 지금 처리 중인 작업 (동시에 처리해도 비동기 흐름마다 따로 있다). steps는 Codex 단계별 걸린 시간 */
+type JobCtx = { id: number; steps: [string, number][] };
+const jobCtx = new AsyncLocalStorage<JobCtx>();
+const jobNow = () => jobCtx.getStore()?.id ?? null;
 const stamp = (d = new Date()) => {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
@@ -61,6 +72,7 @@ const stamp = (d = new Date()) => {
 const log = (...a: unknown[]) => {
   const text = a.map(x => x instanceof Error ? x.message : String(x)).join(' ');
   // 「작업 #40 …」처럼 이미 번호가 있는 줄에는 번호를 또 붙이지 않는다
+  const currentJob = jobNow();
   const line = [stamp(), ...(currentJob && !text.startsWith(`작업 #${currentJob}`) ? [`#${currentJob}`] : []), text].join(' ');
   console.log(line);
   if (currentJob) try { appendFileSync(path.join(RECORDS, `작업-${currentJob}.log`), line + '\n'); } catch { /* 작업 기록을 못 남겨도 처리는 계속한다 */ }
@@ -113,16 +125,17 @@ let codexRuns = 0;
  * 시간이 초과되면 마지막 출력을 기록하고 한 번 더 시도한다
  */
 /** sandbox: 이미지를 만들어 저장하는 호출만 workspace-write, JSON만 답하는 호출(분석·검수·판단)은 read-only */
-async function codex(args: string[], prompt: string, cwd: string, sandbox: 'workspace-write' | 'read-only' = 'workspace-write'): Promise<string> {
+/** step: 기록에 남길 단계 이름 (분석 · 생성 · 검수 · 판단 등) */
+async function codex(args: string[], prompt: string, cwd: string, sandbox: 'workspace-write' | 'read-only' = 'workspace-write', step = 'Codex'): Promise<string> {
   for (let attempt = 1; ; attempt++) {
-    try { return await codexOnce(args, prompt, cwd, sandbox); } catch (e) {
+    try { return await codexOnce(args, prompt, cwd, sandbox, step); } catch (e) {
       if (!(e instanceof CodexTimeout) || attempt >= 2) throw e;
       log('  Codex 응답 시간 초과 → 한 번 더 시도합니다.');
     }
   }
 }
 
-function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string): Promise<string> {
+function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string, step: string): Promise<string> {
   const [bin, pre] = codexCommand();
   // API 키가 잡혀 있으면 구독 대신 API 요금으로 처리되므로 지운다
   const env = { ...process.env };
@@ -152,13 +165,18 @@ function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string)
     child.on('close', code => {
       clearTimeout(timer);
       save(out, `종료 코드 ${code}`);
-      log(`    Codex ${code === 0 ? '응답' : `실패(${code})`} · ${took(Date.now() - started)}`);
+      const ms = Date.now() - started;
+      jobCtx.getStore()?.steps.push([step, ms]);
+      log(`    ${step} ${code === 0 ? '응답' : `실패(${code})`} · ${took(ms)}${ms > SLOW_STEP_MS ? ' · 느림' : ''}`);
       if (code === 0) resolve(out);
       else reject(new Error(`Codex 실패 (${code}): ${out.slice(-500)}`));
     });
     child.stdin.end(prompt);
   });
 }
+
+/** codexJson의 name → 기록에 보일 단계 이름 */
+const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수' };
 
 /** 정해진 JSON 형식으로 답을 받는다 */
 async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
@@ -167,7 +185,7 @@ async function codexJson<T>(prompt: string, images: string[], schema: object, cw
   rmSync(outFile, { force: true });
   // JSON만 답하는 호출은 읽기 전용으로 돈다. 상품 페이지 글·메모가 프롬프트에 들어가므로, 그 안의 지시로 파일을 쓰거나 명령을 바꾸지 못하게 한다
   // (답은 Codex CLI가 -o로 저장하므로 읽기 전용이어도 된다. 2026-11-20 확인)
-  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd, 'read-only');
+  await codex([...images.flatMap(i => ['-i', i]), '--output-schema', schemaFile, '-o', outFile], prompt, cwd, 'read-only', STEP_NAME[name.replace(/-\d+$/, '')] ?? name);
   return JSON.parse(readFileSync(outFile, 'utf8')) as T;
 }
 
@@ -262,7 +280,7 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
   for (let attempt = 1, saved = 0; saved < IMAGE_TRIES && attempt <= IMAGE_TRIES + 1; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
-    await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work);
+    await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work, 'workspace-write', '상품컷 생성');
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
     saved++;
     const local = await localCheck(out);
@@ -301,7 +319,7 @@ function archiveFailure(name: number | string, reason: string, work: string) {
   rmSync(dest, { recursive: true, force: true });
   // 기록을 남기다 실패해도 작업의 실패 처리(보류)는 계속한다
   try { copyDir(work, dest); } catch (e) { log(`  실패 기록을 남기지 못했습니다: ${e instanceof Error ? e.message : e}`); return; }
-  writeFileSync(path.join(dest, '사유.txt'), reason + `\n\n다시 하려면 컨시어지에서 그 요청을 다시 맡깁니다. codex-<번호>.log에 단계별 Codex 출력이 있습니다.${currentJob ? `\n작업 기록: ${path.join(RECORDS, `작업-${currentJob}.log`)}` : ''}\n`);
+  writeFileSync(path.join(dest, '사유.txt'), reason + `\n\n다시 하려면 컨시어지에서 그 요청을 다시 맡깁니다. codex-<번호>.log에 단계별 Codex 출력이 있습니다.${jobNow() ? `\n작업 기록: ${path.join(RECORDS, `작업-${jobNow()}.log`)}` : ''}\n`);
   log(`  실패 기록 → ${dest}`);
 }
 
@@ -807,7 +825,7 @@ async function savePhoto(res: Response, dest: string): Promise<string> {
 
 /** 이미지 하나를 만든다. 지정한 경로에 파일이 없으면 실패로 본다 */
 async function imagegen(prompt: string, refs: string[], out: string, work: string) {
-  await codex(refs.flatMap(r => ['-i', r]), prompt, work);
+  await codex(refs.flatMap(r => ['-i', r]), prompt, work, 'workspace-write', '착샷 생성');
   if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
 }
 
@@ -975,12 +993,14 @@ async function processJob(job: Job) {
   // 앱은 마지막 확인에서 2분이 지나면 「자리 비움」으로 보이므로, 작업과 작업 사이에만 남기면 작업 중에 자리 비움이 뜬다
   const beat = setInterval(() => { aiEnabled().catch(() => {}); }, HEARTBEAT_MS);
   const started = Date.now();
-  currentJob = job.id;
-  try { await runJob(job); } finally {
-    clearInterval(beat);
-    log(`  걸린 시간 ${took(Date.now() - started)}`);
-    currentJob = null;
-  }
+  const ctx: JobCtx = { id: job.id, steps: [] };
+  await jobCtx.run(ctx, async () => {
+    try { await runJob(job); } finally {
+      clearInterval(beat);
+      const steps = ctx.steps.map(([n, ms]) => `${n} ${took(ms)}${ms > SLOW_STEP_MS ? '(느림)' : ''}`).join(' · ');
+      log(`  걸린 시간 ${took(Date.now() - started)}${steps ? ` · 단계: ${steps}` : ''}`);
+    }
+  });
 }
 
 async function runJob(job: Job) {
@@ -1119,17 +1139,34 @@ async function aiEnabled(): Promise<boolean> {
   return enabled;
 }
 
-/** 컨시어지 작업을 접수 순으로 하나씩 처리한다 (옷 맡기기도 작업이다). 하나 끝날 때마다 AI 연결을 다시 확인한다 */
+/**
+ * 컨시어지 작업을 접수 순으로 처리한다 (옷 맡기기도 작업이다). 동시에 CONCURRENCY개까지 처리하고(기본 1),
+ * 같은 옷을 가리키는 맡김 · 수선은 앞의 것이 끝난 뒤에 시작한다. 하나 끝날 때마다 AI 연결을 다시 확인한다.
+ * 같은 작업을 두 번 처리하지 않는 것은 서버의 startJob(대기 → 처리 중을 한 번만 바꾼다)이 보장한다
+ */
 async function processAll() {
   const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
-  for (const job of jobs) {
-    await processJob(job);
-    if (!(await aiEnabled())) return log('AI 연결이 꺼져 처리를 멈춥니다.');
-  }
+  const queue = [...jobs];
+  const busyKeys = new Set<string>();
+  /** 차례를 지켜야 하는 묶음: 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
+  const keyOf = (j: Job) => (j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`);
+  let stopped = false;
+  const lane = async () => {
+    while (!stopped) {
+      const i = queue.findIndex(j => !busyKeys.has(keyOf(j)));
+      if (i < 0) { if (!queue.length) return; await sleep(2000); continue; }
+      const [job] = queue.splice(i, 1);
+      const key = keyOf(job);
+      busyKeys.add(key);
+      try { await processJob(job); } finally { busyKeys.delete(key); }
+      if (!stopped && !(await aiEnabled())) { stopped = true; log('AI 연결이 꺼져 처리를 멈춥니다.'); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, lane));
 }
 
 async function main() {
-  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE}${ONCE ? ' · 한 번만 실행' : ''}`);
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''}`);
   pruneOld();
   // 이전 실행에서 남은 작업 폴더는 지운다
   // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
