@@ -11,6 +11,7 @@ import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 import { appendLog, createJob, getJob, setJobResult, withLog, type PressingResult } from '@/lib/ai-jobs';
 import { dropStaged } from '@/lib/inbox';
+import { shrinkOriginal } from '@/lib/cut';
 
 const isSeg = (s: string) => CATS.some(c => c[0] === s);
 
@@ -133,6 +134,30 @@ export async function rejudgeHeld(jobId: number): Promise<number> {
   return id;
 }
 
+/**
+ * 상담 없이 사진(상품 링크의 대표 사진 등)으로 바로 Hold에 둔다 (ChatGPT의 hold_item, 이슈 #161).
+ * 구매 상담 결과의 Hold 준비와 같이 「Hold 준비」(purchase, input.mode = 'hold') 요청을 넣고, 작업자가 상품컷을 만들면 서버가 담는다.
+ * 상담 목록에 빈 상담이 생기지 않도록 상담 없이 넣는다. 새 요청 번호(= Hold 옷의 요청 번호)를 돌려준다
+ */
+export async function holdFromPhoto(p: { name: string; image: { buf: Blob | Buffer; type: string }; source_url?: string; memo?: string; stage?: HoldStage; notes?: string }): Promise<number> {
+  if ((await read()).length >= HOLD_MAX) throw new HoldError(`Hold에는 ${HOLD_MAX}벌까지 둘 수 있습니다. 먼저 정리해 주세요.`);
+  if (!/^image\/(png|jpeg|webp)$/.test(p.image.type)) throw new HoldError('PNG·JPG·WebP 사진만 받을 수 있습니다.');
+  const small = await shrinkOriginal(p.image.buf);
+  const path = `products/jobs/${Date.now()}-hold.webp`;
+  const up = await db().storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
+  if (up.error) throw new HoldError('사진을 올리지 못했습니다: ' + up.error.message);
+  const source = /^https:\/\//.test(p.source_url ?? '') ? p.source_url!.slice(0, 1000) : '';
+  const { data, error } = await db().from('ai_jobs').insert({
+    kind: 'purchase', image: path,
+    input: withLog({
+      mode: 'hold', name: p.name.slice(0, 100), source_url: source, ...(p.memo ? { memo: p.memo.slice(0, 420) } : {}),
+      ...(p.stage && isHoldStage(p.stage) ? { hold_stage: p.stage } : {}), ...(p.notes ? { hold_notes: p.notes.slice(0, HOLD_NOTE_MAX) } : {}),
+    }, 'received'),
+  }).select('id').single();
+  if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('Hold 준비를 맡기지 못했습니다: ' + error.message); }
+  return data.id as number;
+}
+
 /** 다시 맡긴 판정의 결과를 Hold에 남긴다 (작업자 결과 받기에서 부른다). Hold에서 이미 뺐으면 하지 않는다 */
 export async function setHeldVerdict(heldJob: number, judgeJob: number, r: { verdict: 'buy' | 'think' | 'skip'; headline: string }) {
   const list = await read();
@@ -175,7 +200,12 @@ export async function holdFromJob(jobId: number, option?: number): Promise<'held
   const source = job.kind === 'compare' ? input.candidates?.[at]?.source_url : input.source_url;
   const c = r?.candidate;
   if (at === pick && c?.image?.startsWith(CANDIDATE_PREFIX)) {
-    await write([{ ...c, name: c.name || r?.name || '고민 중인 옷', job_id: jobId, source_url: source || '', added_at: new Date().toISOString() }, ...list]);
+    // ChatGPT에서 바로 Hold에 둔 경우(Hold 준비 입력의 hold_stage · hold_notes)는 진행과 메모를 함께 남긴다 (src/lib/mcp/tools.ts의 hold_item)
+    const seed = job.input as { hold_stage?: unknown; hold_notes?: unknown };
+    await write([{
+      ...c, name: c.name || r?.name || '고민 중인 옷', job_id: jobId, source_url: source || '', added_at: new Date().toISOString(),
+      ...(isHoldStage(seed.hold_stage) ? { stage: seed.hold_stage } : {}), ...(seed.hold_notes ? { notes: String(seed.hold_notes).slice(0, HOLD_NOTE_MAX) } : {}),
+    }, ...list]);
     await appendLog(jobId, 'held');
     return 'held';
   }
