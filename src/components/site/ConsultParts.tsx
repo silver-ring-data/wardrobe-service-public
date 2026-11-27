@@ -47,10 +47,10 @@ export type Result =
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string }
-  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[] }
-  /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다) */
-  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[]; checks?: string[] }
+  /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
@@ -90,7 +90,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.type === 'product' ? (r.held ? ['상품컷을 만들어 Hold에 맡아 두었어요.', '아직 사지 않은 옷이라 옷장의 Hold에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
   : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -284,6 +284,12 @@ function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> })
   </>;
 }
 
+/** 구매 전 확인할 것 (이슈 #152): 판매자에게 그대로 물을 수 있는 문장. 없으면 그리지 않는다 */
+function BuyChecks({ checks }: { checks?: string[] }) {
+  if (!checks?.length) return null;
+  return <div className="buy-checks"><b>구매 전 확인할 것</b><ul>{checks.map((c, i) => <li key={i}>{c}</li>)}</ul></div>;
+}
+
 function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
   return (
@@ -295,6 +301,7 @@ function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' 
           </li>
         ))}
       </ol>
+      <BuyChecks checks={r.checks} />
     </Tiles>
   );
 }
@@ -370,6 +377,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         <ol className="cand-rows cand-cols">
           <li data-v={r.verdict}><CandColumn c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
         </ol>
+        <BuyChecks checks={r.checks} />
       </Tiles>
     );
     case 'compare': return <CompareCard r={r} items={items} next={next} />;

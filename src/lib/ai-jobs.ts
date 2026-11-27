@@ -364,7 +364,9 @@ export async function deleteJob(id: number) {
     }
   }
   const images = Array.isArray(job.input.images) ? (job.input.images as unknown[]).map(String) : [];
-  const cut = (job.result as { candidate?: { image?: unknown } } | null)?.candidate?.image;
+  // Hold로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
+  const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;
+  const cut = res?.held ? res.image : res?.candidate?.image;
   // Hold에 둔 후보 상품컷은 요청을 지워도 남긴다 (Hold에서 뺄 때 지운다, holding.ts)
   const held = await heldImages();
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
@@ -403,6 +405,14 @@ export type PurchaseResult = {
   pair_ids: number[];
   candidate?: Candidate;
   looks?: CandidateLook[];
+  /** 구매 전 확인할 것: 판매자에게 그대로 물을 수 있는 문장 (이슈 #152, 예전 결과에는 없다) */
+  checks?: string[];
+};
+
+/** 구매 전 확인할 것을 4개까지, 한 줄 120자까지 */
+const cleanChecks = (raw: unknown): { checks?: string[] } => {
+  const checks = (Array.isArray(raw) ? raw : []).map(v => str(v, 120)).filter(Boolean).slice(0, 4);
+  return checks.length ? { checks } : {};
 };
 
 /** 작업자가 만든 후보 옷 상품컷 정보를 확인한다. 형식이 맞지 않으면 버린다 (화면은 코디 보드 대신 원본 사진을 보여 준다) */
@@ -453,13 +463,13 @@ export function cleanPurchase(raw: unknown, owned: Item[]): PurchaseResult {
     name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
     verdict: verdictOf(o.verdict), headline: str(o.headline, 60), reason: str(o.reason, 600),
     duplicates: cleanDuplicates(o.duplicates, ids), pair_ids,
-    ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}),
+    ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks),
   };
 }
 
 /** 상품 비교 결과: 후보마다 판정과 이유, 고른 후보(pick, 0부터)의 상품컷과 그 옷을 넣은 코디 */
 export type CompareOption = { name: string; seg: string; subtype: string; verdict: Verdict; why: string; duplicates: Duplicate[] };
-export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[] };
+export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[]; checks?: string[] };
 
 export function cleanCompare(raw: unknown, owned: Item[], count: number): CompareResult {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -474,7 +484,7 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
   if (!Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('고른 후보 번호가 올바르지 않습니다.');
   const candidate = cleanCandidate(o.candidate);
   const looks = cleanCandidateLooks(o.looks, owned, candidate);
-  return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}) };
+  return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks) };
 }
 
 /**
@@ -528,7 +538,7 @@ export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[], fill
  * 프레싱 룸 결과. 확인 대기 중에는 만들어 둔 상품컷과 분류(Staged)를 담고 applied: false.
  * 진열에 걸면 applied: true. applied가 없는 예전 결과는 진열된 옷(진열 완료)이다
  */
-export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
+export type PressingResult = { clothes_id: number; seg: string; name: string; image: string; applied?: boolean; mode?: 'repair'; before?: string | null; held?: boolean } & Partial<Omit<Staged, 'seg' | 'name' | 'image'>>;
 const isRepair = (job: Pick<AiJob, 'input'>) => job.input.mode === 'repair';
 /** 프레싱 결과가 주인의 확인을 기다리는가 */
 export const awaitingReview = (job: Pick<AiJob, 'kind' | 'status' | 'result'>) =>

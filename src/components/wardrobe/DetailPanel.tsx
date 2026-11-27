@@ -1,4 +1,5 @@
 'use client';
+import { cleanCm, FIT_REF_KEY, isFitRef, measureFields, measuresOf } from '@/lib/measures';
 import { CategoryFields } from './CategoryFields';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ITEM_FLOORS, cat, categoryGroup, colorOf, itemSubtype } from '@/lib/wardrobe';
@@ -65,6 +66,9 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
         subtype: String(d.get('subtype') || ''),
         formality: '',
         purchase_size: String(d.get('purchase_size') || '').trim(), notes: String(d.get('notes') || '').trim(),
+        // 실측(cm)과 기준 옷 표시 (이슈 #152). 칸이 없는 종류는 지금 값을 그대로 둔다
+        ...Object.fromEntries(measureFields(it).map(([k]) => [k, cleanCm(d.get(k))])),
+        ...(measureFields(it).length ? { [FIT_REF_KEY]: d.get(FIT_REF_KEY) ? '1' : '' } : {}),
       },
     });
     close.current?.focus();
@@ -86,6 +90,11 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
                   <label className="field">마켓<input name="shop" defaultValue={it.shop} maxLength={100} /></label>
                   <label className="field">구매일<input type="date" name="bought_at" defaultValue={it.bought_at?.slice(0, 10)} /></label>
                 </div>
+                {measureFields(it).length > 0 && <fieldset className="edit-measures">
+                  <legend>실측 · cm (선택)</legend>
+                  {measureFields(it).map(([k, l]) => <label key={k} className="field">{l}<input name={k} type="number" min={1} max={300} step={0.5} defaultValue={a[k as keyof typeof a] || ''} /></label>)}
+                  <label className="edit-fit-ref"><input type="checkbox" name={FIT_REF_KEY} defaultChecked={isFitRef(it)} />잘 맞는 기준 옷이에요</label>
+                </fieldset>}
                 <label className="field">비고<textarea name="notes" defaultValue={a.notes || ''} maxLength={500} rows={2} /></label>
                 <div className="edit-actions"><button type="submit" className="button primary">저장</button><button type="button" className="button" data-cancel-edit onClick={() => api.setEditing(null)}>취소</button></div>
               </div>
@@ -97,7 +106,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             <Facts title="스타일" columns rows={[['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]]} />
             <Facts title="색 · 소재" columns rows={[['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]]} />
             <Facts title="모양" columns rows={fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]])} />
-            <Facts title="비고" rows={[[ "메모", a.notes ]]} />
+            <Facts title="비고" rows={[['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : '']]} />
             {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
   </>;
   // Hold의 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (Hold에서 「샀어요」 · 「안 살래요」)
@@ -108,6 +117,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}
+              {canRepair && <button type="button" className="text-button" onClick={() => api.reportMisfit(it)}>맞지 않았어요</button>}
               {it.hidden
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}

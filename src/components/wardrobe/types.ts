@@ -14,6 +14,8 @@ export type Api = {
   items: Item[];
   /** Hold에 둔 고민 중인 옷 (아직 사지 않은 옷, src/lib/holding.ts). 진열 · 목록에는 나오지 않는다 */
   held: Item[];
+  /** 받아 보니 맞지 않은 옷을 기록하는 창을 연다 (이슈 #160, 옷장 옷의 상세에서) */
+  reportMisfit: (it: Item) => void;
   /** 옷장 옷과 Hold 옷에서 찾는다 (Styling room · 상세) */
   find: (id: number) => Item | undefined;
   visible: Item[];

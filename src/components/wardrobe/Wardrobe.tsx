@@ -3,8 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { buyHeldItem, releaseHeldItem } from '@/app/ai-job-actions';
-import { isCandidate } from '@/lib/candidate';
+import { holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
+import { removeMisfitRecord, rejudgeHeldItem, reportMisfitHeld, reportMisfitItem, updateHeldItem } from '@/app/hold-actions';
+import type { MisfitView } from '@/lib/misfit-options';
 import { HoldShelf } from './HoldShelf';
+import { HoldNoteDialog, MisfitDialog, type MisfitReport } from './HoldDialogs';
+import { announceJobs } from '@/components/site/ConciergeBell';
 import { cat, colorOf, floorOf, type Item } from '@/lib/wardrobe';
 import { Building } from './Building';
 import { DetailPanel } from './DetailPanel';
@@ -34,13 +38,19 @@ const WIDE = '(min-width: 1000px)';
 const onWide = (cb: () => void) => { const m = matchMedia(WIDE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matches, () => false);
 
-export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
   // Hold: 고민 중인 옷. 층 버튼 끝의 「Hold」를 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
   const [serverHeld, setServerHeld] = useState(initialHeld);
   if (initialHeld !== serverHeld) { setServerHeld(initialHeld); setHeld(initialHeld); }
   const [holdOpen, setHoldOpen] = useState(false);
+  // 받아 보니 맞지 않았던 옷의 기록 (이슈 #160, Hold 맨 아래)
+  const [misfits, setMisfits] = useState(initialMisfits);
+  const [serverMisfits, setServerMisfits] = useState(initialMisfits);
+  if (initialMisfits !== serverMisfits) { setServerMisfits(initialMisfits); setMisfits(initialMisfits); }
+  // 열린 창: Hold 메모 · 다시 판정(note) 또는 맞지 않았어요(misfit, Hold 옷 또는 옷장 옷)
+  const [holdDialog, setHoldDialog] = useState<{ kind: 'note' | 'misfit'; it: Item } | null>(null);
   // 옷장 화면은 다른 화면에 갔다 와도 지워지지 않고 보존된다(Cache Components). 처음 받은 목록을 들고 있으면
   // 컨시어지에서 진열한 옷이 대기 중 모습으로 남으므로, 서버에서 새 목록이 오면 바꾸고 다시 보일 때 새로 받는다
   const router = useRouter();
@@ -300,6 +310,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMod
 
   const api: Api = {
     items, visible, held,
+    reportMisfit: it => setHoldDialog({ kind: 'misfit', it }),
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, mode, query, boutiqueFilter, sort, selection, mood, detail, editing, info, expanded, offset,
     listFilter, listEdit, listView, picked, stage, dataMode, readOnly,
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
@@ -379,7 +390,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMod
   const docked = useWide() && !isWindow;
 
   // Hold: 샀어요(옷장 진열로 옮긴다) · 안 살래요(Hold에서 뺀다)
-  const jobOf = (it: Item) => -it.id - 1_000_000_000;
+  const jobOf = (it: Item) => jobOfCandidate(it.id);
   const buyHeld = async (it: Item) => {
     if (dataMode !== 'supabase') return toast('로컬 모드에서는 Hold를 바꿀 수 없어요.');
     if (!(await askConfirm({ title: `「${it.name}」을 옷장에 들일까요?`, body: '상품컷으로 진열하고 Hold에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
@@ -400,6 +411,60 @@ export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMod
     setHeld(h => h.filter(x => x.id !== it.id));
     if (selection.includes(it.id)) { const next = selection.filter(id => id !== it.id); setSelection(next); writeLS(KEYS.selection, next); }
     toast('Hold에서 빼 두었어요.');
+  };
+  // Hold 이후 흐름 (이슈 #160): 진행 바꾸기 · 메모와 다시 판정 · 맞지 않았어요 · 기록 지우기
+  const patchHold = (id: number, patch: Partial<HoldInfo>) =>
+    setHeld(h => h.map(x => (x.id === id ? { ...x, hold: { ...holdOf(x)!, ...patch } } as Item : x)));
+  const local = () => { toast('로컬 모드에서는 Hold를 바꿀 수 없어요.'); return false; };
+  const setHoldStage = async (it: Item, stage: HoldStage) => {
+    if (dataMode !== 'supabase') return void local();
+    const before = holdOf(it)?.stage;
+    patchHold(it.id, { stage });
+    const r = await updateHeldItem(jobOf(it), { stage });
+    if (!r.ok) { if (before) patchHold(it.id, { stage: before }); toast(r.error); }
+  };
+  const saveHoldNote = async (it: Item, v: { notes: string; refs: string[] }, rejudge: boolean) => {
+    if (dataMode !== 'supabase') return local();
+    const r = await updateHeldItem(jobOf(it), v);
+    if (!r.ok) { toast(r.error); return false; }
+    patchHold(it.id, v);
+    if (!rejudge) { toast('메모를 적어 두었어요.'); return true; }
+    const j = await rejudgeHeldItem(jobOf(it));
+    if (!j.ok) { toast(j.error); return false; }
+    patchHold(it.id, { judging: j.id });
+    announceJobs();
+    toast('다시 판정을 맡겼어요. 컨시어지 103 프라이빗 상담실에서 처음 상담에 이어 보실 수 있어요.');
+    return true;
+  };
+  const reportMisfit = async (it: Item, report: MisfitReport) => {
+    if (dataMode !== 'supabase') { toast('로컬 모드에서는 기록을 남길 수 없어요.'); return false; }
+    const fromHeld = isCandidate(it);
+    if (report.returned && !(await askConfirm(fromHeld
+      ? { title: `「${it.name}」을 Hold에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 Hold에서 빼요. Hold에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }
+      : { title: `「${it.name}」을 진열에서 내릴까요?`, body: '반품한 옷으로 기록을 남기고 진열에서 내려요. 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '기록하고 내리기' }))) return false;
+    if (fromHeld) {
+      const r = await reportMisfitHeld(jobOf(it), report);
+      if (!r.ok) { toast(r.error); return false; }
+      setHeld(h => h.filter(x => x.id !== it.id));
+      if (r.item) setItems(list => [...list, r.item!]);
+      if (selection.includes(it.id)) { const next = r.item ? selection.map(id => (id === it.id ? r.item!.id : id)) : selection.filter(id => id !== it.id); setSelection(next); writeLS(KEYS.selection, next); }
+      if (r.misfit) setMisfits(m => [{ ...r.misfit!, src: it.src }, ...m]);
+    } else {
+      const r = await reportMisfitItem(it.id, report);
+      if (!r.ok) { toast(r.error); return false; }
+      if (report.returned) setItems(list => list.map(x => (x.id === it.id ? { ...x, hidden: true } : x)));
+      if (r.misfit) setMisfits(m => [{ ...r.misfit!, src: it.src }, ...m]);
+    }
+    toast(report.returned ? '기록을 남기고 정리해 두었어요.' : '기록을 남겨 두었어요. 다음 구매 상담에서 짚어 드릴게요.');
+    return true;
+  };
+  const forgetMisfit = async (m: MisfitView) => {
+    if (dataMode !== 'supabase') return void local();
+    if (!(await askConfirm({ title: `「${m.name}」 기록을 지울까요?`, body: '맞지 않았던 점의 기록만 지워지고 되돌릴 수 없어요. 옷장의 옷은 그대로예요.', confirm: '기록 지우기' }))) return;
+    const r = await removeMisfitRecord(m.id);
+    if (!r.ok) return toast(r.error);
+    setMisfits(list => list.filter(x => x.id !== m.id));
+    toast('기록을 지웠어요.');
   };
 
   const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
@@ -456,7 +521,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMod
       </section>
       <section className="wardrobe-main interior-room" aria-label={mode === 'list' && !isWindow ? '옷 목록' : '부티크 진열 벽'}>
         <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        {holdOpen ? <HoldShelf api={api} onBuy={buyHeld} onRelease={releaseHeld} /> : mode === 'list' ? <ListView api={api} /> : <Building api={api} stageRef={stageRef} />}
+        {holdOpen ? <HoldShelf api={api} misfits={misfits} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }), onForget: forgetMisfit }} /> : mode === 'list' ? <ListView api={api} /> : <Building api={api} stageRef={stageRef} />}
         <p id="display-count" className="sr-only" aria-live="polite">
           {isWindow ? '1F 쇼윈도' : mode === 'list' ? '목록 보기' : `${boutiqueList.length}점 · ${query ? '검색 결과' : '상품컷으로 정리한 컬렉션'}`}
         </p>
@@ -471,6 +536,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialFloor, dataMod
       changeFloor(cat(it.seg)![2]);
     }} />
     {!docked && <DetailPanel api={api} toast={toast} />}
+    {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
+    {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
     <div className="toast" id="toast" role="status" aria-live="polite">
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>

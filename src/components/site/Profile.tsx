@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { MOODS } from '@/lib/wardrobe';
+import { BODY_FIELDS } from '@/lib/measures';
 import { MEMORY_MODES, STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type MemoryMode, type Stylist } from '@/lib/stylist';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer } from './SiteHeader';
@@ -80,6 +81,12 @@ export function Profile() {
               <label className="field">신발 · mm<input name="shoe" type="number" min={150} max={350} step={5} placeholder="예: 225" /></label>
             </div>
             <label className="field">입을 때 신경 쓰는 부분<textarea name="body_note" rows={2} placeholder="예: 어깨가 편한 옷, 허리가 맞는 하의를 선호해요." /></label>
+            {/* 옷 종류별 신체 치수 (이슈 #152, src/lib/measures.ts). 구매 상담이 후보 실측과 견준다 */}
+            <h2 className="sub-head">옷 종류별 치수 · cm</h2><p>구매 상담에서 판매자 실측과 견줘 드려요. 아는 것만 적으셔도 돼요.</p>
+            <div className="form-grid">
+              {BODY_FIELDS.top.map(([k, l]) => <label key={k} className="field">상의 · {l}<input name={k} type="number" min={1} max={300} step={0.5} /></label>)}
+              {BODY_FIELDS.bottom.map(([k, l]) => <label key={k} className="field">하의 · {l}<input name={k} type="number" min={1} max={300} step={0.5} /></label>)}
+            </div>
           </section>
 
           <section className="form-section" role="tabpanel" hidden={tab !== 'style'}>

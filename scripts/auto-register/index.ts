@@ -453,12 +453,15 @@ type Job = {
     fill?: string; extras?: Extra[];
     /** 코디 추천: 입을 날짜 · 장소와 앱이 찾은 그날 날씨 한 줄 (src/lib/weather.ts) */
     date?: string; place?: string; weather?: string;
+    /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). Hold에서 다시 맡긴 판정이면 held_from에 그 Hold 옷의 요청 번호 (이슈 #160) */
+    refs?: string[]; held_from?: number;
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
 /** 옷장 요약을 받는다. held: true는 Hold에 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
 async function wardrobe(owned = false) {
-  const r = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown> };
+  // body: 구매 판단에만 쓰는 체형 · 치수 (이슈 #152). 옷 요약의 measures는 실측(cm), fit_ref는 잘 맞는 기준 옷이다
+  const r = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown>; body?: Record<string, unknown> };
   return owned ? { ...r, items: r.items.filter(i => !i.held) } : r;
 }
 
@@ -476,15 +479,30 @@ const DUPLICATES_SCHEMA = {
 };
 const PURCHASE_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['verdict', 'headline', 'reason', 'duplicates', 'looks'],
+  required: ['verdict', 'headline', 'reason', 'duplicates', 'looks', 'checks'],
   properties: {
     verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
     headline: { type: 'string' },
     reason: { type: 'string' },
     duplicates: DUPLICATES_SCHEMA,
     looks: LOOKS_SCHEMA,
+    checks: { type: 'array', items: { type: 'string' } },
   },
 };
+
+/** 구매 판단에 함께 보는 것 (살까 말까 · 비교 공통, 이슈 #160) */
+const BUY_CONTEXT_RULES = [
+  '- 참고 링크는 같은 옷으로 보이는 다른 판매 글 · 후기다. 후보로 세지 않고, 실측 · 소재 · 실제 색을 판단하는 근거로만 쓴다. 같은 옷인지 확실하지 않으면 그렇다고 말한다',
+  '- 주인의 스타일 정보의 misfits는 받아 보니 맞지 않았던 옷과 그 까닭(기장 · 품 · 소재 등)이다. 후보가 같은 종류이고 같은 까닭이 걱정되면 판단과 reason에서 짚고(예: 「지난번 자켓도 기장이 길어 맞지 않으셨어요」), 판매자에게 확인할 점을 말한다',
+];
+/** 체형 · 실측 비교 (이슈 #152) */
+const FIT_RULES = [
+  '- 체형: 후보의 실측(메모 · 참고 링크 · 상품 페이지에 있으면)을 주인의 체형(body, cm)과 같은 종류의 기준 옷(옷장 목록의 fit_ref, measures)과 견준다. 단면 × 2와 둘레의 차이를 여유분으로 보고, 아우터는 안에 입을 옷 두께를 함께 생각한다. 기장은 기준 옷 총장과의 차이(cm)로 말한다(예: 「기준 자켓보다 총장이 4cm 길어요」)',
+  '- 실측을 모르면 지어내지 않는다. 체형에 맞는지 판단할 수 없으면 그렇다고 말하고 checks에 무엇을 재 달라고 할지 적는다',
+  '- checks: 사기 전에 판매자에게 물을 것 0~4개. 그대로 보낼 수 있는 해요체 문장 하나씩(예: 「어깨 가장 높은 점부터 밑단까지 총장이 몇 cm인가요?」, 「퍼를 자연광에서 가까이 찍은 사진을 받을 수 있을까요?」). 이미 메모에 답이 있는 것은 묻지 않는다',
+];
+const bodyLines = (body?: Record<string, unknown>) => ['', '[주인의 체형 (cm, 구매 판단에만 쓴다)]', body && Object.keys(body).length ? JSON.stringify(body) : '(없음)'];
+const refLines = (job: Job) => (job.input.refs ?? []).map(u => `- 참고 링크 (같은 옷으로 보이는 글, 후보 아님): ${u}`);
 
 /** 후보 옷을 넣은 코디를 만드는 규칙 (살까 말까·비교 공통) */
 const CANDIDATE_LOOK_RULES = [
@@ -494,7 +512,7 @@ const CANDIDATE_LOOK_RULES = [
   '- title: 짧은 한국어 코디 이름. reason: 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
 ];
 
-function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>): string {
+function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>): string {
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고, 이 옷을 넣은 코디를 만들어 JSON으로만 답한다.',
     toneOf(job),
@@ -507,6 +525,9 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     ...CANDIDATE_LOOK_RULES,
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
     '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
+    ...BUY_CONTEXT_RULES,
+    ...FIT_RULES,
+    ...(job.input.held_from ? ['- 이 옷은 주인이 Hold에 두고 고민하던 옷이고, 첨부 사진은 앞서 만든 상품컷이다. 메모에는 그 뒤에 알게 된 실측 · 판매자 답이 있을 수 있다. 메모를 가장 우선해 다시 판단한다'] : []),
     '',
     '[후보 옷 분석]',
     JSON.stringify({ name: a.name, seg: a.seg, subtype: a.subtype, attrs: a.attrs }),
@@ -515,9 +536,11 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     `- 이름: ${job.input.name || '(없음)'}`,
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
     ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
+    ...refLines(job),
     '',
     '[주인의 스타일 정보]',
     Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    ...bodyLines(body),
     '',
     '[내 옷장 목록]',
     JSON.stringify(wardrobe),
@@ -527,7 +550,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
 // ── 컨시어지: 상품 비교 ──────────────────────────────
 const COMPARE_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['options', 'pick', 'headline', 'reason', 'looks'],
+  required: ['options', 'pick', 'headline', 'reason', 'looks', 'checks'],
   properties: {
     options: {
       type: 'array', items: {
@@ -546,10 +569,11 @@ const COMPARE_SCHEMA = {
     headline: { type: 'string' },
     reason: { type: 'string' },
     looks: LOOKS_SCHEMA,
+    checks: { type: 'array', items: { type: 'string' } },
   },
 };
 
-function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>): string {
   const cands = job.input.candidates ?? [];
   return [
     `너는 Maison Eun 부티크의 담당 스타일리스트다. 첨부 사진 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1~${cands.length})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
@@ -564,13 +588,17 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '- looks: 고른 후보 옷에 내 옷을 더한 코디',
     ...CANDIDATE_LOOK_RULES,
     '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
+    ...BUY_CONTEXT_RULES,
+    ...FIT_RULES.map(r => r.replace('- checks:', '- checks: 고른 후보(pick)에 대해')),
     '',
     '[주인이 남긴 정보]',
+    ...refLines(job),
     ...cands.map((c, i) => `- 후보 ${i + 1}: ${c.name || '(이름 없음)'}${c.source_url ? ` · ${c.source_url}` : ''}${c.note ? ` · 가격·특이사항: ${c.note}` : ''}`),
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
     '',
     '[주인의 스타일 정보]',
     Object.keys(style).length ? JSON.stringify(style) : '(없음)',
+    ...bodyLines(body),
     '',
     '[내 옷장 목록]',
     JSON.stringify(wardrobe),
@@ -1012,8 +1040,8 @@ async function runJob(job: Job) {
       if (paths.length < 2 || paths.length !== (job.input.candidates ?? []).length) throw new Error('후보 사진이 모두 오지 않았어요. 다시 요청해 주세요.');
       const photos: string[] = [];
       for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
-      const { items, style } = await wardrobe(true);
-      const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style), photos, COMPARE_SCHEMA, work, 'compare');
+      const { items, style, body } = await wardrobe(true);
+      const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style, body), photos, COMPARE_SCHEMA, work, 'compare');
       // 고른 후보만 상품컷을 만든다 (후보마다 만들면 이미지 한도를 많이 쓴다)
       const picked = photos[result.pick];
       if (picked) {
@@ -1053,10 +1081,11 @@ async function runJob(job: Job) {
     const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
       [photo], ANALYSIS_SCHEMA, work, 'analysis');
     if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 봐 드릴지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 요청해 주세요.`);
-    const { items, style } = await wardrobe(true);
+    const { items, style, body } = await wardrobe(true);
     log('  판단·코디');
-    const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style), [photo], PURCHASE_SCHEMA, work, 'purchase');
-    const candidate = await candidateCut(job.id, a, photo, job.input.memo, work);
+    const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body), [photo], PURCHASE_SCHEMA, work, 'purchase');
+    // Hold에서 다시 맡긴 판정은 이미 상품컷이 있어 다시 만들지 않는다
+    const candidate = job.input.held_from ? null : await candidateCut(job.id, a, photo, job.input.memo, work);
     const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, ...(candidate ? { candidate } : {}) };
     await post({ action: 'done', kind: 'purchase', result });
     log(`작업 #${job.id} 완료: ${judged.headline}`);

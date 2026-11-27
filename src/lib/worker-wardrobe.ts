@@ -4,6 +4,7 @@ import { adminClient } from '@/lib/supabase/admin';
 import { brief } from '@/lib/ai/rules';
 import type { Item } from '@/lib/wardrobe';
 import { listHeld } from '@/lib/holding';
+import { BODY_KEYS, cleanCm, isFitRef, measuresOf } from '@/lib/measures';
 
 /** 숨기지 않은 옷 전체 (상품컷 대기 중인 옷 포함) */
 export async function getAllItems(): Promise<Item[]> {
@@ -18,10 +19,17 @@ export async function getAllItemsWithHeld(): Promise<Item[]> {
   return [...owned, ...held];
 }
 
-/** 진열 중인 옷의 짧은 설명 목록. Hold에 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다) */
+/**
+ * 진열 중인 옷의 짧은 설명 목록. Hold에 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다).
+ * 실측을 적은 옷은 measures(cm), 잘 맞는 기준 옷은 fit_ref: true를 붙인다 (이슈 #152)
+ */
 export async function wardrobeBriefs() {
   const [owned, held] = await Promise.all([getAllItems(), listHeld()]);
-  return [...owned.filter(it => it.prepared).map(brief), ...held.map(it => ({ ...brief(it), held: true }))];
+  const withFit = (it: Item) => {
+    const m = measuresOf(it);
+    return { ...brief(it), ...(Object.keys(m).length ? { measures: m } : {}), ...(isFitRef(it) ? { fit_ref: true } : {}) };
+  };
+  return [...owned.filter(it => it.prepared).map(withFit), ...held.map(it => ({ ...brief(it), held: true }))];
 }
 
 /** 코디 판단에 참고할 내 정보 (스타일 메모·선호 분위기·피하는 것·퍼스널 컬러·체형 메모). 사이즈 숫자는 넣지 않는다 */
@@ -30,6 +38,18 @@ export async function styleProfile(): Promise<Record<string, unknown>> {
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
   return Object.fromEntries(['style_note', 'moods', 'avoid', 'personal_color', 'body_note']
     .map(k => [k, p[k]]).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
+}
+
+/**
+ * 구매 판단에 쓰는 체형 (이슈 #152): 키 · 상의 사이즈 · 허리(inch) · 신발 · 체형 메모와 옷 종류별 치수(body_*, cm).
+ * 코디 추천에는 넘기지 않는다(styleProfile은 사이즈 숫자를 넣지 않는다)
+ */
+export async function fitProfile(): Promise<Record<string, unknown>> {
+  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
+  const base = Object.entries({ height: p.height, top_size: p.top_size, waist_inch: p.waist, shoe: p.shoe, body_note: p.body_note }).filter(([, v]) => v !== undefined && v !== '');
+  const cm = BODY_KEYS.map(k => [k.replace(/^body_/, '') + '_cm', Number(cleanCm(p[k]))] as const).filter(([, v]) => v);
+  return Object.fromEntries([...base, ...cm]);
 }
 
 /** 착샷 모델 체형에 쓰는 내 정보 (키·상의 사이즈·허리·신발·체형 메모) */
