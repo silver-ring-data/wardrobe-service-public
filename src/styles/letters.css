@@ -331,9 +331,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .board-extra-form small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
-.base-fill small, .base-note small { margin-right: 4px; font-size: 11px; color: var(--muted); }
-.base-note { display: flex; align-items: center; gap: 6px; }
-.base-note input { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 5px 2px; font-size: 12.5px; }
+.base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
 /* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
@@ -912,17 +910,20 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* --ready · --hold는 판정 색(사도 좋다 · 한 번 더 생각). 예전 컨시어지의 --ready와 같은 초록 */
 .consult.consult-final { grid-template-columns: 220px minmax(0, 1fr); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
-/* 상담을 열면 목록 | 흐름 지도 | 대화 */
-.consult.consult-final[data-map] { grid-template-columns: 220px 250px minmax(0, 1fr); }
-/* 코디 추천의 Styling room 곁칸이 열리면 대화 오른쪽에 한 칸 더 */
-.consult.consult-final[data-dock] { grid-template-columns: 200px 230px minmax(0, 1fr) 340px; }
-.coord-dock { border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 16px 14px 24px; min-height: 0; display: grid; align-content: start; gap: 10px; }
+/* 상담을 열면 목록 | 흐름 지도 | 대화 | Styling room 곁칸(코디 추천 중에만 열린다) */
+.consult.consult-final[data-map] { grid-template-columns: 220px 250px minmax(0, 1fr) 0px; }
+/* 코디 추천의 Styling room 곁칸: 대화 오른쪽 칸이 0 ↔ 340px로 부드럽게 열리고 접힌다 */
+.consult.consult-final[data-map] { transition: grid-template-columns .4s cubic-bezier(.2, .7, .2, 1); }
+.consult.consult-final[data-dock] { grid-template-columns: 220px 250px minmax(0, 1fr) 340px; }
+.coord-dock { border-left: 1px solid var(--line); background: var(--surface); overflow-x: hidden; overflow-y: auto; min-width: 0; min-height: 0; }
+.coord-dock[aria-hidden=true] { border-left-color: transparent; }
+.dock-inner { width: 340px; box-sizing: border-box; padding: 16px 14px 24px; display: grid; align-content: start; gap: 10px; }
 .dock-head { display: flex; align-items: baseline; gap: 8px; }
 .dock-head b { font-weight: 500; font-size: 13px; }
 .dock-head small { font-size: 11px; color: var(--muted); }
 .dock-head span { margin-left: auto; display: flex; gap: 4px; }
 .consult-final .quick.dock-board { margin: 0; }
-.coord-dock > * { min-width: 0; }
+.dock-inner > * { min-width: 0; }
 .dock-board > .coord-board { flex: 1 1 100%; min-width: 0; }
 .dock-board .board-filter input { min-width: 0; flex: 1; }
 .dock-board .board-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
@@ -999,7 +1000,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 버튼 모서리는 살짝만 (알약형 대신) */
 .consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
 /* 답 버튼은 어느 물음에서나 같은 크기 · 간격(가로 6px, 줄 사이 8px): 답 버튼 줄, 나머지 자리 · 정하기 줄, 입을 자리 줄. 보드 · 서식 안의 작은 버튼은 제 크기 */
-.consult-final .quick > button, .consult-final .quick :is(.base-fill, .base-done, .base-dock, .scene-quick > div) > button { padding: 6px 14px; font-size: 13px; line-height: 1.4; }
+.consult-final .quick > button, .consult-final .quick :is(.base-done, .base-dock, .scene-quick > div) > button { padding: 6px 14px; font-size: 13px; line-height: 1.4; }
 .consult-final .quick { row-gap: 8px; }
 /* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
 .consult-final .quick { align-items: center; }
