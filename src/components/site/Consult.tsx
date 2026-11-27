@@ -60,6 +60,29 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
 const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
+/** 처음 기능 메뉴: 묶음마다 세로 한 줄. 이름 아래 한 줄 설명 */
+const FLOW_GROUPS: { title: string; keys: FlowKey[] }[] = [
+  { title: '코디', keys: ['atelier', 'critique', 'studio'] },
+  { title: '옷 · 쇼핑', keys: ['private', 'pressing', 'repair', 'details'] },
+];
+const FLOW_NOTE: Record<FlowKey, string> = {
+  atelier: '입을 자리에 맞춰 코디를 받아요', critique: '정해 둔 코디를 봐 드려요', studio: '코디를 입은 사진을 만들어요',
+  private: '살까 말까 · 후보 비교', pressing: '산 옷을 상품컷으로 등록해요', repair: '상품컷 모양을 고쳐요', details: '이름 · 사이즈 같은 정보를 고쳐요',
+};
+/** 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다 */
+function FlowMenu({ pick, ask }: { pick: (k: FlowKey) => void; ask: () => void }) {
+  return (
+    <div className="flow-menu">
+      {FLOW_GROUPS.map(g => (
+        <div key={g.title} className="flow-group">
+          <small>{g.title}</small>
+          {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} onClick={() => pick(k)}><b>{FLOWS[k].label}</b><span>{FLOW_NOTE[k]}</span></button>)}
+        </div>
+      ))}
+      <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>
+    </div>
+  );
+}
 /** 코디 추천의 채우기: 넣을 옷 말고 나머지를 무엇으로 채울지 */
 /** 코디 추천의 조합 (변경 목록에서는 「조합 변경」 하나로 묶는다) */
 const COMBO = new Set<StepKind>(['base', 'fill', 'etc']);
@@ -1148,7 +1171,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       ] : [];
       case 'photo': return [
         r.saved ? { label: '룩북에 실었어요', run: () => {}, disabled: true }
-          : { label: '룩북에 저장', run: () => { if (live && job) void call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined })), '룩북에 보관해 드렸어요.'); }, done: '룩북에 담았어요' },
+          : { label: '룩북에 저장', run: async () => {
+            if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
+            // 저장하면 이 착샷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
+            const at = m ? talk.msgs.indexOf(m) : -1;
+            setClosedRes(xs => [...xs, `${openId}:${at}`]);
+            patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '룩북에 담아 주세요.' }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요. 룩북에서 언제든 다시 보실 수 있어요.' }] }));
+          } },
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras) }] : []),
         { label: '다른 배경으로 다시 찍기', run: () => begin('studio', '다른 배경으로 다시 찍어 주세요.', [], { pick: { look: { kind: 'look', label: r.title } }, asking: 'shot' }) },
       ];
@@ -1630,11 +1659,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
           {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
           <div className="welcome">
-            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} /></div></div>
-            <div className="next-row">
-              {FLOW_KEYS.map(k => <button key={k} type="button" className="next-chip" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => { setStartFlow(k); newTalk(); }}>{FLOWS[k].label}</button>)}
-              <button type="button" className="next-chip" onClick={newTalk}>물어보기</button>
-            </div>
+            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
+              <FlowMenu pick={k => { setStartFlow(k); newTalk(); }} ask={newTalk} />
+            </div></div>
           </div>
           {(() => {
             const todo = talks.filter(t => !shelf.archived.includes(t.id)).map(t => ({ t, why: attnOf(t) })).filter((x): x is { t: Talk; why: string } => !!x.why);
@@ -1721,11 +1748,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {talk.msgs.length === 0 && (
           <div className="welcome">
             <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
-            {/* 할 수 있는 일: 답 버튼과 같은 버튼을 말풍선 안에 (예시 문장은 마우스를 올리면 보인다) */}
-            <div className="quick">
-              {FLOW_KEYS.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」 · ${DEPTS[FLOWS[k].dept].ko}`} onClick={() => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])}>{FLOWS[k].label}</button>)}
-              <button type="button" className="other-ask" title="「니트 보풀은 어떻게 관리해요?」 · 스타일리스트가 바로 답해요" onClick={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }}>물어보기</button>
-            </div></div></div>
+            {/* 할 수 있는 일: 말풍선 안 세로 메뉴 (예시 문장은 마우스를 올리면 보인다) */}
+            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />
+            </div></div>
           </div>
         )}
 
@@ -1903,10 +1928,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             </div></li>
             : <li className="msg msg-stylist next-start"><div className="bubble">
               <Lines text={speak('다음엔 무엇을 도와드릴까요?')} />
-              <div className="quick">
-                {FLOW_KEYS.map(k => <button key={k} type="button" onClick={() => begin(k, `${FLOWS[k].label} 부탁드려요.`, [])}>{FLOWS[k].label}</button>)}
-                <button type="button" className="other-ask" onClick={openChat}>물어보기</button>
-              </div>
+              <FlowMenu pick={k => begin(k, `${FLOWS[k].label} 부탁드려요.`, [])} ask={openChat} />
             </div></li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">
