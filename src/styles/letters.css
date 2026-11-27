@@ -287,6 +287,29 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .prod-quick { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 /* 꼭 넣을 옷 · 나머지 자리 (코디 추천): 고른 옷 → 더할 곳 → 나머지는 → 이대로 정할게요, 한 줄씩 */
 .quick .base-form { display: grid; gap: 8px; width: 100%; }
+/* 코디 보드 (CoordBoard): 담은 옷 줄 → 바로 담기 → 탭(내 옷장 · 고민 중 · 없는 옷 적기) → 펼친 칸 */
+.coord-board { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--line); background: var(--white); }
+.board-chosen { display: flex; flex-wrap: wrap; gap: 6px; min-height: 30px; align-items: center; }
+.board-empty { font-size: 12px; color: var(--muted); }
+.quick .board-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; background: var(--soft); border-color: var(--wood); }
+.board-chip img { width: 24px; height: 24px; object-fit: contain; background: var(--white); }
+.board-chip i, .board-extra i { font-style: normal; font-size: 10px; color: var(--wood); }
+.quick .board-extra { border-style: dashed; background: none; padding-left: 10px; }
+.board-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.board-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.quick .board-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
+.quick .board-tabs button[aria-selected=true] { border-bottom-color: var(--wood); color: var(--wood); }
+.board-pane { display: grid; gap: 8px; }
+.board-filter { display: flex; gap: 6px; }
+.board-filter select, .board-filter input, .board-extra-form select, .board-extra-form input { border: 1px solid var(--line); background: var(--paper); padding: 5px 8px; font-size: 12px; }
+.board-filter input { flex: 1; min-width: 0; }
+.board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
+.quick .board-cell { display: grid; gap: 2px; padding: 4px; border-radius: 3px; text-align: center; }
+.board-cell img, .board-cell span { width: 100%; height: 64px; object-fit: contain; }
+.board-cell small { font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.board-extra-form { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.board-extra-form small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-fill small, .base-note small { margin-right: 4px; font-size: 11px; color: var(--muted); }
