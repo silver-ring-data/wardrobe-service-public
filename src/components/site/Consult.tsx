@@ -10,7 +10,7 @@ import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
-import { saveLook, registerItem, updateItem } from '@/app/actions';
+import { listLooks, saveLook, registerItem, updateItem, type Look } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
 import { previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
@@ -71,7 +71,7 @@ const QUESTION: Record<StepKind, string> = {
   base: '① 넣을 옷(꼭 들어갈 옷)을 오른쪽 Styling room에 담아 주세요. 여러 벌이어도 되고, 없으면 넘어가셔도 돼요.',
   combo: '조합에서 무엇을 바꿀까요?',
   etc: '③ 그 밖에 바라시는 점이 있으세요? 원하는 옷이나 느낌을 「다른 요청」으로 적어 주세요.',
-  look: '어떤 코디를 입어 볼까요?',
+  look: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.',
   source: '어떤 옷인지 사진이나 링크로 보여 주세요.',
   cand: '함께 견줄 후보도 사진이나 링크로 보여 주세요. 최대 10개까지 받을게요.',
   product: '가격이나 특이사항이 있으면 적어 주세요. 예산도 좋아요.',
@@ -128,7 +128,7 @@ function SceneForm({ onDone, onSkip }: { onDone: (s: Scene) => void; onSkip: () 
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookOwn?: boolean };
 const filled = (d: Draft, k: StepKind) =>
   k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
@@ -510,6 +510,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const [scenePick, setScenePick] = useState<string[]>([]);
   const [memo, setMemo] = useState({ price: '', note: '' });
   const [shotOpen, setShotOpen] = useState(false);
+  /** 착샷의 룩북에서 고르기: 펼침과 불러온 코디 (undefined 아직 안 불러옴) */
+  const [bookOpen, setBookOpen] = useState(false);
+  const [savedLooks, setSavedLooks] = useState<Look[] | null | undefined>(undefined);
   // 직접 말하기: 누르면 대화 끝에 내 말풍선이 미리 떠서 그 안에 쓴다 (아래 입력 칸 대신)
   const [chatOpen, setChatOpen] = useState(false);
   // 새 옷 정보 서식 펼침 (「옷 정보를 넣을까요?」의 정보 넣기)
@@ -862,7 +865,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
   /** 코디 추천의 Styling room 곁칸: 꼭 넣을 옷을 묻는 때부터 맡길 때까지 연다 (접으면 말풍선에서 다시 연다) */
   const [dockOpen, setDockOpen] = useState(true);
-  const dockReady = talk.draft?.flow === 'atelier' && (step === 'base' || !!talk.draft.baseDone);
+  const dockReady = (talk.draft?.flow === 'atelier' && (step === 'base' || !!talk.draft.baseDone)) || (talk.draft?.flow === 'studio' && !!talk.draft.lookOwn && step === 'look');
   const dockOn = dockOpen && dockReady;
   // 꼭 넣을 옷을 처음 물을 때, 비어 있으면 옷장 Styling room에 담아 둔 옷으로 채워 둔다 (비우기로 뺄 수 있다)
   const roomFilled = useRef(new Set<number>());
@@ -1043,6 +1046,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   /** 말풍선 없이 묻는 중인 초안만 고친다 (꼭 넣을 옷을 쌓거나 나머지 자리를 고를 때) */
   const patchDraft = (fn: (d: Draft) => Draft) => patch(t => (t.draft ? { ...t, draft: fn(t.draft) } : t));
   const baseIds = (d: Draft) => d.pick.base?.ids ?? (d.pick.base?.id ? [d.pick.base.id] : []);
+  /** 착샷의 입힐 코디를 이 옷으로 */
+  const setLookPick = (ids: number[], extras: Extra[]) => patchDraft(x => ({ ...x, pick: { ...x.pick, look: { kind: 'look', label: [...ids.map(nm).filter(Boolean), ...extras.map(e => e.name)].slice(0, 3).join(' · ') || '고른 코디', ids, extras } } }));
+  /** 곁칸이 다루는 옷: 코디 추천은 넣을 옷, 착샷은 입힐 코디 */
+  const dockIds = (d: Draft) => d.flow === 'studio' ? d.pick.look?.ids ?? [] : baseIds(d);
+  const dockExtras = (d: Draft) => d.flow === 'studio' ? d.pick.look?.extras ?? [] : d.extras ?? [];
+  const setDockIds = (ids: number[]) => talk.draft?.flow === 'studio' ? setLookPick(ids, dockExtras(talk.draft)) : setBase(ids);
+  const setDockExtras = (x: Extra[]) => talk.draft?.flow === 'studio' ? setLookPick(dockIds(talk.draft), x) : patchDraft(y => ({ ...y, extras: x }));
   /** 꼭 넣을 옷을 이 목록으로 바꾼다 (여러 벌) */
   const setBase = (ids: number[]) => patchDraft(x => {
     const keep = x.pick.base && !x.pick.base.ids?.length && !x.pick.base.id ? x.pick.base : undefined;
@@ -1415,16 +1425,36 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         weatherFor({ ...d, ...next });
       }} />;
       // 입힐 코디(착샷): 코디 보드에 모은 옷 · 없는 옷으로 찍는다
+      // 입힐 코디: 착샷은 코디를 만드는 곳이 아니라 정해 둔 코디를 가져온다. 직접 맞추기만 곁칸의 Styling room을 쓴다
       case 'look': {
         const look = d.pick.look;
         const lids = look?.ids ?? [], lextras = look?.extras ?? [];
-        const setLook = (ids: number[], extras: Extra[]) => patchDraft(x => ({ ...x, pick: { ...x.pick, look: { kind: 'look', label: [...ids.map(nm).filter(Boolean), ...extras.map(e => e.name)].slice(0, 3).join(' · ') || '고른 코디', ids, extras } } }));
-        return <div className="base-form">
-          <CoordBoard items={items} wardrobe={wardrobe} ids={lids} extras={lextras} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
-            onIds={ids => setLook(ids, lextras)} onExtras={x => setLook(lids, x)} />
+        const use = (a: Attach, said: string) => answer(said, x => ({ ...x, lookOwn: false, pick: { ...x.pick, look: a } }), [a]);
+        if (d.lookOwn) return <div className="base-form">
+          <span className="base-dock"><small>입힐 코디</small>{lids.length + lextras.length ? `${lids.length + lextras.length}벌 · 오른쪽 Styling room에서 맞춰 주세요` : '오른쪽 Styling room에 옷을 담아 주세요'}
+            {!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
           <span className="base-done"><button type="button" className="strong" disabled={!lids.length && !lextras.length}
-            onClick={() => answer(`입힐 코디: ${[...lids.map(nm).filter(Boolean), ...lextras.map(e => `${e.name}(없는 옷)`)].join(' · ')}`, x => x)}>이 코디로 찍을게요</button></span>
+            onClick={() => answer(`입힐 코디: ${[...lids.map(nm).filter(Boolean), ...lextras.map(e => `${e.name}(없는 옷)`)].join(' · ')}`, x => ({ ...x, lookOwn: false }))}>이 코디로 찍을게요</button>
+            <button type="button" onClick={() => patchDraft(x => ({ ...x, lookOwn: false }))}>다른 방법으로</button></span>
         </div>;
+        if (bookOpen) return <div className="base-form">
+          {savedLooks === undefined ? <small className="muted">룩북을 불러오는 중이에요…</small>
+            : !savedLooks?.length ? <small className="muted">룩북에 저장한 코디가 없어요.</small>
+            : <div className="book-pick">{savedLooks.slice(0, 24).map(l => (
+              <button key={l.id} type="button" title={l.title} onClick={() => { setBookOpen(false); use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `룩북의 「${l.title}」로 찍어 주세요.`); }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- 착샷 · 옷 사진 */}
+                {(l.src || items[l.item_ids[0]]?.img) ? <img src={l.src || items[l.item_ids[0]]?.img} alt="" /> : <span />}<small>{l.title}</small>
+              </button>
+            ))}</div>}
+          <span className="base-done"><button type="button" onClick={() => setBookOpen(false)}>다른 방법으로</button></span>
+        </div>;
+        return <>
+          {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」로 찍어 주세요.`)}>받은 코디 · {short(lastLook.look.title)}</button>}
+          <button type="button" onClick={() => { setBookOpen(true); if (savedLooks === undefined || savedLooks === null) void listLooks().then(ls => setSavedLooks(ls ?? [])).catch(() => setSavedLooks([])); }}>룩북에서 고르기</button>
+          {roomLook && <button type="button" onClick={() => use(roomLook, 'Styling room에 담아 둔 옷으로 찍어 주세요.')}>Styling room 그대로 · {roomItems.length}벌</button>}
+          <button type="button" onClick={() => { setDockOpen(true); patchDraft(x => ({ ...x, lookOwn: true })); }}>직접 맞추기</button>
+          <button type="button" onClick={() => begin('atelier', '코디를 먼저 추천해 주세요.', [])}>코디 추천받기</button>
+        </>;
       }
       case 'purpose': return <>
         <button type="button" className="strong" onClick={() => answer('구경용 샘플로 볼게요.', x => ({ ...x, purpose: 'sample' }))}>구경용 샘플</button>
@@ -1901,12 +1931,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
       <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}>{dockReady && talk.draft && <div className="dock-inner">
-        <div className="dock-head"><b>Styling room</b><small>{baseIds(talk.draft).length + (talk.draft.extras?.length ?? 0)}벌</small>
-          <span>{(baseIds(talk.draft).length > 0 || !!talk.draft.extras?.length) && <button type="button" className="quiet" onClick={() => { setBase([]); patchDraft(y => ({ ...y, extras: [] })); }}>비우기</button>}
+        <div className="dock-head"><b>Styling room</b><small>{dockIds(talk.draft).length + dockExtras(talk.draft).length}벌</small>
+          <span>{dockIds(talk.draft).length + dockExtras(talk.draft).length > 0 && <button type="button" className="quiet" onClick={() => { setDockIds([]); setDockExtras([]); }}>비우기</button>}
             <button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
         {/* 답 버튼과 같은 버튼 모양을 쓰도록 quick 안에 둔다 */}
-        <div className="quick dock-board"><CoordBoard items={items} wardrobe={wardrobe} ids={baseIds(talk.draft)} extras={talk.draft.extras ?? []} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
-          onIds={setBase} onExtras={x => patchDraft(y => ({ ...y, extras: x }))} /></div>
+        <div className="quick dock-board"><CoordBoard items={items} wardrobe={wardrobe} ids={dockIds(talk.draft)} extras={dockExtras(talk.draft)} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
+          onIds={setDockIds} onExtras={setDockExtras} /></div>
       </div>}</aside>
       </>)}
     </div>
