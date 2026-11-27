@@ -28,7 +28,10 @@
 .consult-list .dot-busy { background: var(--wood); animation: busy-blink 1.4s ease-in-out infinite; }
 @keyframes busy-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .consult-list .dot-busy { animation: none; } }
-.quick .quick-cancel { border: 0; background: none; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 3px; }
+/* 물음 아래 글자 줄: 조건 고치기 · 맡기지 않고 이야기하기 · 직접 말하기 · 그만두기 (모든 물음에 같은 자리) */
+.quick-links { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; }
+.quick-links button { border: 0; background: none; padding: 0; color: var(--muted); font-size: 11.5px; text-decoration: underline; text-underline-offset: 3px; }
+.quick-links button:hover { color: var(--ink); }
 
 /* 대화: 주인공. 흰 면 */
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
@@ -230,6 +233,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .consult[data-layout=free] { grid-template-columns: 240px minmax(0, 1fr); }
 .consult[data-layout=free] .consult-chat { position: relative; }
 .free-input { padding: 10px max(40px, calc((100% - 780px) / 2)) 8px; border-top: 1px solid var(--line); background: var(--white); }
+/* 채팅은 보조: 평소엔 한 줄. 누르면 입력 칸이 펼쳐진다 */
+.free-collapsed { display: flex; align-items: baseline; gap: 10px; width: 100%; border: 0; border-top: 1px solid var(--line); text-align: left; font-size: 13px; color: var(--muted); cursor: text; }
+.free-collapsed small { font-size: 11px; }
 .free-box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--line); background: var(--paper); padding: 6px; }
 .free-box textarea { flex: 1; resize: none; border: 0; background: none; padding: 7px 4px; font-size: 14px; outline: none; }
 .free-box .button { min-height: 38px; }
@@ -283,7 +289,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .quick .base-form { display: grid; gap: 8px; width: 100%; }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
-.base-fill small { margin-right: 4px; font-size: 11px; color: var(--muted); }
+.base-fill small, .base-note small { margin-right: 4px; font-size: 11px; color: var(--muted); }
+.base-note { display: flex; align-items: center; gap: 6px; }
+.base-note input { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 5px 2px; font-size: 12.5px; }
 /* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
@@ -654,6 +662,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 
 /* 다음에 할 일: 카드 아래 점선 버튼. 추천은 나무색 글자와 표시 */
 .next-row { margin: 8px 0 0 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 일이 끝난 뒤 대화 맨 아래: 다음에 맡길 일 */
+.next-start > p { margin: 6px 0 0 42px; font-size: 13px; color: var(--muted); }
 .next-chip { border: 1px dashed var(--line); background: none; padding: 5px 13px; font-size: 12px; border-radius: 16px; color: var(--muted); }
 .next-chip:hover { color: var(--ink); border-style: solid; border-color: var(--wood-light); }
 .next-chip[data-rec] { color: var(--wood); border-color: var(--wood-light); }
@@ -928,9 +938,11 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .slip-primary { border: 0; background: var(--wood); color: var(--white); padding: 7px 16px; font-size: 13px; border-radius: 3px; }
 .slip-primary:hover { opacity: .9; }
 /* 진한 버튼 옆의 다른 선택지: 같은 높이의 얇은 테두리 버튼 (글자 링크 대신) */
-.slip-links { display: inline-flex; flex-wrap: wrap; gap: 6px; }
-.slip-links button { border: 1px solid var(--line); background: none; padding: 7px 14px; font-size: 13px; color: var(--ink); border-radius: 3px; }
-.slip-links button:hover { border-color: var(--wood-light); }
+/* 확인 전표의 「더하기」: 접어 두고 누르면 더할 것들이 한 줄로 펼쳐진다 */
+.more-toggle { border: 1px dashed var(--line); background: none; padding: 7px 14px; font-size: 13px; color: var(--ink); border-radius: 3px; }
+.slip-opts { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.slip-opts button { border: 1px solid var(--line); background: none; padding: 7px 14px; font-size: 13px; color: var(--ink); border-radius: 3px; }
+.slip-opts button:hover, .more-toggle:hover { border-color: var(--wood-light); }
 
 /* 버튼 모서리는 살짝만 (알약형 대신) */
 .consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
@@ -1008,5 +1020,5 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 
 /* 전표의 진한 버튼: 바로 답하기 버튼 규칙보다 앞서게 */
 .consult-final .quick .slip-primary { background: var(--wood); border: 1px solid var(--wood); color: var(--white); border-radius: 3px; padding: 7px 16px; font-size: 13px; }
-.consult-final .quick .slip-links button { border: 1px solid var(--line); background: none; padding: 7px 14px; border-radius: 3px; font-size: 13px; }
+
 /* 입력창: 아이콘과 글을 한 줄 가운데로 */

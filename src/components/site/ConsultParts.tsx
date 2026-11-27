@@ -346,7 +346,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
       // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
       below={<div className="quick decide" data-step="confirm">
         <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고른 점 고쳐 이어서 맡기기</button>
-        <span className="slip-links">
+        <span className="slip-opts">
           <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
           <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
           {act.discard && <button type="button" onClick={act.discard.run}>{act.discard.label}</button>}
