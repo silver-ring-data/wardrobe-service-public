@@ -285,6 +285,12 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .quick button:hover, .chips button:hover { border-color: var(--wood-light); }
 .quick button.strong, .chips button.strong { border-color: var(--wood); color: var(--wood); }
 .quick button[aria-pressed=true], .chips button[aria-pressed=true] { background: var(--soft); border-color: var(--wood); }
+/* 버튼 종류: 추가는 점선에 「+」, 변경은 나무색 실선, 취소는 흐린 글자, 변경 없음은 옅게. 확인 전표 · 물음 · 글자 줄이 같이 쓴다 */
+.quick button.act-add { border-style: dashed; }
+.quick button.act-add::before { content: '+ '; color: var(--wood); }
+.quick button.act-change, .consult-final .quick button.act-change { border-color: var(--wood-light); color: var(--ink); }
+.quick button.act-cancel, .quick-links button.act-cancel { border-color: transparent; background: none; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.quick button.act-keep { background: var(--paper); color: var(--muted); }
 .quick.follow { margin: 8px 0 0 46px; }
 .quick.follow button { border-style: dashed; color: var(--muted); }
 .quick.follow button:hover { color: var(--ink); border-style: solid; }
