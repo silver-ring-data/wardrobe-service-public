@@ -1111,8 +1111,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const heldItems = wardrobe.filter(isCandidate);
   const [heldOpen, setHeldOpen] = useState(false);
   /** 결과 뒤 이어 묻는 말풍선을 띄운다 (같은 일을 묻는 중이면 다시 띄우지 않는다) */
-  const askAfter = (act: ResultAct, text: string) => patch(t => t.msgs.some(x => x.by === 'stylist' && x.act && !x.act.done && x.act.at === act.at && x.act.kind === act.kind) ? t
-    : { ...t, msgs: [...t.msgs, { by: 'stylist', at: now(), text, act }] });
+  /** said가 있으면 누른 버튼을 내 말풍선으로 먼저 남긴다 (고른 것이 대화에 보이게) */
+  const askAfter = (act: ResultAct, text: string, said?: string) => patch(t => t.msgs.some(x => x.by === 'stylist' && x.act && !x.act.done && x.act.at === act.at && x.act.kind === act.kind) ? t
+    : { ...t, msgs: [...t.msgs, ...(said ? [{ by: 'me' as const, at: now(), text: said }] : []), { by: 'stylist', at: now(), text, act }] });
+  /** 버튼을 누른 것을 내 말풍선으로 남긴다 */
+  const iSaid = (said: string) => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: said }] }));
   /** 이어 묻는 말풍선을 거두고 결과를 말풍선으로 알린다 */
   const closeAct = (i: number, said?: string) => patch(t => ({ ...t, msgs: [...t.msgs.map((x, j) => (j === i && x.by === 'stylist' && x.act ? { ...x, act: { ...x.act, done: true } } : x)), ...(said ? [{ by: 'me' as const, at: now(), text: said }] : [])] }));
   /**
@@ -1167,7 +1170,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       case 'look': return look ? [
         { label: '착샷으로 만들기', run: () => begin('studio', `「${look.title}」으로 착샷 보고 싶어요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
         { label: '조합 변경', run: () => begin('atelier', `「${look.title}」의 조합을 바꿔 주세요.`, [], { pick: { base: { kind: 'item', label: look.ids.map(nm).filter(Boolean).join(' · ') || look.title, ids: look.ids, src: items[look.ids[0]]?.img } }, extras: look.extras ?? [], ...purposeOf(m) }) },
-        { label: '룩북에 저장', run: () => { if (live) void call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras })), `「${look.title}」을 룩북에 저장했어요.`); }, done: '룩북에 담았어요' },
+        { label: '룩북에 저장', run: async () => {
+          if (live) { const x = await call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras }))); if (!x.ok) return; }
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」을 룩북에 담아 주세요.` }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요. 이어서 착샷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
+        } },
       ] : [];
       case 'photo': return [
         r.saved ? { label: '룩북에 실었어요', run: () => {}, disabled: true }
@@ -1195,7 +1201,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       case 'shots': {
         const s = r.shots[sel?.index ?? r.pick];
         return [
-          { label: '이 착샷 룩북에 저장', run: () => {}, done: '룩북에 담았어요' },
+          { label: '이 착샷 룩북에 저장', run: () => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${s.title}」 착샷을 룩북에 담아 주세요.` }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요.' }] })) },
           ...(s.ids?.length ? [{ label: '이 코디로 옷 바꿔 다시 찍기', run: () => reshootWith(s.ids!) }] : []),
           { label: '다른 배경으로 다시 찍기', run: () => begin('studio', `「${s.title}」을 다른 배경으로 다시 찍어 주세요.`, [], { pick: { look: { kind: 'look', label: s.title } }, asking: 'shot' }) },
         ];
@@ -1215,12 +1221,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         // 수선 결과는 지금 상품컷을 바꾸기만 한다. 새 옷은 「옷 등록하기」에서 구매 여부를 묻는다
         if (r.repair) return [
           { label: '수선한 상품컷으로 바꾸기', run: () => finishProduct(at, job, 'apply') },
-          { label: '다시 작업', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 기준으로 다시 고칠까요? 원래 사진에서 새로 고치거나, 수선한 사진에서 이어서 고칠 수 있어요.') },
+          { label: '다시 작업', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 기준으로 다시 고칠까요? 원래 사진에서 새로 고치거나, 수선한 사진에서 이어서 고칠 수 있어요.', '다시 작업해 주세요.') },
         ];
         return [
-          ...((intent => intent ? [{ label: intent === 'bought' ? '옷장에 진열' : 'Hold에 두기', run: () => finishProduct(at, job, intent === 'bought' ? 'apply' : 'hold') }]
-            : [{ label: '옷 등록하기', run: () => askAfter({ kind: 'register', job, at }, '구매하셨나요? 구매하셨으면 옷장에 진열하고, 아직이면 Hold에 맡아 둘게요.') }])(intentOf(at))),
-          { label: '정보 수정', run: () => askAfter({ kind: 'edit', job, at }, '고칠 정보를 적어 주세요.') },
+          ...((intent => intent ? [{ label: intent === 'bought' ? '옷장에 진열' : 'Hold에 두기', run: () => { iSaid(intent === 'bought' ? '옷장에 진열해 주세요.' : 'Hold에 둬 주세요.'); void finishProduct(at, job, intent === 'bought' ? 'apply' : 'hold'); } }]
+            : [{ label: '옷 등록하기', run: () => askAfter({ kind: 'register', job, at }, '구매하셨나요? 구매하셨으면 옷장에 진열하고, 아직이면 Hold에 맡아 둘게요.', '옷장에 등록할게요.') }])(intentOf(at))),
+          { label: '정보 수정', run: () => askAfter({ kind: 'edit', job, at }, '고칠 정보를 적어 주세요.', '정보를 고칠게요.') },
         ];
       }
       case 'review': return [];
