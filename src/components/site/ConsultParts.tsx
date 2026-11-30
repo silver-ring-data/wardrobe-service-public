@@ -265,7 +265,8 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
 
 /**
  * 구매 후보 한 행. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 행을 쓰고, 후보 수만큼 행이 늘어난다.
- * 왼쪽부터 사진 | 판정 기호(○ △ ✕) + 이름 · 가격 · 소재 · 이유 | 겹치는 옷 목록(세 벌까지 다 보이고, 넘으면 그 안에서 스크롤).
+ * 사진 옆 맨 위에 판정 기호(○ △ ✕)와 이름이 줄 전체를 쓰고, 그 아래에 가격 · 소재 · 이유와 겹치는 옷 목록을 나란히 둔다.
+ * 이유가 없으면(살까 말까) 겹치는 옷이 왼쪽으로 당겨진다. 겹치는 옷은 세 벌까지 다 보이고, 넘으면 그 안에서 스크롤한다.
  * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다.
  */
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string }[] };
@@ -297,14 +298,17 @@ function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, Pr
   );
 }
 function CandLine({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
+  const spec = [c.price, c.material].filter(Boolean).join(' · ');
   return <>
     {c.src ? <img src={c.src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />}
-    <div className="cand-info">
+    <div className="cand-body">
       <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
-      {(c.price || c.material) && <p className="cand-spec">{[c.price, c.material].filter(Boolean).join(' · ')}</p>}
-      {c.why && <p className="cand-why">{c.why}</p>}
+      {(spec || c.why) && <div className="cand-info">
+        {spec && <p className="cand-spec">{spec}</p>}
+        {c.why && <p className="cand-why">{c.why}</p>}
+      </div>}
+      {c.dups.length > 0 && <DupList dups={c.dups} items={items} />}
     </div>
-    {c.dups.length > 0 && <DupList dups={c.dups} items={items} />}
   </>;
 }
 
