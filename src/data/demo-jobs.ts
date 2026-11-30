@@ -86,6 +86,9 @@ export function demoJobs(scene?: string): JobView[] {
     // 새 형식 답장: 결론 + 짧은 항목, 글 속 {{옷 id}}는 옷 칩으로 보인다
     job({ id: 61, kind: 'question', status: 'done', created_at: ago(10), updated_at: ago(4), input: { parent_id: 27, question: '날이 추우면 뭘 더 걸치면 좋을까요?' },
       result: { answer: '{{106}}을 더하시면 출근 차림이 단정하게 유지돼요.', points: ['허리선이 보이는 길이라 와이드 팬츠와 비율이 맞아요', '{{90}}처럼 금장 단추가 있는 크롭도 잘 어울려요', '실내에서는 벗어 어깨에 두르셔도 좋아요'], item_ids: [106, 90] } }),
+    // 내 코디 평가의 답: 잘된 점 · 개선할 점 · 그 외
+    job({ id: 63, kind: 'question', status: 'done', created_at: ago(14), updated_at: ago(13), input: { mode: 'critique', item_ids: [13, 1, 3], question: '궁금한 점: 전체 조화' },
+      result: { answer: '단정하고 안정적인 조합이에요.', review: { good: ['{{13}}와 {{1}}의 흑백 대비가 또렷해요'], improve: ['{{3}} 대신 낮은 굽을 신으면 롱스커트의 무게가 덜해요'], etc: ['출근이나 전시회처럼 차분한 자리에 잘 맞아요'] }, item_ids: [13, 1] } }),
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
     // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
     job({ id: 52, kind: 'pressing', status: 'running', created_at: ago(6), updated_at: ago(2), src: local('originals/legwarmer-ivory-support.webp'),
@@ -94,6 +97,8 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
     // 검수 불통과: 한 번 만든 사진과 검수 의견이 남아 주인이 보고 고르거나, 이 사진으로 이어서 고치거나, 처음부터 다시 만든다
     job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37],
+      // 한 번 다시 맡긴 착샷: 지난 결과가 상담에 그대로 남는다
+      past: [{ at: ago(21), again: ago(20), failed: true, how: 'continue', fix: '가방을 납작한 정사각형으로', result: { attempts: [{ image: local('demo/look-mustang.jpg'), problems: ['가방이 상품컷보다 세로로 길어 보여요.'] }] } }],
       log: [{ at: ago(25), ev: 'received' }, { at: ago(24), ev: 'start' }, { at: ago(21), ev: 'failed', note: '가방이 상품컷보다 세로로 길어 보여요.' },
         { at: ago(20), ev: 'continue', note: '가방을 납작한 정사각형으로' }, { at: ago(18), ev: 'start' }, { at: ago(15), ev: 'failed', note: '레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.' }] },
       error: '착샷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',

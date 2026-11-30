@@ -2,7 +2,7 @@
 // 이어 묻기(question)는 원래 의뢰(parent_id)의 상담에 들어간다. 대화 자체는 저장하지 않으므로 의뢰마다
 // 「내 말 → 맡긴 의뢰서 → 준비 중 · 결과」를 입력과 결과에서 다시 만든다.
 import type { JobView } from '@/app/ai-job-actions';
-import type { Attempt, CompareResult, JobLog, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
+import type { Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { plainMarks } from '@/lib/item-marks';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
@@ -94,7 +94,9 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
     case 'pressing':
       if (i.mode === 'repair') return { text: `「${str(i.name)}」 상품컷을 다시 손질해 주세요.${str(i.memo) ? `\n${str(i.memo)}` : ''}`, attach: photo(j.src, '새 사진') };
       return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(j.src, '원본 사진') };
-    default: return { text: str(i.question) };
+    default: return i.mode === 'critique'
+      ? { text: '이 코디를 봐 주세요.', attach: [{ kind: 'look', label: '내 코디', ids: ids(i.item_ids), extras: cleanExtras(i.extras) }] }
+      : { text: str(i.question) };
   }
 }
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
@@ -219,7 +221,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   if (saved.length) {
     const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
     const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
-      ? { ...m, attach: m.attach.map(a => a.kind === 'photo' && !a.src ? { ...a, src: photos.shift() } : a) } : m);
+      ? { ...m, attach: m.attach.map(a => (a.kind === 'photo' || a.pic) && !a.src ? { ...a, src: photos.shift() } : a) } : m);
     const [, dispatch] = talkOf(j, nameOf, []);
     return [...talk, { ...dispatch, viaSlip: true } as Msg];
   }
@@ -227,9 +229,13 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
       // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, items: r.item_ids };
+      // sections: 내 코디 평가의 잘된 점 · 개선할 점 · 그 외, of: 이어 물은 원래 의뢰 (다음 말도 그 결과에 이어진다)
+      const sections = r.review && ([['잘된 점', r.review.good], ['개선할 점', r.review.improve], ['그 외', r.review.etc]] as [string, string[]][])
+        .filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
+      const of = Number(j.input.parent_id) || undefined;
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections ? { sections } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
-      const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}` }] : [];
+      const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, answer, ...fail];
     }
     if (j.status === 'failed') return [me, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '처리하지 못했어요.', job: j.id }];
@@ -246,6 +252,28 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     failed: j.status === 'failed' && !result ? j.error || '처리하지 못했어요.' : undefined,
   };
   return [me, dispatch];
+}
+
+/**
+ * 의뢰 한 건이 대화에 놓이는 자리들. 다시 맡긴 의뢰(input.past)는 지난 결과를 그때 자리에 그대로 두고(redone),
+ * 다시 맡긴 것은 그 시각에 새 의뢰서로 이어 보인다
+ */
+function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [number, Msg[]][] {
+  const time = (iso: string) => new Date(iso).getTime();
+  const past = Array.isArray(j.input.past) ? j.input.past as PastRound[] : [];
+  if (!past.length) return [[time(j.created_at), msgsOf(j, nameOf, saved)]];
+  const again = (r: PastRound): AskRow[] => ([['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+  const round = (k: number): [number, Msg[]] => {
+    const last = k === past.length;
+    const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].result, updated_at: past[k].at };
+    const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
+      if (m.by !== 'dept') return m;
+      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product') ? { ...m.result, redone: true } : m.result;
+      return k === 0 ? { ...m, result } : { ...m, result, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
+    });
+    return [time(k === 0 ? j.created_at : past[k - 1].again), k === 0 ? msgs : msgs.filter(m => m.by !== 'me')];
+  };
+  return Array.from({ length: past.length + 1 }, (_, k) => round(k));
 }
 
 /** 코디 추천의 차수: 한 상담 안에서 아틀리에에 맡긴 순서 */
@@ -277,7 +305,7 @@ export function talksFromJobs(jobs: JobView[], nameOf: NameOf, consults: Consult
     const jobIds = new Set(js.map(j => j.id));
     // 의뢰와 함께 맡긴 말은 그 의뢰 자리에, 나머지 말은 그 말의 시각에 놓는다
     const entries: [number, Msg[]][] = [
-      ...js.map((j): [number, Msg[]] => [time(j.created_at), msgsOf(j, nameOf, msgs.filter(m => m.job_id === j.id))]),
+      ...js.flatMap(j => entriesOf(j, nameOf, msgs.filter(m => m.job_id === j.id))),
       ...msgs.filter(m => !m.job_id || !jobIds.has(m.job_id)).map((m): [number, Msg[]] => [time(m.created_at), [storedMsg(m)]]),
     ].sort((a, b) => a[0] - b[0]);
     const firstMe = msgs.find(m => m.by === 'me')?.text ?? '';

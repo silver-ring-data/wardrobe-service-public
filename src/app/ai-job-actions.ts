@@ -61,7 +61,7 @@ export async function getConciergeBell(): Promise<BellData | null> {
     const demo = await import('@/data/demo-jobs');
     const { items } = await getItems();
     const src = new Map(items.map(it => [it.id, it.src ?? null]));
-    return { status: demo.demoStatus(), jobs: demo.demoJobs().map(j => summaryOf(j, src)) };
+    return { status: demo.demoStatus(), jobs: demo.demoJobs().filter(j => j.kind !== 'question').map(j => summaryOf(j, src)) };
   }
   if (!(await isOwner())) return null;
   const [status, jobs] = await Promise.all([getAiStatus(), listJobSummaries()]);
@@ -127,9 +127,17 @@ const refsOf = (form: FormData): { refs?: string[] } => {
   return refs.length ? { refs } : {};
 };
 
-/** 후보 하나의 사진: 올린 사진, 또는 쇼핑몰 링크의 대표 사진과 상품명 */
-async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: number) {
-  if (file instanceof File && file.size) return { image: { buf: file as Blob, type: file.type }, name: '', source_url: '' };
+/**
+ * 후보 하나의 사진: 올린 사진, 「옷장에 담기」로 가져온 사진 주소(src), 또는 쇼핑몰 링크의 대표 사진과 상품명.
+ * src가 있으면 상품 페이지를 다시 읽지 않는다 (링크 읽기를 막는 쇼핑몰)
+ */
+async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: number, src = '', name = '') {
+  const given = { name: name.slice(0, 100), source_url: /^https:\/\//.test(link) ? link.slice(0, 1000) : '' };
+  if (file instanceof File && file.size) return { image: { buf: file as Blob, type: file.type }, ...given };
+  if (/^https:\/\//.test(src)) {
+    try { return { image: await fetchProductImage(src), ...given }; }
+    catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.`); }
+  }
   if (!/^https:\/\//.test(link)) throw new JobError(`후보 ${n}의 사진이나 링크를 넣어 주세요.`);
   let page;
   try { page = await readProductLink(link); } catch (e) { throw new JobError(`후보 ${n}: ${e instanceof LinkError ? e.message : '링크를 읽지 못했어요.'}`); }
@@ -152,7 +160,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
         continue;
       }
       if (!(file instanceof File && file.size) && !link) continue;
-      picked.push({ ...(await candidatePhoto(file, link, i + 1)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) });
+      picked.push({ ...(await candidatePhoto(file, link, i + 1, String(form.get(`src_${i}`) || '').trim(), String(form.get(`name_${i}`) || '').trim())), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) });
     }
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
@@ -165,19 +173,22 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
 
 /**
  * 담당 스타일리스트에게 묻기. parentId가 있으면 받은 제안에 이어 묻고(원래 요청에 붙는다),
- * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다
+ * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다.
+ * critique가 있으면 내 코디 평가다: 그 코디를 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외로 온다
  */
-export async function askConcierge(parentId: number | null, question: string, consult?: number): Promise<Result & { id?: number }> {
+export async function askConcierge(parentId: number | null, question: string, consult?: number, critique?: { item_ids: number[]; extras?: Extra[] }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = question.trim().slice(0, 600);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
   try {
     if (parentId == null) {
       if (!consultOf(consult).consult) return { ok: false, error: '상담을 찾지 못했어요.' };
-      return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text }) };
+      const extras = cleanExtras(critique?.extras);
+      const look = critique ? { mode: 'critique', item_ids: await wardrobeOrHeldIds(critique.item_ids, 10), ...(extras.length ? { extras } : {}) } : {};
+      return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look }) };
     }
     const parent = await getJob(parentId);
-    if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare'].includes(parent.kind)) return { ok: false, error: '제안이 도착한 요청에만 물어볼 수 있어요.' };
+    if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare', 'pressing'].includes(parent.kind)) return { ok: false, error: '제안이 도착한 요청에만 물어볼 수 있어요.' };
     return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult) }) };
   } catch (e) { return failure(e); }
 }

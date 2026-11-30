@@ -18,17 +18,17 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
     if (job.kind === 'question') {
       // 답장의 결론과 항목을 한 글로 넘긴다 (옷 표시 {{id}}는 작업자가 그대로 읽는다)
       const toThread = (q: { input: Record<string, unknown>; result: Record<string, unknown> | null }) => {
-        const r = q.result as { answer?: unknown; points?: unknown } | null;
-        const points = Array.isArray(r?.points) ? r.points.map(String) : [];
+        const r = q.result as { answer?: unknown; points?: unknown; review?: Record<string, unknown> } | null;
+        const points = [r?.points, ...Object.values(r?.review ?? {})].flatMap(v => (Array.isArray(v) ? v.map(String) : []));
         return { question: String(q.input.question ?? ''), answer: [String(r?.answer ?? ''), ...points.map(p => '- ' + p)].join('\n') };
       };
       // 판단에 쓰지 않는 값(사진 경로 · 기록 · 담당 · 고객 카드)은 뺀다
-      const slim = (o: Record<string, unknown> | null) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !['images', 'face', 'log', 'stylist', 'card', 'consult'].includes(k)));
+      const slim = (o: Record<string, unknown> | null) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !['images', 'face', 'log', 'stylist', 'card', 'consult', 'past'].includes(k)));
       const consultId = Number(job.input.consult) || 0;
       const ctxt = consultId ? await consultContext(consultId, id).catch(() => null) : null;
       const consult = ctxt && {
         messages: ctxt.messages.filter(m => m.text).map(m => ({ by: m.by, text: m.text })),
-        jobs: ctxt.jobs.filter(j => j.kind !== 'question').map(j => ({ kind: j.kind, status: j.status, input: slim(j.input), result: slim(j.result) })),
+        jobs: ctxt.jobs.filter(j => j.kind !== 'question' && j.id !== Number(job.input.parent_id)).map(j => ({ kind: j.kind, status: j.status, input: slim(j.input), result: slim(j.result) })),
       };
       const parentId = Number(job.input.parent_id);
       if (!parentId) {
@@ -37,7 +37,7 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
       }
       const parent = await getJob(parentId);
       const thread = (await listQuestions(parentId)).filter(q => q.id < id && q.status === 'done').map(toThread);
-      return NextResponse.json({ parent: { kind: parent.kind, input: parent.input, result: parent.result }, thread, consult });
+      return NextResponse.json({ parent: { kind: parent.kind, input: slim(parent.input), result: parent.result }, thread, consult });
     }
     // ?ids=1,2,3: 작업자가 나머지 자리를 채워 입힐 옷을 새로 골랐을 때 그 옷들로 읽는다 (input.fill)
     const asked = new URL(req.url).searchParams.get('ids');
