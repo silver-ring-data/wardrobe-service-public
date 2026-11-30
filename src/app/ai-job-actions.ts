@@ -359,9 +359,10 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
   return { current: face ? view(face) : null, library: library.map(view) };
 }
 
-export async function retryAiJob(id: number): Promise<Result> {
+/** note: 다시 맡기며 적은 메모 (작업자가 가장 우선한다) */
+export async function retryAiJob(id: number, note = ''): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await retryJob(id); return { ok: true }; } catch (e) { return failure(e); }
+  try { await retryJob(id, String(note || '')); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */

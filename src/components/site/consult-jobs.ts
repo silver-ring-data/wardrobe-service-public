@@ -262,14 +262,16 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
   const time = (iso: string) => new Date(iso).getTime();
   const past = Array.isArray(j.input.past) ? j.input.past as PastRound[] : [];
   if (!past.length) return [[time(j.created_at), msgsOf(j, nameOf, saved)]];
-  const again = (r: PastRound): AskRow[] => ([['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+  const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['메모', r.fix] : ['방법', '다시 맡기기']] : ([['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
   const round = (k: number): [number, Msg[]] => {
     const last = k === past.length;
-    const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].result, updated_at: past[k].at };
+    const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
     const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
       if (m.by !== 'dept') return m;
       const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product') ? { ...m.result, redone: true } : m.result;
-      return k === 0 ? { ...m, result } : { ...m, result, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
+      // 다시 맡긴 실패에는 다시 맡기기 버튼을 두지 않는다
+      const retried = !last && m.failed ? { retried: true } : {};
+      return k === 0 ? { ...m, result, ...retried } : { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
     });
     return [time(k === 0 ? j.created_at : past[k - 1].again), k === 0 ? msgs : msgs.filter(m => m.by !== 'me')];
   };

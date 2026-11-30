@@ -47,6 +47,10 @@ export function parseClip(data: unknown): Clip | null {
   return { title: name, site, shop: (seller || site).slice(0, 100), url, images };
 }
 
+/** 이 앱의 화면에서 버튼을 눌러 온 것인지 (상품 페이지가 아니다) */
+export const isOwnPage = (c: Clip, origin: string) => { try { return new URL(c.url).origin === origin; } catch { return false; } };
+export const OWN_PAGE_MSG = '「옷장에 담기」는 쇼핑몰 탭의 상품 페이지에서 눌러 주세요. 지금은 이 화면에서 눌려 담을 상품이 없어요.';
+
 /** 주소의 # 부분에서 버튼이 담아 보낸 값을 꺼낸다. 형식이 맞지 않으면 null */
 export function readClipHash(hash: string): Clip | null {
   if (!hash.startsWith(CLIP_HASH)) return null;
@@ -107,20 +111,30 @@ const SITE_SUFFIX = ['에이블리', '당근 중고거래', '번개장터', '네
  *   주소에 logo·icon·banner 등이 든 이미지
  * - 다른 페이지로 가는 링크 안의 이미지 (추천 상품·광고)
  * 본문 글이나 판매자 정보는 읽지 않는다.
+ * 쇼핑몰이 새로고침 없이 상품을 옮기면 머리 정보(og:title · og:image)에 앞 상품이 남는다. 그래서 누를 때 지금 주소를 같은 사이트 안에서
+ * 다시 읽어(최대 2.5초) 그 정보를 쓴다. 다시 읽지 못했는데 머리 정보가 지금 상품의 것인지 알 수 없으면, 탭 제목을 쓰고 og:image는 뺀다.
+ * 앞 상품인지는 처음 연 주소(navigation 기록)와 지금 주소의 상품이 같은지, og:url이 지금 주소와 맞는지로 본다.
  */
 export function bookmarklet(origin: string): string {
-  const code = `(()=>{
+  const code = `(async()=>{
 const O=${JSON.stringify(origin)};
 const abs=u=>{try{return new URL(u,location.href).href}catch(e){return''}};
-const m=p=>(document.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]')||{}).content||'';
+const mOf=(D,p)=>(D.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]')||{}).content||'';
 const here=location.href.split('#')[0];
+const path=u=>{try{const x=new URL(u,location.href);return x.pathname.replace(/[/]$/,'')+x.search}catch(e){return''}};
+let D=null;
+try{const c=new AbortController(),k=setTimeout(()=>c.abort(),2500);const r=await fetch(here,{credentials:'include',signal:c.signal});if(r.ok){const x=new DOMParser().parseFromString(await r.text(),'text/html');if(mOf(x,'og:title'))D=x}clearTimeout(k)}catch(e){}
+let live=true;
+if(!D){const n=(performance.getEntriesByType('navigation')[0]||{}).name,o=mOf(document,'og:url');live=o&&path(o)===path(here)||!!n&&path(n.split('#')[0])===path(here)}
+const m=p=>mOf(D||document,p);
 const out=[],seen=new Set();
 const add=(src,w,h)=>{if(!/^https:/.test(src)||seen.has(src)||/\\.svg(\\?|$)/i.test(src))return;seen.add(src);out.push({src,w,h})};
-const og=abs(m('og:image'));if(og)add(og,0,0);
+const og=D||live?abs(m('og:image')):'';if(og)add(og,0,0);
 const JUNK=/recomm|related|similar|suggest|together|banner|advert|promo|coupon|logo|icon|badge|review|ranking|best[-_]?item|(^|[\\s_-])ads?([\\s_-]|$)/i;
 const junk=im=>{if(im.closest('header,nav,footer,aside,[role=banner],[role=navigation],[role=contentinfo]'))return true;for(let e=im;e&&e!==document.body;e=e.parentElement){if(JUNK.test((e.id||'')+' '+(e.getAttribute('class')||'')+' '+(e.getAttribute('aria-label')||'')))return true}return false};
 const cand=[];
 for(const im of document.images){
+if(im.closest('[inert]')||im.checkVisibility&&!im.checkVisibility({visibilityProperty:true})&&im.complete&&im.naturalWidth>1)continue;
 const d=im.dataset,lazy=d.src||d.original||d.lazySrc||d.lazy||(d.srcset||'').split(/[\\s,]/)[0];
 const loaded=im.complete&&im.naturalWidth>1;
 const src=abs(loaded&&/^https:/.test(im.currentSrc)?im.currentSrc:lazy||im.currentSrc||im.src||'');if(!src)continue;
@@ -133,7 +147,7 @@ if(a){const t=abs(a.getAttribute('href')||'');if(t&&!/^javascript:/i.test(t)&&t.
 cand.push({src,w:loaded?im.naturalWidth:0,h:loaded?im.naturalHeight:0,rw:r.width})}
 const top=Math.max(0,...cand.map(c=>c.rw));
 for(const c of cand){if(c.rw<top/2)continue;add(c.src,c.w,c.h);if(out.length>=60)break}
-const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},t:Date.now(),title:m('og:title')||document.title,site:m('og:site_name'),url:here,images:out};
+const data={type:${JSON.stringify(CLIP_TYPE)},v:${CLIP_VERSION},t:Date.now(),title:(D||live?m('og:title'):'')||document.title,site:m('og:site_name'),url:here,images:out};
 const win=window.open(O+${JSON.stringify(CLIP_PAGE + CLIP_HASH)}+encodeURIComponent(JSON.stringify(data)),'maison-clip');
 if(!win)alert('팝업이 막혀 있어요. 이 사이트의 팝업을 허용해 주세요.');
 })();`;

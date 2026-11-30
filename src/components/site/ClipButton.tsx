@@ -18,7 +18,7 @@ export function ClipButton() {
       <a ref={link} className="button clip-bookmarklet" draggable onClick={e => e.preventDefault()}>옷장에 담기</a>
       <ol className="clip-steps">
         <li>북마크 바가 안 보이면 Ctrl + Shift + B를 눌러요.</li>
-        <li>위 버튼을 마우스로 끌어서 북마크 바에 놓아요.</li>
+        <li>위 버튼을 마우스로 끌어서 북마크 바에 놓아요. 예전에 놓은 버튼이 있으면 지우고 다시 놓아 주세요.</li>
         <li>상품 페이지에서 북마크 바의 「옷장에 담기」를 눌러요. 상세 사진까지 가져오려면 페이지를 끝까지 한 번 내린 뒤 눌러요.</li>
       </ol>
     </section>
