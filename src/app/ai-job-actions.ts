@@ -3,7 +3,7 @@
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type JobSummary, type LookImageResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -112,6 +112,35 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
       ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form),
     }, image);
+    return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
+/**
+ * 판정에 이의 제기: 같은 사진으로 살까 말까를 다시 맡긴다. 앞 판정은 그대로 남고 새 판정이 아래에 온다.
+ * text는 주인의 까닭, notDup은 겹치지 않는다고 한 내 옷. 앞 판정과 함께 input.appeal로 작업자에게 넘긴다
+ */
+export async function appealPurchase(jobId: number, text: string, notDup: number[], consult?: number): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const said = text.trim().slice(0, 300);
+  try {
+    const job = await getJob(Number(jobId));
+    const r = job.result as PurchaseResult | null;
+    if (job.kind !== 'purchase' || job.status !== 'done' || !r?.verdict || !job.image) return { ok: false, error: '다시 판단할 수 있는 판정이 아니에요.' };
+    const dups = new Set((r.duplicates ?? []).map(d => d.id));
+    const not_dup = [...new Set((Array.isArray(notDup) ? notDup : []).map(Number))].filter(id => dups.has(id));
+    if (!said && !not_dup.length) return { ok: false, error: '까닭을 적거나 겹치지 않는 옷을 골라 주세요.' };
+    const blob = await jobImage(job.id);
+    const i = job.input;
+    const prev = i.appeal as Appeal | undefined;
+    const appeal: Appeal = {
+      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup,
+      ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup }].slice(-3) } : {}),
+    };
+    const id = await createJob('purchase', {
+      ...consultOf(consult ?? i.consult), name: String(i.name || r.name || '').slice(0, 100), memo: String(i.memo ?? ''), source_url: String(i.source_url ?? ''),
+      ...(Array.isArray(i.refs) ? { refs: i.refs } : {}), ...(i.held_from ? { held_from: i.held_from } : {}), appeal,
+    }, { buf: blob, type: blob.type || 'image/webp' });
     return { ok: true, id };
   } catch (e) { return failure(e); }
 }

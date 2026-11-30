@@ -442,6 +442,8 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
   .filter(d => ids.has(Number(d.id))).slice(0, 8)
   .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
 
+/** 판정에 대한 주인의 이의 (purchase의 input.appeal). of는 앞 판정의 작업, earlier는 그 전에 한 이의 */
+export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
 /**
  * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.
  * 예전 결과에는 pair_ids(같이 입을 옷 목록)만 있다.
