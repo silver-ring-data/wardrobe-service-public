@@ -936,6 +936,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .cand-lines .cand-why { font-size: 13px; }
 .cand-lines[data-single] > li, .cand-lines[data-single] > li:hover { cursor: default; border-color: transparent; }
 .reply-say .cand-lines .fact-block { margin-top: 0; }
+.hold-wait-line { margin: 8px 0 0 !important; font-size: 13px !important; color: var(--muted); }
+.reply-say .dup-none { margin: 0; font-size: 12px; color: var(--ink); }
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착샷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착샷 비율」) */
 /* 착샷 열은 옆 코디 열(높이 약 446px)과 높이가 같도록 3:4에 맞춰 넓힌다: 사진 320 × 427 + 안쪽 여백 */
