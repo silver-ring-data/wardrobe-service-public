@@ -52,7 +52,7 @@ export type Result =
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
-  | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[] };
+  | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
 export const resultTitle = (r: Result) =>
@@ -66,7 +66,7 @@ export type CardActions = {
   edit: (ids: number[]) => void;
   say: (text: string) => void;
   /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
-  redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product') => void;
+  redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product', said?: string) => void;
   /** 맡김 · 수선을 취소한다 (상품컷 결과에만, 확인 창을 거친다). label은 버튼 문구 */
   discard?: { label: string; run: () => void };
   /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
@@ -93,8 +93,8 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.held ? ['상품컷을 만들어 Hold에 맡아 두었어요.', '아직 사지 않은 옷이라 옷장의 Hold에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
-  : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 Hold에 맡아 두었어요.', '아직 사지 않은 옷이라 옷장의 Hold에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.redone ? ['검수 기준에 조금 못 미쳐 다시 맡기신 사진이에요.'] : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
 export type Next = { label: string; run: () => void; done?: string; disabled?: boolean };
@@ -346,10 +346,10 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
   const [own, setOwn] = useState('');
   const fix = [...last.problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
   return (
-    <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">확인 필요</em></>}
+    <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.redone ? '다시 맡김' : '확인 필요'}</em></>}
       tiles={[
         { key: 'photo', kind: 'photo', label: '만든 사진', body: <img src={last.src} alt="" /> },
-        { key: 'fix', label: '고칠 점', body: (
+        { key: 'fix', label: '고칠 점', body: r.redone ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (
           <div className="tile-checks">
             {last.problems.map((p, i) => <label key={i} data-off={!picked[i] || undefined}><input type="checkbox" checked={picked[i]} onChange={() => setPicked(xs => xs.map((v, j) => j === i ? !v : v))} />{p}</label>)}
             <textarea rows={2} value={own} onChange={e => setOwn(e.target.value)} placeholder="직접 적기" />
@@ -357,7 +357,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         ) },
       ]}
       // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
-      below={<div className="quick decide" data-step="confirm">
+      below={!r.redone && <div className="quick decide" data-step="confirm">
         <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고른 점 고쳐 이어서 맡기기</button>
         <span className="slip-opts">
           <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>

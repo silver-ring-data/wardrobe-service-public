@@ -11,8 +11,9 @@ import { KIND_ICON } from './ConciergeRequest';
 import { NAV } from './PageFade';
 
 /**
- * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착샷 · 살까 말까 · 옷 등록 · 쪽지 답장)의 알림을 어느 화면에서든 본다.
- * 탭 셋: 할 일(확인 전 · 답장 · 보류 · 다시 요청) / 진행 중(준비 · 대기, 자리 비움 경고) / 최근 기록(날짜별).
+ * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착샷 · 살까 말까 · 옷 등록)의 알림을 어느 화면에서든 본다.
+ * 담당과 주고받는 말(question)은 상담 안에서 보이므로 알리지 않는다.
+ * 탭 셋: 할 일(확인 전 · 보류 · 다시 요청) / 진행 중(준비 · 대기, 자리 비움 경고) / 최근 기록(날짜별).
  * 줄마다 그 아이템의 사진(착샷 · 상품컷 · 후보 사진 · 기준 옷)을 두고, 오른쪽 아래 배지의 아이콘이 종류, 색이 상태다. 줄을 누르면 컨시어지에서 그 요청을 연다(/ai?open=번호).
  * 「확인 전」은 컨시어지와 같은 브라우저 저장값(KEYS.seen)을 쓰고, 바뀌면 SEEN_EVENT로 서로 알린다.
  */
@@ -25,11 +26,11 @@ export const announceJobs = () => window.dispatchEvent(new Event(JOBS_EVENT));
 // 맡김·손질 중인 요청이 있으면 5초마다, 없으면 1분마다 새로 받는다 (요약 몇 KB라 부하는 작다)
 const POLL_MS = 60_000, ACTIVE_POLL_MS = 5_000;
 
-type Kind = JobSummary['kind'];
+type Kind = Exclude<JobSummary['kind'], 'question'>;
 type Tone = 'ready' | 'reply' | 'alert' | 'work' | 'quiet';
 type Tab = 'todo' | 'work' | 'log';
 
-// 종류: 이름과 아이콘. 컨시어지의 요청 아이콘을 쓰고, 없는 것(옷 등록 · 쪽지 · 모델 얼굴)은 같은 굵기로 그린다
+// 종류: 이름과 아이콘. 컨시어지의 요청 아이콘을 쓰고, 없는 것(옷 등록 · 모델 얼굴)은 같은 굵기로 그린다
 const KIND: Record<Kind, { label: string; icon: string }> = {
   pressing: { label: '옷 등록', icon: 'M3.5 17.5h14.5l1.3-3.6A5 5 0 0 0 14.6 7.5H8.5M3.5 17.5l1.8-4.5h11.2M9 7.5V5.5' },
   outfit: { label: '코디 추천', icon: KIND_ICON.outfit },
@@ -37,7 +38,6 @@ const KIND: Record<Kind, { label: string; icon: string }> = {
   model_samples: { label: '모델 얼굴', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6' },
   purchase: { label: '구매 상담', icon: KIND_ICON.purchase },
   compare: { label: '구매 상담', icon: KIND_ICON.purchase },
-  question: { label: '쪽지', icon: 'M4 6.5h16v11H4v-11Zm0 0 8 6 8-6' },
 };
 const WARN_ICON = 'M12 4 21 19.5H3L12 4Zm0 6v4.5m0 2.5v.5';
 
@@ -62,16 +62,9 @@ const dayLabel = (key: string, now: number) => {
 };
 
 const finished = (j: JobSummary) => j.status === 'done' || j.status === 'failed';
-const parentOf = (j: JobSummary, all: JobSummary[]) => j.kind === 'question' ? all.find(x => String(x.id) === j.parent_id) : undefined;
-const titleOf = (j: JobSummary, all: JobSummary[]): string => {
-  const p = parentOf(j, all);
-  // 상담에 바로 물은 질문(원래 요청 없음)은 「상담 답장」
-  if (j.kind === 'question') return p ? titleOf(p, all) : j.parent_id ? '쪽지' : '상담 답장';
-  return j.title || j.request || j.name || (j.kind === 'compare' ? '후보 비교' : j.kind === 'model_samples' ? '매장 모델 얼굴' : '요청');
-};
+const titleOf = (j: JobSummary): string => j.title || j.request || j.name || (j.kind === 'compare' ? '후보 비교' : j.kind === 'model_samples' ? '매장 모델 얼굴' : '요청');
 // 끝난 상태의 이름과 색
 const outcome = (j: JobSummary): { text: string; tone: Tone } => {
-  if (j.kind === 'question') return { text: j.status === 'failed' ? '답장 실패' : '답장 도착', tone: j.status === 'failed' ? 'alert' : 'reply' };
   if (j.status === 'failed') return { text: j.try0 ? '확인 필요' : j.kind === 'pressing' ? '보류' : '다시 요청 필요', tone: 'alert' };
   if (j.kind === 'pressing' && j.applied === 'false') return { text: '확인 대기', tone: 'reply' };
   return { text: j.kind === 'pressing' ? '진열 완료' : '도착', tone: 'ready' };
@@ -133,29 +126,25 @@ export function ConciergeBell() {
     return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
-  const jobs = data?.jobs ?? [];
+  const jobs = (data?.jobs ?? []).filter((j): j is JobSummary & { kind: Kind } => j.kind !== 'question');
   const isSeen = (id: number) => !seen || seen.includes(id);
-  // 이어 묻기는 원래 요청을, 상담에 바로 물은 질문은 그 질문을 연다 (컨시어지가 그 요청이 든 상담을 연다)
-  const openOf = (j: JobSummary) => j.kind === 'question' && j.parent_id ? Number(j.parent_id) : j.id;
-  // 쪽지는 원래 요청의 사진을 쓴다
-  const thumbOf = (j: JobSummary) => j.kind === 'question' ? parentOf(j, jobs)?.thumb ?? null : j.thumb;
-  // 할 일: 확인하지 않은 완료 · 실패와 답장, 진열에 걸기를 기다리는 상품컷. 얼굴 샘플은 설정에서 보므로 뺀다
+  // 할 일: 확인하지 않은 완료 · 실패, 진열에 걸기를 기다리는 상품컷. 얼굴 샘플은 설정에서 보므로 뺀다
   const todo: Row[] = jobs
     // 프레싱 확인 대기는 열어 봤어도 진열에 걸 때까지 할 일로 남긴다
     .filter(j => finished(j) && (!isSeen(j.id) || (j.kind === 'pressing' && j.applied === 'false')) && j.kind !== 'model_samples')
-    .map(j => ({ key: 'todo-' + j.id, ids: [j.id], open: openOf(j), kind: parentOf(j, jobs)?.kind ?? j.kind, title: titleOf(j, jobs), ...outcome(j), at: j.updated_at, thumb: thumbOf(j) }))
+    .map(j => ({ key: 'todo-' + j.id, ids: [j.id], open: j.id, kind: j.kind, title: titleOf(j), ...outcome(j), at: j.updated_at, thumb: j.thumb }))
     .sort((a, b) => b.at.localeCompare(a.at));
   // 진행 중: 준비 중을 먼저, 그다음 대기를 맡긴 순서로
   const working: Row[] = jobs
     .filter(j => j.status === 'running' || j.status === 'pending')
     .sort((a, b) => (a.status === 'running' ? 0 : 1) - (b.status === 'running' ? 0 : 1) || a.id - b.id)
-    .map(j => ({ key: 'work-' + j.id, ids: [], open: openOf(j), kind: j.kind === 'question' ? (parentOf(j, jobs)?.kind ?? 'question') : j.kind, title: j.kind === 'question' ? '쪽지 · ' + titleOf(j, jobs) : titleOf(j, jobs), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.status === 'running' ? j.updated_at : j.created_at, thumb: thumbOf(j) }));
+    .map(j => ({ key: 'work-' + j.id, ids: [], open: j.id, kind: j.kind, title: titleOf(j), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.status === 'running' ? j.updated_at : j.created_at, thumb: j.thumb }));
   const presence = data && now ? aiPresence(data.status, now) : null;
   const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 왼쪽 전원 버튼에서 켤 수 있어요.') : '';
   // 최근 기록: 맡긴 때와 끝난 때를 시간순으로, 날짜별로 묶는다
   const log: Row[] = jobs.flatMap(j => [
-    { key: j.id + '-a', ids: [], open: openOf(j), kind: j.kind, title: titleOf(j, jobs), text: j.kind === 'question' ? '보냄' : '맡김', tone: 'quiet' as Tone, at: j.created_at, thumb: null },
-    ...(finished(j) ? [{ key: j.id + '-b', ids: [], open: openOf(j), kind: j.kind, title: titleOf(j, jobs), ...outcome(j), at: j.updated_at, thumb: null }] : []),
+    { key: j.id + '-a', ids: [], open: j.id, kind: j.kind, title: titleOf(j), text: '맡김', tone: 'quiet' as Tone, at: j.created_at, thumb: null },
+    ...(finished(j) ? [{ key: j.id + '-b', ids: [], open: j.id, kind: j.kind, title: titleOf(j), ...outcome(j), at: j.updated_at, thumb: null }] : []),
   ]).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
   const days = log.reduce<{ key: string; rows: Row[] }[]>((acc, r) => {
     const k = dayKey(r.at);

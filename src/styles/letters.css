@@ -63,6 +63,7 @@
 /* 결과 보관 (이슈 #155): 말풍선 아래 시각 옆의 작은 글자 버튼 */
 .keep-btn { display: block; width: max-content; margin: 4px 0 0 auto; border: 0; background: none; padding: 0; font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .keep-btn[aria-pressed=true] { color: var(--wood); text-decoration: none; }
+.keep-btn + .keep-btn { margin-top: 0; }
 .msg-me .bubble { background: var(--soft); padding: 10px 14px 8px; }
 .msg-me .bubble time { text-align: right; }
 .msg-stylist .bubble { padding: 2px 0 0 36px; }
@@ -243,6 +244,12 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 쓰는 중인 내 말풍선 */
 .compose-bubble { display: grid; gap: 6px; width: min(520px, 100%); }
 .compose-bubble textarea { width: 100%; border: 0; border-bottom: 1px solid var(--line); background: transparent; resize: vertical; font: inherit; font-size: 14px; padding: 4px 2px; }
+/* 「옷장에 담기」로 가져온 사진 후보 */
+.clip-choices { display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 6px; }
+.clip-choices button { flex: none; height: 84px; padding: 0; border: 1px solid var(--line); background: var(--white); }
+.clip-choices button[aria-checked=true] { outline: 2px solid var(--wood); outline-offset: 1px; }
+.clip-choices img { display: block; height: 100%; width: auto; max-width: 120px; object-fit: contain; }
+.compose-bubble .clip-hint { margin: 0; font-size: 11px; color: var(--muted); }
 .compose-bubble .free-guess { margin: 0; font-size: 11px; color: var(--muted); min-height: 1em; }
 .compose-actions { display: flex; justify-content: flex-end; gap: 6px; }
 /* 입력 말풍선 아래 줄 왼쪽: 사진 · 링크 붙이기 */
@@ -1076,6 +1083,16 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .hand-off-rows div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
 .hand-off-rows dt { color: var(--muted); }
 .hand-off-rows dd { margin: 0; color: var(--ink); }
+/* 내 코디 평가의 항목 (잘된 점 · 개선할 점 · 그 외) */
+.answer-part { margin-top: 10px; }
+.answer-part b { font-weight: 500; font-size: 13px; color: var(--wood); }
+.answer-part ul { margin-top: 2px; }
+/* 이어 말하기: 다시 꺼낸 결과 카드 */
+.consult-final .resume-card.reply-say { margin: 8px 0 0; padding: 0; max-width: 100%; background: none; }
+/* 꺼낸 카드가 든 말풍선은 결과 말풍선만큼 넓게 */
+.consult-final .msg-stylist .bubble:has(.resume-card) { max-width: calc(100% - 60px); }
+.resume-card .vc { min-width: 240px; }
+.tile-problems { margin: 0; padding: 10px 14px 10px 28px; font-size: 13px; line-height: 1.7; color: var(--muted); }
 /* 답장 말풍선 안의 제안서 카드와 펼친 세부 내용 */
 /* 펼쳐도 너비가 바뀌지 않게 처음부터 펼친 너비로 둔다 */
 .consult-final .reply-say { justify-self: start; margin-left: 42px; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; display: grid; gap: 10px; width: fit-content; max-width: calc(100% - 42px - 60px); }

@@ -21,6 +21,7 @@ import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
 import { readClipHash, type Clip } from '@/lib/clip';
+import { offerClip } from '@/lib/clip-relay';
 import { askConfirm } from '@/components/site/ConfirmDialog';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
 import { SortMenu } from './SortMenu';
@@ -105,7 +106,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const takenClips = useRef<Set<string>>(new Set());
   useEffect(() => {
     if (readOnly) return;
-    const take = () => {
+    // fresh: 버튼이 이 탭을 새로 열었을 때 (쓰던 탭이 다시 쓰인 것이면 닫지 않는다)
+    const take = async (fresh: boolean) => {
       const c = readClipHash(location.hash);
       if (!c) return;
       const raw = location.hash;
@@ -116,12 +118,20 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       if (seen) return;
       takenClips.current.add(raw);
       try { sessionStorage.setItem(CLIP_TAKEN_KEY, JSON.stringify([...(Array.isArray(stored) ? stored : []), raw].slice(-20))); } catch { /* 위와 같다 */ }
+      // 컨시어지 상담이 링크를 기다리고 있으면 그 말풍선으로 건네고 이 탭은 닫는다 (src/lib/clip-relay.ts)
+      if (await offerClip(c)) {
+        if (fresh) window.close();
+        // 닫지 못하는 탭이면 알리기만 한다
+        setToast({ msg: '컨시어지 상담에 담아 드렸어요. 이 탭은 닫으셔도 돼요.' });
+        return;
+      }
       setClip(c);
       if (!registerRef.current?.open) registerRef.current?.showModal();
     };
-    take();
-    window.addEventListener('hashchange', take);
-    return () => window.removeEventListener('hashchange', take);
+    void take(true);
+    const again = () => void take(false);
+    window.addEventListener('hashchange', again);
+    return () => window.removeEventListener('hashchange', again);
   }, [readOnly]);
 
   const toast = useCallback((msg: string, undo?: () => void) => {
