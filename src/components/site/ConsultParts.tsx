@@ -288,6 +288,7 @@ function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, Pr
     Array.from(el.children).forEach(c => ro.observe(c));
     return () => ro.disconnect();
   }, [more, dups.length]);
+  if (!dups.length) return <div className="fact-block" data-by="ai"><p className="fact-head">겹치는 옷</p><p className="dup-none">옷장에서 겹치는 옷을 찾지 못했어요.</p></div>;
   return (
     <div className="fact-block" data-by="ai">
       <p className="fact-head">겹치는 옷 {dups.length}벌</p>
@@ -307,7 +308,7 @@ function CandLine({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
         {spec && <p className="cand-spec">{spec}</p>}
         {c.why && <p className="cand-why">{c.why}</p>}
       </div>}
-      {c.dups.length > 0 && <DupList dups={c.dups} items={items} />}
+      <DupList dups={c.dups} items={items} />
     </div>
   </>;
 }
