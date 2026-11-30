@@ -920,16 +920,18 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .cand-cols .cand-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .cand-cols .cand-why { font-size: 13px; line-height: 1.6; }
 .cand-cols > li > .cand-board { width: 100%; height: 340px; padding: 8px; }
-/* 구매 후보(판정 · 비교): 한 벌 한 행. 사진 | 이름 · 이유 | 겹치는 옷 */
+/* 구매 후보(판정 · 비교): 한 벌 한 행. 사진 | 이름(줄 전체) 아래 이유 · 겹치는 옷. 이유가 없으면 겹치는 옷이 왼쪽부터 채운다 */
 .cand-lines { width: 740px; max-width: 100%; }
 /* Styling room 곁칸이 열려 대화가 좁으면 겹치는 옷을 이름 아래로 */
 .consult-final[data-dock] .cand-lines { width: 420px; }
 .consult-final[data-dock] .cand-lines > li { grid-template-columns: 110px minmax(0, 1fr); }
-.consult-final[data-dock] .cand-lines .fact-block { grid-column: 1 / -1; }
 .consult-final[data-dock] .cand-lines > li > img { width: 110px; height: 140px; }
-.cand-lines > li { grid-template-columns: 150px minmax(150px, 1fr) minmax(0, 1.5fr); gap: 16px; padding: 10px; }
+.cand-lines > li { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px; }
 .cand-lines > li > img, .cand-lines > li > .cand-noimg { display: block; width: 150px; height: 190px; object-fit: contain; background: var(--white); }
-.cand-lines .cand-info { display: grid; gap: 6px; align-content: start; }
+.cand-lines .cand-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
+.cand-lines .cand-name { flex: 1 0 100%; }
+.cand-lines .cand-info { flex: 1 1 180px; display: grid; gap: 6px; }
+.cand-lines .fact-block { flex: 1.5 1 260px; min-width: 0; }
 .cand-lines .cand-name { align-items: flex-start; }
 .cand-lines .cand-why { font-size: 13px; }
 .cand-lines[data-single] > li, .cand-lines[data-single] > li:hover { cursor: default; border-color: transparent; }
