@@ -2,7 +2,7 @@
 // 이어 묻기(question)는 원래 의뢰(parent_id)의 상담에 들어간다. 대화 자체는 저장하지 않으므로 의뢰마다
 // 「내 말 → 맡긴 의뢰서 → 준비 중 · 결과」를 입력과 결과에서 다시 만든다.
 import type { JobView } from '@/app/ai-job-actions';
-import type { Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
+import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { plainMarks } from '@/lib/item-marks';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
@@ -80,7 +80,8 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
       if (i.mode === 'review') return { text: `룩북의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
     case 'look_image': return { text: `「${str(i.title) || '코디'}」 착샷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
-    case 'purchase': return { text: i.held_from ? `Hold에 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
+    case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf) };
+      return { text: i.held_from ? `Hold에 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
 ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
     case 'compare': {
       const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string; source_url?: string }[]) : [];
@@ -99,6 +100,8 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
       : { text: str(i.question) };
   }
 }
+/** 판정에 이의를 낸 말 (내 말풍선) */
+export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 판단해 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
 const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
@@ -117,7 +120,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ['코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ['모델', label(LOOK_MODELS, i.model)], ['헤어', i.hair === 'auto' ? '' : label(HAIRS, i.hair)],
         ['배경', i.background === 'custom' ? str(i.background_note) : label(BACKGROUNDS, i.background)], ['시간대', label(SHOT_TIMES, i.time)], ['메모', str(i.memo)],
       ];
-      case 'purchase': return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+      case 'purchase': if (i.appeal) return [['다시 볼 판정', (i.appeal as Appeal).headline], ['판정할 옷', str(i.name)]];
+        return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
@@ -168,7 +172,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const r = j.result as CompareResult;
       return {
         type: 'compare', headline: r.headline, reason: plainMarks(r.reason, nameOf), pick: r.pick,
-        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id) })),
+        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id), dupWhy: (o.duplicates ?? []).map(d => d.why) })),
         ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
@@ -248,6 +252,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept, job: j.id, ask: askOf(j, nameOf),
     state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done',
     sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
+    ...(j.kind === 'purchase' && j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}),
     // 결과 없이 실패한 의뢰: 까닭과 다시 맡기기
     failed: j.status === 'failed' && !result ? j.error || '처리하지 못했어요.' : undefined,
   };

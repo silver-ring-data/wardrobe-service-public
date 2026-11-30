@@ -21,7 +21,7 @@ import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, deleteConsultAction, keepResultAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
-import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, appealPurchase, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
@@ -30,9 +30,9 @@ import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
-import { talksFromJobs } from './consult-jobs';
+import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultMap, type MapNode } from './ConsultMap';
-import { DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -202,7 +202,7 @@ const ANCHOR_GAP = 24;
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
-type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume'; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
+type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal'; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -212,7 +212,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; from?: number }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; from?: number; fromJob?: number }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -830,7 +830,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         return requestLookImage({ title, item_ids: look?.ids ?? [], extras: look?.extras, fill: d.fill ?? 'none', ...(d.shotOpt ?? DEFAULT_SHOT.opt), consult });
       }
       case 'private': {
-        const memo = [d.said, d.product].filter(Boolean).join(' / ');
+        // 버튼이 만든 첫마디는 까닭이 아니므로 메모에 넣지 않는다 (작업자가 메모를 가장 우선한다)
+        const said = /^(구매 상담 부탁드려요|이 옷이에요|다른 후보와 비교해 주세요)\.?$/.test(d.said ?? '') ? '' : d.said;
+        const memo = [said, d.product].filter(Boolean).join(' / ');
         if (!d.cands.length) return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
         const f = withConsult(new FormData());
         f.set('memo', memo);
@@ -1104,6 +1106,24 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     await call(run());
     if (s?.ok) settle(s.consult ?? openId, { saved: s.last });
   };
+  /** 판정에 이의를 내 다시 맡긴다. 앞 판정은 그대로 두고 새 판정이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다) */
+  const sendAppeal = async (i: number, at: number, job: number | undefined, text: string, no: number[]) => {
+    const said = appealSaid({ text, not_dup: no }, id => items[id]?.name), time = now();
+    if (!live || !job) {
+      closeAct(i, said);
+      return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['다시 볼 판정', '앞선 판정']] }] }));
+    }
+    const consult = openId > 0 ? openId : undefined;
+    const base = serverTalks.find(t => t.id === openId);
+    const mine = talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing');
+    const r = await call(appealPurchase(job, text, no, consult));
+    // 맡기지 못했으면 서식을 그대로 두어 다시 보낼 수 있게 한다 (까닭은 위쪽 알림)
+    if (!r.ok || !r.id) return;
+    closeAct(i, said);
+    // 그때까지의 말과 이의를 새 의뢰와 함께 저장한다 (다시 만든 내 말 대신 이 말이 보인다)
+    const s = consult ? await saveConsultMessages(consult, toStore([...mine, { by: 'me', at: time, text: said }]), r.id).catch(() => null) : null;
+    settle(consult ?? r.id, { job: r.id, saved: s?.ok ? s.last : undefined });
+  };
   // 결과물 카드에서 하는 일
   const act: CardActions = {
     // 옷마다 남긴 피드백은 아틀리에에 다음 차수로 바로 전한다 (Stitch Fix의 옷별 피드백을 참고)
@@ -1305,9 +1325,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         const compare: Next[] = canRelink ? [{ label: '후보 비교', run: () => begin('private', '다른 후보와 비교해 주세요.', [], { cands: [{ kind: r.url || !live ? 'link' : 'photo', label: r.name, src: r.src, url: r.url, site: r.url ? hostOf(r.url) : undefined }], asking: 'cand' }) }] : [];
         const hold: Next = { label: HOLD, run: () => canRelink ? toPressing(r.name, r.src, r.url, 'hold') : holdNow(job) };
         const ask = (q: string) => live ? void freeTalk(q) : askPlain(q);
-        return r.verdict === 'buy' ? [...(canRelink ? [{ label: '옷장에 등록', run: () => bought(r.name, r.src, r.url) }] : []), coord, hold]
-          : r.verdict === 'think' ? [coord, ...compare, hold]
-          : [{ label: '대안 묻기', run: () => ask('비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?') }, ...compare];
+        // 판정은 참고 의견이고 결정은 주인이 한다: 어떤 판정이든 같은 버튼을 같은 순서로 둔다
+        const at = m ? talk.msgs.indexOf(m) : -1;
+        const appeal: Next[] = !live || job ? [{ label: '이의 있어요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점을 다르게 보시나요? 말씀해 주신 것을 반영해 처음부터 다시 판단해 드릴게요.', '판정을 다시 봐 주세요.') }] : [];
+        const buy: Next[] = canRelink ? [{ label: '살게요', run: () => bought(r.name, r.src, r.url) }] : [];
+        return [...buy, hold, coord, ...compare, ...(r.verdict === 'buy' ? [] : [{ label: '대안 묻기', run: () => ask('비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?') }]), ...appeal];
       }
       case 'shots': {
         const s = r.shots[sel?.index ?? r.pick];
@@ -1374,7 +1396,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const mapNodes: MapNode[] = talk.msgs.flatMap((m, i): MapNode[] => {
     if (m.by !== 'dept') return [];
     const slip = talk.msgs.slice(0, i).findLast(x => x.by === 'stylist' && !!x.sentAt);
-    const fromJob = slip?.by === 'stylist' ? slip.fromJob : undefined;
+    const fromJob = m.fromJob ?? (slip?.by === 'stylist' ? slip.fromJob : undefined);
     const byJob = fromJob ? talk.msgs.findLastIndex(x => x.by === 'dept' && x.job === fromJob) : -1;
     // 같은 의뢰를 다시 맡긴 것은 지난 결과에서 갈라진다
     const before = m.job ? talk.msgs.slice(0, i).findLastIndex(x => x.by === 'dept' && x.job === m.job) : -1;
@@ -1735,7 +1757,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       case 'product': return (
         <div className="prod-quick">
           <label>가격<input value={memo.price} onChange={e => setMemo(m => ({ ...m, price: e.target.value }))} placeholder="32만 원" /></label>
-          <label className="wide">특이사항 · 예산<input value={memo.note} onChange={e => setMemo(m => ({ ...m, note: e.target.value }))} placeholder="출근용으로 하나만 / 예산 30만 원" /></label>
+          <label className="wide">사려는 이유 · 예산<input value={memo.note} onChange={e => setMemo(m => ({ ...m, note: e.target.value }))} placeholder="겨울에 입을 짧은 검정 치마가 없어요 / 예산 5만 원" /></label>
           <button type="button" className="strong" disabled={!memo.price && !memo.note} onClick={() => { const v = [memo.price, memo.note].filter(Boolean).join(' · '); setMemo({ price: '', note: '' }); answer(v, x => ({ ...x, product: v })); }}>붙이기</button>
           {skip}
         </div>
@@ -1987,6 +2009,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                         <button type="button" onClick={() => closeAct(i, '여기까지 볼게요.')}>다른 일 맡기기</button>
                       </div>}
                     </div> : null;
+                    if (a.kind === 'appeal') {
+                      const v = res?.by === 'dept' && res.result?.type === 'verdict' ? res.result : undefined;
+                      return v ? <AppealForm dups={v.dups} items={items} onCancel={() => { closeAct(i); resume(at, '판정은 그대로 둘게요.'); }} onSend={(text, no) => sendAppeal(i, at, a.job, text, no)} /> : null;
+                    }
                     if (a.kind === 'item') {
                       const it = wardrobe.find(w => w.id === a.item);
                       if (!it) return <p className="failed-why">옷을 찾지 못했어요.</p>;

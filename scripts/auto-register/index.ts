@@ -479,6 +479,8 @@ type Job = {
     date?: string; place?: string; weather?: string;
     /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). Hold에서 다시 맡긴 판정이면 held_from에 그 Hold 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
+    /** 앞 판정에 대한 주인의 이의 (src/lib/ai-jobs.ts의 Appeal) */
+    appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
     /** 새 옷 맡기기에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도, Storage 경로) */
     photos?: string[];
   };
@@ -560,6 +562,30 @@ const FIT_RULES = [
 const bodyLines = (body?: Record<string, unknown>) => ['', '[주인의 체형 (cm, 구매 판단에만 쓴다)]', body && Object.keys(body).length ? JSON.stringify(body) : '(없음)'];
 const refLines = (job: Job) => (job.input.refs ?? []).map(u => `- 참고 링크 (같은 옷으로 보이는 글, 후보 아님): ${u}`);
 
+/** 살까 말까 · 비교의 의견 (결정은 주인이 한다. 판정은 참고용이라 기준을 잘게 나누지 않는다) */
+const VERDICT_RULES = [
+  '- 판정은 참고 의견이다. 살지 말지는 주인이 정하므로, 사지 말라고 막지 말고 주인이 정할 수 있게 사실을 보여 준다',
+  '- verdict는 대략의 정도다: skip 대신할 만한 옷이 있다 / think 비슷한 옷이 있거나 따져 볼 점이 있다 / buy 겹치는 옷이 거의 없다',
+  '- duplicates의 why에는 후보와 같은 점과 다른 점(계절·소재·길이·쓰임)을 함께 적는다. 옷장에 적히지 않은 계절·소재는 짐작하지 말고 「소재는 적혀 있지 않아요」처럼 말한다',
+  '- headline은 명령이나 권유(「패스를 권해요」) 대신 무엇이 어떤지 말한다 (예: 「비슷한 검정 미니가 한 벌 있어요」). reason에는 사면 좋은 점도 하나 넣는다',
+];
+/** 주인의 이의: 앞 판정을 다시 본다 */
+function appealLines(job: Job, wardrobe: Brief[]): string[] {
+  const a = job.input.appeal;
+  if (!a) return [];
+  const no = [...new Set([...a.not_dup, ...(a.earlier ?? []).flatMap(e => e.not_dup)])];
+  return [
+    '', '[앞선 판정과 주인의 이의 (메모보다 우선한다)]',
+    `- 앞선 판정: ${a.verdict} · ${a.headline} · ${a.reason}`,
+    ...(a.earlier ?? []).filter(e => e.text).map(e => `- 그 전의 이의: ${e.text}`),
+    `- 주인의 이의: ${a.text || '(글 없음)'}`,
+    ...(no.length ? ['- 주인이 겹치지 않는다고 한 옷 (duplicates에 넣지 않고 판정에서 세지 않는다):', ...pickLines(no, wardrobe)] : []),
+    '- 무엇을 갖고 있는지, 어떤 옷을 언제 어떻게 입는지는 주인 말이 맞다. 옷장 목록과 다르면 주인 말을 따라 처음부터 다시 판단한다',
+    '- 앞선 판정을 지키려 하지도, 무조건 맞춰 주지도 않는다. 이의로 근거가 바뀌면 판정을 바꾸고, 바뀌지 않으면 유지하되 무엇이 남았는지 말한다',
+    '- reason 첫 문장에서 이의의 어느 점을 받아들였는지(또는 왜 남는지) 짚는다',
+  ];
+}
+
 /** 후보 옷을 넣은 코디를 만드는 규칙 (살까 말까·비교 공통) */
 const CANDIDATE_LOOK_RULES = [
   '- looks: 후보 옷에 내 옷을 더해 서로 다른 코디 2~3개. item_ids에는 더할 내 옷 id만 쓴다 (후보 옷은 모든 코디에 자동으로 들어간다). 목록에 있는 id만 쓴다',
@@ -574,9 +600,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     toneOf(job),
     '',
     '[판단 기준]',
-    '- skip: 거의 같은 옷(같은 종류·비슷한 색·비슷한 형태)이 이미 있다',
-    '- think: 비슷한 옷이 있거나, 같이 입을 수 있는 옷이 3벌 미만이다',
-    '- buy: 겹치는 옷이 없고 같이 입을 옷이 충분하다',
+    ...VERDICT_RULES,
     '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
     ...CANDIDATE_LOOK_RULES,
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
@@ -598,6 +622,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
     ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
     ...refLines(job),
+    ...appealLines(job, wardrobe),
   ].join('\n');
 }
 
@@ -635,7 +660,8 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '',
     '[판단]',
     `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
-    '- verdict 기준: skip 거의 같은 옷이 이미 있다 / think 비슷한 옷이 있거나 같이 입을 옷이 3벌 미만 / buy 겹치지 않고 같이 입을 옷이 충분하다',
+    '- verdict 기준:', ...VERDICT_RULES.map(r => '  ' + r),
+    '- 분류:',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
     '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다. 후보마다 적은 가격·특이사항(가격 차이, 소재, 할인, 사이즈 등)도 판단과 why에 반영한다',
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 왜 이 후보인지 3문장 이내 해요체',
@@ -1170,7 +1196,8 @@ async function runJob(job: Job) {
     log('  판단·코디');
     const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body), [photo], PURCHASE_SCHEMA, work, 'purchase');
     // Hold에서 다시 맡긴 판정은 이미 상품컷이 있어 다시 만들지 않는다
-    const candidate = job.input.held_from ? null : await candidateCut(job.id, a, photo, job.input.memo, work);
+    // 이의로 다시 본 판정도 상품컷을 만들지 않는다 (Hold에 둘 때 만든다)
+    const candidate = job.input.held_from || job.input.appeal ? null : await candidateCut(job.id, a, photo, job.input.memo, work);
     const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, ...(candidate ? { candidate } : {}) };
     await post({ action: 'done', kind: 'purchase', result });
     log(`작업 #${job.id} 완료: ${judged.headline}`);

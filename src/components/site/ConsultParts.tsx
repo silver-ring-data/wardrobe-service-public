@@ -1,7 +1,7 @@
 'use client';
 // 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착샷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착샷 조건 · 새 옷 정보).
 // 예전 펼친 창(AiDesk)과 요청 창(ConciergeRequest · AnalyzeDialog)에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
-import { createContext, useContext, useId, useEffect, useState } from 'react';
+import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
@@ -32,8 +32,8 @@ export const SHORT: Record<number, string> = {
 
 export type Verdict = 'buy' | 'think' | 'skip';
 /** 판정은 영어 도장(BUY · THINK) 대신 말로 보인다 */
-const VERDICT: Record<Verdict, string> = { buy: '사셔도 좋아요', think: '한 번 더 생각해요', skip: '이번엔 넘겨요' };
-/** 판정 기호: ○ 사도 좋다 · △ 한 번 더 생각 · ✕ 넘긴다 */
+const VERDICT: Record<Verdict, string> = { buy: '겹치는 옷이 거의 없어요', think: '따져 볼 점이 있어요', skip: '대신할 만한 옷이 있어요' };
+/** 판정 기호: ○ 겹침이 거의 없음 · △ 따져 볼 점 · ✕ 대신할 옷이 있음 (참고 의견, 결정은 주인) */
 const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
 
 /** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
@@ -49,7 +49,7 @@ export type Result =
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
-  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[] }[]; checks?: string[] }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
@@ -263,27 +263,48 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
   );
 }
 
-/** 비교: 후보마다 한 행(사진 · 판정 · 이름 · 이유 · 메모 · 겹치는 옷). 추천 후보가 처음 골라져 있고, 행을 눌러 바꾼다 */
 /**
- * 구매 후보 한 열. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 열을 쓰고, 후보 수만큼 열이 늘어난다.
- * 사진 → 판정 기호(○ △ ✕) + 이름 → 가격 · 소재 한 줄 → 이유 → [겹치는 옷 블록]
- * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다. 가격 · 소재는 판정의 근거라 이름 바로 아래 한 줄로.
+ * 구매 후보 한 행. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 행을 쓰고, 후보 수만큼 행이 늘어난다.
+ * 왼쪽부터 사진 | 판정 기호(○ △ ✕) + 이름 · 가격 · 소재 · 이유 | 겹치는 옷 목록(세 벌까지 다 보이고, 넘으면 그 안에서 스크롤).
+ * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다.
  */
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string }[] };
-function CandColumn({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
+/** 겹치는 옷 목록에 스크롤 없이 보이는 수 */
+const DUPS_SHOWN = 3;
+/** 겹치는 옷: 한 벌 한 행. 글 길이에 따라 행 높이가 달라 셋째 행까지의 높이를 재서 그만큼만 보인다 */
+function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, ProtoItem> }) {
+  const ref = useRef<HTMLUListElement>(null);
+  const more = dups.length > DUPS_SHOWN;
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !more) return;
+    const fit = () => {
+      const last = el.children[DUPS_SHOWN - 1] as HTMLElement;
+      el.style.maxHeight = `${last.offsetTop + last.offsetHeight - (el.children[0] as HTMLElement).offsetTop}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    Array.from(el.children).forEach(c => ro.observe(c));
+    return () => ro.disconnect();
+  }, [more, dups.length]);
+  return (
+    <div className="fact-block" data-by="ai">
+      <p className="fact-head">겹치는 옷 {dups.length}벌</p>
+      <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label="겹치는 옷">{dups.map(d => (
+        <li key={d.id}>{items[d.id] ? <img src={items[d.id].img} alt="" /> : <i />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
+      ))}</ul>
+    </div>
+  );
+}
+function CandLine({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
   return <>
     {c.src ? <img src={c.src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />}
-    <div>
+    <div className="cand-info">
       <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
       {(c.price || c.material) && <p className="cand-spec">{[c.price, c.material].filter(Boolean).join(' · ')}</p>}
       {c.why && <p className="cand-why">{c.why}</p>}
-      {c.dups.length > 0 && <div className="fact-block" data-by="ai">
-        <p className="fact-head">겹치는 옷</p>
-        <ul className="dup-list">{c.dups.map(d => (
-          <li key={d.id}>{items[d.id] && <img src={items[d.id].img} alt="" />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
-        ))}</ul>
-      </div>}
     </div>
+    {c.dups.length > 0 && <DupList dups={c.dups} items={items} />}
   </>;
 }
 
@@ -303,14 +324,33 @@ function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: str
   </div>;
 }
 
+/** 판정에 이의: 겹친다고 한 옷 가운데 아닌 것을 고르고 까닭을 적는다 (둘 중 하나는 있어야 한다) */
+export function AppealForm({ dups, items, onSend, onCancel }: { dups: { id: number; why: string }[]; items: Record<number, ProtoItem>; onSend: (text: string, notDup: number[]) => Promise<unknown>; onCancel: () => void }) {
+  const [no, setNo] = useState<number[]>([]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const shown = dups.filter(d => items[d.id]);
+  return (
+    <form className="retry-form appeal-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend(text.trim(), no); setBusy(false); }}>
+      {shown.length > 0 && <fieldset><legend>겹치지 않는 옷이 있으면 골라 주세요</legend>
+        {shown.map(d => <label key={d.id}><input type="checkbox" checked={no.includes(d.id)} onChange={() => setNo(xs => xs.includes(d.id) ? xs.filter(x => x !== d.id) : [...xs, d.id])} />
+          <img src={items[d.id].img} alt="" /><span>{nameOf(d.id, items)}</span></label>)}
+      </fieldset>}
+      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="이의의 까닭" placeholder="다르게 보시는 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
+      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 판단받기'}</button>
+        <button type="button" className="appeal-cancel" onClick={onCancel}>그만두기</button></span>
+    </form>
+  );
+}
+
 function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[]; act?: CardActions }) {
   const [at, setAt] = useState(r.pick);
   return (
     <Tiles title={<b>후보 {r.options.length}개 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
-      <ol className="cand-rows cand-cols">
+      <ol className="cand-rows cand-lines">
         {r.options.map((o, i) => (
           <li key={i} data-sel={i === at || undefined} data-v={o.verdict} onClick={() => setAt(i)}>
-            <CandColumn c={{ ...o, dups: o.dups.map(id => ({ id })) }} items={items} />
+            <CandLine c={{ ...o, dups: o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k] })) }} items={items} />
           </li>
         ))}
       </ol>
@@ -384,11 +424,11 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         </ol>
       </Tiles>
     );
-    // 살까 말까: 비교와 같은 후보 열 하나 (이유는 말풍선이 이미 말하므로 열에는 두지 않는다)
+    // 살까 말까: 비교와 같은 후보 행 하나 (이유는 말풍선이 이미 말하므로 행에는 두지 않는다)
     case 'verdict': return (
       <Tiles title={<b>{r.name}</b>} next={<NextRow next={next()} />}>
-        <ol className="cand-rows cand-cols">
-          <li data-v={r.verdict}><CandColumn c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
+        <ol className="cand-rows cand-lines" data-single>
+          <li data-v={r.verdict}><CandLine c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
         </ol>
         <BuyChecks checks={r.checks} onSend={act.checks} />
       </Tiles>

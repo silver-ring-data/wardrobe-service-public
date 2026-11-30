@@ -64,6 +64,8 @@ export function demoJobs(scene?: string): JobView[] {
       reason: '밝은 색 미니스커트와 겨울용 미니스커트가 이미 있어요. 아이보리 상의와는 잘 어울려서 코디는 충분해요. 지금 가진 것보다 도톰한 겨울용이 필요할 때만 사는 걸 추천해요.',
       duplicates: [
         { id: -1013, level: 'similar', why: '밝은 색의 가을·겨울용 A라인 미니라 활용이 겹쳐요.' },
+        { id: -1001, level: 'similar', why: '가을·겨울용 A라인 미니인 점은 같고, 색과 소재(코듀로이)는 달라요.' },
+        { id: -1044, level: 'similar', why: '겨울에 입는 미니인 점은 같지만 H라인 가죽이라 느낌은 많이 달라요. 상의를 고르는 방법도 달라져요.' },
         { id: 112, level: 'similar', why: '그레이 계열 울 혼방 미니로 겨울 코디 역할이 비슷해요.' },
       ], pair_ids: [2, 29, 3],
     } }),
