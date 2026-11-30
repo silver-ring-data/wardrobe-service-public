@@ -25,7 +25,7 @@ import { acceptAttemptJob, applyPressingJob, askConcierge, deleteAiJob, holdCand
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
-import type { Clip } from '@/lib/clip';
+import { isOwnPage, OWN_PAGE_MSG, type Clip } from '@/lib/clip';
 import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
@@ -212,7 +212,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; repair?: boolean; from?: number }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; from?: number }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -434,6 +434,18 @@ function AttachView({ a, onRemove, wardrobe }: { a: Attach; onRemove?: () => voi
   if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><img src={a.src} alt="" referrerPolicy="no-referrer" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
   if (a.kind === 'link') return <span className="rich-link"><span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
   return <span className={`tag tag-${a.kind}`}>{a.src && <img src={a.src} alt="" />}{a.label}{x}</span>;
+}
+
+/** 결과 없이 실패한 의뢰를 다시 맡긴다. 까닭에 답하는 메모를 함께 적을 수 있다 (비우면 그대로 다시) */
+function RetryForm({ onRetry }: { onRetry: (memo: string) => Promise<unknown> }) {
+  const [memo, setMemo] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="retry-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onRetry(memo.trim()); setBusy(false); }}>
+      <textarea rows={2} maxLength={300} value={memo} onChange={e => setMemo(e.target.value)} aria-label="다시 맡기며 전할 메모" placeholder="전할 메모 (예: 갈색 꽃 세 개가 달린 목걸이 하나만)" />
+      <button type="submit" className="slip-primary" disabled={busy}>{busy ? '맡기는 중…' : '다시 맡기기'}</button>
+    </form>
+  );
 }
 
 /** 내 옷에서 고르기: 종류 탭과 사진 목록 (Apple Messages의 목록 고르기를 참고) */
@@ -1044,6 +1056,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   useEffect(() => {
     if (!waitsClip) return;
     return awaitClip((c: Clip) => {
+      // 상담 화면에서 버튼을 누른 것은 상품이 아니다: 담지 않고 어디서 누르는지 알린다
+      if (isOwnPage(c, location.origin)) return setNotice(OWN_PAGE_MSG);
+      setNotice('');
       const choices = c.images.map(x => x.src);
       setAttach(xs => [...xs, { kind: 'link', label: c.title || hostOf(c.url), url: c.url, site: c.shop || hostOf(c.url), src: choices[0], choices }]);
       setLinkHint(false); setChatOpen(true);
@@ -2065,10 +2080,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   </div>}
                   {/* 준비 중: 시스템 줄 대신 작업실 그림과 하는 일 한 줄 (그림은 임시로 예전 별관 작업 그림을 쓴다) */}
                   {/* 결과 없이 실패한 의뢰: 까닭과 다시 맡기기 */}
-                  {m.failed && <div className="msg-stylist"><div className="bubble" data-attn>
+                  {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
-                    <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}
-                      {(d => d && <button type="button" onClick={d.run}>{d.label}</button>)(discardOf(m))}</p>
+                    <p className="failed-why">{m.failed}{!m.retried && (d => d && <button type="button" onClick={d.run}>{d.label}</button>)(discardOf(m))}</p>
+                    {!m.retried && live?.status?.owner && m.job && <RetryForm onRetry={memo => redoJob(() => retryAiJob(m.job!, memo), `다시 맡길게요.${memo ? `\n${memo}` : ''}`)} />}
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
@@ -2135,9 +2150,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               {attach.length > 0 && <div className="tags">{attach.map((a, j) => <AttachView key={j} a={a} wardrobe={wardrobe} onRemove={() => setAttach(xs => xs.filter((_, k) => k !== j))} />)}</div>}
               {/* 「옷장에 담기」로 가져온 사진 후보: 대표 사진을 고른다 */}
               {attach.map((a, j) => a.choices && a.choices.length > 1 && <div key={j} className="clip-choices" role="radiogroup" aria-label={`대표 사진 고르기 (후보 ${a.choices.length}장)`}>
-                {a.choices.map((src, k) => <button key={src} type="button" role="radio" aria-checked={src === a.src} aria-label={`사진 후보 ${k + 1}`} onClick={() => setAttach(xs => xs.map((x, n) => (n === j ? { ...x, src } : x)))}><img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" /></button>)}
+                {a.choices.map((src, k) => <button key={src} type="button" role="radio" aria-checked={src === a.src} aria-label={`사진 후보 ${k + 1}`} onClick={() => setAttach(xs => xs.map((x, n) => (n === j ? { ...x, src } : x)))}><img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setAttach(xs => xs.map((x, n) => { if (n !== j) return x; const left = x.choices?.filter(y => y !== src); return { ...x, choices: left, src: x.src === src ? left?.[0] : x.src }; }))} /></button>)}
               </div>)}
-              {linkHint && <p className="clip-hint">쇼핑몰 상품 페이지에서 북마크 바의 「옷장에 담기」를 누르셔도 이 말풍선에 담겨요.</p>}
+              {linkHint && <p className="clip-hint">이 탭을 열어 둔 채 쇼핑몰 탭의 상품 페이지에서 「옷장에 담기」를 누르셔도 이 말풍선에 담겨요.</p>}
               <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} rows={2} placeholder={placeholder}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }} />
               <p className="free-guess" aria-live="polite">{(() => {

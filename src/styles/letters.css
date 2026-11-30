@@ -1055,6 +1055,9 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .failed-why button { border: 0; background: none; padding: 0; font-size: 12px; color: var(--alert); text-decoration: underline; text-underline-offset: 3px; }
 .slip-primary { border: 0; background: var(--wood); color: var(--white); padding: 7px 16px; font-size: 13px; border-radius: 3px; }
 .slip-primary:hover { opacity: .9; }
+/* 실패한 의뢰의 메모와 다시 맡기기 */
+.retry-form { display: grid; gap: 8px; justify-items: start; margin-top: 10px; min-width: 360px; }
+.retry-form textarea { width: 100%; border: 1px solid var(--line); background: var(--paper); padding: 8px 10px; font: inherit; font-size: 13px; resize: vertical; border-radius: 3px; }
 /* 진한 버튼 옆의 다른 선택지: 같은 높이의 얇은 테두리 버튼 (글자 링크 대신) */
 /* 말풍선 안 보조 버튼 줄 (고객 카드 · 검수 카드) */
 .slip-opts { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }

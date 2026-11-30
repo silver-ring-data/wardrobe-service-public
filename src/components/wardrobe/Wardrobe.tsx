@@ -20,7 +20,7 @@ import { FLOOR_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
-import { readClipHash, type Clip } from '@/lib/clip';
+import { isOwnPage, OWN_PAGE_MSG, readClipHash, type Clip } from '@/lib/clip';
 import { offerClip } from '@/lib/clip-relay';
 import { askConfirm } from '@/components/site/ConfirmDialog';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
@@ -122,9 +122,10 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       if (await offerClip(c)) {
         if (fresh) window.close();
         // 닫지 못하는 탭이면 알리기만 한다
-        setToast({ msg: '컨시어지 상담에 담아 드렸어요. 이 탭은 닫으셔도 돼요.' });
+        setToast({ msg: isOwnPage(c, location.origin) ? OWN_PAGE_MSG : '컨시어지 상담에 담아 드렸어요. 이 탭은 닫으셔도 돼요.' });
         return;
       }
+      if (isOwnPage(c, location.origin)) { setToast({ msg: OWN_PAGE_MSG }); return; }
       setClip(c);
       if (!registerRef.current?.open) registerRef.current?.showModal();
     };

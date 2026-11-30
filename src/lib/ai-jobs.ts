@@ -290,9 +290,10 @@ async function dropAttempts(job: Pick<AiJob, 'status' | 'result' | 'input'>, kee
 /**
  * 다시 맡기면 같은 작업의 결과를 비우고 다시 대기로 돌린다. 상담에서 지난 결과 말풍선이 사라지지 않도록
  * 그때의 결과를 여기에 남긴다. at은 그 결과가 도착한 때, again은 다시 맡긴 때, failed는 검수 불통과였는지.
+ * error가 있으면 결과 없이 실패한 것이다(result는 빈 값, fix는 다시 맡기며 적은 메모).
  * 사진은 이 목록에 있는 동안 지우지 않고, 목록에서 밀려나거나 작업을 지울 때 지운다
  */
-export type PastRound = { at: string; again: string; failed: boolean; result: Record<string, unknown>; how: 'continue' | 'fresh'; fix: string };
+export type PastRound = { at: string; again: string; failed: boolean; result: Record<string, unknown>; how: 'continue' | 'fresh'; fix: string; error?: string };
 const PAST_MAX = 4;
 const pastRounds = (job: Pick<AiJob, 'input'>): PastRound[] => (Array.isArray(job.input.past) ? job.input.past as PastRound[] : []);
 /** 지난 결과 하나에 든 사진 경로 */
@@ -304,7 +305,8 @@ const pastImages = (job: Pick<AiJob, 'input'>) => new Set(pastRounds(job).flatMa
 
 /** 지금 결과를 지난 결과에 더한 목록과, 목록에서 밀려나 지울 사진 (지금 결과가 없으면 그대로) */
 function keepRound(job: AiJob, how: PastRound['how'], fix: string): { past: PastRound[]; gone: string[] } {
-  const now: PastRound[] = job.result ? [{ at: job.updated_at, again: new Date().toISOString(), failed: job.status === 'failed', result: job.result, how, fix }] : [];
+  const now: PastRound[] = job.result ? [{ at: job.updated_at, again: new Date().toISOString(), failed: job.status === 'failed', result: job.result, how, fix }]
+    : job.status === 'failed' && job.error ? [{ at: job.updated_at, again: new Date().toISOString(), failed: true, result: {}, how, fix, error: job.error }] : [];
   const all = [...pastRounds(job), ...now];
   const past = all.slice(-PAST_MAX);
   const kept = new Set(past.flatMap(roundImages));
@@ -371,13 +373,26 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number) 
   await dropBase({ input: { ...job.input, past } }, base);
 }
 
-/** 실패하거나 멈춘 작업을 다시 대기로 돌린다 (검수 불통과 사진은 지운다) */
-export async function retryJob(id: number) {
-  await dropAttempts(await getJob(id));
-  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, updated_at: new Date().toISOString() })
+/** 다시 맡기며 적은 메모를 더할 칸: 작업자가 가장 우선해서 읽는 글이다. 없는 종류(상담에 묻기 · 얼굴 샘플)는 메모를 받지 않는다 */
+const MEMO_KEY: Partial<Record<JobKind, 'memo' | 'request'>> = { purchase: 'memo', compare: 'memo', look_image: 'memo', outfit: 'request' };
+const MEMO_MAX = 600;
+/**
+ * 실패하거나 멈춘 작업을 다시 대기로 돌린다. note는 다시 맡기며 적은 메모다.
+ * 새 옷 맡기기 · 수선의 메모는 고칠 점(input.feedback)으로, 그 밖에는 처음 메모 · 요청 글 뒤에 더한다.
+ * 실패한 까닭 · 검수 불통과 결과는 지난 결과(input.past)로 남긴다
+ */
+export async function retryJob(id: number, note = '') {
+  const job = await getJob(id);
+  const memo = note.trim().slice(0, 300);
+  if (job.kind === 'pressing' && job.status === 'failed' && memo) return repressJob(id, memo);
+  const key = MEMO_KEY[job.kind];
+  const { past, gone } = job.kind === 'question' ? { past: [], gone: [] } : keepRound(job, 'fresh', memo);
+  const was = key ? String(job.input[key] ?? '').trim() : '';
+  const input = withLog({ ...job.input, ...(past.length ? { past } : {}), ...(key && memo ? { [key]: [was, memo].filter(Boolean).join(' / ').slice(-MEMO_MAX) } : {}) }, 'retry', memo);
+  const { error } = await db().from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError('다시 시도하지 못했습니다: ' + error.message);
-  await appendLog(id, 'retry');
+  if (gone.length) await db().storage.from(BUCKET).remove(gone);
 }
 
 /** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다.
