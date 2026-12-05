@@ -30,8 +30,8 @@ const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) =
 const STAFF_SPEED = 240;
 const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
-/* 귀 기울이기 · 쓰기 · 편지 내밀기는 기본 자세(0-v3)와 색 분포를 맞춘 판이고, write-b · c는 write와 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
-const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v4', 'write-v4', 'give-v3', 'write-b-v4', 'write-c-v4'] as const;
+/* 귀 기울이기 · 쓰기 · 편지 내밀기는 기본 자세(0)와 색 분포를 맞춘 판이고, write-b · c는 write와 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
+const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v4', 'write-v4', 'give-v3', 'write-b-v4', 'write-c-v4'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
 const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
