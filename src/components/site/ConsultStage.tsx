@@ -1,8 +1,8 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- 매장 그림 (public/interiors, 미리 줄여 둔 파일) */
 // 컨시어지 상단의 상담실 무대: 화면 폭 전체에 걸친 띠. 작업실 넷의 문과 가운데 담당 스타일리스트.
-// 벽은 룩북 벽 그림(salon-wall-tile)이고, 위 몰딩 · 아래 바닥 턱은 가로 반복 타일이다. 방 · 의자는 투명 조각으로 얹는다.
-// 무대 아래 선은 책상의 먼 모서리다: 아래 내용 칸이 책상 위이고, 스타일리스트는 책상 뒤에 앉아 앞발만 걸친다.
+// 벽은 룩북 벽 그림(salon-wall-tile)이고, 위 몰딩은 가로 반복 타일이다. 방 · 의자는 투명 조각으로 얹는다.
+// 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 의자 · 스타일리스트는 책상 바로 뒤에 있다.
 // 그 작업실에 준비 중인 일이 있으면 문이 열리고, 누르면 그 일로 간다.
 import { useEffect, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
@@ -31,6 +31,7 @@ export function ConsultStage({ busy, onOpen, onHome, stylist }: { busy: Partial<
       <div className="stage-crown" />
       {onHome && <button type="button" className="stage-home" onClick={onHome}>처음 화면</button>}
       <div className="stage-floor" />
+      <div className="stage-desk" />
       {DOORS.map(([d, x]) => {
         const open = !!busy[d];
         const style = { ['--x' as string]: `${x}px` };
