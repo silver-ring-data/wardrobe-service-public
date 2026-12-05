@@ -65,6 +65,8 @@ const SHAPE_BY_KIND: Record<string, { length?: string[]; fit?: string[] }> = {
   shorts: { length: ['숏'], fit: ['슬림', '와이드', 'A라인'] },
   pants: { length: ['숏', '5부', '7부', '기본', '롱'], fit: ['슬림', '스트레이트', '와이드', '부츠컷'] },
 };
+/** 종류(top · skirt 등)의 기장 · 핏 선택지. 구매 상담에서 찾는 옷의 모양을 물을 때도 쓴다 */
+export const shapeOf = (kind: string) => SHAPE_BY_KIND[kind];
 export function kindOf(it: Pick<Item, 'seg' | 'name' | 'attrs'>) {
   const group = categoryGroup(it.seg).key, sub = itemSubtype(it as Item);
   if (group === 'bottom') return sub === '스커트' ? 'skirt' : sub === '쇼츠' ? 'shorts' : 'pants';
