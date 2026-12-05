@@ -496,18 +496,18 @@ html[data-theme=noir] .consult.consult-final { --scene: brightness(.52) saturate
 html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
 .consult-stage img { display: block; user-select: none; filter: var(--scene); }
 .stage-crown { position: absolute; top: 0; left: 0; right: 0; height: 12px; background: url(/interiors/consult-stage-crown-tile-v1.webp) 0 0 / auto 100% repeat-x; filter: var(--scene); }
-/* 바닥: 돌바닥을 눕혀(원근) 줄눈이 안쪽으로 모이게 하고, 벽에 붙은 안쪽은 그늘지게 한다. 원근으로 줄어드는 만큼 높이를 키워 보이는 깊이를 --floor-d에 맞춘다 */
-.stage-floor { position: absolute; left: -20%; right: -20%; bottom: var(--desk-up); height: calc(var(--floor-d) * 3); transform: perspective(240px) rotateX(70deg); transform-origin: 50% 100%; background: linear-gradient(rgb(70 50 30 / .3), rgb(70 50 30 / 0) 45%), linear-gradient(var(--wall-tint), var(--wall-tint)), repeating-linear-gradient(90deg, rgb(120 92 60 / .28) 0 1px, transparent 1px 72px), url(/interiors/consult-stage-floor-tile-v2.webp) 0 0 / 256px 100% repeat-x; }
+/* 바닥: 원근이 그려진 마루 타일. 책상(따뜻한 오크)과 구분되게 채도를 낮추고, 벽에 붙은 안쪽만 옅게 그늘진다 */
+.stage-floor { position: absolute; left: 0; right: 0; bottom: var(--desk-up); height: var(--floor-d); background: linear-gradient(rgb(40 36 32 / .16), rgb(40 36 32 / 0) 45%), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-stage-floor-tile-v3.webp) 0 100% / auto 40px repeat-x; filter: var(--scene) saturate(.7) brightness(.97); }
 /* 책상 먼 모서리: 아래 책상 그림과 이어지도록 같은 타일을 같은 자리에 깔고, 벽에 옅은 그림자를 둔다 */
-.stage-desk { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: var(--desk-up); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-edge-tile-v1.webp) 0 0 / 256px 14px repeat-x, url(/interiors/consult-desk-tile-v1.webp) 0 -14px / 256px 256px repeat; box-shadow: 0 -2px 3px rgb(60 40 20 / .18); }
+.stage-desk { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: var(--desk-up); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-edge-tile-v1.webp) 0 0 / 256px 14px repeat-x, url(/interiors/consult-desk-tile-v1.webp) 0 -14px / 256px 256px repeat; box-shadow: 0 -2px 4px rgb(60 40 20 / .22); }
 .stage-door { position: absolute; bottom: var(--stand); left: calc(50% + var(--x) - 48px); width: 96px; height: 112px; padding: 0; border: 0; background: none; }
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) drop-shadow(0 3px 2px rgb(70 48 28 / .3)); }
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) drop-shadow(0 3px 2px rgb(70 48 28 / .3)) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) drop-shadow(0 3px 2px rgb(70 48 28 / .3)); }
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 130px; height: 80px; transform: translateX(-50%); }
-/* 토끼 그림은 아래에 투명 여백이 7/480 있어 그만큼 내린다 */
-.stage-stylist { position: absolute; left: 50%; bottom: -2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; }
+/* 스타일리스트는 책상 위 층이라 앞발이 책상 모서리에 걸친다. 그림(-v3)은 책상선 아래의 치마를 지워 앞발 · 소매 끝만 남겼다 */
+.stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; }
 .stage-stylist[hidden] { display: none; }
 /* 처음 화면 문패: 왼쪽 벽, 첫 방 바깥 (상담 안에서만) */
 .stage-home { position: absolute; top: 54px; left: calc(50% - 382px - 118px); width: 92px; padding: 7px 0 6px; border: 1px solid rgb(120 92 60 / .45); border-radius: 2px; background: linear-gradient(rgb(255 255 255 / .35), rgb(255 255 255 / 0)), #cdb796; color: #4a3826; font: 11px/1.2 'Cormorant Garamond', serif; letter-spacing: .12em; box-shadow: 0 2px 3px rgb(70 48 28 / .25), inset 0 0 0 2px rgb(255 255 255 / .18); filter: var(--scene); }
