@@ -1936,8 +1936,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         새 상담 쓰기
       </button>
       <nav className="consult-list" aria-label="상담 목록">
-        <p className="eyebrow">Concierge</p>
-        <button type="button" className="consult-home-link" aria-current={openId === HOME || undefined} onClick={() => open(HOME)}>처음 화면</button>
+        <p className="eyebrow">상담 목록</p>
         {showArchive && <p className="consult-archive-head">보관한 상담</p>}
         <ul>
           {talks.filter(t => shelf.archived.includes(t.id) === showArchive).map(t => {
@@ -1973,7 +1972,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
 
       {openId === HOME ? (
         <main className="consult-chat consult-home" style={{ ['--mark' as string]: `'${st.mark}'` }}>
-          <header className="chat-head"><div className="chat-title"><h1 className="serif">Concierge</h1></div></header>
           {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
           {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
           {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
@@ -2010,12 +2008,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       ) : (<>
       <ConsultMap nodes={mapNodes} current={mapAt} onJump={i => { setMapAt(i); jump(i); }} />
       <main className="consult-chat" style={{ ['--mark' as string]: `'${st.mark}'` }}>
-        {/* 상담 제목은 목록에, 담당은 위 무대의 스타일리스트에 있다. 머리 줄은 고객 카드(2단계 전까지 예시 화면에서만)를 위해서만 둔다 */}
-        {!live && <header className="chat-head">
-          <span className="head-tools">
+        {/* 상담 제목은 목록에, 담당은 위 무대의 스타일리스트에 있다. 머리 줄에는 처음 화면으로 돌아가는 길과 고객 카드(2단계 전까지 예시 화면에서만)만 둔다 */}
+        <header className="chat-head">
+          <button type="button" className="paper-home" onClick={() => open(HOME)}>← 처음 화면</button>
+          {!live && <span className="head-tools">
             {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다 */}
             <button type="button" className="client-card-btn" aria-expanded={cardOpen} onClick={() => { setCardOpen(v => !v); setStylistOpen(false); }}>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</button>
-          </span>
+          </span>}
           {cardOpen && (
             <div className="client-card" role="dialog" aria-label="고객 카드">
               <div className="client-card-head"><b>고객 카드</b><button type="button" className="quiet" onClick={() => setCardOpen(false)}>닫기</button></div>
@@ -2027,7 +2026,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               <a className="text-link" href="/profile?tab=size">내 정보에서 고치기 · 저장 설정</a>
             </div>
           )}
-        </header>}
+        </header>
 
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}

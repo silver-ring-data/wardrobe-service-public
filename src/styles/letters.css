@@ -517,10 +517,10 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
    그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복, ::after 위 · 아래 끝)에 깔고 테마 필터 · 그림자도 그 층에만 건다.
    아래 끝 조각(높이 40)은 위쪽 절반이 수첩 끝, 아래쪽 절반이 책갈피 끈이다 */
-/* 새 상담: 수첩 위에 따로 놓인 메모지 묶음 (그림이 오기 전까지 종이 몇 장이 겹친 모양을 그림자로 낸다) */
-.consult-final .consult-new { flex: none; display: flex; align-items: center; gap: 8px; width: auto; margin: 26px 18px 6px 22px; padding: 13px 16px; border: 0; border-radius: 2px; font-size: 13px; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white);
-  box-shadow: 0 2px 0 -1px var(--white), 0 2px 0 0 rgb(60 40 20 / .1), 0 4px 0 -2px var(--white), 0 4px 0 -1px rgb(60 40 20 / .1), 0 8px 14px rgb(60 40 20 / .16); }
-.consult-final .consult-new:hover { transform: translateY(-1px); box-shadow: 0 2px 0 -1px var(--white), 0 2px 0 0 rgb(60 40 20 / .1), 0 4px 0 -2px var(--white), 0 4px 0 -1px rgb(60 40 20 / .1), 0 10px 16px rgb(60 40 20 / .2); }
+/* 새 상담: 수첩 위에 따로 놓인 메모지 묶음(consult-memo-stack-v1, 180×52). 글자 · 연필 표시는 맨 위 장(위쪽 약 43px)에 올린다 */
+.consult-final .consult-new { flex: none; display: flex; align-items: center; gap: 8px; width: 180px; height: 52px; margin: 26px 0 4px 22px; padding: 0 16px 9px; border: 0; border-radius: 0; font-size: 13px; color: var(--ink); background: url(/interiors/consult-memo-stack-v1.webp) 0 0 / 100% 100% no-repeat; box-shadow: 0 6px 10px -4px rgb(60 40 20 / .22); }
+.consult-final .consult-new:hover { transform: translateY(-1px); box-shadow: 0 8px 12px -4px rgb(60 40 20 / .26); }
+html[data-theme=noir] .consult-final .consult-new { background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-memo-stack-v1.webp) 0 0 / 100% 100% no-repeat; }
 .consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
 .consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
@@ -528,7 +528,12 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .consult-final .consult-list::before { inset: 40px 0; background: url(/interiors/consult-notebook-tile-v1.webp) 0 0 / 100% 64px repeat-y; filter: var(--scene) drop-shadow(0 10px 10px rgb(60 40 20 / .16)); }
 .consult-final .consult-list::after { inset: 0; background: url(/interiors/consult-notebook-top-v1.webp) 0 0 / 100% 40px no-repeat, url(/interiors/consult-notebook-bottom-v1.webp) 0 100% / 100% 40px no-repeat; filter: var(--scene) drop-shadow(0 4px 4px rgb(60 40 20 / .14)); }
 /* 편지지: 대화 칸 위에 놓인 한 장. 오른쪽 여백에 만년필이 놓인다 */
-.consult-final .consult-chat { background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px repeat, var(--white); margin: 28px 64px 0 24px; box-shadow: 0 8px 22px rgb(60 40 20 / .16); position: relative; }
+/* 편지지 한 장: 9조각 그림(consult-letter-frame-v1, 가장자리 48 → 24px)을 border-image로 늘린다. 누아르는 그림 대신 색을 덮은 종이 질감 */
+.consult-final .consult-chat { border: 24px solid transparent; border-image: url(/interiors/consult-letter-frame-v1.webp) 48 fill / 24px / 0 round; background: none; margin: 28px 64px 0 24px; box-shadow: 0 10px 20px -10px rgb(60 40 20 / .3); position: relative; }
+html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-color: transparent; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px repeat, var(--white); }
+/* 편지지 위 머리 줄의 처음 화면으로 돌아가는 길 (상담 안에서만) */
+.paper-home { border: 0; background: none; padding: 2px 0; font-size: 12px; color: var(--muted); }
+.paper-home:hover { color: var(--ink); }
 .desk-pen { position: absolute; right: 18px; top: calc(var(--stage-h) + 60px); width: 28px; height: 300px; transform: rotate(8deg); filter: var(--scene) drop-shadow(2px 6px 4px rgb(60 40 20 / .25)); pointer-events: none; user-select: none; }
 .consult-final[data-dock] .desk-pen { display: none; }
 .stage-stylist-btn:hover .stage-stylist, .stage-stylist-btn[aria-expanded=true] .stage-stylist { filter: brightness(1.04); }
@@ -1083,7 +1088,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-notice button { border: 0; background: none; color: var(--muted); font-size: 14px; padding: 0 2px; }
 
 /* 머리: 큰 명조 제목, 그 아래 작은 담당 스타일리스트 */
-.consult-final .chat-head { align-items: center; padding: 18px max(28px, calc((100% - var(--col)) / 2)) 14px; background: var(--paper); }
+.consult-final .chat-head { align-items: center; padding: 4px max(4px, calc((100% - var(--col)) / 2 - 24px)) 6px; background: none; border-bottom: 0; }
 .chat-title h1 { font-size: 30px; margin: 0; line-height: 1.2; color: var(--ink); }
 .stylist-line { margin: 6px 0 0; display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); border: 0; background: none; padding: 0; }
 .stylist-line:hover, .stylist-line[aria-expanded=true] { color: var(--ink); }
