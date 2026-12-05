@@ -31,8 +31,8 @@ const STAFF_SPEED = 240;
 const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
-/* write-b · c는 write를 바탕으로 펜 쥔 손 · 펜만 옮겨 합친 판이다(오른손 · 종이 글씨 · 몸은 쓰는 내내 그대로) */
-const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v9', 'write-v10', 'give-v5', 'write-b-v11', 'write-c-v11'] as const;
+/* 쓰는 자세 셋은 기본 자세 위에 겹쳐 다시 그린 판이다: 머리 · 몸통은 기본 자세와 같고, 셋끼리는 펜 쥔 손 · 펜만 다르다 */
+const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v9', 'write-v11', 'give-v5', 'write-b-v12', 'write-c-v12'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
 const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
