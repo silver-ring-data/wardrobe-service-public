@@ -468,7 +468,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .consult.consult-final { grid-template-columns: 210px 270px minmax(0, 1fr); }
 .consult-papers { border-left: 0; border-right: 1px solid var(--line); background: var(--paper); padding: 18px 14px 20px; }
 .consult-papers .room2-stage { height: 200px; }
-.consult-final .consult-list li button[aria-current] { background: var(--paper); }
+.consult-final .consult-list li button:hover { background: rgb(120 90 60 / .06); }
+.consult-final .consult-list li button[aria-current] { background: rgb(120 90 60 / .1); }
 
 /* Styling room 시트: 대화 위에 꺼내 쓰는 도구 (Styling room 자체는 옷장의 것 하나) */
 .room-sheet { position: absolute; left: max(40px, calc((100% - 780px) / 2)); right: max(40px, calc((100% - 780px) / 2)); bottom: 108px; z-index: 5; background: var(--white); border: 1px solid var(--line); box-shadow: 0 12px 34px var(--line); padding: 12px 16px 12px; }
@@ -536,7 +537,8 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
 .consult.consult-final { position: relative; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v1.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
-   그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복, ::after 위 · 아래 끝)에 깔고 테마 필터 · 그림자도 그 층에만 건다.
+   그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복 + 아래 끝, ::after 위 끝)에 깔고 테마 필터를 그 층에만 건다.
+   그림자는 ::before에만 건다(위 끝 조각에 걸면 그 그림자가 아래 종이에 떨어져 띠처럼 보인다).
    아래 끝 조각(높이 40)은 위쪽 절반이 수첩 끝, 아래쪽 절반이 책갈피 끈이다 */
 /* 새 상담: 수첩 위에 따로 놓인 메모지 묶음(consult-memo-stack-v1, 180×52). 글자 · 연필 표시는 맨 위 장(위쪽 약 43px)에 올린다 */
 .consult-final .consult-new { flex: none; display: flex; align-items: center; gap: 8px; width: 180px; height: 52px; margin: 26px 0 4px 22px; padding: 0 16px 9px; border: 0; border-radius: 0; font-size: 13px; color: var(--ink); background: url(/interiors/consult-memo-stack-v1.webp) 0 0 / 100% 100% no-repeat; box-shadow: 0 6px 10px -4px rgb(60 40 20 / .22); }
@@ -544,10 +546,10 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 html[data-theme=noir] .consult-final .consult-new { background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-memo-stack-v1.webp) 0 0 / 100% 100% no-repeat; }
 .consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
-.consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
+.consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
-.consult-final .consult-list::before { inset: 40px 0; background: url(/interiors/consult-notebook-tile-v1.webp) 0 0 / 100% 64px repeat-y; filter: var(--scene) drop-shadow(0 10px 10px rgb(60 40 20 / .16)); }
-.consult-final .consult-list::after { inset: 0; background: url(/interiors/consult-notebook-top-v1.webp) 0 0 / 100% 40px no-repeat, url(/interiors/consult-notebook-bottom-v1.webp) 0 100% / 100% 40px no-repeat; filter: var(--scene) drop-shadow(0 4px 4px rgb(60 40 20 / .14)); }
+.consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v2.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v2.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
+.consult-final .consult-list::after { inset: 0 0 auto; height: 40px; background: url(/interiors/consult-notebook-top-v2.webp) 0 0 / 100% 40px no-repeat; filter: var(--scene); }
 /* 편지지: 대화 칸 위에 놓인 한 장. 오른쪽 여백에 만년필이 놓인다 */
 /* 편지지 한 장: 9조각 그림(consult-letter-frame-v1, 가장자리 48 → 24px)을 border-image로 늘린다. 누아르는 그림 대신 색을 덮은 종이 질감 */
 .consult-final .consult-chat { border: 24px solid transparent; border-image: url(/interiors/consult-letter-frame-v1.webp) 48 fill / 24px / 0 round; background: none; justify-self: center; width: min(100% - 128px, 960px); margin: 28px 0 0; box-shadow: 0 10px 20px -10px rgb(60 40 20 / .3); position: relative; }
@@ -1068,22 +1070,22 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
    색: 글은 먹갈색(--ink), 내 말은 샌드(--soft), 스타일리스트 말은 밝은 면(--white)에 테두리 없이. 월넛(--wood)은 보내기 · 지금 고를 버튼에만. */
 /* 대화 본문 너비: 결과 칸 셋이 넉넉히 들어가게 넓히고, 글 말풍선은 읽기 좋은 폭으로 따로 막는다 */
 /* --ready · --hold는 판정 색(사도 좋다 · 한 번 더 생각). 예전 컨시어지의 --ready와 같은 초록 */
-.consult.consult-final { grid-template-columns: 220px minmax(0, 1fr); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
+.consult.consult-final { grid-template-columns: var(--list-w) minmax(0, 1fr); --list-w: 260px; --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 /* 칸은 목록 | 대화 둘뿐이다. 대화 편지지는 가운데 고정 폭이고, 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이라 열고 닫아도 대화가 움직이지 않는다 */
 .consult.consult-final { grid-template-rows: auto minmax(0, 1fr); }
 .consult.consult-final > .desk-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
 .desk-left > .consult-list { flex: 1; }
 .consult.consult-final > .consult-chat { grid-column: 2; grid-row: 2; }
 .consult.consult-final > .consult-map, .consult.consult-final > .coord-dock { position: absolute; z-index: 4; top: calc(var(--stage-h) + 28px); bottom: 0; transition: transform .35s cubic-bezier(.2, .7, .2, 1), opacity .35s; }
-.consult.consult-final > .consult-map { left: 232px; width: 260px; margin: 0; animation: none; transform: translateX(-16px); opacity: 0; pointer-events: none; }
+.consult.consult-final > .consult-map { left: calc(var(--list-w) + 12px); width: 260px; margin: 0; animation: none; transform: translateX(-16px); opacity: 0; pointer-events: none; }
 .consult.consult-final[data-map] > .consult-map { transform: none; opacity: 1; pointer-events: auto; }
 .consult.consult-final > .coord-dock { right: 0; width: 340px; box-shadow: -8px 0 18px rgb(60 40 20 / .14); transform: translateX(100%); }
 .consult.consult-final[data-dock] > .coord-dock { transform: none; }
 /* 서랍 손잡이: 세로 글자 딱지. 지도는 목록 오른쪽, Styling room은 화면 오른쪽 끝. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */
 .drawer-tab { position: absolute; z-index: 5; top: calc(var(--stage-h) + 48px); width: 26px; height: auto; writing-mode: vertical-rl; padding: 12px 0; font-size: 11.5px; letter-spacing: .06em; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); border: 0; box-shadow: 0 4px 10px rgb(60 40 20 / .18); transition: left .35s cubic-bezier(.2, .7, .2, 1), right .35s cubic-bezier(.2, .7, .2, 1); }
 .drawer-tab:hover, .drawer-tab[aria-expanded=true] { color: var(--wood); }
-.drawer-map { left: 222px; border-radius: 0 3px 3px 0; }
-.consult-final[data-map] .drawer-map { left: calc(232px + 260px); }
+.drawer-map { left: calc(var(--list-w) + 2px); border-radius: 0 3px 3px 0; }
+.consult-final[data-map] .drawer-map { left: calc(var(--list-w) + 12px + 260px); }
 .drawer-dock { right: 0; border-radius: 3px 0 0 3px; }
 .consult-final[data-dock] .drawer-dock { right: 340px; }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }

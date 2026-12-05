@@ -1965,7 +1965,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       ) }} />
       {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
       {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
-      <img ref={penRef} className="desk-pen" src="/interiors/consult-pen-v1.webp" alt="" draggable={false} />
+      <img ref={penRef} className="desk-pen" src="/interiors/consult-pen-v2.webp" alt="" draggable={false} />
       {/* 책상 왼쪽: 새 상담 메모지 묶음 아래에 상담 목록 수첩 */}
       <div className="desk-left">
       <button type="button" className="consult-new" onClick={newTalk}>
