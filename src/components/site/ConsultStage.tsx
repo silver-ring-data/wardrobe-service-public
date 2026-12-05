@@ -17,6 +17,18 @@ const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
+/** 방 그림 판 번호 (문 표식을 선반 꼬리표에 맞춘 방은 v2) */
+const ROOM_V: Record<Dept, number> = { pressing: 2, atelier: 1, studio: 1, private: 2 };
+/** 결과를 선반에 갖다 놓는 작업자 (consult-staff-<이름>-*). 그림이 아직 없는 작업실은 문만 열렸다 닫힌다 */
+const STAFF: Partial<Record<Dept, string>> = { atelier: 'fox' };
+/** 작업자 그림: 상자 들고 걷기(오른쪽을 본다) · 올려놓기 · 손 거두기 · 돌아가기(왼쪽을 본다). 숫자는 한 장을 보여 주는 시간(ms) */
+const S_CARRY: [string, number][] = [['carry-step-a-v1', 150], ['carry-pass-v1', 100], ['carry-step-b-v1', 150], ['carry-pass-v1', 100]];
+const S_PLACE: [string, number][] = [['place-v1', 240], ['release-v1', 180]];
+const S_BACK: [string, number][] = [['return-step-v1', 150], ['return-pass-v1', 110]];
+const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) => f))];
+/** 작업자가 걷는 빠르기 (px/초)와 선반 앞에 서는 자리 (무대 가운데에서) */
+const STAFF_SPEED = 240;
+const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 */
 const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v3', 'write-v3', 'give-v2'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5;
@@ -54,6 +66,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
   const [walk, setWalk] = useState<Walk | null>(null);
+  const [runner, setRunner] = useState<(Walk & { who: string }) | null>(null);
   const [out, setOut] = useState<Dept | null>(null);
   /** 선반에 내놓은 결과 수: 새 결과의 상자는 문이 열렸다 닫힌 뒤에 올라간다 */
   const [shown, setShown] = useState(log?.done ?? 0);
@@ -88,7 +101,25 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     // 내 말과 답이 함께 붙으면 귀를 기울인 뒤에 편지를 내민다
     const after = mine! > prev.mine ? 240 : 0;
     if (said! > prev.said) { at(after, () => setGive(true)); at(after + GIVE_MS, () => setGive(false)); }
-    if (done! > prev.done && doneDept) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
+    if (done! > prev.done && doneDept) {
+      const who = STAFF[doneDept];
+      if (!who) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
+      else {
+        // 작업자가 문을 열고 나와 선반까지 상자를 들고 가서 올려놓고(손을 거두는 순간 상자가 선반에 보인다) 돌아가 문을 닫는다
+        const from = DOOR_X[doneDept], dur = Math.round(Math.abs(SHELF_STOP - from) / STAFF_SPEED * 1000);
+        let t = 0;
+        const step = (seq: [string, number][], until: number) => { for (let k = 0; t < until; k++) { const [f, ms] = seq[k % seq.length]; at(t, () => setRunner(w => w && { ...w, frame: f })); t += ms; } };
+        at(0, () => setOut(doneDept));
+        at(200, () => setRunner({ who, dept: doneDept, x: from, dur: 0, frame: S_CARRY[0][0], door: false }));
+        at(240, () => setRunner(w => w && { ...w, x: SHELF_STOP, dur }));
+        t = 240; step(S_CARRY, 240 + dur);
+        at(t, () => setRunner(w => w && { ...w, frame: S_PLACE[0][0] })); t += S_PLACE[0][1];
+        at(t, () => { setRunner(w => w && { ...w, frame: S_PLACE[1][0] }); setShown(done!); }); t += S_PLACE[1][1];
+        at(t, () => setRunner(w => w && { ...w, x: from }));
+        step(S_BACK, t + dur);
+        at(t, () => setRunner(null)); at(t + 150, () => setOut(null));
+      }
+    }
     if (depts! > prev.depts && dept) {
       const stop = DOOR_X[dept] - Math.sign(DOOR_X[dept]) * STOP;
       const dur = Math.round(Math.abs(stop) / SPEED * 1000);
@@ -137,7 +168,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
         const style = { ['--x' as string]: `${x}px` };
         const away = walk?.dept === d;
         const opened = (away && walk.door) || out === d;
-        const img = <img src={`${ART}consult-room-${d}-${opened ? 'open' : 'closed'}-v1.webp`} alt="" draggable={false} />;
+        const img = <img src={`${ART}consult-room-${d}-${opened ? 'open' : 'closed'}-v${ROOM_V[d]}.webp`} alt="" draggable={false} />;
         return <div key={d} className="stage-room" style={style}>
           {signs[d] && !away
             ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}<span className="stage-sign">작업 중</span></button>
@@ -152,7 +183,10 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
       </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다 */}
-      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}</div>}
+      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{Object.values(STAFF).flatMap(w => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}.webp`} alt="" />))}</div>}
+      {runner && <div className="stage-walker stage-runner" style={{ left: `calc(50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: 1 }}>
+        {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who}-${f}.webp`} alt="" hidden={runner.frame !== f} draggable={false} />)}
+      </div>}
       {walk && <div className="stage-walker" style={{ left: `calc(50% + ${walk.x}px)`, transitionDuration: `${walk.dur}ms`, ['--flip' as string]: flip ? -1 : 1 }}>
         {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" hidden={walk.frame !== f} draggable={false} />)}
       </div>}
