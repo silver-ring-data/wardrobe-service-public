@@ -1926,6 +1926,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               <a className="text-link" href="/profile?tab=stylist">내 정보에서 기본 담당 정하기</a>
             </div>
       ) }} />
+      {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
+      {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
+      <img className="desk-pen" src="/interiors/consult-pen-v1.webp" alt="" draggable={false} />
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">Concierge</p>
         <button type="button" className="consult-new" onClick={newTalk}>+ 새 상담</button>
