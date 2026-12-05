@@ -24,7 +24,8 @@ export const KIND_ICON = {
   compare: 'M3 9l3-3h5v13H3V9Zm10 0 3-3h5v13h-8V9ZM6.5 9.5h.01M16.5 9.5h.01',
   question: 'M4 5h16v11h-9l-4 3.5V16H4V5Zm5 5h.01M12 10h.01M15 10h.01',
   model_samples: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6',
-  pressing: 'M3 16h15l1.4-6A3 3 0 0 0 16.5 6.5H9A6 6 0 0 0 3 12.5V16Zm4-5.5h7M6 19.5h.01M10.5 19.5h.01M15 19.5h.01',
+  // 다리미 옆모습(뾰족한 바닥판 · 둥근 손잡이 · 뒤쪽 전선). 컨시어지 무대 프레싱 룸 문 표식(consult-room-pressing-*-v3)과 같은 도안이다
+  pressing: 'M2 17.5 Q5.3 12 12 11.5 H17.8 L19 18.8 H2 Z M2.8 16.9 H18.5 M8.4 12.1 Q9.5 6 13 5.8 H15 Q17.8 5.8 17.8 11.5 M10.9 11.5 Q11.5 8 13.6 8 H14.6 Q15.7 8 15.7 11.5 M18.5 14.3 C21 14.3 19.3 9.1 22.4 9.1',
 } as const;
 export const KindIcon = ({ kind }: { kind: keyof typeof KIND_ICON }) => (
   <svg className="kind-icon" viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d={KIND_ICON[kind]} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" /></svg>

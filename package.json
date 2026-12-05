@@ -12,7 +12,8 @@
     "screens:shoot": "node scripts/screens/shoot.mjs",
     "screens:styles": "node scripts/screens/styles.mjs",
     "screens:css-clean": "node scripts/screens/css-clean.mjs",
-    "art:optimize": "node scripts/optimize-art.mjs"
+    "art:optimize": "node scripts/optimize-art.mjs",
+    "art:palette": "node scripts/match-palette.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
