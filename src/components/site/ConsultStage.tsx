@@ -14,14 +14,14 @@ const RABBIT = `${ART}consult-stylist-rabbit-`;
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 */
-const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v1', 'write-v1'] as const;
+const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v2', 'write-v2'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4;
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [Seat, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 /** 걷는 그림 (오른쪽을 보고 가고 왼쪽을 보고 돌아온다. 왼쪽 방이면 좌우를 뒤집는다). 숫자는 한 장을 보여 주는 시간(ms) */
-const CARRY: [string, number][] = [['carry-step-a-v1', 150], ['carry-pass-v1', 100], ['carry-step-b-v1', 150], ['carry-pass-v1', 100]];
-const BACK: [string, number][] = [['return-step-v1', 160], ['return-pass-v1', 120]];
-const HAND: [string, number][] = [['handover-v1', 220], ['handover-offer-v1', 180], ['release-v1', 200]];
+const CARRY: [string, number][] = [['carry-step-a-v2', 150], ['carry-pass-v2', 100], ['carry-step-b-v2', 150], ['carry-pass-v2', 100]];
+const BACK: [string, number][] = [['return-step-v2', 160], ['return-pass-v2', 120]];
+const HAND: [string, number][] = [['handover-v2', 220], ['handover-offer-v2', 180], ['release-v2', 200]];
 const WALK_FRAMES = [...new Set([...CARRY, ...BACK, ...HAND].map(([f]) => f))];
 /** 걷는 빠르기 (px/초)와 문 앞에서 멈추는 자리 (방 가운데에서 무대 가운데 쪽으로) */
 const SPEED = 140;
