@@ -1998,7 +1998,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       <div className="desk-left">
       <button type="button" className="consult-new" onClick={newTalk}>
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5 3 13z M9.5 4l2 2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
-        새 상담 쓰기
+        <span>새 상담 쓰기</span>
       </button>
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">상담 목록</p>
