@@ -30,17 +30,17 @@ const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) =
 const STAFF_SPEED = 240;
 const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
-/* 귀 기울이기 · 쓰기 · 편지 내밀기는 기본 자세(0)와 색 분포를 맞춘 판이고, write-b · c는 write와 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
-const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v4', 'write-v4', 'give-v3', 'write-b-v4', 'write-c-v4'] as const;
+/* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
+const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v5', 'write-v5', 'give-v4', 'write-b-v5', 'write-c-v5'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
 const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [Seat, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 /** 걷는 그림 (오른쪽을 보고 가고 왼쪽을 보고 돌아온다. 왼쪽 방이면 좌우를 뒤집는다). 숫자는 한 장을 보여 주는 시간(ms) */
-const CARRY: [string, number][] = [['carry-step-a-v3', 150], ['carry-pass-v3', 100], ['carry-step-b-v3', 150], ['carry-pass-v3', 100]];
-const BACK: [string, number][] = [['return-step-v3', 160], ['return-pass-v3', 120]];
-const HAND: [string, number][] = [['handover-v3', 220], ['handover-offer-v3', 180], ['release-v3', 200]];
+const CARRY: [string, number][] = [['carry-step-a-v4', 150], ['carry-pass-v4', 100], ['carry-step-b-v4', 150], ['carry-pass-v4', 100]];
+const BACK: [string, number][] = [['return-step-v4', 160], ['return-pass-v4', 120]];
+const HAND: [string, number][] = [['handover-v4', 220], ['handover-offer-v4', 180], ['release-v4', 200]];
 const WALK_FRAMES = [...new Set([...CARRY, ...BACK, ...HAND].map(([f]) => f))];
 /** 걷는 빠르기 (px/초)와 문 앞에서 멈추는 자리 (방 가운데에서 무대 가운데 쪽으로) */
 const SPEED = 140;
