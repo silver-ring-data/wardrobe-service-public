@@ -18,20 +18,22 @@ const RABBIT = `${ART}consult-stylist-rabbit-`;
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 방 그림 판 번호 (문 표식을 선반 꼬리표에 맞춘 방은 v2) */
-const ROOM_V: Record<Dept, number> = { pressing: 2, atelier: 1, studio: 1, private: 2 };
-/** 결과를 선반에 갖다 놓는 작업자 (consult-staff-<이름>-*). 그림이 아직 없는 작업실은 문만 열렸다 닫힌다 */
-const STAFF: Partial<Record<Dept, string>> = { atelier: 'fox' };
+const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };
+/** 결과를 선반에 갖다 놓는 작업자와 그림 판 번호 (consult-staff-<이름>-<동작>-v<판>). 그림이 없는 작업실은 문만 열렸다 닫힌다 */
+const STAFF: Partial<Record<Dept, [string, number]>> = { pressing: ['squirrel', 1], atelier: ['fox', 2], studio: ['raccoon', 1], private: ['owl', 1] };
 /** 작업자 그림: 상자 들고 걷기(오른쪽을 본다) · 올려놓기 · 손 거두기 · 돌아가기(왼쪽을 본다). 숫자는 한 장을 보여 주는 시간(ms) */
-const S_CARRY: [string, number][] = [['carry-step-a-v2', 150], ['carry-pass-v2', 100], ['carry-step-b-v2', 150], ['carry-pass-v2', 100]];
-const S_PLACE: [string, number][] = [['place-v2', 240], ['release-v2', 180]];
-const S_BACK: [string, number][] = [['return-step-v2', 150], ['return-pass-v2', 110]];
+const S_CARRY: [string, number][] = [['carry-step-a', 150], ['carry-pass', 100], ['carry-step-b', 150], ['carry-pass', 100]];
+const S_PLACE: [string, number][] = [['place', 240], ['release', 180]];
+const S_BACK: [string, number][] = [['return-step', 150], ['return-pass', 110]];
 const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) => f))];
 /** 작업자가 걷는 빠르기 (px/초)와 선반 앞에 서는 자리 (무대 가운데에서) */
 const STAFF_SPEED = 240;
 const SHELF_STOP = 420;
-/** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 */
-const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v3', 'write-v3', 'give-v2'] as const;
-type Seat = 0 | 1 | 2 | 3 | 4 | 5;
+/** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
+const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v3', 'write-v3', 'give-v2', 'write-b-v2', 'write-c-v2'] as const;
+type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+/** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
+const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [Seat, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 /** 걷는 그림 (오른쪽을 보고 가고 왼쪽을 보고 돌아온다. 왼쪽 방이면 좌우를 뒤집는다). 숫자는 한 장을 보여 주는 시간(ms) */
@@ -66,7 +68,8 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
   const [walk, setWalk] = useState<Walk | null>(null);
-  const [runner, setRunner] = useState<(Walk & { who: string }) | null>(null);
+  const [runner, setRunner] = useState<(Walk & { who: [string, number] }) | null>(null);
+  const [pen, setPen] = useState<Seat>(4);
   const [out, setOut] = useState<Dept | null>(null);
   /** 선반에 내놓은 결과 수: 새 결과의 상자는 문이 열렸다 닫힌 뒤에 올라간다 */
   const [shown, setShown] = useState(log?.done ?? 0);
@@ -88,6 +91,17 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     }
     return () => all.forEach(t => window.clearTimeout(t));
   }, []);
+
+  // 답장을 쓰는 동안 쓰는 자세 넷을 차례로 돈다 (움직임 줄이기 설정이면 첫 자세에 머문다)
+  useEffect(() => {
+    if (!writing) return;
+    let k = 0, t = window.setTimeout(() => setPen(WRITE[0][0]), 0);
+    if (!still.current) {
+      const tick = () => { k = (k + 1) % WRITE.length; setPen(WRITE[k][0]); t = window.setTimeout(tick, WRITE[k][1]); };
+      t = window.setTimeout(tick, WRITE[0][1]);
+    }
+    return () => window.clearTimeout(t);
+  }, [writing]);
 
   // 내 말이 붙으면 한쪽 귀를 기울이고, 새 일을 맡기면 그 방까지 다녀온다. 다른 상담으로 옮긴 것은 치지 않는다
   const seen = useRef(log);
@@ -137,7 +151,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 수가 바뀔 때만 본다
   }, [talk, depts, mine, done, said]);
 
-  const seat: Seat = ear ? 3 : give ? 5 : writing ? 4 : blink;
+  const seat: Seat = ear ? 3 : give ? 5 : writing ? pen : blink;
   // 문이 열렸다 닫히는 동안에는 새 상자(맨 앞 칸)를 아직 올리지 않는다
   const items = (done ?? 0) > shown && shelf[0]?.fresh ? shelf.slice(1) : shelf;
   const openItem = (x: ShelfItem) => {
@@ -182,10 +196,10 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
         {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
       </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
-      {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다 */}
-      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{Object.values(STAFF).flatMap(w => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}.webp`} alt="" />))}</div>}
+      {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다. 작업자는 일이 준비 중인 작업실 것만 */}
+      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{(Object.entries(STAFF) as [Dept, [string, number]][]).filter(([d]) => signs[d]).flatMap(([, [w, v]]) => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}-v${v}.webp`} alt="" />))}</div>}
       {runner && <div className="stage-walker stage-runner" style={{ left: `calc(50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: 1 }}>
-        {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who}-${f}.webp`} alt="" hidden={runner.frame !== f} draggable={false} />)}
+        {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who[0]}-${f}-v${runner.who[1]}.webp`} alt="" hidden={runner.frame !== f} draggable={false} />)}
       </div>}
       {walk && <div className="stage-walker" style={{ left: `calc(50% + ${walk.x}px)`, transitionDuration: `${walk.dur}ms`, ['--flip' as string]: flip ? -1 : 1 }}>
         {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" hidden={walk.frame !== f} draggable={false} />)}
