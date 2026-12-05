@@ -32,8 +32,9 @@ const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
 /* write-b · c는 write를 바탕으로 펜 쥔 손 · 펜만 옮겨 합친 판이다(오른손 · 종이 글씨 · 몸은 쓰는 내내 그대로) */
-/* 모든 자세는 기본 자세(0)와 얼굴 · 목깃 · 리본 · 조끼 윗부분이 겹치도록 크기 · 위치를 맞춘 판이다(자세를 바꿀 때 몸이 커졌다 작아지지 않게) */
-const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v7', 'write-v7', 'give-v5', 'write-b-v8', 'write-c-v8'] as const;
+/* 모든 자세는 기본 자세(0)와 머리 · 몸통(리본 · 조끼 · 소매)이 겹치도록 크기 · 위치를 맞춘 판이다(자세를 바꿀 때 몸이 커졌다 작아지지 않게).
+   쓰는 자세는 머리와 몸의 비율이 달리 그려져 있어 머리와 몸을 따로 맞추고 목깃에서 이었다 */
+const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v8', 'write-v8', 'give-v5', 'write-b-v9', 'write-c-v9'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
 const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
@@ -55,6 +56,8 @@ export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number;
 const OUT_MS = 700;
 const UNWRAP_MS = 380;
 const GIVE_MS = 450;
+/** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
+const EAR_MS = 550;
 /** 선반에 한 번에 보이는 칸 수 (더 많으면 「전체」로 펼친다) */
 const SHELF_MAX = 5;
 /** 선반 한 칸: fresh면 아직 열어 보지 않은 리본 상자, 아니면 대표 사진(pic) 액자 */
@@ -114,9 +117,9 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     seen.current = talk == null ? undefined : { talk, depts: depts!, dept, mine: mine!, done: done!, doneDept, said: said! };
     if (talk == null || !prev || prev.talk !== talk || still.current || !(done! > prev.done && doneDept)) { if (talk != null) at(0, () => setShown(done!)); }
     if (talk == null || !prev || prev.talk !== talk || still.current) return;
-    if (mine! > prev.mine) { at(0, () => setEar(true)); at(240, () => setEar(false)); }
+    if (mine! > prev.mine) { at(0, () => setEar(true)); at(EAR_MS, () => setEar(false)); }
     // 내 말과 답이 함께 붙으면 귀를 기울인 뒤에 편지를 내민다
-    const after = mine! > prev.mine ? 240 : 0;
+    const after = mine! > prev.mine ? EAR_MS : 0;
     if (said! > prev.said) { at(after, () => setGive(true)); at(after + GIVE_MS, () => setGive(false)); }
     if (done! > prev.done && doneDept) {
       const who = STAFF[doneDept];
