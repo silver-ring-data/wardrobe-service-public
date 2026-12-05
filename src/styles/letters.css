@@ -488,8 +488,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .consult-final .consult-chat { display: flex; flex-direction: column; min-height: 0; }
 /* 상담실 무대 (ConsultStage): 목록 · 지도 · 대화 위에 걸친 띠(높이 --stage-h). 벽은 룩북과 같은 그림, 위 몰딩 · 아래 바닥 턱은 반복 타일이고,
    테마도 룩북처럼 벽에 색을 덮고(--wall-tint) 그림에 필터(--scene)를 건다. 방 · 의자 · 화병 · 스타일리스트는 가운데 기준으로 놓는다.
-   스타일리스트 앞발과 의자 등받이는 같은 높이(--sit)에서 잘려 아래 칸 위로 조금 내려온다 */
-.consult-stage { --stage-h: 140px; --floor-h: 13px; --stand: calc(var(--floor-h) - 5px); --shadow: drop-shadow(0 3px 2px rgb(70 48 28 / .3)); --sit: calc(var(--stage-h) * -.08); --scene: brightness(1); --wall-tint: transparent; grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 3; height: var(--stage-h); border-bottom: 1px solid var(--line); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+   바닥 턱 아래 끝 · 의자 등받이 아래 끝 · 스타일리스트 드레스 아래 끝은 모두 무대 아래 선(책상 먼 모서리)에 맞춘다 */
+.consult-stage { --stage-h: 140px; --floor-h: 13px; --stand: calc(var(--floor-h) - 5px); --shadow: drop-shadow(0 3px 2px rgb(70 48 28 / .3)); --scene: brightness(1); --wall-tint: transparent; grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 3; height: var(--stage-h); border-bottom: 1px solid var(--line); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 html[data-theme=noir] .consult-stage { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
 html[data-theme=gallery] .consult-stage { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
 .consult-stage img { display: block; user-select: none; filter: var(--scene); }
@@ -502,8 +502,9 @@ html[data-theme=gallery] .consult-stage { --scene: saturate(.55) brightness(1.05
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--shadow) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 100px; width: auto; filter: var(--scene) var(--shadow); }
-.stage-chair { position: absolute; left: 50%; bottom: var(--sit); width: 130px; height: 80px; transform: translateX(-50%); }
-.stage-stylist { position: absolute; left: 50%; bottom: var(--sit); height: calc(var(--stage-h) * 1.06); width: auto; transform: translateX(-50%); pointer-events: none; }
+.stage-chair { position: absolute; left: 50%; bottom: 0; width: 130px; height: 80px; transform: translateX(-50%); }
+/* 토끼 그림은 아래에 투명 여백이 7/480 있어 그만큼 내린다 */
+.stage-stylist { position: absolute; left: 50%; bottom: calc(var(--stage-h) * .98 * -7 / 480); height: calc(var(--stage-h) * .98); width: auto; transform: translateX(-50%); pointer-events: none; }
 .stage-stylist[hidden] { display: none; }
 /* 상담 안에서는 스타일리스트가 담당 카드 버튼이다 (그림만 누르는 자리, 테두리 없음) */
 .stage-stylist-btn { position: absolute; inset: 0; margin: 0 auto; width: calc(var(--stage-h) * .7); border: 0; padding: 0; background: none; cursor: pointer; }
