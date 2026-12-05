@@ -65,6 +65,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 - 커밋·push 전에 실명·개인 이메일·로컬 절대 경로·키·토큰이 섞이지 않았는지 본다. 스크린샷도 같다.
 - 그림 파일은 최종본만 커밋한다 (레포에는 `public/interiors/`만, 상품컷은 Supabase Storage).
 - 그림은 넣기 전에 압축한다: `npm run art:optimize -- <파일>`(실사는 손실 품질 85, 선화·마스크는 `--lossless`). 한 장 300KB·타일 100KB 이하, `--check`로 전체 점검. 그림은 배포 서버에서 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다.
+- 캐릭터 그림(컨시어지 스타일리스트 등)은 넣기 전에 색을 팔레트에 맞춘다: `npm run art:palette -- <이름> <파일>`. 팔레트는 기본 자세에서 뽑아 `design/palette/<이름>.json`에 둔다(`npm run art:palette -- --measure <이름> <기준 그림>`). 같은 캐릭터라도 그림을 따로 생성하면 털 · 옷 그늘 · 조끼 색이 조금씩 달라져, 자세를 바꿔 끼울 때 색이 깜빡여 보이기 때문이다. 스크립트는 받은 파일을 덮어쓰므로 새 판 번호 파일에 돌린다.
 
 ## 화면 전환
 
