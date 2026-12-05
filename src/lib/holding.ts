@@ -116,7 +116,8 @@ export async function holdFromPressing(jobId: number): Promise<void> {
  * 처음 의뢰의 상담에 붙이고, 결과가 오면 setHeldVerdict가 Hold에 판정을 남긴다. 새 요청 번호를 돌려준다
  */
 /** consult: 지금 상담에 붙이고 싶을 때 (없으면 처음 의뢰의 상담) */
-export async function rejudgeHeld(jobId: number, consultHint?: number): Promise<number> {
+/** memo: 이번에 더한 말(구매 목적 등). Hold 메모 앞에 붙인다 */
+export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: string): Promise<number> {
   const list = await read();
   const h = list.find(x => x.job_id === jobId);
   if (!h) throw new HoldError('Hold에 없는 옷입니다.');
@@ -127,7 +128,7 @@ export async function rejudgeHeld(jobId: number, consultHint?: number): Promise<
   const refs = cleanRefs(h.refs);
   const id = await createJob('purchase', {
     ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 판정`,
-    memo: (h.notes ?? '').slice(0, HOLD_NOTE_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
+    memo: [memo?.trim(), h.notes].filter(Boolean).join(' / ').slice(0, HOLD_NOTE_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
     ...(refs.length ? { refs } : {}), held_from: jobId,
   }, { buf: blob, type: blob.type || 'image/webp' });
   h.judging = id;
