@@ -32,7 +32,7 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultMap, type MapNode } from './ConsultMap';
-import { ConsultStage } from './ConsultStage';
+import { ConsultStage, type StageLog } from './ConsultStage';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -1903,20 +1903,34 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     </div>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
-  /** 상담실 무대의 열린 문: 부서에서 준비 중인 일. 처음 화면은 모든 상담(보관 제외), 상담 안은 그 상담만 본다 */
+  /**
+   * 상담실 무대의 작업실 문. 작업 중(work): 그 부서에서 준비 중인 일. 결과 도착(ready): 그 부서의 마지막 일이 끝났고 그 뒤로 내가 아직 말하지 않았다.
+   * 처음 화면은 모든 상담(보관 제외, 결과는 새 답장이 있는 상담만), 상담 안은 그 상담만 본다
+   */
   const busyAt = (msgs: Msg[], dept: Dept) => msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept && m.state !== 'done' && !m.failed);
+  const readyAt = (msgs: Msg[], dept: Dept) => {
+    const i = msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept);
+    const m = msgs[i];
+    return m?.by === 'dept' && m.state === 'done' && m.result && !m.failed && msgs.findLastIndex(x => x.by === 'me') < i ? i : -1;
+  };
   const stageTalks = openId === HOME ? talks.filter(t => !shelf.archived.includes(t.id)) : [talk];
-  const stageBusy = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d, stageTalks.some(t => busyAt(t.msgs, d) >= 0)]));
+  const readyTalk = (t: Talk, d: Dept) => readyAt(t.msgs, d) >= 0 && (openId !== HOME || !!t.unread);
+  const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d,
+    stageTalks.some(t => busyAt(t.msgs, d) >= 0) ? 'work' : stageTalks.some(t => readyTalk(t, d)) ? 'ready' : undefined])) as Partial<Record<Dept, 'work' | 'ready'>>;
   const openStage = (d: Dept) => {
-    if (openId !== HOME) { const i = busyAt(talk.msgs, d); if (i >= 0) { setMapAt(i); jump(i); } return; }
-    const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0);
+    if (openId !== HOME) { const i = busyAt(talk.msgs, d) >= 0 ? busyAt(talk.msgs, d) : readyAt(talk.msgs, d); if (i >= 0) { setMapAt(i); jump(i); } return; }
+    const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0) ?? stageTalks.find(x => readyTalk(x, d));
     if (t) open(t.id);
   };
+  /** 무대의 스타일리스트가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 (같은 상담에서 늘면 다녀오고 귀를 기울인다) */
+  const lastDept = talk.msgs.findLast(m => m.by === 'dept');
+  const stageLog: StageLog | undefined = openId === HOME ? undefined
+    : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length };
 
   return (
     <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={(chatOpen && !!text.trim()) || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage busy={stageBusy} onOpen={openStage} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage signs={stageSigns} onOpen={openStage} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
