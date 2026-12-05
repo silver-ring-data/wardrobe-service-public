@@ -501,11 +501,11 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-floor { position: absolute; left: 0; right: 0; bottom: var(--desk-up); height: var(--floor-d); background: linear-gradient(rgb(40 36 32 / .16), rgb(40 36 32 / 0) 45%), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-stage-floor-tile-v4.webp) 0 100% / auto 40px repeat-x; filter: var(--scene); }
 /* 책상 먼 모서리: 아래 책상 그림과 이어지도록 같은 타일을 같은 자리에 깔고, 벽에 옅은 그림자를 둔다 */
 .stage-desk { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: var(--desk-up); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-edge-tile-v1.webp) 0 0 / 256px 14px repeat-x, url(/interiors/consult-desk-tile-v1.webp) 0 -14px / 256px 256px repeat; box-shadow: 0 -2px 4px rgb(60 40 20 / .22); }
-/* 작업실: 문은 평소 닫혀 있고, 맡긴 일이 있으면 「작업 중」 팻말이 걸린 문(누르면 그 일로), 결과가 오면 문 앞 바닥에 리본 상자(누르면 결과로) */
+/* 작업실: 문은 평소 닫혀 있고, 맡긴 일이 있으면 「작업 중」 팻말이 걸린 문(누르면 그 일로), 결과가 오면 문 왼쪽 바닥에 리본 상자(누르면 결과로) */
 .stage-room { position: absolute; bottom: var(--stand); left: calc(50% + var(--x) - 48px); width: 96px; height: 112px; }
 .stage-door { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; }
 .stage-sign { position: absolute; left: 50%; top: 46px; width: 60px; height: 19px; transform: translateX(-50%); background: url(/interiors/consult-door-sign-v1.webp) center / 100% 100%; filter: var(--scene) drop-shadow(0 1px 1px rgb(60 40 20 / .3)); font: 600 9.5px/19px 'Cormorant Garamond', serif; letter-spacing: .1em; color: #4a3826; text-align: center; }
-.stage-box { position: absolute; left: 60px; bottom: calc(8px - var(--floor-d)); width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
+.stage-box { position: absolute; left: -32px; bottom: calc(8px - var(--floor-d)); width: 30px; height: 30px; padding: 0; border: 0; background: none; cursor: pointer; }
 .stage-box img { width: 100%; height: 100%; filter: var(--scene) drop-shadow(0 2px 1px rgb(60 40 20 / .3)); }
 .stage-box:hover img, .stage-box:focus-visible img { filter: var(--scene) drop-shadow(0 2px 1px rgb(60 40 20 / .3)) brightness(1.06); }
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) drop-shadow(0 3px 2px rgb(70 48 28 / .3)); }

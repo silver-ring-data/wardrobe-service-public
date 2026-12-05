@@ -1922,10 +1922,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0) ?? stageTalks.find(x => readyTalk(x, d));
     if (t) open(t.id);
   };
-  /** 무대의 스타일리스트가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 (같은 상담에서 늘면 다녀오고 귀를 기울인다) */
+  /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보낸다) */
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
+  const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
   const stageLog: StageLog | undefined = openId === HOME ? undefined
-    : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length };
+    : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
+      done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept };
 
   return (
     <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={(chatOpen && !!text.trim()) || undefined}>

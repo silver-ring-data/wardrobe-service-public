@@ -4,7 +4,7 @@
 // 벽은 룩북 벽 그림(salon-wall-tile)이고, 위 몰딩은 가로 반복 타일이다. 방 · 의자는 투명 조각으로 얹는다.
 // 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 스타일리스트는 책상 뒤에 앉아 앞발을 책상에 올린다.
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
-// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 팻말 대신 문 앞에 리본 상자가 놓인다.
+// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 잠깐 열렸다 닫히며 팻말 대신 문 왼쪽 바닥에 리본 상자가 놓인다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
 
@@ -28,8 +28,10 @@ const SPEED = 140;
 const STOP = 70;
 
 type Walk = { dept: Dept; x: number; dur: number; frame: string; door: boolean };
-/** 지금 상담의 기록 수: 같은 상담에서 수가 늘면 새 일 · 새 말로 본다 (상담을 바꾼 것은 치지 않는다). dept는 마지막으로 맡긴 작업실 */
-export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number };
+/** 지금 상담의 기록 수: 같은 상담에서 수가 늘면 새 일 · 새 말 · 새 결과로 본다 (상담을 바꾼 것은 치지 않는다). dept는 마지막으로 맡긴 작업실, doneDept는 마지막으로 끝난 작업실 */
+export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number; done: number; doneDept?: Dept };
+/** 결과가 올 때 문이 열려 있는 시간 (ms) */
+const OUT_MS = 700;
 
 /**
  * signs: 문마다 작업 중(work) · 결과 도착(ready). log · writing · stylist · onHome: 상담 안에서만.
@@ -42,6 +44,9 @@ export function ConsultStage({ signs, onOpen, onHome, log, writing, stylist }: {
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
   const [walk, setWalk] = useState<Walk | null>(null);
+  const [out, setOut] = useState<Dept | null>(null);
+  /** 상자를 내놓은 결과 수: 새 결과의 상자는 문이 열렸다 닫힌 뒤에 보인다 */
+  const [shown, setShown] = useState(log?.done ?? 0);
   const still = useRef(false);
   const timers = useRef<number[]>([]);
   const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
@@ -60,12 +65,14 @@ export function ConsultStage({ signs, onOpen, onHome, log, writing, stylist }: {
 
   // 내 말이 붙으면 한쪽 귀를 기울이고, 새 일을 맡기면 그 방까지 다녀온다. 다른 상담으로 옮긴 것은 치지 않는다
   const seen = useRef(log);
-  const { talk, depts, dept, mine } = log ?? {};
+  const { talk, depts, dept, mine, done, doneDept } = log ?? {};
   useEffect(() => {
     const prev = seen.current;
-    seen.current = talk == null ? undefined : { talk, depts: depts!, dept, mine: mine! };
+    seen.current = talk == null ? undefined : { talk, depts: depts!, dept, mine: mine!, done: done!, doneDept };
+    if (talk == null || !prev || prev.talk !== talk || still.current || !(done! > prev.done && doneDept)) { if (talk != null) at(0, () => setShown(done!)); }
     if (talk == null || !prev || prev.talk !== talk || still.current) return;
     if (mine! > prev.mine) { at(0, () => setEar(true)); at(240, () => setEar(false)); }
+    if (done! > prev.done && doneDept) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
     if (depts! > prev.depts && dept) {
       const stop = DOOR_X[dept] - Math.sign(DOOR_X[dept]) * STOP;
       const dur = Math.round(Math.abs(stop) / SPEED * 1000);
@@ -81,7 +88,7 @@ export function ConsultStage({ signs, onOpen, onHome, log, writing, stylist }: {
       at(t, () => setWalk(null));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 수가 바뀔 때만 본다
-  }, [talk, depts, mine]);
+  }, [talk, depts, mine, done]);
 
   const seat: Seat = ear ? 3 : writing ? 4 : blink;
   const flip = walk && DOOR_X[walk.dept] < 0;
@@ -94,12 +101,13 @@ export function ConsultStage({ signs, onOpen, onHome, log, writing, stylist }: {
       {DOORS.map(([d, x]) => {
         const style = { ['--x' as string]: `${x}px` };
         const away = walk?.dept === d;
-        const img = <img src={`${ART}consult-room-${d}-${away && walk.door ? 'open' : 'closed'}-v1.webp`} alt="" draggable={false} />;
+        const opened = (away && walk.door) || out === d;
+        const img = <img src={`${ART}consult-room-${d}-${opened ? 'open' : 'closed'}-v1.webp`} alt="" draggable={false} />;
         return <div key={d} className="stage-room" style={style}>
           {signs[d] === 'work' && !away
             ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}<span className="stage-sign">작업 중</span></button>
             : <span className="stage-door" title={DEPTS[d].ko}>{img}</span>}
-          {signs[d] === 'ready' && <button type="button" className="stage-box" title={`${DEPTS[d].ko}에서 준비를 마쳤어요`} aria-label={`${DEPTS[d].ko}: 도착한 결과 보기`} onClick={() => onOpen(d)}><img src={`${ART}consult-door-box-v1.webp`} alt="" draggable={false} /></button>}
+          {signs[d] === 'ready' && !(d === doneDept && (done ?? 0) > shown) && <button type="button" className="stage-box" title={`${DEPTS[d].ko}에서 준비를 마쳤어요`} aria-label={`${DEPTS[d].ko}: 도착한 결과 보기`} onClick={() => onOpen(d)}><img src={`${ART}consult-door-box-v1.webp`} alt="" draggable={false} /></button>}
         </div>;
       })}
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
