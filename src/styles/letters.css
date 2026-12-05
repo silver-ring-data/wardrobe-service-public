@@ -486,21 +486,23 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 
 /* 대화 안의 Styling room: 받은 코디 배치 · 내가 보낸 코디 · 고정 줄 */
 .consult-final .consult-chat { display: flex; flex-direction: column; min-height: 0; }
-/* 상담실 무대 (ConsultStage): 목록 · 지도 · 대화 위에 걸친 띠. 방 그림(원래 구도)은 가운데, 양옆은 같은 벽이 가로로 이어진다.
-   높이는 --stage-h로 고정한다. 실사 그림이라 테마 필터를 걸지 않고, 색은 룩북에 맞춰 채도를 낮춘 파일을 쓴다.
-   스타일리스트는 앞발이 무대 아래 선에 걸치도록 아래 칸 위로 조금 내려온다 */
-.consult-stage { --stage-h: 140px; grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 3; height: var(--stage-h); border-bottom: 1px solid var(--line); background: url(/interiors/consult-stage-wall-tile-v2.webp) center top / auto 100% repeat-x; }
-.consult-stage img { display: block; user-select: none; }
-/* 가운데 기준으로 놓으면 남은 폭에 맞춰 눌리므로 그림 폭 그대로 둔다 */
-.stage-room { position: absolute; top: 0; left: 50%; height: 100%; width: max-content; transform: translateX(-50%); }
-.stage-room > img { height: 100%; width: auto; max-width: none; }
-.stage-door { position: absolute; top: 16%; width: 10.78%; height: 77%; padding: 0; border: 0; background: none; }
-.stage-door img { width: 100%; height: 100%; }
+/* 상담실 무대 (ConsultStage): 목록 · 지도 · 대화 위에 걸친 띠(높이 --stage-h). 벽은 룩북과 같은 그림, 위 몰딩 · 아래 바닥 턱은 반복 타일이고,
+   테마도 룩북처럼 벽에 색을 덮고(--wall-tint) 그림에 필터(--scene)를 건다. 방 · 의자 · 화병 · 스타일리스트는 가운데 기준으로 놓는다.
+   스타일리스트 앞발과 의자 등받이는 같은 높이(--sit)에서 잘려 아래 칸 위로 조금 내려온다 */
+.consult-stage { --stage-h: 140px; --floor-h: 13px; --stand: calc(var(--floor-h) - 5px); --shadow: drop-shadow(0 3px 2px rgb(70 48 28 / .3)); --sit: calc(var(--stage-h) * -.08); --scene: brightness(1); --wall-tint: transparent; grid-column: 1 / -1; grid-row: 1; position: relative; z-index: 3; height: var(--stage-h); border-bottom: 1px solid var(--line); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+html[data-theme=noir] .consult-stage { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
+html[data-theme=gallery] .consult-stage { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
+.consult-stage img { display: block; user-select: none; filter: var(--scene); }
+/* 몰딩과 바닥 턱: 방 문 · 화병은 바닥 턱 윗면(--stand)에 서고 아래로 그림자가 진다 */
+.stage-crown, .stage-floor { position: absolute; left: 0; right: 0; background: 0 0 / auto 100% repeat-x; filter: var(--scene); }
+.stage-crown { top: 0; height: 12px; background-image: url(/interiors/consult-stage-crown-tile-v1.webp); }
+.stage-floor { bottom: 0; height: var(--floor-h); background-image: url(/interiors/consult-stage-floor-tile-v1.webp); }
+.stage-door { position: absolute; bottom: var(--stand); left: calc(50% + var(--x) - 52px); width: 104px; height: 122px; padding: 0; border: 0; background: none; }
+.stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--shadow); }
 button.stage-door { cursor: pointer; }
-button.stage-door:hover img, button.stage-door:focus-visible img { filter: brightness(1.06); }
-/* 무대 아래 선을 책상 모서리로 본다: 스타일리스트 앞발이 선 위에 걸치고, 의자 등받이와 스타일리스트는 같은 높이(--sit)에서 잘린다 */
-.consult-stage { --sit: calc(var(--stage-h) * -.08); }
-.stage-chair { position: absolute; left: 50%; bottom: var(--sit); width: calc(var(--stage-h) * .9); height: calc(var(--stage-h) * .5); transform: translateX(-50%); }
+button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--shadow) brightness(1.06); }
+.stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 100px; width: auto; filter: var(--scene) var(--shadow); }
+.stage-chair { position: absolute; left: 50%; bottom: var(--sit); width: 130px; height: 80px; transform: translateX(-50%); }
 .stage-stylist { position: absolute; left: 50%; bottom: var(--sit); height: calc(var(--stage-h) * 1.06); width: auto; transform: translateX(-50%); pointer-events: none; }
 .stage-stylist[hidden] { display: none; }
 /* 상담 안에서는 스타일리스트가 담당 카드 버튼이다 (그림만 누르는 자리, 테두리 없음) */
