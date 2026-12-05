@@ -664,6 +664,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   // 만년필: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
   const penRef = useRef<HTMLImageElement>(null);
+  // 쓰기 시작하면 펜이 입력칸 높이로 내려와 펜촉이 입력칸 아래쪽을 향한다(--pen-y). 입력칸 위치는 그때 한 번 잰다
+  const penWriting = chatOpen && !!text.trim();
+  useLayoutEffect(() => {
+    const pen = penRef.current, box = textRef.current;
+    if (!pen) return;
+    if (!penWriting || !box || !(pen.offsetParent instanceof HTMLElement)) { pen.style.removeProperty('--pen-y'); return; }
+    const r = box.getBoundingClientRect(), o = pen.offsetParent.getBoundingClientRect();
+    pen.style.setProperty('--pen-y', `${Math.round(r.bottom - o.top - 270)}px`);
+  }, [penWriting]);
   const meN = talk.msgs.filter(m => m.by === 'me').length;
   const seenMe = useRef({ id: openId, n: meN });
   useEffect(() => {
@@ -1956,7 +1965,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
 
   return (
-    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={(chatOpen && !!text.trim()) || undefined}>
+    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
       <ConsultStage signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">

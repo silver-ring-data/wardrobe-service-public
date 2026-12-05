@@ -22,9 +22,9 @@ const ROOM_V: Record<Dept, number> = { pressing: 2, atelier: 1, studio: 1, priva
 /** 결과를 선반에 갖다 놓는 작업자 (consult-staff-<이름>-*). 그림이 아직 없는 작업실은 문만 열렸다 닫힌다 */
 const STAFF: Partial<Record<Dept, string>> = { atelier: 'fox' };
 /** 작업자 그림: 상자 들고 걷기(오른쪽을 본다) · 올려놓기 · 손 거두기 · 돌아가기(왼쪽을 본다). 숫자는 한 장을 보여 주는 시간(ms) */
-const S_CARRY: [string, number][] = [['carry-step-a-v1', 150], ['carry-pass-v1', 100], ['carry-step-b-v1', 150], ['carry-pass-v1', 100]];
-const S_PLACE: [string, number][] = [['place-v1', 240], ['release-v1', 180]];
-const S_BACK: [string, number][] = [['return-step-v1', 150], ['return-pass-v1', 110]];
+const S_CARRY: [string, number][] = [['carry-step-a-v2', 150], ['carry-pass-v2', 100], ['carry-step-b-v2', 150], ['carry-pass-v2', 100]];
+const S_PLACE: [string, number][] = [['place-v2', 240], ['release-v2', 180]];
+const S_BACK: [string, number][] = [['return-step-v2', 150], ['return-pass-v2', 110]];
 const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) => f))];
 /** 작업자가 걷는 빠르기 (px/초)와 선반 앞에 서는 자리 (무대 가운데에서) */
 const STAFF_SPEED = 240;
