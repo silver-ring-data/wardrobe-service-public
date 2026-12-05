@@ -8,10 +8,11 @@
 // 상자를 누르면 풀리며 그 결과로 가고, 그 자리에는 결과의 대표 사진 액자가 남는다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
+import { KindIcon, type KIND_ICON } from './ConciergeRequest';
 
 const ART = '/interiors/';
-/** 대표 사진이 없는 결과 액자에 적는 작업실 글자 */
-const KIND: Record<Dept, string> = { pressing: '옷', atelier: '코디', studio: '착샷', private: '상담' };
+/** 선반 칸의 꼬리표: 어느 작업실에서 온 결과인지 예전 컨시어지의 작업 표식(다리미 · 옷걸이 · 카메라 · 쇼핑백)으로 보인다 */
+const TAG: Record<Dept, keyof typeof KIND_ICON> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
 const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
@@ -118,8 +119,9 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     return <li key={x.key}>
       <button type="button" className={boxed ? 'shelf-box' : 'shelf-frame'} title={x.fresh ? `${DEPTS[x.dept].ko}에서 온 결과: ${x.title}` : x.title} aria-label={x.fresh ? `새 결과 열기: ${x.title}` : `결과 보기: ${x.title}`} onClick={() => openItem(x)}>
         {boxed
-          ? <img src={`${ART}consult-door-box-${unwrap === x.key ? 'open-' : ''}v1.webp`} alt="" draggable={false} />
-          : <>{x.pic ? <img className="shelf-pic" src={x.pic} alt="" draggable={false} /> : <span className="shelf-pic shelf-nopic">{KIND[x.dept]}</span>}<img className="shelf-frame-art" src={`${ART}consult-shelf-frame-v1.webp`} alt="" draggable={false} /></>}
+          ? <img src={`${ART}consult-door-box-${unwrap === x.key ? 'open-' : ''}v2.webp`} alt="" draggable={false} />
+          : <>{x.pic ? <img className="shelf-pic" src={x.pic} alt="" draggable={false} /> : <span className="shelf-pic" />}<img className="shelf-frame-art" src={`${ART}consult-shelf-frame-v1.webp`} alt="" draggable={false} /></>}
+        <span className="shelf-tag" title={DEPTS[x.dept].ko}><KindIcon kind={TAG[x.dept]} /></span>
       </button>
     </li>;
   };
