@@ -150,7 +150,6 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
         {items.length > SHELF_MAX && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
         {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
       </div>
-      <span className="stage-vase-shadow" />
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다 */}
       {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}</div>}
@@ -158,7 +157,6 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
         {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" hidden={walk.frame !== f} draggable={false} />)}
       </div>}
       <img className="stage-chair" src={`${ART}consult-stage-chair-v3.webp`} alt="" draggable={false} />
-      {!walk && <span className="stage-paws" />}
       {!walk && (() => {
         const frames = SEATED.map((f, k) => <img key={f} className="stage-stylist" src={`${RABBIT}${f}.webp`} alt={k === 0 && !stylist ? '담당 스타일리스트' : ''} hidden={seat !== k} draggable={false} />);
         return stylist
