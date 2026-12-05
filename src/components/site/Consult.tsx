@@ -31,9 +31,8 @@ import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
-import { ConsultMap, type MapNode } from './ConsultMap';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
-import { AppealForm, DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -1453,30 +1452,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     return { ...a, redo: (...x) => { origin.current = i; try { a.redo(...x); } finally { origin.current = undefined; } } };
   };
   const jump = (i: number) => feed.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const [mapAt, setMapAt] = useState<number>();
-  /** 흐름 지도 서랍: 대화 위로 덮여 열린다 (대화 칸은 움직이지 않는다) */
-  const [mapOpen, setMapOpen] = useState(false);
-  /**
-   * 흐름 지도의 마디: 맡긴 일마다 하나. 이어 맡긴 결과(부모)는 예시 · 이 화면에서 맡긴 것은 의뢰의 from,
-   * 저장된 상담은 바로 앞 확인 전표에 적어 둔 요청 번호(fromJob)로 찾는다
-   */
-  const mapNodes: MapNode[] = talk.msgs.flatMap((m, i): MapNode[] => {
-    if (m.by !== 'dept') return [];
-    const slip = talk.msgs.slice(0, i).findLast(x => x.by === 'stylist' && !!x.sentAt);
-    const fromJob = m.fromJob ?? (slip?.by === 'stylist' ? slip.fromJob : undefined);
-    const byJob = fromJob ? talk.msgs.findLastIndex(x => x.by === 'dept' && x.job === fromJob) : -1;
-    // 같은 의뢰를 다시 맡긴 것은 지난 결과에서 갈라진다
-    const before = m.job ? talk.msgs.slice(0, i).findLastIndex(x => x.by === 'dept' && x.job === m.job) : -1;
-    const parent = m.from ?? (before >= 0 ? before : byJob >= 0 && byJob < i ? byJob : undefined);
-    const r = m.result;
-    const state: MapNode['state'] = m.failed ? 'failed' : m.state !== 'done' || !r ? 'wait'
-      : r.type === 'product' ? (r.applied || r.held || r.discarded || r.redone ? 'ended' : 'check') : r.type === 'review' ? (r.redone ? 'ended' : 'check') : 'done';
-    const end = r?.type === 'product' ? (r.applied ? '진열' : r.held ? 'Hold' : r.discarded ? '취소' : r.redone ? '다시 작업함' : '확인 필요') : r?.type === 'review' ? (r.redone ? '다시 작업함' : '골라 주세요') : r ? KIND_NAME[r.type] : '';
-    const lane = m.dept === 'atelier' ? '코디' : m.dept === 'studio' ? '착샷' : m.dept === 'private' ? '구매' : m.repair || r?.type === 'product' && r.repair ? '수선' : '새 옷';
-    return [{ i, lane, parent, state, pic: r ? resultPic(r, items) : undefined,
-      title: r ? resultTitle(r) + (m.round && m.round > 1 ? ` ${m.round}차` : '') : `${DEPTS[m.dept].ko}`,
-      sub: m.failed ? '준비하지 못했어요' : state === 'wait' ? `준비 중 · ${m.at}` : `${end} · ${m.at}` }];
-  });
   /** 정보 수정에서 바뀌는 칸: [칸, 이전 → 새 값] */
   const itemChanges = (it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, e: PressEdit): [string, string][] => {
     const a = (it.attrs ?? {}) as Record<string, string>;
@@ -1917,7 +1892,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const stageTalks = openId === HOME ? talks.filter(t => !shelf.archived.includes(t.id)) : [talk];
   const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d, stageTalks.some(t => busyAt(t.msgs, d) >= 0)])) as Partial<Record<Dept, boolean>>;
   const openStage = (d: Dept) => {
-    if (openId !== HOME) { const i = busyAt(talk.msgs, d); if (i >= 0) { setMapAt(i); jump(i); } return; }
+    if (openId !== HOME) { const i = busyAt(talk.msgs, d); if (i >= 0) jump(i); return; }
     const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0);
     if (t) open(t.id);
   };
@@ -1955,7 +1930,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const fresh = isFresh(t, i);
     if (openId === HOME && !fresh) return [];
     return [{ key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh, dept: m.dept,
-      onOpen: () => { markOpened(t, i); if (openId === HOME) open(t.id); else { setMapAt(i); jump(i); } } }];
+      onOpen: () => { markOpened(t, i); if (openId === HOME) open(t.id); else jump(i); } }];
   })).reverse();
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
@@ -1965,7 +1940,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
 
   return (
-    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
+    <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
       <ConsultStage signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
@@ -2081,8 +2056,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         </main>
       ) : (<>
       {/* 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이다. 손잡이로 열고 닫는다 */}
-      <button type="button" className="drawer-tab drawer-map" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}>흐름 지도</button>
-      <ConsultMap nodes={mapNodes} current={mapAt} onJump={i => { setMapAt(i); jump(i); }} />
       {dockReady && <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(v => !v)}>Styling room</button>}
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 처음 화면은 위 무대에 있다 */}
