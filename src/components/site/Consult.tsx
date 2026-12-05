@@ -2008,7 +2008,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
 
 
       {openId === HOME ? (
-        <main className="consult-chat consult-home" style={{ ['--mark' as string]: `'${st.mark}'` }}>
+        <main className="consult-chat consult-home">
           {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
           {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
           {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
@@ -2047,7 +2047,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       <button type="button" className="drawer-tab drawer-map" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}>흐름 지도</button>
       <ConsultMap nodes={mapNodes} current={mapAt} onJump={i => { setMapAt(i); jump(i); }} />
       {dockReady && <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(v => !v)}>Styling room</button>}
-      <main className="consult-chat" style={{ ['--mark' as string]: `'${st.mark}'` }}>
+      <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 처음 화면은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
