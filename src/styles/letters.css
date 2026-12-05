@@ -540,10 +540,12 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
 /* 의자 · 스타일리스트 그림자: 의자는 다른 물체와 같은 두 겹(--contact · --cast)이고, 아래가 책상에 가려진 그림이라 책상선 아래로 넘치는 그림자는 clip-path로 자른다(룩북 독서대와 같은 방법). 스타일리스트는 등받이와 책상에 진다 */
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 112px; height: 69px; transform: translateX(-50%); filter: var(--scene) var(--contact) var(--cast); clip-path: inset(-30px -40px 0 -30px); }
-/* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트는 실루엣 그대로(팔 · 소매 · 앞발 포함) 바로 뒤 등받이 · 책상에 그림자를 드리운다(의자 너머 벽에는 두지 않는다) */
+/* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트의 그림자는 따로 깐 그늘 층(.stage-stylist-shade)이 등받이 · 책상에만 드리운다 */
 /* 스타일리스트는 책상 위 층이라 앞발이 책상 모서리에 걸친다. 그림(-v3)은 책상선 아래의 치마를 지워 앞발 · 소매 끝만 남겼다 */
-.stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) drop-shadow(1px 1px 1px rgb(58 38 20 / .35)) drop-shadow(8px 4px 4px rgb(58 38 20 / .5)); }
+.stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) var(--contact); }
 .stage-stylist[hidden] { display: none; }
+/* 그늘 층: 스타일리스트와 같은 자리 · 크기에서 창빛 방향(오른쪽 아래)으로 밀고, 의자 등받이 윗선(그림 위에서 70px) 아래만 남긴다 */
+:where(.consult-stage) .stage-stylist-shade { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translate(calc(-50% + 8px), 4px); clip-path: inset(66px -40px -40px -40px); filter: brightness(0) blur(3px); opacity: .32; pointer-events: none; }
 /* 일을 맡기면 스타일리스트가 일어나 의자 뒤 바닥을 걸어 그 방까지 다녀온다 (서 있는 그림은 멀리 있어 앉은 모습보다 작다). 왼쪽 방이면 좌우를 뒤집는다.
    의자보다 먼저 그려 의자 뒤로 지나가고, 발밑에 바닥 그림자를 둔다 */
 .stage-walker { position: absolute; bottom: calc(var(--desk-up) + 4px); height: 110px; transform: translateX(-50%) scaleX(var(--flip)); transition-property: left; transition-timing-function: linear; pointer-events: none; }
