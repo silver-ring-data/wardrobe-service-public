@@ -530,15 +530,20 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .shelf-box:hover, .shelf-frame:hover, .shelf-box:focus-visible, .shelf-frame:focus-visible { transform: translateY(-2px); }
 .shelf-all { align-self: flex-end; margin-bottom: 16px; padding: 2px 6px; border: 0; background: none; font-size: 11px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .stage-shelf .shelf-pop { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; width: 280px; max-height: 260px; overflow-y: auto; flex-wrap: wrap; align-items: flex-start; padding: 10px; min-width: 0; background: var(--white); border: 1px solid var(--line); box-shadow: 0 8px 18px rgb(60 40 20 / .18); }
-.stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact) var(--cast); }
+.stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 button.stage-door { cursor: pointer; }
-button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) var(--cast) brightness(1.06); }
+button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast); }
+/* 화분이 바닥에 드리우는 그림자: 밑동에서 창빛을 따라 오른쪽으로 눕는다 */
+.stage-vase-shadow { position: absolute; left: calc(50% + 88px); bottom: calc(var(--stand) - 5px); width: 46px; height: 10px; border-radius: 50%; background: radial-gradient(closest-side, rgb(58 38 20 / .55), rgb(58 38 20 / 0)); filter: var(--scene); pointer-events: none; }
 /* 의자 · 스타일리스트 그림자: 의자는 뒤 벽에, 스타일리스트는 등받이와 책상에 진다 */
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 112px; height: 69px; transform: translateX(-50%); filter: var(--scene) var(--contact) var(--cast); }
+/* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트는 등받이에 창빛 그림자를 조금 더 진하게 드리운다 */
 /* 스타일리스트는 책상 위 층이라 앞발이 책상 모서리에 걸친다. 그림(-v3)은 책상선 아래의 치마를 지워 앞발 · 소매 끝만 남겼다 */
-.stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) var(--contact) var(--cast); }
+.stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) var(--contact) drop-shadow(7px 3px 4px rgb(58 38 20 / .4)); }
 .stage-stylist[hidden] { display: none; }
+/* 앞발 그림자: 두 앞발이 책상에 닿은 자리의 그늘. 창빛을 따라 조금 오른쪽으로 진다 (스타일리스트 그림 폭 85px 기준 앞발 가운데 32 · 53px) */
+.stage-paws { position: absolute; z-index: 1; left: calc(50% - 42px); bottom: 1px; width: 85px; height: 8px; pointer-events: none; background: radial-gradient(closest-side, rgb(58 38 20 / .42), rgb(58 38 20 / 0)) 27px 0 / 20px 8px no-repeat, radial-gradient(closest-side, rgb(58 38 20 / .42), rgb(58 38 20 / 0)) 48px 0 / 20px 8px no-repeat; filter: var(--scene); }
 /* 일을 맡기면 스타일리스트가 일어나 의자 뒤 바닥을 걸어 그 방까지 다녀온다 (서 있는 그림은 멀리 있어 앉은 모습보다 작다). 왼쪽 방이면 좌우를 뒤집는다.
    의자보다 먼저 그려 의자 뒤로 지나가고, 발밑에 바닥 그림자를 둔다 */
 .stage-walker { position: absolute; bottom: calc(var(--desk-up) + 4px); height: 110px; transform: translateX(-50%) scaleX(var(--flip)); transition-property: left; transition-timing-function: linear; pointer-events: none; }
