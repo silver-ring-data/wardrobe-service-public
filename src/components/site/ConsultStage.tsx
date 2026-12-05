@@ -13,8 +13,8 @@ const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [number, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 
-/** stylist: 상담 안에서만. 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 연다 */
-export function ConsultStage({ busy, onOpen, stylist }: { busy: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; stylist?: { open: boolean; toggle: () => void; card: ReactNode } }) {
+/** stylist · onHome: 상담 안에서만. 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 왼쪽 벽 문패는 처음 화면으로 간다 */
+export function ConsultStage({ busy, onOpen, onHome, stylist }: { busy: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; onHome?: () => void; stylist?: { open: boolean; toggle: () => void; card: ReactNode } }) {
   const [frame, setFrame] = useState(0);
   useEffect(() => {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -29,6 +29,7 @@ export function ConsultStage({ busy, onOpen, stylist }: { busy: Partial<Record<D
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실">
       <div className="stage-crown" />
+      {onHome && <button type="button" className="stage-home" onClick={onHome}>처음 화면</button>}
       <div className="stage-floor" />
       {DOORS.map(([d, x]) => {
         const open = !!busy[d];

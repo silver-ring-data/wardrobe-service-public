@@ -525,7 +525,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   // 「내 정보」의 「상담에서 알게 된 정보 저장」 설정. 꺼져 있으면 적지도 묻지도 않는다
   const [consent, setConsent] = useState(true);
   const [recent, setRecent] = useState<ProfileKey[]>([]);
-  const [cardOpen, setCardOpen] = useState(false);
   // 기본 담당은 「내 정보」에서 정하고, 상담마다 바꿀 수 있다
   // 기본 담당은 「내 정보」에서 정한다(profile의 stylist). 상담마다 머리에서 바꿀 수 있다
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
@@ -1433,6 +1432,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   };
   const jump = (i: number) => feed.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const [mapAt, setMapAt] = useState<number>();
+  /** 흐름 지도 서랍: 대화 위로 덮여 열린다 (대화 칸은 움직이지 않는다) */
+  const [mapOpen, setMapOpen] = useState(false);
   /**
    * 흐름 지도의 마디: 맡긴 일마다 하나. 이어 맡긴 결과(부모)는 예시 · 이 화면에서 맡긴 것은 의뢰의 from,
    * 저장된 상담은 바로 앞 확인 전표에 적어 둔 요청 번호(fromJob)로 찾는다
@@ -1900,9 +1901,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   };
 
   return (
-    <div className="consult consult-final" data-layout="free" data-map={openId !== HOME || undefined} data-dock={(openId !== HOME && dockOn) || undefined}>
+    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage busy={stageBusy} onOpen={openStage} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => { setStylistOpen(v => !v); setCardOpen(false); }, card: (
+      <ConsultStage busy={stageBusy} onOpen={openStage} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
@@ -1924,6 +1925,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               {/* 기본 담당은 내 정보에서만 정한다. 여기서 바꾼 것은 이 상담에만 */}
               <p className="client-consent">이 상담에만 적용돼요.</p>
               <a className="text-link" href="/profile?tab=stylist">내 정보에서 기본 담당 정하기</a>
+              {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다. 그 전에는 예시 화면에서만 담당 카드 안에서 본다 */}
+              {!live && <details className="stylist-client"><summary>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</summary>
+                <dl>{(Object.keys(PROFILE_LABEL) as ProfileKey[]).map(k => (
+                  <div key={k} data-recent={recent.includes(k) || undefined}><dt>{PROFILE_LABEL[k]}</dt>
+                    <dd>{Array.isArray(profile[k]) ? (profile[k] as string[]).join(' · ') : showValue(k, profile[k] as string)}{recent.includes(k) && <em>방금 바뀜</em>}</dd></div>
+                ))}</dl>
+                <p className="client-consent">상담에서 알게 된 정보 저장 · <b>{consent ? '켜짐' : '꺼짐'}</b></p>
+                <a className="text-link" href="/profile?tab=size">내 정보에서 고치기 · 저장 설정</a>
+              </details>}
             </div>
       ) }} />
       {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
@@ -2006,27 +2016,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           {live && <p className="home-rehearsal"><a className="text-link" href="/ai/rehearsal">리허설로 흐름 둘러보기</a> · 예시 결과로 모든 버튼을 눌러 볼 수 있어요. 저장하지 않아요.</p>}
         </main>
       ) : (<>
+      {/* 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이다. 손잡이로 열고 닫는다 */}
+      <button type="button" className="drawer-tab drawer-map" aria-expanded={mapOpen} onClick={() => setMapOpen(v => !v)}>흐름 지도</button>
       <ConsultMap nodes={mapNodes} current={mapAt} onJump={i => { setMapAt(i); jump(i); }} />
+      {dockReady && <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(v => !v)}>Styling room</button>}
       <main className="consult-chat" style={{ ['--mark' as string]: `'${st.mark}'` }}>
-        {/* 상담 제목은 목록에, 담당은 위 무대의 스타일리스트에 있다. 머리 줄에는 처음 화면으로 돌아가는 길과 고객 카드(2단계 전까지 예시 화면에서만)만 둔다 */}
-        <header className="chat-head">
-          <button type="button" className="paper-home" onClick={() => open(HOME)}>← 처음 화면</button>
-          {!live && <span className="head-tools">
-            {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다 */}
-            <button type="button" className="client-card-btn" aria-expanded={cardOpen} onClick={() => { setCardOpen(v => !v); setStylistOpen(false); }}>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</button>
-          </span>}
-          {cardOpen && (
-            <div className="client-card" role="dialog" aria-label="고객 카드">
-              <div className="client-card-head"><b>고객 카드</b><button type="button" className="quiet" onClick={() => setCardOpen(false)}>닫기</button></div>
-              <dl>{(Object.keys(PROFILE_LABEL) as ProfileKey[]).map(k => (
-                <div key={k} data-recent={recent.includes(k) || undefined}><dt>{PROFILE_LABEL[k]}</dt>
-                  <dd>{Array.isArray(profile[k]) ? (profile[k] as string[]).join(' · ') : showValue(k, profile[k] as string)}{recent.includes(k) && <em>방금 바뀜</em>}</dd></div>
-              ))}</dl>
-              <p className="client-consent">상담에서 알게 된 정보 저장 · <b>{consent ? '켜짐' : '꺼짐'}</b></p>
-              <a className="text-link" href="/profile?tab=size">내 정보에서 고치기 · 저장 설정</a>
-            </div>
-          )}
-        </header>
+        {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 처음 화면은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
