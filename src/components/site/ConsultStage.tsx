@@ -17,14 +17,14 @@ const RABBIT = `${ART}consult-stylist-rabbit-`;
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 */
-const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v2', 'write-v2', 'give-v1'] as const;
+const SEATED = ['0-v3', '1-v3', '2-v3', 'ear-v3', 'write-v3', 'give-v2'] as const;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5;
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [Seat, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 /** 걷는 그림 (오른쪽을 보고 가고 왼쪽을 보고 돌아온다. 왼쪽 방이면 좌우를 뒤집는다). 숫자는 한 장을 보여 주는 시간(ms) */
-const CARRY: [string, number][] = [['carry-step-a-v2', 150], ['carry-pass-v2', 100], ['carry-step-b-v2', 150], ['carry-pass-v2', 100]];
-const BACK: [string, number][] = [['return-step-v2', 160], ['return-pass-v2', 120]];
-const HAND: [string, number][] = [['handover-v2', 220], ['handover-offer-v2', 180], ['release-v2', 200]];
+const CARRY: [string, number][] = [['carry-step-a-v3', 150], ['carry-pass-v3', 100], ['carry-step-b-v3', 150], ['carry-pass-v3', 100]];
+const BACK: [string, number][] = [['return-step-v3', 160], ['return-pass-v3', 120]];
+const HAND: [string, number][] = [['handover-v3', 220], ['handover-offer-v3', 180], ['release-v3', 200]];
 const WALK_FRAMES = [...new Set([...CARRY, ...BACK, ...HAND].map(([f]) => f))];
 /** 걷는 빠르기 (px/초)와 문 앞에서 멈추는 자리 (방 가운데에서 무대 가운데 쪽으로) */
 const SPEED = 140;
@@ -141,11 +141,12 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
             : <span className="stage-door" title={DEPTS[d].ko}>{img}</span>}
         </div>;
       })}
-      {items.length > 0 && <div className="stage-shelf">
+      {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
+      <div className="stage-shelf">
         <ul>{items.slice(0, SHELF_MAX).map(cell)}</ul>
         {items.length > SHELF_MAX && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
         {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
-      </div>}
+      </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다 */}
       {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}</div>}
