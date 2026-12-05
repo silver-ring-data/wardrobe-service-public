@@ -44,7 +44,7 @@ export type ShelfItem = { key: string; title: string; pic?: string; fresh: boole
 
 /**
  * signs: 일이 준비 중인 작업실(「작업 중」 팻말). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
- * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 왼쪽 벽 문패는 처음 화면으로 간다
+ * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 처음 화면으로 간다
  */
 export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, stylist }: {
   signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
@@ -127,7 +127,8 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실">
       <div className="stage-crown" />
-      {onHome && <button type="button" className="stage-home" onClick={onHome}>처음 화면</button>}
+      {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 처음 화면으로 간다 */}
+      {onHome ? <button type="button" className="stage-title" title="처음 화면으로" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
       <div className="stage-floor" />
       <div className="stage-desk" />
       {DOORS.map(([d, x]) => {
