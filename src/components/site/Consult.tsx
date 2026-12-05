@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
-import { KEYS, readLS } from '@/components/wardrobe/storage';
+import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
 import { listLooks, saveLook, registerItem, updateItem, type Look } from '@/app/actions';
 import { readLink } from '@/app/ai-actions';
@@ -23,7 +23,7 @@ import { archiveConsultAction, deleteConsultAction, keepResultAction } from '@/a
 import { editPressingJob } from '@/app/ai-job-actions';
 import { acceptAttemptJob, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
-import { announceJobs } from './ConciergeBell';
+import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
 import { isOwnPage, OWN_PAGE_MSG, type Clip } from '@/lib/clip';
 import { attrLabels } from '@/lib/styling-fields';
@@ -32,7 +32,7 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultMap, type MapNode } from './ConsultMap';
-import { ConsultStage, type StageLog } from './ConsultStage';
+import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, KIND_NAME, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -1903,36 +1903,62 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     </div>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
-  /**
-   * 상담실 무대의 작업실 문. 작업 중(work): 그 부서에서 준비 중인 일. 결과 도착(ready): 그 부서의 마지막 일이 끝났고 그 뒤로 내가 아직 말하지 않았다.
-   * 처음 화면은 모든 상담(보관 제외, 결과는 새 답장이 있는 상담만), 상담 안은 그 상담만 본다
-   */
+  /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 처음 화면은 모든 상담(보관 제외), 상담 안은 그 상담만 본다 */
   const busyAt = (msgs: Msg[], dept: Dept) => msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept && m.state !== 'done' && !m.failed);
-  const readyAt = (msgs: Msg[], dept: Dept) => {
-    const i = msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept);
-    const m = msgs[i];
-    return m?.by === 'dept' && m.state === 'done' && m.result && !m.failed && msgs.findLastIndex(x => x.by === 'me') < i ? i : -1;
-  };
   const stageTalks = openId === HOME ? talks.filter(t => !shelf.archived.includes(t.id)) : [talk];
-  const readyTalk = (t: Talk, d: Dept) => readyAt(t.msgs, d) >= 0 && (openId !== HOME || !!t.unread);
-  const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d,
-    stageTalks.some(t => busyAt(t.msgs, d) >= 0) ? 'work' : stageTalks.some(t => readyTalk(t, d)) ? 'ready' : undefined])) as Partial<Record<Dept, 'work' | 'ready'>>;
+  const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d, stageTalks.some(t => busyAt(t.msgs, d) >= 0)])) as Partial<Record<Dept, boolean>>;
   const openStage = (d: Dept) => {
-    if (openId !== HOME) { const i = busyAt(talk.msgs, d) >= 0 ? busyAt(talk.msgs, d) : readyAt(talk.msgs, d); if (i >= 0) { setMapAt(i); jump(i); } return; }
-    const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0) ?? stageTalks.find(x => readyTalk(x, d));
+    if (openId !== HOME) { const i = busyAt(talk.msgs, d); if (i >= 0) { setMapAt(i); jump(i); } return; }
+    const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0);
     if (t) open(t.id);
   };
-  /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보낸다) */
+  /**
+   * 결과 선반: 받은 결과마다 한 칸. 아직 열어 보지 않은 결과는 리본 상자, 열어 본 결과는 대표 사진 액자다.
+   * 「열어 봄」은 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
+   * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다. 처음 화면은 모든 상담의 상자만 놓는다
+   */
+  const [seenJobs, setSeenJobs] = useState<number[] | null>(null);
+  useEffect(() => {
+    const read = () => setSeenJobs(readLS<number[] | null>(KEYS.seen, null));
+    read();
+    window.addEventListener(SEEN_EVENT, read); window.addEventListener('storage', read);
+    return () => { window.removeEventListener(SEEN_EVENT, read); window.removeEventListener('storage', read); };
+  }, []);
+  const [openedLocal, setOpenedLocal] = useState<string[]>([]);
+  const resultAt = (m: Msg): m is Extract<Msg, { by: 'dept' }> & { result: Result } => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed;
+  const isFresh = (t: Talk, i: number) => {
+    const m = t.msgs[i];
+    if (m.by !== 'dept') return false;
+    if (m.job) return !!seenJobs && !seenJobs.includes(m.job);
+    return !openedLocal.includes(`${t.id}:${i}`) && t.msgs.findLastIndex(x => x.by === 'me') < i;
+  };
+  const markOpened = (t: Talk, i: number) => {
+    const m = t.msgs[i];
+    if (m.by === 'dept' && m.job) {
+      const base = readLS<number[]>(KEYS.seen, []);
+      if (base.includes(m.job)) return;
+      const next = [...base, m.job];
+      writeLS(KEYS.seen, next); setSeenJobs(next); window.dispatchEvent(new Event(SEEN_EVENT));
+    } else setOpenedLocal(xs => [...xs, `${t.id}:${i}`]);
+  };
+  const shelfItems: ShelfItem[] = stageTalks.flatMap(t => t.msgs.flatMap((m, i) => {
+    if (!resultAt(m)) return [];
+    const fresh = isFresh(t, i);
+    if (openId === HOME && !fresh) return [];
+    return [{ key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh, dept: m.dept,
+      onOpen: () => { markOpened(t, i); if (openId === HOME) open(t.id); else { setMapAt(i); jump(i); } } }];
+  })).reverse();
+  /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
   const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
   const stageLog: StageLog | undefined = openId === HOME ? undefined
     : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
-      done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept };
+      done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
 
   return (
     <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={(chatOpen && !!text.trim()) || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage signs={stageSigns} onOpen={openStage} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
