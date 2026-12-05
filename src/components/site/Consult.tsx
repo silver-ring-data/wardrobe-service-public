@@ -1929,9 +1929,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
       {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
       <img className="desk-pen" src="/interiors/consult-pen-v1.webp" alt="" draggable={false} />
+      {/* 책상 왼쪽: 새 상담 메모지 묶음 아래에 상담 목록 수첩 */}
+      <div className="desk-left">
+      <button type="button" className="consult-new" onClick={newTalk}>
+        <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5 3 13z M9.5 4l2 2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
+        새 상담 쓰기
+      </button>
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">Concierge</p>
-        <button type="button" className="consult-new" onClick={newTalk}>+ 새 상담</button>
         <button type="button" className="consult-home-link" aria-current={openId === HOME || undefined} onClick={() => open(HOME)}>처음 화면</button>
         {showArchive && <p className="consult-archive-head">보관한 상담</p>}
         <ul>
@@ -1963,6 +1968,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {(showArchive || shelf.archived.length > 0) && <button type="button" className="consult-archive-toggle" onClick={() => setShowArchive(v => !v)}>
           {showArchive ? '상담 목록으로' : `보관함 ${talks.filter(t => shelf.archived.includes(t.id)).length}`}</button>}
       </nav>
+      </div>
 
 
       {openId === HOME ? (

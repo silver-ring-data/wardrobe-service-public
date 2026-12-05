@@ -517,7 +517,11 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
    그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복, ::after 위 · 아래 끝)에 깔고 테마 필터 · 그림자도 그 층에만 건다.
    아래 끝 조각(높이 40)은 위쪽 절반이 수첩 끝, 아래쪽 절반이 책갈피 끈이다 */
-.consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 28px 0 22px 12px; padding: 24px 16px 50px; }
+/* 새 상담: 수첩 위에 따로 놓인 메모지 묶음 (그림이 오기 전까지 종이 몇 장이 겹친 모양을 그림자로 낸다) */
+.consult-final .consult-new { flex: none; display: flex; align-items: center; gap: 8px; width: auto; margin: 26px 18px 6px 22px; padding: 13px 16px; border: 0; border-radius: 2px; font-size: 13px; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white);
+  box-shadow: 0 2px 0 -1px var(--white), 0 2px 0 0 rgb(60 40 20 / .1), 0 4px 0 -2px var(--white), 0 4px 0 -1px rgb(60 40 20 / .1), 0 8px 14px rgb(60 40 20 / .16); }
+.consult-final .consult-new:hover { transform: translateY(-1px); box-shadow: 0 2px 0 -1px var(--white), 0 2px 0 0 rgb(60 40 20 / .1), 0 4px 0 -2px var(--white), 0 4px 0 -1px rgb(60 40 20 / .1), 0 10px 16px rgb(60 40 20 / .2); }
+.consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
 .consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
@@ -1043,7 +1047,8 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .consult.consult-final { grid-template-columns: 220px 0px minmax(0, 1fr) 0px; transition: grid-template-columns .45s cubic-bezier(.2, .7, .2, 1); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 /* 칸 자리를 고정한다: 처음 화면은 지도 칸이 없어도 대화가 셋째 자리에 온다 (폭만 바뀌어 움직임이 생긴다) */
 .consult.consult-final { grid-template-rows: auto minmax(0, 1fr); }
-.consult.consult-final > .consult-list { grid-column: 1; grid-row: 2; }
+.consult.consult-final > .desk-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
+.desk-left > .consult-list { flex: 1; }
 .consult.consult-final > .consult-map { grid-column: 2; grid-row: 2; }
 .consult.consult-final > .consult-chat { grid-column: 3; grid-row: 2; }
 .consult.consult-final > .coord-dock { grid-column: 4; grid-row: 2; }
