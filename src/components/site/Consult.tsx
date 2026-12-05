@@ -661,6 +661,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     seen.current = { id: openId, n: talk.msgs.length };
     if (grew && feed.current) { pinned.current = true; feed.current.scrollTo({ top: anchorTop(feed.current), behavior: 'smooth' }); }
   }, [openId, talk.msgs.length]);
+  // 만년필: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
+  // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
+  const penRef = useRef<HTMLImageElement>(null);
+  const meN = talk.msgs.filter(m => m.by === 'me').length;
+  const seenMe = useRef({ id: openId, n: meN });
+  useEffect(() => {
+    const said = seenMe.current.id === openId && meN > seenMe.current.n;
+    seenMe.current = { id: openId, n: meN };
+    if (!said || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    penRef.current?.animate([{ translate: '0 0' }, { translate: '-22px 9px', offset: .35 }, { translate: '-4px 12px', offset: .6 }, { translate: '0 0' }], { duration: 650, easing: 'ease-in-out' });
+    const bubble = Array.from(feed.current?.querySelectorAll<HTMLElement>(':scope > li.msg-me:not(.composing) .bubble') ?? []).at(-1);
+    bubble?.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: .4 }, { clipPath: 'inset(0 0 0 0)', opacity: 1 }], { duration: 450, easing: 'ease-out' });
+  }, [openId, meN]);
 
   const now = () => new Date().toTimeString().slice(0, 5);
   /**
@@ -1901,7 +1914,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   };
 
   return (
-    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined}>
+    <div className="consult consult-final" data-layout="free" data-map={(openId !== HOME && mapOpen) || undefined} data-dock={(openId !== HOME && dockOn) || undefined} data-writing={(chatOpen && !!text.trim()) || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
       <ConsultStage busy={stageBusy} onOpen={openStage} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
@@ -1938,7 +1951,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       ) }} />
       {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
       {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
-      <img className="desk-pen" src="/interiors/consult-pen-v1.webp" alt="" draggable={false} />
+      <img ref={penRef} className="desk-pen" src="/interiors/consult-pen-v1.webp" alt="" draggable={false} />
       {/* 책상 왼쪽: 새 상담 메모지 묶음 아래에 상담 목록 수첩 */}
       <div className="desk-left">
       <button type="button" className="consult-new" onClick={newTalk}>
