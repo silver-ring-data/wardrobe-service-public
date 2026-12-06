@@ -275,11 +275,11 @@ const QUILL_BEND = [.5, .8, 1.1];
  *  더 큰 흔들림이 들어오면 새로 시작하고, 작으면 지금 흔들림을 둔다 */
 const swaying = new WeakMap<HTMLElement, { anims: Animation[]; amp: number }>();
 function swayQuill(pen: HTMLElement | null | undefined, amp: number) {
-  if (!pen || Math.abs(amp) < .4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!pen || Math.abs(amp) < .3 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const now = swaying.get(pen);
   if (now && now.anims.some(x => x.playState === 'running') && Math.abs(amp) <= now.amp) return;
   now?.anims.forEach(x => x.cancel());
-  const a = Math.max(-3, Math.min(3, amp));
+  const a = Math.max(-1.5, Math.min(1.5, amp));
   const segs = Array.from(pen.querySelectorAll<HTMLElement>('.quill-seg')).slice(1);
   const anims = segs.map((seg, i) => seg.animate([0, a, -a * .6, a * .35, -a * .15, 0].map(d => ({ rotate: `${(d * QUILL_BEND[i]).toFixed(2)}deg` })), { duration: 1200, delay: i * 45, easing: 'ease-in-out' }));
   swaying.set(pen, { anims, amp: Math.abs(a) });
@@ -764,7 +764,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       const y = Math.min(Math.max(box.getBoundingClientRect().bottom, f.top + PEN_EDGE), f.bottom - PEN_EDGE);
       const top = Math.round(y - o.top);
       // 펜이 위아래로 옮겨 가면 깃털이 따라오며 흔들린다 (처음 자리를 잡을 때는 흔들지 않는다)
-      if (last !== null) swayQuill(pen, (top - last) * .06);
+      if (last !== null) swayQuill(pen, (top - last) * .03);
       last = top;
       pen.style.setProperty('--pen-y', `${top}px`);
     };
@@ -782,7 +782,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   useEffect(() => {
     if (wasWriting.current === penWriting) return;
     wasWriting.current = penWriting;
-    swayQuill(penRef.current, penWriting ? -2 : 2);
+    swayQuill(penRef.current, penWriting ? -1 : 1);
   }, [penWriting]);
   const meN = talk.msgs.filter(m => m.by === 'me').length;
   const seenMe = useRef({ id: openId, n: meN });
