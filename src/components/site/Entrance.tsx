@@ -1,59 +1,84 @@
+import type { CSSProperties } from 'react';
 import Link from 'next/link';
-import type { Look } from '@/app/actions';
 import { NAV } from './PageFade';
 
-// 매장 입구(첫 화면). 1층 외관: 좌우 쇼윈도와 가운데 문.
-// 쇼윈도에는 살롱(룩북)에서 「쇼윈도에 걸기」한 코디를 걸고, 모자라면 최근 착샷으로 채운다 (없으면 기본 쇼윈도 그림). 문으로 들어가면 부티크(옷장), 옆의 데스크로 가면 컨시어지.
-const DEFAULT_WINDOWS = [
-  { src: '/interiors/modular-window-left-v1.webp', alt: '버건디와 핑크 코디의 겨울 쇼윈도' },
-  { src: '/interiors/modular-window-right-v1.webp', alt: '아이보리 코트 코디의 겨울 쇼윈도' },
+/* eslint-disable @next/next/no-img-element -- 매장 그림 (public/interiors, 미리 줄여 둔 파일) */
+// 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
+// 벤치는 가로등 옆에 하나씩 두어 입구를 막지 않는다. 구름은 크기를 달리해 건물 뒤로 한쪽으로 흐르고,
+// 차양 물결 자락과 나뭇잎은 바람에 살랑인다. 그림은 살롱 · 컨시어지와 같은 팔레트로 그렸다. 양옆 여백에 층 안내를 단다.
+// 건물은 서비스의 안내도다: 옥상 온실 = 살롱(룩북), 2~5층 = 옷장의 각 층, 1층 = 컨시어지.
+// 층 안내와 건물의 그 층은 같은 곳으로 가고, 어느 쪽에 마우스를 올려도 둘이 함께 밝아진다.
+const ART = '/interiors/';
+
+// 구름: 날씨 창 조각(consult-window-cloud-tile-v2)의 구름 둘(b 큰 구름 · c 납작한 구름)을 크기 · 높이 · 빠르기를 섞어 띄운다.
+// 조각 왼쪽 끝 구름은 오른쪽 끝과 이어져 잘려 있어 쓰지 않는다. flip은 좌우를 뒤집어 같은 구름이 달라 보이게 한다.
+// top · size는 장면 높이(cqh), sec는 화면을 한 번 건너는 시간, at은 처음 자리를 흩기 위한 시작 지점(초)
+const CLOUDS: { kind: 'b' | 'c'; flip?: boolean; top: number; size: number; sec: number; at: number }[] = [
+  { kind: 'b', top: 2, size: 22, sec: 260, at: 40 },
+  { kind: 'c', top: 24, size: 11, sec: 190, at: 120, flip: true },
+  { kind: 'c', top: 40, size: 15, sec: 220, at: 170 },
+  { kind: 'b', top: 12, size: 15, sec: 240, at: 210, flip: true },
+  { kind: 'c', top: 55, size: 9, sec: 170, at: 60 },
 ];
 
-export function Entrance({ looks, showcase = [] }: { looks: Look[]; showcase?: string[] }) {
-  const withShot = looks.filter(l => l.src);
-  const picked = showcase.map(id => withShot.find(l => l.id === id)).filter((l): l is Look => !!l);
-  const shots = [...picked, ...withShot.filter(l => !picked.includes(l))].slice(0, 2);
+type Floor = { key: string; no: string; name: string; desc: string; href: string; side: 'left' | 'right' };
+// 위에서 아래 순서. 옷장 층 이름은 ITEM_FLOORS(src/lib/wardrobe.ts)와 같다
+const FLOORS: Floor[] = [
+  { key: 'salon', no: '6', name: 'THE SALON', desc: '룩북', href: '/lookbook', side: 'left' },
+  { key: 'f5', no: '5', name: 'JEWELLERY', desc: '주얼리', href: '/wardrobe#floor-5', side: 'right' },
+  { key: 'f4', no: '4', name: 'ACCESSORIES', desc: '패션 소품', href: '/wardrobe#floor-4', side: 'left' },
+  { key: 'f3', no: '3', name: 'SHOES & BAGS', desc: '슈즈 · 백', href: '/wardrobe#floor-3', side: 'right' },
+  { key: 'f2', no: '2', name: 'CLOTHES', desc: '의류', href: '/wardrobe#floor-2', side: 'left' },
+  { key: 'concierge', no: '1', name: 'CONCIERGE', desc: '상담', href: '/ai', side: 'right' },
+];
+
+/** 나무: 여름 줄기 위에 잎 덩어리 셋을 겹쳐, 잎마다 따로 살랑인다 (겨울 줄기는 눈 오는 날에 쓴다, #212) */
+function Tree({ side }: { side: 'left' | 'right' }) {
   return (
-    <main className="entrance">
-      <div className="maison-building modular-building storefront">
-        <div className="building-crown" aria-hidden="true"><span>Maison Eun</span></div>
-        <section className="sketch-floor" data-floor={1} aria-label="매장 입구">
-          <div className="sketch-floor-scene">
-            {[0, 1].map(i => {
-              const shot = shots[i];
-              return (
-                <div key={i} className={'building-window ' + (i ? 'is-right' : 'is-left')} data-shot={!!shot}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {shot ? <img src={shot.src} alt={`${shot.title} 착샷`} /> : <img src={DEFAULT_WINDOWS[i].src} alt={DEFAULT_WINDOWS[i].alt} />}
-                  {shot && <Link transitionTypes={NAV} className="window-plate" href="/lookbook"><small>{picked.includes(shot) ? 'IN THE WINDOW' : 'THIS WEEK'}</small>{shot.title}</Link>}
-                </div>
-              );
-            })}
-            {/* 가운데 문: 부티크로 들어간다 */}
-            <Link transitionTypes={NAV} className="building-door-glass entrance-door" href="/wardrobe" aria-label="부티크 둘러보기">
-              <span>ENTER<small>부티크 둘러보기</small></span>
-            </Link>
-          </div>
-        </section>
+    <span className={`plan-tree is-${side}`} aria-hidden>
+      <img src={`${ART}entrance-tree-trunk-summer-v2-oak.webp`} alt="" draggable={false} />
+      {(['a', 'b', 'c'] as const).map(k => <img key={k} className={`is-${k}`} src={`${ART}entrance-tree-leaves-${k}-v4-hedge.webp`} alt="" draggable={false} />)}
+    </span>
+  );
+}
+
+export function Entrance() {
+  return (
+    <main className="entrance-plan" aria-label="매장 입구">
+      {CLOUDS.map((c, i) => (
+        <span key={i} className={`plan-cloud is-${c.kind}${c.flip ? ' is-flip' : ''}`} aria-hidden
+          style={{ '--top': `${c.top}cqh`, '--size': `${c.size}cqh`, animationDuration: `${c.sec}s`, animationDelay: `-${c.at}s` } as CSSProperties} />
+      ))}
+      <span className="plan-ground" aria-hidden />
+      {/* 정원: 건물 양옆으로 나무 · 울타리 · 수풀 화단을 뒤에서 앞 순서로 쌓는다 */}
+      <Tree side="left" />
+      <Tree side="right" />
+      <span className="plan-fence is-left" aria-hidden />
+      <span className="plan-fence is-right" aria-hidden />
+      <span className="plan-hedge is-left" aria-hidden />
+      <span className="plan-hedge is-right" aria-hidden />
+      <img className="plan-prop plan-lamp is-left" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
+      <img className="plan-prop plan-lamp is-right" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
+      <div className="plan-building">
+        <img src={`${ART}entrance-boutique-v2-pump.webp`} alt="Maison Eun 매장 건물" draggable={false} />
+        <img className="plan-valance" src={`${ART}entrance-awning-valance-v1.webp`} alt="" draggable={false} />
+        {FLOORS.map(f => (
+          <Link key={f.key} transitionTypes={NAV} className={`plan-spot is-${f.key}`} href={f.href} aria-label={`${f.no}F ${f.name} · ${f.desc}`} />
+        ))}
       </div>
-      {/* 들어와서 고르기: 옷을 먼저 구경할지, 컨시어지 데스크에서 상담할지, 살롱에서 남겨 둔 룩을 볼지 */}
-      <nav className="entrance-choices" aria-label="어디로 안내해 드릴까요">
-        <Link transitionTypes={NAV} href="/wardrobe" className="entrance-choice">
-          <span className="eyebrow">THE BOUTIQUE</span>
-          <b>옷 먼저 둘러보기</b>
-          <small>진열된 옷을 둘러보시고 Styling room에 담아 보세요.</small>
+      <img className="plan-prop plan-planter is-left" src={`${ART}entrance-planter-v1.webp`} alt="" draggable={false} />
+      <img className="plan-prop plan-planter is-right" src={`${ART}entrance-planter-v1.webp`} alt="" draggable={false} />
+      <img className="plan-prop plan-bench is-left" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
+      <img className="plan-prop plan-bench is-right" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
+      {FLOORS.map(f => (
+        <Link key={f.key} transitionTypes={NAV} className={`plan-note is-${f.key} is-${f.side}`} href={f.href} tabIndex={-1} aria-hidden>
+          <span className="plan-note-text">
+            <b><i>{f.no === '6' ? 'RF' : `${f.no}F`}</i>{f.name}</b>
+            <small>{f.desc}</small>
+          </span>
+          <span className="plan-note-line" />
         </Link>
-        <Link transitionTypes={NAV} href="/ai" className="entrance-choice">
-          <span className="eyebrow">CONCIERGE DESK</span>
-          <b>컨시어지에게 상담받기</b>
-          <small>오늘의 코디, 착샷, 구매 상담을 도와 드려요.</small>
-        </Link>
-        <Link transitionTypes={NAV} href="/lookbook" className="entrance-choice">
-          <span className="eyebrow">THE SALON</span>
-          <b>살롱에서 룩 펼쳐 보기</b>
-          <small>모아 두신 룩을 넘겨 보시고, 쇼윈도에 걸 룩을 골라 보세요.</small>
-        </Link>
-      </nav>
+      ))}
     </main>
   );
 }

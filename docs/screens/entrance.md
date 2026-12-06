@@ -1,9 +1,48 @@
 # 입구 (`/`)
 
-첫 화면 = 매장 입구(1층 외관).
+첫 화면 = 매장 입구. 아이보리 벽지(살롱 · 컨시어지와 같은 `salon-wall-tile-v1`) 위에 매장 건물을 정면으로 세우고, 양옆에 층 안내를 단다. 건물이 곧 서비스의 안내도다.
 
 코드: `src/app/page.tsx` · `src/components/site/Entrance.tsx` · `src/styles/building.css`의 「매장 입구」 규칙
 
-- 좌우 쇼윈도에 살롱(룩북)에서 고른 룩을 건다 (`app_state`의 `showcase`, 최대 2개). 모자라면 최근 착샷으로 채운다.
-- 가운데 문은 부티크(옷장), 그 아래에서 옷장과 컨시어지 중에 고른다.
-- 옷장 화면에서는 1층을 빼고 2층 아래에 외관 그림만 둔다.
+## 층 안내
+
+| 층 | 안내 | 가는 곳 |
+|---|---|---|
+| RF | THE SALON · 룩북 | `/lookbook` |
+| 5F | JEWELLERY · 주얼리 | `/wardrobe#floor-5` |
+| 4F | ACCESSORIES · 패션 소품 | `/wardrobe#floor-4` |
+| 3F | SHOES & BAGS · 슈즈 · 백 | `/wardrobe#floor-3` |
+| 2F | CLOTHES · 의류 | `/wardrobe#floor-2` |
+| 1F | CONCIERGE · 상담 | `/ai` |
+
+- 건물의 그 층(`.plan-spot`)과 양옆 명패(`.plan-note`)는 같은 곳으로 가고, 어느 쪽에 마우스를 올려도 둘이 함께 밝아진다(`:has()`).
+- 옷장 층 이름은 `ITEM_FLOORS`(`src/lib/wardrobe.ts`)와 같다. `#floor-N`은 옷장 화면이 그 층으로 바로 연다.
+- 명패는 지금 한 줄(층 · 이름 · 설명)이다. 두 줄이 들어가는 명패 그림을 GPT에 다시 요청해 두었다(`handoff/gpt.md`).
+
+## 장면
+
+- 뒤에서 앞 순서: 구름 → 돌바닥 → 나무 → 울타리 → 수풀 화단 → 가로등 → 건물 → 화분 · 벤치 → 명패.
+- 모든 소품은 건물 밑변(`--base`)에 맞춰 세운다. 위치 · 크기는 장면 높이 단위(`cqh`)다.
+- 움직임: 구름 다섯 개가 크기 · 높이 · 빠르기를 달리해 한쪽으로 흐르고, 차양 아래 물결 띠와 나뭇잎 세 덩어리가 바람에 살랑인다. 움직임 줄이기 설정에서는 멈춘다.
+- 다른 테마(누아르 · 갤러리)는 `--scene` 필터와 `--wall-tint`로 장면 전체를 덮는다.
+
+## 그림
+
+그림은 GPT가 그렸고, 몇 장은 룩북 · 컨시어지 색에 맞춰 Claude가 색만 바꿨다(이름 끝 `-oak` · `-pump` · `-hedge`). 모양 · 캔버스는 원래 그림과 같아, 날씨 덧그림은 원래 그림 기준으로 그린다.
+
+| 파일 | 원래 그림 | 바꾼 색 |
+|---|---|---|
+| `entrance-boutique-v2-pump` | `entrance-boutique-v2` | 나무(문 · 창틀 · 온실 틀)는 룩북 독서대의 오크, 돌벽은 룩북 하이힐 북엔드의 크림색 |
+| `entrance-lamp-v1-oak` · `entrance-bench-v1-oak` · `entrance-fence-v1-oak` | 각 `-v1` | 청동 · 황동 금속을 짙은 오크 무광으로(벤치 나무 판은 독서대 오크) |
+| `entrance-concierge-plaque-v1-oak` | `entrance-concierge-plaque-v1` | 금색 테두리를 오크 무광, 안쪽 판을 아이보리로. 투명 여백을 잘라 589×118 |
+| `entrance-tree-leaves-{a,b,c}-v4-hedge` | 각 `-v4` | 잎 초록을 화단(`entrance-hedge-v2`)의 올리브 초록과 명암으로 |
+| `entrance-tree-trunk-summer-v2-oak` | `entrance-tree-trunk-summer-v2` | 회색 베이지 줄기를 오크 계열로 |
+
+그대로 쓰는 그림: `entrance-awning-valance-v1`(차양 띠, 건물 원본 (94, 806)), `entrance-planter-v1`, `entrance-hedge-v2`, `entrance-paving-tile-v1`, 구름 `consult-window-cloud-tile-v2`.
+
+- 그림은 무광으로 쓴다. 반짝이는 금속 · 에나멜 광택은 룩북 · 컨시어지에서도 뺐다.
+- 날씨 · 시간에 따라 장면을 바꾸는 일은 이슈 #212.
+
+## 예전과 달라진 것
+
+- 2026-12-07: 쇼윈도(살롱에서 고른 룩 두 벌을 1층 창에 거는 것)와 「옷장 · 컨시어지 고르기」를 없애고 건물 안내도로 바꿨다. 룩북의 「쇼윈도에 걸기」(`app_state`의 `showcase`)는 아직 남아 있지만 입구에 보이지 않는다. 정리는 따로 정한다.
