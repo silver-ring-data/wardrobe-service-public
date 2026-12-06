@@ -55,7 +55,9 @@ export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number;
 /** 결과가 올 때 문이 열려 있는 시간 · 상자를 풀 때 열린 상자를 보이는 시간 · 편지를 내미는 시간 (ms) */
 const OUT_MS = 700;
 const UNWRAP_MS = 380;
-const GIVE_MS = 450;
+const GIVE_MS = 1200;
+/** 답이 「작성 중」 없이 바로 붙었을 때, 편지를 내밀기 전에 쓰는 자세를 보이는 시간 (ms). 답장 글은 기다리지 않고 바로 보인다 */
+const SCRIBBLE_MS = 1000;
 /** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
 const EAR_MS = 550;
 /** 선반에 한 번에 보이는 칸 수 (더 많으면 「전체」로 펼친다) */
@@ -80,6 +82,10 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   /** 선반에 내놓은 결과 수: 새 결과의 상자는 문이 열렸다 닫힌 뒤에 올라간다 */
   const [shown, setShown] = useState(log?.done ?? 0);
   const [give, setGive] = useState(false);
+  /** 답이 바로 붙어 「작성 중」이 없었을 때 잠깐 쓰는 자세. wrote: 마지막 답 뒤로 「작성 중」이 있었는지 */
+  const [scribble, setScribble] = useState(false);
+  const wrote = useRef(false);
+  useEffect(() => { if (writing) wrote.current = true; }, [writing]);
   const [unwrap, setUnwrap] = useState<string | null>(null);
   const [all, setAll] = useState(false);
   const still = useRef(false);
@@ -99,15 +105,16 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   }, []);
 
   // 답장을 쓰는 동안 쓰는 자세 넷을 차례로 돈다 (움직임 줄이기 설정이면 첫 자세에 머문다)
+  const penning = writing || scribble;
   useEffect(() => {
-    if (!writing) return;
+    if (!penning) return;
     let k = 0, t = window.setTimeout(() => setPen(WRITE[0][0]), 0);
     if (!still.current) {
       const tick = () => { k = (k + 1) % WRITE.length; setPen(WRITE[k][0]); t = window.setTimeout(tick, WRITE[k][1]); };
       t = window.setTimeout(tick, WRITE[0][1]);
     }
     return () => window.clearTimeout(t);
-  }, [writing]);
+  }, [penning]);
 
   // 내 말이 붙으면 한쪽 귀를 기울이고, 새 일을 맡기면 그 방까지 다녀온다. 다른 상담으로 옮긴 것은 치지 않는다
   const seen = useRef(log);
@@ -118,9 +125,15 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     if (talk == null || !prev || prev.talk !== talk || still.current || !(done! > prev.done && doneDept)) { if (talk != null) at(0, () => setShown(done!)); }
     if (talk == null || !prev || prev.talk !== talk || still.current) return;
     if (mine! > prev.mine) { at(0, () => setEar(true)); at(EAR_MS, () => setEar(false)); }
-    // 내 말과 답이 함께 붙으면 귀를 기울인 뒤에 편지를 내민다
+    // 답이 붙으면 쓰고 나서 편지를 내민다. 「작성 중」으로 이미 썼으면 바로 내밀고, 답이 바로 붙었으면 잠깐 쓴 뒤에 내민다.
+    // 내 말과 답이 함께 붙으면 귀를 기울인 뒤에 시작한다
     const after = mine! > prev.mine ? EAR_MS : 0;
-    if (said! > prev.said) { at(after, () => setGive(true)); at(after + GIVE_MS, () => setGive(false)); }
+    if (said! > prev.said) {
+      const pen = wrote.current ? 0 : SCRIBBLE_MS;
+      wrote.current = false;
+      if (pen) { at(after, () => setScribble(true)); at(after + pen, () => setScribble(false)); }
+      at(after + pen, () => setGive(true)); at(after + pen + GIVE_MS, () => setGive(false));
+    }
     if (done! > prev.done && doneDept) {
       const who = STAFF[doneDept];
       if (!who) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
@@ -157,7 +170,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 기록 수가 바뀔 때만 본다
   }, [talk, depts, mine, done, said]);
 
-  const seat: Seat = ear ? 3 : give ? 5 : writing ? pen : blink;
+  const seat: Seat = ear ? 3 : give ? 5 : penning ? pen : blink;
   // 문이 열렸다 닫히는 동안에는 새 상자(맨 앞 칸)를 아직 올리지 않는다
   const items = (done ?? 0) > shown && shelf[0]?.fresh ? shelf.slice(1) : shelf;
   const openItem = (x: ShelfItem) => {
