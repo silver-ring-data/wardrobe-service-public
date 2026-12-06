@@ -1,6 +1,6 @@
 'use client';
 // 코디 보드 (컨시어지 전용): 코디에 넣을 옷을 한곳에 모은다. 재료는 세 가지다.
-// 가진 옷 · 찜한 옷(Hold와 이 상담에서 판정한 옷) · 없는 옷(글로 적는 예시 옷).
+// 가진 옷 · 찜한 옷(찜해 둔 옷과 이 상담에서 판정한 옷) · 없는 옷(글로 적는 예시 옷).
 // 가진 옷 · 찜한 옷은 위에 대분류 · 중분류 · 소분류 세 칸, 그 아래 이름 찾기 칸(옷장 검색창과 같은 모양)으로 거른다.
 // 창을 따로 띄우지 않고 물음 말풍선 안에서 펼친다. 옷장의 Styling room은 평소 입을 옷을 맞추는 곳이라 따로 둔다.
 import { useState } from 'react';
@@ -15,7 +15,7 @@ const SLOTS = ['상의', '하의', '아우터', '원피스', '신발', '가방',
 const MAX_EXTRAS = 4;
 const short = (s: string) => (s.length > 14 ? s.slice(0, 13) + '…' : s);
 
-/** 이 상담에서 판정한 옷: 담으면 Hold에 맡겨 고민 중인 옷이 된다 (take가 Hold 옷 id를 돌려준다, 상품컷을 만드는 중이면 null) */
+/** 이 상담에서 판정한 옷: 담으면 찜한 옷이 된다 (take가 찜한 옷 id를 돌려준다, 상품컷을 만드는 중이면 null) */
 export type Judged = { key: string; name: string; src: string; take: () => Promise<number | null> };
 /** 바로 담는 묶음: 방금 나온 옷 · Styling room에 담아 둔 옷 · 받은 코디 */
 export type QuickGroup = { label: string; ids: number[]; extras?: Extra[] };

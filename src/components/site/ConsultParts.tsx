@@ -50,7 +50,7 @@ export type Result =
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
-  /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 Hold로 옮김, repair: 수선 결과 */
+  /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
 
@@ -93,7 +93,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 Hold에 맡아 두었어요.', '아직 사지 않은 옷이라 옷장의 Hold에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
   : r.redone ? ['검수 기준에 조금 못 미쳐 다시 맡기신 사진이에요.'] : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */

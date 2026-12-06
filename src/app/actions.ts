@@ -80,8 +80,8 @@ export async function listLooks(): Promise<Look[] | null> {
 export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string; extras?: Extra[] }): Promise<Result & { id?: string }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  // Hold의 옷(아직 사지 않은 옷)은 옷장에 없어 룩북에서 보이지 않는다
-  if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. Hold에서 「샀어요」를 누르신 뒤 담아 주세요.' };
+  // 찜한 옷(아직 사지 않은 옷)은 옷장에 없어 룩북에서 보이지 않는다
+  if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. 찜한 옷에서 「샀어요」를 누르신 뒤 담아 주세요.' };
   // 예시 옷이 있을 때만 extras 칸을 쓴다 (룩북에 「예시 옷 포함」 딱지가 붙는다)
   const extras = cleanExtras(look.extras);
   const { data, error } = await adminClient().from('outfits')
