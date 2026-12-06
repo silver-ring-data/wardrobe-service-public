@@ -6,6 +6,16 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-06 컨시어지 첫 화면 (브랜치 `feat/no-home`)
+
+지우기 직전 커밋: `17d0117`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| 첫 화면 (`openId === HOME`일 때의 `consult-home`) | `src/components/site/Consult.tsx` | `/ai`에 들어오면 인사 · 맡길 일 버튼 · 「확인할 것」 · 「보관한 자료」 · 리허설 링크를 보였다 | 들어오면 빈 새 상담을 여는 것으로 바꿈. 확인할 일은 상담 목록 표시가 이미 보인다 |
+| `keptPapers` · `goPaper` · `startFlow` | `src/components/site/Consult.tsx` | 보관한 결과 목록, 그 결과로 가기, 첫 화면 일 버튼으로 새 상담 시작 | 첫 화면에서만 썼다 |
+| `.consult-home*` · `.home-*` · `.consult-home-link` | `src/styles/letters.css` | 첫 화면 꾸밈 | 첫 화면과 함께 |
+
 ## 2026-12-06 책상 만년필 그림 (브랜치 `docs/gpt-quill`)
 
 지우기 직전 커밋: `7f40502`.
