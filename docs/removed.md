@@ -6,6 +6,61 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-07 무대 날씨 창과 오늘 코너 (브랜치 `chore/remove-stage-window`)
+
+지우기 직전 커밋: `48e9053`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `src/components/site/StageWindow.tsx`, `letters.css`의 `.stage-window*` · `.stage-today*` · `sky-*` 애니메이션 | 컨시어지 무대 | 무대 왼쪽 벽의 날씨 창(오늘 예보에 따라 하늘 · 구름 · 비 · 눈)과 이젤의 폴라로이드 · 장소 · 기온 메모 | 날씨는 컨시어지에서 큰 정보가 아니고, 창을 토끼 뒤로 옮겨 봤지만 결국 원래처럼 벽에 「Concierge」 글자만 두기로 했다(주인 결정) |
+| `todayWeather`, `SkyNow`(`src/lib/weather.ts`), `/ai` 페이지의 오늘 예보 받기 | 서버 | 무대 창에 넘길 오늘 예보 | 창을 지워 쓰는 곳이 없다. 코디 추천의 그날 날씨(`dayWeather`)는 그대로 |
+| 오늘 코너에서 시작하는 코디 추천(`Draft.askEvent`, 입을 자리 칩 물음, `todayAsk` · `afterOpen`) | `Consult.tsx` | 폴라로이드를 누르면 오늘 날짜 · 장소 · 날씨를 채우고 입을 자리만 묻는 코디 추천 | 들어갈 곳(폴라로이드)이 없어졌다. 오늘 코디는 다음에 다시 만든다 |
+| `consult-window-frame-v3` · `consult-window-sky-{day,grey}-v2` · `consult-window-{cloud,rain,snow}-tile-v2` · `consult-window-polaroid-v1` · `consult-window-memo-v1` · `consult-today-easel-v1` (`.webp`) | `public/interiors/` | 창틀 · 하늘 · 날씨 조각, 폴라로이드 · 메모 · 이젤 | 위와 같다 |
+
+## 2026-12-07 무대 책상 명패 · 만년필 v1 · 책 더미 (브랜치 `feat/dock-art`)
+
+지우기 직전 커밋: `f78c806`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `consult-desk-books-v2.webp` (지우기 직전 커밋 `ffd387f`) | `public/interiors/` | 스타일리스트 오른쪽 책상 위의 책 더미 | 화면에 놓고 보니 책상이 붐벼 빼기로 함. 만년필만 남긴다 |
+| `consult-desk-nameplate-v1.webp` · `consult-desk-pen-v1.webp` | `public/interiors/` | 스타일리스트 왼쪽의 황동판 명패, 오른쪽에 가로로 눕힌 만년필 | 금색 황동이 무대와 어울리지 않아 「작업 중」 팻말 결의 오크 명패(`-v2`)로, 만년필은 토끼 쪽에 앞뒤로 눕힌 모습(`-v2`)으로 바꿈 |
+
+## 2026-12-06 날씨 창 v1 그림 (브랜치 `feat/today-corner`)
+
+지우기 직전 커밋: `b6355d6`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `consult-window-frame-v1.webp` · `consult-window-sky-{clear,cloud,rain,snow}-v1.webp` | `public/interiors/` | 무대 왼쪽 벽의 네 칸 나무 창과 날씨별 하늘 한 장 | 창을 양 끝의 크림색 창(`frame-v3`)으로 바꾸고, 하늘은 바탕과 움직이는 조각(`-v2`)으로 나눔 |
+
+## 2026-12-06 컨시어지 결과 보관 (브랜치 `feat/no-result-keep`)
+
+지우기 직전 커밋: `a91bf3f`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| 결과 말풍선의 「보관」 버튼 · `toggleKeep` | `src/components/site/Consult.tsx` | 결과 하나에 보관 표시를 했다 | 쓰지 않았고, 모아 보던 첫 화면도 지웠다. 받은 결과는 무대 선반에 모이고, 남길 것은 상담째 보관한다 |
+| `keepResult` · `keepResultAction` | `src/lib/consult-shelf.ts`, `src/app/ai-job-actions.ts` | `app_state`의 `concierge_shelf.kept`에 의뢰 번호를 저장했다 | 위와 같다. 저장된 `kept` 값은 읽지 않고, 다음 저장 때 빠진다 |
+
+## 2026-12-06 컨시어지 첫 화면 (브랜치 `feat/no-home`)
+
+지우기 직전 커밋: `17d0117`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| 첫 화면 (`openId === HOME`일 때의 `consult-home`) | `src/components/site/Consult.tsx` | `/ai`에 들어오면 인사 · 맡길 일 버튼 · 「확인할 것」 · 「보관한 자료」 · 리허설 링크를 보였다 | 들어오면 빈 새 상담을 여는 것으로 바꿈. 확인할 일은 상담 목록 표시가 이미 보인다 |
+| `keptPapers` · `goPaper` · `startFlow` | `src/components/site/Consult.tsx` | 보관한 결과 목록, 그 결과로 가기, 첫 화면 일 버튼으로 새 상담 시작 | 첫 화면에서만 썼다 |
+| `.consult-home*` · `.home-*` · `.consult-home-link` | `src/styles/letters.css` | 첫 화면 꾸밈 | 첫 화면과 함께 |
+
+## 2026-12-06 책상 만년필 그림 (브랜치 `docs/gpt-quill`)
+
+지우기 직전 커밋: `7f40502`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `consult-pen-v2.webp` | `public/interiors/` | 컨시어지 대화 편지지 오른쪽에 놓인 만년필 | 작업실 부엉이의 깃털펜(`consult-quill-v1.webp`)으로 바꿈 |
+
 ## 2026-12-06 흐름 지도 (브랜치 `chore/remove-flow-map`)
 
 지우기 직전 커밋: `a68ba17` (#178 브랜치).

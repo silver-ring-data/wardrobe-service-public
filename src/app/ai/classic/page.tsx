@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: '컨시어지 · 예전 화면' };
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
   const openId = Number(await open) || undefined;
-  // Hold에 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
+  // 찜해 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
   const [status, jobs, { items: owned, mode }, held] = await Promise.all([getAiStatus(), listAiJobs(), getItems(), getHeld()]);
   const items = [...owned, ...held];
   // 로컬 모드 개발 서버에서는 예시 요청으로 화면 배치를 확인한다 (?demo=busy·away·guest·empty로 장면을 고른다)

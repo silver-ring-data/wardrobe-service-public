@@ -477,7 +477,7 @@ type Job = {
     fill?: string; extras?: Extra[];
     /** 코디 추천: 입을 날짜 · 장소와 앱이 찾은 그날 날씨 한 줄 (src/lib/weather.ts) */
     date?: string; place?: string; weather?: string;
-    /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). Hold에서 다시 맡긴 판정이면 held_from에 그 Hold 옷의 요청 번호 (이슈 #160) */
+    /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). 찜한 옷에서 다시 맡긴 판정이면 held_from에 그 찜한 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
     /** 앞 판정에 대한 주인의 이의 (src/lib/ai-jobs.ts의 Appeal) */
     appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
@@ -486,7 +486,7 @@ type Job = {
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
-/** 옷장 요약을 받는다. held: true는 Hold에 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
+/** 옷장 요약을 받는다. held: true는 찜해 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
 async function wardrobe(owned = false) {
   // body: 구매 판단에만 쓰는 체형 · 치수 (이슈 #152). 옷 요약의 measures는 실측(cm), fit_ref는 잘 맞는 기준 옷이다
   const r = await (await api('/api/worker/wardrobe')).json() as { items: Brief[]; style: Record<string, unknown>; body?: Record<string, unknown> };
@@ -608,7 +608,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     '- 주인의 스타일 정보에서 피하는 것은 코디에 쓰지 않고, 선호 분위기와 퍼스널 컬러를 판단에 참고한다',
     ...BUY_CONTEXT_RULES,
     ...FIT_RULES,
-    ...(job.input.held_from ? ['- 이 옷은 주인이 Hold에 두고 고민하던 옷이고, 첨부 사진은 앞서 만든 상품컷이다. 메모에는 그 뒤에 알게 된 실측 · 판매자 답이 있을 수 있다. 메모를 가장 우선해 다시 판단한다'] : []),
+    ...(job.input.held_from ? ['- 이 옷은 주인이 찜해 두고 고민하던 옷이고, 첨부 사진은 앞서 만든 상품컷이다. 메모에는 그 뒤에 알게 된 실측 · 판매자 답이 있을 수 있다. 메모를 가장 우선해 다시 판단한다'] : []),
     '',
     ...styleLines(style, true),
     ...bodyLines(body),
@@ -1168,9 +1168,9 @@ async function runJob(job: Job) {
       return;
     }
     if (job.kind !== 'purchase') throw new Error('아직 준비해 드릴 수 없는 종류의 요청이에요.');
-    // Hold 준비: 판단 없이 분석과 후보 상품컷만 만든다. 검수에서 떨어져도 만든 사진을 쓴다(주인이 Hold에서 보고 정한다)
+    // 찜 준비: 판단 없이 분석과 후보 상품컷만 만든다. 검수에서 떨어져도 만든 사진을 쓴다(주인이 찜한 옷에서 보고 정한다)
     if (job.input.mode === 'hold') {
-      log(`작업 #${job.id} Hold 준비 시작`);
+      log(`작업 #${job.id} 찜 준비 시작`);
       const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
       const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
         [photo], ANALYSIS_SCHEMA, work, 'analysis');
@@ -1182,7 +1182,7 @@ async function runJob(job: Job) {
       const { path: image, bounds } = await uploadFile(job.id, file, 'candidates');
       const attrs = Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes'));
       await post({ action: 'done', kind: 'purchase', result: { candidate: { name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, image, bounds, attrs } } });
-      log(`작업 #${job.id} 완료: Hold에 담음`);
+      log(`작업 #${job.id} 완료: 찜한 옷에 담음`);
       return;
     }
     log(`작업 #${job.id} 살까 말까 시작`);
@@ -1196,8 +1196,8 @@ async function runJob(job: Job) {
     const { items, style, body } = await wardrobe(true);
     log('  판단·코디');
     const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body), [photo], PURCHASE_SCHEMA, work, 'purchase');
-    // Hold에서 다시 맡긴 판정은 이미 상품컷이 있어 다시 만들지 않는다
-    // 이의로 다시 본 판정도 상품컷을 만들지 않는다 (Hold에 둘 때 만든다)
+    // 찜한 옷에서 다시 맡긴 판정은 이미 상품컷이 있어 다시 만들지 않는다
+    // 이의로 다시 본 판정도 상품컷을 만들지 않는다 (찜할 때 만든다)
     const candidate = job.input.held_from || job.input.appeal ? null : await candidateCut(job.id, a, photo, job.input.memo, work);
     const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, ...(candidate ? { candidate } : {}) };
     await post({ action: 'done', kind: 'purchase', result });

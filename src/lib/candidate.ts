@@ -37,7 +37,7 @@ export const jobOfCandidate = (id: number) => -id - CANDIDATE_ID_BASE;
 
 export const isCandidateId = (id: number) => id <= -CANDIDATE_ID_BASE;
 
-// ── Hold의 진행 (src/lib/holding.ts, 이슈 #160) ──────
+// ── 찜한 옷의 진행 (src/lib/holding.ts, 이슈 #160) ──────
 /** 고민 중 · 판매자 답 기다림 · 주문함. 주문한 옷이 오면 「샀어요」 또는 「맞지 않았어요」로 끝낸다 */
 export type HoldStage = 'thinking' | 'asking' | 'ordered';
 export const HOLD_STAGES: [HoldStage, string][] = [['thinking', '고민 중'], ['asking', '판매자 답 기다림'], ['ordered', '주문했어요']];
@@ -46,15 +46,15 @@ export const isHoldStage = (v: unknown): v is HoldStage => HOLD_STAGES.some(([k]
 export const MAX_REFS = 5;
 export const HOLD_NOTE_MAX = 600;
 /**
- * Hold 옷마다 쌓는 기록. notes는 실측 · 판매자 답처럼 나중에 알게 된 것, refs는 같은 옷으로 보이는 다른 글 링크.
- * verdict는 Hold에서 다시 맡긴 판정의 결과, judging은 판정을 맡겨 둔 요청 번호(결과가 오면 지운다)
+ * 찜한 옷마다 쌓는 기록. notes는 실측 · 판매자 답처럼 나중에 알게 된 것, refs는 같은 옷으로 보이는 다른 글 링크.
+ * verdict는 찜한 옷에서 다시 맡긴 판정의 결과, judging은 판정을 맡겨 둔 요청 번호(결과가 오면 지운다)
  */
 export type HoldInfo = {
   stage: HoldStage; notes: string; refs: string[]; source_url: string;
   verdict?: { job: number; verdict: 'buy' | 'think' | 'skip'; headline: string };
   judging?: number;
 };
-/** 화면에 넘기는 Hold 옷: 옷장 옷 모양에 Hold 기록을 붙인다 */
+/** 화면에 넘기는 찜한 옷: 옷장 옷 모양에 찜한 옷 기록을 붙인다 */
 export type HeldItem = Item & { hold: HoldInfo };
 export const holdOf = (it: Item): HoldInfo | undefined => (it as Partial<HeldItem>).hold;
 
