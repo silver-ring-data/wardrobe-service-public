@@ -267,6 +267,8 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 /** 결과 뒤 이어 묻는 말풍선: 옷 등록하기(구매함 · 구매 안 함) · 정보 수정(서식). at은 그 결과 말풍선의 자리, done이면 버튼을 거둔다 */
 /** 답장 위치: 이번 차례의 시작을 대화 칸 위에서 이만큼 띄워 둔다 (px) */
 const ANCHOR_GAP = 24;
+/** 만년필 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
+const PEN_EDGE = 16;
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
@@ -731,15 +733,31 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   // 만년필: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
   const penRef = useRef<HTMLImageElement>(null);
-  // 쓰기 시작하면 펜이 입력칸 높이로 내려와 펜촉이 입력칸 아래쪽을 향한다(--pen-y). 입력칸 위치는 그때 한 번 잰다
   const penWriting = chatOpen && !!text.trim();
+  // 펜촉은 위를 향하고, 내 마지막 말풍선의 아래 끝 높이(--pen-y)를 따라간다. 쓰는 중이면 입력칸 아래 끝이다.
+  // 대화를 스크롤하거나 말 높이가 바뀌면 다시 재고, 말풍선이 편지지 밖으로 나가면 편지지 위 · 아래 끝에 머문다
   useLayoutEffect(() => {
-    const pen = penRef.current, box = textRef.current;
-    if (!pen) return;
-    if (!penWriting || !box || !(pen.offsetParent instanceof HTMLElement)) { pen.style.removeProperty('--pen-y'); return; }
-    const r = box.getBoundingClientRect(), o = pen.offsetParent.getBoundingClientRect();
-    pen.style.setProperty('--pen-y', `${Math.round(r.bottom - o.top - 270)}px`);
-  }, [penWriting]);
+    const pen = penRef.current, el = feed.current;
+    if (!pen || !el) { pen?.style.removeProperty('--pen-y'); return; }
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const host = pen.offsetParent;
+      const box = el.querySelector<HTMLElement>(':scope > li.composing textarea') ?? Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me .bubble')).at(-1);
+      if (!box || el.hidden || !(host instanceof HTMLElement)) { pen.style.removeProperty('--pen-y'); return; }
+      const f = el.getBoundingClientRect(), o = host.getBoundingClientRect();
+      const y = Math.min(Math.max(box.getBoundingClientRect().bottom, f.top + PEN_EDGE), f.bottom - PEN_EDGE);
+      pen.style.setProperty('--pen-y', `${Math.round(y - o.top)}px`);
+    };
+    const later = () => { if (!raf) raf = requestAnimationFrame(place); };
+    place();
+    const ro = new ResizeObserver(later);
+    ro.observe(el);
+    Array.from(el.children).forEach(c => ro.observe(c));
+    el.addEventListener('scroll', later, { passive: true });
+    window.addEventListener('resize', later);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); el.removeEventListener('scroll', later); window.removeEventListener('resize', later); };
+  }, [openId, talk.msgs.length, chatOpen]);
   const meN = talk.msgs.filter(m => m.by === 'me').length;
   const seenMe = useRef({ id: openId, n: meN });
   useEffect(() => {
