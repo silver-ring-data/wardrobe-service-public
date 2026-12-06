@@ -2,9 +2,12 @@
 .consult {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr) 340px;
-  height: calc(100vh - 91px);
+  /* 상단 메뉴(70px) 아래를 꼭 채운다. 컨시어지는 페이지가 스크롤되지 않고, 목록 · 대화 · 서랍이 각자 스크롤한다 */
+  height: calc(100dvh - 70px);
   min-height: 640px;
 }
+/* 다른 페이지는 헤더 폭을 맞추려고 스크롤바 자리를 비워 두지만(building.css), 컨시어지는 페이지 스크롤이 없어 빈 띠만 남으므로 비우지 않는다 */
+html:has(.consult-final) { overflow: hidden; scrollbar-gutter: auto; }
 
 /* 상담 목록: 지켜보는 쪽이라 한 톤 어둡게, 제목과 상태만 */
 .consult-list { background: var(--surface); border-right: 1px solid var(--line); padding: 22px 14px; overflow-y: auto; }
