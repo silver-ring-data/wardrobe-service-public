@@ -1,5 +1,6 @@
 'use server';
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
+import { archiveMessage } from '@/lib/archive-error';
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, imgUrl } from '@/lib/data';
@@ -22,7 +23,7 @@ const GUEST = '구경 모드에서는 쓸 수 없어요.';
 const failure = (e: unknown): { ok: false; error: string } => {
   if (e instanceof JobError) return { ok: false, error: e.message };
   console.error('[ai-jobs]', e);
-  return { ok: false, error: '처리하지 못했어요.' };
+  return { ok: false, error: '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' };
 };
 
 /**
@@ -335,7 +336,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await adminClient().from('outfits')
       .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: archiveMessage('save', '룩북의 착샷', error) };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });
     return { ok: true, id: data.id };
@@ -354,7 +355,7 @@ export async function renameShotJob(id: number, title: string): Promise<Result> 
     const job = await getJob(id);
     if (job.kind !== 'look_image') return { ok: false, error: '착샷 요청이 아니에요.' };
     const { error } = await adminClient().from('ai_jobs').update({ input: { ...job.input, title: t } }).eq('id', id);
-    if (error) return { ok: false, error: error.message };
+    if (error) return { ok: false, error: archiveMessage('save', '착샷 이름', error) };
     const lookId = (job.result as LookImageResult | null)?.look_id ?? (job.input as { look_id?: string }).look_id;
     if (lookId) {
       const r = await adminClient().from('outfits').update({ title: t }).eq('id', lookId);
@@ -447,7 +448,7 @@ export async function deleteAiJob(id: number): Promise<Result> {
 }
 
 // ── Hold: 고민 중인 옷 (src/lib/holding.ts) ──────────
-const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
+const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' });
 
 /** 구매 상담 결과의 후보 옷을 Hold에 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
 export async function holdCandidateJob(jobId: number, option?: number): Promise<Result & { converting?: boolean }> {
@@ -474,7 +475,7 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
 }
 
 // ── 상담 (docs/adr/0017) ─────────────────────────────
-const NOT_READY = '상담 저장을 아직 준비하지 못했어요. 잠시 후 다시 시도해 주세요.';
+const NOT_READY = '이 상담을 아카이브에 남길 준비가 아직 안 됐어요. 잠시 뒤에 다시 부탁드려요.';
 const consultFailure = (e: unknown): { ok: false; error: string } => e instanceof ConsultStoreMissing ? { ok: false, error: NOT_READY } : failure(e);
 
 /** 최근 상담과 대화. 주인만, Supabase가 없거나 표가 없으면 빈 목록 */
@@ -489,7 +490,7 @@ export async function listConsultViews(): Promise<ConsultView[]> {
  */
 export async function saveConsultMessages(consult: number | null, msgs: NewMessage[], jobId?: number): Promise<Result & { consult?: number; last?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  if (!supabaseEnabled()) return { ok: false, error: 'Supabase가 설정되지 않아 상담을 저장할 수 없습니다.' };
+  if (!supabaseEnabled()) return { ok: false, error: '아카이브에 연결되지 않아 이 상담을 남기지 못했어요. 대화는 이 자리에서만 이어져요.' };
   try {
     const id = await ensureConsult(consult ?? undefined);
     const job = jobId && Number.isInteger(jobId) && jobId > 0 ? jobId : undefined;

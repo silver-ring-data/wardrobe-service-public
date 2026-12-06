@@ -592,20 +592,20 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   }, [busy, router]);
 
   if (!status) return <>
-    <main className="lookbook ai-desk"><div className="empty"><p>컨시어지는 옷장 DB(Supabase)에 연결했을 때만 이용하실 수 있어요.</p></div></main>
+    <main className="lookbook ai-desk"><div className="empty"><p>컨시어지는 아카이브에 연결되어 있을 때만 이용하실 수 있어요.</p></div></main>
     <Footer />
   </>;
 
   const act = async (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => {
     const r = await fn();
-    setMsg(r.ok ? done : r.error || '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    setMsg(r.ok ? done : r.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.');
     router.refresh();
     announceJobs();
   };
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
     // 룩북은 옷 칩을 그리지 않으므로 옷 표시를 이름으로 바꿔 저장한다
     const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: plainMarks(look.reason, id => byId.get(id)?.name), mood: '' });
-    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '룩북에 싣지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
@@ -1090,7 +1090,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const presence = aiPresence(status, now);
   const attending = status.enabled && presence.online;
   // 자리를 비웠을 때만 층 안내 줄에 알린다 (평소에는 방 명패의 표시등이 켜져 있다)
-  const awayNote = attending ? '' : status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 상단바 전원 버튼으로 켜 주세요.';
+  const awayNote = attending ? '' : status.enabled ? presence.text : '작업실이 닫혀 있어요(CLOSED). 상단바 전원 버튼으로 열어 주세요.';
   // 방에서 아직 끝나지 않은 요청: 준비 중인 것이 앞, 그 뒤에 대기 중인 것(전체 접수 순)
   const waitingIn = (room: Room) => received.filter(j => room.kinds.includes(j.kind));
   // 펼친 창에서 이전·다음: 같은 방의 요청끼리 넘긴다 (준비 중 → 대기 → 선반 순)

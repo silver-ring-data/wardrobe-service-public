@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 import type { MisfitView } from '@/lib/misfit-options';
 import seed from '@/data/seed-items.json';
@@ -47,7 +48,7 @@ export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
   if (!(await isAuthed())) return { items: [], mode: 'supabase' };
   const db = adminClient();
   const { data, error } = await db.from('clothes').select('*').order('id');
-  if (error) throw new Error('옷 목록을 못 불러왔어요: ' + error.message);
+  if (error) throw new Error(archiveMessage('read', '옷장의 옷', error));
   const rows = data as Item[];
   return { items: rows.map(r => ({ ...r, src: (r.image && imgUrl(r.image)) || r.thumb_url || undefined })), mode: 'supabase' };
 }

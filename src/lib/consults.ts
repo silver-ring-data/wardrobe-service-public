@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 컨시어지 상담과 그 대화 (docs/adr/0017). 의뢰(ai_jobs)는 input.consult로 상담을 가리킨다.
 // 표가 아직 없으면(마이그레이션 20261127000000_consults 전) 읽기는 빈 목록, 쓰기는 ConsultStoreMissing을 던진다.
@@ -20,11 +21,11 @@ const missing = (e: { code?: string; message?: string } | null) => !!e && (e.cod
 export async function listConsults(limit = 60): Promise<ConsultView[]> {
   const db = adminClient();
   const { data, error } = await db.from('consults').select('*').order('updated_at', { ascending: false }).limit(limit);
-  if (error) { if (missing(error)) return []; throw new Error('상담을 불러오지 못했습니다: ' + error.message); }
+  if (error) { if (missing(error)) return []; throw new Error(archiveMessage('read', '상담', error)); }
   const rows = (data ?? []) as ConsultRow[];
   if (!rows.length) return [];
   const { data: msgs, error: e2 } = await db.from('consult_messages').select('*').in('consult_id', rows.map(r => r.id)).order('id');
-  if (e2) throw new Error('상담 대화를 불러오지 못했습니다: ' + e2.message);
+  if (e2) throw new Error(archiveMessage('read', '상담', e2));
   const by = new Map<number, ConsultMessageRow[]>();
   for (const m of (msgs ?? []) as ConsultMessageRow[]) by.set(m.consult_id, [...(by.get(m.consult_id) ?? []), m]);
   return rows.map(r => ({ ...r, messages: by.get(r.id) ?? [] }));
@@ -33,7 +34,7 @@ export async function listConsults(limit = 60): Promise<ConsultView[]> {
 /** 새 상담을 만든다 */
 export async function createConsult(): Promise<number> {
   const { data, error } = await adminClient().from('consults').insert({}).select('id').single();
-  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('상담을 만들지 못했습니다: ' + error.message); }
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '새 상담', error)); }
   return data.id as number;
 }
 
@@ -63,7 +64,7 @@ export async function addMessages(consultId: number, msgs: NewMessage[], jobId?:
   });
   if (!rows.length) return 0;
   const { data, error } = await adminClient().from('consult_messages').insert(rows).select('id');
-  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('대화를 저장하지 못했습니다: ' + error.message); }
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '대화', error)); }
   await touchConsult(consultId);
   return Math.max(...(data ?? []).map(r => r.id as number));
 }
@@ -71,7 +72,7 @@ export async function addMessages(consultId: number, msgs: NewMessage[], jobId?:
 /** 이 상담의 담당 스타일리스트를 바꾼다 (null이면 내 정보의 기본 담당) */
 export async function setConsultStylist(id: number, stylist: unknown) {
   const { error } = await adminClient().from('consults').update({ stylist: stylist ?? null }).eq('id', id);
-  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error('담당을 바꾸지 못했습니다: ' + error.message); }
+  if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '바꾼 담당', error)); }
 }
 
 /** 상담에서 바꾼 담당 (없으면 null) */

@@ -30,7 +30,7 @@ async function Ai() {
   if (!status?.owner) return null;
   return (
     <section className="form-section">
-      <h2>AI 연결</h2><p>새 옷 상품컷 만들기와 컨시어지 요청을 PC의 컨시어지가 처리해요. 끄면 요청은 쌓여 있다가 다시 켤 때 처리돼요.</p>
+      <h2>작업실 OPEN · CLOSED</h2><p>새 옷 상품컷과 컨시어지 의뢰는 PC 작업자(작업실 직원)가 처리해요. 작업실을 닫으면 의뢰는 쌓여 있다가 다시 열 때 처리돼요.</p>
       <AiConnection status={status} control />
     </section>
   );

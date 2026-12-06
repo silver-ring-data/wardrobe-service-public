@@ -242,7 +242,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, answer, ...fail];
     }
-    if (j.status === 'failed') return [me, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '처리하지 못했어요.', job: j.id }];
+    if (j.status === 'failed') return [me, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.', job: j.id }];
     return [me, { by: 'typing', at: hm(j.created_at) }];
   }
   const dept = DEPT_OF[j.kind]!;
@@ -254,7 +254,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
     ...(j.kind === 'purchase' && j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}),
     // 결과 없이 실패한 의뢰: 까닭과 다시 맡기기
-    failed: j.status === 'failed' && !result ? j.error || '처리하지 못했어요.' : undefined,
+    failed: j.status === 'failed' && !result ? j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' : undefined,
   };
   return [me, dispatch];
 }
