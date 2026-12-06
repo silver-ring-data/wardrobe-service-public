@@ -16,7 +16,7 @@ import { previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
-import { CoordBoard, type Judged, type QuickGroup } from './CoordBoard';
+import { CoordBoard, type Judged } from './CoordBoard';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
@@ -1881,11 +1881,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     }
     return out.slice(0, 3);
   })();
-  /** 보드의 바로 담기: 방금 나온 옷 · Styling room에 담아 둔 옷 · 받은 코디 */
-  const boardQuick: QuickGroup[] = [
-    { label: '방금 나온 옷', ids: recentIds },
-    ...(lastLook ? [{ label: `받은 코디 · ${lastLook.look.title}`, ids: lastLook.look.ids, extras: lastLook.look.extras }] : []),
-  ];
   /** 이 상담에서 판정한 옷 (구매 상담 · 비교). 담으면 찜해 두고 그 찜한 옷 id로 넣는다 */
   const judgedFor = (t: Talk): Judged[] => t.msgs.flatMap((m): Judged[] => {
     if (m.by !== 'dept' || !m.result) return [];
@@ -2578,7 +2573,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           <span>{dockIds(talk.draft).length + dockExtras(talk.draft).length > 0 && <button type="button" className="quiet" onClick={() => { setDockIds([]); setDockExtras([]); }}>비우기</button>}
             <button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
         {/* 답 버튼과 같은 버튼 모양을 쓰도록 quick 안에 둔다 */}
-        <div className="quick dock-board"><CoordBoard items={items} wardrobe={wardrobe} ids={dockIds(talk.draft)} extras={dockExtras(talk.draft)} quick={boardQuick} held={heldItems} judged={judgedFor(talk)}
+        <div className="quick dock-board"><CoordBoard items={items} wardrobe={wardrobe} ids={dockIds(talk.draft)} extras={dockExtras(talk.draft)} held={heldItems} judged={judgedFor(talk)}
           onIds={setDockIds} onExtras={setDockExtras} /></div>
       </div>}</aside>
       </>

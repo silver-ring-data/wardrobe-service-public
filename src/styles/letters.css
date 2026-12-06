@@ -328,7 +328,6 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .board-chip img { width: 24px; height: 24px; object-fit: contain; background: var(--white); }
 .board-chip i, .board-extra i { font-style: normal; font-size: 10px; color: var(--wood); }
 .quick .board-extra { border-style: dashed; background: none; padding-left: 10px; }
-.board-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .quick .board-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
 .quick .board-tabs button[aria-selected=true] { border-bottom-color: var(--wood); color: var(--wood); }
@@ -339,14 +338,17 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .board-cats select { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; }
 .board-cats select:focus-visible { outline: none; border-color: var(--wood-light); }
 .board-filter .toolbar-search { height: 32px; }
-.board-extra-form select, .board-extra-form input { border: 1px solid var(--line); background: var(--paper); padding: 5px 8px; font-size: 12px; }
+/* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
+.board-extra-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.board-extra-row input { min-width: 0; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; }
+.board-extra-row input:focus-visible { outline: none; border-color: var(--wood-light); }
+.quick .board-extra-row button { height: 32px; padding: 0 14px; border-radius: 16px; }
 .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
 .quick .board-cell { display: grid; gap: 2px; padding: 4px; border-radius: 3px; text-align: center; }
 .board-cell img, .board-cell span { width: 100%; height: 64px; object-fit: contain; }
 .board-cell small { font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
-.board-extra-form { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-.board-extra-form small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.board-extra-form small { font-size: 11px; color: var(--muted); }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }

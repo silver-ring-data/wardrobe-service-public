@@ -2,6 +2,7 @@
 // 코디 보드 (컨시어지 전용): 코디에 넣을 옷을 한곳에 모은다. 재료는 세 가지다.
 // 가진 옷 · 찜한 옷(찜해 둔 옷과 이 상담에서 판정한 옷) · 없는 옷(글로 적는 예시 옷).
 // 가진 옷 · 찜한 옷은 위에 대분류 · 중분류 · 소분류 세 칸, 그 아래 이름 찾기 칸(옷장 검색창과 같은 모양)으로 거른다.
+// 없는 옷도 같은 세 칸으로 종류를 고르고, 가장 자세히 고른 이름이 예시 옷의 자리(slot)가 된다.
 // 창을 따로 띄우지 않고 물음 말풍선 안에서 펼친다. 옷장의 Styling room은 평소 입을 옷을 맞추는 곳이라 따로 둔다.
 import { useState } from 'react';
 import { isCandidateId } from '@/lib/candidate';
@@ -10,19 +11,15 @@ import type { Extra } from '@/lib/example-items';
 import type { ProtoItem } from './ConsultParts';
 import { LookBoard } from './LookBoard';
 
-/** 없는 옷의 자리 (예시 옷의 slot) */
-const SLOTS = ['상의', '하의', '아우터', '원피스', '신발', '가방', '소품'];
 const MAX_EXTRAS = 4;
 const short = (s: string) => (s.length > 14 ? s.slice(0, 13) + '…' : s);
 
 /** 이 상담에서 판정한 옷: 담으면 찜한 옷이 된다 (take가 찜한 옷 id를 돌려준다, 상품컷을 만드는 중이면 null) */
 export type Judged = { key: string; name: string; src: string; take: () => Promise<number | null> };
-/** 바로 담는 묶음: 방금 나온 옷 · Styling room에 담아 둔 옷 · 받은 코디 */
-export type QuickGroup = { label: string; ids: number[]; extras?: Extra[] };
 
-export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, onIds, onExtras }: {
+export function CoordBoard({ items, wardrobe, ids, extras, held, judged, onIds, onExtras }: {
   items: Record<number, ProtoItem>; wardrobe: Item[]; ids: number[]; extras: Extra[];
-  quick: QuickGroup[]; held: Item[]; judged: Judged[];
+  held: Item[]; judged: Judged[];
   onIds: (ids: number[]) => void; onExtras: (x: Extra[]) => void;
 }) {
   // 처음 열면 가진 옷 탭이 열려 있다
@@ -32,7 +29,10 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
   const [floor, setFloor] = useState(0);
   const [group, setGroup] = useState('');
   const [sub, setSub] = useState('');
-  const [slot, setSlot] = useState(SLOTS[0]);
+  /** 없는 옷의 종류: 대분류 · 중분류 · 소분류 (찾기 칸과 따로 둔다) */
+  const [nf, setNf] = useState(0);
+  const [ng, setNg] = useState('');
+  const [ns, setNs] = useState('');
   const [name, setName] = useState('');
   const [busy, setBusy] = useState('');
   const nm = (id: number) => items[id]?.name ?? wardrobe.find(w => w.id === id)?.name ?? '';
@@ -43,21 +43,9 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
   const heldShown = held.filter(fits);
   // 판정한 옷은 분류가 아직 없어 이름으로만 거른다 (분류를 고르면 숨긴다)
   const judgedShown = floor || group || sub ? [] : judged.filter(j => named(j.name));
-  const groups = [...new Map(CATS.filter(c => !floor || c[2] === floor).map(([k]) => [categoryGroup(k).key, categoryGroup(k).label])).entries()];
-  const subs = [...new Set(CATS.filter(c => (!floor || c[2] === floor) && (!group || categoryGroup(c[0]).key === group)).flatMap(([k]) => SUBTYPES[k]))];
   const finder = (
     <div className="board-filter">
-      <div className="board-cats">
-        <select value={floor || ''} onChange={e => { setFloor(Number(e.target.value) || 0); setGroup(''); setSub(''); }} aria-label="대분류">
-          <option value="">대분류</option>{ITEM_FLOORS.map(([f, l]) => <option key={f} value={f}>{l}</option>)}
-        </select>
-        <select value={group} onChange={e => { setGroup(e.target.value); setSub(''); }} aria-label="중분류">
-          <option value="">중분류</option>{groups.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-        </select>
-        <select value={sub} onChange={e => setSub(e.target.value)} aria-label="소분류">
-          <option value="">소분류</option>{subs.map(s => <option key={s}>{s}</option>)}
-        </select>
-      </div>
+      <Cats f={floor} g={group} s={sub} setF={setFloor} setG={setGroup} setS={setSub} />
       <label className="toolbar-search">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
         <input type="search" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setQ(''); }} placeholder="이름으로 찾기" aria-label="옷 이름으로 찾기" />
@@ -66,8 +54,10 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
   );
   const addExtra = () => {
     const n = name.trim();
-    if (!n || extras.length >= MAX_EXTRAS) return;
-    onExtras([...extras, { slot, name: n.slice(0, 60) }]);
+    if (!n || !nf || extras.length >= MAX_EXTRAS) return;
+    // 자리: 가장 자세히 고른 종류 (소분류 → 중분류 → 대분류)
+    const slot = ns || groupLabel(ng) || ITEM_FLOORS.find(([f]) => f === nf)?.[1] || '';
+    onExtras([...extras, { slot: slot.slice(0, 12), name: n.slice(0, 60) }]);
     setName('');
   };
   const pic = (id: number) => items[id]?.img;
@@ -92,11 +82,6 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
           </button>
         ))}
       </div>
-      {quick.some(g => g.ids.length || g.extras?.length) && <div className="board-quick">
-        {quick.filter(g => g.ids.length || g.extras?.length).map(g => (
-          <button key={g.label} type="button" onClick={() => { onIds([...new Set([...ids, ...g.ids])]); if (g.extras?.length) onExtras([...extras, ...g.extras].slice(0, MAX_EXTRAS)); }}>+ {g.label}</button>
-        ))}
-      </div>}
       <div className="board-tabs" role="tablist">
         {([['mine', '가진 옷'], ['held', `찜한 옷${held.length + judged.length ? ` ${held.length + judged.length}` : ''}`], ['none', '없는 옷']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(tab === k ? null : k)}>{l}</button>
@@ -126,12 +111,35 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
           : !heldShown.length && !judgedShown.length && <p className="board-empty">맞는 옷이 없어요.</p>}
       </div>}
       {tab === 'none' && <div className="board-pane board-extra-form">
-        <select value={slot} onChange={e => setSlot(e.target.value)} aria-label="자리">{SLOTS.map(s => <option key={s}>{s}</option>)}</select>
-        <input value={name} maxLength={60} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addExtra(); } }}
+        <Cats f={nf} g={ng} s={ns} setF={setNf} setG={setNg} setS={setNs} />
+        <div className="board-extra-row">
+          <input value={name} maxLength={60} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); addExtra(); } }}
           placeholder="예: 브라운 스웨이드 로퍼" aria-label="없는 옷 모습" />
-        <button type="button" disabled={!name.trim() || extras.length >= MAX_EXTRAS} onClick={addExtra}>담기</button>
-        <small>옷장에 없는 옷은 사진 없이 글자로 넣어요. {MAX_EXTRAS}벌까지요.</small>
+          <button type="button" disabled={!nf || !name.trim() || extras.length >= MAX_EXTRAS} onClick={addExtra}>담기</button>
+        </div>
+        <small>옷장에 없는 옷은 종류를 고르고 모습을 글로 적어 넣어요. {MAX_EXTRAS}벌까지요.</small>
       </div>}
+    </div>
+  );
+}
+
+const groupLabel = (key: string) => (key ? CATS.map(([k]) => categoryGroup(k)).find(g => g.key === key)?.label ?? '' : '');
+
+/** 대분류(층) · 중분류 · 소분류 세 칸. 위 칸을 바꾸면 아래 칸은 비운다 */
+function Cats({ f, g, s, setF, setG, setS }: { f: number; g: string; s: string; setF: (v: number) => void; setG: (v: string) => void; setS: (v: string) => void }) {
+  const groups = [...new Map(CATS.filter(c => !f || c[2] === f).map(([k]) => [categoryGroup(k).key, categoryGroup(k).label])).entries()];
+  const subs = [...new Set(CATS.filter(c => (!f || c[2] === f) && (!g || categoryGroup(c[0]).key === g)).flatMap(([k]) => SUBTYPES[k]))];
+  return (
+    <div className="board-cats">
+      <select value={f || ''} onChange={e => { setF(Number(e.target.value) || 0); setG(''); setS(''); }} aria-label="대분류">
+        <option value="">대분류</option>{ITEM_FLOORS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      <select value={g} onChange={e => { setG(e.target.value); setS(''); }} aria-label="중분류">
+        <option value="">중분류</option>{groups.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+      <select value={s} onChange={e => setS(e.target.value)} aria-label="소분류">
+        <option value="">소분류</option>{subs.map(v => <option key={v}>{v}</option>)}
+      </select>
     </div>
   );
 }
