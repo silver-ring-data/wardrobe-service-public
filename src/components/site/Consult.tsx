@@ -19,7 +19,7 @@ import { PressEditForm } from './PressEditForm';
 import { CoordBoard, type Judged, type QuickGroup } from './CoordBoard';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
-import { archiveConsultAction, deleteConsultAction, keepResultAction } from '@/app/ai-job-actions';
+import { archiveConsultAction, deleteConsultAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
 import { acceptAttemptJob, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
@@ -564,8 +564,8 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
 }
 
 /** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
-/** 보관한 상담 · 결과 (이슈 #155, app_state의 concierge_shelf) */
-export type ConsultShelf = { archived: number[]; kept: number[] };
+/** 보관한 상담 (이슈 #155, app_state의 concierge_shelf) */
+export type ConsultShelf = { archived: number[] };
 export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number; consults?: ConsultView[]; shelf?: ConsultShelf };
 /** 열린 상담이 없음을 뜻하는 번호(열리면 곧 빈 새 상담으로 바뀐다). 저장된 상담은 양수, 맡기기 전 새 상담은 음수다 */
 const HOME = 0;
@@ -1716,22 +1716,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       shelf: '2F 의류', applied: false, attrs: [['분류', '아우터 · 재킷', 'ai'], ['색상', '그린', 'ai'], ['소재', '울', 'me']] };
   };
 
-  // ── 보관 (이슈 #155): 보관한 상담은 목록 대신 보관함에, 보관 표시한 결과는 표시만 남긴다(모아 보는 자리는 다시 정한다)
+  // ── 보관 (이슈 #155): 보관한 상담은 목록 대신 보관함에 둔다. 결과는 따로 보관하지 않고 상담째 보관한다
   const liveShelf = live?.shelf;
-  const [shelf, setShelf] = useState<ConsultShelf>(liveShelf ?? { archived: [], kept: [] });
+  const [shelf, setShelf] = useState<ConsultShelf>(liveShelf ?? { archived: [] });
   const [serverShelf, setServerShelf] = useState(liveShelf);
   if (liveShelf !== serverShelf) { setServerShelf(liveShelf); if (liveShelf) setShelf(liveShelf); }
   const [showArchive, setShowArchive] = useState(false);
-  const toggleKeep = (job: number) => {
-    const on = !shelf.kept.includes(job);
-    setShelf(x => ({ ...x, kept: on ? [job, ...x.kept] : x.kept.filter(k => k !== job) }));
-    // 저장하지 못하면 표시를 되돌린다
-    if (live) void call(keepResultAction(job, on), on ? '보관한 자료에 넣어 두었어요.' : '보관을 풀었어요.').then(r => { if (!r.ok) setShelf(x => ({ ...x, kept: on ? x.kept.filter(k => k !== job) : [job, ...x.kept] })); });
-  };
   const toggleArchive = (id: number) => {
     const on = !shelf.archived.includes(id);
-    setShelf(x => ({ ...x, archived: on ? [id, ...x.archived] : x.archived.filter(k => k !== id) }));
-    if (live) void call(archiveConsultAction(id, on), on ? '상담을 보관함에 옮겨 두었어요.' : '상담을 목록으로 되돌렸어요.').then(r => { if (!r.ok) setShelf(x => ({ ...x, archived: on ? x.archived.filter(k => k !== id) : [id, ...x.archived] })); });
+    setShelf(x => ({ archived: on ? [id, ...x.archived] : x.archived.filter(k => k !== id) }));
+    if (live) void call(archiveConsultAction(id, on), on ? '상담을 보관함에 옮겨 두었어요.' : '상담을 목록으로 되돌렸어요.').then(r => { if (!r.ok) setShelf(x => ({ archived: on ? x.archived.filter(k => k !== id) : [id, ...x.archived] })); });
     // 보고 있던 상담을 보관하면 빈 새 상담을 연다
     if (on && id === openId) open(HOME);
   };
@@ -1742,7 +1736,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
     if (!live) { setDemoTalks(ts => ts.filter(x => x.id !== t.id)); return leave(); }
     if (t.id < 0) { setOverlay(o => { const { [t.id]: _gone, ...rest } = o; void _gone; return rest; }); return leave(); }
     const r = await call(deleteConsultAction(t.id), '상담을 지웠어요.');
-    if (r.ok) { setShelf(x => ({ archived: x.archived.filter(k => k !== t.id), kept: x.kept.filter(k => !t.jobs?.includes(k)) })); leave(); }
+    if (r.ok) { setShelf(x => ({ archived: x.archived.filter(k => k !== t.id) })); leave(); }
   };
   /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과 · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
   const attnOf = (t: Talk): string | null => {
@@ -2375,7 +2369,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
                         {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, `${openId}:${i}`]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
                         {/* 지난 결과를 대화 끝으로 다시 꺼내 이어 간다 (마지막 말이면 바로 이어지므로 두지 않는다) */}
                         {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && <button type="button" className="keep-btn" onClick={() => resume(i, `「${resultTitle(r)}」 이어서 이야기할게요.`)}>이어 말하기</button>}
-                        {m.job && r.type !== 'review' && !('redone' in r && r.redone) && <button type="button" className="keep-btn" aria-pressed={shelf.kept.includes(m.job)} onClick={() => toggleKeep(m.job!)}>{shelf.kept.includes(m.job) ? '보관함에 있어요' : '보관'}</button>}
                         <time>{m.at}</time>
                       </div>
                     }
