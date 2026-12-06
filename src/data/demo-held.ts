@@ -1,4 +1,4 @@
-// 로컬 모드 화면 확인용 Hold 예시 (src/lib/holding.ts). 예시 옷 몇 벌을 아직 사지 않은 후보 옷처럼 보이게 한다.
+// 로컬 모드 화면 확인용 찜한 옷 예시 (src/lib/holding.ts). 예시 옷 몇 벌을 아직 사지 않은 후보 옷처럼 보이게 한다.
 // 번호는 예시 구매 상담 요청(src/data/demo-jobs.ts)과 겹치지 않는 값이다.
 // 진행 · 판정 · 메모(이슈 #160)와 맞지 않았던 옷의 기록도 한두 건씩 둔다
 import { candidateItem, type HeldItem, type HoldInfo } from '@/lib/candidate';

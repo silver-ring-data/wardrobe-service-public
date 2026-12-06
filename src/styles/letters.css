@@ -350,7 +350,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
-/* Hold에서 고르기: 상품컷 작은 사진 + 이름 */
+/* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
 /* 처음 기능 메뉴: 답 버튼과 다른 모양. 묶음마다 세로 목록, 버튼마다 이름 + 한 줄 설명 */
@@ -375,7 +375,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .step-line { flex: 1 0 100%; list-style: none; display: flex; gap: 14px; margin: 0 0 6px 42px; padding: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .step-line li[data-done] { color: var(--wood-light); }
 .step-line li[aria-current] { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(--wood); }
-/* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
+/* 찜한 옷에서 고르기: 버튼을 누르면 그 아래 찜한 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .prod-quick input { width: 78px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font-size: 12px; color: var(--ink); }

@@ -309,7 +309,7 @@ function ResultCard({ r, round, items, onRoom }: { r: Result; round?: number; it
       <div className="result-actions">
         {r.type === 'look' && <><button type="button" className="text-link" onClick={() => onRoom(r.ids)}>Styling room에 담기</button><button type="button" className="text-link">고쳐 주세요</button></>}
         {r.type === 'photo' && <button type="button" className="text-link">룩북에 저장</button>}
-        {r.type === 'verdict' && <button type="button" className="text-link">Hold에 두기</button>}
+        {r.type === 'verdict' && <button type="button" className="text-link">찜하기</button>}
         {r.type === 'product' && <><button type="button" className="text-link">정보 확인하고 진열</button><button type="button" className="text-link">다시 손질</button></>}
       </div>
     </div>

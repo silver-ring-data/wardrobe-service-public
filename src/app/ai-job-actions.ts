@@ -182,10 +182,10 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     const picked: (Awaited<ReturnType<typeof candidatePhoto>> & { note: string })[] = [];
     for (let i = 0; i < MAX_CANDIDATES; i++) {
       const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim(), held = Number(form.get(`held_${i}`));
-      // Hold에 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 Hold 옷 넣기)
+      // 찜해 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 찜한 옷 넣기)
       if (Number.isInteger(held) && held > 0) {
         try { picked.push({ ...(await heldPhoto(held)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) }); }
-        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 Hold 옷을 읽지 못했어요.` }; }
+        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 찜한 옷을 읽지 못했어요.` }; }
         continue;
       }
       if (!(file instanceof File && file.size) && !link) continue;
@@ -224,7 +224,7 @@ export async function askConcierge(parentId: number | null, question: string, co
 
 /**
  * 요청에 담을 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
- * 후보 옷 id(isCandidateId)는 Hold에 실제로 있는 옷만 받는다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
+ * 후보 옷 id(isCandidateId)는 찜한 옷에 실제로 있는 옷만 받는다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
  */
 const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
   const held = new Set((await heldByIds(ids.map(Number))).map(it => it.id));
@@ -446,17 +446,17 @@ export async function deleteAiJob(id: number): Promise<Result> {
   try { await deleteJob(id); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-// ── Hold: 고민 중인 옷 (src/lib/holding.ts) ──────────
+// ── 찜한 옷: 살까 고민하는 옷 (src/lib/holding.ts) ──────────
 const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' });
 
-/** 구매 상담 결과의 후보 옷을 Hold에 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
+/** 구매 상담 결과의 후보 옷을 찜해 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
 export async function holdCandidateJob(jobId: number, option?: number): Promise<Result & { converting?: boolean }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { return { ok: true, converting: (await holdFromJob(Number(jobId), option == null ? undefined : Number(option))) === 'converting' }; }
   catch (e) { return holdFailure(e); }
 }
 
-/** 안 살래요: Hold에서 뺀다 */
+/** 안 살래요: 찜한 옷에서 뺀다 */
 export async function releaseHeldItem(jobId: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await releaseHeld(Number(jobId)); return { ok: true }; } catch (e) { return holdFailure(e); }

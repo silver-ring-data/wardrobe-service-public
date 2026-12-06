@@ -1,5 +1,5 @@
 'use server';
-// Hold 이후 흐름의 서버 액션 (이슈 #160): 진행 · 메모 고치기, 판정 다시 맡기기, 새 옷 맡김을 Hold로, 맞지 않은 옷 기록.
+// 찜한 뒤의 흐름의 서버 액션 (이슈 #160): 진행 · 메모 고치기, 판정 다시 맡기기, 새 옷 맡김을 찜한 옷으로, 맞지 않은 옷 기록.
 // 모두 쓰기 액션이라 주인만 쓴다. 처리 함수는 src/lib/holding.ts · src/lib/misfits.ts.
 import { isOwner } from '@/lib/auth-server';
 import { adminClient } from '@/lib/supabase/admin';
@@ -19,20 +19,20 @@ const fail = (e: unknown): { ok: false; error: string } => {
 };
 const id = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new HoldError('요청 번호가 올바르지 않습니다.'); return n; };
 
-/** Hold 옷의 진행 · 메모 · 참고 링크를 고친다 (넘긴 칸만) */
+/** 찜한 옷의 진행 · 메모 · 참고 링크를 고친다 (넘긴 칸만) */
 export async function updateHeldItem(jobId: number, patch: { stage?: HoldStage; notes?: string; refs?: string[] }): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await updateHeld(id(jobId), patch); return { ok: true }; } catch (e) { return fail(e); }
 }
 
-/** Hold 옷의 판정을 다시 맡긴다. 새 요청 번호를 돌려준다 */
+/** 찜한 옷의 판정을 다시 맡긴다. 새 요청 번호를 돌려준다 */
 /** consult: 상담 화면에서 맡기면 지금 상담 번호 (없으면 처음 의뢰의 상담), memo: 상담에서 더한 구매 목적 등 */
 export async function rejudgeHeldItem(jobId: number, consult?: number, memo?: string): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { return { ok: true, id: await rejudgeHeld(id(jobId), Number(consult) > 0 ? Number(consult) : undefined, typeof memo === 'string' ? memo : undefined) }; } catch (e) { return fail(e); }
 }
 
-/** 새 옷 맡기기의 확인 대기 상품컷을 Hold에 둔다 (아직 사지 않은 옷) */
+/** 새 옷 맡기기의 확인 대기 상품컷을 찜해 둔다 (아직 사지 않은 옷) */
 export async function holdPressingJob(jobId: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await holdFromPressing(id(jobId)); return { ok: true }; } catch (e) { return fail(e); }
@@ -46,7 +46,7 @@ export async function reportMisfitItem(clothesId: number, report: Report): Promi
   try { return { ok: true, misfit: await misfitFromClothes(id(clothesId), report) }; } catch (e) { return fail(e); }
 }
 
-/** Hold 옷이 맞지 않았다. 반품했으면 Hold에서 빼고, 가지고 있으면 옷장에 들인다(새 옷을 돌려준다) */
+/** 찜한 옷이 맞지 않았다. 반품했으면 찜한 옷에서 빼고, 가지고 있으면 옷장에 들인다(새 옷을 돌려준다) */
 export async function reportMisfitHeld(jobId: number, report: Report): Promise<Result & { misfit?: Misfit; item?: Item }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {

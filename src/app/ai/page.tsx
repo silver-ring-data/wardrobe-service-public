@@ -19,7 +19,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
   const openId = Number(await open) || undefined;
   // 무대 창의 오늘 날씨: 기다리지 않고 넘겨 창만 받는 대로 채운다 (사는 곳이 없거나 로컬 모드면 서울)
   const weather = (supabaseEnabled() ? homeRegion().catch(() => '서울') : Promise.resolve('서울')).then(todayWeather).catch(() => null);
-  // Hold에 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
+  // 찜해 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
   const [status, jobs, consults, { items: owned }, held, shelf] = await Promise.all([getAiStatus(), listAiJobs(), listConsultViews(), getItems(), getHeld(), getConsultShelf()]);
   const wardrobe = [...owned, ...held];
   const items: Record<number, ProtoItem> = {};

@@ -13,14 +13,14 @@ export async function getAllItems(): Promise<Item[]> {
   return data as Item[];
 }
 
-/** 내 옷 + Hold에 둔 옷(아직 사지 않은 옷). 작업 결과를 검사할 때 Hold 옷 id도 받게 한다 */
+/** 내 옷 + 찜해 둔 옷(아직 사지 않은 옷). 작업 결과를 검사할 때 찜한 옷 id도 받게 한다 */
 export async function getAllItemsWithHeld(): Promise<Item[]> {
   const [owned, held] = await Promise.all([getAllItems(), listHeld()]);
   return [...owned, ...held];
 }
 
 /**
- * 진열 중인 옷의 짧은 설명 목록. Hold에 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다).
+ * 진열 중인 옷의 짧은 설명 목록. 찜해 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다).
  * 실측을 적은 옷은 measures(cm), 잘 맞는 기준 옷은 fit_ref: true를 붙인다 (이슈 #152)
  */
 export async function wardrobeBriefs() {

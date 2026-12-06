@@ -43,7 +43,7 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
     const asked = new URL(req.url).searchParams.get('ids');
     const ids = asked ? asked.split(',').map(Number).filter(n => Number.isInteger(n) && n !== 0).slice(0, 10)
       : Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : [];
-    // Hold에 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
+    // 찜해 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
     const all = await getAllItemsWithHeld();
     const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)
       .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, image: it!.image }));
