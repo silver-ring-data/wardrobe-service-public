@@ -6,6 +6,14 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-06 날씨 창 v1 그림 (브랜치 `feat/today-corner`)
+
+지우기 직전 커밋: `b6355d6`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `consult-window-frame-v1.webp` · `consult-window-sky-{clear,cloud,rain,snow}-v1.webp` | `public/interiors/` | 무대 왼쪽 벽의 네 칸 나무 창과 날씨별 하늘 한 장 | 창을 양 끝의 크림색 창(`frame-v3`)으로 바꾸고, 하늘은 바탕과 움직이는 조각(`-v2`)으로 나눔 |
+
 ## 2026-12-06 컨시어지 결과 보관 (브랜치 `feat/no-result-keep`)
 
 지우기 직전 커밋: `a91bf3f`.
