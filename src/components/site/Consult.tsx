@@ -19,7 +19,7 @@ import { PressEditForm } from './PressEditForm';
 import { CoordBoard, type Judged, type QuickGroup } from './CoordBoard';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
-import { archiveConsultAction, deleteConsultAction } from '@/app/ai-job-actions';
+import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
 import { acceptAttemptJob, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
@@ -564,8 +564,25 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
 }
 
 /** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
-/** 보관한 상담 (이슈 #155, app_state의 concierge_shelf) */
-export type ConsultShelf = { archived: number[] };
+/** 상담 그룹: 주인이 만드는 폴더. 상담 하나는 그룹 하나에만 든다 */
+export type ConsultGroup = { id: string; name: string; ids: number[] };
+/** 보관한 상담과 상담 그룹 (이슈 #155, app_state의 concierge_shelf) */
+export type ConsultShelf = { archived: number[]; groups: ConsultGroup[] };
+/** 그룹 이름 길이 한도 (src/lib/consult-shelf.ts의 GROUP_NAME_MAX와 같다) */
+const GROUP_NAME_MAX = 20;
+
+/** 그룹 이름 적는 칸: Enter나 다른 곳을 누르면 저장하고, Esc면 그만둔다 */
+function GroupName({ initial, onDone }: { initial: string; onDone: (name: string | null) => void }) {
+  const [v, setV] = useState(initial);
+  const done = useRef(false);
+  const finish = (name: string | null) => { if (done.current) return; done.current = true; onDone(name); };
+  return (
+    <form className="group-name" onSubmit={e => { e.preventDefault(); finish(v); }}>
+      <input autoFocus value={v} maxLength={GROUP_NAME_MAX} placeholder="그룹 이름" aria-label="그룹 이름" onChange={e => setV(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); finish(null); } }} onBlur={() => finish(v)} />
+    </form>
+  );
+}
 export type ConsultLive = { jobs: JobView[]; status: AiStatus | null; open?: number; consults?: ConsultView[]; shelf?: ConsultShelf };
 /** 열린 상담이 없음을 뜻하는 번호(열리면 곧 빈 새 상담으로 바뀐다). 저장된 상담은 양수, 맡기기 전 새 상담은 음수다 */
 const HOME = 0;
@@ -619,8 +636,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
   useEffect(() => { const p = readLS<{ stylist?: unknown; consult_memory?: unknown }>(KEYS.profile, {}); setBaseStylist(readStylist(p.stylist)); setConsent(readMemory(p.consult_memory) !== 'off'); }, []);
   const [stylistOpen, setStylistOpen] = useState(false);
-  /** 상담 목록에서 ⋯ 메뉴(보관 · 지우기)를 연 상담 */
-  const [rowMenu, setRowMenu] = useState<number | null>(null);
+  /** 상담 목록에서 ⋯ 메뉴를 연 줄: 상담 번호(보관 · 그룹 · 지우기) 또는 그룹 번호(이름 바꾸기 · 그룹 지우기) */
+  const [rowMenu, setRowMenu] = useState<number | string | null>(null);
   useEffect(() => {
     if (rowMenu == null) return;
     const close = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.row-menu')) setRowMenu(null); };
@@ -1716,16 +1733,25 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       shelf: '2F 의류', applied: false, attrs: [['분류', '아우터 · 재킷', 'ai'], ['색상', '그린', 'ai'], ['소재', '울', 'me']] };
   };
 
-  // ── 보관 (이슈 #155): 보관한 상담은 목록 대신 보관함에 둔다. 결과는 따로 보관하지 않고 상담째 보관한다
+  // ── 보관 · 그룹 (이슈 #155): 보관한 상담은 목록 맨 아래 「보관함」에, 그룹에 넣은 상담은 그 그룹에 둔다.
+  // 결과는 따로 보관하지 않고 상담째 보관한다. 실패하면 바꾸기 전 표시로 되돌린다
   const liveShelf = live?.shelf;
-  const [shelf, setShelf] = useState<ConsultShelf>(liveShelf ?? { archived: [] });
+  const [shelf, setShelf] = useState<ConsultShelf>(liveShelf ?? { archived: [], groups: [] });
   const [serverShelf, setServerShelf] = useState(liveShelf);
   if (liveShelf !== serverShelf) { setServerShelf(liveShelf); if (liveShelf) setShelf(liveShelf); }
-  const [showArchive, setShowArchive] = useState(false);
+  /** 접어 둔 칸 (그룹 번호 · archive). 그룹은 펼친 채, 보관함은 접은 채 시작한다 */
+  const [folded, setFolded] = useState<Record<string, boolean>>({ archive: true });
+  /** 그룹 이름을 적는 중: 이름 바꾸기(group) 또는 새 그룹(into: 넣을 상담) */
+  const [naming, setNaming] = useState<{ group?: string; into?: number } | null>(null);
+  /** 표시를 서버에 저장한다. 서버가 넘긴 표시가 없으면(예시 화면) 화면에서만 바꾼다 */
+  const shelfCall = (save: () => Promise<Res>, done: string) => {
+    const before = shelf;
+    if (liveShelf) void call(save(), done).then(r => { if (!r.ok) setShelf(before); });
+  };
   const toggleArchive = (id: number) => {
     const on = !shelf.archived.includes(id);
-    setShelf(x => ({ archived: on ? [id, ...x.archived] : x.archived.filter(k => k !== id) }));
-    if (live) void call(archiveConsultAction(id, on), on ? '상담을 보관함에 옮겨 두었어요.' : '상담을 목록으로 되돌렸어요.').then(r => { if (!r.ok) setShelf(x => ({ archived: on ? x.archived.filter(k => k !== id) : [id, ...x.archived] })); });
+    setShelf(x => ({ ...x, archived: on ? [id, ...x.archived] : x.archived.filter(k => k !== id) }));
+    shelfCall(() => archiveConsultAction(id, on), on ? '상담을 보관함에 옮겨 두었어요.' : '상담을 목록으로 되돌렸어요.');
     // 보고 있던 상담을 보관하면 빈 새 상담을 연다
     if (on && id === openId) open(HOME);
   };
@@ -1736,7 +1762,36 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
     if (!live) { setDemoTalks(ts => ts.filter(x => x.id !== t.id)); return leave(); }
     if (t.id < 0) { setOverlay(o => { const { [t.id]: _gone, ...rest } = o; void _gone; return rest; }); return leave(); }
     const r = await call(deleteConsultAction(t.id), '상담을 지웠어요.');
-    if (r.ok) { setShelf(x => ({ archived: x.archived.filter(k => k !== t.id) })); leave(); }
+    if (r.ok) { setShelf(x => ({ archived: x.archived.filter(k => k !== t.id), groups: x.groups.map(g => ({ ...g, ids: g.ids.filter(k => k !== t.id) })) })); leave(); }
+  };
+  const groupOf = (id: number) => shelf.groups.find(g => g.ids.includes(id));
+  /** 상담을 그룹에 넣거나(group) 그룹에서 뺀다(null) */
+  const moveTalk = (id: number, group: string | null) => {
+    setShelf(x => ({ ...x, groups: x.groups.map(g => ({ ...g, ids: g.id === group ? [id, ...g.ids.filter(k => k !== id)] : g.ids.filter(k => k !== id) })) }));
+    if (group) setFolded(f => ({ ...f, [group]: false }));
+    shelfCall(() => moveToGroupAction(id, group), group ? '그룹에 옮겨 두었어요.' : '그룹에서 뺐어요.');
+  };
+  /** 이름 칸을 마친다: 새 그룹을 만들거나(넣을 상담이 있으면 바로 넣는다) 그룹 이름을 바꾼다 */
+  const finishName = (raw: string | null) => {
+    const n = naming;
+    setNaming(null);
+    const name = raw?.replace(/\s+/g, ' ').trim().slice(0, GROUP_NAME_MAX);
+    if (!n || !name) return;
+    if (n.group) {
+      const g = shelf.groups.find(x => x.id === n.group);
+      if (!g || g.name === name) return;
+      setShelf(x => ({ ...x, groups: x.groups.map(y => (y.id === n.group ? { ...y, name } : y)) }));
+      return shelfCall(() => renameGroupAction(g.id, name), '그룹 이름을 바꿨어요.');
+    }
+    const id = `g${Date.now().toString(36)}`;
+    setShelf(x => ({ ...x, groups: [...x.groups.map(g => ({ ...g, ids: g.ids.filter(k => k !== n.into) })), { id, name, ids: n.into ? [n.into] : [] }] }));
+    shelfCall(() => createGroupAction(id, name, n.into), n.into ? `「${name}」 그룹을 만들어 옮겨 두었어요.` : `「${name}」 그룹을 만들었어요.`);
+  };
+  const removeGroup = async (g: ConsultGroup) => {
+    const n = talks.filter(t => g.ids.includes(t.id)).length;
+    if (!(await askConfirm({ title: `「${g.name}」 그룹을 지울까요?`, body: n ? `그룹만 지워지고, 안에 든 상담 ${n}개는 그룹 밖 목록으로 돌아가요. 상담은 지워지지 않아요.` : '빈 그룹이에요. 상담은 지워지지 않아요.', confirm: '그룹 지우기' }))) return;
+    setShelf(x => ({ ...x, groups: x.groups.filter(y => y.id !== g.id) }));
+    shelfCall(() => deleteGroupAction(g.id), '그룹을 지웠어요.');
   };
   /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과 · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
   const attnOf = (t: Talk): string | null => {
@@ -1749,6 +1804,62 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
     }
     if (t.msgs.some(m => m.by === 'card' && m.state === 'ask')) return '고객 카드에 적을지 정해 주세요';
     return null;
+  };
+  /** 상담 목록의 한 줄. ⋯ 메뉴에서 보관 · 그룹으로 옮기기 · 지우기를 고른다 */
+  const listRow = (t: Talk) => {
+    const busy = t.msgs.some(m => m.by === 'dept' && m.state !== 'done');
+    // 확인이 필요한 상담: 의뢰 확인 전표가 답을 기다리거나, 마지막 결과가 확인 필요일 때
+    // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다 (attnOf)
+    const attn = !!attnOf(t);
+    const kept = shelf.archived.includes(t.id), cur = groupOf(t.id)?.id;
+    return (
+      <li key={t.id} data-menu={rowMenu === t.id || undefined}>
+        <button type="button" aria-current={t.id === openId || undefined} data-attn={attn || undefined} onClick={() => open(t.id)}>
+          <span>{t.title}</span>
+          <small suppressHydrationWarning>{attn ? '확인이 필요해요' : t.draft ? '답을 기다리고 있어요' : busy ? '부서에서 준비 중' : t.updated}</small>
+          {attn ? <i className="dot dot-attn" aria-label="확인 필요" /> : t.unread && <i className="dot" aria-label="새 답장" />}
+          {busy && !t.unread && !attn && <i className="dot dot-busy" aria-label="준비 중" />}
+        </button>
+        {/* 상담 설정: 마우스를 올리면 ⋯이 보이고, 누르면 보관 · 그룹 · 지우기를 고른다 */}
+        {(t.id > 0 || t.msgs.length > 0) && <div className="row-menu">
+          <button type="button" className="row-more" aria-label={`「${t.title}」 설정`} aria-expanded={rowMenu === t.id} onClick={() => setRowMenu(m => m === t.id ? null : t.id)}>⋯</button>
+          {rowMenu === t.id && <div className="row-pop" role="menu">
+            {t.id > 0 && <button type="button" role="menuitem" onClick={() => { setRowMenu(null); toggleArchive(t.id); }}>{kept ? '보관 풀기' : '보관'}</button>}
+            {t.id > 0 && !kept && <>
+              <p className="row-pop-label">그룹으로 옮기기</p>
+              {shelf.groups.map(g => <button key={g.id} type="button" role="menuitemradio" aria-checked={cur === g.id} disabled={cur === g.id} onClick={() => { setRowMenu(null); moveTalk(t.id, g.id); }}>{g.name}</button>)}
+              <button type="button" role="menuitem" onClick={() => { setRowMenu(null); setNaming({ into: t.id }); }}>새 그룹…</button>
+              {cur && <button type="button" role="menuitem" onClick={() => { setRowMenu(null); moveTalk(t.id, null); }}>그룹에서 빼기</button>}
+            </>}
+            {t.msgs.length > 0 && <button type="button" role="menuitem" className="danger" onClick={() => { setRowMenu(null); void removeTalk(t); }}>지우기</button>}
+          </div>}
+        </div>}
+      </li>
+    );
+  };
+  /** 접고 펼치는 칸: 그룹(group이 있으면 ⋯에서 이름 바꾸기 · 지우기)과 보관함 */
+  const listFold = (key: string, name: string, list: Talk[], group?: ConsultGroup) => {
+    const shut = !!folded[key];
+    return (
+      <section key={key} className="consult-fold" data-kind={group ? 'group' : 'archive'} aria-label={name}>
+        {naming?.group === key
+          ? <div className="group-head"><GroupName initial={name} onDone={finishName} /></div>
+          : <div className="group-head" data-menu={rowMenu === key || undefined}>
+            <button type="button" className="group-toggle" aria-expanded={!shut} onClick={() => setFolded(f => ({ ...f, [key]: !shut }))}>
+              <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
+              <span>{name}</span><small>{list.length}</small>
+            </button>
+            {group && <div className="row-menu">
+              <button type="button" className="row-more" aria-label={`「${name}」 그룹 설정`} aria-expanded={rowMenu === key} onClick={() => setRowMenu(m => m === key ? null : key)}>⋯</button>
+              {rowMenu === key && <div className="row-pop" role="menu">
+                <button type="button" role="menuitem" onClick={() => { setRowMenu(null); setNaming({ group: key }); }}>이름 바꾸기</button>
+                <button type="button" role="menuitem" className="danger" onClick={() => { setRowMenu(null); void removeGroup(group); }}>그룹 지우기</button>
+              </div>}
+            </div>}
+          </div>}
+        {!shut && (list.length ? <ul>{list.map(listRow)}</ul> : <p className="group-empty">⋯ 메뉴의 「그룹으로 옮기기」로 상담을 넣어 주세요.</p>)}
+      </section>
+    );
   };
   // 따로 된 첫 화면은 두지 않는다: 열린 상담이 없으면(처음 들어올 때 · 보던 상담을 지우거나 보관했을 때) 빈 새 상담을 연다
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 열린 상담이 바뀔 때만 본다 (newTalk는 그때의 목록을 쓴다)
@@ -2146,35 +2257,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       </button>
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">상담 목록</p>
-        {showArchive && <p className="consult-archive-head">보관한 상담</p>}
-        <ul>
-          {talks.filter(t => shelf.archived.includes(t.id) === showArchive).map(t => {
-            const busy = t.msgs.some(m => m.by === 'dept' && m.state !== 'done');
-            // 확인이 필요한 상담: 의뢰 확인 전표가 답을 기다리거나, 마지막 결과가 확인 필요일 때
-            // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다 (attnOf)
-            const attn = !!attnOf(t);
-            return (
-              <li key={t.id} data-menu={rowMenu === t.id || undefined}>
-                <button type="button" aria-current={t.id === openId || undefined} data-attn={attn || undefined} onClick={() => open(t.id)}>
-                  <span>{t.title}</span>
-                  <small suppressHydrationWarning>{attn ? '확인이 필요해요' : t.draft ? '답을 기다리고 있어요' : busy ? '부서에서 준비 중' : t.updated}</small>
-                  {attn ? <i className="dot dot-attn" aria-label="확인 필요" /> : t.unread && <i className="dot" aria-label="새 답장" />}
-                  {busy && !t.unread && !attn && <i className="dot dot-busy" aria-label="준비 중" />}
-                </button>
-                {/* 상담 설정: 마우스를 올리면 ⋯이 보이고, 누르면 보관 · 지우기를 고른다 */}
-                {(t.id > 0 || t.msgs.length > 0) && <div className="row-menu">
-                  <button type="button" className="row-more" aria-label={`「${t.title}」 설정`} aria-expanded={rowMenu === t.id} onClick={() => setRowMenu(m => m === t.id ? null : t.id)}>⋯</button>
-                  {rowMenu === t.id && <div className="row-pop" role="menu">
-                    {t.id > 0 && <button type="button" role="menuitem" onClick={() => { setRowMenu(null); toggleArchive(t.id); }}>{shelf.archived.includes(t.id) ? '보관 풀기' : '보관'}</button>}
-                    {t.msgs.length > 0 && <button type="button" role="menuitem" className="danger" onClick={() => { setRowMenu(null); void removeTalk(t); }}>지우기</button>}
-                  </div>}
-                </div>}
-              </li>
-            );
+        {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
+        <div className="consult-list-body">
+          {shelf.groups.map(g => {
+            const list = talks.filter(t => g.ids.includes(t.id) && !shelf.archived.includes(t.id));
+            return listFold(g.id, g.name, list, g);
           })}
-        </ul>
-        {(showArchive || shelf.archived.length > 0) && <button type="button" className="consult-archive-toggle" onClick={() => setShowArchive(v => !v)}>
-          {showArchive ? '상담 목록으로' : `보관함 ${talks.filter(t => shelf.archived.includes(t.id)).length}`}</button>}
+          {naming && !naming.group && <div className="group-head"><GroupName initial="" onDone={finishName} /></div>}
+          <ul className="consult-loose">{talks.filter(t => !shelf.archived.includes(t.id) && !groupOf(t.id)).map(listRow)}</ul>
+          {shelf.archived.length > 0 && listFold('archive', '보관함', talks.filter(t => shelf.archived.includes(t.id)))}
+        </div>
       </nav>
       </div>
 

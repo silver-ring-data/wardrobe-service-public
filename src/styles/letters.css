@@ -11,10 +11,21 @@
 .consult-list > .eyebrow { margin: 0 8px 12px; }
 .consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
 .consult-new:hover { border-color: var(--wood-light); }
-/* 보관함 (이슈 #155): 목록 아래의 글자 버튼 */
-.consult-archive-toggle { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-.consult-archive-toggle { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.consult-archive-head { margin: 0 10px 6px; font-size: 11px; color: var(--wood); }
+/* 그룹 · 보관함 (이슈 #155): 그룹은 목록 맨 위, 보관함은 맨 아래의 접고 펼치는 칸이다. 머리 줄은 얇은 선 위의 작은 글자 */
+.consult-fold { margin-bottom: 8px; }
+/* 그룹 아래의 그룹 밖 상담 · 맨 아래 보관함: 그룹이 있으면 얇은 선으로 나눈다 */
+.consult-fold + .consult-loose, .group-head + .consult-loose { border-top: 1px solid var(--line); padding-top: 6px; }
+.consult-loose + .consult-fold { margin-top: 8px; }
+.group-head { position: relative; border-top: 1px solid var(--line); padding-top: 4px; }
+.group-toggle { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 30px 6px 8px; font-size: 12px; letter-spacing: .04em; color: var(--wood); text-align: left; }
+.group-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-toggle small { font-size: 11px; color: var(--muted); }
+.group-toggle svg { flex: none; transition: transform .15s; }
+.group-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
+.group-toggle:hover span { color: var(--ink); }
+.group-head .row-menu { top: 7px; }
+.group-name input { width: 100%; margin: 3px 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--white); font-size: 12px; color: var(--ink); }
+.group-empty { margin: 2px 8px 6px; font-size: 11px; color: var(--muted); }
 .consult-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .consult-list li button { position: relative; width: 100%; text-align: left; border: 0; background: none; padding: 9px 26px 9px 10px; display: grid; gap: 1px; }
 .consult-list li button:hover { background: var(--paper); }
@@ -25,14 +36,18 @@
 /* 상담 설정(⋯): 마우스를 올리거나 메뉴를 열면 상태 점 자리에 보이고, 누르면 아래에 보관 · 지우기가 열린다 */
 .consult-list li { position: relative; }
 .row-menu { position: absolute; right: 2px; top: 6px; }
-.consult-list li .row-more { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
-.consult-list li:hover .row-more, .consult-list li:focus-within .row-more, .consult-list li[data-menu] .row-more { opacity: 1; }
-.consult-list li .row-more:hover, .consult-list li .row-more[aria-expanded=true] { background: var(--line); color: var(--ink); }
+.consult-list .row-more { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
+.consult-list li:hover .row-more, .consult-list li:focus-within .row-more, .consult-list li[data-menu] .row-more, .group-head:hover .row-more, .group-head:focus-within .row-more, .group-head[data-menu] .row-more { opacity: 1; }
+.consult-list .row-more:hover, .consult-list .row-more[aria-expanded=true] { background: var(--line); color: var(--ink); }
 .consult-list li:hover .dot, .consult-list li:focus-within .dot, .consult-list li[data-menu] .dot { visibility: hidden; }
-.row-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 5; display: grid; min-width: 96px; padding: 4px; background: var(--white); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 16px rgb(0 0 0 / .08); }
-.consult-list li .row-pop button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; font-size: 12px; color: var(--ink); border-radius: 2px; }
-.consult-list li .row-pop button:hover { background: var(--paper); }
-.consult-list li .row-pop .danger { color: var(--alert); }
+.row-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 5; display: grid; min-width: 112px; padding: 4px; background: var(--white); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 16px rgb(0 0 0 / .08); }
+.consult-list .row-pop button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; font-size: 12px; color: var(--ink); border-radius: 2px; }
+.consult-list .row-pop button:hover:not(:disabled) { background: var(--paper); }
+/* 그룹으로 옮기기: 작은 머리글 아래에 그룹 이름들. 지금 든 그룹은 표시만 하고 누를 수 없다 */
+.row-pop-label { margin: 4px 0 0; padding: 4px 10px 2px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); }
+.consult-list .row-pop [aria-checked=true] { color: var(--wood); cursor: default; }
+.consult-list .row-pop [aria-checked=true]::after { content: ' ✓'; }
+.consult-list .row-pop .danger { color: var(--alert); }
 /* 부서에서 준비 중: 알림처럼 천천히 깜빡인다 */
 .consult-list .dot-busy { background: var(--wood); animation: busy-blink 1.4s ease-in-out infinite; }
 @keyframes busy-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
@@ -602,7 +617,7 @@ html[data-theme=noir] .consult-final .consult-new { border-image: none; border-r
 html[data-theme=noir] .consult-final .consult-new::before { display: none; }
 .consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
-.consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
+.consult-final .consult-list-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v2.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v2.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
 .consult-final .consult-list::after { inset: 0 0 auto; height: 40px; background: url(/interiors/consult-notebook-top-v2.webp) 0 0 / 100% 40px no-repeat; filter: var(--scene); }
