@@ -2,7 +2,7 @@ import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 받아 보니 맞지 않은 옷의 기록 (이슈 #160). app_state의 'misfits'에 { items: Misfit[] }로 둔다.
 // 옷장 옷에서 남기면 그 옷의 상품컷을 가리키고, 반품했으면 진열에서 숨긴다(지우지 않는다).
-// Hold에서 남기면 상품컷을 기록용 경로로 복사한 뒤 Hold에서 빼고, 가지고 있기로 했으면 옷장에 들인다.
+// 찜한 옷에서 남기면 상품컷을 기록용 경로로 복사한 뒤 찜한 옷에서 빼고, 가지고 있기로 했으면 옷장에 들인다.
 // 기록은 PC 작업자의 스타일 정보(/api/worker/wardrobe의 style.misfits)로 넘어가 다음 구매 상담의 근거가 된다.
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
@@ -12,7 +12,7 @@ import { buyHeld, HoldError, listHeld, releaseHeld } from '@/lib/holding';
 const KEY = 'misfits';
 /** 오래된 기록부터 넘친다 */
 const MAX = 60;
-/** Hold에서 복사해 둔 사진만 기록과 함께 지운다 (옷장 옷의 상품컷은 옷의 것이다) */
+/** 찜한 옷에서 복사해 둔 사진만 기록과 함께 지운다 (옷장 옷의 상품컷은 옷의 것이다) */
 const OWN_PREFIX = 'products/user/misfit-';
 
 export class MisfitError extends Error {}
@@ -69,13 +69,13 @@ export async function misfitFromClothes(clothesId: number, report: Report): Prom
 }
 
 /**
- * Hold의 옷이 맞지 않았다 (주문해서 받아 본 경우). 상품컷을 기록용으로 복사해 두고,
- * 반품했으면 Hold에서 빼고, 가지고 있기로 했으면 옷장에 들인다. 가지고 있으면 새 옷 번호를 돌려준다
+ * 찜한 옷의 옷이 맞지 않았다 (주문해서 받아 본 경우). 상품컷을 기록용으로 복사해 두고,
+ * 반품했으면 찜한 옷에서 빼고, 가지고 있기로 했으면 옷장에 들인다. 가지고 있으면 새 옷 번호를 돌려준다
  */
 export async function misfitFromHeld(jobId: number, report: Report): Promise<{ misfit: Misfit; clothesId?: number }> {
   const r = cleanReport(report);
   const h = (await listHeld()).find(x => -x.id - 1_000_000_000 === jobId);
-  if (!h?.image) throw new MisfitError('Hold에 없는 옷입니다.');
+  if (!h?.image) throw new MisfitError('찜한 옷에 없는 옷입니다.');
   const path = `${OWN_PREFIX}${jobId}-${Date.now()}.webp`;
   const cp = await db().storage.from(BUCKET).copy(h.image, path);
   if (cp.error) throw new MisfitError(archiveMessage('save', '기록의 상품컷', cp.error));
@@ -95,7 +95,7 @@ export async function misfitFromHeld(jobId: number, report: Report): Promise<{ m
   return { misfit: m, clothesId };
 }
 
-/** 기록을 지운다. Hold에서 복사해 둔 사진도 함께 지운다 (옷장 옷은 그대로 둔다) */
+/** 기록을 지운다. 찜한 옷에서 복사해 둔 사진도 함께 지운다 (옷장 옷은 그대로 둔다) */
 export async function removeMisfit(id: string) {
   const list = await read();
   const m = list.find(x => x.id === id);

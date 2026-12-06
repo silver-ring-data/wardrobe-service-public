@@ -15,7 +15,7 @@ import { imgUrl } from './img-url';
 export { imgUrl };
 
 /**
- * Hold에 둔 고민 중인 옷 (src/lib/holding.ts). 로컬 모드 개발 서버에서는 화면 확인용 예시를 돌려준다
+ * 찜해 둔 옷 (src/lib/holding.ts). 로컬 모드 개발 서버에서는 화면 확인용 예시를 돌려준다
  */
 export async function getHeld(): Promise<Item[]> {
   if (!supabaseEnabled()) {

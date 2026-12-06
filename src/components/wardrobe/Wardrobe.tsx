@@ -41,16 +41,16 @@ const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matche
 
 export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
-  // Hold: 고민 중인 옷. 층 버튼 끝의 「Hold」를 누르면 진열 자리에 보인다
+  // 찜한 옷: 살까 고민하는 옷. 층 버튼 끝의 「찜」을 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
   const [serverHeld, setServerHeld] = useState(initialHeld);
   if (initialHeld !== serverHeld) { setServerHeld(initialHeld); setHeld(initialHeld); }
   const [holdOpen, setHoldOpen] = useState(false);
-  // 받아 보니 맞지 않았던 옷의 기록 (이슈 #160, Hold 맨 아래)
+  // 받아 보니 맞지 않았던 옷의 기록 (이슈 #160, 찜한 옷 맨 아래)
   const [misfits, setMisfits] = useState(initialMisfits);
   const [serverMisfits, setServerMisfits] = useState(initialMisfits);
   if (initialMisfits !== serverMisfits) { setServerMisfits(initialMisfits); setMisfits(initialMisfits); }
-  // 열린 창: Hold 메모 · 다시 판정(note) 또는 맞지 않았어요(misfit, Hold 옷 또는 옷장 옷)
+  // 열린 창: 찜한 옷 메모 · 다시 판정(note) 또는 맞지 않았어요(misfit, 찜한 옷 또는 옷장 옷)
   const [holdDialog, setHoldDialog] = useState<{ kind: 'note' | 'misfit'; it: Item } | null>(null);
   // 옷장 화면은 다른 화면에 갔다 와도 지워지지 않고 보존된다(Cache Components). 처음 받은 목록을 들고 있으면
   // 컨시어지에서 진열한 옷이 대기 중 모습으로 남으므로, 서버에서 새 목록이 오면 바꾸고 다시 보일 때 새로 받는다
@@ -146,7 +146,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
     const startFloor = floorFromHash(initialFloor);
     setFloor(startFloor);
-    // 컨시어지의 「Hold에서 보기」는 /wardrobe#hold로 온다
+    // 컨시어지의 「찜한 옷 보기」는 /wardrobe#hold로 온다
     if (location.hash === '#hold') { setHoldOpen(true); history.replaceState(null, '', location.pathname + location.search); }
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     setModeState(readLS<Mode>(KEYS.mode, 'boutique') === 'list' ? 'list' : 'boutique');
@@ -253,7 +253,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     setFloor(f); setExpandedState(null);
     try { history.replaceState(null, '', '#floor-' + f); } catch { /* 무시 */ }
     const go = () => document.getElementById('building-floor-' + f)?.scrollIntoView({ behavior: reduceMotion() ? 'instant' : 'smooth', block: 'start' });
-    // Hold를 보고 있었으면 진열이 다시 그려진 뒤에 옮긴다
+    // 찜한 옷을 보고 있었으면 진열이 다시 그려진 뒤에 옮긴다
     if (document.getElementById('building-floor-' + f)) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
   }, []);
   // 상단 메뉴의 로고·옷장 링크는 옷장 안에서 층 이동이 된다
@@ -400,11 +400,11 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const isWindow = false;
   const docked = useWide() && !isWindow;
 
-  // Hold: 샀어요(옷장 진열로 옮긴다) · 안 살래요(Hold에서 뺀다)
+  // 찜한 옷: 샀어요(옷장 진열로 옮긴다) · 안 살래요(찜한 옷에서 뺀다)
   const jobOf = (it: Item) => jobOfCandidate(it.id);
   const buyHeld = async (it: Item) => {
-    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 Hold를 바꿀 수 없어요.');
-    if (!(await askConfirm({ title: `「${it.name}」을 옷장에 들일까요?`, body: '상품컷으로 진열하고 Hold에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
+    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
+    if (!(await askConfirm({ title: `「${it.name}」을 옷장에 들일까요?`, body: '상품컷으로 진열하고 찜한 옷에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
     const r = await buyHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
     const bought = r.item!;
@@ -415,18 +415,18 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     toast(`「${bought.name}」을 옷장에 들여 두었어요.`);
   };
   const releaseHeld = async (it: Item) => {
-    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 Hold를 바꿀 수 없어요.');
-    if (!(await askConfirm({ title: `「${it.name}」을 Hold에서 뺄까요?`, body: '고민 목록에서 빠지고 되돌릴 수 없어요. 상담 요청이 남아 있으면 컨시어지에서 다시 Hold에 두실 수 있어요.', confirm: 'Hold에서 빼기' }))) return;
+    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
+    if (!(await askConfirm({ title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '찜한 옷에서 빠지고 되돌릴 수 없어요. 상담 요청이 남아 있으면 컨시어지에서 다시 찜하실 수 있어요.', confirm: '찜한 옷에서 빼기' }))) return;
     const r = await releaseHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
     setHeld(h => h.filter(x => x.id !== it.id));
     if (selection.includes(it.id)) { const next = selection.filter(id => id !== it.id); setSelection(next); writeLS(KEYS.selection, next); }
-    toast('Hold에서 빼 두었어요.');
+    toast('찜한 옷에서 빼 두었어요.');
   };
-  // Hold 이후 흐름 (이슈 #160): 진행 바꾸기 · 메모와 다시 판정 · 맞지 않았어요 · 기록 지우기
+  // 찜한 뒤의 흐름 (이슈 #160): 진행 바꾸기 · 메모와 다시 판정 · 맞지 않았어요 · 기록 지우기
   const patchHold = (id: number, patch: Partial<HoldInfo>) =>
     setHeld(h => h.map(x => (x.id === id ? { ...x, hold: { ...holdOf(x)!, ...patch } } as Item : x)));
-  const local = () => { toast('아카이브에 연결되지 않아 Hold를 바꿀 수 없어요.'); return false; };
+  const local = () => { toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.'); return false; };
   const setHoldStage = async (it: Item, stage: HoldStage) => {
     if (dataMode !== 'supabase') return void local();
     const before = holdOf(it)?.stage;
@@ -451,7 +451,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (dataMode !== 'supabase') { toast('아카이브에 연결되지 않아 기록을 남길 수 없어요.'); return false; }
     const fromHeld = isCandidate(it);
     if (report.returned && !(await askConfirm(fromHeld
-      ? { title: `「${it.name}」을 Hold에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 Hold에서 빼요. Hold에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }
+      ? { title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 찜한 옷에서 빼요. 찜한 옷에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }
       : { title: `「${it.name}」을 진열에서 내릴까요?`, body: '반품한 옷으로 기록을 남기고 진열에서 내려요. 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '기록하고 내리기' }))) return false;
     if (fromHeld) {
       const r = await reportMisfitHeld(jobOf(it), report);
@@ -479,7 +479,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   };
 
   const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
-    if (r.items.some(isCandidate)) return toast('아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. Hold에서 「샀어요」를 누르신 뒤 담아 주세요.');
+    if (r.items.some(isCandidate)) return toast('아직 사지 않은 옷이 들어 있어 룩북에 담을 수 없어요. 찜한 옷에서 「샀어요」를 누르신 뒤 담아 주세요.');
     const ids = r.items.map(x => x.id);
     if (dataMode === 'supabase') {
       const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood });
@@ -504,8 +504,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
           {floorLabels.map(([f, label]) => (
             <button key={f} className="floor-button" data-floor={f} aria-current={!holdOpen && f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
           ))}
-          {/* Hold: 층이 아니라 고민 중인 옷을 맡아 둔 자리. 누르면 진열 자리에 Hold가 보인다 */}
-          <button className="floor-button floor-hold" aria-current={holdOpen ? 'page' : undefined} onClick={() => { setHoldOpen(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><b>Hold</b><span>{held.length}</span></button>
+          {/* 찜: 층이 아니라 살까 고민하는 옷을 찜해 둔 자리. 누르면 진열 자리에 찜한 옷이 보인다 */}
+          <button className="floor-button floor-hold" aria-current={holdOpen ? 'page' : undefined} onClick={() => { setHoldOpen(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><b>찜</b><span>{held.length}</span></button>
         </nav>
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>

@@ -411,10 +411,10 @@ export async function deleteJob(id: number) {
   }
   // 비교 후보 사진(images)과 새 옷 맡기기의 참고 사진(photos)
   const images = ['images', 'photos'].flatMap(k => Array.isArray(job.input[k]) ? (job.input[k] as unknown[]).map(String) : []);
-  // Hold로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
+  // 찜한 옷으로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
   const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;
   const cut = res?.held ? res.image : res?.candidate?.image;
-  // Hold에 둔 후보 상품컷은 요청을 지워도 남긴다 (Hold에서 뺄 때 지운다, holding.ts)
+  // 찜해 둔 후보 상품컷은 요청을 지워도 남긴다 (찜한 옷에서 뺄 때 지운다, holding.ts)
   const held = await heldImages();
   const files = [...new Set([job.image, ...images, typeof cut === 'string' ? cut : null])]
     .filter((p): p is string => !!p && !held.has(p) && (p.startsWith(JOB_IMAGE_PREFIX) || p.startsWith(CANDIDATE_PREFIX)));

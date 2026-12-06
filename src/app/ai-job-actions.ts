@@ -15,7 +15,7 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
-import { archiveConsult, deleteConsult, keepResult, readShelf, type Shelf } from '@/lib/consult-shelf';
+import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -183,10 +183,10 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     const picked: (Awaited<ReturnType<typeof candidatePhoto>> & { note: string })[] = [];
     for (let i = 0; i < MAX_CANDIDATES; i++) {
       const file = form.get(`image_${i}`), link = String(form.get(`link_${i}`) || '').trim(), held = Number(form.get(`held_${i}`));
-      // Hold에 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 Hold 옷 넣기)
+      // 찜해 둔 옷을 후보로 넣으면 그 상품컷으로 본다 (이슈: 구매 상담에 찜한 옷 넣기)
       if (Number.isInteger(held) && held > 0) {
         try { picked.push({ ...(await heldPhoto(held)), note: String(form.get(`note_${i}`) || '').trim().slice(0, 100) }); }
-        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 Hold 옷을 읽지 못했어요.` }; }
+        catch (e) { return { ok: false, error: e instanceof HoldError ? e.message : `후보 ${i + 1}의 찜한 옷을 읽지 못했어요.` }; }
         continue;
       }
       if (!(file instanceof File && file.size) && !link) continue;
@@ -225,7 +225,7 @@ export async function askConcierge(parentId: number | null, question: string, co
 
 /**
  * 요청에 담을 옷 id만 남긴다. 옷장에는 음수 id 옷(처음 사진으로 가져온 옷)도 있으므로 부호로 거르지 않는다.
- * 후보 옷 id(isCandidateId)는 Hold에 실제로 있는 옷만 받는다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
+ * 후보 옷 id(isCandidateId)는 찜한 옷에 실제로 있는 옷만 받는다. 실제로 있는 옷인지는 작업자 API가 다시 확인한다.
  */
 const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
   const held = new Set((await heldByIds(ids.map(Number))).map(it => it.id));
@@ -447,17 +447,17 @@ export async function deleteAiJob(id: number): Promise<Result> {
   try { await deleteJob(id); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-// ── Hold: 고민 중인 옷 (src/lib/holding.ts) ──────────
+// ── 찜한 옷: 살까 고민하는 옷 (src/lib/holding.ts) ──────────
 const holdFailure = (e: unknown): Result => ({ ok: false, error: e instanceof HoldError ? e.message : '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' });
 
-/** 구매 상담 결과의 후보 옷을 Hold에 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
+/** 구매 상담 결과의 후보 옷을 찜해 둔다. 상품컷이 없으면 상품컷을 만든 뒤 담는다(converting) */
 export async function holdCandidateJob(jobId: number, option?: number): Promise<Result & { converting?: boolean }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { return { ok: true, converting: (await holdFromJob(Number(jobId), option == null ? undefined : Number(option))) === 'converting' }; }
   catch (e) { return holdFailure(e); }
 }
 
-/** 안 살래요: Hold에서 뺀다 */
+/** 안 살래요: 찜한 옷에서 뺀다 */
 export async function releaseHeldItem(jobId: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await releaseHeld(Number(jobId)); return { ok: true }; } catch (e) { return holdFailure(e); }
@@ -498,22 +498,40 @@ export async function saveConsultMessages(consult: number | null, msgs: NewMessa
   } catch (e) { return consultFailure(e); }
 }
 
-/** 보관한 상담 · 결과 표시 (이슈 #155). 주인만, Supabase가 없으면 빈 값 */
+/** 보관한 상담 · 상담 그룹 (이슈 #155). 주인만, Supabase가 없으면 빈 값 */
 export async function getConsultShelf(): Promise<Shelf> {
-  if (!(await isOwner()) || !supabaseEnabled()) return { archived: [], kept: [] };
-  try { return await readShelf(); } catch (e) { console.error('[consult-shelf]', e); return { archived: [], kept: [] }; }
+  if (!(await isOwner()) || !supabaseEnabled()) return { archived: [], groups: [] };
+  try { return await readShelf(); } catch (e) { console.error('[consult-shelf]', e); return { archived: [], groups: [] }; }
+}
+
+/** 상담 그룹을 만든다(id는 화면이 만든 번호). into가 있으면 그 상담을 바로 넣는다 */
+export async function createGroupAction(id: string, name: string, into?: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await createGroup(String(id), name, into ? Number(into) : undefined); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담 그룹의 이름을 바꾼다 */
+export async function renameGroupAction(id: string, name: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await renameGroup(String(id), name); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담 그룹을 지운다 (안의 상담은 그룹 밖으로 돌아간다) */
+export async function deleteGroupAction(id: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await deleteGroup(String(id)); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담을 그룹에 넣거나(group) 그룹에서 뺀다(null) */
+export async function moveToGroupAction(consult: number, group: string | null): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await moveToGroup(Number(consult), group ? String(group) : null); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 상담을 보관함으로 옮기거나(on) 목록으로 되돌린다 */
 export async function archiveConsultAction(consult: number, on: boolean): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await archiveConsult(Number(consult), !!on); return { ok: true }; } catch (e) { return failure(e); }
-}
-
-/** 결과에 보관 표시를 하거나 뗀다 */
-export async function keepResultAction(jobId: number, on: boolean): Promise<Result> {
-  if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await keepResult(Number(jobId), !!on); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 상담을 지운다 (대화와 의뢰, 진열한 옷 · 룩북 착샷은 남는다) */

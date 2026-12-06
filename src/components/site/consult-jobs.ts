@@ -15,7 +15,7 @@ import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { AskRow, Attach, Msg, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
 
-/** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, Hold 준비(구매 상담 결과에서 이어지는 뒷일) */
+/** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');
 
 const DEPT_OF: Partial<Record<JobView['kind'], Dept>> = { outfit: 'atelier', look_image: 'studio', purchase: 'private', compare: 'private', pressing: 'pressing' };
@@ -81,7 +81,7 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
     case 'look_image': return { text: `「${str(i.title) || '코디'}」 착샷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
     case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf) };
-      return { text: i.held_from ? `Hold에 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
+      return { text: i.held_from ? `찜해 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
 ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
     case 'compare': {
       const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string; source_url?: string }[]) : [];
