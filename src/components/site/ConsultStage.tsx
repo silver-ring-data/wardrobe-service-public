@@ -58,8 +58,8 @@ const UNWRAP_MS = 380;
 const GIVE_MS = 450;
 /** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
 const EAR_MS = 550;
-/** 선반에 한 번에 보이는 칸 수 (더 많으면 「전체」로 펼친다) */
-const SHELF_MAX = 5;
+/** 선반 한 칸이 차지하는 폭 (가장 넓은 액자 44px + 간격 6px)과 선반 양 끝 여백. 선반 폭에 들어가는 만큼 놓고, 더 많으면 「전체」로 펼친다 */
+const SHELF_CELL = 50, SHELF_PAD = 28;
 /** 선반 한 칸: fresh면 아직 열어 보지 않은 리본 상자, 아니면 대표 사진(pic) 액자 */
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
@@ -82,6 +82,16 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   const [give, setGive] = useState(false);
   const [unwrap, setUnwrap] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  /** 선반 폭에 들어가는 칸 수 (화면 폭에 따라 달라진다) */
+  const shelfRef = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState(5);
+  useEffect(() => {
+    const ul = shelfRef.current;
+    if (!ul) return;
+    const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((ul.clientWidth - SHELF_PAD + 6) / SHELF_CELL))));
+    ro.observe(ul);
+    return () => ro.disconnect();
+  }, []);
   const still = useRef(false);
   const timers = useRef<number[]>([]);
   const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
@@ -198,8 +208,8 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
       })}
       {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
       <div className="stage-shelf">
-        <ul>{items.slice(0, SHELF_MAX).map(cell)}</ul>
-        {items.length > SHELF_MAX && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
+        <ul ref={shelfRef}>{items.slice(0, fit).map(cell)}</ul>
+        {items.length > fit && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
         {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
       </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />

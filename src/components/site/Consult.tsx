@@ -719,11 +719,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
     const max = el.scrollHeight - el.clientHeight;
     return a ? Math.min(max, a.offsetTop - el.offsetTop - ANCHOR_GAP) : max;
   };
+  /** 선반에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
+  const landAt = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = feed.current;
     if (!el) return;
     pinned.current = true;
     el.scrollTop = anchorTop(el);
+    const land = landAt.current;
+    landAt.current = null;
+    const at = land === null ? null : el.querySelector<HTMLElement>(`:scope > [data-i="${land}"]`);
+    if (at) { pinned.current = false; el.scrollTop = at.offsetTop - el.offsetTop - ANCHOR_GAP; }
     const stick = () => { if (pinned.current) el.scrollTop = anchorTop(el); };
     // 사용자가 직접 위로 올릴 때만 풀고(휠 · 키), 다시 맨 아래로 내려오면 붙인다.
     // scroll 이벤트만으로 판단하면 높이가 늘어난 직후의 이벤트에 잘못 풀린다
@@ -2059,13 +2065,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       writeLS(KEYS.seen, next); setSeenJobs(next); window.dispatchEvent(new Event(SEEN_EVENT));
     } else setOpenedLocal(xs => [...xs, `${t.id}:${i}`]);
   };
-  const shelfItems: ShelfItem[] = stageTalks.flatMap(t => t.msgs.flatMap((m, i) => {
+  // 결과 선반은 어느 상담에서든 받은 결과를 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
+  const shelfItems: ShelfItem[] = talks.filter(t => !shelf.archived.includes(t.id)).flatMap(t => t.msgs.flatMap((m, i) => {
     if (!resultAt(m)) return [];
-    const fresh = isFresh(t, i);
-    if (openId === HOME && !fresh) return [];
-    return [{ key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh, dept: m.dept,
-      onOpen: () => { markOpened(t, i); if (openId === HOME) open(t.id); else jump(i); } }];
-  })).reverse();
+    const cell: ShelfItem = { key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh: isFresh(t, i), dept: m.dept,
+      onOpen: () => { markOpened(t, i); if (t.id === openId) jump(i); else { landAt.current = i; open(t.id); } } };
+    return [[m.job ?? 0, cell] as const];
+  }).reverse()).sort((a, b) => b[0] - a[0]).map(([, cell]) => cell);
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
   const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
