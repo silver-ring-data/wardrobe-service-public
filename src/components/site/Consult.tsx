@@ -1753,6 +1753,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   // 따로 된 첫 화면은 두지 않는다: 열린 상담이 없으면(처음 들어올 때 · 보던 상담을 지우거나 보관했을 때) 빈 새 상담을 연다
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 열린 상담이 바뀔 때만 본다 (newTalk는 그때의 목록을 쓴다)
   useEffect(() => { if (openId === HOME) newTalk(); else madeBlank.current = null; }, [openId]);
+  /** 빈 새 상담이 열리면 시작할 코디 추천 (오늘 코너) */
+  const afterOpen = useRef<{ said: string; seed: Partial<Draft> } | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 빈 새 상담이 열린 때 한 번만 시작한다
+  useEffect(() => { const a = afterOpen.current; if (!a || openId === HOME || talk.msgs.length) return; afterOpen.current = null; begin('atelier', a.said, [], a.seed); }, [openId]);
 
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.
@@ -2044,6 +2048,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   }, []);
   const [openedLocal, setOpenedLocal] = useState<string[]>([]);
   const resultAt = (m: Msg): m is Extract<Msg, { by: 'dept' }> & { result: Result } => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed;
+  // 오늘 코너(무대 왼쪽 이젤의 폴라로이드): 오늘 시작한 상담에서 받은 마지막 코디 결과의 사진을 넣고,
+  // 누르면 오늘 날짜 · 장소 · 날씨를 채운 코디 추천을 맡긴다. 보고 있는 상담에 이미 말이 있으면 빈 새 상담을 열고 거기서 시작한다
+  const todayPic = talks.filter(t => t.started === daysAgo(0)).flatMap(t => t.msgs.filter(resultAt).map(m => m.result).filter(r => r.type === 'look')).map(r => resultPic(r, items)).filter(Boolean).at(-1);
+  const todayAsk = (w: SkyNow | null) => ({ said: '오늘 입을 코디 추천해 주세요.', seed: w ? { place: w.place.split(/\s+/)[0], weather: `${w.sky} ${w.min}~${w.max}°` } : {} });
+  const todayCorner = { pic: todayPic, onStart: (w: SkyNow | null) => {
+    const { said, seed } = todayAsk(w);
+    if (openId !== HOME && !talk.msgs.length) return begin('atelier', said, [], seed);
+    afterOpen.current = { said, seed };
+    newTalk();
+  } };
   const isFresh = (t: Talk, i: number) => {
     const m = t.msgs[i];
     if (m.by !== 'dept') return false;
@@ -2085,7 +2099,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   return (
     <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage weather={weather} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage weather={weather} today={todayCorner} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
