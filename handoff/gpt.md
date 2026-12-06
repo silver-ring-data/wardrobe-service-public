@@ -29,7 +29,7 @@ GPT는 그림만 만듭니다(`docs/adr/0004`). 화면 구조·CSS·문구는 Cl
 2. **이번에는 아래 「요청 목록」의 1번만 합니다.** 그림은 네 장입니다: `consult-dock-top-v1.webp`, `consult-dock-tile-v1.webp`, `consult-dock-bottom-v1.webp`, `consult-dock-tab-v1.webp`. 2번부터는 하지 않습니다.
 3. **파일은 이 폴더의 `public/interiors/`에 바로 저장합니다.** 레포 안에 새 폴더나 레포 복제본을 만들지 않습니다.
 4. **git은 쓰지 않습니다.** 커밋 · 브랜치 만들기 · push를 하지 않습니다. 이 폴더에는 Claude가 화면 확인용으로 고친 파일이 커밋되지 않은 채 있습니다. 그림 파일 저장과 `handoff/claude.md`의 「받은 그림」 기록까지만 하고, 커밋은 Claude가 합니다.
-5. **저장한 뒤** 네 장 모두 `npm run art:optimize -- public/interiors/<파일>`을 돌리고, 네 장 모두 각 100KB 이하인지 확인합니다.
+5. **저장한 뒤** 네 장 모두 `npm run art:optimize -- public/interiors/<파일>`을 돌리고, 각 100KB 이하인지 확인합니다.
 6. **화면을 볼 때** 로컬 서버가 이미 3111 포트에 떠 있으면 그대로 http://localhost:3111/ai?demo=busy 를 봅니다(새로 띄우지 않습니다). 새 그림은 아직 화면에 연결되지 않았으므로, 왼쪽 상담 목록 수첩 · 가운데 편지지와 나란히 놓였을 때의 결만 맞춰 봅니다.
 7. **끝나면** `handoff/claude.md`에 양식대로 적고, 주인에게 「1번 그림 네 장 넣었습니다」라고 알립니다.
 
