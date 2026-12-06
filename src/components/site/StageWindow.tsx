@@ -1,7 +1,7 @@
 'use client';
 /* eslint-disable @next/next/no-img-element -- 매장 그림 (public/interiors, 미리 줄여 둔 파일) */
 // 상담실 무대의 날씨와 「오늘」 코너.
-// 무대 양 끝 벽에 같은 창이 하나씩 있고 화면 가장자리에서 1/4쯤 잘려 보인다(방이 화면 밖으로 이어지는 배경).
+// 무대 왼쪽 끝 벽에 창이 하나 있다. 왼쪽은 「오늘」(창 · 이젤), 오른쪽은 「받은 결과」(선반)로 나눈다.
 // 창 너머 하늘은 사는 곳(내 정보 「사는 곳」, 없으면 서울)의 오늘 예보를 따르고, 구름은 옆으로 흐르고 비 · 눈은 떨어진다.
 // 유리에는 옅은 서리를 덮어 날씨가 은은하게만 보이게 한다. 밤(19시~6시)에는 하늘을 어둡게 덮는다.
 // 장소 · 기온과 오늘의 코디는 왼쪽 벽 앞 바닥의 이젤이 맡는다: 받침대에 폴라로이드를 세우고 스타일리스트의 메모를 꽂는다.
@@ -29,8 +29,8 @@ function Scene({ w, today }: { w: SkyNow | null; today?: TodayCorner }) {
   const night = useSyncExternalStore(still, nightNow, () => false);
   const sky = (w && SKY[w.sky]) || 'cloud';
   const place = w?.place.split(/\s+/)[0];
-  const pane = (side: 'l' | 'r') => (
-    <div className={`stage-window stage-window-${side}`} data-sky={sky} data-night={night || undefined} aria-hidden="true">
+  const pane = (
+    <div className="stage-window" data-sky={sky} data-night={night || undefined} aria-hidden="true">
       <span className="stage-window-glass" />
       <img className="stage-window-frame" src={`${ART}consult-window-frame-v3.webp`} alt="" draggable={false} />
     </div>
@@ -38,8 +38,7 @@ function Scene({ w, today }: { w: SkyNow | null; today?: TodayCorner }) {
   const said = w ? `오늘 ${w.place} 날씨: ${w.sky}, ${w.min}~${w.max}도` : '';
   return (
     <>
-      {pane('l')}
-      {pane('r')}
+      {pane}
       <div className="stage-today">
         <img className="stage-today-easel" src={`${ART}consult-today-easel-v1.webp`} alt="" draggable={false} />
         {today ? (

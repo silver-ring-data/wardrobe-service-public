@@ -496,7 +496,7 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-sign { position: absolute; left: 50%; top: 46px; width: 60px; height: 19px; transform: translateX(-50%); background: url(/interiors/consult-door-sign-v1.webp) center / 100% 100%; filter: var(--scene) var(--contact) var(--cast); font: 600 9.5px/19px 'Cormorant Garamond', serif; letter-spacing: .1em; color: #4a3826; text-align: center; }
 /* 결과 선반: 프라이빗 상담실 문 바깥 오른쪽 벽. 선반(consult-shelf-*) 위에 열어 보지 않은 결과는 리본 상자, 열어 본 결과는 대표 사진 액자로 선다.
    액자 그림(consult-shelf-frame-v1, 44×54)은 가운데 36×44가 비어 있어 그 뒤에 사진을 깐다. 칸이 많으면 「전체」로 펼친다 */
-.stage-shelf { position: absolute; top: 30px; left: calc(50% + 404px); right: 104px; display: flex; align-items: flex-end; gap: 6px; }
+.stage-shelf { position: absolute; top: 30px; left: calc(50% + 404px); right: 18px; display: flex; align-items: flex-end; gap: 6px; }
 .stage-shelf ul { list-style: none; margin: 0; position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 14px 14px; }
 /* 선반은 오른쪽 벽을 거의 채우는 고정 길이다 (높이는 액자가 서는 자리만큼 잡아 비어 있어도 같은 자리에 걸린다) */
 .stage-shelf > ul { flex: 1; min-width: 0; min-height: 68px; }
@@ -520,14 +520,13 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
-/* 날씨 창과 오늘 코너 (StageWindow.tsx). 무대 양 끝 벽의 같은 창(consult-window-frame-v3, 112×104)이 화면 가장자리에서 1/4쯤 잘린다.
-   유리 자리(틀 안쪽 6px)에 하늘 바탕(sky-day: 맑음, sky-grey: 그 밖)과 흐르는 구름 띠를 깔고, 비 · 눈 조각을 떨어뜨리고, 맨 위에 옅은 서리를 덮는다.
-   창틀은 벽과 같은 크림색이라 테마 필터만 건다. 밤에는 하늘을 어둡게, 움직임 줄이기 설정이면 멈춘다 */
-.stage-window { position: absolute; top: 14px; width: 112px; height: 104px; pointer-events: none; }
-.stage-window-l { left: -28px; }
-.stage-window-r { right: -28px; }
+/* 날씨 창과 오늘 코너 (StageWindow.tsx). 무대 왼쪽 끝 벽의 창(consult-window-frame-v3, 그림 비율대로 97×90)이 벽 끝에서 24px 띄워 놓인다.
+   왼쪽은 「오늘」(창 · 이젤), 오른쪽은 「받은 결과」(선반)로 나눈다. 유리 자리(틀 안쪽 5px)에 하늘 바탕(sky-day: 맑음, sky-grey: 그 밖)과
+   흐르는 구름 띠를 깔고, 비 · 눈 조각을 떨어뜨리고, 맨 위에 아주 옅은 서리를 덮는다. 창틀은 벽과 같은 크림색이라 테마 필터만 건다.
+   밤에는 하늘을 어둡게, 움직임 줄이기 설정이면 멈춘다 */
+.stage-window { position: absolute; left: 24px; top: 20px; width: 97px; height: 90px; pointer-events: none; }
 .stage-window-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene) var(--contact); }
-.stage-window-glass { position: absolute; inset: 6px 6px 7px; overflow: hidden; background: url(/interiors/consult-window-cloud-tile-v2.webp) 0 4px / 200px 36px repeat-x, url(/interiors/consult-window-sky-grey-v2.webp) center / cover; filter: var(--scene); animation: sky-drift 90s linear infinite; transition: filter .6s; }
+.stage-window-glass { position: absolute; inset: 5px 5px 6px; overflow: hidden; background: url(/interiors/consult-window-cloud-tile-v2.webp) 0 4px / 200px 36px repeat-x, url(/interiors/consult-window-sky-grey-v2.webp) center / cover; filter: var(--scene); animation: sky-drift 90s linear infinite; transition: filter .6s; }
 .stage-window[data-sky=clear] .stage-window-glass { background-image: url(/interiors/consult-window-cloud-tile-v2.webp), url(/interiors/consult-window-sky-day-v2.webp); }
 .stage-window[data-night] .stage-window-glass { filter: var(--scene) brightness(.45) saturate(.6); }
 .stage-window-glass::before { content: ''; position: absolute; inset: 0; opacity: .85; }
@@ -538,9 +537,9 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 @keyframes sky-rain { to { background-position: -16px 64px; } }
 @keyframes sky-snow { to { background-position: 8px 64px, 26px 50px; } }
 @media (prefers-reduced-motion: reduce) { .stage-window-glass, .stage-window-glass::before { animation: none !important; } }
-/* 오늘 코너: 왼쪽 창과 첫 작업실 문 사이 가운데의 바닥 이젤(consult-today-easel-v1, 64×100). 받침대(위에서 59px)에 폴라로이드(32×38,
+/* 오늘 코너: 창과 첫 작업실 문 사이 가운데의 바닥 이젤(consult-today-easel-v1, 64×100). 받침대(위에서 59px)에 폴라로이드(32×38,
    사진 자리 3~29px 정사각형)를 세우고, 오른쪽에 스타일리스트의 메모(consult-window-memo-v1, 62×40)를 꽂는다 */
-.stage-today { position: absolute; left: calc((50% - 322px) / 2 - 32px); bottom: var(--stand); width: 64px; height: 100px; }
+.stage-today { position: absolute; left: calc((50% - 257px) / 2 - 32px); bottom: var(--stand); width: 64px; height: 100px; }
 .stage-today-easel { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene) var(--contact) var(--cast-far); }
 .stage-today-photo { position: absolute; left: 10px; top: 21px; width: 32px; height: 38px; padding: 0; border: 0; background: none; transform: rotate(-3deg); filter: var(--scene) drop-shadow(1px 2px 1.5px rgb(40 30 20 / .3)); }
 .stage-today-photo > img { position: absolute; display: block; }
