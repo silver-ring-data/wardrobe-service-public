@@ -11,8 +11,11 @@
 .consult-list > .eyebrow { margin: 0 8px 12px; }
 .consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
 .consult-new:hover { border-color: var(--wood-light); }
-/* 그룹 · 보관함 (이슈 #155): 그룹에 넣지 않은 상담 아래에 접고 펼치는 칸으로 이어진다. 머리 줄은 얇은 선 위의 작은 글자 */
-.consult-fold { margin-top: 8px; }
+/* 그룹 · 보관함 (이슈 #155): 그룹은 목록 맨 위, 보관함은 맨 아래의 접고 펼치는 칸이다. 머리 줄은 얇은 선 위의 작은 글자 */
+.consult-fold { margin-bottom: 8px; }
+/* 그룹 아래의 그룹 밖 상담 · 맨 아래 보관함: 그룹이 있으면 얇은 선으로 나눈다 */
+.consult-fold + .consult-loose, .group-head + .consult-loose { border-top: 1px solid var(--line); padding-top: 6px; }
+.consult-loose + .consult-fold { margin-top: 8px; }
 .group-head { position: relative; border-top: 1px solid var(--line); padding-top: 4px; }
 .group-toggle { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 30px 6px 8px; font-size: 12px; letter-spacing: .04em; color: var(--wood); text-align: left; }
 .group-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

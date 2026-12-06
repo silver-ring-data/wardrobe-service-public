@@ -1789,7 +1789,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   };
   const removeGroup = async (g: ConsultGroup) => {
     const n = talks.filter(t => g.ids.includes(t.id)).length;
-    if (!(await askConfirm({ title: `「${g.name}」 그룹을 지울까요?`, body: n ? `그룹만 지워지고, 안에 든 상담 ${n}개는 위 목록으로 돌아가요. 상담은 지워지지 않아요.` : '빈 그룹이에요. 상담은 지워지지 않아요.', confirm: '그룹 지우기' }))) return;
+    if (!(await askConfirm({ title: `「${g.name}」 그룹을 지울까요?`, body: n ? `그룹만 지워지고, 안에 든 상담 ${n}개는 그룹 밖 목록으로 돌아가요. 상담은 지워지지 않아요.` : '빈 그룹이에요. 상담은 지워지지 않아요.', confirm: '그룹 지우기' }))) return;
     setShelf(x => ({ ...x, groups: x.groups.filter(y => y.id !== g.id) }));
     shelfCall(() => deleteGroupAction(g.id), '그룹을 지웠어요.');
   };
@@ -2257,14 +2257,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       </button>
       <nav className="consult-list" aria-label="상담 목록">
         <p className="eyebrow">상담 목록</p>
-        {/* 그룹에 넣지 않은 상담 → 그룹(펼치고 접는다) → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
+        {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
         <div className="consult-list-body">
-          <ul>{talks.filter(t => !shelf.archived.includes(t.id) && !groupOf(t.id)).map(listRow)}</ul>
           {shelf.groups.map(g => {
             const list = talks.filter(t => g.ids.includes(t.id) && !shelf.archived.includes(t.id));
             return listFold(g.id, g.name, list, g);
           })}
           {naming && !naming.group && <div className="group-head"><GroupName initial="" onDone={finishName} /></div>}
+          <ul className="consult-loose">{talks.filter(t => !shelf.archived.includes(t.id) && !groupOf(t.id)).map(listRow)}</ul>
           {shelf.archived.length > 0 && listFold('archive', '보관함', talks.filter(t => shelf.archived.includes(t.id)))}
         </div>
       </nav>
