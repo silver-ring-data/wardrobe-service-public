@@ -14,7 +14,7 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
-import { archiveConsult, deleteConsult, readShelf, type Shelf } from '@/lib/consult-shelf';
+import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -497,10 +497,34 @@ export async function saveConsultMessages(consult: number | null, msgs: NewMessa
   } catch (e) { return consultFailure(e); }
 }
 
-/** 보관한 상담 표시 (이슈 #155). 주인만, Supabase가 없으면 빈 값 */
+/** 보관한 상담 · 상담 그룹 (이슈 #155). 주인만, Supabase가 없으면 빈 값 */
 export async function getConsultShelf(): Promise<Shelf> {
-  if (!(await isOwner()) || !supabaseEnabled()) return { archived: [] };
-  try { return await readShelf(); } catch (e) { console.error('[consult-shelf]', e); return { archived: [] }; }
+  if (!(await isOwner()) || !supabaseEnabled()) return { archived: [], groups: [] };
+  try { return await readShelf(); } catch (e) { console.error('[consult-shelf]', e); return { archived: [], groups: [] }; }
+}
+
+/** 상담 그룹을 만든다(id는 화면이 만든 번호). into가 있으면 그 상담을 바로 넣는다 */
+export async function createGroupAction(id: string, name: string, into?: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await createGroup(String(id), name, into ? Number(into) : undefined); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담 그룹의 이름을 바꾼다 */
+export async function renameGroupAction(id: string, name: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await renameGroup(String(id), name); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담 그룹을 지운다 (안의 상담은 그룹 밖으로 돌아간다) */
+export async function deleteGroupAction(id: string): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await deleteGroup(String(id)); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 상담을 그룹에 넣거나(group) 그룹에서 뺀다(null) */
+export async function moveToGroupAction(consult: number, group: string | null): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await moveToGroup(Number(consult), group ? String(group) : null); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 상담을 보관함으로 옮기거나(on) 목록으로 되돌린다 */
