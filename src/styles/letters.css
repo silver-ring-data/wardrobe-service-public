@@ -323,7 +323,6 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .board-stage { height: 300px; display: grid; place-items: center; background: var(--paper); }
 .board-stage .look-board.is-full { height: 100%; }
 .board-stage .look-board button { cursor: pointer; }
-.board-hint { font-size: 11px; color: var(--muted); margin-top: -4px; }
 .board-empty { font-size: 12px; color: var(--muted); }
 .quick .board-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; background: var(--soft); border-color: var(--wood); }
 .board-chip img { width: 24px; height: 24px; object-fit: contain; background: var(--white); }

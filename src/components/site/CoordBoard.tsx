@@ -55,7 +55,6 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
       <div className="board-stage">
         {stage.length ? <LookBoard items={stage} onOpen={it => toggle(it.id)} full plain /> : <span className="board-empty">아직 담은 옷이 없어요. 아래에서 골라 담아 주세요.</span>}
       </div>
-      {stage.length > 0 && <small className="board-hint">옷을 누르면 빠져요</small>}
       <div className="board-chosen">
         {extras.map((x, k) => (
           <button key={'x' + k} type="button" className="board-chip board-extra" title="빼기" onClick={() => onExtras(extras.filter((_, j) => j !== k))}>
