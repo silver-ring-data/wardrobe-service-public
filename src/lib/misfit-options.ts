@@ -5,7 +5,7 @@ export const MISFIT_REASONS = ['기장', '품', '어깨', '소매', '허리', '�
 export type MisfitReason = typeof MISFIT_REASONS[number];
 
 /**
- * 기록 한 건. image는 Storage 경로(옷장 옷이면 그 옷의 상품컷, Hold에서 온 옷이면 복사해 둔 상품컷).
+ * 기록 한 건. image는 Storage 경로(옷장 옷이면 그 옷의 상품컷, 찜한 옷에서 온 옷이면 복사해 둔 상품컷).
  * returned: 반품했는지. 가지고 있으면 clothes_id에 옷장 옷 번호가 있다
  */
 export type Misfit = {

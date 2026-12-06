@@ -109,7 +109,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             <Facts title="비고" rows={[['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : '']]} />
             {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
   </>;
-  // Hold의 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (Hold에서 「샀어요」 · 「안 살래요」)
+  // 찜한 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (찜한 옷에서 「샀어요」 · 「안 살래요」)
   const held = isCandidate(it);
   const canRepair = !api.readOnly && !held && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
   const repairButton = canRepair && <button type="button" className="text-button" onClick={() => setRepairing(it.id)}>수선 맡기기</button>;
