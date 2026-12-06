@@ -696,43 +696,98 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 옷봉 그림자: 옷 그림자와 같은 방향(오른쪽 아래)으로 뒤 벽에 흐릿하게 진다. 봉 그림 모양 그대로 지도록 drop-shadow를 쓴다 */
 .modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { filter: drop-shadow(.25cqw .5cqw .12cqw #0d0704e6) drop-shadow(.45cqw .9cqw .35cqw #0d0704b3); }
 
-/* ── 매장 입구(첫 화면): 1층 외관 + 고르기 ── */
-.entrance { max-width: 1180px; margin: 0 auto; padding: 18px 4% 40px; }
-.storefront { container-type: inline-size; }
-.storefront .sketch-floor { scroll-margin: 0; }
-.storefront .building-crown span { font-size: clamp(14px, 2.2cqw, 26px); }
-/* 쇼윈도에 건 착샷: 창 안을 채우고, 아래에 작은 명패 */
-.storefront .building-window[data-shot=true] img { object-fit: cover; object-position: center 18%; }
-.storefront .building-window[data-shot=true]::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 2.5cqw #2a1c1066; pointer-events: none; }
-.storefront .window-plate {
-  position: absolute; left: 50%; bottom: 5%; translate: -50% 0; z-index: 2; display: grid; justify-items: center; gap: 2px;
-  padding: 6px 14px; background: #f7f1e6e6; border: 1px solid #c9b79c; color: var(--ink); font: 13px/1.3 'Cormorant Garamond', 'Noto Serif KR', serif; white-space: nowrap;
-}
-.storefront .window-plate small { font: 9px 'Noto Sans KR', sans-serif; letter-spacing: .2em; color: var(--wood); }
-/* 가운데 문: 누르면 부티크로 */
-.storefront .entrance-door { display: grid; padding-bottom: 6cqw; text-decoration: none; cursor: pointer; transition: background .2s; }
-.storefront .entrance-door span { display: grid; justify-items: center; gap: 4px; font: 500 clamp(12px, 1.4cqw, 17px) 'Cormorant Garamond', serif; letter-spacing: .35em; transition: opacity .2s; }
-.storefront .entrance-door small { font: 11px 'Noto Sans KR', sans-serif; letter-spacing: .05em; }
-.storefront .entrance-door:hover { background: linear-gradient(#f8ecd666, #ecd9bd99); }
-.storefront .entrance-door:hover span { opacity: 1; }
-/* 아래: 부티크 / 컨시어지 고르기 */
-.entrance-choices { display: grid; gap: 16px; margin-top: 22px; }
-.entrance-choice { display: grid; gap: 6px; padding: 20px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); text-decoration: none; transition: border-color .15s, background .15s; }
-.entrance-choice b { font: 400 24px 'Cormorant Garamond', 'Noto Serif KR', serif; }
-.entrance-choice small { font-size: 12px; color: var(--muted); }
-.entrance-choice:hover { border-color: var(--wood-light); background: var(--soft); }
-/* 외관 벽·선 층(z 2~3) 위에서 문과 명패를 누를 수 있게 */
-.storefront .entrance-door { z-index: 5; }
-.storefront .building-window { z-index: 4; }
-.storefront .sketch-floor-scene::before { pointer-events: none; }
-.storefront .entrance-door { pointer-events: auto; }
-/* 문 글자는 손잡이 위(문 윗부분)에 */
-.storefront .entrance-door { place-items: start center; padding: 6.5cqw 0 0; }
-.entrance-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.entrance-choice b { font-size: 22px; }
-/* 문 글자: 두 문짝 사이 선에 글자가 갈리지 않게 작은 명패 위에 */
-.storefront .entrance-door span { padding: 6px 14px 7px; border: 1px solid #c9b79c; }
-.storefront .entrance-door span { position: relative; z-index: 1; background: #f7f1e6; opacity: 1; color: #4a3b2e; }
+/* ── 매장 입구(첫 화면): 건축 도면처럼 빈 종이 위의 매장 건물과 층 안내 ──
+   배경은 살롱 · 컨시어지와 같은 아이보리 벽지다. 입구 그림은 살롱 · 컨시어지와 같은 팔레트로 그려 원본 색 그대로 쓴다. 다른 테마는 살롱처럼 벽에 색을 덮고(--wall-tint) 그림에 필터(--scene)를 건다. 양옆 여백에 층 안내(층 · 이름 · 하는 일)를 번갈아 달고,
+   가는 선으로 건물의 그 층과 잇는다. 자리 · 크기는 장면 높이(cqh)로 맞춰 화면 폭이 달라도 비율이 같다.
+   건물(655×1000)의 층 경계: 옥상 0~16.5% · 5층 ~32% · 4층 ~46.5% · 3층 ~61% · 2층 ~76.5% · 1층 ~100% */
+/* 입구는 한 화면이라 페이지를 스크롤하지 않고, 오른쪽 스크롤바 자리도 비우지 않는다 */
+html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
+.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --scene: brightness(1); --wall-tint: transparent; position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+html[data-theme=noir] .entrance-plan { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
+html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
+.plan-building { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); translate: -50% 0; filter: drop-shadow(1cqh 1cqh 1.2cqh rgb(60 45 30 / .18)); }
+.plan-building > img { filter: var(--scene); }
+/* 건물이 땅에 닿은 자리의 그림자 */
+.plan-building::after { content: ""; position: absolute; z-index: -1; left: -4%; right: -4%; bottom: -1.2cqh; height: 3cqh; background: radial-gradient(closest-side, rgb(50 35 20 / .32), transparent); }
+.plan-building > img:first-child { display: block; height: 100%; width: auto; }
+/* 구름: 컨시어지 날씨 창에서 쓰던 조각(560×100)에서 구름 하나씩을 잘라 쓴다(b · c, 조각 안 자리 x · y · 폭 · 높이 px, 옅은 끝자락까지).
+   하나마다 크기(--size, 구름 높이) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다 */
+.plan-cloud { position: absolute; left: 0; top: var(--top); height: var(--size); width: calc(var(--size) * var(--w) / var(--h)); background: url(/interiors/consult-window-cloud-tile-v2.webp) no-repeat calc(var(--size) * var(--x) / var(--h) * -1) calc(var(--size) * var(--y) / var(--h) * -1) / calc(var(--size) * 560 / var(--h)) auto; opacity: .6; filter: var(--scene); animation: plan-cloud-drift linear infinite; pointer-events: none; }
+.plan-cloud.is-b { --x: 105; --y: 3; --w: 170; --h: 91; }
+.plan-cloud.is-c { --x: 280; --y: 13; --w: 128; --h: 83; }
+.plan-cloud.is-flip { scale: -1 1; }
+@keyframes plan-cloud-drift { from { translate: -30cqh 0; } to { translate: calc(100cqw + 5cqh) 0; } }
+@media (prefers-reduced-motion: reduce) { .plan-cloud { animation: none; } }
+/* 돌바닥: 자갈길 타일(1024×200)을 건물에 맞는 크기(높이 7.5cqh)로 줄여 이어 깐다. 길의 윗가장자리가 건물 밑변 뒤로 들어가게 밑변보다 조금 높이 올린다 */
+.plan-ground { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--base) + 2.5cqh); background: url(/interiors/entrance-paving-tile-v1.webp) center top / auto 7.5cqh repeat; filter: var(--scene); }
+/* 나무 · 울타리 · 수풀 화단: 건물 양옆으로 가로로 이어 놓는다. 울타리는 화단 뒤에 겹쳐 윗부분만 보이고, 나무는 그 뒤에 선다 */
+.plan-hedge, .plan-fence { position: absolute; filter: var(--scene) drop-shadow(.4cqh .6cqh .5cqh rgb(60 45 30 / .2)); pointer-events: none; }
+.plan-hedge { bottom: calc(var(--base) - .5cqh); height: 7cqh; background: url(/interiors/entrance-hedge-v2.webp) 0 100% / auto 100% repeat-x; }
+.plan-hedge.is-left { left: 0; right: calc(50% + var(--b-half)); background-position-x: right; }
+.plan-hedge.is-right { left: calc(50% + var(--b-half)); right: 0; }
+.plan-fence { bottom: calc(var(--base) + 1.5cqh); height: 8cqh; background: url(/interiors/entrance-fence-v1-oak.webp) 0 100% / auto 100% repeat-x; }
+.plan-fence.is-left { left: 0; right: calc(50% + var(--b-half)); background-position-x: right; }
+.plan-fence.is-right { left: calc(50% + var(--b-half)); right: 0; }
+/* 정원 소품: 양옆 나무, 건물에 붙은 가로등 · 화분, 가로등 바깥 옆의 벤치. 모두 건물 밑변 높이에 맞춰 같은 땅에 선다
+   (건물을 정면으로 보고, 입구 앞은 비운다) */
+.plan-prop { position: absolute; width: auto; pointer-events: none; filter: var(--scene) drop-shadow(.4cqh .6cqh .5cqh rgb(60 45 30 / .2)); }
+/* 나무: 여름 줄기 · 잎 덩어리 셋(648×840, 같은 자리)을 겹친다. 잎은 가지 쪽을 축으로 박자를 달리해 살랑이고, 나무 전체도 밑동을 축으로 아주 조금 기운다 */
+.plan-tree { position: absolute; bottom: calc(var(--base) + 3cqh); height: 50cqh; aspect-ratio: 648 / 840; filter: var(--scene) drop-shadow(.4cqh .6cqh .5cqh rgb(60 45 30 / .15)); pointer-events: none; transform-origin: 50% 100%; animation: plan-tree-sway 7s ease-in-out infinite alternate; }
+.plan-tree img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-tree img.is-a { transform-origin: 37% 50%; animation: plan-leaf 3.1s ease-in-out infinite alternate; }
+.plan-tree img.is-b { transform-origin: 48% 43%; animation: plan-leaf 3.7s ease-in-out -1.2s infinite alternate; }
+.plan-tree img.is-c { transform-origin: 60% 48%; animation: plan-leaf 2.8s ease-in-out -.6s infinite alternate-reverse; }
+.plan-tree.is-left { left: calc(50% - 98cqh); }
+.plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; }
+@keyframes plan-tree-sway { from { rotate: -.4deg; } to { rotate: .6deg; } }
+@keyframes plan-leaf { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
+/* 차양 물결 자락(483×26): 건물 그림의 (94, 806)에 겹치고, 위쪽 꿰맨 선을 축으로 바람에 살랑인다 */
+.plan-valance { position: absolute; left: 14.35%; top: 80.6%; width: 73.74%; height: auto; filter: var(--scene); transform-origin: 50% 0; animation: plan-valance 2.6s ease-in-out infinite alternate; }
+@keyframes plan-valance { 0% { transform: scaleY(1) skewX(0deg); } 50% { transform: scaleY(1.08) skewX(-1.5deg); } 100% { transform: scaleY(.97) skewX(1deg); } }
+@media (prefers-reduced-motion: reduce) { .plan-tree, .plan-tree img, .plan-valance { animation: none; } }
+.plan-lamp { bottom: calc(var(--base) - 1cqh); height: 26cqh; }
+.plan-lamp.is-left { left: calc(50% - 31.5cqh); }
+.plan-lamp.is-right { left: calc(50% + 26.5cqh); }
+.plan-planter { bottom: calc(var(--base) - 1.5cqh); height: 11cqh; }
+.plan-planter.is-left { left: calc(50% - 25cqh); }
+.plan-planter.is-right { left: calc(50% + 14cqh); }
+.plan-bench { bottom: calc(var(--base) - 2cqh); height: 11cqh; }
+.plan-bench.is-left { right: calc(50% + 33cqh); }
+.plan-bench.is-right { left: calc(50% + 33cqh); }
+/* 건물의 층마다 누르는 자리. 그 층 안내에 마우스를 올려도 같이 밝아진다 */
+.plan-spot { position: absolute; left: 13%; right: 13%; transition: background .2s; }
+.plan-spot.is-salon { top: 0; height: 16.5%; left: 18%; right: 18%; }
+.plan-spot.is-f5 { top: 16.5%; height: 15.5%; }
+.plan-spot.is-f4 { top: 32%; height: 14.5%; }
+.plan-spot.is-f3 { top: 46.5%; height: 14.5%; }
+.plan-spot.is-f2 { top: 61%; height: 15.5%; }
+.plan-spot.is-concierge { top: 76.5%; bottom: 0; }
+.plan-spot:hover, .plan-spot:focus-visible { background: rgb(255 250 238 / .22); outline: none; }
+/* 층 안내: 글자 묶음과 건물까지 이어지는 가는 선. 왼쪽 안내는 선이 오른쪽으로, 오른쪽 안내는 왼쪽으로 간다 */
+.plan-note { position: absolute; display: flex; align-items: center; gap: 1cqh; width: 40cqh; translate: 0 -50%; color: var(--ink); text-decoration: none; }
+.plan-note.is-left { right: calc(50% + var(--b-half) - 6cqh); }
+.plan-note.is-right { left: calc(50% + var(--b-half) - 6cqh); flex-direction: row-reverse; }
+/* 층 안내: 1층 명패 모양(양끝이 오목하게 둥근 판, 589×118)의 테두리를 오크 무광으로 바꾼 그림에 한 줄로 얹는다. 층 번호 · 이름 · 하는 일 순서다 */
+.plan-note-text { display: flex; align-items: center; justify-content: center; gap: 1cqh; width: 28cqh; aspect-ratio: 589 / 118; flex: none; padding: 0 2.6cqh; box-sizing: border-box; text-align: center; background: url(/interiors/entrance-concierge-plaque-v1-oak.webp) center / 100% 100% no-repeat; filter: var(--scene) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); color: #4a3720; text-shadow: 0 1px 0 rgb(255 240 200 / .5); }
+.plan-note b { display: flex; align-items: baseline; gap: .7em; font: 600 1.5cqh/1 'Cormorant Garamond', serif; letter-spacing: .1em; white-space: nowrap; }
+.plan-note i { font: 600 .82em/1 'Cormorant Garamond', serif; font-style: normal; font-variant-numeric: lining-nums; letter-spacing: .12em; color: #8a6a3c; }
+.plan-note small { font: 500 1.25cqh/1 'Noto Sans KR', sans-serif; color: #6a5030; }
+.plan-note-line { flex: 1; height: 1px; background: color-mix(in srgb, var(--muted) 65%, transparent); position: relative; transition: background .2s; }
+.plan-note-line::after { content: ""; position: absolute; top: 50%; width: .8cqh; height: .8cqh; border-radius: 50%; background: var(--wood); translate: 0 -50%; }
+.plan-note.is-left .plan-note-line::after { right: 0; }
+.plan-note.is-right .plan-note-line::after { left: 0; }
+.plan-note:hover .plan-note-line { background: var(--wood); }
+.plan-note:hover b { color: #2e2219; }
+.plan-note.is-salon { top: calc(var(--b-top) + var(--b-h) * .09); }
+.plan-note.is-f5 { top: calc(var(--b-top) + var(--b-h) * .245); }
+.plan-note.is-f4 { top: calc(var(--b-top) + var(--b-h) * .395); }
+.plan-note.is-f3 { top: calc(var(--b-top) + var(--b-h) * .54); }
+.plan-note.is-f2 { top: calc(var(--b-top) + var(--b-h) * .685); }
+.plan-note.is-concierge { top: calc(var(--b-top) + var(--b-h) * .8); }
+/* 안내와 건물의 그 층은 한쪽에 마우스를 올리면 다른 쪽도 함께 밝힌다 */
+.entrance-plan:has(.plan-note.is-salon:hover) .plan-spot.is-salon, .entrance-plan:has(.plan-note.is-f5:hover) .plan-spot.is-f5, .entrance-plan:has(.plan-note.is-f4:hover) .plan-spot.is-f4, .entrance-plan:has(.plan-note.is-f3:hover) .plan-spot.is-f3, .entrance-plan:has(.plan-note.is-f2:hover) .plan-spot.is-f2, .entrance-plan:has(.plan-note.is-concierge:hover) .plan-spot.is-concierge { background: rgb(255 250 238 / .22); }
+.entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon .plan-note-line, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 .plan-note-line, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 .plan-note-line, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 .plan-note-line, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 .plan-note-line, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge .plan-note-line { background: var(--wood); }
+.entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon b, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 b, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 b, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 b, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 b, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge b { color: #2e2219; }
 
 /* 목록(바둑판·표)은 아래쪽 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
 body[data-page=wardrobe][data-mode=list] .building-layout > .interior-room::after { display: none; }
