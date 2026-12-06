@@ -496,7 +496,7 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-sign { position: absolute; left: 50%; top: 46px; width: 60px; height: 19px; transform: translateX(-50%); background: url(/interiors/consult-door-sign-v1.webp) center / 100% 100%; filter: var(--scene) var(--contact) var(--cast); font: 600 9.5px/19px 'Cormorant Garamond', serif; letter-spacing: .1em; color: #4a3826; text-align: center; }
 /* 결과 선반: 프라이빗 상담실 문 바깥 오른쪽 벽. 선반(consult-shelf-*) 위에 열어 보지 않은 결과는 리본 상자, 열어 본 결과는 대표 사진 액자로 선다.
    액자 그림(consult-shelf-frame-v1, 44×54)은 가운데 36×44가 비어 있어 그 뒤에 사진을 깐다. 칸이 많으면 「전체」로 펼친다 */
-.stage-shelf { position: absolute; top: 30px; left: calc(50% + 404px); right: 76px; display: flex; align-items: flex-end; gap: 6px; }
+.stage-shelf { position: absolute; top: 30px; left: calc(50% + 404px); right: 104px; display: flex; align-items: flex-end; gap: 6px; }
 .stage-shelf ul { list-style: none; margin: 0; position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 14px 14px; }
 /* 선반은 오른쪽 벽을 거의 채우는 고정 길이다 (높이는 액자가 서는 자리만큼 잡아 비어 있어도 같은 자리에 걸린다) */
 .stage-shelf > ul { flex: 1; min-width: 0; min-height: 68px; }
@@ -520,20 +520,20 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
-/* 날씨 창과 오늘 코너 (StageWindow.tsx). 무대 양 끝 벽의 같은 창(consult-window-frame-v3, 112×104)이 화면 가장자리에서 반쯤 잘린다.
+/* 날씨 창과 오늘 코너 (StageWindow.tsx). 무대 양 끝 벽의 같은 창(consult-window-frame-v3, 112×104)이 화면 가장자리에서 1/4쯤 잘린다.
    유리 자리(틀 안쪽 6px)에 하늘 바탕(sky-day: 맑음, sky-grey: 그 밖)과 흐르는 구름 띠를 깔고, 비 · 눈 조각을 떨어뜨리고, 맨 위에 옅은 서리를 덮는다.
    창틀은 벽과 같은 크림색이라 테마 필터만 건다. 밤에는 하늘을 어둡게, 움직임 줄이기 설정이면 멈춘다 */
 .stage-window { position: absolute; top: 14px; width: 112px; height: 104px; pointer-events: none; }
-.stage-window-l { left: -56px; }
-.stage-window-r { right: -56px; }
+.stage-window-l { left: -28px; }
+.stage-window-r { right: -28px; }
 .stage-window-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 .stage-window-glass { position: absolute; inset: 6px 6px 7px; overflow: hidden; background: url(/interiors/consult-window-cloud-tile-v2.webp) 0 4px / 200px 36px repeat-x, url(/interiors/consult-window-sky-grey-v2.webp) center / cover; filter: var(--scene); animation: sky-drift 90s linear infinite; transition: filter .6s; }
 .stage-window[data-sky=clear] .stage-window-glass { background-image: url(/interiors/consult-window-cloud-tile-v2.webp), url(/interiors/consult-window-sky-day-v2.webp); }
 .stage-window[data-night] .stage-window-glass { filter: var(--scene) brightness(.45) saturate(.6); }
-.stage-window-glass::before { content: ''; position: absolute; inset: 0; opacity: .55; }
+.stage-window-glass::before { content: ''; position: absolute; inset: 0; opacity: .85; }
 .stage-window[data-sky=rain] .stage-window-glass::before { background: url(/interiors/consult-window-rain-tile-v2.webp) 0 0 / 64px 64px; animation: sky-rain .8s linear infinite; }
 .stage-window[data-sky=snow] .stage-window-glass::before { opacity: .8; background: url(/interiors/consult-window-snow-tile-v2.webp) 0 0 / 64px 64px, url(/interiors/consult-window-snow-tile-v2.webp) 20px 10px / 40px 40px; animation: sky-snow 7s linear infinite; }
-.stage-window-glass::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--paper) 38%, transparent); }
+.stage-window-glass::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--paper) 18%, transparent); }
 @keyframes sky-drift { to { background-position: 200px 4px, center; } }
 @keyframes sky-rain { to { background-position: -16px 64px; } }
 @keyframes sky-snow { to { background-position: 8px 64px, 26px 50px; } }
