@@ -33,6 +33,7 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
+import { ConsultTabs, type TaskTab } from './ConsultTabs';
 import type { SkyNow } from '@/lib/weather';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
@@ -270,6 +271,9 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 const ANCHOR_GAP = 24;
 /** 깃털펜 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
 const PEN_EDGE = 16;
+/** 작업 목차 탭의 표식과 이름 (프레싱 룸은 상품컷 · 수선으로 나눈다) */
+const TAB_ICON: Record<Dept, TaskTab['icon']> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
+const TAB_LABEL: Record<Dept, string> = { pressing: '상품컷', atelier: '코디', studio: '착샷', private: '상담' };
 /** 깃털 세 토막(펜촉 쪽 → 끝)이 마디에서 꺾이는 정도. 마디마다 더해지므로 끝으로 갈수록 많이 휜다 */
 const QUILL_BEND = [.5, .8, 1.1];
 /** 깃털펜이 움직일 때 깃대는 그대로 두고 깃털이 휘청였다가 잦아든다. 끝 토막일수록 많이, 조금씩 늦게 흔들린다.
@@ -1630,7 +1634,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   const quitResult = async (m: Msg, i: number) => {
     if (m.by === 'dept' && m.result?.type !== 'product') {
       setClosedRes(xs => [...xs, `${openId}:${i}`]);
-      return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 작업은 여기까지 할게요.' }, { by: 'stylist', at: now(), text: '알겠어요. 받은 결과는 흐름 지도에 남겨 둘게요.' }] }));
+      return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 작업은 여기까지 할게요.' }, { by: 'stylist', at: now(), text: '알겠어요. 받은 결과는 무대 선반에 남겨 둘게요.' }] }));
     }
     const d = discardOf(m);
     if (d) return d.run();
@@ -2072,6 +2076,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       onOpen: () => { markOpened(t, i); if (t.id === openId) jump(i); else { landAt.current = i; open(t.id); } } };
     return [[m.job ?? 0, cell] as const];
   }).reverse()).sort((a, b) => b[0] - a[0]).map(([, cell]) => cell);
+  // 작업 목차(편지지 왼쪽 인덱스 탭): 이 상담에서 맡긴 일마다 하나, 맡기기 전에 고르는 일이 있으면 「작성 중」
+  const taskTabs: TaskTab[] = openId === HOME ? [] : [
+    ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
+      at: i, key: `d${i}`, icon: TAB_ICON[m.dept], label: m.dept === 'pressing' ? (m.repair ? '수선' : '상품컷') : TAB_LABEL[m.dept],
+      state: m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
+      title: m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko,
+    }]),
+    ...(talk.draft ? [{ at: null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: '작성 중', state: 'work' as const, title: '맡기기 전에 고르는 중' }] : []),
+  ];
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
   const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
@@ -2117,6 +2130,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
       {/* 바깥은 자리와 기울기를 맡는다. 안쪽은 한 그림을 네 토막(깃대 → 깃털 셋)으로 나눠 마디마다 이어 붙여, 깃털이 휘며 흔들린다 */}
+      <ConsultTabs tabs={taskTabs} feed={feed} gap={ANCHOR_GAP} />
       <span ref={penRef} className="desk-pen" aria-hidden="true">
         <span className="quill-seg"><span className="quill-seg"><span className="quill-seg"><span className="quill-seg" /></span></span></span>
       </span>
