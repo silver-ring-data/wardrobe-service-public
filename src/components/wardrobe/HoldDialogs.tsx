@@ -1,6 +1,6 @@
 'use client';
-// Hold 이후 흐름의 창 두 개 (이슈 #160).
-// HoldNoteDialog: Hold 옷에 나중에 알게 된 것(실측 · 판매자 답)과 참고 링크를 적고, 그것으로 판정을 다시 맡긴다.
+// 찜한 뒤의 흐름의 창 두 개 (이슈 #160).
+// HoldNoteDialog: 찜한 옷에 나중에 알게 된 것(실측 · 판매자 답)과 참고 링크를 적고, 그것으로 판정을 다시 맡긴다.
 // MisfitDialog: 받아 보니 맞지 않은 옷을 기록한다. 까닭은 다음 구매 상담에서 PC 작업자가 근거로 쓴다(src/lib/misfits.ts).
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { HOLD_NOTE_MAX, MAX_REFS, type HoldInfo } from '@/lib/candidate';
@@ -35,7 +35,7 @@ export function HoldNoteDialog({ it, info, onSave, onClose }: {
   };
   return (
     <dialog ref={ref} className="detail-panel wide-dialog hold-dialog" aria-label={it.name + ' 메모와 다시 판정'} onClose={onClose}>
-      <div className="dialog-top"><div><span className="eyebrow">ON HOLD</span><h2>{it.name}</h2></div>
+      <div className="dialog-top"><div><span className="eyebrow">WISHLIST</span><h2>{it.name}</h2></div>
         <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button></div>
       <form className="hold-dialog-body" onSubmit={e => void save(e)}>
         <figure className="hold-dialog-photo"><Photo it={it} /></figure>
@@ -96,7 +96,7 @@ export function MisfitDialog({ it, from, onSubmit, onClose }: {
           </label>
           <fieldset className="misfit-keep">
             <legend>이 옷은</legend>
-            <label><input type="radio" name="returned" checked={returned} onChange={() => setReturned(true)} />반품했어요 {from === 'held' ? '· Hold에서 빼요' : '· 진열에서 내려요'}</label>
+            <label><input type="radio" name="returned" checked={returned} onChange={() => setReturned(true)} />반품했어요 {from === 'held' ? '· 찜한 옷에서 빼요' : '· 진열에서 내려요'}</label>
             <label><input type="radio" name="returned" checked={!returned} onChange={() => setReturned(false)} />가지고 있어요 {from === 'held' ? '· 옷장에 들여요' : '· 진열은 그대로예요'}</label>
           </fieldset>
           <p className="muted">적어 주신 점은 다음 구매 상담에서 같은 걱정이 있는 옷을 볼 때 짚어 드려요.</p>

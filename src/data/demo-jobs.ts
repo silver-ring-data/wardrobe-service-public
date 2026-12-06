@@ -38,7 +38,7 @@ export function demoJobs(scene?: string): JobView[] {
       // 예시 옷(옷장에 없는 옷)이 든 코디: 글자만 보인다
       { title: '벨트로 허리선을', item_ids: [13, 2, 3], extras: [{ slot: '벨트', name: '짙은 갈색 2cm 가죽 벨트' }], reason: '가는 가죽 벨트를 더하시면 허리선이 살아나 비율이 좋아 보여요.' },
     ] } }),
-    // Hold 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
+    // 찜 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
     job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
     // 다시 요청 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { past: [{ at: ago(55), again: ago(50), failed: true, how: 'fresh', fix: '소매를 걷은 모습으로', result: {}, error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }], title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
@@ -78,7 +78,7 @@ export function demoJobs(scene?: string): JobView[] {
         { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디의 폭이 넓어집니다.', duplicates: [] },
         { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧습니다.', duplicates: [] },
       ],
-      // 고른 후보의 상품컷 (Hold에 둘 수 있다). 예시는 비슷한 옷장 사진을 빌려 쓴다
+      // 고른 후보의 상품컷 (찜한 옷에 둘 수 있다). 예시는 비슷한 옷장 사진을 빌려 쓴다
       candidate: { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '재킷', image: local('products/jacket-black-v1.png'), bounds: { x: 0.1515, y: 0.0463, w: 0.6962, h: 0.9338, aspect: 1 }, attrs: {} },
     } }),
     // 답장이 도착한 쪽지 (27번 제안에 붙는다)

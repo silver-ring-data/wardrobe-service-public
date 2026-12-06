@@ -1,7 +1,7 @@
 'use client';
-// Hold: 살까 말까 고민하는 옷 (이슈 #136, src/lib/holding.ts). 층 버튼 끝의 「Hold」를 누르면 진열 자리에 보인다.
+// 찜한 옷: 살까 말까 고민하는 옷 (이슈 #136, src/lib/holding.ts). 층 버튼 끝의 「찜」을 누르면 진열 자리에 보인다.
 // 종류가 섞이지 않도록 의류 · 슈즈·백 · 소품·주얼리 세 줄로 나누고, 빈 줄은 그리지 않는다.
-// 누르면 Styling room에 담겨 착샷 · 코디 추천을 맡길 수 있다. 「샀어요」는 옷장 진열로, 「안 살래요」는 Hold에서 뺀다.
+// 누르면 Styling room에 담겨 착샷 · 코디 추천을 맡길 수 있다. 「샀어요」는 옷장 진열로, 「안 살래요」는 찜한 옷에서 뺀다.
 // 이슈 #160: 옷마다 진행(고민 중 · 판매자 답 기다림 · 주문했어요)과 다시 맡긴 판정을 보이고, 주문한 옷은 「맞지 않았어요」로 끝낼 수 있다.
 // 맨 아래에는 받아 보니 맞지 않았던 옷의 기록을 둔다.
 import { HOLD_STAGES, holdOf, type HoldStage } from '@/lib/candidate';
@@ -27,13 +27,13 @@ export type HoldHandlers = {
 export function HoldShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]; on: HoldHandlers }) {
   const rows = ROWS.map(r => ({ ...r, items: api.held.filter(it => (r.floors as readonly number[]).includes(floorOf(it))) })).filter(r => r.items.length);
   return (
-    <section className="hold-shelf" aria-label="Hold · 고민 중인 옷">
+    <section className="hold-shelf" aria-label="찜한 옷">
       <header className="hold-head">
-        <span className="eyebrow">ON HOLD</span>
-        <h2>고민 중인 옷</h2>
+        <span className="eyebrow">WISHLIST</span>
+        <h2>찜한 옷</h2>
         <p>아직 사지 않은 옷을 잠시 맡아 두었어요. 눌러서 Styling room에 담으시면 착샷이나 코디 추천을 받아 보실 수 있어요.</p>
       </header>
-      {rows.length === 0 && <p className="hold-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과나 새 옷 맡기기의 상품컷에서 「Hold에 두기」를 누르시면 이곳에 보관해 드려요.</p>}
+      {rows.length === 0 && <p className="hold-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과나 새 옷 맡기기의 상품컷에서 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>}
       {rows.map(r => (
         <div key={r.key} className="hold-row" data-row={r.key}>
           <h3>{r.label}</h3>

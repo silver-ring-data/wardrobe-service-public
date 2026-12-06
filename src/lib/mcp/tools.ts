@@ -81,7 +81,7 @@ export function buildServer() {
       'Maison Eun 개인 옷장 서비스다. 옷은 중분류(seg)·소분류(subtype)·속성(attrs)으로 정리되어 있다.',
       '옷을 등록하거나 속성을 고칠 때는 먼저 get_wardrobe_schema로 선택지를 확인하고, 선택지 안의 값만 쓴다.',
       '코디를 추천할 때는 search_items로 후보를 고르고, 필요하면 get_item으로 사진을 확인한 뒤 save_look으로 저장한다.',
-      '살까 말까 고민하는 옷은 Hold에 둔다(hold_item). 고민 중인 옷과 지난번 맞지 않았던 옷은 list_hold로, 주인의 체형 · 치수와 기준 옷의 실측은 get_fit_profile로 본다.',
+      '살까 말까 고민하는 옷은 찜해 둔다(hold_item). 찜한 옷과 지난번 맞지 않았던 옷은 list_hold로, 주인의 체형 · 치수와 기준 옷의 실측은 get_fit_profile로 본다.',
       '대화에서 판정을 내리거나 판매자 답 · 실측을 알게 되면 update_hold로 남긴다. 받아 보니 맞지 않은 옷은 record_misfit으로 까닭을 남긴다. 이 기록은 앱의 다음 구매 상담 근거가 된다.',
     ].join('\n'),
   });
@@ -264,12 +264,12 @@ export function buildServer() {
     return text({ ok: true, id: data.id });
   }));
 
-  // ── 구매 고민 (이슈 #161): Hold · 판정 · 맞지 않은 옷 기록 · 체형 ──────
+  // ── 구매 고민 (이슈 #161): 찜한 옷 · 판정 · 맞지 않은 옷 기록 · 체형 ──────
   // 이 서버의 접근 토큰은 주인에게만 발급되므로 쓰기 도구도 주인 권한이다 (구경용 비밀번호로는 연결할 수 없다)
 
   server.registerTool('list_hold', {
-    title: 'Hold와 맞지 않았던 옷',
-    description: 'Hold에 둔 고민 중인 옷(아직 사지 않은 옷)과 진행 · 메모 · 판정, 받아 보니 맞지 않았던 옷의 기록을 돌려준다. hold_id는 다른 Hold 도구에 넘기는 번호다.',
+    title: '찜한 옷과 맞지 않았던 옷',
+    description: '찜한 옷(살까 고민하는, 아직 사지 않은 옷)과 진행 · 메모 · 판정, 받아 보니 맞지 않았던 옷의 기록을 돌려준다. hold_id는 다른 찜 도구에 넘기는 번호다.',
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, safe(async () => {
     const [held, misfits] = await Promise.all([listHeld(), listMisfits()]);
@@ -297,8 +297,8 @@ export function buildServer() {
   }));
 
   server.registerTool('hold_item', {
-    title: 'Hold에 두기',
-    description: '살까 고민하는 옷을 Hold에 둔다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다. PC 작업자가 상품컷을 만든 뒤 Hold에 담기므로 바로 보이지 않을 수 있다.',
+    title: '찜하기',
+    description: '살까 고민하는 옷을 찜해 둔다. 상품 사진은 image_url로 받거나, 없으면 source_url 상품 페이지의 대표 사진을 쓴다. PC 작업자가 상품컷을 만든 뒤 찜한 옷에 담기므로 바로 보이지 않을 수 있다.',
     inputSchema: {
       name: z.string().min(1).max(100).describe('상품 이름'),
       source_url: z.string().optional().describe('상품 페이지 주소 (https)'),
@@ -314,12 +314,12 @@ export function buildServer() {
     if (!imageUrl) return fail('상품 사진이 필요합니다. image_url이나 대표 사진이 있는 source_url을 넣어 주세요.');
     const image = await fetchProductImage(imageUrl);
     const id = await holdFromPhoto({ name: p.name, image, source_url: sourceUrl, stage: p.stage, notes: p.notes });
-    return text({ ok: true, hold_id: id, status: '상품컷을 만든 뒤 Hold에 담깁니다' });
+    return text({ ok: true, hold_id: id, status: '상품컷을 만든 뒤 찜한 옷에 담깁니다' });
   }));
 
   server.registerTool('update_hold', {
-    title: 'Hold 옷 기록 고치기',
-    description: 'Hold 옷의 진행 · 메모 · 참고 링크를 고치고, 대화에서 낸 판정을 남긴다. 넣은 칸만 바뀐다. append_notes는 지금 메모 뒤에 한 줄로 덧붙인다.',
+    title: '찜한 옷 기록 고치기',
+    description: '찜한 옷의 진행 · 메모 · 참고 링크를 고치고, 대화에서 낸 판정을 남긴다. 넣은 칸만 바뀐다. append_notes는 지금 메모 뒤에 한 줄로 덧붙인다.',
     inputSchema: {
       hold_id: z.number().int().describe('list_hold의 hold_id'),
       stage: z.enum(STAGES).optional().describe(`진행. ${STAGE_HELP}`),
@@ -332,7 +332,7 @@ export function buildServer() {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, safe(async (p) => {
     const it = (await listHeld()).find(x => jobOfCandidate(x.id) === p.hold_id);
-    if (!it) return fail(`hold_id ${p.hold_id} 옷이 Hold에 없습니다. list_hold로 확인해 주세요.`);
+    if (!it) return fail(`hold_id ${p.hold_id} 옷이 찜한 옷에 없습니다. list_hold로 확인해 주세요.`);
     const notes = p.append_notes ? [p.notes ?? it.hold.notes, p.append_notes.trim()].filter(Boolean).join('\n') : p.notes;
     await updateHeld(p.hold_id, { stage: p.stage, notes, refs: p.refs });
     if (p.verdict) await setHeldVerdict(p.hold_id, 0, { verdict: p.verdict, headline: (p.headline || '').trim() });
@@ -340,18 +340,18 @@ export function buildServer() {
   }));
 
   server.registerTool('rejudge_hold', {
-    title: 'Hold 옷 판정 다시 맡기기',
-    description: 'Hold 옷을 앱의 컨시어지 구매 상담(103 프라이빗 상담실)에 다시 맡긴다. 지금 상품컷과 메모 · 참고 링크로 PC 작업자가 옷장과 견줘 판정한다.',
+    title: '찜한 옷 판정 다시 맡기기',
+    description: '찜한 옷을 앱의 컨시어지 구매 상담(103 프라이빗 상담실)에 다시 맡긴다. 지금 상품컷과 메모 · 참고 링크로 PC 작업자가 옷장과 견줘 판정한다.',
     inputSchema: { hold_id: z.number().int().describe('list_hold의 hold_id') },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, safe(async ({ hold_id }) => text({ ok: true, job_id: await rejudgeHeld(hold_id), status: '컨시어지에서 판정을 준비합니다' })));
 
   server.registerTool('record_misfit', {
     title: '맞지 않은 옷 기록',
-    description: '받아 보니 맞지 않은 옷의 까닭을 남긴다. 옷장 옷이면 clothes_id, Hold 옷이면 hold_id 중 하나를 넣는다. returned가 true면 옷장 옷은 진열에서 내리고(복원 가능), Hold 옷은 Hold에서 뺀다. false면 옷장 옷은 그대로, Hold 옷은 옷장에 들인다.',
+    description: '받아 보니 맞지 않은 옷의 까닭을 남긴다. 옷장 옷이면 clothes_id, 찜한 옷이면 hold_id 중 하나를 넣는다. returned가 true면 옷장 옷은 진열에서 내리고(복원 가능), 찜한 옷은 찜에서 뺀다. false면 옷장 옷은 그대로, 찜한 옷은 옷장에 들인다.',
     inputSchema: {
       clothes_id: z.number().int().optional().describe('옷장 옷 id'),
-      hold_id: z.number().int().optional().describe('Hold 옷의 hold_id'),
+      hold_id: z.number().int().optional().describe('찜한 옷의 hold_id'),
       reasons: z.array(z.enum(REASONS)).max(REASONS.length).describe(`맞지 않은 점: ${MISFIT_REASONS.join(', ')}`),
       note: z.string().max(MISFIT_NOTE_MAX).optional().describe('자세히 (예: 퍼가 빈약하고 밑단이 골반 아래로 내려온다)'),
       returned: z.boolean().describe('반품했는지'),

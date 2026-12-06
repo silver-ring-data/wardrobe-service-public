@@ -35,19 +35,19 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'start') return NextResponse.json({ ok: await startJob(id) });
     // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
     if (body.action === 'fail') { await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
-    // Hold 준비(purchase, input.mode = 'hold'): 후보 상품컷만 만들어 오면 결과로 남기고 이어서 Hold에 담는다
+    // 찜 준비(purchase, input.mode = 'hold'): 후보 상품컷만 만들어 오면 결과로 남기고 이어서 찜한 옷에 담는다
     if (body.action === 'done' && body.kind === 'purchase' && (await getJob(id)).input.mode === 'hold') {
       const r = (body.result ?? {}) as { candidate?: unknown };
       const candidate = cleanCandidate(r.candidate);
       if (!candidate) { await failJob(id, '상품컷을 만들지 못했어요. 다시 맡겨 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, { name: candidate.name, seg: candidate.seg, subtype: candidate.subtype, candidate, hold: true });
-      try { await holdFromJob(id); } catch (e) { await failJob(id, e instanceof HoldError ? e.message : 'Hold에 담지 못했어요. 다시 맡겨 주세요.'); }
+      try { await holdFromJob(id); } catch (e) { await failJob(id, e instanceof HoldError ? e.message : '찜하지 못했어요. 다시 맡겨 주세요.'); }
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'purchase') {
       const result = cleanPurchase(body.result, await getAllItems());
       await finishJob(id, result);
-      // Hold에서 다시 맡긴 판정이면 그 Hold 옷에 판정을 남긴다 (src/lib/holding.ts의 rejudgeHeld)
+      // 찜한 옷에서 다시 맡긴 판정이면 그 찜한 옷에 판정을 남긴다 (src/lib/holding.ts의 rejudgeHeld)
       const from = Number((await getJob(id)).input.held_from);
       if (Number.isInteger(from) && from > 0) await setHeldVerdict(from, id, result).catch(e => console.error('[holding]', e));
       return NextResponse.json({ ok: true });
@@ -69,7 +69,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'done' && body.kind === 'outfit') {
       const job = await getJob(id);
       const base = Array.isArray(job.input.base_ids) ? (job.input.base_ids as unknown[]).map(Number) : [];
-      // Hold의 옷(아직 사지 않은 옷)은 기준 옷으로 고른 때만 코디에 넣는다
+      // 찜한 옷(아직 사지 않은 옷)은 기준 옷으로 고른 때만 코디에 넣는다
       const all = await getAllItemsWithHeld();
       const fill = isFill(job.input.fill) ? job.input.fill : 'wardrobe';
       const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base, fill);

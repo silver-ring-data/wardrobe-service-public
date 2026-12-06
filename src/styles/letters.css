@@ -11,12 +11,21 @@
 .consult-list > .eyebrow { margin: 0 8px 12px; }
 .consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
 .consult-new:hover { border-color: var(--wood-light); }
-/* 처음 화면 링크 · 보관함 (이슈 #155 · #158): 목록 위아래의 글자 버튼 */
-.consult-home-link, .consult-archive-toggle { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-.consult-home-link { margin: -6px 0 8px; }
-.consult-home-link[aria-current] { color: var(--ink); background: var(--white); }
-.consult-archive-toggle { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
-.consult-archive-head { margin: 0 10px 6px; font-size: 11px; color: var(--wood); }
+/* 그룹 · 보관함 (이슈 #155): 그룹은 목록 맨 위, 보관함은 맨 아래의 접고 펼치는 칸이다. 머리 줄은 얇은 선 위의 작은 글자 */
+.consult-fold { margin-bottom: 8px; }
+/* 그룹 아래의 그룹 밖 상담 · 맨 아래 보관함: 그룹이 있으면 얇은 선으로 나눈다 */
+.consult-fold + .consult-loose, .group-head + .consult-loose { border-top: 1px solid var(--line); padding-top: 6px; }
+.consult-loose + .consult-fold { margin-top: 8px; }
+.group-head { position: relative; border-top: 1px solid var(--line); padding-top: 4px; }
+.group-toggle { display: flex; align-items: center; gap: 6px; width: 100%; border: 0; background: none; padding: 6px 30px 6px 8px; font-size: 12px; letter-spacing: .04em; color: var(--wood); text-align: left; }
+.group-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-toggle small { font-size: 11px; color: var(--muted); }
+.group-toggle svg { flex: none; transition: transform .15s; }
+.group-toggle[aria-expanded=true] svg { transform: rotate(90deg); }
+.group-toggle:hover span { color: var(--ink); }
+.group-head .row-menu { top: 7px; }
+.group-name input { width: 100%; margin: 3px 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 2px; background: var(--white); font-size: 12px; color: var(--ink); }
+.group-empty { margin: 2px 8px 6px; font-size: 11px; color: var(--muted); }
 .consult-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .consult-list li button { position: relative; width: 100%; text-align: left; border: 0; background: none; padding: 9px 26px 9px 10px; display: grid; gap: 1px; }
 .consult-list li button:hover { background: var(--paper); }
@@ -27,14 +36,18 @@
 /* 상담 설정(⋯): 마우스를 올리거나 메뉴를 열면 상태 점 자리에 보이고, 누르면 아래에 보관 · 지우기가 열린다 */
 .consult-list li { position: relative; }
 .row-menu { position: absolute; right: 2px; top: 6px; }
-.consult-list li .row-more { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
-.consult-list li:hover .row-more, .consult-list li:focus-within .row-more, .consult-list li[data-menu] .row-more { opacity: 1; }
-.consult-list li .row-more:hover, .consult-list li .row-more[aria-expanded=true] { background: var(--line); color: var(--ink); }
+.consult-list .row-more { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 3px; background: none; color: var(--muted); font-size: 15px; line-height: 1; opacity: 0; }
+.consult-list li:hover .row-more, .consult-list li:focus-within .row-more, .consult-list li[data-menu] .row-more, .group-head:hover .row-more, .group-head:focus-within .row-more, .group-head[data-menu] .row-more { opacity: 1; }
+.consult-list .row-more:hover, .consult-list .row-more[aria-expanded=true] { background: var(--line); color: var(--ink); }
 .consult-list li:hover .dot, .consult-list li:focus-within .dot, .consult-list li[data-menu] .dot { visibility: hidden; }
-.row-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 5; display: grid; min-width: 96px; padding: 4px; background: var(--white); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 16px rgb(0 0 0 / .08); }
-.consult-list li .row-pop button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; font-size: 12px; color: var(--ink); border-radius: 2px; }
-.consult-list li .row-pop button:hover { background: var(--paper); }
-.consult-list li .row-pop .danger { color: var(--alert); }
+.row-pop { position: absolute; right: 0; top: calc(100% + 2px); z-index: 5; display: grid; min-width: 112px; padding: 4px; background: var(--white); border: 1px solid var(--line); border-radius: 3px; box-shadow: 0 6px 16px rgb(0 0 0 / .08); }
+.consult-list .row-pop button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; font-size: 12px; color: var(--ink); border-radius: 2px; }
+.consult-list .row-pop button:hover:not(:disabled) { background: var(--paper); }
+/* 그룹으로 옮기기: 작은 머리글 아래에 그룹 이름들. 지금 든 그룹은 표시만 하고 누를 수 없다 */
+.row-pop-label { margin: 4px 0 0; padding: 4px 10px 2px; border-top: 1px solid var(--line); font-size: 10px; color: var(--muted); }
+.consult-list .row-pop [aria-checked=true] { color: var(--wood); cursor: default; }
+.consult-list .row-pop [aria-checked=true]::after { content: ' ✓'; }
+.consult-list .row-pop .danger { color: var(--alert); }
 /* 부서에서 준비 중: 알림처럼 천천히 깜빡인다 */
 .consult-list .dot-busy { background: var(--wood); animation: busy-blink 1.4s ease-in-out infinite; }
 @keyframes busy-blink { 0%, 100% { opacity: 1; } 50% { opacity: .2; } }
@@ -49,23 +62,9 @@
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 40px 12px; border-bottom: 1px solid var(--line); }
 .chat-head h1 { font-size: 26px; margin: 0; }
-/* 첫 화면 (이슈 #158): 인사와 맡길 수 있는 일 → 확인할 것 → 보관한 자료. 대화와 같은 흰 면에 위에서 아래로 */
-.consult-final .consult-home { display: block; overflow-y: auto; }
-.consult-final .consult-home .welcome { flex: none; overflow: visible; padding-bottom: 18px; }
-.home-block { padding: 6px max(28px, calc((100% - var(--col, 720px)) / 2)) 22px; margin-left: 42px; }
-.home-block h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; }
-.home-todo, .home-kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.home-kept { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.home-todo button, .home-kept button { width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 6px 10px 6px 6px; }
-.home-todo button:hover, .home-kept button:hover { border-color: var(--wood-light); }
-.home-block .pic { width: 52px; height: 52px; background: var(--white); display: grid; place-items: center; overflow: hidden; }
-.home-block .pic img { width: 100%; height: 100%; object-fit: contain; }
-.home-block .what { display: grid; gap: 2px; min-width: 0; }
-.home-block .what b { font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-block .what small { font-size: 11px; color: var(--muted); }
 .stylist-sign { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .stylist-sign b { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
-.chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
 .msg { display: flex; }
 .msg-me { justify-content: flex-end; }
 .bubble { max-width: 78%; position: relative; }
@@ -73,8 +72,6 @@
 .bubble time { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
 /* 결과 보관 (이슈 #155): 말풍선 아래 시각 옆의 작은 글자 버튼 */
 .keep-btn { display: block; width: max-content; margin: 4px 0 0 auto; border: 0; background: none; padding: 0; font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.keep-btn[aria-pressed=true] { color: var(--wood); text-decoration: none; }
-.keep-btn + .keep-btn { margin-top: 0; }
 .msg-me .bubble { background: var(--soft); padding: 10px 14px 8px; }
 .msg-me .bubble time { text-align: right; }
 .msg-stylist .bubble { padding: 2px 0 0 36px; }
@@ -326,31 +323,36 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .board-stage { height: 300px; display: grid; place-items: center; background: var(--paper); }
 .board-stage .look-board.is-full { height: 100%; }
 .board-stage .look-board button { cursor: pointer; }
-.board-hint { font-size: 11px; color: var(--muted); margin-top: -4px; }
 .board-empty { font-size: 12px; color: var(--muted); }
 .quick .board-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; background: var(--soft); border-color: var(--wood); }
 .board-chip img { width: 24px; height: 24px; object-fit: contain; background: var(--white); }
 .board-chip i, .board-extra i { font-style: normal; font-size: 10px; color: var(--wood); }
 .quick .board-extra { border-style: dashed; background: none; padding-left: 10px; }
-.board-quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .board-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
 .quick .board-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
 .quick .board-tabs button[aria-selected=true] { border-bottom-color: var(--wood); color: var(--wood); }
 .board-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.board-filter { display: flex; gap: 6px; }
-.board-filter select, .board-filter input, .board-extra-form select, .board-extra-form input { border: 1px solid var(--line); background: var(--paper); padding: 5px 8px; font-size: 12px; }
-.board-filter input { flex: 1; min-width: 0; }
+/* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
+.board-filter { display: grid; gap: 6px; }
+.board-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.board-cats select { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; }
+.board-cats select:focus-visible { outline: none; border-color: var(--wood-light); }
+.board-filter .toolbar-search { height: 32px; }
+/* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
+.board-extra-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.board-extra-row input { min-width: 0; height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; }
+.board-extra-row input:focus-visible { outline: none; border-color: var(--wood-light); }
+.quick .board-extra-row button { height: 32px; padding: 0 14px; border-radius: 16px; }
 .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
 .quick .board-cell { display: grid; gap: 2px; padding: 4px; border-radius: 3px; text-align: center; }
 .board-cell img, .board-cell span { width: 100%; height: 64px; object-fit: contain; }
 .board-cell small { font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
-.board-extra-form { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
-.board-extra-form small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+.board-extra-form small { font-size: 11px; color: var(--muted); }
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-chosen button { background: var(--soft); border-color: var(--wood); }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
-/* Hold에서 고르기: 상품컷 작은 사진 + 이름 */
+/* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
 /* 처음 기능 메뉴: 답 버튼과 다른 모양. 묶음마다 세로 목록, 버튼마다 이름 + 한 줄 설명 */
@@ -375,7 +377,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .step-line { flex: 1 0 100%; list-style: none; display: flex; gap: 14px; margin: 0 0 6px 42px; padding: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .step-line li[data-done] { color: var(--wood-light); }
 .step-line li[aria-current] { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(--wood); }
-/* Hold에서 고르기: 버튼을 누르면 그 아래 Hold 옷 이름이 펼쳐진다 */
+/* 찜한 옷에서 고르기: 버튼을 누르면 그 아래 찜한 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .prod-quick label { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
 .prod-quick input { width: 78px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 3px 2px; font-size: 12px; color: var(--ink); }
@@ -519,7 +521,7 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-shelf { position: absolute; top: 30px; left: calc(50% + 404px); right: 18px; display: flex; align-items: flex-end; gap: 6px; }
 .stage-shelf ul { list-style: none; margin: 0; position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 0 14px 14px; }
 /* 선반은 오른쪽 벽을 거의 채우는 고정 길이다 (높이는 액자가 서는 자리만큼 잡아 비어 있어도 같은 자리에 걸린다) */
-.stage-shelf > ul { flex: 1; min-height: 68px; }
+.stage-shelf > ul { flex: 1; min-width: 0; min-height: 68px; }
 .stage-shelf > ul::before, .stage-shelf > ul::after { content: ''; position: absolute; z-index: -1; bottom: 0; height: 16px; filter: var(--scene) var(--contact) var(--cast-near); }
 .stage-shelf > ul::before { left: 12px; right: 12px; background: url(/interiors/consult-shelf-tile-v1.webp) 0 0 / 64px 16px repeat-x; }
 .stage-shelf > ul::after { left: 0; right: 0; background: url(/interiors/consult-shelf-cap-l-v1.webp) 0 0 / 12px 16px no-repeat, url(/interiors/consult-shelf-cap-r-v1.webp) 100% 0 / 12px 16px no-repeat; }
@@ -534,7 +536,7 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .shelf-tag .kind-icon { width: 11px; height: 11px; }
 .shelf-frame-art { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene); }
 .shelf-box:hover, .shelf-frame:hover, .shelf-box:focus-visible, .shelf-frame:focus-visible { transform: translateY(-2px); }
-.shelf-all { align-self: flex-end; margin-bottom: 16px; padding: 2px 6px; border: 0; background: none; font-size: 11px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.shelf-all { flex: none; white-space: nowrap; align-self: flex-end; margin-bottom: 16px; padding: 2px 6px; border: 0; background: none; font-size: 11px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .stage-shelf .shelf-pop { position: absolute; z-index: 6; top: calc(100% + 6px); right: 0; width: 280px; max-height: 260px; overflow-y: auto; flex-wrap: wrap; align-items: flex-start; padding: 10px; min-width: 0; background: var(--white); border: 1px solid var(--line); box-shadow: 0 8px 18px rgb(60 40 20 / .18); }
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 button.stage-door { cursor: pointer; }
@@ -555,7 +557,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
 .stage-walker img[hidden] { display: none; }
 /* 결과를 선반에 갖다 놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
-/* 스타일리스트 뒤 벽의 금빛 글자(화면 글자). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 처음 화면으로 간다 */
+/* 스타일리스트 뒤 벽의 금빛 글자(화면 글자). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 빈 새 상담을 연다 */
 .stage-title { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: none; font: 500 17px/1 'Cormorant Garamond', serif; letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; white-space: nowrap; color: #a98552; text-shadow: 0 1px 0 rgb(255 248 232 / .9), 0 -1px 0 rgb(90 64 34 / .35), 2px 1px 2px rgb(58 38 20 / .25); filter: var(--scene); }
 button.stage-title { cursor: pointer; }
 button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
@@ -566,8 +568,18 @@ button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
 /* 상담 안에서는 스타일리스트가 담당 카드 버튼이다 (그림만 누르는 자리, 테두리 없음) */
 .stage-stylist-btn { position: absolute; inset: 0; margin: 0 auto; width: 98px; border: 0; padding: 0; background: none; cursor: pointer; }
 .stage-stylist-btn .stage-stylist { pointer-events: none; }
+/* 책상 위 물건: 아래 끝이 책상 면(책상 띠 가운데)에 닿는다. 스타일리스트(폭 약 86px) 양옆에 둔다. 명패 글자는 황동판(판 기준 x 7~57, y 4~16)에 새긴다 */
+.stage-nameplate, .stage-pen, .stage-papers { position: absolute; z-index: 3; bottom: 5px; pointer-events: none; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-nameplate { left: calc(50% - 118px); width: 64px; height: 22px; }
+.stage-nameplate img { display: block; width: 100%; height: 100%; }
+.stage-nameplate b { position: absolute; left: 7px; top: 4px; width: 50px; height: 12px; font: 600 7px/12px 'Cormorant Garamond', serif; letter-spacing: .08em; text-align: center; white-space: nowrap; color: #4a3826; }
+/* 만년필은 토끼 오른쪽 앞발 옆에 앞뒤로 눕혀 둔다(펜촉이 우리 쪽). 펜촉 끝이 책상 모서리 너머 앞쪽 상판에 닿는다 */
+.stage-pen { left: calc(50% + 36px); bottom: -12px; width: 13px; height: 31px; }
+.stage-pen[hidden] { display: none; }
+/* 편지지 더미: 만년필 오른쪽, 책상 면에 아래 끝을 맞춘다. 토끼가 쓰는 편지보다 크지 않게 원본(160×48)을 줄인다 */
+.stage-papers { left: calc(50% + 58px); width: 40px; height: 12px; }
 
-/* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 만년필.
+/* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
 .consult.consult-final { position: relative; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v1.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
@@ -585,19 +597,39 @@ html[data-theme=noir] .consult-final .consult-new { border-image: none; border-r
 html[data-theme=noir] .consult-final .consult-new::before { display: none; }
 .consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
-.consult-final .consult-list > ul { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
+.consult-final .consult-list-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v2.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v2.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
 .consult-final .consult-list::after { inset: 0 0 auto; height: 40px; background: url(/interiors/consult-notebook-top-v2.webp) 0 0 / 100% 40px no-repeat; filter: var(--scene); }
-/* 편지지: 대화 칸 위에 놓인 한 장. 오른쪽 여백에 만년필이 놓인다 */
+/* 편지지: 대화 칸 위에 놓인 한 장. 오른쪽 여백에 깃털펜이 놓인다 */
 /* 편지지 한 장: 9조각 그림(consult-letter-frame-v1, 가장자리 48 → 24px)을 border-image로 늘린다. 누아르는 그림 대신 색을 덮은 종이 질감 */
-.consult-final .consult-chat { border: 24px solid transparent; border-image: url(/interiors/consult-letter-frame-v1.webp) 48 fill / 24px / 0 round; background: none; justify-self: center; width: var(--chat-w); margin: 28px 0 0; box-shadow: 0 10px 20px -10px rgb(60 40 20 / .3); position: relative; }
+.consult-final .consult-chat { border: 24px solid transparent; border-image: url(/interiors/consult-letter-frame-v1.webp) 48 fill / 24px / 0 round; background: none; justify-self: center; width: var(--chat-w); margin: 28px 0 0; box-shadow: 0 10px 20px -10px rgb(60 40 20 / .3); position: relative; z-index: 1; }
 html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-color: transparent; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px repeat, var(--white); }
 
-.desk-pen { position: absolute; z-index: 2; left: calc(50% + var(--chat-w) / 2 + 8px); top: var(--pen-y, calc(var(--stage-h) + 60px)); width: 28px; height: 300px; transform: rotate(8deg); transition: transform .4s cubic-bezier(.2, .7, .2, 1), top .45s cubic-bezier(.2, .7, .2, 1); filter: var(--scene) var(--contact) var(--cast); pointer-events: none; user-select: none; }
-.consult-final[data-dock] .desk-pen { display: none; }
-/* 만년필은 편지지 오른쪽 가장자리 바로 옆에 놓인다. 쓰는 중에는 입력칸 높이(--pen-y, Consult.tsx가 잰다)로 내려와 펜촉이 편지지 쪽을 향하게 기운다. 보낼 때의 한 획은 Consult.tsx에서 translate로 더한다 */
-.consult-final[data-writing] .desk-pen { transform: translate(-6px, 0) rotate(24deg); }
+/* 작업 목차 (ConsultTabs.tsx): 편지지 왼쪽 가장자리에 서류철 칸막이처럼 튀어나온 인덱스 탭. 탭 끝은 편지지 밑으로 들어가고,
+   지금 보고 있는 일의 탭만 편지지와 같은 색으로 앞에 나온다. 준비 중은 작은 금색 점, 못 받은 일은 경고색, 그만둔 일은 흐리게 긋는다 */
+.task-tabs { position: absolute; z-index: 0; left: calc(50% - var(--chat-w) / 2 - 78px); top: calc(var(--stage-h) + 64px); bottom: 40px; width: 90px; overflow-y: auto; scrollbar-width: none; }
+.task-tabs ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.task-tabs button { position: relative; display: flex; align-items: center; gap: 5px; width: 90px; height: 28px; padding: 0 20px 0 9px; border: 0; border-radius: 6px 0 0 6px; background: color-mix(in srgb, var(--paper) 82%, var(--wood-light)); box-shadow: -1px 1px 2px rgb(58 38 20 / .22); font-size: 12px; color: var(--ink); text-align: left; white-space: nowrap; cursor: pointer; transform: translateX(8px); transition: transform .2s, background .2s; }
+.task-tabs button:hover, .task-tabs button:focus-visible { transform: translateX(3px); }
+.task-tabs button[aria-current] { transform: none; background: var(--paper); font-weight: 600; }
+.task-tabs button[data-state=work]::after { content: ''; position: absolute; right: 13px; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--hold); }
+.task-tabs button[data-state=fail] { color: var(--alert); }
+.task-tabs button[data-state=stop] { opacity: .55; }
+.task-tabs button[data-state=stop] span { text-decoration: line-through; }
+.desk-pen { position: absolute; z-index: 2; left: calc(50% + var(--chat-w) / 2 - 30px); top: var(--pen-y, calc(var(--stage-h) + 60px)); width: 52px; height: 390px; transform: rotate(172deg); transition: transform .4s cubic-bezier(.2, .7, .2, 1), top .2s ease-out; filter: var(--scene) var(--contact) var(--cast); pointer-events: none; user-select: none; }
+/* 깃털펜 그림(52×390으로 표시, 원본 80×600)을 네 토막으로 나눠 위로 이어 붙인다: 깃대 266~390px(펜촉 포함, 흔들리지 않음) → 깃털 177~266 → 89~177 → 0~89.
+   토막마다 아래 가운데(앞 토막과의 마디)를 축으로 돌아 깃털이 휜다 (Consult.tsx의 swayQuill) */
+.desk-pen .quill-seg { position: absolute; left: 0; bottom: 100%; width: 100%; height: 89px; background: url(/interiors/consult-quill-v1.webp) 0 0 / 52px 390px no-repeat; transform-origin: 50% 100%; }
+.desk-pen > .quill-seg { bottom: 0; height: 124px; background-position: 0 -266px; }
+.desk-pen > .quill-seg > .quill-seg { height: 89px; background-position: 0 -177px; }
+.desk-pen > .quill-seg > .quill-seg > .quill-seg { height: 88px; background-position: 0 -89px; }
+/* Styling room 서랍이 열려도 깃털펜은 제자리에 두고 서랍 위에 놓는다(서랍 z-index 4보다 위. 손잡이와 같은 5이지만 손잡이가 문서 뒤에 있어 손잡이가 위다). 누르지 않는 장식이라 서랍 조작을 막지 않는다 */
+.consult-final[data-dock] .desk-pen { z-index: 5; }
+/* 깃털펜(작업실 부엉이의 깃털)은 편지지 오른쪽 가장자리 바로 옆에 펜촉을 위로 하고 놓인다. 펜촉(그림 위 끝)은 내 마지막 말풍선의 아래 끝 높이(--pen-y, Consult.tsx가 스크롤할 때마다 잰다)를 따라간다.
+   쓰는 중에는 펜촉이 편지지 쪽을 향하게 더 기울고, 기울며 내려가는 만큼 위로 올려 펜촉 높이를 지킨다. 보낼 때의 한 획은 Consult.tsx에서 translate로 더한다 */
+/* 쉴 때는 펜촉이 내 말풍선 오른쪽 끝과 편지지 가장자리의 가운데에 온다. 쓰는 중에는 입력칸 버튼을 가리지 않게 오른쪽(편지지 가장자리 근처)으로 옮겨 집어 든다 */
+.consult-final[data-writing] .desk-pen { transform: translate(38px, -17px) rotate(156deg); }
 @media (prefers-reduced-motion: reduce) { .desk-pen { transition: none; } }
 .stage-stylist-btn:hover .stage-stylist, .stage-stylist-btn[aria-expanded=true] .stage-stylist { filter: brightness(1.04); }
 .consult-stage .stylist-card { top: calc(100% + 14px); left: 50%; right: auto; transform: translateX(-50%); }
@@ -845,7 +877,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .line { display: block; }
 
 /* 부서 메시지: 보낸 사람(직원 · 작업실) → 한마디 말풍선 → 카드. 대화처럼 읽히게 한다 */
-.consult-final .dispatch { display: grid; gap: 6px; }
+.consult-final .dispatch { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .sender { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
 .sender img { width: 34px; height: 26px; object-fit: contain; opacity: .75; }
 .dispatch[data-state=working] .sender img, .dispatch[data-state=sent] .sender img { opacity: 1; }
@@ -1112,7 +1144,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
    색: 글은 먹갈색(--ink), 내 말은 샌드(--soft), 스타일리스트 말은 밝은 면(--white)에 테두리 없이. 월넛(--wood)은 보내기 · 지금 고를 버튼에만. */
 /* 대화 본문 너비: 결과 칸 셋이 넉넉히 들어가게 넓히고, 글 말풍선은 읽기 좋은 폭으로 따로 막는다 */
 /* --ready · --hold는 판정 색(사도 좋다 · 한 번 더 생각). 예전 컨시어지의 --ready와 같은 초록 */
-.consult.consult-final { grid-template-columns: var(--list-w) minmax(0, 1fr); --list-w: 260px; --chat-w: min(100% - 2 * (var(--list-w) + 24px), 880px); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
+.consult.consult-final { grid-template-columns: var(--list-w) minmax(0, 1fr); --list-w: 260px; --chat-w: min(100% - 2 * (var(--list-w) + 84px), 880px); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 /* 칸은 목록 | 대화 둘뿐이다. 대화 편지지는 가운데 고정 폭이고, 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이라 열고 닫아도 대화가 움직이지 않는다 */
 .consult.consult-final { grid-template-rows: auto minmax(0, 1fr); }
 .consult.consult-final > .desk-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
@@ -1120,12 +1152,28 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 대화 편지지는 화면 가운데(무대의 스타일리스트 바로 아래)에 둔다: 두 칸에 걸쳐 놓고 폭을 수첩과 겹치지 않게 줄인다 */
 .consult.consult-final > .consult-chat { grid-column: 1 / -1; grid-row: 2; }
 .consult.consult-final > .coord-dock { position: absolute; z-index: 4; top: calc(var(--stage-h) + 28px); bottom: 0; transition: transform .35s cubic-bezier(.2, .7, .2, 1), opacity .35s; }
-.consult.consult-final > .coord-dock { right: 0; width: 340px; box-shadow: -8px 0 18px rgb(60 40 20 / .14); transform: translateX(100%); }
+/* 서랍은 테두리 없는 린넨 판이다: 가운데 조각(consult-dock-tile)의 왼쪽 오크 테두리를 왼쪽으로 밀어 내고 린넨만 세로로 잇는다. 오른쪽은 화면 밖으로 이어진다.
+   그림은 원본 색 그대로 뒤 층(::before)에 깔아 왼쪽 가죽 수첩과 구분한다(테마 필터만 건다). 스크롤은 안쪽 칸이 한다 */
+.consult.consult-final > .coord-dock { right: 0; width: 340px; border: 0; background: none; overflow: hidden; isolation: isolate; border-top-left-radius: 28px; box-shadow: -6px 4px 14px rgb(60 40 20 / .18); transform: translateX(100%); }
+.consult.consult-final > .coord-dock::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; filter: var(--scene); }
+.consult.consult-final > .coord-dock .dock-inner { height: 100%; overflow-y: auto; scrollbar-width: none; padding: 22px 18px 28px 24px; }
+/* 판 위에 바로 놓는다: 흰 칸 · 점선 틀 · 덮는 색 없이 린넨 그림이 그대로 보인다 */
+.consult.consult-final > .coord-dock .coord-board { border: 0; background: none; padding: 0; }
+.consult.consult-final > .coord-dock .board-stage { background: none; }
+/* 서랍 안의 재료 탭(가진 옷 · 찜한 옷 · 없는 옷)은 작은 서류철 탭이다: 고른 탭은 아래 칸과 같은 색으로 이어지고, 나머지는 한 톤 짙게 뒤에 선다 */
+.consult.consult-final > .coord-dock .board-tabs { gap: 3px; padding: 0 4px; border-bottom: 0; margin-bottom: -8px; position: relative; z-index: 1; }
+.consult.consult-final > .coord-dock .quick .board-tabs button { padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: color-mix(in srgb, var(--paper) 62%, var(--wood-light)); color: var(--muted); box-shadow: 0 -1px 2px rgb(58 38 20 / .1); }
+.consult.consult-final > .coord-dock .quick .board-tabs button:hover { color: var(--ink); }
+.consult.consult-final > .coord-dock .quick .board-tabs button[aria-selected=true] { background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); color: var(--ink); }
+.consult.consult-final > .coord-dock .board-pane { padding: 12px; border-radius: 0 8px 8px 8px; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); box-shadow: 0 1px 3px rgb(58 38 20 / .14); }
+.consult.consult-final > .coord-dock .dock-head span { margin-left: auto; }
+.consult.consult-final > .coord-dock .look-board.is-full { border: 0; }
 .consult.consult-final[data-dock] > .coord-dock { transform: none; }
 /* 서랍 손잡이: 세로 글자 딱지. Styling room은 화면 오른쪽 끝에 있고, 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */
 .drawer-tab { position: absolute; z-index: 5; top: calc(var(--stage-h) + 48px); width: 26px; height: auto; writing-mode: vertical-rl; padding: 12px 0; font-size: 11.5px; letter-spacing: .06em; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); border: 0; box-shadow: 0 4px 10px rgb(60 40 20 / .18); transition: left .35s cubic-bezier(.2, .7, .2, 1), right .35s cubic-bezier(.2, .7, .2, 1); }
 .drawer-tab:hover, .drawer-tab[aria-expanded=true] { color: var(--wood); }
-.drawer-dock { right: 0; border-radius: 3px 0 0 3px; }
+/* Styling room 손잡이는 서랍과 같은 결의 탭 그림(consult-dock-tab-v1)이다. 곧은 오른쪽 끝이 서랍 왼쪽 테두리에 붙는다 */
+.drawer-dock { right: 0; top: calc(var(--stage-h) + 64px); transform: none; width: 32px; height: 120px; padding: 0; display: grid; place-items: center; border-radius: 0; background: url(/interiors/consult-dock-tab-v1.webp) center / 100% 100%; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 13px/1 'Cormorant Garamond', serif; letter-spacing: .1em; }
 .consult-final[data-dock] .drawer-dock { right: 340px; }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
 .coord-dock { border-left: 1px solid var(--line); background: var(--surface); overflow-x: hidden; overflow-y: auto; min-width: 0; min-height: 0; }
@@ -1137,7 +1185,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-final .quick.dock-board { margin: 0; }
 .dock-inner > * { min-width: 0; }
 .dock-board > .coord-board { flex: 1 1 100%; min-width: 0; }
-.dock-board .board-filter input { min-width: 0; flex: 1; }
 .dock-board .board-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 .base-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
 /* 확인이 필요한 것(의뢰 확인 · 고객 카드 변경 · 확인 필요 결과)은 예전 컨시어지처럼 빨강(--alert)으로 표시한다 */
@@ -1250,7 +1297,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .tile-problems { margin: 0; padding: 10px 14px 10px 28px; font-size: 13px; line-height: 1.7; color: var(--muted); }
 /* 답장 말풍선 안의 제안서 카드와 펼친 세부 내용 */
 /* 펼쳐도 너비가 바뀌지 않게 처음부터 펼친 너비로 둔다 */
-.consult-final .reply-say { justify-self: start; margin-left: 42px; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; display: grid; gap: 10px; width: fit-content; max-width: calc(100% - 42px - 60px); }
+.consult-final .reply-say { justify-self: start; margin-left: 42px; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: fit-content; max-width: calc(100% - 42px - 60px); }
 /* 펼친 세부 내용의 제목은 제안서 카드와 겹치므로 숨긴다 */
 .reply-say .inline-detail .tiles-title, .reply-say .tile-label { display: none; }
 /* 펼친 세부 칸: 카드 자리에 한 줄로 (칸 높이를 줄이고 줄바꿈하지 않는다) */
@@ -1261,7 +1308,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 사진 칸은 세로 사진 폭만큼만, 남는 폭은 고칠 점 · 옷 목록 칸이 쓴다 */
 .reply-say .inline-detail .tile[data-kind=photo] { flex: 0 0 270px; }
 /* 검수(확인 필요): 만든 착샷은 착샷 결과와 같은 3:4 크기(320 × 427), 남는 폭은 고칠 점이 넓게 쓴다 */
-.reply-say .tiles-set[data-tone=review] .tile[data-kind=photo] { flex: 0 0 320px; min-width: 0; }
+.reply-say .tiles-set[data-tone=review] .tile[data-kind=photo] { flex: 0 1 320px; min-width: 0; }
 .reply-say .tiles-set[data-tone=review] .tile-body { height: 427px; }
 .reply-say .tiles-set[data-tone=review] .tile[data-kind=photo] .tile-body > img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; background: var(--white); }
 .reply-say .tiles-set[data-tone=review] .tile:not([data-kind=photo]) { flex: 1 1 420px; }
