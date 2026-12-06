@@ -199,7 +199,9 @@ export function ConciergeBell() {
   const tabs: [Tab, string, number | null][] = [['todo', '할 일', count], ['work', '진행 중', working.length], ['log', '최근 기록', null]];
   // AI 연결 켜기·끄기 (주인만). 켜짐·응대 중 / 켜짐·자리 비움 / 꺼짐을 점 색으로 보인다
   const power = !data.status.enabled ? 'off' : presence?.online ? 'on' : 'away';
-  const powerLabel = power === 'off' ? '작업실 CLOSED · 누르면 열어요' : power === 'on' ? `작업실 OPEN · ${presence?.text ?? ''} · 누르면 닫아요` : `작업실 OPEN · ${presence?.text ?? ''} · 누르면 닫아요`;
+  // 버튼 위 짧은 안내. 자세한 상태(마지막 확인 시각 등)는 설정의 작업실 칸에서 보인다
+  const staff = presence?.online ? '직원 응대 중' : data.status.worker_seen_at ? '직원 자리 비움' : '직원 출근 전';
+  const powerLabel = power === 'off' ? '작업실 CLOSED · 열기' : `작업실 OPEN · ${staff} · 닫기`;
   const togglePower = async () => {
     const next = !data.status.enabled;
     setData({ ...data, status: { ...data.status, enabled: next } });
