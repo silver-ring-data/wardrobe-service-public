@@ -2595,7 +2595,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
       <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}>{dockReady && talk.draft && <div className="dock-inner">
-        <div className="dock-head"><b>Styling room</b><small>{dockIds(talk.draft).length + dockExtras(talk.draft).length}벌</small>
+        {/* 서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 접기만 둔다 */}
+        <div className="dock-head">
           <span>{dockIds(talk.draft).length + dockExtras(talk.draft).length > 0 && <button type="button" className="quiet" onClick={() => { setDockIds([]); setDockExtras([]); }}>비우기</button>}
             <button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
         {/* 답 버튼과 같은 버튼 모양을 쓰도록 quick 안에 둔다 */}
