@@ -2,9 +2,12 @@
 .consult {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr) 340px;
-  height: calc(100vh - 91px);
+  /* 상단 메뉴(70px) 아래를 꼭 채운다. 컨시어지는 페이지가 스크롤되지 않고, 목록 · 대화 · 서랍이 각자 스크롤한다 */
+  height: calc(100dvh - 70px);
   min-height: 640px;
 }
+/* 다른 페이지는 헤더 폭을 맞추려고 스크롤바 자리를 비워 두지만(building.css), 컨시어지는 페이지 스크롤이 없어 빈 띠만 남으므로 비우지 않는다 */
+html:has(.consult-final) { overflow: hidden; scrollbar-gutter: auto; }
 
 /* 상담 목록: 지켜보는 쪽이라 한 톤 어둡게, 제목과 상태만 */
 .consult-list { background: var(--surface); border-right: 1px solid var(--line); padding: 22px 14px; overflow-y: auto; }
@@ -64,7 +67,7 @@
 .chat-head h1 { font-size: 26px; margin: 0; }
 .stylist-sign { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .stylist-sign b { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
-.chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
+.chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-x: hidden; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
 .msg { display: flex; }
 .msg-me { justify-content: flex-end; }
 .bubble { max-width: 78%; position: relative; }
@@ -374,7 +377,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .book-pick small { font-size: 10.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 코디 추천의 옷 고르기 단계 줄: 물음 말풍선 밖 위. 지금 단계는 진하게, 지난 단계는 옅은 나무색 */
 .chat-feed > li:has(> .step-line) { flex-wrap: wrap; }
-.step-line { flex: 1 0 100%; list-style: none; display: flex; gap: 14px; margin: 0 0 6px 42px; padding: 0; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.step-line { flex: 1 0 100%; min-width: 0; box-sizing: border-box; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; padding: 0 0 0 42px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
 .step-line li[data-done] { color: var(--wood-light); }
 .step-line li[aria-current] { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(--wood); }
 /* 찜한 옷에서 고르기: 버튼을 누르면 그 아래 찜한 옷 이름이 펼쳐진다 */
@@ -583,7 +586,8 @@ button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
 
 /* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
-.consult.consult-final { position: relative; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v1.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
+/* 닫힌 Styling room 서랍은 화면 오른쪽 밖에 있다. 그만큼 페이지가 가로로 늘어나지 않게 자른다(세로는 편지 내미는 토끼가 책상 아래로 나오므로 자르지 않는다) */
+.consult.consult-final { position: relative; overflow-x: clip; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v1.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
    그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복 + 아래 끝, ::after 위 끝)에 깔고 테마 필터를 그 층에만 건다.
    그림자는 ::before에만 건다(위 끝 조각에 걸면 그 그림자가 아래 종이에 떨어져 띠처럼 보인다).
