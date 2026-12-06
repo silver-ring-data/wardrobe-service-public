@@ -575,6 +575,14 @@ button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
 /* 상담 안에서는 스타일리스트가 담당 카드 버튼이다 (그림만 누르는 자리, 테두리 없음) */
 .stage-stylist-btn { position: absolute; inset: 0; margin: 0 auto; width: 98px; border: 0; padding: 0; background: none; cursor: pointer; }
 .stage-stylist-btn .stage-stylist { pointer-events: none; }
+/* 책상 위 물건: 아래 끝이 책상 면(책상 띠 가운데)에 닿는다. 스타일리스트(폭 약 86px) 양옆에 둔다. 명패 글자는 황동판(판 기준 x 7~57, y 4~16)에 새긴다 */
+.stage-nameplate, .stage-books, .stage-pen { position: absolute; z-index: 3; bottom: 5px; pointer-events: none; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-nameplate { left: calc(50% - 118px); width: 64px; height: 22px; }
+.stage-nameplate img { display: block; width: 100%; height: 100%; }
+.stage-nameplate b { position: absolute; left: 7px; top: 4px; width: 50px; height: 12px; font: 600 7px/12px 'Cormorant Garamond', serif; letter-spacing: .08em; text-align: center; white-space: nowrap; color: #4a3218; text-shadow: 0 .5px 0 rgb(255 240 200 / .55); }
+.stage-books { left: calc(50% + 56px); width: 80px; height: 32px; }
+.stage-pen { left: calc(50% + 46px); bottom: 2px; width: 48px; height: 12px; }
+.stage-pen[hidden] { display: none; }
 
 /* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */

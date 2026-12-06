@@ -6,6 +6,7 @@
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
 // 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 잠깐 열렸다 닫히고, 오른쪽 벽 선반에 리본 상자가 하나 올라간다.
 // 상자를 누르면 풀리며 그 결과로 가고, 그 자리에는 결과의 대표 사진 액자가 남는다.
+// 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 책 더미와 만년필이 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
 import { KindIcon, type KIND_ICON } from './ConciergeRequest';
@@ -64,11 +65,11 @@ const SHELF_CELL = 50, SHELF_PAD = 28;
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * signs: 일이 준비 중인 작업실(「작업 중」 팻말). weather: 양 끝 창과 오늘 코너의 오늘 예보(StageWindow). today: 오늘 코너의 폴라로이드(사진 · 누르면 할 일). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). weather: 양 끝 창과 오늘 코너의 오늘 예보(StageWindow). today: 오늘 코너의 폴라로이드(사진 · 누르면 할 일). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, stylist, weather, today }: {
-  signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
+export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, weather, today }: {
+  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
   log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; weather?: Promise<SkyNow | null>; today?: TodayCorner;
 }) {
   const [blink, setBlink] = useState<Seat>(0);
@@ -230,6 +231,10 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
           ? <button type="button" className="stage-stylist-btn" aria-label="담당 스타일리스트" title="담당 스타일리스트 바꾸기" aria-expanded={stylist.open} onClick={stylist.toggle}>{frames}</button>
           : frames;
       })()}
+      {/* 책상 위 물건: 명패 · 책 더미 · 만년필 (쓰는 자세에서는 펜을 손에 들고 있다) */}
+      <span className="stage-nameplate" aria-hidden="true"><img src={`${ART}consult-desk-nameplate-v1.webp`} alt="" draggable={false} />{mark && <b>STYLIST · {mark}</b>}</span>
+      <img className="stage-books" src={`${ART}consult-desk-books-v2.webp`} alt="" draggable={false} />
+      <img className="stage-pen" src={`${ART}consult-desk-pen-v1.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
       {stylist?.open && stylist.card}
     </section>
   );
