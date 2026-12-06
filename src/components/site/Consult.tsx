@@ -228,12 +228,13 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed };
+/** askEvent: 날짜는 정해졌고 입을 자리만 묻는다 (무대 오늘 코너에서 시작한 코디 추천) */
+type Draft = { flow: FlowKey; scene: string[]; askEvent?: boolean; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed };
 const filled = (d: Draft, k: StepKind) =>
   k === 'buy' ? !!d.buy : k === 'bkind' ? !needsKind(d.buy) || !!d.buy?.kind
   : k === 'bshape' ? !needsKind(d.buy) || !shapeOf(d.buy?.kind ?? '') || !!d.buy?.shapeDone
   : k === 'bscene' ? d.buy?.why !== 'scene' || !!d.buy.scene?.length : k === 'blike' ? d.buy?.why !== 'like' || !!d.buy.likes?.length
-  : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
+  : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || (!d.askEvent && !!d.date) || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
   : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' || k === 'combo' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
@@ -945,6 +946,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
     if (d.flow === 'details' && k === 'mine') return '어떤 옷의 정보를 고칠까요?';
+    if (k === 'scene' && d.askEvent) return '오늘은 어떤 자리에 입으세요? 날씨는 제가 챙겨 볼게요. 목록에 없는 자리면 적어 주셔도 돼요.';
     if (k === 'bkind' && d.buy?.why === 'replace') return '어떤 옷을 바꾸려고 하세요?';
     if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}${batchim(n) ? '은' : '는'} 어떤 모양이면 좋겠어요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}의 모양을 골라 주세요. 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
@@ -1369,7 +1371,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   const clearStep = (x: Draft, k: StepKind): Draft => {
     if (k === 'purpose') return { ...x, purpose: undefined };
     if (k === 'buy') return { ...x, buy: undefined };
-    if (k === 'scene') return { ...x, scene: [], date: undefined, place: undefined, sceneMemo: undefined, weather: undefined, sceneSkip: false };
+    if (k === 'scene') return { ...x, scene: [], date: undefined, place: undefined, sceneMemo: undefined, weather: undefined, sceneSkip: false, askEvent: false };
     if (k === 'base') return { ...x, baseDone: false, baseSkip: false };
     if (k === 'source') return { ...x, cands: [] };
     if (k === 'mine') { const { mine: _m, ...pick } = x.pick; void _m; return { ...x, pick }; }
@@ -1944,7 +1946,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
-      case 'scene': return <SceneForm onDone={s => {
+      // 오늘 코너: 날짜 · 장소 · 날씨는 정해져 있어 자리만 한 번 눌러 고른다 (글로 적으면 메모로 받는다)
+      case 'scene': if (d.askEvent) return <>
+        {EVENTS.map(v => <button key={v} type="button" onClick={() => answer(v, x => ({ ...x, scene: [v] }))}>{v}</button>)}
+        <button type="button" onClick={() => answer('특별한 일정 없는 편한 하루예요.', x => ({ ...x, sceneMemo: '특별한 일정 없는 편한 하루' }))}>편한 하루</button>
+      </>;
+      return <SceneForm onDone={s => {
         const said = [s.date && dayLabel(s.date), s.events.join(' · '), s.place.trim(), s.memo.trim()].filter(Boolean).join(' · ');
         const next = { date: s.date || undefined, place: s.place.trim() || undefined, sceneMemo: s.memo.trim() || undefined };
         answer(said, x => ({ ...x, scene: s.events, ...next }));
@@ -2162,7 +2169,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   // 오늘 코너(무대 왼쪽 이젤의 폴라로이드): 오늘 시작한 상담에서 받은 마지막 코디 결과의 사진을 넣고,
   // 누르면 오늘 날짜 · 장소 · 날씨를 채운 코디 추천을 맡긴다. 보고 있는 상담에 이미 말이 있으면 빈 새 상담을 열고 거기서 시작한다
   const todayPic = talks.filter(t => t.started === daysAgo(0)).flatMap(t => t.msgs.filter(resultAt).map(m => m.result).filter(r => r.type === 'look')).map(r => resultPic(r, items)).filter(Boolean).at(-1);
-  const todayAsk = (w: SkyNow | null) => ({ said: '오늘 입을 코디 추천해 주세요.', seed: w ? { place: w.place.split(/\s+/)[0], weather: `${w.sky} ${w.min}~${w.max}°` } : {} });
+  const todayAsk = (w: SkyNow | null) => ({ said: '오늘 입을 코디 추천해 주세요.', seed: { purpose: 'real' as const, date: isoDay(0), askEvent: true, ...(w ? { place: w.place.split(/\s+/)[0], weather: `${w.sky} ${w.min}~${w.max}°` } : {}) } });
   const todayCorner = { pic: todayPic, onStart: (w: SkyNow | null) => {
     const { said, seed } = todayAsk(w);
     if (openId !== HOME && !talk.msgs.length) return begin('atelier', said, [], seed);
