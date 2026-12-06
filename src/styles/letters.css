@@ -602,7 +602,7 @@ button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
 .stage-pen { left: calc(50% + 36px); bottom: -12px; width: 13px; height: 31px; }
 .stage-pen[hidden] { display: none; }
 /* 편지지 더미: 만년필 오른쪽, 책상 면에 아래 끝을 맞춘다. 토끼가 쓰는 편지보다 크지 않게 원본(160×48)을 줄인다 */
-.stage-papers { left: calc(50% + 56px); width: 60px; height: 18px; }
+.stage-papers { left: calc(50% + 58px); width: 40px; height: 12px; }
 
 /* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
