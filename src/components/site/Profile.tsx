@@ -57,9 +57,9 @@ export function Profile() {
     // 숨은 탭의 칸도 폼에 남아 있어 한 번에 저장된다
     const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid, stylist, consult_memory: memory };
     writeLS(KEYS.profile, data);
-    if (store !== 'sync') return setMsg('내 정보를 이 브라우저에 저장했어요.');
+    if (store !== 'sync') return setMsg('아카이브 대신 이 브라우저에 적어 두었어요.');
     setMsg('저장하는 중…');
-    putSettings({ profile: data }).then(ok => setMsg(ok ? '내 정보를 저장했어요. 다른 기기에서도 같아요.' : '저장하지 못했어요. 잠시 뒤 다시 눌러 주세요.'));
+    putSettings({ profile: data }).then(ok => setMsg(ok ? '내 정보를 저장했어요. 다른 기기에서도 같아요.' : '아카이브에 남기지 못했어요. 잠시 뒤에 다시 눌러 주세요.'));
   };
 
   return <>

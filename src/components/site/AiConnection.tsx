@@ -15,9 +15,9 @@ const ago = (iso: string, now: number) => {
 export function aiPresence(status: AiStatus, now: number): { online: boolean; text: string } {
   const seen = status.worker_seen_at ? new Date(status.worker_seen_at).getTime() : 0;
   const online = !!seen && now > 0 && now - seen < (status.enabled ? ONLINE_MS.on : ONLINE_MS.off);
-  const text = !seen ? '컨시어지가 아직 출근하지 않았어요. PC에서 npm run auto-register를 실행해 주세요.'
+  const text = !seen ? '작업실 직원들이 아직 출근하지 않았어요. PC에서 npm run auto-register를 실행해 주세요.'
     : !now ? '컨시어지 상태를 확인하는 중…'
-      : online ? `컨시어지 응대 중 · ${ago(status.worker_seen_at!, now)} 확인` : `컨시어지 자리 비움 · 마지막 응대 ${ago(status.worker_seen_at!, now)}`;
+      : online ? `직원 응대 중 · ${ago(status.worker_seen_at!, now)} 확인` : `직원 자리 비움 · 마지막 응대 ${ago(status.worker_seen_at!, now)}`;
   return { online, text };
 }
 
@@ -38,17 +38,17 @@ export function AiConnection({ status, control, onMessage }: { status: AiStatus;
     setEnabled(next);
     const r = await setAiConnection(next);
     if (!r.ok) { setEnabled(!next); onMessage?.(r.error || '바꾸지 못했어요.'); return; }
-    onMessage?.(next ? 'AI 연결을 켰어요. 상품컷과 컨시어지 요청을 다음 확인 때부터 처리해요.' : 'AI 연결을 껐어요. 지금 준비 중인 일까지만 마치고 쉬어요.');
+    onMessage?.(next ? '작업실을 열었어요(OPEN). 상품컷과 의뢰는 다음 확인 때부터 시작해요.' : '작업실을 닫았어요(CLOSED). 하던 일까지만 마치고 쉬어요.');
     router.refresh();
   };
 
   return (
     <div className="ai-connection">
-      <p className="ai-connection-state" data-online={online}>{text}{!control && !status.enabled && ' · AI 연결 꺼짐 (상단바 전원 버튼에서 켤 수 있어요)'}</p>
+      <p className="ai-connection-state" data-online={online}>{text}{!control && !status.enabled && ' · 작업실 CLOSED (상단바 전원 버튼으로 열 수 있어요)'}</p>
       {control && status.owner && (
         <button type="button" className="ai-switch" aria-pressed={enabled} onClick={toggle}>
           <span className="ai-switch-track" aria-hidden="true"><span /></span>
-          AI 연결 {enabled ? '켜짐' : '꺼짐'}
+          작업실 {enabled ? 'OPEN' : 'CLOSED'}
         </button>
       )}
     </div>

@@ -15,9 +15,9 @@ const GUEST = '구경 모드에서는 쓸 수 없어요.';
 const fail = (e: unknown): { ok: false; error: string } => {
   if (e instanceof HoldError || e instanceof MisfitError) return { ok: false, error: e.message };
   console.error('[hold-actions]', e);
-  return { ok: false, error: '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' };
+  return { ok: false, error: '찜한 옷을 처리하지 못했어요. 잠시 뒤에 다시 부탁드려요.' };
 };
-const id = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new HoldError('요청 번호가 올바르지 않습니다.'); return n; };
+const id = (v: unknown) => { const n = Number(v); if (!Number.isInteger(n) || n <= 0) throw new HoldError('이 의뢰를 찾지 못했어요. 화면을 새로 고쳐 주세요.'); return n; };
 
 /** 찜한 옷의 진행 · 메모 · 참고 링크를 고친다 (넘긴 칸만) */
 export async function updateHeldItem(jobId: number, patch: { stage?: HoldStage; notes?: string; refs?: string[] }): Promise<Result> {

@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 컨시어지 상담 보관 · 그룹 · 삭제 (이슈 #155).
 // 표시는 app_state의 'concierge_shelf'에 { archived: 상담 번호[], groups: { id, name, ids: 상담 번호[] }[] }로 둔다 (DB 칸을 늘리지 않는다).
@@ -46,7 +47,7 @@ function cleanName(name: unknown): string {
 
 async function write(s: Shelf) {
   const { error } = await adminClient().from('app_state').upsert({ key: KEY, value: s, updated_at: new Date().toISOString() });
-  if (error) throw new JobError('보관 표시를 저장하지 못했습니다: ' + error.message);
+  if (error) throw new JobError(archiveMessage('save', '보관 표시', error));
 }
 
 const toggle = (list: number[], id: number, on: boolean) => (on ? [...new Set([id, ...list])] : list.filter(x => x !== id));
@@ -99,7 +100,7 @@ async function consultJobs(id: number): Promise<AiJob[]> {
     db.from('ai_jobs').select('*').eq('input->>consult', String(id)),
     db.from('ai_jobs').select('*').eq('id', id).is('input->>consult', null),
   ]);
-  if (error) throw new JobError('상담의 의뢰를 불러오지 못했습니다: ' + error.message);
+  if (error) throw new JobError(archiveMessage('read', '이 상담의 의뢰', error));
   const all = [...(a ?? []), ...(b ?? [])] as AiJob[];
   return [...new Map(all.map(j => [j.id, j])).values()];
 }
@@ -117,7 +118,7 @@ export async function deleteConsult(id: number) {
     try { await deleteJob(j.id); } catch (e) { if (!(e instanceof JobError) || !/찾지 못/.test(e.message)) throw e; }
   }
   const { error } = await adminClient().from('consults').delete().eq('id', id);
-  if (error) throw new JobError('상담을 지우지 못했습니다: ' + error.message);
+  if (error) throw new JobError(archiveMessage('remove', '상담', error));
   const s = await readShelf();
   await write({ archived: s.archived.filter(x => x !== id), groups: s.groups.map(g => ({ ...g, ids: g.ids.filter(x => x !== id) })) });
 }

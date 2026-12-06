@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 받아 보니 맞지 않은 옷의 기록 (이슈 #160). app_state의 'misfits'에 { items: Misfit[] }로 둔다.
 // 옷장 옷에서 남기면 그 옷의 상품컷을 가리키고, 반품했으면 진열에서 숨긴다(지우지 않는다).
@@ -27,7 +28,7 @@ async function read(): Promise<Misfit[]> {
 
 async function write(items: Misfit[]) {
   const { error } = await db().from('app_state').upsert({ key: KEY, value: { items: items.slice(0, MAX) }, updated_at: new Date().toISOString() });
-  if (error) throw new MisfitError('기록을 저장하지 못했습니다: ' + error.message);
+  if (error) throw new MisfitError(archiveMessage('save', '기록', error));
 }
 
 export async function listMisfits(): Promise<MisfitView[]> {
@@ -53,7 +54,7 @@ const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2
 export async function misfitFromClothes(clothesId: number, report: Report): Promise<Misfit> {
   const r = cleanReport(report);
   const { data: it, error } = await db().from('clothes').select('id,seg,name,image,attrs,source_url,prepared,hidden').eq('id', clothesId).maybeSingle();
-  if (error || !it) throw new MisfitError('옷을 찾지 못했습니다.');
+  if (error || !it) throw new MisfitError('옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
   const attrs = (it.attrs ?? {}) as Record<string, string>;
   const m: Misfit = {
     id: newId(), name: it.name, seg: it.seg, subtype: attrs.subtype ?? '', image: it.image ?? null, ...r, at: new Date().toISOString(),
@@ -62,7 +63,7 @@ export async function misfitFromClothes(clothesId: number, report: Report): Prom
   await write([m, ...(await read())]);
   if (r.returned && !it.hidden) {
     const { error: e2 } = await db().from('clothes').update({ hidden: true, updated_at: new Date().toISOString() }).eq('id', clothesId);
-    if (e2) throw new MisfitError('기록은 남겼지만 진열에서 내리지 못했습니다: ' + e2.message);
+    if (e2) throw new MisfitError((console.error('[archive] save 진열 내리기:', e2.message), '기록은 아카이브에 남겼지만 진열에서 내리지 못했어요. 잠시 뒤에 다시 부탁드려요.'));
   }
   return m;
 }
@@ -77,7 +78,7 @@ export async function misfitFromHeld(jobId: number, report: Report): Promise<{ m
   if (!h?.image) throw new MisfitError('찜한 옷에 없는 옷입니다.');
   const path = `${OWN_PREFIX}${jobId}-${Date.now()}.webp`;
   const cp = await db().storage.from(BUCKET).copy(h.image, path);
-  if (cp.error) throw new MisfitError('상품컷을 기록으로 옮기지 못했습니다: ' + cp.error.message);
+  if (cp.error) throw new MisfitError(archiveMessage('save', '기록의 상품컷', cp.error));
   let clothesId: number | undefined;
   try {
     if (r.returned) await releaseHeld(jobId);

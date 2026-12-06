@@ -1,5 +1,6 @@
 'use server';
 // 옷장 데이터 변경. Supabase가 없으면 { ok:false, local:true } 를 돌려주고 화면이 브라우저에 저장한다.
+import { archiveMessage } from '@/lib/archive-error';
 import { cleanExtras, type Extra } from '@/lib/example-items';
 import { isCandidateId } from '@/lib/candidate';
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
@@ -21,14 +22,14 @@ export async function updateItem(id: number, patch: { name: string; seg: string;
   const { error } = await adminClient().from('clothes')
     .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at || '', attrs, updated_at: new Date().toISOString() })
     .eq('id', id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: archiveMessage('save', '옷 정보', error) } : { ok: true };
 }
 
 export async function setHidden(ids: number[], hidden: boolean): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const { error } = await adminClient().from('clothes').update({ hidden, updated_at: new Date().toISOString() }).in('id', ids);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: archiveMessage('save', '옷 정보', error) } : { ok: true };
 }
 
 /**
@@ -86,7 +87,7 @@ export async function saveLook(look: { title: string; item_ids: number[]; reason
   const extras = cleanExtras(look.extras);
   const { data, error } = await adminClient().from('outfits')
     .insert({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: look.mood, mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
-  return error ? { ok: false, error: error.message } : { ok: true, id: data.id };
+  return error ? { ok: false, error: archiveMessage('save', '룩', error) } : { ok: true, id: data.id };
 }
 
 /** 룩(착샷 코디) 이름 고치기. 룩북의 인덱스·표지·쪽 제목에 그대로 쓰인다 (60자까지) */
@@ -96,7 +97,7 @@ export async function renameLook(id: string, title: string): Promise<Result> {
   const t = title.trim().slice(0, 60);
   if (!t) return { ok: false, error: '이름을 입력해 주세요.' };
   const { error } = await adminClient().from('outfits').update({ title: t }).eq('id', id);
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: archiveMessage('save', '룩 이름', error) } : { ok: true };
 }
 
 export async function deleteLook(id: string): Promise<Result> {
@@ -104,7 +105,7 @@ export async function deleteLook(id: string): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const { data: look } = await adminClient().from('outfits').select('image').eq('id', id).maybeSingle();
   const { error } = await adminClient().from('outfits').delete().eq('id', id);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: archiveMessage('remove', '룩', error) };
   // 착샷 파일도 지운다. 컨시어지 착샷 요청이 같은 파일을 가리키면(결과 기록) 남긴다
   const image = (look as { image?: string | null } | null)?.image;
   if (image?.startsWith('products/looks/')) {
@@ -130,7 +131,7 @@ export async function setShowcase(lookId: string, on: boolean): Promise<Result &
   const now = (await getShowcase()).filter(id => id !== lookId);
   const ids = on ? [...now, lookId].slice(-2) : now;
   const { error } = await adminClient().from('app_state').upsert({ key: 'showcase', value: { ids }, updated_at: new Date().toISOString() });
-  return error ? { ok: false, error: error.message } : { ok: true, ids };
+  return error ? { ok: false, error: archiveMessage('save', '쇼윈도', error) } : { ok: true, ids };
 }
 
 /** 살롱 책꽂이의 권: 주인이 착샷을 골라 엮은 묶음(계절, 분위기 등). 전체 착샷 권은 저장하지 않는다 */
@@ -161,5 +162,5 @@ export async function setVolumes(volumes: Volume[]): Promise<Result & { volumes?
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const clean = cleanVolumes(volumes);
   const { error } = await adminClient().from('app_state').upsert({ key: 'volumes', value: { volumes: clean }, updated_at: new Date().toISOString() });
-  return error ? { ok: false, error: error.message } : { ok: true, volumes: clean };
+  return error ? { ok: false, error: archiveMessage('save', '룩북의 권', error) } : { ok: true, volumes: clean };
 }

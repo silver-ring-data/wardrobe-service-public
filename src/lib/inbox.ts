@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 상품컷 대기열. 새 옷은 어디서 들어오든(앱 등록 창·ChatGPT·PC 감시 폴더) 원본만 올려 대기열에 넣고,
 // PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들면 stageInbox로 저장만 하고(확인 대기), 주인이 컨시어지에서 확인하면 applyStaged로 진열한다.
@@ -19,7 +20,7 @@ export const isSeg = (s: string): s is Seg => CATS.some(c => c[0] === s);
 export const isPending = isPendingCut;
 
 function db() {
-  if (!supabaseEnabled()) throw new InboxError('Supabase가 설정되지 않아 대기열을 사용할 수 없습니다.');
+  if (!supabaseEnabled()) throw new InboxError('아카이브에 연결되지 않아 새 옷을 받을 수 없어요.');
   return adminClient();
 }
 
@@ -46,9 +47,9 @@ export type NewPiece = {
 /** 원본을 올리고 대기 상태(prepared=false)로 옷을 추가한다. 분류를 모르면 상의로 두고 자동 등록이 고친다 */
 /** id: 옷 번호, job: 프레싱 룸 맡김 작업 번호 */
 export async function addToInbox(p: NewPiece): Promise<{ id: number; path: string; dropped: string[]; job: number }> {
-  if (!IMAGE_TYPE.test(p.image.type)) throw new InboxError('PNG·JPG·WebP 사진만 올릴 수 있습니다.');
+  if (!IMAGE_TYPE.test(p.image.type)) throw new InboxError('PNG · JPG · WebP 사진만 올릴 수 있어요.');
   const size = p.image.buf instanceof Blob ? p.image.buf.size : p.image.buf.length;
-  if (size > MAX_ORIGINAL) throw new InboxError('사진은 8MB 이하만 올릴 수 있습니다.');
+  if (size > MAX_ORIGINAL) throw new InboxError('사진은 8MB 이하만 올릴 수 있어요.');
   const seg: Seg = p.seg && isSeg(p.seg) ? p.seg : 'top';
   const name = (p.name || '').trim().slice(0, 200) || PENDING_NAME;
   const { attrs, dropped } = cleanAttrs(p.attrs ?? {}, { seg, name, attrs: { subtype: p.subtype } });
@@ -59,17 +60,17 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   const client = db();
   // 원본은 저장하기 전에 줄인다 (전송량). 읽을 수 없는 사진이면 여기서 알린다
   let small: Awaited<ReturnType<typeof shrinkOriginal>>;
-  try { small = await shrinkOriginal(p.image.buf); } catch { throw new InboxError('사진을 읽지 못했습니다. 다른 사진으로 넣어 주세요.'); }
+  try { small = await shrinkOriginal(p.image.buf); } catch { throw new InboxError('사진을 읽지 못했어요. 다른 사진으로 넣어 주세요.'); }
   const path = `${INBOX_PREFIX}${Date.now()}.webp`;
   const up = await client.storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
-  if (up.error) throw new InboxError('사진을 올리지 못했습니다: ' + up.error.message);
+  if (up.error) throw new InboxError(archiveMessage('save', '사진', up.error));
   const sourceUrl = /^https:\/\//.test(p.source_url || '') ? p.source_url!.slice(0, 1000) : '';
   const { data, error } = await client.from('clothes').insert({
     seg, name, option: (p.option || '').trim().slice(0, 200), shop: (p.shop || '').trim().slice(0, 100), source: p.source, source_url: sourceUrl,
     bought_at: /^\d{4}-\d{2}-\d{2}$/.test(p.bought_at || '') ? p.bought_at : '',
     prepared: false, image: path, attrs: Object.fromEntries(Object.entries({ ...attrs, subtype }).filter(([, v]) => v)),
   }).select('id').single();
-  if (error) throw new InboxError('옷을 저장하지 못했습니다: ' + error.message);
+  if (error) throw new InboxError(archiveMessage('save', '옷 정보', error));
   // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
   // 등록 메모는 작업에도 담아 컨시어지의 요청 조건에 보인다 (작업자는 옷의 메모를 읽는다)
   const consult = Number.isInteger(p.consult) && p.consult! > 0 ? { consult: p.consult } : {};
@@ -88,7 +89,7 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   catch {
     // 작업 없이 남은 옷은 누구도 처리하지 않으므로 숨겨 둔다
     await client.from('clothes').update({ hidden: true }).eq('id', data.id);
-    throw new InboxError('옷은 받았지만 프레싱 룸에 맡기지 못했습니다. 잠시 뒤 다시 넣어 주세요.');
+    throw new InboxError('옷은 받았지만 프레싱 룸에 맡기지 못했어요. 잠시 뒤에 다시 넣어 주세요.');
   }
   return { id: data.id, path, dropped, job };
 }
@@ -97,14 +98,14 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
 export async function listInbox(): Promise<Item[]> {
   const { data, error } = await db().from('clothes').select('*')
     .eq('prepared', false).eq('hidden', false).like('image', `${INBOX_PREFIX}%`).order('id');
-  if (error) throw new InboxError('대기열을 불러오지 못했습니다: ' + error.message);
+  if (error) throw new InboxError(archiveMessage('read', '들어올 옷', error));
   return data as Item[];
 }
 
 async function pendingOne(id: number): Promise<Item> {
   const { data, error } = await db().from('clothes').select('*').eq('id', id).maybeSingle();
-  if (error) throw new InboxError('옷 정보를 불러오지 못했습니다: ' + error.message);
-  if (!data || !isPending(data as Item)) throw new InboxError(`id ${id}는 상품컷 대기 중인 옷이 아닙니다.`);
+  if (error) throw new InboxError(archiveMessage('read', '옷 정보', error));
+  if (!data || !isPending(data as Item)) throw new InboxError(`id ${id}는 이미 상품컷이 준비된 옷이에요. 화면을 새로 고쳐 주세요.`);
   return data as Item;
 }
 
@@ -112,7 +113,7 @@ async function pendingOne(id: number): Promise<Item> {
 export async function inboxOriginal(id: number): Promise<Blob> {
   const it = await pendingOne(id);
   const { data, error } = await db().storage.from(BUCKET).download(it.image!);
-  if (error || !data) throw new InboxError('원본 사진을 받지 못했습니다.');
+  if (error || !data) throw new InboxError('아카이브에서 원본 사진을 꺼내 오지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   return data;
 }
 
@@ -130,14 +131,14 @@ export type Staged = {
  */
 export async function stageInbox(id: number, c: Completion): Promise<{ staged: Staged; dropped: string[] }> {
   const it = await pendingOne(id);
-  if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
+  if (!isSeg(c.seg)) throw new InboxError('중분류를 다시 골라 주세요.');
   const name = c.name.trim().slice(0, 200);
-  if (!name) throw new InboxError('상품명이 필요합니다.');
+  if (!name) throw new InboxError('상품명을 적어 주세요.');
 
   const { webp, bounds } = await normalizeCut(c.cut);
   const path = `products/user/${id}-${Date.now()}.webp`;
   const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
-  if (up.error) throw new InboxError('상품컷을 올리지 못했습니다: ' + up.error.message);
+  if (up.error) throw new InboxError(archiveMessage('save', '상품컷', up.error));
   return stagedFrom(it, path, bounds, c);
 }
 
@@ -157,7 +158,7 @@ export async function setOwnerValues(id: number, p: { name?: string; seg?: Seg; 
   const { error } = await db().from('clothes').update({
     ...(p.name ? { name: p.name } : {}), ...(p.seg ? { seg: p.seg } : {}), ...(p.option !== undefined ? { option: p.option } : {}), attrs,
   }).eq('id', id);
-  if (error) throw new InboxError('고친 값을 저장하지 못했습니다: ' + error.message);
+  if (error) throw new InboxError(archiveMessage('save', '고친 정보', error));
 }
 
 /**
@@ -167,9 +168,9 @@ export async function setOwnerValues(id: number, p: { name?: string; seg?: Seg; 
  * 주인이 소분류까지 고른 옷은 그 분류를 그대로 쓴다 (미분류로 두면 분석이 정한다).
  */
 export function stagedFrom(it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, image: string, bounds: unknown, c: Omit<Completion, 'cut'>): { staged: Staged; dropped: string[] } {
-  if (!isSeg(c.seg)) throw new InboxError('중분류가 올바르지 않습니다.');
+  if (!isSeg(c.seg)) throw new InboxError('중분류를 다시 골라 주세요.');
   const name = c.name.trim().slice(0, 200);
-  if (!name) throw new InboxError('상품명이 필요합니다.');
+  if (!name) throw new InboxError('상품명을 적어 주세요.');
   const ownerSubtype = isSeg(it.seg) ? validSubtype(it.seg, it.attrs?.subtype || '') : '';
   const seg = ownerSubtype ? it.seg : c.seg as Seg;
   const owner = Object.fromEntries(Object.entries(it.attrs ?? {}).filter(([k, v]) => k !== 'subtype' && k !== 'notes' && typeof v === 'string' && v.trim()));
@@ -196,7 +197,7 @@ export async function applyStaged(id: number, s: Staged) {
     seg: s.seg, name: s.name, option: s.option, image: s.image, original: it.image, prepared: true, bounds: s.bounds,
     attrs: { ...s.attrs, ...(it.attrs?.notes ? { notes: it.attrs.notes } : {}) }, updated_at: new Date().toISOString(),
   }).eq('id', id);
-  if (error) throw new InboxError('옷 정보를 저장하지 못했습니다: ' + error.message);
+  if (error) throw new InboxError(archiveMessage('save', '옷 정보', error));
 }
 
 /** 확인 전에 버린 상품컷 파일을 지운다 (진열에 걸지 않은 새 경로만) */

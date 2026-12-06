@@ -712,8 +712,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   }, [isLive, waiting, router]);
   /** 서버 액션 결과를 알리고 목록을 새로 읽는다 */
   const call = async (p: Promise<Res>, done?: string) => {
-    const r = await p.catch((): Res => ({ ok: false, error: '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' }));
-    if (!r.ok) setNotice(r.error || '처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    const r = await p.catch((): Res => ({ ok: false, error: '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
+    if (!r.ok) setNotice(r.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.');
     else { if (done) setNotice(done); router.refresh(); announceJobs(); }
     return r;
   };
@@ -1069,7 +1069,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         for (const [i, x] of d.cands.slice(1, 5).entries()) if (x.file) f.set(`photo_${i + 1}`, await shrink(x.file));
         if (consult) f.set('consult', String(consult));
         const r = await registerItem(f);
-        return r.ok ? { ok: true, id: r.job } : { ok: false, error: ('error' in r && r.error) || '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' };
+        return r.ok ? { ok: true, id: r.job } : { ok: false, error: ('error' in r && r.error) || '의뢰를 전하지 못했어요. 잠시 뒤에 다시 부탁드려요.' };
       }
     }
   };
@@ -1088,7 +1088,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (!live) { simDrafts.current[openId] = d; return patch(t => markSent(t, at, d, true)); }
     setSending(true);
     const consult = await consultId();
-    const r = await dispatchDraft(d, consult).catch((): Res => ({ ok: false, error: '맡기지 못했어요. 잠시 후 다시 시도해 주세요.' }));
+    const r = await dispatchDraft(d, consult).catch((): Res => ({ ok: false, error: '의뢰를 전하지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
     // 맡김과 함께 그때까지의 대화(묻는 말 · 답 · 확인 전표)를 저장한다
     let saved: number | undefined;
     if (r.ok && r.id && consult) {
@@ -1435,7 +1435,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const finishProduct = async (at: number, job: number | undefined, how: 'apply' | 'hold') => {
     const text = how === 'hold' ? '찜해 두었어요. 옷장의 찜한 옷에서 보실 수 있어요.' : '옷장에 등록해 진열해 두었어요.';
     if (live && job) {
-      const r = await (how === 'hold' ? holdPressingJob(job) : applyPressingJob(job)).catch(() => ({ ok: false as const, error: '처리하지 못했어요. 잠시 후 다시 시도해 주세요.' }));
+      const r = await (how === 'hold' ? holdPressingJob(job) : applyPressingJob(job)).catch(() => ({ ok: false as const, error: '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
       if (!r.ok) return setNotice(r.error);
       router.refresh(); announceJobs();
     } else {
@@ -1473,7 +1473,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const known = holdState(job, option);
     let text = '찜해 두었어요. 이어서 해 볼까요?';
     if (live && job && !known.id && !known.waiting) {
-      const r = await holdCandidateJob(job, option).catch(() => ({ ok: false as const, error: '찜하지 못했어요. 잠시 후 다시 시도해 주세요.' }));
+      const r = await holdCandidateJob(job, option).catch(() => ({ ok: false as const, error: '찜하지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
       if (!r.ok) return setNotice(r.error);
       if (r.converting) text = '상품컷을 준비하면 찜한 옷에 담아 드릴게요.';
       router.refresh(); announceJobs();
@@ -2258,7 +2258,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
-        {live?.status && !live.status.enabled && <p className="consult-notice">AI 연결이 꺼져 있어요. 맡기신 일은 설정의 「AI 연결」을 켜면 시작해요.</p>}
+        {live?.status && !live.status.enabled && <p className="consult-notice">작업실이 닫혀 있어요(CLOSED). 맡기신 일은 작업실을 열면 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {talk.msgs.length === 0 && (
           <div className="welcome">

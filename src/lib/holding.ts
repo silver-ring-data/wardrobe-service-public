@@ -1,3 +1,4 @@
+import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 찜한 옷: 살까 말까 고민하는 옷을 임시로 두는 곳 (이슈 #136).
 // 구매 상담이 만든 후보 옷 상품컷을 app_state의 'holding'에 담아 두고, 옷장의 찜한 옷 칸에서 Styling room에 담아
@@ -35,7 +36,7 @@ async function read(): Promise<Held[]> {
 
 async function write(items: Held[]) {
   const { error } = await db().from('app_state').upsert({ key: KEY, value: { items }, updated_at: new Date().toISOString() });
-  if (error) throw new HoldError('찜한 옷을 저장하지 못했습니다: ' + error.message);
+  if (error) throw new HoldError(archiveMessage('save', '찜한 옷', error));
 }
 
 const infoOf = (h: Held): HoldInfo => ({
@@ -68,7 +69,7 @@ export async function updateHeld(jobId: number, patch: { stage?: HoldStage; note
   const h = list.find(x => x.job_id === jobId);
   if (!h) throw new HoldError('찜한 옷에 없는 옷입니다.');
   if (patch.stage !== undefined) {
-    if (!isHoldStage(patch.stage)) throw new HoldError('진행 단계가 올바르지 않습니다.');
+    if (!isHoldStage(patch.stage)) throw new HoldError('이미 다음 단계로 넘어간 옷이에요. 화면을 새로 고쳐 주세요.');
     h.stage = patch.stage;
   }
   if (patch.notes !== undefined) h.notes = String(patch.notes).trim().slice(0, HOLD_NOTE_MAX);
@@ -85,16 +86,16 @@ export async function holdFromPressing(jobId: number): Promise<void> {
   const job = await getJob(jobId);
   const r = job.result as PressingResult | null;
   if (job.kind !== 'pressing' || job.input.mode === 'repair' || job.status !== 'done' || !r || r.applied !== false) {
-    throw new HoldError('찜할 수 있는 상품컷이 아닙니다. 진열 전 확인 대기인 새 옷만 둘 수 있어요.');
+    throw new HoldError('찜한 옷에는 진열 전 확인을 기다리는 새 옷만 둘 수 있어요.');
   }
-  if (!isSeg(r.seg)) throw new HoldError('분류가 정해지지 않은 상품컷이라 찜할 수 없습니다.');
+  if (!isSeg(r.seg)) throw new HoldError('분류가 정해지지 않아 찜할 수 없어요.');
   const list = await read();
   if (list.some(h => h.job_id === jobId)) return;
-  if (list.length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있습니다. 먼저 정리해 주세요.`);
+  if (list.length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있어요. 먼저 정리해 주세요.`);
   // 이미 쓴 경로에 덮어쓰지 않는다 (/img 캐시). 후보 경로로 새로 복사한다
   const path = `${CANDIDATE_PREFIX}held-${jobId}-${Date.now()}.webp`;
   const cp = await db().storage.from(BUCKET).copy(r.image, path);
-  if (cp.error) throw new HoldError('상품컷을 찜한 옷으로 옮기지 못했습니다: ' + cp.error.message);
+  if (cp.error) throw new HoldError(archiveMessage('save', '찜한 옷의 상품컷', cp.error));
   const { data: it } = await db().from('clothes').select('source_url').eq('id', r.clothes_id).maybeSingle();
   const attrs = Object.fromEntries(Object.entries(r.attrs ?? {}).filter(([k, v]) => v && k !== 'notes').map(([k, v]) => [k, String(v)]));
   try {
@@ -122,7 +123,7 @@ export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: st
   const h = list.find(x => x.job_id === jobId);
   if (!h) throw new HoldError('찜한 옷에 없는 옷입니다.');
   const { data: blob, error } = await db().storage.from(BUCKET).download(h.image);
-  if (error || !blob) throw new HoldError('찜한 옷의 상품컷을 읽지 못했습니다.');
+  if (error || !blob) throw new HoldError('아카이브에서 찜한 옷의 상품컷을 꺼내 오지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   const { data: from } = await db().from('ai_jobs').select('input').eq('id', jobId).maybeSingle();
   const consult = consultHint || Number((from?.input as Record<string, unknown> | undefined)?.consult) || undefined;
   const refs = cleanRefs(h.refs);
@@ -142,12 +143,12 @@ export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: st
  * 상담 목록에 빈 상담이 생기지 않도록 상담 없이 넣는다. 새 요청 번호(= 찜한 옷의 요청 번호)를 돌려준다
  */
 export async function holdFromPhoto(p: { name: string; image: { buf: Blob | Buffer; type: string }; source_url?: string; memo?: string; stage?: HoldStage; notes?: string }): Promise<number> {
-  if ((await read()).length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있습니다. 먼저 정리해 주세요.`);
-  if (!/^image\/(png|jpeg|webp)$/.test(p.image.type)) throw new HoldError('PNG·JPG·WebP 사진만 받을 수 있습니다.');
+  if ((await read()).length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있어요. 먼저 정리해 주세요.`);
+  if (!/^image\/(png|jpeg|webp)$/.test(p.image.type)) throw new HoldError('PNG · JPG · WebP 사진만 올릴 수 있어요.');
   const small = await shrinkOriginal(p.image.buf);
   const path = `products/jobs/${Date.now()}-hold.webp`;
   const up = await db().storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
-  if (up.error) throw new HoldError('사진을 올리지 못했습니다: ' + up.error.message);
+  if (up.error) throw new HoldError(archiveMessage('save', '사진', up.error));
   const source = /^https:\/\//.test(p.source_url ?? '') ? p.source_url!.slice(0, 1000) : '';
   const { data, error } = await db().from('ai_jobs').insert({
     kind: 'purchase', image: path,
@@ -156,7 +157,7 @@ export async function holdFromPhoto(p: { name: string; image: { buf: Blob | Buff
       ...(p.stage && isHoldStage(p.stage) ? { hold_stage: p.stage } : {}), ...(p.notes ? { hold_notes: p.notes.slice(0, HOLD_NOTE_MAX) } : {}),
     }, 'received'),
   }).select('id').single();
-  if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('찜 준비를 맡기지 못했습니다: ' + error.message); }
+  if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError(archiveMessage('save', '찜 준비 의뢰', error)); }
   return data.id as number;
 }
 
@@ -165,7 +166,7 @@ export async function heldPhoto(jobId: number): Promise<{ image: { buf: Blob; ty
   const h = (await read()).find(x => x.job_id === jobId);
   if (!h) throw new HoldError('찜한 옷에 없는 옷입니다.');
   const { data, error } = await db().storage.from(BUCKET).download(h.image);
-  if (error || !data) throw new HoldError('찜한 옷의 상품컷을 읽지 못했습니다.');
+  if (error || !data) throw new HoldError('아카이브에서 찜한 옷의 상품컷을 꺼내 오지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   return { image: { buf: data, type: data.type || 'image/webp' }, name: h.name, source_url: h.source_url ?? '' };
 }
 
@@ -199,15 +200,15 @@ export async function heldByIds(ids: number[]): Promise<Item[]> {
  */
 export async function holdFromJob(jobId: number, option?: number): Promise<'held' | 'converting'> {
   const { data: job, error } = await db().from('ai_jobs').select('id,kind,status,input,result,image').eq('id', jobId).maybeSingle();
-  if (error || !job) throw new HoldError('요청을 찾지 못했습니다.');
-  if (!['purchase', 'compare'].includes(job.kind) || job.status !== 'done') throw new HoldError('찜할 수 있는 상담 결과가 아닙니다.');
+  if (error || !job) throw new HoldError('이 의뢰를 찾지 못했어요. 화면을 새로 고쳐 주세요.');
+  if (!['purchase', 'compare'].includes(job.kind) || job.status !== 'done') throw new HoldError('찜할 수 있는 결과가 아니에요.');
   const r = job.result as { candidate?: Candidate; name?: string; pick?: number; options?: { name?: string }[] } | null;
   const input = job.input as { name?: string; memo?: string; source_url?: string; candidates?: { name?: string; source_url?: string }[]; images?: string[] };
   const pick = r?.pick ?? 0;
   const at = job.kind === 'compare' ? (option ?? pick) : 0;
   const list = await read();
   if (at === pick && list.some(h => h.job_id === jobId)) return 'held';
-  if (list.length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있습니다. 먼저 정리해 주세요.`);
+  if (list.length >= HOLD_MAX) throw new HoldError(`찜한 옷은 ${HOLD_MAX}벌까지 둘 수 있어요. 먼저 정리해 주세요.`);
   const source = job.kind === 'compare' ? input.candidates?.[at]?.source_url : input.source_url;
   const c = r?.candidate;
   if (at === pick && c?.image?.startsWith(CANDIDATE_PREFIX)) {
@@ -225,17 +226,17 @@ export async function holdFromJob(jobId: number, option?: number): Promise<'held
     .eq('input->>from_job', String(jobId)).eq('input->>from_option', String(at)).neq('status', 'failed').limit(1);
   if (dup?.length) return 'converting';
   const photo = job.kind === 'compare' ? input.images?.[at] : job.image;
-  if (!photo) throw new HoldError('후보 사진이 없어 상품컷을 만들 수 없습니다.');
+  if (!photo) throw new HoldError('후보 사진이 없어 상품컷을 만들 수 없어요.');
   // 원래 상담을 지워도 사진이 남도록 사진을 새 요청의 자리로 복사한다
   const path = `products/jobs/${Date.now()}-hold.webp`;
   const cp = await db().storage.from(BUCKET).copy(photo, path);
-  if (cp.error) throw new HoldError('후보 사진을 옮기지 못했습니다: ' + cp.error.message);
+  if (cp.error) throw new HoldError(archiveMessage('save', '후보 사진', cp.error));
   const name = (job.kind === 'compare' ? input.candidates?.[at]?.name || r?.options?.[at]?.name : input.name || r?.name) || '찜한 옷';
   const { error: e2 } = await db().from('ai_jobs').insert({
     kind: 'purchase', image: path,
     input: withLog({ mode: 'hold', name: name.slice(0, 100), source_url: source || '', from_job: jobId, from_option: at, ...(input.memo ? { memo: input.memo } : {}) }, 'received'),
   });
-  if (e2) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('찜 준비를 맡기지 못했습니다: ' + e2.message); }
+  if (e2) { await db().storage.from(BUCKET).remove([path]); throw new HoldError(archiveMessage('save', '찜 준비 의뢰', e2)); }
   return 'converting';
 }
 
@@ -257,13 +258,13 @@ export async function buyHeld(jobId: number): Promise<number> {
   // 이미 쓴 경로에 덮어쓰지 않는다 (/img 캐시). 새 경로로 복사한다
   const path = `products/user/held-${jobId}-${Date.now()}.webp`;
   const cp = await db().storage.from(BUCKET).copy(h.image, path);
-  if (cp.error) throw new HoldError('상품컷을 옷장으로 옮기지 못했습니다: ' + cp.error.message);
+  if (cp.error) throw new HoldError(archiveMessage('save', '옷장의 상품컷', cp.error));
   const { data, error } = await db().from('clothes').insert({
     seg: h.seg, name: h.name.slice(0, 200), option: '', shop: '', source: h.source_url ? 'link' : 'photo', source_url: h.source_url,
     bought_at: new Date().toISOString().slice(0, 10), prepared: true, image: path, bounds: h.bounds,
     attrs: Object.fromEntries(Object.entries({ ...h.attrs, subtype: h.subtype }).filter(([, v]) => v)),
   }).select('id').single();
-  if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError('옷장에 넣지 못했습니다: ' + error.message); }
+  if (error) { await db().storage.from(BUCKET).remove([path]); throw new HoldError(archiveMessage('save', '새 옷', error)); }
   await write(list.filter(x => x.job_id !== jobId));
   const { data: job } = await db().from('ai_jobs').select('id').eq('id', jobId).maybeSingle();
   if (!job) await db().storage.from(BUCKET).remove([h.image]);

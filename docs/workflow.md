@@ -45,7 +45,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 | `npm run screens:css-clean [-- --write]` | 안 쓰는 클래스의 규칙과 뒤에서 덮인 선언을 찾아 지운다 (값은 안 바꾼다) |
 
 - 화면 상태 목록은 `scripts/screens/lib.mjs`의 `STATES`다. 화면을 새로 만들거나 구조를 바꾸면 상태를 더한다.
-- 컨시어지 예시는 주소로 장면을 고른다: `/ai`(상담) · `/ai/classic`(예전 방 네 칸)에 `?demo=busy`(준비·대기가 쌓임) · `?demo=away`(AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`를 붙인다. 없으면 20초마다 진행. 정의는 `src/data/demo-jobs.ts`.
+- 컨시어지 예시는 주소로 장면을 고른다: `/ai`(상담) · `/ai/classic`(예전 방 네 칸)에 `?demo=busy`(준비·대기가 쌓임) · `?demo=away`(작업실 CLOSED · 예전 AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`를 붙인다. 없으면 20초마다 진행. 정의는 `src/data/demo-jobs.ts`.
 - 아직 자동으로 못 여는 상태: Styling room에 옷을 담은 모습, 「크게 보기」, 마우스를 올린 모습. 이 부분은 눈으로 본다.
 
 ## CSS 규칙
@@ -80,7 +80,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 | 준비 | `.env.local`에 `INBOX_TOKEN`·`AUTO_REGISTER_URL`·`AUTO_REGISTER_DIR`. 서버(Vercel)에도 같은 `INBOX_TOKEN` |
 | 실행 | `npm run auto-register` (한 번만 돌리려면 `-- --once`) |
 | 로그인 때 창 없이 자동 시작 | 작업자를 돌릴 폴더에서 `scripts/auto-register/install-autostart.ps1`을 한 번 실행. 기록은 `auto-register.log`. 예약 작업은 `conhost --headless`로 띄워 터미널 창이 뜨지 않는다. 등록 방식을 바꾼 PR을 합친 뒤에는 이 스크립트를 다시 실행하고 `restart.ps1`로 다시 켠다 |
-| 켜고 끄기 | 상단바 알림 벨 왼쪽의 전원 버튼(점: 초록 응대 중 · 주황 자리 비움 · 회색 꺼짐), 또는 설정의 「AI 연결」. 꺼져 있으면 1분마다 확인만 하고 쉰다 |
+| 켜고 끄기 | 상단바 알림 벨 왼쪽의 전원 버튼(점: 초록 응대 중 · 주황 자리 비움 · 회색 꺼짐), 또는 설정의 「작업실 OPEN · CLOSED」(예전 이름 「AI 연결」). 꺼져 있으면 1분마다 확인만 하고 쉰다 |
 | 기록 | 전체 기록은 작업자 폴더의 `auto-register.log`(5MB마다 한 번 돌림). 한 줄 형식은 「11-20 17:01:56 #40 메시지」이고, 작업 하나의 줄은 감시 폴더의 `기록/작업-<번호>.log`에도 남는다. Codex 호출마다 단계 이름(분석 · 상품컷 생성 · 검수 · 판단 등)과 걸린 시간을 적고 4분을 넘으면 「느림」을 붙인다. 작업이 끝나면 전체 걸린 시간과 단계별 시간을 한 줄로 적는다 |
 | 동시 처리 | `.env.local`의 `WORKER_CONCURRENCY`(1~3, 기본 1)만큼 요청을 함께 처리한다. 같은 옷의 맡김 · 수선은 앞의 것이 끝난 뒤에 시작하고, 같은 요청을 두 번 처리하지 않는 것은 서버의 `startJob`이 보장한다. 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 는다 |
 | 실패 기록 | 실패한 작업은 감시 폴더의 `실패/`에 남는다(옷 맡기기·수선은 옷 번호, 그 밖은 `작업-<번호>`). 안에 `사유.txt`와 Codex 호출마다의 `codex-<번호>.log`(시각·걸린 시간·프롬프트 앞부분·출력)가 있다. Codex가 한 단계에서 8분을 넘기면 마지막 출력을 기록에 남기고 한 번 더 시도한다. `실패/`·`기록/`은 30일이 지나면 작업자가 켜질 때 지운다 |

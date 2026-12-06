@@ -140,7 +140,7 @@ export function ConciergeBell() {
     .sort((a, b) => (a.status === 'running' ? 0 : 1) - (b.status === 'running' ? 0 : 1) || a.id - b.id)
     .map(j => ({ key: 'work-' + j.id, ids: [], open: j.id, kind: j.kind, title: titleOf(j), text: j.status === 'running' ? '준비 중' : '대기', tone: j.status === 'running' ? 'work' : 'quiet', at: j.status === 'running' ? j.updated_at : j.created_at, thumb: j.thumb }));
   const presence = data && now ? aiPresence(data.status, now) : null;
-  const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : 'AI 연결이 꺼져 있어요. 왼쪽 전원 버튼에서 켤 수 있어요.') : '';
+  const away = data && presence && (!data.status.enabled || !presence.online) ? (data.status.enabled ? presence.text : '작업실이 닫혀 있어요(CLOSED). 왼쪽 전원 버튼으로 열 수 있어요.') : '';
   // 최근 기록: 맡긴 때와 끝난 때를 시간순으로, 날짜별로 묶는다
   const log: Row[] = jobs.flatMap(j => [
     { key: j.id + '-a', ids: [], open: j.id, kind: j.kind, title: titleOf(j), text: '맡김', tone: 'quiet' as Tone, at: j.created_at, thumb: null },
@@ -199,7 +199,9 @@ export function ConciergeBell() {
   const tabs: [Tab, string, number | null][] = [['todo', '할 일', count], ['work', '진행 중', working.length], ['log', '최근 기록', null]];
   // AI 연결 켜기·끄기 (주인만). 켜짐·응대 중 / 켜짐·자리 비움 / 꺼짐을 점 색으로 보인다
   const power = !data.status.enabled ? 'off' : presence?.online ? 'on' : 'away';
-  const powerLabel = power === 'off' ? 'AI 연결 꺼짐 · 누르면 켜요' : power === 'on' ? `AI 연결 켜짐 · ${presence?.text ?? ''} · 누르면 꺼요` : `AI 연결 켜짐 · ${presence?.text ?? ''} · 누르면 꺼요`;
+  // 버튼 위 짧은 안내. 자세한 상태(마지막 확인 시각 등)는 설정의 작업실 칸에서 보인다
+  const staff = presence?.online ? '직원 응대 중' : data.status.worker_seen_at ? '직원 자리 비움' : '직원 출근 전';
+  const powerLabel = power === 'off' ? '작업실 CLOSED · 열기' : `작업실 OPEN · ${staff} · 닫기`;
   const togglePower = async () => {
     const next = !data.status.enabled;
     setData({ ...data, status: { ...data.status, enabled: next } });

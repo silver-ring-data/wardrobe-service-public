@@ -1,5 +1,6 @@
 'use server';
 // 내 정보·테마·스타일링 룸 메모 표시·컨시어지 접수·준비 표시를 profile 테이블 한 행(data jsonb)에 저장해 기기끼리 맞춘다.
+import { archiveMessage } from '@/lib/archive-error';
 import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
 import { getRole } from '@/lib/auth-server';
 import type { Role } from '@/lib/auth';
@@ -32,5 +33,5 @@ export async function saveSettings(patch: Settings): Promise<{ ok: boolean; erro
   const { error } = row
     ? await db.from('profile').update({ data, updated_at }).eq('id', row.id)
     : await db.from('profile').insert({ data, updated_at });
-  return error ? { ok: false, error: error.message } : { ok: true };
+  return error ? { ok: false, error: archiveMessage('save', '화면 설정', error) } : { ok: true };
 }

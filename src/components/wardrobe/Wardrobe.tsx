@@ -403,7 +403,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   // 찜한 옷: 샀어요(옷장 진열로 옮긴다) · 안 살래요(찜한 옷에서 뺀다)
   const jobOf = (it: Item) => jobOfCandidate(it.id);
   const buyHeld = async (it: Item) => {
-    if (dataMode !== 'supabase') return toast('로컬 모드에서는 찜한 옷을 바꿀 수 없어요.');
+    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
     if (!(await askConfirm({ title: `「${it.name}」을 옷장에 들일까요?`, body: '상품컷으로 진열하고 찜한 옷에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
     const r = await buyHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
@@ -415,7 +415,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     toast(`「${bought.name}」을 옷장에 들여 두었어요.`);
   };
   const releaseHeld = async (it: Item) => {
-    if (dataMode !== 'supabase') return toast('로컬 모드에서는 찜한 옷을 바꿀 수 없어요.');
+    if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
     if (!(await askConfirm({ title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '찜한 옷에서 빠지고 되돌릴 수 없어요. 상담 요청이 남아 있으면 컨시어지에서 다시 찜하실 수 있어요.', confirm: '찜한 옷에서 빼기' }))) return;
     const r = await releaseHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
@@ -426,7 +426,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   // 찜한 뒤의 흐름 (이슈 #160): 진행 바꾸기 · 메모와 다시 판정 · 맞지 않았어요 · 기록 지우기
   const patchHold = (id: number, patch: Partial<HoldInfo>) =>
     setHeld(h => h.map(x => (x.id === id ? { ...x, hold: { ...holdOf(x)!, ...patch } } as Item : x)));
-  const local = () => { toast('로컬 모드에서는 찜한 옷을 바꿀 수 없어요.'); return false; };
+  const local = () => { toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.'); return false; };
   const setHoldStage = async (it: Item, stage: HoldStage) => {
     if (dataMode !== 'supabase') return void local();
     const before = holdOf(it)?.stage;
@@ -448,7 +448,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     return true;
   };
   const reportMisfit = async (it: Item, report: MisfitReport) => {
-    if (dataMode !== 'supabase') { toast('로컬 모드에서는 기록을 남길 수 없어요.'); return false; }
+    if (dataMode !== 'supabase') { toast('아카이브에 연결되지 않아 기록을 남길 수 없어요.'); return false; }
     const fromHeld = isCandidate(it);
     if (report.returned && !(await askConfirm(fromHeld
       ? { title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 찜한 옷에서 빼요. 찜한 옷에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }

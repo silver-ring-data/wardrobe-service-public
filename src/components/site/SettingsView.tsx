@@ -34,8 +34,8 @@ export function SettingsView({ ai, account }: { ai?: ReactNode; account?: ReactN
       if (typeof patch.notes === 'boolean') localStorage.setItem(KEYS.notes, patch.notes ? 'on' : 'off');
       if (patch.desk) localStorage.setItem(KEYS.desk, patch.desk);
     } catch { /* 무시 */ }
-    if (!sync) return setMsg('이 브라우저에 저장했어요.');
-    putSettings(patch).then(ok => setMsg(ok ? '저장했어요. 다른 기기에서도 같아요.' : '저장하지 못했어요. 잠시 뒤 다시 골라 주세요.'));
+    if (!sync) return setMsg('아카이브 대신 이 브라우저에 적어 두었어요.');
+    putSettings(patch).then(ok => setMsg(ok ? '저장했어요. 다른 기기에서도 같아요.' : '아카이브에 남기지 못했어요. 잠시 뒤에 다시 골라 주세요.'));
   };
   const pickTheme = (key: string) => { setTheme(key); applyTheme(key); save({ theme: key }); };
   const pickNotes = (v: boolean) => { setNotes(v); applyNotes(v); save({ notes: v }); };
