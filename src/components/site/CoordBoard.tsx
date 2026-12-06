@@ -25,7 +25,8 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
   quick: QuickGroup[]; held: Item[]; judged: Judged[];
   onIds: (ids: number[]) => void; onExtras: (x: Extra[]) => void;
 }) {
-  const [tab, setTab] = useState<'mine' | 'held' | 'none' | null>(null);
+  // 처음 열면 가진 옷 탭이 열려 있다
+  const [tab, setTab] = useState<'mine' | 'held' | 'none' | null>('mine');
   const [q, setQ] = useState('');
   /** 대분류(층) · 중분류 · 소분류. 위 칸을 바꾸면 아래 칸은 비운다 */
   const [floor, setFloor] = useState(0);
