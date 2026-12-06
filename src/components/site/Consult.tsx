@@ -267,7 +267,7 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 /** 결과 뒤 이어 묻는 말풍선: 옷 등록하기(구매함 · 구매 안 함) · 정보 수정(서식). at은 그 결과 말풍선의 자리, done이면 버튼을 거둔다 */
 /** 답장 위치: 이번 차례의 시작을 대화 칸 위에서 이만큼 띄워 둔다 (px) */
 const ANCHOR_GAP = 24;
-/** 만년필 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
+/** 깃털펜 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
 const PEN_EDGE = 16;
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
@@ -730,7 +730,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     seen.current = { id: openId, n: talk.msgs.length };
     if (grew && feed.current) { pinned.current = true; feed.current.scrollTo({ top: anchorTop(feed.current), behavior: 'smooth' }); }
   }, [openId, talk.msgs.length]);
-  // 만년필: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
+  // 깃털펜: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
   const penRef = useRef<HTMLImageElement>(null);
   const penWriting = chatOpen && !!text.trim();
@@ -2082,9 +2082,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               </details>}
             </div>
       ) }} />
-      {/* 책상 위 만년필 (장식): 편지지 오른쪽 여백 */}
+      {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
       {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
-      <img ref={penRef} className="desk-pen" src="/interiors/consult-pen-v2.webp" alt="" draggable={false} />
+      <img ref={penRef} className="desk-pen" src="/interiors/consult-quill-v1.webp" alt="" draggable={false} />
       {/* 책상 왼쪽: 새 상담 메모지 묶음 아래에 상담 목록 수첩 */}
       <div className="desk-left">
       <button type="button" className="consult-new" onClick={newTalk}>
