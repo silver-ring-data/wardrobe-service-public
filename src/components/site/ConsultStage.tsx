@@ -10,8 +10,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
 import { KindIcon, type KIND_ICON } from './ConciergeRequest';
-import { StageWindow, type TodayCorner } from './StageWindow';
-import type { SkyNow } from '@/lib/weather';
 
 const ART = '/interiors/';
 /** 선반 칸의 꼬리표: 어느 작업실에서 온 결과인지 예전 컨시어지의 작업 표식(다리미 · 옷걸이 · 카메라 · 쇼핑백)으로 보인다 */
@@ -65,12 +63,12 @@ const SHELF_CELL = 50, SHELF_PAD = 28;
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). weather: 양 끝 창과 오늘 코너의 오늘 예보(StageWindow). today: 오늘 코너의 폴라로이드(사진 · 누르면 할 일). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, weather, today }: {
+export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist }: {
   mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
-  log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; weather?: Promise<SkyNow | null>; today?: TodayCorner;
+  log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode };
 }) {
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
@@ -194,7 +192,6 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 빈 새 상담을 연다 */}
       {onHome ? <button type="button" className="stage-title" title="새 상담 쓰기" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
       <div className="stage-floor" />
-      <StageWindow weather={weather} today={today} />
       <div className="stage-desk" />
       {DOORS.map(([d, x]) => {
         const style = { ['--x' as string]: `${x}px` };

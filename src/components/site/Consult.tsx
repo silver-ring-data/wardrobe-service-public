@@ -34,7 +34,6 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TaskTab } from './ConsultTabs';
-import type { SkyNow } from '@/lib/weather';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -228,13 +227,12 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-/** askEvent: 날짜는 정해졌고 입을 자리만 묻는다 (무대 오늘 코너에서 시작한 코디 추천) */
-type Draft = { flow: FlowKey; scene: string[]; askEvent?: boolean; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed };
 const filled = (d: Draft, k: StepKind) =>
   k === 'buy' ? !!d.buy : k === 'bkind' ? !needsKind(d.buy) || !!d.buy?.kind
   : k === 'bshape' ? !needsKind(d.buy) || !shapeOf(d.buy?.kind ?? '') || !!d.buy?.shapeDone
   : k === 'bscene' ? d.buy?.why !== 'scene' || !!d.buy.scene?.length : k === 'blike' ? d.buy?.why !== 'like' || !!d.buy.likes?.length
-  : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || (!d.askEvent && !!d.date) || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
+  : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
   : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' || k === 'combo' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
@@ -610,7 +608,7 @@ const shrink = async (f: File, side = 2048) => (await import('@/components/wardr
  * rehearsal: 리허설 (/ai/rehearsal). 예시 상담 없이 빈 상담에서 시작하고, 맡기면 몇 초 뒤 예시 결과가 도착해 다음 단계로 넘어갈 수 있다.
  * 저장 · 이미지 생성 · 작업자 호출을 하지 않는다 (live가 없을 때와 같다)
  */
-export function Consult({ items, wardrobe, live, rehearsal = false, weather }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; weather?: Promise<SkyNow | null> }) {
+export function Consult({ items, wardrobe, live, rehearsal = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean }) {
   const router = useRouter();
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
@@ -946,7 +944,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
     if (d.flow === 'details' && k === 'mine') return '어떤 옷의 정보를 고칠까요?';
-    if (k === 'scene' && d.askEvent) return '오늘은 어떤 자리에 입으세요? 날씨는 제가 챙겨 볼게요. 목록에 없는 자리면 적어 주셔도 돼요.';
     if (k === 'bkind' && d.buy?.why === 'replace') return '어떤 옷을 바꾸려고 하세요?';
     if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}${batchim(n) ? '은' : '는'} 어떤 모양이면 좋겠어요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}의 모양을 골라 주세요. 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
@@ -1371,7 +1368,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   const clearStep = (x: Draft, k: StepKind): Draft => {
     if (k === 'purpose') return { ...x, purpose: undefined };
     if (k === 'buy') return { ...x, buy: undefined };
-    if (k === 'scene') return { ...x, scene: [], date: undefined, place: undefined, sceneMemo: undefined, weather: undefined, sceneSkip: false, askEvent: false };
+    if (k === 'scene') return { ...x, scene: [], date: undefined, place: undefined, sceneMemo: undefined, weather: undefined, sceneSkip: false };
     if (k === 'base') return { ...x, baseDone: false, baseSkip: false };
     if (k === 'source') return { ...x, cands: [] };
     if (k === 'mine') { const { mine: _m, ...pick } = x.pick; void _m; return { ...x, pick }; }
@@ -1866,10 +1863,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   // 따로 된 첫 화면은 두지 않는다: 열린 상담이 없으면(처음 들어올 때 · 보던 상담을 지우거나 보관했을 때) 빈 새 상담을 연다
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 열린 상담이 바뀔 때만 본다 (newTalk는 그때의 목록을 쓴다)
   useEffect(() => { if (openId === HOME) newTalk(); else madeBlank.current = null; }, [openId]);
-  /** 빈 새 상담이 열리면 시작할 코디 추천 (오늘 코너) */
-  const afterOpen = useRef<{ said: string; seed: Partial<Draft> } | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 빈 새 상담이 열린 때 한 번만 시작한다
-  useEffect(() => { const a = afterOpen.current; if (!a || openId === HOME || talk.msgs.length) return; afterOpen.current = null; begin('atelier', a.said, [], a.seed); }, [openId]);
 
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.
@@ -1946,12 +1939,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
-      // 오늘 코너: 날짜 · 장소 · 날씨는 정해져 있어 자리만 한 번 눌러 고른다 (글로 적으면 메모로 받는다)
-      case 'scene': if (d.askEvent) return <>
-        {EVENTS.map(v => <button key={v} type="button" onClick={() => answer(v, x => ({ ...x, scene: [v] }))}>{v}</button>)}
-        <button type="button" onClick={() => answer('특별한 일정 없는 편한 하루예요.', x => ({ ...x, sceneMemo: '특별한 일정 없는 편한 하루' }))}>편한 하루</button>
-      </>;
-      return <SceneForm onDone={s => {
+      case 'scene': return <SceneForm onDone={s => {
         const said = [s.date && dayLabel(s.date), s.events.join(' · '), s.place.trim(), s.memo.trim()].filter(Boolean).join(' · ');
         const next = { date: s.date || undefined, place: s.place.trim() || undefined, sceneMemo: s.memo.trim() || undefined };
         answer(said, x => ({ ...x, scene: s.events, ...next }));
@@ -2166,16 +2154,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   }, []);
   const [openedLocal, setOpenedLocal] = useState<string[]>([]);
   const resultAt = (m: Msg): m is Extract<Msg, { by: 'dept' }> & { result: Result } => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed;
-  // 오늘 코너(무대 왼쪽 이젤의 폴라로이드): 오늘 시작한 상담에서 받은 마지막 코디 결과의 사진을 넣고,
-  // 누르면 오늘 날짜 · 장소 · 날씨를 채운 코디 추천을 맡긴다. 보고 있는 상담에 이미 말이 있으면 빈 새 상담을 열고 거기서 시작한다
-  const todayPic = talks.filter(t => t.started === daysAgo(0)).flatMap(t => t.msgs.filter(resultAt).map(m => m.result).filter(r => r.type === 'look')).map(r => resultPic(r, items)).filter(Boolean).at(-1);
-  const todayAsk = (w: SkyNow | null) => ({ said: '오늘 입을 코디 추천해 주세요.', seed: { purpose: 'real' as const, date: isoDay(0), askEvent: true, ...(w ? { place: w.place.split(/\s+/)[0], weather: `${w.sky} ${w.min}~${w.max}°` } : {}) } });
-  const todayCorner = { pic: todayPic, onStart: (w: SkyNow | null) => {
-    const { said, seed } = todayAsk(w);
-    if (openId !== HOME && !talk.msgs.length) return begin('atelier', said, [], seed);
-    afterOpen.current = { said, seed };
-    newTalk();
-  } };
   const isFresh = (t: Talk, i: number) => {
     const m = t.msgs[i];
     if (m.by !== 'dept') return false;
@@ -2217,7 +2195,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, weather }: {
   return (
     <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage mark={st.mark} weather={weather} today={todayCorner} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage mark={st.mark} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">

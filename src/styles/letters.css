@@ -538,35 +538,6 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
-/* 날씨 창과 오늘 코너 (StageWindow.tsx). 무대 왼쪽 끝 벽의 창(consult-window-frame-v3, 그림 비율대로 97×90)이 벽 끝에서 24px 띄워 놓인다.
-   왼쪽은 「오늘」(창 · 이젤), 오른쪽은 「받은 결과」(선반)로 나눈다. 유리 자리(틀 안쪽 5px)에 하늘 바탕(sky-day: 맑음, sky-grey: 그 밖)과
-   흐르는 구름 띠를 깔고, 비 · 눈 조각을 떨어뜨리고, 맨 위에 아주 옅은 서리를 덮는다. 창틀은 벽과 같은 크림색이라 테마 필터만 건다.
-   밤에는 하늘을 어둡게, 움직임 줄이기 설정이면 멈춘다 */
-.stage-window { position: absolute; left: 24px; top: 20px; width: 97px; height: 90px; pointer-events: none; }
-.stage-window-frame { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene) var(--contact); }
-.stage-window-glass { position: absolute; inset: 5px 5px 6px; overflow: hidden; background: url(/interiors/consult-window-cloud-tile-v2.webp) 0 4px / 200px 36px repeat-x, url(/interiors/consult-window-sky-grey-v2.webp) center / cover; filter: var(--scene); animation: sky-drift 90s linear infinite; transition: filter .6s; }
-.stage-window[data-sky=clear] .stage-window-glass { background-image: url(/interiors/consult-window-cloud-tile-v2.webp), url(/interiors/consult-window-sky-day-v2.webp); }
-.stage-window[data-night] .stage-window-glass { filter: var(--scene) brightness(.45) saturate(.6); }
-.stage-window-glass::before { content: ''; position: absolute; inset: 0; opacity: .85; }
-.stage-window[data-sky=rain] .stage-window-glass::before { background: url(/interiors/consult-window-rain-tile-v2.webp) 0 0 / 64px 64px; animation: sky-rain .8s linear infinite; }
-.stage-window[data-sky=snow] .stage-window-glass::before { opacity: .8; background: url(/interiors/consult-window-snow-tile-v2.webp) 0 0 / 64px 64px, url(/interiors/consult-window-snow-tile-v2.webp) 20px 10px / 40px 40px; animation: sky-snow 7s linear infinite; }
-.stage-window-glass::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--paper) 18%, transparent); }
-@keyframes sky-drift { to { background-position: 200px 4px, center; } }
-@keyframes sky-rain { to { background-position: -16px 64px; } }
-@keyframes sky-snow { to { background-position: 8px 64px, 26px 50px; } }
-@media (prefers-reduced-motion: reduce) { .stage-window-glass, .stage-window-glass::before { animation: none !important; } }
-/* 오늘 코너: 창과 첫 작업실 문 사이 가운데의 바닥 이젤(consult-today-easel-v1, 64×100). 받침대(위에서 59px)에 폴라로이드(32×38,
-   사진 자리 3~29px 정사각형)를 세우고, 오른쪽에 스타일리스트의 메모(consult-window-memo-v1, 62×40)를 꽂는다 */
-.stage-today { position: absolute; left: calc((50% - 257px) / 2 - 32px); bottom: var(--stand); width: 64px; height: 100px; }
-.stage-today-easel { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--scene) var(--contact) var(--cast-far); }
-.stage-today-photo { position: absolute; left: 10px; top: 21px; width: 32px; height: 38px; padding: 0; border: 0; background: none; transform: rotate(-3deg); filter: var(--scene) drop-shadow(1px 2px 1.5px rgb(40 30 20 / .3)); }
-.stage-today-photo > img { position: absolute; display: block; }
-.stage-today-frame { inset: 0; width: 100%; height: 100%; }
-.stage-today-pic { left: 3px; top: 3px; width: 26px; height: 26px; object-fit: cover; background: var(--white); }
-button.stage-today-photo { cursor: pointer; transition: transform .2s; }
-button.stage-today-photo:hover, button.stage-today-photo:focus-visible { transform: rotate(-3deg) translateY(-3px); }
-.stage-window-memo { position: absolute; left: 36px; top: 34px; display: flex; align-items: center; justify-content: center; gap: 3px; width: 62px; height: 40px; padding-top: 10px; box-sizing: border-box; transform: rotate(5deg); background: url(/interiors/consult-window-memo-v1.webp) center / 100% 100% no-repeat; filter: var(--scene) drop-shadow(0 1px 1px rgb(40 30 20 / .25)); pointer-events: none; font: 400 17px/1 'Nanum Pen Script', cursive; color: #4a3826; text-align: center; white-space: nowrap; }
-.stage-window-memo b { font-weight: 400; }
 /* 의자 · 스타일리스트 그림자: 의자는 다른 물체와 같은 두 겹(--contact · --cast)이고, 아래가 책상에 가려진 그림이라 책상선 아래로 넘치는 그림자는 clip-path로 자른다(룩북 독서대와 같은 방법). 스타일리스트는 등받이와 책상에 진다 */
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 112px; height: 69px; transform: translateX(-50%); filter: var(--scene) var(--contact) drop-shadow(14px 5px 8px rgb(58 38 20 / .12)); clip-path: inset(-30px -40px 0 -30px); }
 /* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트의 그림자는 따로 깐 그늘 층(.stage-stylist-shade)이 등받이 · 책상에만 드리운다 */
