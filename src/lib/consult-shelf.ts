@@ -1,14 +1,15 @@
 import 'server-only';
-// 컨시어지 상담 보관 · 삭제와 결과물 보관 (이슈 #155).
-// 보관 표시는 app_state의 'concierge_shelf'에 { archived: 상담 번호[], kept: 의뢰 번호[] }로 둔다 (DB 칸을 늘리지 않는다).
+// 컨시어지 상담 보관 · 삭제 (이슈 #155).
+// 보관 표시는 app_state의 'concierge_shelf'에 { archived: 상담 번호[] }로 둔다 (DB 칸을 늘리지 않는다).
+// 예전의 결과 보관(kept)은 2026-12-06에 지웠다. 저장된 값에 남아 있어도 읽지 않고, 다음에 저장할 때 빠진다.
 // 상담 삭제는 그 상담의 대화와 의뢰를 지운다. 진열한 옷 · 룩북에 실은 착샷 · Hold 옷은 남는다(deleteJob이 지우지 않는다).
 // 아직 끝나지 않은 의뢰(맡김 · 준비 중 · 진열 전 확인 대기)가 있으면 지우지 않는다: 새 옷 맡김을 지우면 대기 중인 옷이 숨겨지기 때문이다.
 import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
 import { awaitingReview, deleteJob, JobError, type AiJob } from '@/lib/ai-jobs';
 
 const KEY = 'concierge_shelf';
-export type Shelf = { archived: number[]; kept: number[] };
-const EMPTY: Shelf = { archived: [], kept: [] };
+export type Shelf = { archived: number[] };
+const EMPTY: Shelf = { archived: [] };
 
 const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(Number).filter(n => Number.isInteger(n) && n > 0))];
 
@@ -16,7 +17,7 @@ export async function readShelf(): Promise<Shelf> {
   if (!supabaseEnabled()) return EMPTY;
   const { data } = await adminClient().from('app_state').select('value').eq('key', KEY).maybeSingle();
   const v = (data?.value ?? {}) as Partial<Shelf>;
-  return { archived: ids(v.archived), kept: ids(v.kept) };
+  return { archived: ids(v.archived) };
 }
 
 async function write(s: Shelf) {
@@ -29,13 +30,7 @@ const toggle = (list: number[], id: number, on: boolean) => (on ? [...new Set([i
 /** 상담을 보관함으로 옮기거나 목록으로 되돌린다 */
 export async function archiveConsult(id: number, on: boolean) {
   const s = await readShelf();
-  await write({ ...s, archived: toggle(s.archived, id, on) });
-}
-
-/** 결과(의뢰 하나)에 보관 표시를 하거나 뗀다 */
-export async function keepResult(jobId: number, on: boolean) {
-  const s = await readShelf();
-  await write({ ...s, kept: toggle(s.kept, jobId, on) });
+  await write({ archived: toggle(s.archived, id, on) });
 }
 
 /** 이 상담에 든 의뢰: input.consult가 이 번호이거나, 상담 번호가 없는 예전 의뢰 중 첫 의뢰 번호가 이 번호인 것 */
@@ -65,6 +60,5 @@ export async function deleteConsult(id: number) {
   const { error } = await adminClient().from('consults').delete().eq('id', id);
   if (error) throw new JobError('상담을 지우지 못했습니다: ' + error.message);
   const s = await readShelf();
-  const gone = new Set(jobs.map(j => j.id));
-  await write({ archived: s.archived.filter(x => x !== id), kept: s.kept.filter(x => !gone.has(x)) });
+  await write({ archived: s.archived.filter(x => x !== id) });
 }

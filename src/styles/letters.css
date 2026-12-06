@@ -57,8 +57,6 @@
 .bubble time { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
 /* 결과 보관 (이슈 #155): 말풍선 아래 시각 옆의 작은 글자 버튼 */
 .keep-btn { display: block; width: max-content; margin: 4px 0 0 auto; border: 0; background: none; padding: 0; font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.keep-btn[aria-pressed=true] { color: var(--wood); text-decoration: none; }
-.keep-btn + .keep-btn { margin-top: 0; }
 .msg-me .bubble { background: var(--soft); padding: 10px 14px 8px; }
 .msg-me .bubble time { text-align: right; }
 .msg-stylist .bubble { padding: 2px 0 0 36px; }

@@ -6,6 +6,15 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-06 컨시어지 결과 보관 (브랜치 `feat/no-result-keep`)
+
+지우기 직전 커밋: `a91bf3f`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| 결과 말풍선의 「보관」 버튼 · `toggleKeep` | `src/components/site/Consult.tsx` | 결과 하나에 보관 표시를 했다 | 쓰지 않았고, 모아 보던 첫 화면도 지웠다. 받은 결과는 무대 선반에 모이고, 남길 것은 상담째 보관한다 |
+| `keepResult` · `keepResultAction` | `src/lib/consult-shelf.ts`, `src/app/ai-job-actions.ts` | `app_state`의 `concierge_shelf.kept`에 의뢰 번호를 저장했다 | 위와 같다. 저장된 `kept` 값은 읽지 않고, 다음 저장 때 빠진다 |
+
 ## 2026-12-06 컨시어지 첫 화면 (브랜치 `feat/no-home`)
 
 지우기 직전 커밋: `17d0117`.
