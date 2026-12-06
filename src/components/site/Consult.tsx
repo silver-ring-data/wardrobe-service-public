@@ -2031,7 +2031,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   return (
     <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={openId === HOME ? undefined : () => open(HOME)} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">

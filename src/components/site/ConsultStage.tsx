@@ -62,12 +62,12 @@ const SHELF_MAX = 5;
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * signs: 일이 준비 중인 작업실(「작업 중」 팻말). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 처음 화면으로 간다
  */
-export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, stylist }: {
+export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, stylist, closed }: {
   signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
-  log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode };
+  log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; closed?: boolean;
 }) {
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
@@ -176,7 +176,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   };
   const flip = walk && DOOR_X[walk.dept] < 0;
   return (
-    <section className="consult-stage" aria-label="스타일리스트 상담실">
+    <section className="consult-stage" aria-label="스타일리스트 상담실" data-closed={closed || undefined}>
       <div className="stage-crown" />
       {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 처음 화면으로 간다 */}
       {onHome ? <button type="button" className="stage-title" title="처음 화면으로" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
@@ -190,7 +190,7 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
         return <div key={d} className="stage-room" style={style}>
           {signs[d] && !away
             ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}<span className="stage-sign">작업 중</span></button>
-            : <span className="stage-door" title={DEPTS[d].ko}>{img}</span>}
+            : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}</span>}
         </div>;
       })}
       {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
