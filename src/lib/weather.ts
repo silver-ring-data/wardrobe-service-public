@@ -4,6 +4,8 @@ import 'server-only';
 // 보내는 값은 장소 이름과 좌표 · 날짜뿐이다.
 
 export type DayWeather = { date: string; place: string; min: number; max: number; rain: number; sky: string; text: string };
+/** 컨시어지 무대 창에 보이는 오늘 날씨 */
+export type SkyNow = Pick<DayWeather, 'place' | 'min' | 'max' | 'sky' | 'rain'>;
 
 const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
@@ -60,4 +62,10 @@ export async function dayWeather(date: string, place: string): Promise<DayWeathe
     console.error('[weather]', e);
     return null;
   }
+}
+
+/** 오늘(한국 날짜) 그곳의 예보. 컨시어지 무대 왼쪽 벽의 날씨 창이 쓴다 */
+export async function todayWeather(place: string): Promise<SkyNow | null> {
+  const w = await dayWeather(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }), place);
+  return w && { place: w.place, min: w.min, max: w.max, sky: w.sky, rain: w.rain };
 }
