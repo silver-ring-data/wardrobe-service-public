@@ -11,10 +11,8 @@
 .consult-list > .eyebrow { margin: 0 8px 12px; }
 .consult-new { width: 100%; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 10px 12px; font-size: 12px; margin-bottom: 14px; }
 .consult-new:hover { border-color: var(--wood-light); }
-/* 처음 화면 링크 · 보관함 (이슈 #155 · #158): 목록 위아래의 글자 버튼 */
-.consult-home-link, .consult-archive-toggle { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 12px; color: var(--muted); }
-.consult-home-link { margin: -6px 0 8px; }
-.consult-home-link[aria-current] { color: var(--ink); background: var(--white); }
+/* 보관함 (이슈 #155): 목록 아래의 글자 버튼 */
+.consult-archive-toggle { width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; font-size: 12px; color: var(--muted); }
 .consult-archive-toggle { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
 .consult-archive-head { margin: 0 10px 6px; font-size: 11px; color: var(--wood); }
 .consult-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
@@ -49,20 +47,6 @@
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
 .chat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 16px 40px 12px; border-bottom: 1px solid var(--line); }
 .chat-head h1 { font-size: 26px; margin: 0; }
-/* 첫 화면 (이슈 #158): 인사와 맡길 수 있는 일 → 확인할 것 → 보관한 자료. 대화와 같은 흰 면에 위에서 아래로 */
-.consult-final .consult-home { display: block; overflow-y: auto; }
-.consult-final .consult-home .welcome { flex: none; overflow: visible; padding-bottom: 18px; }
-.home-block { padding: 6px max(28px, calc((100% - var(--col, 720px)) / 2)) 22px; margin-left: 42px; }
-.home-block h2 { margin: 0 0 10px; font-size: 13px; font-weight: 500; }
-.home-todo, .home-kept { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.home-kept { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.home-todo button, .home-kept button { width: 100%; display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--paper); padding: 6px 10px 6px 6px; }
-.home-todo button:hover, .home-kept button:hover { border-color: var(--wood-light); }
-.home-block .pic { width: 52px; height: 52px; background: var(--white); display: grid; place-items: center; overflow: hidden; }
-.home-block .pic img { width: 100%; height: 100%; object-fit: contain; }
-.home-block .what { display: grid; gap: 2px; min-width: 0; }
-.home-block .what b { font-weight: 500; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.home-block .what small { font-size: 11px; color: var(--muted); }
 .stylist-sign { font-size: 11px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
 .stylist-sign b { width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--wood-light); display: grid; place-items: center; font: 14px 'Cormorant Garamond', serif; color: var(--wood); }
 .chat-feed { list-style: none; margin: 0; padding: 24px max(40px, calc((100% - 720px) / 2)); overflow-y: auto; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none; }
@@ -563,7 +547,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
 .stage-walker img[hidden] { display: none; }
 /* 결과를 선반에 갖다 놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
-/* 스타일리스트 뒤 벽의 금빛 글자(화면 글자). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 처음 화면으로 간다 */
+/* 스타일리스트 뒤 벽의 금빛 글자(화면 글자). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 빈 새 상담을 연다 */
 .stage-title { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: none; font: 500 17px/1 'Cormorant Garamond', serif; letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; white-space: nowrap; color: #a98552; text-shadow: 0 1px 0 rgb(255 248 232 / .9), 0 -1px 0 rgb(90 64 34 / .35), 2px 1px 2px rgb(58 38 20 / .25); filter: var(--scene); }
 button.stage-title { cursor: pointer; }
 button.stage-title:hover, button.stage-title:focus-visible { color: #8d6a3c; }
