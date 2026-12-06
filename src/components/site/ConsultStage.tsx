@@ -232,9 +232,9 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
           : frames;
       })()}
       {/* 책상 위 물건: 명패 · 책 더미 · 만년필 (쓰는 자세에서는 펜을 손에 들고 있다) */}
-      <span className="stage-nameplate" aria-hidden="true"><img src={`${ART}consult-desk-nameplate-v1.webp`} alt="" draggable={false} />{mark && <b>STYLIST · {mark}</b>}</span>
+      <span className="stage-nameplate" aria-hidden="true"><img src={`${ART}consult-desk-nameplate-v2.webp`} alt="" draggable={false} />{mark && <b>STYLIST · {mark}</b>}</span>
       <img className="stage-books" src={`${ART}consult-desk-books-v2.webp`} alt="" draggable={false} />
-      <img className="stage-pen" src={`${ART}consult-desk-pen-v1.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
+      <img className="stage-pen" src={`${ART}consult-desk-pen-v2.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
       {stylist?.open && stylist.card}
     </section>
   );
