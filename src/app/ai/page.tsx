@@ -2,9 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { getAiStatus, getConsultShelf, listAiJobs, listConsultViews } from '@/app/ai-job-actions';
-import { homeRegion } from '@/lib/customer-card';
 import { getHeld, getItems } from '@/lib/data';
-import { todayWeather } from '@/lib/weather';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Consult, type ProtoItem } from '@/components/site/Consult';
 import { PageFade } from '@/components/site/PageFade';
@@ -17,8 +15,6 @@ export const metadata: Metadata = { title: '컨시어지' };
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
   const openId = Number(await open) || undefined;
-  // 무대 창의 오늘 날씨: 기다리지 않고 넘겨 창만 받는 대로 채운다 (사는 곳이 없거나 로컬 모드면 서울)
-  const weather = (supabaseEnabled() ? homeRegion().catch(() => '서울') : Promise.resolve('서울')).then(todayWeather).catch(() => null);
   // 찜해 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
   const [status, jobs, consults, { items: owned }, held, shelf] = await Promise.all([getAiStatus(), listAiJobs(), listConsultViews(), getItems(), getHeld(), getConsultShelf()]);
   const wardrobe = [...owned, ...held];
@@ -31,9 +27,9 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
   if (!supabaseEnabled() && process.env.NODE_ENV === 'development') {
     const demo = await import('@/data/demo-jobs');
     const name = await scene;
-    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} weather={weather} />;
+    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} />;
   }
-  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} weather={weather} />;
+  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} />;
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {

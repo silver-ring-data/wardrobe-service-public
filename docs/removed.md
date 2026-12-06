@@ -6,6 +6,17 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-07 무대 날씨 창과 오늘 코너 (브랜치 `chore/remove-stage-window`)
+
+지우기 직전 커밋: `48e9053`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `src/components/site/StageWindow.tsx`, `letters.css`의 `.stage-window*` · `.stage-today*` · `sky-*` 애니메이션 | 컨시어지 무대 | 무대 왼쪽 벽의 날씨 창(오늘 예보에 따라 하늘 · 구름 · 비 · 눈)과 이젤의 폴라로이드 · 장소 · 기온 메모 | 날씨는 컨시어지에서 큰 정보가 아니고, 창을 토끼 뒤로 옮겨 봤지만 결국 원래처럼 벽에 「Concierge」 글자만 두기로 했다(주인 결정) |
+| `todayWeather`, `SkyNow`(`src/lib/weather.ts`), `/ai` 페이지의 오늘 예보 받기 | 서버 | 무대 창에 넘길 오늘 예보 | 창을 지워 쓰는 곳이 없다. 코디 추천의 그날 날씨(`dayWeather`)는 그대로 |
+| 오늘 코너에서 시작하는 코디 추천(`Draft.askEvent`, 입을 자리 칩 물음, `todayAsk` · `afterOpen`) | `Consult.tsx` | 폴라로이드를 누르면 오늘 날짜 · 장소 · 날씨를 채우고 입을 자리만 묻는 코디 추천 | 들어갈 곳(폴라로이드)이 없어졌다. 오늘 코디는 다음에 다시 만든다 |
+| `consult-window-frame-v3` · `consult-window-sky-{day,grey}-v2` · `consult-window-{cloud,rain,snow}-tile-v2` · `consult-window-polaroid-v1` · `consult-window-memo-v1` · `consult-today-easel-v1` (`.webp`) | `public/interiors/` | 창틀 · 하늘 · 날씨 조각, 폴라로이드 · 메모 · 이젤 | 위와 같다 |
+
 ## 2026-12-07 무대 책상 명패 · 만년필 v1 · 책 더미 (브랜치 `feat/dock-art`)
 
 지우기 직전 커밋: `f78c806`.
