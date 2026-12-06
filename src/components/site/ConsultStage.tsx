@@ -6,6 +6,7 @@
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
 // 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 잠깐 열렸다 닫히고, 오른쪽 벽 선반에 리본 상자가 하나 올라간다.
 // 상자를 누르면 풀리며 그 결과로 가고, 그 자리에는 결과의 대표 사진 액자가 남는다.
+// 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 만년필과 편지지 더미가 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
 import { KindIcon, type KIND_ICON } from './ConciergeRequest';
@@ -60,17 +61,17 @@ const GIVE_MS = 1200;
 const SCRIBBLE_MS = 1000;
 /** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
 const EAR_MS = 550;
-/** 선반에 한 번에 보이는 칸 수 (더 많으면 「전체」로 펼친다) */
-const SHELF_MAX = 5;
+/** 선반 한 칸이 차지하는 폭 (가장 넓은 액자 44px + 간격 6px)과 선반 양 끝 여백. 선반 폭에 들어가는 만큼 놓고, 더 많으면 「전체」로 펼친다 */
+const SHELF_CELL = 50, SHELF_PAD = 28;
 /** 선반 한 칸: fresh면 아직 열어 보지 않은 리본 상자, 아니면 대표 사진(pic) 액자 */
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * signs: 일이 준비 중인 작업실(「작업 중」 팻말). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
- * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 처음 화면으로 간다
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, stylist }: {
-  signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
+export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist }: {
+  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
   log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode };
 }) {
   const [blink, setBlink] = useState<Seat>(0);
@@ -88,6 +89,16 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   useEffect(() => { if (writing) wrote.current = true; }, [writing]);
   const [unwrap, setUnwrap] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  /** 선반 폭에 들어가는 칸 수 (화면 폭에 따라 달라진다) */
+  const shelfRef = useRef<HTMLUListElement>(null);
+  const [fit, setFit] = useState(5);
+  useEffect(() => {
+    const ul = shelfRef.current;
+    if (!ul) return;
+    const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((ul.clientWidth - SHELF_PAD + 6) / SHELF_CELL))));
+    ro.observe(ul);
+    return () => ro.disconnect();
+  }, []);
   const still = useRef(false);
   const timers = useRef<number[]>([]);
   const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
@@ -193,8 +204,8 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실">
       <div className="stage-crown" />
-      {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 처음 화면으로 간다 */}
-      {onHome ? <button type="button" className="stage-title" title="처음 화면으로" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
+      {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 빈 새 상담을 연다 */}
+      {onHome ? <button type="button" className="stage-title" title="새 상담 쓰기" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
       <div className="stage-floor" />
       <div className="stage-desk" />
       {DOORS.map(([d, x]) => {
@@ -210,8 +221,8 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
       })}
       {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
       <div className="stage-shelf">
-        <ul>{items.slice(0, SHELF_MAX).map(cell)}</ul>
-        {items.length > SHELF_MAX && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
+        <ul ref={shelfRef}>{items.slice(0, fit).map(cell)}</ul>
+        {items.length > fit && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
         {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
       </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
@@ -232,6 +243,10 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
           ? <button type="button" className="stage-stylist-btn" aria-label="담당 스타일리스트" title="담당 스타일리스트 바꾸기" aria-expanded={stylist.open} onClick={stylist.toggle}>{frames}</button>
           : frames;
       })()}
+      {/* 책상 위 물건: 명패 · 만년필 · 편지지 더미 (쓰는 자세에서는 펜을 손에 들고 있다) */}
+      <span className="stage-nameplate" aria-hidden="true"><img src={`${ART}consult-desk-nameplate-v2.webp`} alt="" draggable={false} />{mark && <b>STYLIST · {mark}</b>}</span>
+      <img className="stage-pen" src={`${ART}consult-desk-pen-v2.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
+      <img className="stage-papers" src={`${ART}consult-desk-papers-v1.webp`} alt="" draggable={false} />
       {stylist?.open && stylist.card}
     </section>
   );

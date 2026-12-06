@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: '컨시어지' };
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
   const openId = Number(await open) || undefined;
-  // Hold에 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
+  // 찜해 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
   const [status, jobs, consults, { items: owned }, held, shelf] = await Promise.all([getAiStatus(), listAiJobs(), listConsultViews(), getItems(), getHeld(), getConsultShelf()]);
   const wardrobe = [...owned, ...held];
   const items: Record<number, ProtoItem> = {};
