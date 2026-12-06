@@ -269,6 +269,21 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 const ANCHOR_GAP = 24;
 /** 깃털펜 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
 const PEN_EDGE = 16;
+/** 깃털 세 토막(펜촉 쪽 → 끝)이 마디에서 꺾이는 정도. 마디마다 더해지므로 끝으로 갈수록 많이 휜다 */
+const QUILL_BEND = [.5, .8, 1.1];
+/** 깃털펜이 움직일 때 깃대는 그대로 두고 깃털이 휘청였다가 잦아든다. 끝 토막일수록 많이, 조금씩 늦게 흔들린다.
+ *  더 큰 흔들림이 들어오면 새로 시작하고, 작으면 지금 흔들림을 둔다 */
+const swaying = new WeakMap<HTMLElement, { anims: Animation[]; amp: number }>();
+function swayQuill(pen: HTMLElement | null | undefined, amp: number) {
+  if (!pen || Math.abs(amp) < .4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = swaying.get(pen);
+  if (now && now.anims.some(x => x.playState === 'running') && Math.abs(amp) <= now.amp) return;
+  now?.anims.forEach(x => x.cancel());
+  const a = Math.max(-3, Math.min(3, amp));
+  const segs = Array.from(pen.querySelectorAll<HTMLElement>('.quill-seg')).slice(1);
+  const anims = segs.map((seg, i) => seg.animate([0, a, -a * .6, a * .35, -a * .15, 0].map(d => ({ rotate: `${(d * QUILL_BEND[i]).toFixed(2)}deg` })), { duration: 1200, delay: i * 45, easing: 'ease-in-out' }));
+  swaying.set(pen, { anims, amp: Math.abs(a) });
+}
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
@@ -732,14 +747,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   }, [openId, talk.msgs.length]);
   // 깃털펜: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
-  const penRef = useRef<HTMLImageElement>(null);
+  const penRef = useRef<HTMLSpanElement>(null);
   const penWriting = chatOpen && !!text.trim();
   // 펜촉은 위를 향하고, 내 마지막 말풍선의 아래 끝 높이(--pen-y)를 따라간다. 쓰는 중이면 입력칸 아래 끝이다.
   // 대화를 스크롤하거나 말 높이가 바뀌면 다시 재고, 말풍선이 편지지 밖으로 나가면 편지지 위 · 아래 끝에 머문다
   useLayoutEffect(() => {
     const pen = penRef.current, el = feed.current;
     if (!pen || !el) { pen?.style.removeProperty('--pen-y'); return; }
-    let raf = 0;
+    let raf = 0, last: number | null = null;
     const place = () => {
       raf = 0;
       const host = pen.offsetParent;
@@ -747,7 +762,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       if (!box || el.hidden || !(host instanceof HTMLElement)) { pen.style.removeProperty('--pen-y'); return; }
       const f = el.getBoundingClientRect(), o = host.getBoundingClientRect();
       const y = Math.min(Math.max(box.getBoundingClientRect().bottom, f.top + PEN_EDGE), f.bottom - PEN_EDGE);
-      pen.style.setProperty('--pen-y', `${Math.round(y - o.top)}px`);
+      const top = Math.round(y - o.top);
+      // 펜이 위아래로 옮겨 가면 깃털이 따라오며 흔들린다 (처음 자리를 잡을 때는 흔들지 않는다)
+      if (last !== null) swayQuill(pen, (top - last) * .06);
+      last = top;
+      pen.style.setProperty('--pen-y', `${top}px`);
     };
     const later = () => { if (!raf) raf = requestAnimationFrame(place); };
     place();
@@ -758,6 +777,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     window.addEventListener('resize', later);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); el.removeEventListener('scroll', later); window.removeEventListener('resize', later); };
   }, [openId, talk.msgs.length, chatOpen]);
+  // 집어 들거나 내려놓아 기울기가 바뀔 때도 깃털이 흔들린다
+  const wasWriting = useRef(penWriting);
+  useEffect(() => {
+    if (wasWriting.current === penWriting) return;
+    wasWriting.current = penWriting;
+    swayQuill(penRef.current, penWriting ? -2 : 2);
+  }, [penWriting]);
   const meN = talk.msgs.filter(m => m.by === 'me').length;
   const seenMe = useRef({ id: openId, n: meN });
   useEffect(() => {
@@ -2083,8 +2109,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             </div>
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
-      {/* eslint-disable-next-line @next/next/no-img-element -- 매장 그림 */}
-      <img ref={penRef} className="desk-pen" src="/interiors/consult-quill-v1.webp" alt="" draggable={false} />
+      {/* 바깥은 자리와 기울기를 맡는다. 안쪽은 한 그림을 네 토막(깃대 → 깃털 셋)으로 나눠 마디마다 이어 붙여, 깃털이 휘며 흔들린다 */}
+      <span ref={penRef} className="desk-pen" aria-hidden="true">
+        <span className="quill-seg"><span className="quill-seg"><span className="quill-seg"><span className="quill-seg" /></span></span></span>
+      </span>
       {/* 책상 왼쪽: 새 상담 메모지 묶음 아래에 상담 목록 수첩 */}
       <div className="desk-left">
       <button type="button" className="consult-new" onClick={newTalk}>
