@@ -68,7 +68,7 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
         ))}
       </div>}
       <div className="board-tabs" role="tablist">
-        {([['mine', '내 옷장'], ['held', `고민 중${held.length + judged.length ? ` ${held.length + judged.length}` : ''}`], ['none', '없는 옷 적기']] as const).map(([k, l]) => (
+        {([['mine', '가진 옷'], ['held', `찜한 옷${held.length + judged.length ? ` ${held.length + judged.length}` : ''}`], ['none', '없는 옷']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(tab === k ? null : k)}>{l}</button>
         ))}
       </div>
@@ -84,7 +84,7 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
       {tab === 'held' && <div className="board-pane">
         {held.length > 0 && <div className="board-grid">{held.map(h => cell(h.id))}</div>}
         {judged.length > 0 && <>
-          <p className="board-note">이 상담에서 판정한 옷 · 담으면 Hold에 맡아 둘게요</p>
+          <p className="board-note">이 상담에서 판정한 옷 · 담으면 찜한 옷에 넣어 둘게요</p>
           <div className="board-grid">{judged.map(j => (
             <button key={j.key} type="button" className="board-cell" disabled={!!busy} title={j.name} onClick={async () => {
               setBusy(j.key);
@@ -96,7 +96,7 @@ export function CoordBoard({ items, wardrobe, ids, extras, quick, held, judged, 
             </button>
           ))}</div>
         </>}
-        {!held.length && !judged.length && <p className="board-empty">고민 중인 옷이 없어요. 구매 상담에서 판정을 받으면 여기에 보여요.</p>}
+        {!held.length && !judged.length && <p className="board-empty">찜한 옷이 없어요. 구매 상담에서 판정을 받으면 여기에 보여요.</p>}
       </div>}
       {tab === 'none' && <div className="board-pane board-extra-form">
         <select value={slot} onChange={e => setSlot(e.target.value)} aria-label="자리">{SLOTS.map(s => <option key={s}>{s}</option>)}</select>

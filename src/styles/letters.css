@@ -1179,6 +1179,12 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 판 위에 바로 놓는다: 흰 칸 · 점선 틀 · 덮는 색 없이 린넨 그림이 그대로 보인다 */
 .consult.consult-final > .coord-dock .coord-board { border: 0; background: none; padding: 0; }
 .consult.consult-final > .coord-dock .board-stage { background: none; }
+/* 서랍 안의 재료 탭(가진 옷 · 찜한 옷 · 없는 옷)은 작은 서류철 탭이다: 고른 탭은 아래 칸과 같은 색으로 이어지고, 나머지는 한 톤 짙게 뒤에 선다 */
+.consult.consult-final > .coord-dock .board-tabs { gap: 3px; padding: 0 4px; border-bottom: 0; margin-bottom: -8px; position: relative; z-index: 1; }
+.consult.consult-final > .coord-dock .quick .board-tabs button { padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: color-mix(in srgb, var(--paper) 62%, var(--wood-light)); color: var(--muted); box-shadow: 0 -1px 2px rgb(58 38 20 / .1); }
+.consult.consult-final > .coord-dock .quick .board-tabs button:hover { color: var(--ink); }
+.consult.consult-final > .coord-dock .quick .board-tabs button[aria-selected=true] { background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); color: var(--ink); }
+.consult.consult-final > .coord-dock .board-pane { padding: 12px; border-radius: 0 8px 8px 8px; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); box-shadow: 0 1px 3px rgb(58 38 20 / .14); }
 .consult.consult-final > .coord-dock .dock-head span { margin-left: auto; }
 .consult.consult-final > .coord-dock .look-board.is-full { border: 0; }
 .consult.consult-final[data-dock] > .coord-dock { transform: none; }
