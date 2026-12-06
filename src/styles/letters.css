@@ -333,9 +333,13 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .quick .board-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 10px; }
 .quick .board-tabs button[aria-selected=true] { border-bottom-color: var(--wood); color: var(--wood); }
 .board-pane { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.board-filter { display: flex; gap: 6px; }
-.board-filter select, .board-filter input, .board-extra-form select, .board-extra-form input { border: 1px solid var(--line); background: var(--paper); padding: 5px 8px; font-size: 12px; }
-.board-filter input { flex: 1; min-width: 0; }
+/* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
+.board-filter { display: grid; gap: 6px; }
+.board-cats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.board-cats select { min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; }
+.board-cats select:focus-visible { outline: none; border-color: var(--wood-light); }
+.board-filter .toolbar-search { height: 32px; }
+.board-extra-form select, .board-extra-form input { border: 1px solid var(--line); background: var(--paper); padding: 5px 8px; font-size: 12px; }
 .board-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; max-height: 260px; overflow-y: auto; }
 .quick .board-cell { display: grid; gap: 2px; padding: 4px; border-radius: 3px; text-align: center; }
 .board-cell img, .board-cell span { width: 100%; height: 64px; object-fit: contain; }
@@ -1204,7 +1208,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-final .quick.dock-board { margin: 0; }
 .dock-inner > * { min-width: 0; }
 .dock-board > .coord-board { flex: 1 1 100%; min-width: 0; }
-.dock-board .board-filter input { min-width: 0; flex: 1; }
 .dock-board .board-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
 .base-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; color: var(--ink); }
 /* 확인이 필요한 것(의뢰 확인 · 고객 카드 변경 · 확인 필요 결과)은 예전 컨시어지처럼 빨강(--alert)으로 표시한다 */
