@@ -31,17 +31,19 @@ const STAFF_SPEED = 240;
 const SHELF_STOP = 420;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
-/* 쓰는 자세 셋은 기본 자세 위에 겹쳐 다시 그린 판이다: 머리 · 몸통은 기본 자세와 같고, 셋끼리는 펜 쥔 손 · 펜만 다르다 */
-const SEATED = ['0-v4', '1-v4', '2-v4', 'ear-v9', 'write-v13', 'give-v5', 'write-b-v14', 'write-c-v14'] as const;
+/* 앉은 자세는 모두 기본 자세(0-v4) 위에 겹쳐 다시 그린 판이다: 자세마다 바뀌는 부분(눈 · 귀 · 펜 쥔 손 · 팔)만 다르다.
+   편지 내미는 자세(give)만 팔과 편지가 책상 모서리 너머로 나오도록 아래로 80px 더 큰 판(299×560)이다(.stage-stylist[data-tall]) */
+const SEATED = ['0-v4', '1-v5', '2-v5', 'ear-v10', 'write-v15', 'give-v10', 'write-b-v15', 'write-c-v15'] as const;
+const TALL: Seat = 5;
 type Seat = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 /** 답장을 쓰는 동안: 쓰기 → 펜을 오른쪽으로 → 쓰기 → 눈을 내리깔고 펜을 듦 (숫자는 보이는 시간 ms) */
 const WRITE: [Seat, number][] = [[4, 380], [6, 340], [4, 350], [7, 450]];
 /** 눈 깜빡임: 뜬 눈 → 반쯤 → 감은 눈 → 반쯤 → 뜬 눈 */
 const BLINK: [Seat, number][] = [[1, 0], [2, 55], [1, 130], [0, 185]];
 /** 걷는 그림 (오른쪽을 보고 가고 왼쪽을 보고 돌아온다. 왼쪽 방이면 좌우를 뒤집는다). 숫자는 한 장을 보여 주는 시간(ms) */
-const CARRY: [string, number][] = [['carry-step-a-v4', 150], ['carry-pass-v4', 100], ['carry-step-b-v4', 150], ['carry-pass-v4', 100]];
-const BACK: [string, number][] = [['return-step-v4', 160], ['return-pass-v4', 120]];
-const HAND: [string, number][] = [['handover-v4', 220], ['handover-offer-v4', 180], ['release-v4', 200]];
+const CARRY: [string, number][] = [['carry-step-a-v5', 150], ['carry-pass-v5', 100], ['carry-step-b-v5', 150], ['carry-pass-v5', 100]];
+const BACK: [string, number][] = [['return-step-v5', 160], ['return-pass-v5', 120]];
+const HAND: [string, number][] = [['handover-v5', 220], ['handover-offer-v5', 180], ['release-v5', 200]];
 const WALK_FRAMES = [...new Set([...CARRY, ...BACK, ...HAND].map(([f]) => f))];
 /** 걷는 빠르기 (px/초)와 문 앞에서 멈추는 자리 (방 가운데에서 무대 가운데 쪽으로) */
 const SPEED = 140;
@@ -210,9 +212,9 @@ export function ConsultStage({ signs, onOpen, shelf, onHome, log, writing, styli
       </div>}
       <img className="stage-chair" src={`${ART}consult-stage-chair-v3.webp`} alt="" draggable={false} />
       {/* 스타일리스트 그림자: 같은 자세 그림을 흐린 그늘로 한 겹 깔고 등받이 윗선 아래(등받이 · 책상)만 보인다. 귀 쪽 벽에는 지지 않는다 */}
-      {!walk && <img className="stage-stylist-shade" src={`${RABBIT}${SEATED[seat]}.webp`} alt="" draggable={false} />}
+      {!walk && <img className="stage-stylist-shade" src={`${RABBIT}${SEATED[seat]}.webp`} alt="" data-tall={seat === TALL || undefined} draggable={false} />}
       {!walk && (() => {
-        const frames = SEATED.map((f, k) => <img key={f} className="stage-stylist" src={`${RABBIT}${f}.webp`} alt={k === 0 && !stylist ? '담당 스타일리스트' : ''} hidden={seat !== k} draggable={false} />);
+        const frames = SEATED.map((f, k) => <img key={f} className="stage-stylist" src={`${RABBIT}${f}.webp`} alt={k === 0 && !stylist ? '담당 스타일리스트' : ''} hidden={seat !== k} data-tall={k === TALL || undefined} draggable={false} />);
         return stylist
           ? <button type="button" className="stage-stylist-btn" aria-label="담당 스타일리스트" title="담당 스타일리스트 바꾸기" aria-expanded={stylist.open} onClick={stylist.toggle}>{frames}</button>
           : frames;
