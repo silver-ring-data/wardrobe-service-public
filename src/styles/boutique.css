@@ -381,7 +381,6 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
   right: var(--styling-width);
 }
 
-.wardrobe-dock::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; filter: var(--scene); }
 .wardrobe-dock .dock-head { display: flex; }
 .wardrobe-dock .dock-head span { margin-left: auto; display: flex; gap: 4px; }
 .wardrobe-dock .board-stage { align-self: stretch; flex: none; background: none; }

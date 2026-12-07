@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
-import { KindIcon, useConciergeRequest } from '@/components/site/ConciergeRequest';
+import { useConciergeRequest } from '@/components/site/ConciergeRequest';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
@@ -121,25 +121,18 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 담은 옷으로 할 수 있는 일: 룩북에 저장, 그리고 컨시어지에 바로 부탁하기(코디 추천·착샷).
-  // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
+  // 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)은 서랍 위 선반에 매단 리본 꼬리표 셋이다.
+  // 꼬리표는 서랍에 붙어 서랍과 함께 밀려 나오고 들어간다. 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
-  const roomActions = (
-    <div className="room-actions">
-      {/* 내가 하는 일(저장)과 컨시어지에 맡기는 일(추천·착샷)을 나눠 둔다 */}
-      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-      {canAsk && <div className="room-ask">
-        <span className="eyebrow">컨시어지에 부탁하기</span>
-        <button type="button" className="button" disabled={!chosen.length} onClick={() => request.open('outfit')}>
-          <KindIcon kind="outfit" />코디 추천
-        </button>
-        <button type="button" className="button" disabled={chosen.length < 2} onClick={() => request.open('look')}>
-          <KindIcon kind="look_image" />착샷
-        </button>
-      </div>}
+  const tags = (
+    <div className="dock-tags" inert={inert} aria-hidden={inert}>
+      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에<br />저장</button>
+      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디<br />추천</button>
+      <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
     </div>
   );
   return <>
+    {tags}
     {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 위에 담은 옷 무대, 그 아래 서류철 탭 칸에 고른 옷의 상세를 둔다.
         서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기 · 접기만 둔다 */}
     <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
@@ -153,7 +146,6 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
       <div className="board-stage">
         <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
       </div>
-      {roomActions}
       <div className="board-tabs" role="tablist">
         <button type="button" role="tab" aria-selected="true">옷 상세</button>
       </div>

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
@@ -85,15 +85,21 @@ export function ListView({ api }: { api: Api }) {
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
   const allPicked = arr.length > 0 && arr.every(x => api.picked.has(x.id));
   const pick = (id: number, on: boolean) => { const s = new Set(api.picked); if (on) s.add(id); else s.delete(id); api.setPicked(s); };
+  // 개수 · 목록 편집은 툴바 오른쪽 자리(#list-tools)에 둔다. 행거 진열에서는 매장 화면이라 두지 않고 표 보기에서만 보인다
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { const r = requestAnimationFrame(() => setToolSlot(document.getElementById('list-tools'))); return () => cancelAnimationFrame(r); }, []);
+  const tools = !api.readOnly && (api.listView === 'table' || edit) && (
+    <div className="list-tools">
+      <span className="list-count">{arr.length}개</span>
+      <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
+        {edit ? '편집 끝내기' : '목록 편집'}
+      </button>
+    </div>
+  );
   return (
     <div id="store-content" className={'catalog-list' + (edit ? ' is-editing' : '')}>
       <div className="list-sticky">
-        {!api.readOnly && <div className="list-tools">
-          <span className="list-count">{arr.length}개</span>
-          <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
-            {edit ? '편집 끝내기' : '목록 편집'}
-          </button>
-        </div>}
+        {toolSlot && tools && createPortal(tools, toolSlot)}
         {edit && (
           <div className="list-bulk">
             <label className="pick-all"><input type="checkbox" data-pick-all checked={allPicked}
@@ -152,6 +158,20 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
+  // 줄마다 행거 하나를 그리려고 옷을 줄 단위로 나눈다. 한 줄 수는 칸 폭(바둑판과 같은 최소 150px)으로 정한다
+  const store = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(5);
+  useEffect(() => {
+    const el = store.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const box = el.querySelector<HTMLElement>('.hanger-group:not([inert]) .hanger-rows') ?? el.querySelector<HTMLElement>('.hanger-rows');
+      if (box) setCols(Math.max(1, Math.floor((box.clientWidth - 64 + 14) / (150 + 14))));
+    });
+    el.querySelectorAll('.hanger-rows').forEach(x => ro.observe(x));
+    return () => ro.disconnect();
+  }, [groups.length]);
+  const rowsOf = (xs: Item[]) => Array.from({ length: Math.ceil(xs.length / cols) }, (_, r) => xs.slice(r * cols, r * cols + cols));
   const at = Math.max(0, groups.findIndex(([k]) => k === pick));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // 탭 자리는 옷장 층 줄에 있다. 그려진 뒤에 찾는다
@@ -166,28 +186,33 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
     </nav>
   );
   return (
-    <div className="hanger-store">
+    <div className="hanger-store" ref={store} style={{ '--at': at } as CSSProperties}>
       {slot && createPortal(tabs, slot)}
-      <div className="hanger-cornice" aria-hidden />
       <div className="hanger-track" style={{ translate: `${-100 * at}% 0` }}>
         {groups.map(([key, g], i) => (
           <section className="hanger-group" key={key} aria-label={g.label} inert={i !== at}>
-            <ul className="hanger-items">
-              {g.items.map(it => {
-                const sel = api.isSelected(it.id);
-                return (
-                  <li key={it.id}>
-                    <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
-                      aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}>
-                      <Photo it={it} />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="hanger-rows">
+              {rowsOf(g.items).map((row, r) => (
+                <ul className="hanger-row" key={r} style={{ '--cols': cols } as CSSProperties}>
+                  {row.map(it => {
+                    const sel = api.isSelected(it.id);
+                    return (
+                      <li key={it.id}>
+                        <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
+                          aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}>
+                          <Photo it={it} />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ))}
+            </div>
           </section>
         ))}
       </div>
+      {/* 아래 턱과 바닥: 세로 스크롤 밖에 두고, 중분류를 옮길 때만 진열장과 같이 옆으로 밀린다 */}
+      <div className="hanger-base" aria-hidden />
     </div>
   );
 }

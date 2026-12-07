@@ -509,6 +509,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
+          {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
+          <div className="list-tools-slot" id="list-tools" />
           {mode === 'list' ? <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} /> : (() => {
             const bar = boutiqueFields(visible, boutiqueFilter, f => { setBoutiqueFilter(f); setOffsetMap({}); });
             return <FilterBar open={filterOpen} onOpen={setFilterOpen} fields={bar.fields} active={bar.active} summary={bar.summary} onReset={bar.reset} />;
