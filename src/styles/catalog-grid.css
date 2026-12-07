@@ -101,13 +101,13 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }
-/* 행거 진열의 상단바: 툴바 띠 대신 오크 판(v4 그림, 왼쪽 24px 뒤부터 화면 끝까지)을 깔고 그 위에 검색 명판 · 중분류 · 도구를 얹는다.
+/* 행거 진열의 상단바: 툴바 띠 대신 오크 판(v4 그림, 왼쪽 24px 뒤부터 화면 끝까지)을 깔고 그 위에 검색 칸(다른 화면과 같은 모양) · 중분류 · 도구를 얹는다.
    그림 색은 테마를 따라가지 않으므로 글씨 · 아이콘도 크림색으로 고정한다 */
 body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs) { --cream: #F2EDE5; isolation: isolate; }
 body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 24px; padding: 0 32px;
   background: url(/interiors/wardrobe-topbar-cap-l-v1.webp) 0 0 / 32px 100% no-repeat border-box, url(/interiors/wardrobe-topbar-cap-r-v1.webp) 100% 0 / 32px 100% no-repeat border-box, url(/interiors/wardrobe-topbar-tile-v1.webp) 0 0 / 256px 100% repeat-x content-box; background-origin: border-box, border-box, content-box; }
 body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs)::after { display: none; }
-.boutique-controls:has(.hanger-tabs) .building-search { left: 48px; border: 0; border-radius: 0; background: url(/interiors/wardrobe-search-plate-v1.webp) 0 0 / 100% 100%; padding: 6px 10px; box-sizing: border-box; }
+.boutique-controls:has(.hanger-tabs) .building-search { left: 48px; }
 .boutique-controls:has(.hanger-tabs) .hanger-tabs button { color: rgb(242 237 229 / .72); }
 .boutique-controls:has(.hanger-tabs) .hanger-tabs button:hover, .boutique-controls:has(.hanger-tabs) .hanger-tabs button[aria-current] { color: var(--cream); }
 .boutique-controls:has(.hanger-tabs) .hanger-tabs button[aria-current] { border-bottom-color: var(--cream); }
