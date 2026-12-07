@@ -179,7 +179,7 @@ function Composer({ preset, roomLook, lastLook, items, onSend }: {
         ))}</div>
       );
       case 'base': return one([roomLook, { kind: 'item', label: SHORT[2], src: items[2]?.img }, { kind: 'item', label: '내 옷에서 고르기…' }]);
-      case 'look': return one([roomLook, lastLook && { ...lastLook, label: '받은 코디 · ' + lastLook.label }, { kind: 'look', label: '룩북에서 고르기…' }]);
+      case 'look': return one([roomLook, lastLook && { ...lastLook, label: '받은 코디 · ' + lastLook.label }, { kind: 'look', label: '갤러리에서 고르기…' }]);
       case 'mine': return one([{ kind: 'item', label: SHORT[36], src: items[36]?.img }, { kind: 'item', label: '내 옷에서 고르기…' }]);
       case 'source': return (
         <div className="opts">
@@ -308,7 +308,7 @@ function ResultCard({ r, round, items, onRoom }: { r: Result; round?: number; it
       <p className="result-note">{r.note}</p>
       <div className="result-actions">
         {r.type === 'look' && <><button type="button" className="text-link" onClick={() => onRoom(r.ids)}>Styling room에 담기</button><button type="button" className="text-link">고쳐 주세요</button></>}
-        {r.type === 'photo' && <button type="button" className="text-link">룩북에 저장</button>}
+        {r.type === 'photo' && <button type="button" className="text-link">갤러리에 저장</button>}
         {r.type === 'verdict' && <button type="button" className="text-link">찜하기</button>}
         {r.type === 'product' && <><button type="button" className="text-link">정보 확인하고 진열</button><button type="button" className="text-link">다시 손질</button></>}
       </div>
@@ -375,7 +375,7 @@ function TaskForm({ flow: first, prefill, roomLook, lastLook, items, onSubmit, o
     switch (k) {
       case 'scene': return <div className="scene-rows">{SCENES.map(([g, vs]) => <div key={g}><span>{g}</span>{vs.map(v => <button key={v} type="button" aria-pressed={scene.includes(v)} onClick={() => setScene(xs => xs.includes(v) ? xs.filter(x => x !== v) : [...xs, v])}>{v}</button>)}</div>)}</div>;
       case 'base': return one(k, [roomLook, { kind: 'item', label: SHORT[2], src: items[2]?.img }, { kind: 'item', label: '내 옷에서 고르기…' }]);
-      case 'look': return one(k, [roomLook, lastLook && { ...lastLook, label: '받은 코디 · ' + lastLook.label }, { kind: 'look', label: '룩북에서 고르기…' }]);
+      case 'look': return one(k, [roomLook, lastLook && { ...lastLook, label: '받은 코디 · ' + lastLook.label }, { kind: 'look', label: '갤러리에서 고르기…' }]);
       case 'mine': return one(k, [{ kind: 'item', label: SHORT[36], src: items[36]?.img }, { kind: 'item', label: '내 옷에서 고르기…' }]);
       case 'source': return one(k, [pick.source, !pick.source && { kind: 'photo', label: '이미지 올리기', src: undefined }, !pick.source && { kind: 'link', label: '링크 붙이기' }]);
       case 'product': return (
@@ -539,7 +539,7 @@ export function Letters({ items, wardrobe, layout = 'bottom' }: { items: Record<
           <div className="room-actions">
             <button type="button" className="button" disabled={!roomItems.length} onClick={askWithRoom}>이 코디로 묻기</button>
             <button type="button" className="button" disabled={roomItems.length < 2} onClick={() => accept('studio')}>착샷 의뢰</button>
-            <button type="button" className="button" disabled={roomItems.length < 2}>룩북에 저장</button>
+            <button type="button" className="button" disabled={roomItems.length < 2}>갤러리에 저장</button>
           </div>
         </section>
   );

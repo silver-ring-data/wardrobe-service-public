@@ -947,7 +947,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (k === 'bkind' && d.buy?.why === 'replace') return '어떤 옷을 바꾸려고 하세요?';
     if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}${batchim(n) ? '은' : '는'} 어떤 모양이면 좋겠어요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}의 모양을 골라 주세요. 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
-    if (k === 'look' && d.lookVia === 'book') return '룩북에서 코디를 골라 주세요.';
+    if (k === 'look' && d.lookVia === 'book') return '갤러리에서 코디를 골라 주세요.';
     if (k === 'look' && d.lookVia === 'make') return '코디를 어떻게 만들까요? 직접 맞추시거나 스타일리스트에게 추천받으실 수 있어요.';
     if ((k === 'source' || k === 'cand') && d.heldPick) return '찜한 옷에서 고를 옷을 눌러 주세요.';
     if (k === 'look' && d.lookVia === 'own') return '오른쪽 Styling room에서 옷을 맞춰 주세요. 다 맞추시면 아래 버튼을 눌러 주세요.';
@@ -1322,7 +1322,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     redo: (how, fix, of) => {
       const at = now();
       const dept: Dept = of === 'photo' ? 'studio' : 'pressing';
-      if (how === 'use') return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at, text: '이 사진으로 쓸게요.' }, { by: 'stylist', at, text: of === 'photo' ? '이 사진으로 정리해 드렸어요. 룩북에 저장하실 수 있어요.' : '이 상품컷으로 정리했어요. 정보를 확인하시면 진열해 드릴게요.' }] }));
+      if (how === 'use') return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at, text: '이 사진으로 쓸게요.' }, { by: 'stylist', at, text: of === 'photo' ? '이 사진으로 정리해 드렸어요. 갤러리에 저장하실 수 있어요.' : '이 상품컷으로 정리했어요. 정보를 확인하시면 진열해 드릴게요.' }] }));
       const said = redoSaid(how, fix);
       const from = origin.current;
       // 지난 결과는 「다시 맡김」으로 남기고 새 의뢰를 아래에 붙인다
@@ -1520,19 +1520,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         { label: '옷 바꾸기', run: () => begin('atelier', `「${look.title}」의 옷을 바꿔 주세요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], ...slipOf(m).keep }) },
         { label: '코디 평가받기', run: () => begin('critique', `「${look.title}」을 봐 주세요.`, [], { pick: { look: lookAttach(look) } }) },
         ...(slipOf(m).keep.purpose === 'real' ? [{ label: '자리 바꾸기', run: () => begin('atelier', `「${look.title}」을 다른 자리에 입을게요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], purpose: 'real' as const, baseDone: true, fill: slipOf(m).fill ?? 'wardrobe', etcDone: true, fillNote: slipOf(m).note, stepsTold: true }) }] : []),
-        { label: '룩북에 저장', run: async () => {
+        { label: '갤러리에 저장', run: async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras }))); if (!x.ok) return; }
-          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」을 룩북에 담아 주세요.` }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요. 이어서 착샷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」을 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착샷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
         } },
       ] : [];
       case 'photo': return [
-        r.saved ? { label: '룩북에 실었어요', run: () => {}, disabled: true }
-          : { label: '룩북에 저장', run: async () => {
+        r.saved ? { label: '갤러리에 실었어요', run: () => {}, disabled: true }
+          : { label: '갤러리에 저장', run: async () => {
             if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
             // 저장하면 이 착샷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
             const at = m ? talk.msgs.indexOf(m) : -1;
             setClosedRes(xs => [...xs, `${openId}:${at}`]);
-            patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '룩북에 담아 주세요.' }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요. 룩북에서 언제든 다시 보실 수 있어요.' }] }));
+            patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.' }] }));
           } },
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras) }] : []),
         { label: '다른 조건으로 변경', run: () => begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }) },
@@ -1553,7 +1553,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       case 'shots': {
         const s = r.shots[sel?.index ?? r.pick];
         return [
-          { label: '이 착샷 룩북에 저장', run: () => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${s.title}」 착샷을 룩북에 담아 주세요.` }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요.' }] })) },
+          { label: '이 착샷 갤러리에 저장', run: () => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${s.title}」 착샷을 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요.' }] })) },
           ...(s.ids?.length ? [{ label: '이 코디로 옷 바꿔 다시 찍기', run: () => reshootWith(s.ids!) }] : []),
           { label: '다른 조건으로 변경', run: () => begin('studio', `「${s.title}」을 다른 조건으로 다시 찍어 주세요.`, [], { pick: { look: lookAttach({ title: s.title, ids: s.ids ?? [] }) }, asking: 'shot' }) },
         ];
@@ -1755,7 +1755,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (on && id === openId) open(HOME);
   };
   const removeTalk = async (t: Talk) => {
-    if (!(await askConfirm({ title: `「${t.title}」 상담을 지울까요?`, body: '대화와 이 상담에서 맡긴 의뢰 기록이 지워지고 되돌릴 수 없어요. 진열한 옷, 룩북에 실은 착샷, 찜한 옷은 그대로예요.', confirm: '상담 지우기' }))) return;
+    if (!(await askConfirm({ title: `「${t.title}」 상담을 지울까요?`, body: '대화와 이 상담에서 맡긴 의뢰 기록이 지워지고 되돌릴 수 없어요. 진열한 옷, 갤러리에 실은 착샷, 찜한 옷은 그대로예요.', confirm: '상담 지우기' }))) return;
     // 보고 있던 상담을 지우면 빈 새 상담을 연다
     const leave = () => { if (t.id === openId) open(HOME); };
     if (!live) { setDemoTalks(ts => ts.filter(x => x.id !== t.id)); return leave(); }
@@ -1960,10 +1960,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           {back}
         </>;
         if (d.lookVia === 'book') return <div className="base-form">
-          {savedLooks === undefined ? <small className="muted">룩북을 불러오는 중이에요…</small>
-            : !savedLooks?.length ? <small className="muted">룩북에 저장한 코디가 없어요.</small>
+          {savedLooks === undefined ? <small className="muted">갤러리를 불러오는 중이에요…</small>
+            : !savedLooks?.length ? <small className="muted">갤러리에 저장한 코디가 없어요.</small>
             : <div className="book-pick">{savedLooks.slice(0, 24).map(l => (
-              <button key={l.id} type="button" title={l.title} onClick={() => use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `룩북의 「${l.title}」로 ${verb}.`)}>
+              <button key={l.id} type="button" title={l.title} onClick={() => use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `갤러리의 「${l.title}」로 ${verb}.`)}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- 착샷 · 옷 사진 */}
                 {(l.src || items[l.item_ids[0]]?.img) ? <img src={l.src || items[l.item_ids[0]]?.img} alt="" /> : <span />}<small>{l.title}</small>
               </button>
@@ -1972,7 +1972,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         </div>;
         return <>
           {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」로 ${verb}.`)}>받은 코디</button>}
-          <button type="button" onClick={() => { answer('룩북에서 고를게요.', x => ({ ...x, lookVia: 'book' })); if (savedLooks === undefined || savedLooks === null) void listLooks().then(ls => setSavedLooks(ls ?? [])).catch(() => setSavedLooks([])); }}>룩북에서 고르기</button>
+          <button type="button" onClick={() => { answer('갤러리에서 고를게요.', x => ({ ...x, lookVia: 'book' })); if (savedLooks === undefined || savedLooks === null) void listLooks().then(ls => setSavedLooks(ls ?? [])).catch(() => setSavedLooks([])); }}>갤러리에서 고르기</button>
           {roomLook && <button type="button" onClick={() => use(roomLook, `Styling room에 담아 둔 옷으로 ${verb}.`)}>Styling room에서 가져오기</button>}
           {/* 코디 만들기: 착샷은 다음 말풍선에서 직접 만들기 · 코디 추천받기, 평가는 바로 직접 만들기 */}
           <button type="button" onClick={() => { if (d.flow === 'studio') return answer('코디를 만들게요.', x => ({ ...x, lookVia: 'make' })); setDockOpen(true); answer('코디를 직접 만들게요.', x => ({ ...x, lookVia: 'own' })); }}>코디 만들기</button>
@@ -2116,8 +2116,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <button type="button" onClick={() => begin('studio', '이 코디로 착샷 보고 싶어요.', [look], { pick: { look } })}>착샷으로 만들기</button>
         <button type="button" onClick={async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.label, item_ids: look.ids ?? [], reason: m.text, mood: '', extras: look.extras }))); if (!x.ok) return; }
-          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 코디를 룩북에 담아 주세요.' }, { by: 'stylist', at: now(), text: '룩북에 담아 두었어요.' }] }));
-        }}>룩북에 저장</button>
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 코디를 갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요.' }] }));
+        }}>갤러리에 저장</button>
       </>}
       {!look && mine.length > 0 && <button type="button" onClick={() => begin('atelier', '말씀해 주신 옷으로 코디 추천해 주세요.', [], { pick: { base: lookBase({ title: '답에 나온 옷', ids: mine.slice(0, 6) }) } })}>이 옷으로 코디</button>}
       {at >= 0 && <button type="button" onClick={() => resume(at, '그 결과를 다시 볼게요.')}>그 결과 다시 보기</button>}

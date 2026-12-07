@@ -127,7 +127,7 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
   const roomActions = (
     <div className="room-actions">
       {/* 내가 하는 일(저장)과 컨시어지에 맡기는 일(추천·착샷)을 나눠 둔다 */}
-      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>룩북에 저장</button>
+      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
       {canAsk && <div className="room-ask">
         <span className="eyebrow">컨시어지에 부탁하기</span>
         <button type="button" className="button" disabled={!chosen.length} onClick={() => request.open('outfit')}>
@@ -167,7 +167,7 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
       ))}</div>
       <p className="look-reason">{result?.reason}</p>
       <div className="button-row">
-        {!api.readOnly && <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>룩북에 저장</button>}
+        {!api.readOnly && <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>갤러리에 저장</button>}
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>
     </dialog>

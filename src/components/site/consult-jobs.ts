@@ -58,7 +58,7 @@ function titleOf(j: JobView): string {
   const i = j.input;
   switch (j.kind) {
     case 'outfit': {
-      if (i.mode === 'review') return `${str(i.title) || '룩북 코디'} 상담`;
+      if (i.mode === 'review') return `${str(i.title) || '갤러리 코디'} 상담`;
       const req = str(i.request);
       const occ = OCCASIONS.find(o => req.includes(o));
       return occ ? `${occ} 코디 상담` : req ? clip(req, 16) : '코디 상담';
@@ -77,7 +77,7 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
   const photo = (src: string | undefined, name: string): Attach[] | undefined => src ? [{ kind: 'photo', label: name || '사진', src }] : undefined;
   switch (j.kind) {
     case 'outfit':
-      if (i.mode === 'review') return { text: `룩북의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
+      if (i.mode === 'review') return { text: `갤러리의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
     case 'look_image': return { text: `「${str(i.title) || '코디'}」 착샷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
     case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf) };

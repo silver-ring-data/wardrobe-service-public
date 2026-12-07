@@ -158,7 +158,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」로 바꿨어요.`);
   };
   const remove = async (l: StoredLook) => {
-    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '룩북에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
+    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }
@@ -342,7 +342,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
 
   return <>
     <main className="salon">
-      <h1 className="sr-only">갤러리 · 룩북</h1>
+      <h1 className="sr-only">갤러리</h1>
       {/* 브랜드 월 앞 책상: 가운데 독서대에 룩북, 오른쪽에 북엔드 사이로 다른 권. 할 일과 쪽 넘기기는 잡지 지면에 있다 */}
       <div className="salon-room">
         <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">RF · The Gallery</span></p>

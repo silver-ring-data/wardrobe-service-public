@@ -605,7 +605,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   const saveToLookbook = async (look: OutfitResult['looks'][number]) => {
     // 룩북은 옷 칩을 그리지 않으므로 옷 표시를 이름으로 바꿔 저장한다
     const r = await saveLook({ title: look.title, item_ids: look.item_ids, reason: plainMarks(look.reason, id => byId.get(id)?.name), mood: '' });
-    setMsg(r.ok ? `「${look.title}」을 룩북에 저장했어요.` : ('error' in r && r.error) || '룩북에 싣지 못했어요. 잠시 뒤에 다시 부탁드려요.');
+    setMsg(r.ok ? `「${look.title}」을 갤러리에 저장했어요.` : ('error' in r && r.error) || '갤러리에 싣지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   };
   // 제안받은 코디를 Styling room에 담고 옷장으로 간다 (거기서 이어서 바꾸거나 룩북에 저장)
   const toStylingRoom = (ids: number[]) => { writeLS(KEYS.selection, ids); router.push('/wardrobe'); };
@@ -640,7 +640,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     const thumb = job.src || (job.kind === 'pressing' && input.image ? imgUrl(input.image) : repair && input.current ? imgUrl(input.current) : baseItems.find(it => it.src)?.src);
     const faceName = input.face?.style ? FACE_STYLES.find(f => f.key === input.face!.style)?.label : '';
     // 룩북 코디 상담(outfit, mode: 'review')은 원래 룩 이름으로 부른다
-    const subject = job.kind === 'outfit' && input.mode === 'review' ? `「${input.title || '룩북 코디'}」 코디 상담`
+    const subject = job.kind === 'outfit' && input.mode === 'review' ? `「${input.title || '갤러리 코디'}」 코디 상담`
       : job.kind === 'outfit' ? (input.request || '기준 옷으로 코디')
       : job.kind === 'look_image' ? input.title || '코디'
       : job.kind === 'model_samples' ? `얼굴 샘플 ${FACE_STYLES.length}종`
@@ -660,7 +660,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       add('배경', input.background === 'custom' ? input.background_note : BACKGROUNDS.find(b => b.key === input.background)?.label);
       add('시간대', input.time && SHOT_TIMES.find(t => t.key === input.time)?.label);
     } else if (job.kind === 'outfit' && input.mode === 'review') {
-      add('룩북 코디', input.title); add('여쭤보신 점', input.request || '전체를 봐 주세요');
+      add('갤러리 코디', input.title); add('여쭤보신 점', input.request || '전체를 봐 주세요');
     } else if (job.kind === 'outfit') {
       add('요청', input.request); add('기준 옷', baseItems.map(it => it.name).join(', '));
     } else if (job.kind === 'compare') {
@@ -1044,13 +1044,13 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
             <div className="pane-actions-main">
               {ids && <button type="button" className="button" onClick={() => toStylingRoom(ids)}>{candLook ? '내 옷만 Styling room에 담기' : 'Styling room에 담기'}</button>}
               {shotResult && (shotResult.look_id
-                ? <Link transitionTypes={NAV} className="button" href={`/lookbook?look=${shotResult.look_id}`}>룩북에서 보기</Link>
+                ? <Link transitionTypes={NAV} className="button" href={`/lookbook?look=${shotResult.look_id}`}>갤러리에서 보기</Link>
                 : input.look_id
-                  ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북의 착샷을 새것으로 바꿔 두었어요.')}>룩북 착샷 바꾸기</button>
-                  : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '룩북에 보관해 드렸어요.')}>룩북에 저장</button>)}
+                  ? <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '갤러리의 착샷을 새것으로 바꿔 두었어요.')}>갤러리 착샷 바꾸기</button>
+                  : <button type="button" className="button primary" onClick={() => act(() => saveShotToLookbook(job.id), '갤러리에 보관해 드렸어요.')}>갤러리에 저장</button>)}
               {shotResult && <RepressForm label="이름 고치기" initial={input.title ?? ''} placeholder="착샷 이름" submit="이름 저장" busyText="저장 중…" max={60}
-                onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿔 두었어요. 룩북의 이름도 함께 바꿨어요.' : '이름을 바꿔 두었어요.')} />}
-              {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>룩북에 저장</button>}
+                onSubmit={t => act(() => renameShotJob(job.id, t), shotResult.look_id || input.look_id ? '이름을 바꿔 두었어요. 갤러리의 이름도 함께 바꿨어요.' : '이름을 바꿔 두었어요.')} />}
+              {look && <button type="button" className="button" onClick={() => saveToLookbook(look)}>갤러리에 저장</button>}
               {/* 구매 상담 후보는 찜해 두고 옷장에서 착샷 · 코디 추천에 쓸 수 있다 (src/lib/holding.ts) */}
               {/* 상품컷이 없는 후보는 상품컷을 만든 뒤 담는다. 비교 상담은 후보마다 버튼이 있다 */}
               {done && job.kind === 'purchase' && !isHoldPrep(job) && holdButton(job, 0)}

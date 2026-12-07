@@ -7,7 +7,7 @@ import { getRole } from '@/lib/auth-server';
 import { Lookbook } from '@/components/site/Lookbook';
 import { PageFade } from '@/components/site/PageFade';
 
-export const metadata: Metadata = { title: '갤러리 · 룩북' };
+export const metadata: Metadata = { title: '갤러리' };
 
 // ?look=<룩 id>: 그 룩의 쪽을 펼친 채로 연다 (컨시어지 「룩북에서 보기」)
 async function LookbookData({ look }: { look: Promise<string | undefined> }) {
@@ -20,5 +20,5 @@ async function LookbookData({ look }: { look: Promise<string | undefined> }) {
 }
 
 export default function LookbookPage({ searchParams }: { searchParams: Promise<{ look?: string }> }) {
-  return <PageFade><Suspense fallback={<p className="route-loading" role="status">룩북을 여는 중…</p>}><LookbookData look={searchParams.then(q => q.look)} /></Suspense></PageFade>;
+  return <PageFade><Suspense fallback={<p className="route-loading" role="status">갤러리를 여는 중…</p>}><LookbookData look={searchParams.then(q => q.look)} /></Suspense></PageFade>;
 }

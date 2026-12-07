@@ -72,14 +72,14 @@ export function Insights({ data }: { data: Data }) {
       <header className="ins-head">
         <span className="eyebrow">INSIGHTS</span>
         <h1>소비 패턴</h1>
-        <p>옷장과 룩북을 숫자로 정리해 드렸어요. 어떤 옷을 많이 들이고, 무엇을 자주 입으시는지 한눈에 보실 수 있어요.</p>
+        <p>옷장과 갤러리를 숫자로 정리해 드렸어요. 어떤 옷을 많이 들이고, 무엇을 자주 입으시는지 한눈에 보실 수 있어요.</p>
       </header>
 
       {/* 큰 숫자 넷: 막대 없이 숫자만 */}
       <dl className="ins-stats">
         <div><dt>옷장의 옷</dt><dd>{data.total}<small>벌</small></dd><p>진열 {data.prepared} · 손질 대기 {data.waiting}</p></div>
-        <div><dt>룩북의 룩</dt><dd>{data.looks}<small>개</small></dd><p>코디로 남긴 조합</p></div>
-        <div><dt>룩북에 쓰인 옷</dt><dd>{pct(data.usedRate)}</dd><p>진열 옷 가운데 한 번 이상 코디에 들어간 비율</p></div>
+        <div><dt>갤러리의 룩</dt><dd>{data.looks}<small>개</small></dd><p>코디로 남긴 조합</p></div>
+        <div><dt>갤러리에 쓰인 옷</dt><dd>{pct(data.usedRate)}</dd><p>진열 옷 가운데 한 번 이상 코디에 들어간 비율</p></div>
         <div><dt>최근 12개월 들인 옷</dt><dd>{data.months.reduce((n, m) => n + m.count, 0)}<small>벌</small></dd><p>구매일 기준</p></div>
       </dl>
 
@@ -106,8 +106,8 @@ export function Insights({ data }: { data: Data }) {
 
       <div className="ins-grid is-two">
         <section className="ins-card">
-          <h2>룩북에 자주 쓰인 옷</h2>
-          <Chips items={data.favorites.map(f => ({ item: f.item, note: `룩 ${f.count}개` }))} onOpen={peek.open} note="룩북에 담긴 코디가 아직 없어요." />
+          <h2>갤러리에 자주 쓰인 옷</h2>
+          <Chips items={data.favorites.map(f => ({ item: f.item, note: `룩 ${f.count}개` }))} onOpen={peek.open} note="갤러리에 담긴 코디가 아직 없어요." />
         </section>
         <section className="ins-card">
           <h2>아직 코디에 쓰지 않은 옷 <small>{data.unused.length}벌</small></h2>

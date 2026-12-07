@@ -33,7 +33,7 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
     try {
       const r = await requestLookImage({ ...target, model, hair, background, background_note: backgroundNote, time, memo, ...(model === 'face' && face ? { face } : {}) });
       if (!r.ok) return onDone(r.error, false);
-      onDone(`「${target.title}」 착샷을 요청했어요. 도착하면 컨시어지에서 보고 룩북에 저장할 수 있어요.`, true);
+      onDone(`「${target.title}」 착샷을 요청했어요. 도착하면 컨시어지에서 보고 갤러리에 저장할 수 있어요.`, true);
     } finally { setBusy(false); }
   };
   const library = faces?.library ?? [];
