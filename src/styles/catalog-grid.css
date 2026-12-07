@@ -72,24 +72,23 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .table-edit { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font-size: 11px; cursor: pointer; }
 .table-edit:hover { border-color: var(--wood-light); }
 
-/* 행거 진열 (ListView의 HangerStore): 벽지 위에 맨 위 오크 장식 한 번, 그 아래 줄마다 행거. 이 칸 안에서만 스크롤한다.
-   장식 · 행거는 왼쪽 끝 · 가운데(가로 반복) · 오른쪽 끝 세 조각이다. 빛은 입구와 같이 앞 왼쪽에서 온다 */
-.hanger-store { --rail-ink: rgb(58 38 20 / .3); position: relative; max-height: calc(100dvh - 150px); overflow-y: auto; margin-top: 14px; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); scrollbar-gutter: stable; }
-.hanger-cornice, .hanger-rail { position: relative; background-repeat: repeat-x; }
-.hanger-cornice { height: 60px; margin: 0 32px; background-image: url(/interiors/wardrobe-cornice-tile-v1.webp); background-size: 256px 60px; filter: drop-shadow(0 4px 5px var(--rail-ink)); }
-.hanger-rail { position: absolute; z-index: 0; top: 30px; left: 40px; right: 40px; height: 20px; background-image: url(/interiors/wardrobe-rail-tile-v1.webp); background-size: 128px 20px; filter: drop-shadow(6px -4px 3px var(--rail-ink)); }
-.hanger-cornice::before, .hanger-cornice::after, .hanger-rail::before, .hanger-rail::after { content: ""; position: absolute; top: 0; height: 100%; background: 0 0 / 100% 100% no-repeat; }
-.hanger-cornice::before { right: 100%; width: 32px; background-image: url(/interiors/wardrobe-cornice-cap-l-v1.webp); }
-.hanger-cornice::after { left: 100%; width: 32px; background-image: url(/interiors/wardrobe-cornice-cap-r-v1.webp); }
-.hanger-rail::before { right: 100%; width: 24px; background-image: url(/interiors/wardrobe-rail-cap-l-v1.webp); }
-.hanger-rail::after { left: 100%; width: 24px; background-image: url(/interiors/wardrobe-rail-cap-r-v1.webp); }
-.hanger-rail-row { position: relative; padding: 52px 40px 34px; }
-.hanger-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 18px; align-items: start; }
-.hanger-items li { position: relative; display: flex; justify-content: center; }
-/* 옷걸이 고리: 행거에서 옷 윗부분으로 내려온다 */
-.hanger-items li::before { content: ""; position: absolute; z-index: 1; top: -22px; left: 50%; width: 12px; height: 16px; translate: -50% 0; border: 2px solid #7D685A; border-bottom: 0; border-radius: 8px 8px 0 0; }
-.hanger-item { position: relative; display: block; width: 100%; max-width: 210px; padding: 6px 8px 10px; border: 0; background: none; cursor: pointer; transition: background .2s; }
-.hanger-item img { display: block; width: 100%; height: auto; max-height: 440px; object-fit: contain; filter: drop-shadow(8px -5px 4px var(--rail-ink)); }
+/* 행거 진열 (ListView의 HangerStore): 벽지 위에 맨 위 오크 장식 한 번, 그 아래 종류마다 이름과 행거 줄. 이 칸 안에서만 스크롤한다.
+   칸 크기는 바둑판(.product-grid)과 같다. 행거는 칸마다 이어 그려 한 줄에 몇 벌이 와도 끊기지 않는다. 빛은 입구와 같이 앞 왼쪽에서 온다 */
+.hanger-store { --rail-ink: rgb(58 38 20 / .28); --gap: 14px; position: relative; max-height: calc(100dvh - 150px); overflow-y: auto; margin-top: 14px; padding-bottom: 24px; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); scrollbar-gutter: stable; }
+.hanger-cornice { position: relative; height: 44px; margin: 0 24px; background: url(/interiors/wardrobe-cornice-tile-v1.webp) 0 0 / 188px 44px repeat-x; filter: drop-shadow(0 4px 5px var(--rail-ink)); }
+.hanger-cornice::before, .hanger-cornice::after { content: ""; position: absolute; top: 0; width: 24px; height: 100%; background: 0 0 / 100% 100% no-repeat; }
+.hanger-cornice::before { right: 100%; background-image: url(/interiors/wardrobe-cornice-cap-l-v1.webp); }
+.hanger-cornice::after { left: 100%; background-image: url(/interiors/wardrobe-cornice-cap-r-v1.webp); }
+.hanger-group { padding: 0 28px; }
+.hanger-group h3 { display: flex; align-items: baseline; gap: 8px; margin: 22px 0 4px; font: 500 17px/1 'Cormorant Garamond', serif; letter-spacing: .06em; color: var(--ink); }
+.hanger-group h3 small { font: 400 11px/1 'Noto Sans KR', sans-serif; color: var(--muted); }
+.hanger-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 var(--gap); }
+/* 칸마다 위쪽에 행거 한 토막(옆 칸과 틈 없이 이어진다)과 옷걸이 고리 */
+.hanger-items li { position: relative; padding-top: 30px; }
+.hanger-items li::before { content: ""; position: absolute; top: 8px; left: calc(var(--gap) / -2); right: calc(var(--gap) / -2); height: 12px; background: url(/interiors/wardrobe-rail-tile-v1.webp) 0 0 / 77px 12px repeat-x; filter: drop-shadow(4px -3px 2px var(--rail-ink)); }
+.hanger-items li::after { content: ""; position: absolute; z-index: 1; top: 12px; left: 50%; width: 9px; height: 14px; translate: -50% 0; border: 1.5px solid #7D685A; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.hanger-item { display: block; width: 100%; padding: 4px 6px 8px; border: 0; background: none; cursor: pointer; transition: background .2s; }
+.hanger-item img { display: block; width: 100%; height: 190px; object-fit: contain; object-position: 50% 0; filter: drop-shadow(5px -3px 3px var(--rail-ink)); }
 .hanger-item:hover, .hanger-item:focus-visible { background: rgb(255 250 240 / .45); outline: none; }
 /* 고른 옷: 밝은 면 위에 옅은 나무색 밑줄 */
 .hanger-item[aria-pressed=true] { background: rgb(255 250 240 / .7); box-shadow: inset 0 -2px 0 var(--wood-light); }

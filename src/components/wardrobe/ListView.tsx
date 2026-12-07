@@ -133,25 +133,26 @@ export function ListView({ api }: { api: Api }) {
   );
 }
 
-/** 행거에 거는 옷 수 (한 줄) */
-const PER_RAIL = 4;
-
 /**
- * 행거 진열: 바둑판 보기 대신 옷을 행거 줄에 4벌씩 건다. 맨 위에 오크 장식이 한 번, 그 아래로 줄마다 행거가 이어지고
- * 옷이 많으면 이 칸 안에서만 아래로 스크롤한다. 옷을 누르면 Styling room에 담거나 뺀다. 이름은 Styling room에만 보인다.
- * 줄 높이는 그 줄에서 가장 긴 옷에 맞춰진다(사진 비율 그대로). 편집(일괄 선택) 중에는 바둑판 카드를 쓴다.
+ * 행거 진열: 바둑판 보기 대신 옷을 종류별(categoryGroup) 행거에 건다. 맨 위에 오크 장식이 한 번, 그 아래로 종류마다 이름과 행거 줄이 이어지고
+ * 옷이 많으면 이 칸 안에서만 아래로 스크롤한다. 칸 크기는 바둑판과 같아 한 줄에 들어가는 수는 폭에 따라 바뀐다.
+ * 옷을 누르면 Styling room에 담거나 뺀다. 이름은 Styling room에만 보인다. 편집(일괄 선택) 중에는 바둑판 카드를 쓴다.
  */
 function HangerStore({ api, items }: { api: Api; items: Item[] }) {
-  const rails: Item[][] = [];
-  for (let i = 0; i < items.length; i += PER_RAIL) rails.push(items.slice(i, i + PER_RAIL));
+  const groups = new Map<string, { label: string; items: Item[] }>();
+  for (const it of items) {
+    const g = categoryGroup(it.seg);
+    if (!groups.has(g.key)) groups.set(g.key, { label: g.label, items: [] });
+    groups.get(g.key)!.items.push(it);
+  }
   return (
     <div className="hanger-store">
       <div className="hanger-cornice" aria-hidden />
-      {rails.map((rail, r) => (
-        <div className="hanger-rail-row" key={r}>
-          <span className="hanger-rail" aria-hidden />
+      {[...groups].map(([key, g]) => (
+        <section className="hanger-group" key={key} aria-label={g.label}>
+          <h3>{g.label}<small>{g.items.length}</small></h3>
           <ul className="hanger-items">
-            {rail.map(it => {
+            {g.items.map(it => {
               const sel = api.isSelected(it.id);
               return (
                 <li key={it.id}>
@@ -163,7 +164,7 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
               );
             })}
           </ul>
-        </div>
+        </section>
       ))}
     </div>
   );
