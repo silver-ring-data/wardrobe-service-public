@@ -1,6 +1,6 @@
 /* 옷장의 찜한 옷: 살까 고민하는 옷 (src/components/wardrobe/HoldShelf.tsx). 진열 자리에 세 줄(의류 · 슈즈·백 · 소품·주얼리)로 둔다.
    카드 아래: 진행(고르기) · 판정 한 줄 → 메모 · 다시 판정 → 샀어요 · 안 살래요(주문했으면 맞지 않았어요). 맨 아래 줄은 맞지 않았던 옷의 기록 (이슈 #160) */
-.floor-hold{margin-left:14px;padding-left:16px!important;border-left:1px solid var(--line)!important}
+
 .floor-hold span{min-width:1.6em;padding:0 5px;border:1px solid var(--line);border-radius:9px;text-align:center;font-size:10px}
 .hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px;background:var(--paper)}
 .hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
