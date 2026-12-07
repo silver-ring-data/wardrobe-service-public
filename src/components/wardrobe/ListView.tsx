@@ -136,7 +136,6 @@ export function ListView({ api }: { api: Api }) {
 }
 
 /** 중분류의 매장 이름 (신발 · 가방은 두 중분류를 하나로 묶는다) */
-const GROUP_EN: Record<string, string> = { shoes: 'Shoes', bags: 'Bags' };
 const segOrder = (seg: string) => CATS.findIndex(c => c[0] === seg);
 
 /**
@@ -145,10 +144,10 @@ const segOrder = (seg: string) => CATS.findIndex(c => c[0] === seg);
  * 칸 크기는 바둑판과 같아 한 줄에 들어가는 수는 폭에 따라 바뀐다. 옷을 누르면 Styling room에 담거나 뺀다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function HangerStore({ api, items }: { api: Api; items: Item[] }) {
-  const map = new Map<string, { label: string; en: string; order: number; items: Item[] }>();
+  const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const it of items) {
     const g = categoryGroup(it.seg);
-    if (!map.has(g.key)) map.set(g.key, { label: g.label, en: GROUP_EN[g.key] ?? cat(it.seg)![3], order: segOrder(it.seg), items: [] });
+    if (!map.has(g.key)) map.set(g.key, { label: g.label, order: segOrder(it.seg), items: [] });
     map.get(g.key)!.items.push(it);
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
@@ -161,7 +160,7 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
     <nav className="hanger-tabs" aria-label="중분류">
       {groups.map(([key, g], i) => (
         <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => setPick(key)}>
-          <b>{g.en}</b><span>{g.label}</span><small>{g.items.length}</small>
+          {g.label}
         </button>
       ))}
     </nav>
@@ -179,7 +178,7 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
                 return (
                   <li key={it.id}>
                     <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
-                      aria-label={`${it.name} ${sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}`} onClick={() => api.toggleSelection(it.id)}>
+                      aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}>
                       <Photo it={it} />
                     </button>
                   </li>

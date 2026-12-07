@@ -37,12 +37,6 @@
 
 /* 목록 모드에서는 층 단위 스크롤 스냅을 쓰지 않고, 필터 줄은 상단 메뉴 바로 아래에 붙인다 */
 html:has(body[data-mode=list]) { scroll-snap-type: none; }
-@media (min-width: 1000px) {
-  /* Styling room 마네킹 크기는 진열 모드와 같게 */
-  body[data-mode=list]:not(.is-showwindow) .building-layout .styling-panel .fitting-room {
-    width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150))); min-height: 0; margin: 6px auto 0;
-  }
-}
 
 /* 목록의 표 보기: 한 줄에 한 벌, 속성 전체. 사진·상품명은 가로로 넘겨도 왼쪽에 붙어 있다 */
 .list-table-wrap { overflow: auto; max-height: calc(100dvh - 190px); margin: 14px 0 24px; border: 1px solid var(--line); background: var(--white); }
@@ -93,11 +87,9 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .hanger-item:hover, .hanger-item:focus-visible { background: rgb(255 250 240 / .45); outline: none; }
 /* 고른 옷: 밝은 면 위에 옅은 나무색 밑줄 */
 .hanger-item[aria-pressed=true] { background: rgb(255 250 240 / .7); box-shadow: inset 0 -2px 0 var(--wood-light); }
-/* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 옷장 층 버튼과 같은 결로, 영문 매장 이름 + 한글 + 수 */
+/* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }
 .hanger-tabs { display: flex; gap: 16px; align-items: baseline; }
-.hanger-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 11px; white-space: nowrap; cursor: pointer; }
-.hanger-tabs b { font: 400 15px/1 'Cormorant Garamond', serif; letter-spacing: .03em; }
-.hanger-tabs small { font-size: 10px; opacity: .8; }
+.hanger-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .hanger-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }
