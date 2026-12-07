@@ -13,6 +13,7 @@ import '@/styles/concierge-bell.css';
 import '@/styles/theme-bind.css';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { ConfirmHost } from '@/components/site/ConfirmDialog';
+import { ImageFade } from '@/components/site/ImageFade';
 
 export const metadata: Metadata = {
   title: { default: 'Maison Eun', template: '%s · Maison Eun' },
@@ -25,8 +26,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="ko">
       {/* 상단 메뉴는 페이지를 옮겨도 그대로 둔다 */}
-      {/* 삭제 확인 창은 한 번만 두고 어디서든 부른다 */}
-      <body><SiteHeader />{children}<ConfirmHost /></body>
+      {/* 삭제 확인 창 · 사진 페이드인은 한 번만 두고 어디서든 쓴다 */}
+      <body><SiteHeader />{children}<ConfirmHost /><ImageFade /></body>
     </html>
   );
 }
