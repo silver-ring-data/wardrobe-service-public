@@ -323,7 +323,8 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
     transition: transform .35s cubic-bezier(.2, .7, .2, 1), visibility 0s .35s;
   }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout[data-styling-open=true] > section.styling-panel.styling-bar { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
-  .building-layout .styling-toggle { top: calc(var(--building-header) + var(--building-menu) + 36px); }
+  /* 서랍과 손잡이 높이는 컨시어지 서랍(무대 164px 아래)과 같게 둔다 */
+  .building-layout .styling-toggle { top: calc(var(--building-header) + 228px); }
 }
 
 /* 크게 보기 버튼과 플랫레이 화면. 메모는 html[data-notes=off]일 때 숨긴다. */
@@ -601,7 +602,7 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
   body[data-page=wardrobe]:has(.building-layout) { padding-right: 0; }
   body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout[data-styling-open=true] .wardrobe-main { width: auto; margin-right: var(--room-w); transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
-    top: calc(var(--building-header) + var(--building-menu) + 8px); height: auto;
+    top: calc(var(--building-header) + 192px); height: auto;
   }
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
