@@ -768,7 +768,7 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-note.is-left { right: calc(50% + var(--b-half) - 6cqh); }
 .plan-note.is-right { left: calc(50% + var(--b-half) - 6cqh); flex-direction: row-reverse; }
 /* 층 안내: 1층 명패 모양(양끝이 오목하게 둥근 판, 589×118)의 테두리를 오크 무광으로 바꾼 그림에 한 줄로 얹는다. 층 번호 · 이름 · 하는 일 순서다 */
-.plan-note-text { display: flex; align-items: center; justify-content: center; gap: 1cqh; width: 28cqh; aspect-ratio: 589 / 118; flex: none; padding: 0 2.6cqh; box-sizing: border-box; text-align: center; background: url(/interiors/entrance-concierge-plaque-v1-oak.webp) center / 100% 100% no-repeat; filter: var(--scene) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); color: #4a3720; text-shadow: 0 1px 0 rgb(255 240 200 / .5); }
+.plan-note-text { display: flex; align-items: center; justify-content: center; gap: 1cqh; width: 28cqh; aspect-ratio: 589 / 118; flex: none; padding: 0 2.6cqh; box-sizing: border-box; text-align: center; background: url(/interiors/entrance-concierge-plaque-v1-stone.webp) center / 100% 100% no-repeat; filter: var(--scene) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); color: #4a3720; text-shadow: 0 1px 0 rgb(255 240 200 / .5); }
 .plan-note b { display: flex; align-items: baseline; gap: .7em; font: 600 1.5cqh/1 'Cormorant Garamond', serif; letter-spacing: .1em; white-space: nowrap; }
 .plan-note i { font: 600 .82em/1 'Cormorant Garamond', serif; font-style: normal; font-variant-numeric: lining-nums; letter-spacing: .12em; color: #8a6a3c; }
 .plan-note small { font: 500 1.25cqh/1 'Noto Sans KR', sans-serif; color: #6a5030; }
