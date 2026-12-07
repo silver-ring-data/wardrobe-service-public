@@ -740,7 +740,7 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-tree img.is-b { transform-origin: 48% 43%; animation: plan-leaf 3.7s ease-in-out -1.2s infinite alternate; }
 .plan-tree img.is-c { transform-origin: 60% 48%; animation: plan-leaf 2.8s ease-in-out -.6s infinite alternate-reverse; }
 .plan-tree.is-left { left: calc(50% - 98cqh); }
-.plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; }
+.plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; --cast: drop-shadow(-1.4cqh .7cqh .5cqh var(--sun-shadow)); }  /* 좌우를 뒤집었으므로 그림자의 가로 방향도 뒤집어야 화면에서 오른쪽으로 진다 */
 @keyframes plan-tree-sway { from { rotate: -.4deg; } to { rotate: .6deg; } }
 @keyframes plan-leaf { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
 /* 차양 물결 자락(483×26): 건물 그림의 (94, 806)에 겹치고, 위쪽 꿰맨 선을 축으로 바람에 살랑인다 */
@@ -748,6 +748,8 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 @keyframes plan-valance { 0% { transform: scaleY(1) skewX(0deg); } 50% { transform: scaleY(1.08) skewX(-1.5deg); } 100% { transform: scaleY(.97) skewX(1deg); } }
 @media (prefers-reduced-motion: reduce) { .plan-tree, .plan-tree img, .plan-valance { animation: none; } }
 .plan-lamp { bottom: calc(var(--base) - 1cqh); height: 26cqh; }
+/* 바로 뒤 화단에 지는 그림자: 가까워서 짧고 진하게 */
+.plan-lamp, .plan-bench { --cast: drop-shadow(1.2cqh .8cqh .15cqh rgb(25 18 10 / .62)); }
 .plan-lamp.is-left { left: calc(50% - 31.5cqh); }
 .plan-lamp.is-right { left: calc(50% + 26.5cqh); }
 .plan-planter { bottom: calc(var(--base) - 1.5cqh); height: 11cqh; }
