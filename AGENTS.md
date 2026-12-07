@@ -47,7 +47,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 실내 화면에 기둥·문틀·몰딩 같은 건물 외관 장식을 그리지 않는다.
 - 주인이 보고 누르는 곳은 흰 면, 지켜보기만 하는 곳은 한 톤 어둡게.
 - 화면은 PC 1440×900 기준. **모바일은 당분간 고려하지 않는다** (`docs/adr/0003`).
-- 테마(아이보리·월넛 / 화이트 갤러리 / 누아르 월넛)는 CSS 변수만 바꾼다(`src/components/site/theme.ts`). 그림 속 색은 테마를 따라가지 않으므로 선화 + 투명 배경으로 만든다.
+- 테마(아이보리·월넛 / 화이트 / 누아르 월넛)는 CSS 변수만 바꾼다(`src/components/site/theme.ts`). 그림 속 색은 테마를 따라가지 않으므로 선화 + 투명 배경으로 만든다.
 
 ## 실행과 확인
 

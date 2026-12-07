@@ -24,7 +24,7 @@ const CLOUDS: { kind: 'b' | 'c'; flip?: boolean; top: number; size: number; sec:
 type Floor = { key: string; no: string; name: string; desc: string; href: string; side: 'left' | 'right' };
 // 위에서 아래 순서. 옷장 층 이름은 ITEM_FLOORS(src/lib/wardrobe.ts)와 같다
 const FLOORS: Floor[] = [
-  { key: 'salon', no: '6', name: 'THE SALON', desc: '룩북', href: '/lookbook', side: 'left' },
+  { key: 'salon', no: '6', name: 'THE GALLERY', desc: '룩 전시', href: '/lookbook', side: 'left' },
   { key: 'f5', no: '5', name: 'JEWELLERY', desc: '주얼리', href: '/wardrobe#floor-5', side: 'right' },
   { key: 'f4', no: '4', name: 'ACCESSORIES', desc: '패션 소품', href: '/wardrobe#floor-4', side: 'left' },
   { key: 'f3', no: '3', name: 'SHOES & BAGS', desc: '슈즈 · 백', href: '/wardrobe#floor-3', side: 'right' },

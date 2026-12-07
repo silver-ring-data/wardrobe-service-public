@@ -157,7 +157,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」로 바꿨어요.`);
   };
   const remove = async (l: StoredLook) => {
-    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '룩북에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
+    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }
@@ -202,7 +202,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   </span>;
   const running = (side: 'left' | 'right') => side === 'left'
     ? <span className="mag-running">Maison Eun</span>
-    : <span className="mag-running">The Salon · {book ? bookTitle : season()}</span>;
+    : <span className="mag-running">The Gallery · {book ? bookTitle : season()}</span>;
 
   // 크레딧: 입은 옷을 잡지 크레딧처럼 글로 적는다. 누르면 상세를 연다
   const credits = (list: Item[]) => <ul className="mag-credits">
@@ -284,7 +284,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없어요.</span>}
     <span>
       <span className="mag-cover-mast">Maison Eun</span>
-      <span className="mag-cover-season">The Salon Lookbook · {season()}</span>
+      <span className="mag-cover-season">The Gallery Lookbook · {season()}</span>
       {book && <span className="mag-cover-title">{bookTitle}</span>}
     </span>
     <span className="mag-cover-line"><em>{inBook.length} Looks</em>{cover?.title}</span>
@@ -341,10 +341,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
 
   return <>
     <main className="salon">
-      <h1 className="sr-only">룩북 · 살롱</h1>
+      <h1 className="sr-only">갤러리</h1>
       {/* 브랜드 월 앞 책상: 가운데 독서대에 룩북, 오른쪽에 북엔드 사이로 다른 권. 할 일과 쪽 넘기기는 잡지 지면에 있다 */}
       <div className="salon-room">
-        <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">6F · The Salon</span></p>
+        <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">RF · The Gallery</span></p>
         {shown.length > 0 && <label className="salon-search">
           <span className="sr-only">룩 검색</span>
           <input type="search" value={query} placeholder="룩·입은 옷 검색" maxLength={40}
@@ -383,7 +383,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
         </div> : (
-          <div className="empty"><p>살롱에는 착샷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착샷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
+          <div className="empty"><p>갤러리에는 착샷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착샷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
         )}
       </div>
       {/* 책상: 상판만 보인다 */}

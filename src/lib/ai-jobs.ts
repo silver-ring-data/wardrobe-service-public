@@ -828,5 +828,5 @@ export async function addToModelLibrary(samples: { style: FaceStyle; image: stri
 /** 룩북 코디에 착샷을 붙인다 */
 export async function attachLookImage(lookId: string, image: string) {
   const { error } = await db().from('outfits').update({ image }).eq('id', lookId);
-  if (error) throw new JobError(archiveMessage('save', '룩북의 착샷', error));
+  if (error) throw new JobError(archiveMessage('save', '갤러리의 착샷', error));
 }

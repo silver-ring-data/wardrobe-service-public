@@ -6,7 +6,7 @@ const VARIANTS: Record<string, Record<string, string>> = {
 };
 // 화면 색은 이 변수만 쓴다. CSS에 색을 직접 적으면 테마가 바뀌어도 따라오지 않는다 (AGENTS.md 「테마」)
 const VARS = ['paper', 'surface', 'wall', 'ink', 'muted', 'line', 'wood', 'wood-light', 'metal', 'soft', 'white', 'accent'];
-export const THEMES: [string, string, string][] = [['natural', '아이보리 · 월넛', ''], ['gallery', '화이트 갤러리', 'gallery'], ['noir', '누아르 월넛', 'noir']];
+export const THEMES: [string, string, string][] = [['natural', '아이보리 · 월넛', ''], ['gallery', '화이트', 'gallery'], ['noir', '누아르 월넛', 'noir']];
 
 /** 스타일링 룸의 손글씨 이름 메모 표시 여부. CSS가 html[data-notes]로 켜고 끈다. */
 export function applyNotes(on: boolean) {

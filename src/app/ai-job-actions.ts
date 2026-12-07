@@ -336,7 +336,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await adminClient().from('outfits')
       .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
-    if (error) return { ok: false, error: archiveMessage('save', '룩북의 착샷', error) };
+    if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착샷', error) };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });
     return { ok: true, id: data.id };
