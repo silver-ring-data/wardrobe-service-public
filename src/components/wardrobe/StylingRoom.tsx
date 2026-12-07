@@ -126,8 +126,8 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
   const tags = (
     <div className="dock-tags" inert={inert} aria-hidden={inert}>
-      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에<br />저장</button>
-      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디<br />추천</button>
+      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
+      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
       <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
     </div>
   );

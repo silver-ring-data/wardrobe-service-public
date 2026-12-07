@@ -66,12 +66,12 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .table-edit { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font-size: 11px; cursor: pointer; }
 .table-edit:hover { border-color: var(--wood-light); }
 
-/* 행거 진열 (ListView의 HangerStore): 요청서 1-1의 v4 그림. 위는 오크 상단바(툴바), 그 아래 밝은 벽에 줄마다 끝이 말린 행거 하나.
+/* 행거 진열 (ListView의 HangerStore): 요청서 1-1의 v4 그림. 위는 오크 상단바(툴바), 그 아래 갤러리 · 입구와 같은 벽지에 줄마다 끝이 말린 행거 하나.
    아래 턱과 바닥은 세로 스크롤 밖에 고정한다. 왼쪽 벽에 은방울꽃 벽등, 바닥 구석에 팜파스 화병 · 모자 상자를 뒤에 덤으로 둔다(옷을 가리지 않는 왼쪽 여백).
    칸 크기는 바둑판(.product-grid)과 같고(한 줄 수는 HangerStore가 폭으로 정한다), 줄 높이는 232px로 고정한다. 빛은 입구와 같이 앞 왼쪽 창에서 온다.
    --at(지금 중분류 번호)만큼 바닥 무늬도 옆으로 밀어, 칸을 옮길 때 매장이 같이 움직여 보이게 한다 */
 .hanger-store { --rail-ink: rgb(58 38 20 / .28); --gap: 14px; --row: 232px; --slide: calc(var(--at, 0) * -1040px); position: relative; padding-bottom: 64px; overflow: hidden;
-  background: radial-gradient(110% 70% at 12% 0%, rgb(255 238 210 / .5), transparent 70%), repeating-linear-gradient(118deg, transparent 0 160px, rgb(255 247 232 / .38) 160px 250px, transparent 250px 460px), url(/interiors/wardrobe-wall-tile-v2.webp) 0 0 / 256px 256px repeat, var(--paper); }
+  background: radial-gradient(110% 70% at 12% 0%, rgb(255 238 210 / .5), transparent 70%), repeating-linear-gradient(118deg, transparent 0 160px, rgb(255 247 232 / .38) 160px 250px, transparent 250px 460px), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 은방울꽃 벽등 */
 .hanger-store::before { content: ""; position: absolute; z-index: 1; left: 12px; top: 56px; width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px -2px 3px var(--rail-ink)); pointer-events: none; }
 /* 중분류 칸을 가로로 늘어놓고, 고른 칸으로 옆으로 미끄러진다. 칸 안에서만 아래로 스크롤한다 */
