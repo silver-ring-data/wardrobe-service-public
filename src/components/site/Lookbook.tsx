@@ -146,7 +146,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       if (!r.ok) return setMsg('표지를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
       setShowcaseIds(r.ids ?? []);
     }
-    setMsg(on ? `「${l.title}」을 룩북 표지로 올려 두었어요.` : `「${l.title}」을 표지에서 내렸어요. 표지는 가장 최근 룩으로 돌아가요.`);
+    setMsg(on ? `「${l.title}」을 표지로 올려 두었어요.` : `「${l.title}」을 표지에서 내렸어요. 표지는 가장 최근 룩으로 돌아가요.`);
   };
   const rename = async (l: StoredLook, title: string) => {
     const t = title.trim().slice(0, 60);
