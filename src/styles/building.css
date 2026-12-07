@@ -702,7 +702,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
    건물(655×1000)의 층 경계: 옥상 0~16.5% · 5층 ~32% · 4층 ~46.5% · 3층 ~61% · 2층 ~76.5% · 1층 ~100% */
 /* 입구는 한 화면이라 페이지를 스크롤하지 않고, 오른쪽 스크롤바 자리도 비우지 않는다 */
 html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
-.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --scene: brightness(1); --wall-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .24); --cast: drop-shadow(var(--sun-x) var(--sun-y) .6cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --scene: brightness(1); --wall-tint: transparent; --sun-x: 2.6cqh; --sun-y: -1.2cqh; --sun-shadow: rgb(58 38 20 / .26); --cast: drop-shadow(var(--sun-x) var(--sun-y) .6cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 html[data-theme=noir] .entrance-plan { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); --sun-shadow: rgb(0 0 0 / .45); }
 html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
 .plan-building { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); translate: -50% 0; filter: var(--cast); }
@@ -738,7 +738,7 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-tree img.is-b { transform-origin: 48% 43%; animation: plan-leaf 3.7s ease-in-out -1.2s infinite alternate; }
 .plan-tree img.is-c { transform-origin: 60% 48%; animation: plan-leaf 2.8s ease-in-out -.6s infinite alternate-reverse; }
 .plan-tree.is-left { left: calc(50% - 98cqh); }
-.plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; --cast: drop-shadow(-1.2cqh -.8cqh .6cqh var(--sun-shadow)); }  /* 좌우를 뒤집었으므로 그림자의 가로 방향도 뒤집어야 화면에서 오른쪽으로 진다 */
+.plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; --cast: drop-shadow(-2.6cqh -1.2cqh .6cqh var(--sun-shadow)); }  /* 좌우를 뒤집었으므로 그림자의 가로 방향도 뒤집어야 화면에서 오른쪽으로 진다 */
 @keyframes plan-tree-sway { from { rotate: -.4deg; } to { rotate: .6deg; } }
 @keyframes plan-leaf { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
 /* 차양 물결 자락(483×26): 건물 그림의 (94, 806)에 겹치고, 위쪽 꿰맨 선을 축으로 바람에 살랑인다 */
@@ -749,7 +749,7 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 @media (prefers-reduced-motion: reduce) { .plan-tree, .plan-tree img, .plan-valance { animation: none; } }
 .plan-lamp { bottom: calc(var(--base) - 1cqh); height: 26cqh; }
 /* 바로 뒤 화단에 지는 그림자: 어두운 잎 위에서는 .24로는 보이지 않으므로, 가까운 물체답게 덜 흐리고 조금 진하게 한다 */
-.plan-lamp, .plan-bench { --cast: drop-shadow(1.2cqh -.8cqh .2cqh rgb(40 28 15 / .4)); }
+.plan-lamp, .plan-bench { --cast: drop-shadow(2cqh -1cqh .25cqh rgb(40 28 15 / .4)); }
 .plan-lamp.is-left { left: calc(50% - 31.5cqh); }
 .plan-lamp.is-right { left: calc(50% + 26.5cqh); }
 .plan-planter { bottom: calc(var(--base) - 1.5cqh); height: 11cqh; }
