@@ -8,8 +8,8 @@ import { applyDesk, applyNotes, applyTheme } from './theme';
 import { NAV } from './PageFade';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
-// 매장 층 순서(1층 컨시어지 → 2~5층 옷장 → 옥상 살롱)로 두고, 매장 밖 화면인 소비 패턴은 끝에 둔다. 입구는 로고로 간다
-const LINKS: [Page, string, string][] = [['ai', '/ai', '컨시어지'], ['wardrobe', '/wardrobe', '옷장'], ['lookbook', '/lookbook', '룩북'], ['insights', '/insights', '소비 패턴']];
+// 매장 층 순서(1층 컨시어지 → 2~5층 옷장 → 옥상 갤러리)로 두고 이름 위에 층을 작게 적는다. 매장 밖 화면인 소비 패턴은 층 없이 끝에 둔다. 입구는 로고로 간다
+const LINKS: [Page, string, string, string?][] = [['ai', '/ai', '컨시어지', '1F'], ['wardrobe', '/wardrobe', '옷장', '2–5F'], ['lookbook', '/lookbook', '갤러리', 'RF'], ['insights', '/insights', '소비 패턴']];
 // 내 정보·설정은 개인 화면이라 메뉴가 아니라 오른쪽 끝 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
@@ -75,9 +75,9 @@ export function SiteHeader() {
         <Link transitionTypes={NAV} className="brand" href="/">MAISON EUN</Link>
       </div>
       <nav aria-label="주 메뉴">
-        {LINKS.map(([p, href, label]) => (
+        {LINKS.map(([p, href, label, floor]) => (
           <Link transitionTypes={NAV} key={p} href={href} aria-current={active === p ? 'page' : undefined}
-            onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{label}</Link>
+            onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{floor && <small>{floor}</small>}{label}</Link>
         ))}
       </nav>
       <div className="topbar-side">

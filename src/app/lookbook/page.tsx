@@ -7,7 +7,7 @@ import { getRole } from '@/lib/auth-server';
 import { Lookbook } from '@/components/site/Lookbook';
 import { PageFade } from '@/components/site/PageFade';
 
-export const metadata: Metadata = { title: '룩북 · 살롱' };
+export const metadata: Metadata = { title: '갤러리 · 룩북' };
 
 // ?look=<룩 id>: 그 룩의 쪽을 펼친 채로 연다 (컨시어지 「룩북에서 보기」)
 async function LookbookData({ look }: { look: Promise<string | undefined> }) {
