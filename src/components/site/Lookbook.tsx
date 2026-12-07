@@ -17,7 +17,6 @@ import { NAV } from './PageFade';
 // 쪽 순서: 표지 → 목차(인덱스, 룩이 많으면 여러 펼친 면) → 룩마다 펼친 면 하나. 할 일 버튼과 쪽 넘기기는 지면 안(룩 면 글 끝, 아래 모서리)에 둔다.
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
-const WINDOW_MAX = 2;
 const ALL = 'all';
 /** 검색 결과로 펼친 권 (저장하지 않는다) */
 const SEARCH = 'search';
@@ -140,14 +139,14 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const toggleWindow = async (l: StoredLook) => {
     const on = !inWindow(l);
     if (dataMode === 'local') {
-      // 로컬 모드에는 쇼윈도 저장이 없다. 화면 확인용으로 이 화면에서만 걸었다 내린다
-      setShowcaseIds(on ? [l.id, ...showcase].slice(0, WINDOW_MAX) : showcase.filter(id => id !== l.id));
+      // 로컬 모드에는 표지 저장이 없다. 화면 확인용으로 이 화면에서만 바꾼다
+      setShowcaseIds(on ? [l.id] : []);
     } else {
       const r = await setShowcase(l.id, on);
-      if (!r.ok) return setMsg('쇼윈도를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
+      if (!r.ok) return setMsg('표지를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
       setShowcaseIds(r.ids ?? []);
     }
-    setMsg(on ? `「${l.title}」을 입구 쇼윈도에 걸었어요.` : `「${l.title}」을 쇼윈도에서 내렸어요.`);
+    setMsg(on ? `「${l.title}」을 표지로 올려 두었어요.` : `「${l.title}」을 표지에서 내렸어요. 표지는 가장 최근 룩으로 돌아가요.`);
   };
   const rename = async (l: StoredLook, title: string) => {
     const t = title.trim().slice(0, 60);
@@ -236,7 +235,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       </div>
     </form>
     : <div className="mag-actions">
-    {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '쇼윈도에서 내리기' : '쇼윈도에 걸기'}</button>}
+    {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '표지에서 내리기' : '표지로 쓰기'}</button>}
     {list.length > 0 && <button type="button" className={readOnly || inWindow(l) ? 'mag-action is-primary' : 'mag-action'} onClick={() => reuse(l)}>Styling room에 담기</button>}
     {!readOnly && dataMode === 'supabase' && list.length > 0 && <button type="button" className="mag-action" onClick={() => shot.open({ look_id: l.id, title: l.title, item_ids: list.map(it => it.id) })}>착샷 다시 만들기</button>}
     {!readOnly && dataMode === 'supabase' && list.length > 1 && <button type="button" className="mag-action" onClick={() => setConsulting(l.id)}>코디 상담 받기</button>}
@@ -276,7 +275,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           {lookActions(l, list)}
         </div>
         {corner('right', folio + 1)}
-        {inWindow(l) && <span className="mag-ribbon" title="입구 쇼윈도에 걸린 룩"><span className="sr-only">입구 쇼윈도에 걸린 룩</span></span>}
+        {inWindow(l) && <span className="mag-ribbon" title="표지로 쓴 룩"><span className="sr-only">표지로 쓴 룩</span></span>}
       </section>
     </>;
   };

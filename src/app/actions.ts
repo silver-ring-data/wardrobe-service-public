@@ -115,23 +115,23 @@ export async function deleteLook(id: string): Promise<Result> {
   return { ok: true };
 }
 
-/** 입구 쇼윈도에 거는 룩북 코디 (최대 2개, app_state key 'showcase'). 고른 게 모자라면 입구가 최근 착샷으로 채운다 */
+/** 룩북 표지로 쓰는 룩 (하나, app_state key 'showcase'). 예전 쇼윈도 값이 두 개면 나중에 건 것을 쓴다 */
 export async function getShowcase(): Promise<string[]> {
   if (!supabaseEnabled() || !(await isAuthed())) return [];
   const { data } = await adminClient().from('app_state').select('value').eq('key', 'showcase').maybeSingle();
   const ids = (data?.value as { ids?: unknown } | null)?.ids;
-  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 2) : [];
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(-1) : [];
 }
 
-/** 쇼윈도에 걸거나 내린다. 이미 두 개가 걸려 있으면 먼저 건 것을 내린다 */
+/** 룩북 표지로 쓰거나 내린다. 표지는 하나라서 새로 쓰면 앞의 것을 내린다 */
 export async function setShowcase(lookId: string, on: boolean): Promise<Result & { ids?: string[] }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '고를 수 없는 코디예요.' };
   const now = (await getShowcase()).filter(id => id !== lookId);
-  const ids = on ? [...now, lookId].slice(-2) : now;
+  const ids = on ? [lookId] : now;
   const { error } = await adminClient().from('app_state').upsert({ key: 'showcase', value: { ids }, updated_at: new Date().toISOString() });
-  return error ? { ok: false, error: archiveMessage('save', '쇼윈도', error) } : { ok: true, ids };
+  return error ? { ok: false, error: archiveMessage('save', '표지', error) } : { ok: true, ids };
 }
 
 /** 살롱 책꽂이의 권: 주인이 착샷을 골라 엮은 묶음(계절, 분위기 등). 전체 착샷 권은 저장하지 않는다 */

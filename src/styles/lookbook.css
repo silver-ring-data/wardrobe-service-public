@@ -174,7 +174,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-credit-where{font-size:11px;color:var(--muted)}
 .mag-credits button:hover .mag-credit-name{text-decoration:underline;text-underline-offset:3px}
 
-/* 쇼윈도에 건 룩: 책갈피 리본이 독서대 받침 앞으로 늘어진다 */
+/* 표지로 쓴 룩: 책갈피 리본이 독서대 받침 앞으로 늘어진다 */
 .mag-ribbon{position:absolute;top:-4px;right:14px;z-index:2;width:12px;height:calc(100% + 22px);background:var(--wood-light);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 9px),0 100%)}
 
 /* 표지: 위 마스트헤드, 가운데 착샷(위아래 글 사이를 채운다), 아래 표지 문구 */
