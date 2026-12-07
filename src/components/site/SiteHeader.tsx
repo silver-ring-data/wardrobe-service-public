@@ -8,8 +8,8 @@ import { applyDesk, applyNotes, applyTheme } from './theme';
 import { NAV } from './PageFade';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
-// 쇼윈도(1층)는 로고와 옷장의 층 탭으로 가므로 메뉴에는 두지 않는다
-const LINKS: [Page, string, string][] = [['wardrobe', '/wardrobe', '옷장'], ['ai', '/ai', '컨시어지'], ['lookbook', '/lookbook', '룩북'], ['insights', '/insights', '소비 패턴']];
+// 매장 층 순서(1층 컨시어지 → 2~5층 옷장 → 옥상 살롱)로 두고, 매장 밖 화면인 소비 패턴은 끝에 둔다. 입구는 로고로 간다
+const LINKS: [Page, string, string][] = [['ai', '/ai', '컨시어지'], ['wardrobe', '/wardrobe', '옷장'], ['lookbook', '/lookbook', '룩북'], ['insights', '/insights', '소비 패턴']];
 // 내 정보·설정은 개인 화면이라 메뉴가 아니라 오른쪽 끝 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
