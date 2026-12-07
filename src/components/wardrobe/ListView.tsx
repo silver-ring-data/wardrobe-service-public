@@ -108,7 +108,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length && !edit ? <HangerStore api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -129,6 +129,42 @@ export function ListView({ api }: { api: Api }) {
           })}
         </ul>
       ) : <p className="empty">{deletedView ? '삭제한 상품이 없어요.' : '조건에 맞는 옷이 없어요.'}</p>}
+    </div>
+  );
+}
+
+/** 행거에 거는 옷 수 (한 줄) */
+const PER_RAIL = 4;
+
+/**
+ * 행거 진열: 바둑판 보기 대신 옷을 행거 줄에 4벌씩 건다. 맨 위에 오크 장식이 한 번, 그 아래로 줄마다 행거가 이어지고
+ * 옷이 많으면 이 칸 안에서만 아래로 스크롤한다. 옷을 누르면 Styling room에 담거나 뺀다. 이름은 Styling room에만 보인다.
+ * 줄 높이는 그 줄에서 가장 긴 옷에 맞춰진다(사진 비율 그대로). 편집(일괄 선택) 중에는 바둑판 카드를 쓴다.
+ */
+function HangerStore({ api, items }: { api: Api; items: Item[] }) {
+  const rails: Item[][] = [];
+  for (let i = 0; i < items.length; i += PER_RAIL) rails.push(items.slice(i, i + PER_RAIL));
+  return (
+    <div className="hanger-store">
+      <div className="hanger-cornice" aria-hidden />
+      {rails.map((rail, r) => (
+        <div className="hanger-rail-row" key={r}>
+          <span className="hanger-rail" aria-hidden />
+          <ul className="hanger-items">
+            {rail.map(it => {
+              const sel = api.isSelected(it.id);
+              return (
+                <li key={it.id}>
+                  <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
+                    aria-label={`${it.name} ${sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}`} onClick={() => api.toggleSelection(it.id)}>
+                    <Photo it={it} />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 }
