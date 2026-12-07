@@ -325,13 +325,12 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout[data-styling-open=true] > section.styling-panel.styling-bar { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
   /* 서랍과 손잡이 높이는 컨시어지 서랍(무대 164px 아래)과 같게 둔다 */
   .building-layout .styling-toggle { top: calc(var(--building-header) + 228px); }
-  /* 서랍 머리: 서랍과 같은 린넨 면(왼쪽 위 둥근 모서리)을 상단바 아래부터 서랍 위까지 이어 깔고, 그 위에 담은 옷으로 할 일 버튼 셋을 둔다.
-     서랍과 함께 밀려 나온다. 머리와 서랍이 한 장으로 보이도록 서랍 쪽 둥근 모서리는 없앤다 */
-  .building-layout .dock-tags { position: fixed; z-index: 65; right: 0; top: calc(var(--building-header) + 64px); width: var(--room-w); height: 128px; box-sizing: border-box; padding: 0 18px 0 24px; display: flex; align-items: center; gap: 8px;
-    border-top-left-radius: 28px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
+  /* 서랍 뒤 판: 서랍(컨시어지와 같은 모양) 뒤에 한 톤 어두운 린넨 판을 한 장 더 깐다. 상단바 아래부터 바닥까지 이어지고,
+     서랍 위로 드러난 윗부분에 담은 옷으로 할 일 버튼 셋을 둔다. 서랍과 함께 밀려 나온다 */
+  .building-layout .dock-tags { position: fixed; z-index: 64; right: 0; top: calc(var(--building-header) + 64px); bottom: 0; width: var(--room-w); box-sizing: border-box; padding: 44px 18px 0 24px; display: flex; align-items: flex-start; gap: 8px;
+    border-top-left-radius: 28px; background: linear-gradient(rgb(70 50 30 / .07), rgb(70 50 30 / .07)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
     transform: translateX(100%); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
   .building-layout[data-styling-open=true] .dock-tags { transform: none; }
-  body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { border-top-left-radius: 0; }
   .dock-tag { flex: 1; min-height: 40px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .55); color: var(--ink); font-size: 12px; line-height: 1.3; cursor: pointer; transition: background .2s, border-color .2s; }
   .dock-tag:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
   .dock-tag:disabled { color: var(--muted); opacity: .6; cursor: default; }
