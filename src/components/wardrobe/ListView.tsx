@@ -1,4 +1,6 @@
 'use client';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
@@ -133,39 +135,60 @@ export function ListView({ api }: { api: Api }) {
   );
 }
 
+/** 중분류의 매장 이름 (신발 · 가방은 두 중분류를 하나로 묶는다) */
+const GROUP_EN: Record<string, string> = { shoes: 'Shoes', bags: 'Bags' };
+const segOrder = (seg: string) => CATS.findIndex(c => c[0] === seg);
+
 /**
- * 행거 진열: 바둑판 보기 대신 옷을 종류별(categoryGroup) 행거에 건다. 맨 위에 오크 장식이 한 번, 그 아래로 종류마다 이름과 행거 줄이 이어지고
- * 옷이 많으면 이 칸 안에서만 아래로 스크롤한다. 칸 크기는 바둑판과 같아 한 줄에 들어가는 수는 폭에 따라 바뀐다.
- * 옷을 누르면 Styling room에 담거나 뺀다. 이름은 Styling room에만 보인다. 편집(일괄 선택) 중에는 바둑판 카드를 쓴다.
+ * 행거 진열: 바둑판 보기 대신 옷을 중분류(categoryGroup)마다 한 칸씩 행거에 건다. 매장은 옆으로 길어서, 중분류 칸을 가로로 늘어놓고
+ * 옷장 층 줄의 중분류 탭(#list-tabs)을 누르면 그 칸으로 옆으로 옮겨 간다. 칸 안에서는 아래로 스크롤한다.
+ * 칸 크기는 바둑판과 같아 한 줄에 들어가는 수는 폭에 따라 바뀐다. 옷을 누르면 Styling room에 담거나 뺀다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function HangerStore({ api, items }: { api: Api; items: Item[] }) {
-  const groups = new Map<string, { label: string; items: Item[] }>();
+  const map = new Map<string, { label: string; en: string; order: number; items: Item[] }>();
   for (const it of items) {
     const g = categoryGroup(it.seg);
-    if (!groups.has(g.key)) groups.set(g.key, { label: g.label, items: [] });
-    groups.get(g.key)!.items.push(it);
+    if (!map.has(g.key)) map.set(g.key, { label: g.label, en: GROUP_EN[g.key] ?? cat(it.seg)![3], order: segOrder(it.seg), items: [] });
+    map.get(g.key)!.items.push(it);
   }
+  const groups = [...map].sort((a, b) => a[1].order - b[1].order);
+  const [pick, setPick] = useState('');
+  const at = Math.max(0, groups.findIndex(([k]) => k === pick));
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // 탭 자리는 옷장 층 줄에 있다. 그려진 뒤에 찾는다
+  useEffect(() => { const r = requestAnimationFrame(() => setSlot(document.getElementById('list-tabs'))); return () => cancelAnimationFrame(r); }, []);
+  const tabs = (
+    <nav className="hanger-tabs" aria-label="중분류">
+      {groups.map(([key, g], i) => (
+        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => setPick(key)}>
+          <b>{g.en}</b><span>{g.label}</span><small>{g.items.length}</small>
+        </button>
+      ))}
+    </nav>
+  );
   return (
     <div className="hanger-store">
+      {slot && createPortal(tabs, slot)}
       <div className="hanger-cornice" aria-hidden />
-      {[...groups].map(([key, g]) => (
-        <section className="hanger-group" key={key} aria-label={g.label}>
-          <h3>{g.label}<small>{g.items.length}</small></h3>
-          <ul className="hanger-items">
-            {g.items.map(it => {
-              const sel = api.isSelected(it.id);
-              return (
-                <li key={it.id}>
-                  <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
-                    aria-label={`${it.name} ${sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}`} onClick={() => api.toggleSelection(it.id)}>
-                    <Photo it={it} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
+      <div className="hanger-track" style={{ translate: `${-100 * at}% 0` }}>
+        {groups.map(([key, g], i) => (
+          <section className="hanger-group" key={key} aria-label={g.label} inert={i !== at}>
+            <ul className="hanger-items">
+              {g.items.map(it => {
+                const sel = api.isSelected(it.id);
+                return (
+                  <li key={it.id}>
+                    <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
+                      aria-label={`${it.name} ${sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}`} onClick={() => api.toggleSelection(it.id)}>
+                      <Photo it={it} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
