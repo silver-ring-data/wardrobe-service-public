@@ -66,7 +66,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [mode, setModeState] = useState<Mode>('boutique');
   const [listView, setListViewState] = useState<ListViewKind>('grid');
   // 처음엔 닫힌 상태로 그린다. 열린 채로 시작하면 모바일에서 첫 1초 동안 패널이 진열장 위를 덮어 옷이 눌리지 않는다
-  const [stylingOpen, setStylingOpen] = useState(false);
+  const [stylingOpen, setStylingOpen] = useState(true);
   const [query, setQuery] = useState('');
   const [boutiqueFilter, setBoutiqueFilter] = useState<BoutiqueFilter>(EMPTY_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -537,8 +537,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
           {isWindow ? '1F 쇼윈도' : mode === 'list' ? '목록 보기' : `${boutiqueList.length}점 · ${query ? '검색 결과' : '상품컷으로 정리한 컬렉션'}`}
         </p>
       </section>
-      {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} aria-label={stylingOpen ? "Styling Room 닫기" : "Styling Room 열기"} onClick={toggleStyling}>{stylingOpen ? ">>" : "<<"}</button>}
-      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen}
+      {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
+      {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
+      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}

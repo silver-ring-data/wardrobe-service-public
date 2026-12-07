@@ -349,27 +349,47 @@ body:is([data-floor="2"], [data-floor="3"], [data-floor="4"], [data-floor="5"]) 
   translate: 0 calc(-7px * var(--k, 1));
 }
 
-.wardrobe-layout { --styling-width: clamp(300px, 28vw, 460px); }
+/* Styling room 서랍: 컨시어지 서랍(letters.css의 coord-dock)과 같은 린넨 판 · 탭 손잡이 · 서류철 칸.
+   PC에서는 매장 칸을 서랍 폭만큼 줄여 옷을 가리지 않는다 */
+.wardrobe-layout { --styling-width: 340px; --scene: brightness(1); --wall-tint: transparent; }
+html[data-theme=noir] .wardrobe-layout { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
+html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
 
 .styling-toggle {
   position: fixed;
   z-index: 26;
-  inset: 50% 0 auto auto;
-  transform: translateY(-50%);
-  min-width: 36px;
-  min-height: 44px;
-  padding: 0 7px;
-  border: 1px solid #624c3938;
-  border-radius: 8px 0 0 8px;
-  background: var(--paper, #f5f2ec);
-  color: var(--ink, #362b22);
+  right: 0;
+  top: 200px;
+  width: 32px;
+  height: 120px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  writing-mode: vertical-rl;
+  border: 0;
+  background: url(/interiors/consult-dock-tab-v1.webp) center / 100% 100%;
+  filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2));
+  color: var(--ink);
+  font: 500 13px/1 'Cormorant Garamond', serif;
+  letter-spacing: .1em;
   cursor: pointer;
-  transition: right .25s ease;
+  transition: right .35s cubic-bezier(.2, .7, .2, 1);
 }
+.styling-toggle:hover, .styling-toggle[aria-expanded=true] { color: var(--wood); }
 
 .wardrobe-layout[data-styling-open=true] > .styling-toggle {
   right: var(--styling-width);
 }
+
+.wardrobe-dock::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; filter: var(--scene); }
+.wardrobe-dock .dock-head { display: flex; }
+.wardrobe-dock .dock-head span { margin-left: auto; display: flex; gap: 4px; }
+.wardrobe-dock .board-stage { align-self: stretch; flex: none; background: none; }
+/* 재료 탭과 같은 서류철 탭: 고른 탭은 아래 칸과 같은 색으로 이어진다 */
+.wardrobe-dock .board-tabs { display: flex; gap: 3px; padding: 0 4px; margin: 4px 0 -12px; position: relative; z-index: 1; }
+.wardrobe-dock .board-tabs button { padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); color: var(--ink); font-size: 12px; box-shadow: 0 -1px 2px rgb(58 38 20 / .1); }
+.wardrobe-dock .board-pane { padding: 12px; border-radius: 0 8px 8px 8px; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); box-shadow: 0 1px 3px rgb(58 38 20 / .14); }
+.wardrobe-dock .board-empty, .wardrobe-dock .detail-empty { margin: 0; font-size: 12px; color: var(--muted); }
 
 @media (min-width: 1000px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout[data-styling-open=true] {
@@ -392,32 +412,6 @@ body:is([data-floor="2"], [data-floor="3"], [data-floor="4"], [data-floor="5"]) 
   }
 
   .wardrobe-layout { --styling-width: min(380px, 88vw); }
-}
-
-@media (min-width: 1000px) {
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar.styling-panel {
-    padding-top: 0;
-    gap: 0;
-    border-inline-start: 0;
-    background: var(--paper, #f5f2ec);
-  }
-
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .styling-heading h2 {
-    margin: 0;
-    font-size: 24px;
-  }
-
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .styling-heading :is(.eyebrow, p),
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .selected-heading {
-    display: none;
-  }
-
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .styling-actions { margin-top: 12px; }
-}
-@media (min-width: 1000px) {
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .fitting-room {
-    margin-top: max(0px, calc(var(--stage-height) * .08 - 28px));
-  }
 }
 
 body:not(.is-showwindow) .wardrobe-layout > .styling-panel {
@@ -449,17 +443,6 @@ body:not(.is-showwindow) .wardrobe-layout[data-styling-open=true] > .styling-pan
 }
 .wardrobe-layout { overflow-x: clip; }
 
-@media (min-width: 1000px) {
-  body[data-mode=boutique]:not(.is-showwindow) .wardrobe-layout > .styling-panel {
-    container-type: size;
-    overflow: visible;
-  }
-
-  body[data-mode=boutique]:not(.is-showwindow) .styling-bar .fitting-room {
-    width: min(100%, clamp(140px, calc((100dvh - 300px) * 106 / 150), 428px));
-    margin-inline: auto;
-  }
-}
 .fitting-slot:hover,
 .fitting-slot:focus-within {
   z-index: 10 !important;

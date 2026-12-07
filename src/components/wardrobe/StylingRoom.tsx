@@ -86,8 +86,8 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void;
+export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -140,21 +140,26 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
     </div>
   );
   return <>
-    <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
-      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르시면 이곳에 담아 드려요.</p>
-        {/* 담은 옷 모두 빼기(구경 모드에서는 없다) · 크게 보기 */}
-        {chosen.length > 0 && !api.readOnly && <button type="button" className="fitting-zoom" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
-        {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}</div>
-      <section className="selected-section">
-        <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
-        <div className="fitting-stage">
-          <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
-        </div>
-        {roomActions}
-      </section>
-      {detail && <section className="room-detail" aria-label="고른 아이템">
-        {detail}
-      </section>}
+    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 위에 담은 옷 무대, 그 아래 서류철 탭 칸에 고른 옷의 상세를 둔다.
+        서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기 · 접기만 둔다 */}
+    <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
+      <div className="dock-head">
+        <span>
+          {chosen.length > 0 && !api.readOnly && <button type="button" className="quiet" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
+          {occupied.length > 0 && <button type="button" className="quiet" onClick={() => setBoard(true)}>크게 보기</button>}
+          {onFold && <button type="button" className="quiet" onClick={onFold}>접기</button>}
+        </span>
+      </div>
+      <div className="board-stage">
+        <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
+      </div>
+      {roomActions}
+      <div className="board-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true">옷 상세</button>
+      </div>
+      <div className="board-pane room-detail" role="tabpanel" aria-label="고른 아이템">
+        {detail ?? <p className="board-empty">옷을 누르시면 이곳에 자세히 보여 드려요.</p>}
+      </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">
