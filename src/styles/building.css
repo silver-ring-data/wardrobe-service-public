@@ -748,6 +748,8 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 @keyframes plan-valance { 0% { transform: scaleY(1) skewX(0deg); } 50% { transform: scaleY(1.08) skewX(-1.5deg); } 100% { transform: scaleY(.97) skewX(1deg); } }
 @media (prefers-reduced-motion: reduce) { .plan-tree, .plan-tree img, .plan-valance { animation: none; } }
 .plan-lamp { bottom: calc(var(--base) - 1cqh); height: 26cqh; }
+/* 바로 뒤 화단에 지는 그림자: 어두운 잎 위에서는 .24로는 보이지 않으므로, 가까운 물체답게 덜 흐리고 조금 진하게 한다 */
+.plan-lamp, .plan-bench { --cast: drop-shadow(1.2cqh -.8cqh .2cqh rgb(40 28 15 / .4)); }
 .plan-lamp.is-left { left: calc(50% - 31.5cqh); }
 .plan-lamp.is-right { left: calc(50% + 26.5cqh); }
 .plan-planter { bottom: calc(var(--base) - 1.5cqh); height: 11cqh; }
