@@ -42,6 +42,13 @@ function Tree({ side }: { side: 'left' | 'right' }) {
   );
 }
 
+/** 바닥 그림자: 땅에 서는 소품의 밑동 자리 (건물 가운데에서 떨어진 cqh, 폭 cqh, 바닥선에서 올린 cqh) */
+const FEET = [
+  { cx: -28.95, w: 6, b: -1.2 }, { cx: 29.05, w: 6, b: -1.2 },        // 가로등
+  { cx: -19.45, w: 10, b: -1.7 }, { cx: 19.55, w: 10, b: -1.7 },      // 화분
+  { cx: -40.35, w: 15, b: -2.2 }, { cx: 40.35, w: 15, b: -2.2 },      // 벤치
+];
+
 export function Entrance() {
   return (
     <main className="entrance-plan" aria-label="매장 입구">
@@ -57,6 +64,7 @@ export function Entrance() {
       <span className="plan-fence is-right" aria-hidden />
       <span className="plan-hedge is-left" aria-hidden />
       <span className="plan-hedge is-right" aria-hidden />
+      {FEET.map((f, i) => <span key={i} className="plan-foot" aria-hidden style={{ '--cx': f.cx, '--w': f.w, '--b': f.b } as CSSProperties} />)}
       <img className="plan-prop plan-lamp is-left" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-lamp is-right" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <div className="plan-building">
