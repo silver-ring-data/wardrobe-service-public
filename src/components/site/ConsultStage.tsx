@@ -235,8 +235,9 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
         {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" hidden={walk.frame !== f} draggable={false} />)}
       </div>}
       <img className="stage-chair" src={`${ART}consult-stage-chair-v3.webp`} alt="" draggable={false} />
-      {/* 스타일리스트 그림자: 같은 자세 그림을 흐린 그늘로 한 겹 깔고 등받이 윗선 아래(등받이 · 책상)만 보인다. 귀 쪽 벽에는 지지 않는다 */}
-      {!walk && <img className="stage-stylist-shade" src={`${RABBIT}${SEATED[seat]}.webp`} alt="" data-tall={seat === TALL || undefined} draggable={false} />}
+      {/* 스타일리스트 그림자: 같은 자세 그림을 흐린 그늘로 한 겹 깔고 등받이 윗선 아래(등받이 · 책상)만 보인다. 귀 쪽 벽에는 지지 않는다.
+          자세마다 그늘을 미리 깔아 두고 보이기만 바꾼다. 필터와 마스크가 걸린 그림의 주소를 바꾸면 그늘이 짙게 다시 그려지기 때문이다 */}
+      {!walk && SEATED.map((f, k) => <img key={f} className="stage-stylist-shade" src={`${RABBIT}${f}.webp`} alt="" hidden={seat !== k} data-tall={k === TALL || undefined} draggable={false} />)}
       {!walk && (() => {
         const frames = SEATED.map((f, k) => <img key={f} className="stage-stylist" src={`${RABBIT}${f}.webp`} alt={k === 0 && !stylist ? '담당 스타일리스트' : ''} hidden={seat !== k} data-tall={k === TALL || undefined} draggable={false} />);
         return stylist

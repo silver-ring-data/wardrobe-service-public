@@ -550,7 +550,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 /* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트의 그림자는 따로 깐 그늘 층(.stage-stylist-shade)이 등받이 · 책상에만 드리운다 */
 /* 스타일리스트는 책상 위 층이라 앞발이 책상 모서리에 걸친다. 그림(-v3)은 책상선 아래의 치마를 지워 앞발 · 소매 끝만 남겼다 */
 .stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) var(--contact); }
-.stage-stylist[hidden] { display: none; }
+:is(.stage-stylist, .stage-stylist-shade)[hidden] { display: none; }
 /* 편지 내미는 자세는 판이 아래로 80px 더 크다(299×560). 위 480px을 다른 자세와 같은 자리에 두고, 팔과 편지는 책상 모서리 너머 아래 내용 칸 위로 나온다 */
 :where(.consult-stage) :is(.stage-stylist, .stage-stylist-shade)[data-tall] { height: calc(137px * 560 / 480); bottom: calc(2px - 137px * 80 / 480); }
 /* 그늘 층: 스타일리스트와 같은 자리 · 크기에서 창빛 방향(오른쪽 아래)으로 밀고, 의자 등받이 윗선(그림 위에서 약 70px) 근처에서 위로 갈수록 옅어져 사라지게 한다(잘린 선이 보이지 않게) */
