@@ -8,8 +8,15 @@ import { applyDesk, applyNotes, applyTheme } from './theme';
 import { NAV } from './PageFade';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
-// 매장 층 순서(1층 컨시어지 → 2~5층 옷장 → 옥상 갤러리)로 두고 이름 위에 층을 작게 적는다. 매장 밖 화면인 소비 패턴은 층 없이 끝에 둔다. 입구는 로고로 간다
-const LINKS: [Page, string, string, string?][] = [['ai', '/ai', '컨시어지', '1F'], ['wardrobe', '/wardrobe', '옷장', '2–5F'], ['lookbook', '/lookbook', '갤러리', 'RF'], ['insights', '/insights', '소비 패턴']];
+// 매장 층 순서로 두고 이름 위에 층을 작게 적는다: 1층 컨시어지 | 2~5층 옷장의 각 층 | 옥상 갤러리 | 매장 밖 화면인 소비 패턴. 입구는 로고로 간다
+// 무리마다 세로줄로 나눈다. 옷장 층(floor 숫자)은 옷장 안에서는 페이지를 다시 열지 않고 그 층으로 옮긴다
+type NavLink = [Page, string, string, string?, number?];
+const GROUPS: NavLink[][] = [
+  [['ai', '/ai', '컨시어지', '1F']],
+  [['wardrobe', '/wardrobe#floor-2', '의류', '2F', 2], ['wardrobe', '/wardrobe#floor-3', '슈즈 · 백', '3F', 3], ['wardrobe', '/wardrobe#floor-4', '패션 소품', '4F', 4], ['wardrobe', '/wardrobe#floor-5', '주얼리', '5F', 5]],
+  [['lookbook', '/lookbook', '갤러리', 'RF']],
+  [['insights', '/insights', '소비 패턴']],
+];
 // 내 정보·설정은 개인 화면이라 메뉴가 아니라 오른쪽 끝 아이콘으로 둔다
 const ICONS: [Page, string, string, string][] = [
   ['profile', '/profile', '내 정보', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6'],
@@ -75,10 +82,13 @@ export function SiteHeader() {
         <Link transitionTypes={NAV} className="brand" href="/">MAISON EUN</Link>
       </div>
       <nav aria-label="주 메뉴">
-        {LINKS.map(([p, href, label, floor]) => (
-          <Link transitionTypes={NAV} key={p} href={href} aria-current={active === p ? 'page' : undefined}
-            onClick={e => { if (p === 'wardrobe') toFloor(e, 2); }}>{floor && <small>{floor}</small>}{label}</Link>
-        ))}
+        {GROUPS.map((links, g) => [
+          g > 0 && <span key={`sep-${g}`} className="nav-sep" aria-hidden />,
+          ...links.map(([p, href, label, tag, floor]) => (
+            <Link transitionTypes={NAV} key={href} href={href} aria-current={active === p && !floor ? 'page' : undefined}
+              onClick={e => { if (floor) toFloor(e, floor); }}>{tag && <small>{tag}</small>}{label}</Link>
+          )),
+        ])}
       </nav>
       <div className="topbar-side">
         <span className="account">PRIVATE WARDROBE</span>
