@@ -1,0 +1,16 @@
+{
+  "note": "매장 장면 그림의 기준 색이다. 새 그림은 재질마다 이 색을 평균으로 그린다(그늘·밝은 면은 이 색에서 밝기만 오르내린다). 값은 기준 그림에서 투명 픽셀을 빼고 잰 평균이다(2026-12-07).",
+  "colors": {
+    "oak": { "hex": "#A18166", "use": "나무 가구·문·창틀·액자 (밝은 면)", "from": "salon-lectern-board-v1.webp" },
+    "oak-deep": { "hex": "#906B4C", "use": "나무 받침·그늘진 면", "from": "salon-lectern-base-tile-v1.webp" },
+    "oak-grey": { "hex": "#7D695B", "use": "가로등·울타리·명패 테두리처럼 금속을 대신하는 무광 짙은 오크", "from": "entrance-lamp-v1-oak.webp" },
+    "cream": { "hex": "#CFC1B1", "use": "크림색 소품·도자기·돌 (밝은 면)", "from": "salon-bookend-l-v1.webp" },
+    "cream-shade": { "hex": "#A5947F", "use": "크림색의 그늘", "from": "salon-bookend-l-v1.webp" },
+    "stone": { "hex": "#D4C6B6", "use": "건물 돌벽·석재", "from": "entrance-boutique-v2-pump.webp" },
+    "desk": { "hex": "#CBBCAE", "use": "책상·선반의 밝은 나무 면", "from": "salon-desk-top-tile-v1.webp" },
+    "wall": { "hex": "#EBE6DB", "use": "패브릭 벽지 (그림이 놓이는 바탕)", "from": "salon-wall-tile-v1.webp" },
+    "paving": { "hex": "#DECAB0", "use": "바닥 돌", "from": "entrance-paving-tile-v1.webp" },
+    "green": { "hex": "#737152", "use": "잎·화단 (올리브 초록)", "from": "entrance-hedge-v2.webp" },
+    "burgundy": { "hex": "#763C36", "use": "천(차양·리본) 포인트 색, 한 장면에 한 군데만", "from": "entrance-awning-valance-v1.webp" }
+  }
+}

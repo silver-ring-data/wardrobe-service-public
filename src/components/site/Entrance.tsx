@@ -61,6 +61,7 @@ export function Entrance() {
       <img className="plan-prop plan-lamp is-right" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <div className="plan-building">
         <img src={`${ART}entrance-boutique-v2-pump.webp`} alt="Maison Eun 매장 건물" draggable={false} />
+        <span className="plan-awning-shade" aria-hidden />
         <img className="plan-valance" src={`${ART}entrance-awning-valance-v1.webp`} alt="" draggable={false} />
         {FLOORS.map(f => (
           <Link key={f.key} transitionTypes={NAV} className={`plan-spot is-${f.key}`} href={f.href} aria-label={`${f.no}F ${f.name} · ${f.desc}`} />
