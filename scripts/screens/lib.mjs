@@ -30,7 +30,7 @@ const go = async (page, path) => { await page.goto(BASE + path, { waitUntil: 'ne
 const esc = async page => { await page.keyboard.press('Escape'); await wait(page, 300); };
 /** 옷장 툴바의 보기 전환 (0 진열, 1 바둑판, 2 표) */
 const view = (page, n) => page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === '진열 보기'); b.parentElement.children[n].click(); }, n);
-const floor = (page, n) => page.evaluate(n => document.querySelectorAll('.floor-button')[n].click(), n);
+const floor = (page, n) => page.evaluate(n => document.querySelectorAll('.topbar nav a[href*="#floor-"]')[n].click(), n);
 const bag = (page, id) => page.locator(`.svc-mount[data-job="${id}"]`).click({ timeout: 4000 });
 
 /**

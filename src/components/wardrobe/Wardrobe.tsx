@@ -30,7 +30,6 @@ import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListView
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 /** 이미 받은 「옷장에 담기」 값(주소의 # 부분, 최근 20개). 같은 값으로 창을 다시 열지 않는다 */
 const CLIP_TAKEN_KEY = 'maison-clip-taken-list';
-const floorLabels = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 const reduceMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const floorFromHash = (fallback: number) => Number(location.hash.match(/^#floor-([2-5])$/)?.[1] || fallback);
 
@@ -41,7 +40,7 @@ const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matche
 
 export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
-  // 찜한 옷: 살까 고민하는 옷. 층 버튼 끝의 「찜」을 누르면 진열 자리에 보인다
+  // 찜한 옷: 살까 고민하는 옷. 층 줄의 「찜」을 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
   const [serverHeld, setServerHeld] = useState(initialHeld);
   if (initialHeld !== serverHeld) { setServerHeld(initialHeld); setHeld(initialHeld); }
@@ -256,8 +255,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     // 찜한 옷을 보고 있었으면 진열이 다시 그려진 뒤에 옮긴다
     if (document.getElementById('building-floor-' + f)) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
   }, []);
-  // 지금 층을 상단 메뉴에 알린다
-  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: floor })); }, [floor]);
+  // 지금 층을 상단 메뉴에 알린다 (층 선택은 상단 메뉴가 맡는다. 찜을 보는 동안은 층 없음)
+  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: holdOpen ? 0 : floor })); }, [floor, holdOpen]);
   // 상단 메뉴의 로고·옷장 링크는 옷장 안에서 층 이동이 된다
   useEffect(() => {
     const go = (e: Event) => changeFloor(Number((e as CustomEvent<number>).detail));
@@ -503,9 +502,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setOffsetMap({}); } }} />
         </label>
         <nav className="floor-nav" id="floors" aria-label="층 선택">
-          {floorLabels.map(([f, label]) => (
-            <button key={f} className="floor-button" data-floor={f} aria-current={!holdOpen && f === floor ? 'page' : undefined} onClick={() => changeFloor(+f)}><b>{f}F</b><span>{label}</span></button>
-          ))}
           {/* 찜: 층이 아니라 살까 고민하는 옷을 찜해 둔 자리. 누르면 진열 자리에 찜한 옷이 보인다 */}
           <button className="floor-button floor-hold" aria-current={holdOpen ? 'page' : undefined} onClick={() => { setHoldOpen(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><b>찜</b><span>{held.length}</span></button>
         </nav>
