@@ -16,7 +16,7 @@ import { ListView, ListFilterBar } from './ListView';
 import { AnalyzeDialog } from './AnalyzeDialog';
 import { FilterBar, boutiqueFields } from './FilterBar';
 import { EMPTY_FILTER, type BoutiqueFilter } from '@/lib/item-filter';
-import { FLOOR_EVENT } from '@/components/site/SiteHeader';
+import { FLOOR_EVENT, FLOOR_NOW_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
@@ -256,6 +256,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     // 찜한 옷을 보고 있었으면 진열이 다시 그려진 뒤에 옮긴다
     if (document.getElementById('building-floor-' + f)) go(); else requestAnimationFrame(() => requestAnimationFrame(go));
   }, []);
+  // 지금 층을 상단 메뉴에 알린다
+  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: floor })); }, [floor]);
   // 상단 메뉴의 로고·옷장 링크는 옷장 안에서 층 이동이 된다
   useEffect(() => {
     const go = (e: Event) => changeFloor(Number((e as CustomEvent<number>).detail));

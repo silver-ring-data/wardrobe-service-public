@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { ConciergeBell } from './ConciergeBell';
 import { getSettings } from './settings';
 import { applyDesk, applyNotes, applyTheme } from './theme';
@@ -25,6 +25,8 @@ const ICONS: [Page, string, string, string][] = [
 
 /** 옷장 화면에 층 이동을 알린다 (옷장 화면 안에서는 로고·옷장 링크가 페이지 이동 대신 층 이동) */
 export const FLOOR_EVENT = 'maison:floor';
+/** 옷장이 지금 보고 있는 층을 알린다 (상단 메뉴가 그 층에 밑줄을 긋는다) */
+export const FLOOR_NOW_EVENT = 'maison:floor-now';
 const pageOf = (path: string): Page | null =>
   path === '/' ? 'home' : path.startsWith('/wardrobe') ? 'wardrobe' : path.startsWith('/ai') ? 'ai'
     : path.startsWith('/lookbook') ? 'lookbook' : path.startsWith('/insights') ? 'insights' : path.startsWith('/profile') ? 'profile' : path.startsWith('/settings') ? 'settings' : null;
@@ -46,6 +48,12 @@ export function SiteHeader() {
     return () => cancelAnimationFrame(id);
   }, [pathname]);
   const onWardrobe = active === 'wardrobe';
+  const [nowFloor, setNowFloor] = useState(0);
+  useEffect(() => {
+    const on = (e: Event) => setNowFloor(Number((e as CustomEvent<number>).detail));
+    window.addEventListener(FLOOR_NOW_EVENT, on);
+    return () => window.removeEventListener(FLOOR_NOW_EVENT, on);
+  }, []);
   const toFloor = (e: React.MouseEvent, floor: number) => {
     if (!onWardrobe) return;
     e.preventDefault();
@@ -85,7 +93,7 @@ export function SiteHeader() {
         {GROUPS.map((links, g) => [
           g > 0 && <span key={`sep-${g}`} className="nav-sep" aria-hidden />,
           ...links.map(([p, href, label, tag, floor]) => (
-            <Link transitionTypes={NAV} key={href} href={href} aria-current={active === p && !floor ? 'page' : undefined}
+            <Link transitionTypes={NAV} key={href} href={href} aria-current={active === p && (!floor || floor === nowFloor) ? 'page' : undefined}
               onClick={e => { if (floor) toFloor(e, floor); }}>{tag && <small>{tag}</small>}{label}</Link>
           )),
         ])}
