@@ -90,6 +90,6 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }
-.hanger-tabs { display: flex; gap: 16px; align-items: baseline; }
+.hanger-tabs { display: flex; gap: 32px; align-items: baseline; }
 .hanger-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .hanger-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }
