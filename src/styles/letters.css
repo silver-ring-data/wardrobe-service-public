@@ -550,7 +550,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 /* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트의 그림자는 따로 깐 그늘 층(.stage-stylist-shade)이 등받이 · 책상에만 드리운다 */
 /* 스타일리스트는 책상 위 층이라 앞발이 책상 모서리에 걸친다. 그림(-v3)은 책상선 아래의 치마를 지워 앞발 · 소매 끝만 남겼다 */
 .stage-stylist { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translateX(-50%); pointer-events: none; filter: var(--scene) var(--contact); }
-.stage-stylist[hidden] { display: none; }
+:is(.stage-stylist, .stage-stylist-shade)[hidden] { display: none; }
 /* 편지 내미는 자세는 판이 아래로 80px 더 크다(299×560). 위 480px을 다른 자세와 같은 자리에 두고, 팔과 편지는 책상 모서리 너머 아래 내용 칸 위로 나온다 */
 :where(.consult-stage) :is(.stage-stylist, .stage-stylist-shade)[data-tall] { height: calc(137px * 560 / 480); bottom: calc(2px - 137px * 80 / 480); }
 /* 그늘 층: 스타일리스트와 같은 자리 · 크기에서 창빛 방향(오른쪽 아래)으로 밀고, 의자 등받이 윗선(그림 위에서 약 70px) 근처에서 위로 갈수록 옅어져 사라지게 한다(잘린 선이 보이지 않게) */
@@ -558,7 +558,9 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 /* 일을 맡기면 스타일리스트가 일어나 의자 뒤 바닥을 걸어 그 방까지 다녀온다 (서 있는 그림은 멀리 있어 앉은 모습보다 작다). 왼쪽 방이면 좌우를 뒤집는다.
    의자보다 먼저 그려 의자 뒤로 지나가고, 발밑에 바닥 그림자를 둔다 */
 .stage-walker { position: absolute; bottom: calc(var(--desk-up) + 4px); height: 110px; transform: translateX(-50%) scaleX(var(--flip)); transition-property: left; transition-timing-function: linear; pointer-events: none; }
-.stage-walker img { height: 100%; width: auto; filter: var(--scene) var(--contact); }
+/* 걷는 그림도 앉은 스타일리스트의 그늘(.stage-stylist-shade: 오른쪽 8px · 아래 4px · 흐림 3px · 짙기 .32)과 같은 그림자를 진다.
+   왼쪽으로 걸을 때는 판을 좌우로 뒤집으므로 그림자 x를 --flip으로 되돌려 늘 창빛 반대쪽(오른쪽 아래)에 진다 */
+.stage-walker img { height: 100%; width: auto; filter: var(--scene) var(--contact) drop-shadow(calc(8px * var(--flip)) 4px 3px rgb(0 0 0 / .32)); }
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
 .stage-walker img[hidden] { display: none; }
 /* 결과를 선반에 갖다 놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
