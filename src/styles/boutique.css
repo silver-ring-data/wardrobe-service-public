@@ -355,7 +355,9 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
   cursor: pointer;
   transition: right .35s cubic-bezier(.2, .7, .2, 1);
 }
-.styling-toggle:hover, .styling-toggle[aria-expanded=true] { color: var(--wood); }
+.styling-toggle:hover, .styling-toggle[aria-expanded=true], .styling-toggle[aria-pressed=true] { color: var(--wood); }
+/* 찜 손잡이: Styling room 손잡이 바로 아래, 같은 그림을 짧게 */
+.hold-toggle { top: 328px; height: 72px; font-size: 12px; letter-spacing: 0; text-orientation: upright; }
 
 .wardrobe-layout[data-styling-open=true] > .styling-toggle {
   right: var(--styling-width);
