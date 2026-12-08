@@ -35,7 +35,7 @@ html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
 html:has(.wall-store) { overflow: hidden; scrollbar-gutter: auto; }
 body[data-page=wardrobe]:has(.building-layout) { display: block; height: auto; min-height: 100dvh; overflow: visible; --building-header: 70px; }
 body:has(.building-layout) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box; background: var(--paper,#f5f2ec); }
-/* 옷장 진열 벽에서는 상단 메뉴의 지금 층 칸을 폴더 탭처럼 아래 툴바 줄과 같은 면으로 이어 칠한다. 밑줄 대신 이 면이 지금 층을 가리킨다 */
+/* 옷장 진열 벽에서는 상단 메뉴의 지금 층 칸을 폴더 탭처럼 아래 면 탭 묶음과 같은 면으로 이어 칠한다. 밑줄 대신 이 면이 지금 층을 가리킨다 */
 body:has(.wall-store) #site-header nav a[aria-current=page]::after { top: -2px; bottom: -10px; left: -14px; right: -14px; z-index: -1; height: auto; border-radius: 10px 10px 0 0; background: var(--surface); }
 body[data-page=wardrobe] .building-layout .boutique-controls { top: var(--building-header); z-index: 40; }
 body[data-page=wardrobe] .building-layout > .styling-panel { top: calc(var(--building-header) + var(--building-menu)); max-height: calc(100dvh - var(--building-header) - var(--building-menu) - 16px); }
