@@ -981,6 +981,8 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     '', '[모델]', model,
     '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
+    // 가방 상품컷은 선반 진열용으로 끈을 접어 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
+    ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 접어 두었다)]', ...bagWear(ctx.items)] : []),
     ...(extras.length ? ['', '[예시 옷 (상품컷 없음, 설명대로 자연스럽게 그린다)]', ...extras.map(e => `- ${e.slot}: ${e.name}`)] : []),
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
@@ -991,6 +993,19 @@ const FILL_SCHEMA = {
   type: 'object', additionalProperties: false, required: ['item_ids', 'extras'],
   properties: { item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA },
 };
+
+const BAG_WEAR: Record<string, string> = {
+  '크로스백': '접힌 긴 끈을 펴서 한쪽 어깨에서 반대쪽 허리로 대각선으로 멘다',
+  '숄더백': '끈을 한쪽 어깨에 건다',
+  '토트백': '손잡이를 손에 들거나 팔꿈치 안쪽에 건다',
+  '미니백': '감아 둔 체인 · 끈을 펴서 어깨에 멘다. 끈이 없으면 손에 든다',
+  '클러치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
+  '파우치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
+  '백팩': '양 어깨에 멘다',
+};
+function bagWear(items: { name: string; subtype: string }[]): string[] {
+  return items.filter(it => BAG_WEAR[it.subtype]).map(it => `- 「${it.name}」(${it.subtype}): ${BAG_WEAR[it.subtype]}.`);
+}
 
 /** 착샷의 나머지 자리 채우기 (input.fill): 꼭 넣을 옷과 예시 옷에 더해 한 벌을 완성한다 */
 function fillPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
