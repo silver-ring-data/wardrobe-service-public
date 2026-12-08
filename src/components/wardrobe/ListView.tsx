@@ -178,9 +178,9 @@ const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', to
 /** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
 const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
 /** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
-const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
-/** 액자 열 폭 · 열 사이(px). catalog-grid.css의 .wall-cols와 같게 둔다 (2026-12-09 1.5배로 키움) */
-const COL = 255, GAP = 33;
+const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
+/** 액자 열 폭 · 열 사이(px). catalog-grid.css의 .wall-cols와 같게 둔다. 옷은 예전의 1.5배, 테두리는 예전 두께, 여백 · 간격은 줄였다 (2026-12-09) */
+const COL = 205, GAP = 18;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 

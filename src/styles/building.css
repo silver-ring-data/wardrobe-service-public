@@ -31,6 +31,8 @@ body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 
 
 /* 페이지 자체가 스크롤 주체가 되어 휠·터치·스크롤바를 함께 지원한다. */
 html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
+/* 진열 벽은 면 안에서만 스크롤하므로 페이지 스크롤바 자리를 비우지 않는다(비우면 벽 오른쪽이 15px 끊겨 보인다) */
+html:has(.wall-store) { overflow: hidden; scrollbar-gutter: auto; }
 body[data-page=wardrobe]:has(.building-layout) { display: block; height: auto; min-height: 100dvh; overflow: visible; --building-header: 70px; }
 body:has(.building-layout) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box; background: var(--paper,#f5f2ec); }
 body[data-page=wardrobe] .building-layout .boutique-controls { top: var(--building-header); z-index: 40; }
