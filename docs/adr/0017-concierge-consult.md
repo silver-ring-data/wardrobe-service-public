@@ -1,7 +1,7 @@
 # 0017 컨시어지는 담당 스타일리스트와의 상담이다
 
 - 날짜: 2026-11-27
-- 상태: 유효 (2026-11-27 주인 확인). [0014](0014-concierge-ribbon.md)의 화면 구조(방 네 칸 · 리본)를 대체한다(예전 화면은 `/ai/classic`). 부서 번호(100~103)와 직원 그림은 그대로 쓴다. 별관 유리 파사드 안(`art/concierge-annex` 브랜치의 0016 초안)은 main에 들어가지 않은 채 멈춘다. 화면은 [screens/concierge.md](../screens/concierge.md)
+- 상태: 유효 (2026-11-27 주인 확인). 예전 화면 구조(방 네 칸 · 리본)를 대체한다(예전 화면은 `/ai/classic`). 부서 번호(100~103)와 직원 그림은 그대로 쓴다. 별관 유리 파사드 안(`art/concierge-annex` 브랜치의 0016 초안)은 main에 들어가지 않은 채 멈춘다. 화면은 [screens/concierge.md](../screens/concierge.md)
 
 ## 결정
 

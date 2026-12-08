@@ -128,7 +128,7 @@ const ROOMS: Room[] = [
   { key: 'private', no: 103, ko: '프라이빗 상담실', staff: 'owl', ask: 'purchase', kinds: ['purchase', 'compare'] },
 ];
 /**
- * 리본에 거는 물건 (docs/adr/0014). 방마다 요청을 거는 방식이 다르고, 작업대를 떠나면 결과 포장으로 바뀐다.
+ * 리본에 거는 물건 (예전 리본 구조, docs/screens/concierge.md). 방마다 요청을 거는 방식이 다르고, 작업대를 떠나면 결과 포장으로 바뀐다.
  * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. win은 사진 창의 [왼쪽, 위, 오른쪽, 아래] % (handoff/claude.md)
  */
 const MOUNT_ART: Record<string, { wait: string; done: string }> = {
@@ -153,7 +153,7 @@ const ZONE_ORDER: Record<string, number> = { wait: 0, work: 1, latest: 2, archiv
 // 리본: 방마다 하나. 맡기기 버튼 왼쪽 끝 아래에서 내려와 작업실(대기 · 작업 중)을 → 로 지나고, 오른쪽으로 내려가 최신 결과를 ← 로 지난다. 모서리는 둥글게 꺾는다.
 // 최신 결과에 도착하는 데서 끝나고, 끝은 V자로 자른 꼬리다. 지난 결과는 리본 없이 아래 격자에 놓는다. 줄 높이는 ai.css의 --rail-y와 맞춘다.
 // 돌아가는 길: 다시 맡긴 요청(결과 → 대기)은 리본 끝 옆에서 왼쪽 가장자리를 타고 올라가 작업실 줄로 돌아간다.
-// 처음 맡긴 길과 구분되도록 리본이 아니라 박음질처럼 끊긴 가는 선으로 그리고, 요청이 지나갈 때만 점이 따라 올라간다 (docs/adr/0014).
+// 처음 맡긴 길과 구분되도록 리본이 아니라 박음질처럼 끊긴 가는 선으로 그리고, 요청이 지나갈 때만 점이 따라 올라간다 (예전 리본 구조, docs/screens/concierge.md).
 // 두 길이 작업실을 한 바퀴 두른다.
 const RAIL_Y = 30, STEP = 3;
 type Path = { d: string; total: number; pts: { x: number; y: number }[] };
@@ -1105,7 +1105,7 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
   // 아직 확인하지 않은 것: 열어 보지 않은 완료 제안과 도착한 답장
   const unseenOf = (list: JobView[]) => list.filter(unconfirmed).length;
   // 매장 1층에 방 네 개(100~103호)가 나란히 있다. 맨 위는 층 안내 줄, 방마다 위에서 아래로:
-  // 명패(호실 번호 · 방 이름 · 표시등) → 맡기기 버튼 → 리본이 지나는 접수 · 작업실 · 최신 결과 · 지난 결과 (docs/adr/0014)
+  // 명패(호실 번호 · 방 이름 · 표시등) → 맡기기 버튼 → 리본이 지나는 접수 · 작업실 · 최신 결과 · 지난 결과 (예전 리본 구조, docs/screens/concierge.md)
   const floor = (
       <div className="service-floor" ref={floorRef}>
         <header className="svc-floorline">

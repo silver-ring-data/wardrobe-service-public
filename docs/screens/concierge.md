@@ -60,7 +60,7 @@
 
 ## 예전 화면 (`/ai/classic`)
 
-매장 1층에 방 네 개가 나란히 있고, 방마다 리본 하나가 맡기기부터 결과까지 잇는다. 왜 이 구조였는지는 [adr/0014](../adr/0014-concierge-ribbon.md)(그 앞은 [0006](../adr/0006-concierge-rooms.md) · [0013](../adr/0013-concierge-line-art.md)), 100 프레싱 룸은 [adr/0011](../adr/0011-pressing-room.md). 코드: `src/components/site/AiDesk.tsx` · `src/styles/ai.css`의 「컨시어지 화면」 구획 · 요청 창 `ConciergeRequest.tsx`
+매장 1층에 방 네 개가 나란히 있고, 방마다 리본 하나가 맡기기부터 결과까지 잇는다. 100 프레싱 룸은 [adr/0011](../adr/0011-pressing-room.md). 코드: `src/components/site/AiDesk.tsx` · `src/styles/ai.css`의 「컨시어지 화면」 구획 · 요청 창 `ConciergeRequest.tsx`
 
 ### 층 구조
 
@@ -95,7 +95,7 @@
 
 ## 표시 방식 (설정)
 
-설정의 「요약 / 자세히」(`html[data-desk=full]`)는 리본 구조에서 쓰지 않는다. 설정 키를 지우는 것은 계약 변경이라 따로 정리한다([adr/0014](../adr/0014-concierge-ribbon.md)의 「남은 것」).
+설정의 「요약 / 자세히」(`html[data-desk=full]`)는 리본 구조에서 쓰지 않는다. 설정 키를 지우는 것은 계약 변경이라 따로 정리한다.
 
 ## 펼친 창
 
