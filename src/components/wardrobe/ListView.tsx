@@ -243,8 +243,6 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                 </ul>
               ))}
             </div>
-            {/* 바닥(아래 턱 · 헤링본): 마지막 액자 아래에 두어 끝까지 내려야 보인다 */}
-            <div className="wall-floor" aria-hidden />
           </section>
         ))}
       </div>

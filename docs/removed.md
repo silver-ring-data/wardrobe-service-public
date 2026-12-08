@@ -16,6 +16,7 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | `public/interiors/wardrobe-rail-{cap-l,tile,cap-r}-v2.webp` | `public/interiors/` | 행거 봉 | 쓰는 화면이 없다 |
 | `public/interiors/wardrobe-topbar-{cap-l,tile,cap-r}-v1.webp`와 오크 상단바 CSS | `public/interiors/`, `catalog-grid.css` | 옷장 툴바 뒤의 오크 판 | 주인 의견: 진열 벽 위에서는 빼고 다른 화면과 같은 툴바로 둔다 |
 | 벽의 창빛(빗살 · 둥근 빛 그라데이션) | `catalog-grid.css` | 앞 왼쪽 창에서 드는 햇빛 | 주인 의견: 지운다 |
+| 진열 벽 바닥(`.wall-floor`)과 `public/interiors/wardrobe-{plinth-tile,floor-tile,vase-pampas,hatbox}-v1.webp` | `ListView.tsx`, `catalog-grid.css`, `public/interiors/` | 면 맨 아래의 아래 턱 · 헤링본 바닥, 그 위의 팜파스 화병 · 모자 상자 | 주인 결정: 바닥이 없는 편이 낫다. 소품은 벽에 거는 오브제로 바꾼다 |
 
 ## 2026-12-09 옷장 건물 진열 보기 (브랜치 `chore/remove-building-view`)
 

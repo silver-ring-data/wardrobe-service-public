@@ -67,23 +67,15 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .table-edit:hover { border-color: var(--wood-light); }
 
 /* 진열 벽 (ListView의 FrameWall, docs/adr/0020): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
-   빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥(아래 턱 · 헤링본)은 면마다 마지막 액자 아래에 두어 끝까지 내려야 보인다.
-   벽등은 면 맨 위, 화병 · 모자 상자는 바닥 위에 둔다(소품은 화면에서 조율한다) */
+   빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
 .wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
 @media (prefers-reduced-motion: reduce) { .wall-track { transition: none; } }
-/* 면 높이: 화면에서 헤더 70 · 툴바 56을 뺀 만큼. 왼쪽은 벽등 · 화병 자리로 비운다 */
+/* 면 높이: 화면에서 헤더 70 · 툴바 56을 뺀 만큼. 왼쪽은 벽등 자리로 비운다 */
 .wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - 126px); overflow-y: auto; scrollbar-width: none; padding: 28px 32px 0 112px; }
 /* 은방울꽃 벽등 */
 .wall-group::before { content: ""; position: absolute; left: 12px; top: 40px; width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px 3px 3px var(--wall-ink)); pointer-events: none; }
-/* 바닥: 마지막 액자 아래(액자가 적으면 면 맨 아래)에 놓고 면 양끝까지 편다 */
-.wall-floor { position: relative; flex: none; margin: auto -32px 0 -112px; height: 64px;
-  background: url(/interiors/wardrobe-plinth-tile-v1.webp) 0 0 / 256px 24px repeat-x, url(/interiors/wardrobe-floor-tile-v1.webp) 0 24px / 512px 40px repeat-x; }
-/* 바닥 구석의 팜파스 화병과 아래 턱 위의 모자 상자 */
-.wall-floor::before, .wall-floor::after { content: ""; position: absolute; background: 0 0 / 100% 100% no-repeat; filter: drop-shadow(4px -2px 3px var(--wall-ink)); pointer-events: none; }
-.wall-floor::before { left: 20px; bottom: 26px; width: 60px; height: 140px; background-image: url(/interiors/wardrobe-vase-pampas-v1.webp); }
-.wall-floor::after { left: 72px; bottom: 60px; width: 48px; height: 40px; background-image: url(/interiors/wardrobe-hatbox-v1.webp); }
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 22px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
