@@ -179,6 +179,8 @@ const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', to
 const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
 /** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
 const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
+/** 액자 열 폭 · 열 사이(px). catalog-grid.css의 .wall-cols와 같게 둔다 (2026-12-09 1.5배로 키움) */
+const COL = 255, GAP = 33;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 
@@ -200,7 +202,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
-  // 열 수는 벽 폭으로 정한다 (칸 폭 최소 150px)
+  // 열 수는 벽 폭으로 정한다 (열 폭은 COL로 고정, 남는 폭은 오른쪽에 둔다)
   const store = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(5);
   useEffect(() => {
@@ -208,7 +210,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const box = el.querySelector<HTMLElement>('.wall-group:not([inert]) .wall-cols') ?? el.querySelector<HTMLElement>('.wall-cols');
-      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + 22) / (150 + 22))));
+      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + GAP) / (COL + GAP))));
     });
     el.querySelectorAll('.wall-cols').forEach(x => ro.observe(x));
     return () => ro.disconnect();
