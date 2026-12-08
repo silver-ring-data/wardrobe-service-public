@@ -1,9 +1,8 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { guessSubtype } from '@/lib/ai/rules';
 import { sortItems } from '@/lib/item-sort';
-import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
+import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { anyOf } from '@/lib/item-filter';
@@ -146,24 +145,23 @@ export function ListView({ api }: { api: Api }) {
 }
 
 /**
- * 진열 벽의 면(탭). 2 · 3층은 중분류(categoryGroup), 4 · 5층은 한 중분류에 모양이 다른 물건이 섞여 있어 소분류를 묶어 면으로 나눈다.
- * DB의 중분류(seg)는 그대로이고 화면에서만 나눈다. 소분류가 비어 있으면 상품명으로 짐작하고, 그래도 모르면 「기타」 면에 둔다.
+ * 진열 벽의 면(탭). 2 · 3층은 중분류(categoryGroup), 4 · 5층은 한 중분류에 모양이 다른 물건이 섞여 있어 저장된 소분류를 묶어 면으로 나눈다.
+ * DB의 중분류(seg)는 그대로이고 화면에서만 나눈다. 상품명으로 짐작하지 않는다: 소분류가 비어 있으면 「미분류」 면에 두고, 옷 상세에서 소분류를 고르면 제자리로 간다.
  */
 const WALLS: [key: string, label: string, seg: string, subtypes: string[]][] = [
   ['hat', '모자', 'belthat', ['모자']], ['hair', '헤어 소품', 'belthat', ['헤어 소품']], ['belt', '벨트', 'belthat', ['벨트']],
-  ['eyewatch', '안경 · 시계', 'eyewatch', SUBTYPES.eyewatch.filter(x => x !== '기타')],
+  ['eyewatch', '안경 · 시계', 'eyewatch', [...SUBTYPES.eyewatch]],
   ['scarf', '스카프 · 머플러', 'scarfleg', ['스카프', '머플러']], ['legwear', '레그웨어', 'scarfleg', ['양말', '스타킹', '레그워머']],
-  ['acc-etc', '기타 소품', '', []],
+  ['acc-etc', '기타 소품', 'belthat scarfleg', ['기타']],
   ['neck', '목걸이 · 초커', 'jewel', ['목걸이', '초커']], ['ear', '귀걸이 · 귀찌', 'jewel', ['귀걸이', '귀찌', '이어커프']],
   ['bracelet', '팔찌', 'jewel', ['팔찌']], ['ring', '반지 · 기타', 'jewel', ['반지', '기타']],
 ];
-/** 안경 · 시계는 소분류와 관계없이 한 면이다. 짐작이 안 되는 주얼리는 반지 · 기타 면에 둔다 */
+const SPLIT_SEGS = ['belthat', 'eyewatch', 'scarfleg', 'jewel'];
 function wallOf(it: Item): { key: string; label: string; order: number } {
-  const i = CATS.findIndex(c => c[0] === it.seg);
-  if (!['belthat', 'eyewatch', 'scarfleg', 'jewel'].includes(it.seg)) return { ...categoryGroup(it.seg), order: i * 100 };
-  const sub = guessSubtype(it);
-  const at = WALLS.findIndex(([, , seg, subs]) => seg === it.seg && (seg === 'eyewatch' || subs.includes(sub)));
-  const w = at >= 0 ? at : WALLS.findIndex(([key]) => key === (it.seg === 'jewel' ? 'ring' : 'acc-etc'));
+  if (!SPLIT_SEGS.includes(it.seg)) return { ...categoryGroup(it.seg), order: CATS.findIndex(c => c[0] === it.seg) * 100 };
+  const sub = validSubtype(it.seg, it.attrs.subtype ?? '');
+  const w = WALLS.findIndex(([, , segs, subs]) => segs.split(' ').includes(it.seg) && subs.includes(sub));
+  if (w < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
   return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
 }
 
