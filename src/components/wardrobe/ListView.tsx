@@ -173,7 +173,8 @@ function wallsOfFloor(floor: number) {
 }
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
-const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
+/** 2층은 아우터 테두리 하나로 통일한다(2026-12-09 주인 결정). 3~5층은 아직 상의 테두리를 빌려 쓴다 */
+const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'outerwear', top: 'outerwear', bottom: 'outerwear' };
 
 /** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
 const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
