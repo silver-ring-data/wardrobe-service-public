@@ -71,7 +71,17 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
 .wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .wall-track { transition: none; } }
+/* 층을 옮길 때(층마다 다시 그린다): 엘리베이터 창처럼 올라가면 새 층이 위에서 내려오고, 내려가면 아래에서 올라온다.
+   같은 층 안에서 면을 바꿀 때는 옆으로 미끄러진다(.wall-track의 translate) */
+body[data-floor-move=up] .wall-track { animation: floor-arrive-up .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=down] .wall-track { animation: floor-arrive-down .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=up] .wall-store { animation: floor-wall-up .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-bezier(.45, 0, .2, 1); }
+@keyframes floor-arrive-up { from { transform: translateY(-120px); opacity: 0; } }
+@keyframes floor-arrive-down { from { transform: translateY(120px); opacity: 0; } }
+@keyframes floor-wall-up { from { background-position: 0 -120px, 0 0; } }
+@keyframes floor-wall-down { from { background-position: 0 120px, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .wall-track { transition: none; } body[data-floor-move] :is(.wall-track, .wall-store) { animation: none; } }
 /* 면 높이: 화면에서 헤더 70 · 툴바 56을 뺀 만큼. 왼쪽은 벽등 자리로 비운다 */
 .wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - 126px); overflow-y: auto; scrollbar-width: none; padding: 28px 32px 0 112px; }
 /* 은방울꽃 벽등 */
