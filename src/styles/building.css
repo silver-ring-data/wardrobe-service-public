@@ -390,5 +390,5 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon .plan-note-line, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 .plan-note-line, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 .plan-note-line, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 .plan-note-line, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 .plan-note-line, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge .plan-note-line { background: var(--wood); }
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon b, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 b, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 b, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 b, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 b, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge b { color: #2e2219; }
 
-/* 목록(바둑판·표)은 아래쪽 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
-body[data-page=wardrobe][data-mode=list] .building-layout > .interior-room::after { display: none; }
+/* 목록(바둑판·표)은 위 · 아래 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
+body[data-page=wardrobe][data-mode=list] .building-layout :is(> .interior-room, .boutique-controls)::after { display: none; }

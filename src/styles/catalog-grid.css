@@ -110,7 +110,7 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 .list-tools-slot:empty { display: none; }
 .list-tools-slot .list-tools { padding: 0; }
 /* 진열 벽: 매장 면이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷는다 */
-.catalog-list:has(> .wall-store) { padding: 0 0 0 24px; }
+.catalog-list:has(> .wall-store) { padding: 0; }
 /* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 액자 열만 서랍 폭만큼 비켜 놓는다 */
 main[data-styling-open=true] :is(.wall-cols, .wall-empty) { margin-right: calc(var(--room-w, 340px) + 8px); }
 body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store) { padding-bottom: 0; }
