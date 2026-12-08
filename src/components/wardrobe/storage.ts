@@ -2,7 +2,6 @@
 // 브라우저 저장 (화면 설정 + Supabase 없을 때의 편집 기록). 키 이름은 시안과 같게 유지.
 export const KEYS = {
   selection: 'maison-selection-v2',
-  mode: 'maison-mode-v1',
   edits: 'maison-edits-v1',
   hidden: 'maison-hidden-v1',
   looks: 'maison-looks-v2',

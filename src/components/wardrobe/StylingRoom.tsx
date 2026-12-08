@@ -176,7 +176,7 @@ type Occupied = { slot: FittingSlot; items: Item[] }[];
 
 /** 담은 옷을 몸의 위치대로 겹쳐 놓는 피팅 영역. 패널과 크게 보기 화면이 함께 쓴다. */
 function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api: Api; occupied: Occupied; top: number; heightPercent: number; id?: string; readOnly?: boolean }) {
-  return <div className="fitting-room" id={id} style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+  return <div className="fitting-room" id={id} style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
     {!occupied.length && <p className="muted fitting-empty">코디에 담으신 아이템을 이곳에 놓아 드려요.</p>}
     {occupied.map(({ slot, items }) => {
       const [label, x, y, width, height, layer] = zoneOf(slot, occupied);

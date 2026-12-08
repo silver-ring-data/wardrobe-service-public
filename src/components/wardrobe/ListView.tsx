@@ -6,6 +6,7 @@ import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, 
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { anyOf } from '@/lib/item-filter';
+import { COLORS } from '@/lib/attr-options';
 import { FilterBar, type FilterField } from './FilterBar';
 import { ListTable } from './ListTable';
 
@@ -35,13 +36,13 @@ export function listItems(api: Api) {
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
       && anyOf(f.subtype, v => itemSubtype(it) === v)
       && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
-      && anyOf(f.mood, v => String(a.mood || '').includes(v))
+      && anyOf(f.mood, v => String(a.mood || '').includes(v)) && anyOf(f.color, v => colorOf(it) === v)
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
   return sortItems(arr, api.sort);
 }
 
-/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 정렬 */
+/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상 */
 export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; onOpen: (open: boolean) => void }) {
   const b = listFields(api);
   return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
@@ -70,9 +71,11 @@ function listFields(api: Api) {
     field('season', '계절', list(SEASONS)),
     field('tpo', '용도', list(TPOS)),
     field('mood', '분위기', list(MOODS)),
+    field('color', '색상', list(COLORS.filter(c => api.visible.some(it => colorOf(it) === c)))),
   ];
   return {
-    fields, active: fields.filter(x => !x.single && x.value.length).length,
+    // 층은 상단 메뉴가 정하므로 걸린 필터 수에 넣지 않는다
+    fields, active: fields.filter(x => !x.single && x.key !== 'floor' && x.value.length).length,
     summary: `${listItems(api).length}개`,
     reset: () => api.setListFilter(EMPTY_LIST_FILTER),
   };

@@ -28,8 +28,8 @@ export async function open({ theme = 'natural', desk = 'brief', seen = [31, 22, 
 const wait = (page, ms = 600) => page.waitForTimeout(ms);
 const go = async (page, path) => { await page.goto(BASE + path, { waitUntil: 'networkidle' }); await wait(page, 700); };
 const esc = async page => { await page.keyboard.press('Escape'); await wait(page, 300); };
-/** 옷장 툴바의 보기 전환 (0 진열, 1 바둑판, 2 표) */
-const view = (page, n) => page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === '진열 보기'); b.parentElement.children[n].click(); }, n);
+/** 옷장 툴바의 보기 전환 (0 바둑판, 1 표) */
+const view = (page, n) => page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === '바둑판 목록'); b.parentElement.children[n].click(); }, n);
 const floor = (page, n) => page.evaluate(n => document.querySelectorAll('.topbar nav a[href*="#floor-"]')[n].click(), n);
 const bag = (page, id) => page.locator(`.svc-mount[data-job="${id}"]`).click({ timeout: 4000 });
 
@@ -39,14 +39,13 @@ const bag = (page, id) => page.locator(`.svc-mount[data-job="${id}"]`).click({ t
  */
 export const STATES = [
   ['entrance', p => go(p, '/')],
-  ['wardrobe-building', p => go(p, '/wardrobe')],
-  ['wardrobe-detail', async p => { await p.locator('.building-product').first().click({ timeout: 4000 }); }],
+  ['wardrobe-grid', async p => { await go(p, '/wardrobe'); await view(p, 0); }],
+  ['wardrobe-detail', async p => { await p.locator('#store-content [data-item]').first().click({ timeout: 4000 }); }],
   ['wardrobe-floor-3f', async p => { await go(p, '/wardrobe'); await floor(p, 1); await wait(p, 900); }],
   ['wardrobe-floor-5f', async p => { await floor(p, 3); await wait(p, 900); }],
   ['wardrobe-filter', async p => { await go(p, '/wardrobe'); await p.getByRole('button', { name: '필터' }).click({ timeout: 4000 }); }],
   ['wardrobe-add', async p => { await go(p, '/wardrobe'); await p.locator('.tool-add').click({ timeout: 4000 }); }],
-  ['wardrobe-grid', async p => { await go(p, '/wardrobe'); await view(p, 1); }],
-  ['wardrobe-table', async p => { await view(p, 2); }],
+  ['wardrobe-table', async p => { await go(p, '/wardrobe'); await view(p, 1); }],
   ['concierge-chat', p => go(p, '/ai?demo=busy')],
   ['concierge-busy', p => go(p, '/ai/classic?demo=busy')],
   ['concierge-open-outfit', async p => { await bag(p, 27); }, esc],

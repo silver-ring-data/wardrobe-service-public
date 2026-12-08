@@ -1,4 +1,4 @@
-// 옷장 정렬: 기준(key)과 방향(dir). 진열 보기와 목록 보기가 같은 정렬을 쓴다.
+// 옷장 정렬: 기준(key)과 방향(dir). 바둑판과 표 보기가 같은 정렬을 쓴다.
 import { COLORS } from './attr-options';
 import { CATS, colorOf, type Item } from './wardrobe';
 

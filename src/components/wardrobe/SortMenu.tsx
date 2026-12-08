@@ -1,6 +1,6 @@
 'use client';
 // 툴바 정렬. 아이콘을 누르면 아래로 기준(진열 순서·구매일·등록일·분류·색상·이름)과 방향(오름·내림)을 고르는 메뉴가 열린다.
-// 진열 보기와 목록 보기가 같은 정렬을 쓴다. 기본(진열 순서)이 아니면 아이콘에 점을 찍는다.
+// 바둑판과 표 보기가 같은 정렬을 쓴다. 기본(진열 순서)이 아니면 아이콘에 점을 찍는다.
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { DEFAULT_SORT, SORT_KEYS, type Sort } from '@/lib/item-sort';

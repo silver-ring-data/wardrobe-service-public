@@ -1,11 +1,9 @@
 'use client';
-// 툴바 필터. 아이콘을 누르면 아이콘 왼쪽으로 필터 칸이 한 줄로 펼쳐진다 (진열·목록 공통).
+// 툴바 필터. 아이콘을 누르면 아이콘 왼쪽으로 필터 칸이 한 줄로 펼쳐진다.
 // 칸을 누르면 아래로 선택지가 열리고 여러 개를 고를 수 있다 (칸 안은 또는, 칸끼리는 그리고).
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { EMPTY_FILTER, activeCount, matchesFilter, type BoutiqueFilter } from '@/lib/item-filter';
-import { COLORS, COLOR_SWATCH } from '@/lib/attr-options';
-import { CATS, MOODS, SEASONS, TPOS, categoryGroup, colorOf, itemSubtype, type Item } from '@/lib/wardrobe';
+import { COLOR_SWATCH } from '@/lib/attr-options';
 
 type Option = [value: string, label: string];
 type Group = { label: string; options: Option[] };
@@ -93,26 +91,4 @@ export function FilterBar({ open, onOpen, fields, active, summary, onReset }: {
       {!open && active > 0 && <span className="filter-count">{active}</span>}
     </button>
   </>;
-}
-
-/** 진열 필터 칸: 소분류(가진 옷에 있는 것만, 중분류별) · 계절 · 용도 · 분위기 · 색상 */
-export function boutiqueFields(items: Item[], value: BoutiqueFilter, onChange: (f: BoutiqueFilter) => void) {
-  const prepared = items.filter(it => it.prepared);
-  const set = (k: keyof BoutiqueFilter) => (v: string[]) => onChange({ ...value, [k]: v });
-  const groups: Group[] = [...new Map(CATS.map(([seg]) => [categoryGroup(seg).key, categoryGroup(seg).label])).entries()]
-    .map(([key, label]) => ({ label, options: [...new Set(prepared.filter(it => categoryGroup(it.seg).key === key).map(itemSubtype).filter(Boolean))].map((s): Option => [s, s]) }))
-    .filter(g => g.options.length);
-  const list = (values: readonly string[]): Option[] => values.map(v => [v, v]);
-  const fields: FilterField[] = [
-    { key: 'subtype', label: '소분류', value: value.subtype, options: groups, onChange: set('subtype') },
-    { key: 'season', label: '계절', value: value.season, options: list(SEASONS), onChange: set('season') },
-    { key: 'tpo', label: '용도', value: value.tpo, options: list(TPOS), onChange: set('tpo') },
-    { key: 'mood', label: '분위기', value: value.mood, options: list(MOODS), onChange: set('mood') },
-    { key: 'color', label: '색상', value: value.color, options: list(COLORS.filter(c => prepared.some(it => colorOf(it) === c))), onChange: set('color') },
-  ];
-  return {
-    fields, active: activeCount(value),
-    summary: `${prepared.filter(it => matchesFilter(it, value)).length}점`,
-    reset: () => onChange(EMPTY_FILTER),
-  };
 }

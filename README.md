@@ -54,7 +54,7 @@ npm run dev
 
 ```
 src/app/              페이지, 서버 액션(actions.ts), MCP(mcp/)·OAuth(oauth/, .well-known/)
-src/components/wardrobe/  옷장 화면 (Building, ListView, DetailPanel, StylingRoom …)
+src/components/wardrobe/  옷장 화면 (ListView, DetailPanel, StylingRoom …)
 src/components/site/      헤더, 룩북, 내 정보
 src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
 public/interiors/     매장 벽·선반 이미지
