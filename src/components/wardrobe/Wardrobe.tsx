@@ -409,9 +409,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
           </div>
-          {!readOnly && <button type="button" className="tool-icon tool-add" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={() => registerRef.current?.showModal()}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="1.3" /></svg>
-          </button>}
         </div>
       </section>
       <section className="wardrobe-main interior-room" aria-label="옷 목록">
@@ -425,7 +422,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 찜: Styling room 손잡이 아래의 두 번째 손잡이. 피팅룸 옆에 따로 빼 둔 옷처럼, 누르면 진열 벽 자리에 찜한 옷이 보인다 */}
       {!isWindow && <button type="button" className="styling-toggle hold-toggle" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>}
-      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
+      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}

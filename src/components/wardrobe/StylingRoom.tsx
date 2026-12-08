@@ -86,8 +86,8 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
+export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage, onFold }: {
+  api: Api; onRegister?: () => void; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -121,7 +121,8 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)은 서랍 위 선반에 매단 리본 꼬리표 셋이다.
+  // 서랍 위 선반에 매단 리본 꼬리표: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)과 새 옷 맡기기.
+  // 옷장은 옷을 보는 곳이라, 컨시어지로 이어지는 일은 모두 서랍에 둔다(서랍을 접으면 함께 숨는다).
   // 꼬리표는 서랍에 붙어 서랍과 함께 밀려 나오고 들어간다. 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
   const tags = (
@@ -129,6 +130,7 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
       <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
       <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
       <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
+      {onRegister && <button type="button" className="dock-tag dock-add" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={onRegister}>새 옷</button>}
     </div>
   );
   return <>
