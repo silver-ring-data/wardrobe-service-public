@@ -72,8 +72,8 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 /* 면 탭 묶음만 상단 메뉴의 지금 층 칸과 같은 한 톤 짙은 면으로 칠해, 고른 층 아래에 딸린 탭으로 읽히게 한다(building.css의 폴더 탭).
    툴바 줄 위아래 끝까지 채워 층 칸과 이어 붙인다 */
 main:has(.wall-store) .list-tabs { align-self: stretch; margin-block: -6px; }
-/* 상단 메뉴와 툴바 줄의 바탕은 진열 벽과 같은 벽지로 채운다. 무늬는 화면에 고정해 줄 사이 이음매가 없게 한다 */
-body:has(.wall-store) :is(#site-header, .boutique-controls) { background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat fixed, var(--paper); }
+/* 툴바 줄의 바탕은 진열 벽과 같은 벽지로 채운다(상단 메뉴는 종이색 그대로). 무늬는 화면에 고정해 이음매가 없게 한다 */
+body:has(.wall-store) .boutique-controls { background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat fixed, var(--paper); }
 main:has(.wall-store) .wall-tabs { height: 100%; align-items: center; padding: 0 28px; border-radius: 0 0 14px 14px; background: var(--surface); }
 /* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
 .wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
