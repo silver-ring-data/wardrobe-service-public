@@ -83,7 +83,7 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { mar
 .room-actions .button { min-height: 40px; font-size: 12px; justify-content: center; text-align: center; }
 @media (min-width: 1000px) {
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar:has(> .room-detail) { overflow: hidden; padding-bottom: 0; }
-  .room-detail { flex: 1 1 0; align-self: stretch; min-height: 0; overflow-y: auto; margin: 0 -24px; padding: 14px 24px 16px; border-top: 1px solid var(--line); overscroll-behavior: contain; }
+  .room-detail { flex: 1 1 0; align-self: stretch; min-height: 160px; overflow-y: auto; overscroll-behavior: contain; }
 }
 /* 컨시어지에 바로 부탁하기(코디 추천·착샷)가 있으면 세 칸 */
 .room-actions[data-ask=true] { grid-template-columns: 1.1fr 1fr 1fr; }
@@ -94,10 +94,3 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { mar
 .room-actions .room-save { width: 100%; }
 .room-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .room-ask .eyebrow { grid-column: 1 / -1; font-size: 9px; }
-/* 옷을 골라 아래에 정보가 열리면 피팅 영역을 조금 줄여, 상세 정보·정보 수정 링크까지 스크롤 없이 보이게 한다
-   (컨시어지 부탁하기 줄이 생기며 피팅 영역 아래가 길어져 링크가 패널 밖으로 밀려 있었다) */
-@media (min-width: 1000px) {
-  body[data-mode=boutique]:not(.is-showwindow) .building-layout .styling-bar:has(> .room-detail) .fitting-room {
-    width: min(100%, max(150px, calc((100dvh - 610px) * 106 / 150)));
-  }
-}

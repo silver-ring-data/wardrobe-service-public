@@ -6,6 +6,30 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-09 옷장 행거 진열 (브랜치 `feat/wardrobe-frame-wall`)
+
+지우기 직전 커밋: `a160e9d`. 바둑판을 행거 대신 액자를 거는 진열 벽으로 바꿨다(`docs/adr/0020`).
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `HangerStore`와 행거 CSS(`.hanger-*`) | `ListView.tsx`, `catalog-grid.css` | 줄마다 행거 하나에 옷을 걸던 바둑판 | 주인 결정: 사실적이지만 고르기에 애매하다. `FrameWall`(`.wall-*`)로 바꿨다 |
+| `public/interiors/wardrobe-rail-{cap-l,tile,cap-r}-v2.webp` | `public/interiors/` | 행거 봉 | 쓰는 화면이 없다 |
+| `public/interiors/wardrobe-topbar-{cap-l,tile,cap-r}-v1.webp`와 오크 상단바 CSS | `public/interiors/`, `catalog-grid.css` | 옷장 툴바 뒤의 오크 판 | 주인 의견: 진열 벽 위에서는 빼고 다른 화면과 같은 툴바로 둔다 |
+| 벽의 창빛(빗살 · 둥근 빛 그라데이션) | `catalog-grid.css` | 앞 왼쪽 창에서 드는 햇빛 | 주인 의견: 지운다 |
+| 진열 벽 바닥(`.wall-floor`)과 `public/interiors/wardrobe-{plinth-tile,plinth-cap-l,plinth-cap-r,floor-tile,vase-pampas,hatbox}-v1.webp` | `ListView.tsx`, `catalog-grid.css`, `public/interiors/` | 면 맨 아래의 아래 턱 · 헤링본 바닥, 그 위의 팜파스 화병 · 모자 상자 | 주인 결정: 바닥이 없는 편이 낫다. 소품은 벽에 거는 오브제로 바꾼다 |
+
+## 2026-12-09 옷장 건물 진열 보기 (브랜치 `chore/remove-building-view`)
+
+지우기 직전 커밋: `80e7be8`. 옷장은 바둑판 · 표 두 보기만 남기고, 바둑판을 진열 벽으로 만든다(`docs/adr/0020`).
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `Building.tsx` | `src/components/wardrobe/` | 2~5층 건물 단면에 중분류 칸을 두고 ‹ ›로 넘기던 진열 보기 | 주인 결정: 진열 보기와 바둑판을 하나로 합친다 |
+| 진열 모드 상태 · 진열 필터(`boutiqueFields`, `BoutiqueFilter`) · 층 스크롤 맞추기 · 휠로 층 넘기기 | `Wardrobe.tsx`, `FilterBar.tsx`, `src/lib/item-filter.ts`, `types.ts` | 진열 보기 전용 동작 | 같은 이유. 진열 필터의 색상 칸은 목록 필터로 옮겼다 |
+| 브라우저 저장 키 `maison-mode-v1` | `storage.ts`의 `KEYS.mode` | 마지막 보기(진열 · 목록) | 보기가 바둑판 · 표만 남아 `maison-list-view-v1` 하나로 충분하다. 남은 값은 읽지 않는다 |
+| 건물 · 진열장 CSS | `building.css`, `boutique.css` | 층 · 칸 · 옷봉 · 이름표 · 칸 넘기기 | 쓰는 화면이 없다 |
+| `public/interiors/modular-*.webp` 15장 · `modular-ink.svg` | `public/interiors/` | 진열장 연필선 그림과 다른 테마용 선 필터 | 쓰는 화면이 없다 |
+
 ## 2026-12-07 무대 날씨 창과 오늘 코너 (브랜치 `chore/remove-stage-window`)
 
 지우기 직전 커밋: `48e9053`.

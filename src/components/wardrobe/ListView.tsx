@@ -1,9 +1,12 @@
 'use client';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
-import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
+import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { anyOf } from '@/lib/item-filter';
+import { COLORS } from '@/lib/attr-options';
 import { FilterBar, type FilterField } from './FilterBar';
 import { ListTable } from './ListTable';
 
@@ -33,13 +36,13 @@ export function listItems(api: Api) {
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
       && anyOf(f.subtype, v => itemSubtype(it) === v)
       && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
-      && anyOf(f.mood, v => String(a.mood || '').includes(v))
+      && anyOf(f.mood, v => String(a.mood || '').includes(v)) && anyOf(f.color, v => colorOf(it) === v)
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
   return sortItems(arr, api.sort);
 }
 
-/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 정렬 */
+/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상 */
 export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; onOpen: (open: boolean) => void }) {
   const b = listFields(api);
   return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
@@ -68,9 +71,11 @@ function listFields(api: Api) {
     field('season', '계절', list(SEASONS)),
     field('tpo', '용도', list(TPOS)),
     field('mood', '분위기', list(MOODS)),
+    field('color', '색상', list(COLORS.filter(c => api.visible.some(it => colorOf(it) === c)))),
   ];
   return {
-    fields, active: fields.filter(x => !x.single && x.value.length).length,
+    // 층은 상단 메뉴가 정하므로 걸린 필터 수에 넣지 않는다
+    fields, active: fields.filter(x => !x.single && x.key !== 'floor' && x.value.length).length,
     summary: `${listItems(api).length}개`,
     reset: () => api.setListFilter(EMPTY_LIST_FILTER),
   };
@@ -83,15 +88,21 @@ export function ListView({ api }: { api: Api }) {
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
   const allPicked = arr.length > 0 && arr.every(x => api.picked.has(x.id));
   const pick = (id: number, on: boolean) => { const s = new Set(api.picked); if (on) s.add(id); else s.delete(id); api.setPicked(s); };
+  // 개수 · 목록 편집은 툴바 오른쪽 자리(#list-tools)에 둔다. 진열 벽은 매장 화면이라 두지 않고 표 보기에서만 보인다
+  const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { const r = requestAnimationFrame(() => setToolSlot(document.getElementById('list-tools'))); return () => cancelAnimationFrame(r); }, []);
+  const tools = !api.readOnly && (api.listView === 'table' || edit) && (
+    <div className="list-tools">
+      <span className="list-count">{arr.length}개</span>
+      <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
+        {edit ? '편집 끝내기' : '목록 편집'}
+      </button>
+    </div>
+  );
   return (
     <div id="store-content" className={'catalog-list' + (edit ? ' is-editing' : '')}>
       <div className="list-sticky">
-        {!api.readOnly && <div className="list-tools">
-          <span className="list-count">{arr.length}개</span>
-          <button type="button" className="list-edit-toggle" data-list-edit aria-pressed={edit} onClick={() => { api.setListEdit(!edit); api.setPicked(new Set()); }}>
-            {edit ? '편집 끝내기' : '목록 편집'}
-          </button>
-        </div>}
+        {toolSlot && tools && createPortal(tools, toolSlot)}
         {edit && (
           <div className="list-bulk">
             <label className="pick-all"><input type="checkbox" data-pick-all checked={allPicked}
@@ -108,7 +119,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -130,5 +141,134 @@ export function ListView({ api }: { api: Api }) {
         </ul>
       ) : <p className="empty">{deletedView ? '삭제한 상품이 없어요.' : '조건에 맞는 옷이 없어요.'}</p>}
     </div>
+  );
+}
+
+/**
+ * 진열 벽의 면(탭). 2 · 3층은 중분류(categoryGroup), 4 · 5층은 한 중분류에 모양이 다른 물건이 섞여 있어 저장된 소분류를 묶어 면으로 나눈다.
+ * DB의 중분류(seg)는 그대로이고 화면에서만 나눈다. 상품명으로 짐작하지 않는다: 소분류가 비어 있으면 「미분류」 면에 두고, 옷 상세에서 소분류를 고르면 제자리로 간다.
+ */
+const WALLS: [key: string, label: string, seg: string, subtypes: string[]][] = [
+  ['hat', '모자', 'belthat', ['모자']], ['hair', '헤어 소품', 'belthat', ['헤어 소품']], ['belt', '벨트', 'belthat', ['벨트']],
+  ['eyewatch', '안경 · 시계', 'eyewatch', [...SUBTYPES.eyewatch]],
+  ['scarf', '스카프 · 머플러', 'scarfleg', ['스카프', '머플러']], ['legwear', '레그웨어', 'scarfleg', ['양말', '스타킹', '레그워머']],
+  ['acc-etc', '기타 소품', 'belthat scarfleg', ['기타']],
+  ['neck', '목걸이 · 초커', 'jewel', ['목걸이', '초커']], ['ear', '귀걸이 · 귀찌', 'jewel', ['귀걸이', '귀찌', '이어커프']],
+  ['bracelet', '팔찌', 'jewel', ['팔찌']], ['ring', '반지 · 기타', 'jewel', ['반지', '기타']],
+];
+const SPLIT_SEGS = ['belthat', 'eyewatch', 'scarfleg', 'jewel'];
+function wallOf(it: Item): { key: string; label: string; order: number } {
+  if (!SPLIT_SEGS.includes(it.seg)) return { ...categoryGroup(it.seg), order: CATS.findIndex(c => c[0] === it.seg) * 100 };
+  const sub = validSubtype(it.seg, it.attrs.subtype ?? '');
+  const w = WALLS.findIndex(([, , segs, subs]) => segs.split(' ').includes(it.seg) && subs.includes(sub));
+  if (w < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
+  return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
+}
+/** 층의 면 전체. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
+function wallsOfFloor(floor: number) {
+  const segs = CATS.filter(c => c[2] === floor).map(c => c[0]);
+  if (segs.some(seg => SPLIT_SEGS.includes(seg)))
+    return WALLS.map(([key, label, seg], w) => ({ key, label, order: 10000 + w, segs: seg.split(' ') })).filter(x => x.segs.some(seg => (segs as string[]).includes(seg)));
+  return [...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
+}
+
+/** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
+const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
+
+/** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
+const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
+/** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
+const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
+/** 칸 폭을 1로 볼 때 액자 높이 */
+const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
+
+/**
+ * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
+ * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
+ * 높이는 상품컷의 옷 영역(bounds)으로 미리 계산하므로 사진이 오기 전에도 자리가 흔들리지 않는다.
+ * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
+ */
+function FrameWall({ api, items }: { api: Api; items: Item[] }) {
+  const map = new Map<string, { label: string; order: number; items: Item[] }>();
+  for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
+  // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
+  const owned = new Set(api.visible.filter(it => floorOf(it) === api.floor).map(it => wallOf(it).key));
+  for (const it of items) {
+    const g = wallOf(it);
+    if (!map.has(g.key)) map.set(g.key, { label: g.label, order: g.order, items: [] });
+    map.get(g.key)!.items.push(it);
+  }
+  const groups = [...map].sort((a, b) => a[1].order - b[1].order);
+  const [pick, setPick] = useState('');
+  // 열 수는 벽 폭으로 정한다 (칸 폭 최소 150px)
+  const store = useRef<HTMLDivElement>(null);
+  const [cols, setCols] = useState(5);
+  useEffect(() => {
+    const el = store.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => {
+      const box = el.querySelector<HTMLElement>('.wall-group:not([inert]) .wall-cols') ?? el.querySelector<HTMLElement>('.wall-cols');
+      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + 22) / (150 + 22))));
+    });
+    el.querySelectorAll('.wall-cols').forEach(x => ro.observe(x));
+    return () => ro.disconnect();
+  }, [groups.length]);
+  // 가장 짧은 열에 다음 액자를 놓는다
+  const columnsOf = (xs: Item[]) => {
+    const out: Item[][] = Array.from({ length: cols }, () => []), h = Array(cols).fill(0);
+    for (const it of xs) { const c = h.indexOf(Math.min(...h)); out[c].push(it); h[c] += frameHeight(it) + 0.12; }
+    return out;
+  };
+  const at = Math.max(0, groups.findIndex(([k]) => k === pick));
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  // 탭 자리는 옷장 층 줄에 있다. 그려진 뒤에 찾는다
+  useEffect(() => { const r = requestAnimationFrame(() => setSlot(document.getElementById('list-tabs'))); return () => cancelAnimationFrame(r); }, []);
+  const tabs = (
+    <nav className="wall-tabs" aria-label="중분류">
+      {groups.map(([key, g], i) => (
+        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => setPick(key)}>
+          {g.label}
+        </button>
+      ))}
+    </nav>
+  );
+  return (
+    <div className="wall-store" ref={store}>
+      {slot && createPortal(tabs, slot)}
+      <div className="wall-track" style={{ translate: `${-100 * at}% 0` }}>
+        {groups.map(([key, g], i) => (
+          <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
+            {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
+            <div className="wall-cols" style={{ '--cols': cols } as CSSProperties}>
+              {columnsOf(g.items).map((col, c) => (
+                <ul className="wall-col" key={c}>
+                  {col.map(it => (
+                    <li key={it.id}>
+                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
+                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
+                        style={{ aspectRatio: `1 / ${frameHeight(it)}` } as CSSProperties}>
+                        <FramedPhoto it={it} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
+function FramedPhoto({ it }: { it: Item }) {
+  const b = it.bounds;
+  if (!b || !it.src) return <Photo it={it} className="wall-photo" />;
+  const W = 1000, H = W / b.aspect;
+  return (
+    <svg className="wall-photo" viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
+      <image href={it.src} width={W} height={H} />
+    </svg>
   );
 }

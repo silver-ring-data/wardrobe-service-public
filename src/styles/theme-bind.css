@@ -3,7 +3,7 @@
 
 /* Styling room 패널 */
 body[data-page=wardrobe] .building-layout > .styling-panel,
-body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background: var(--paper); border-color: var(--line); color: var(--ink); }
+body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background-color: var(--paper); border-color: var(--line); color: var(--ink); }
 .building-layout .styling-panel .styling-heading { border-color: var(--line); }
 
 /* 목록 보기 바탕 · 편집 줄 */

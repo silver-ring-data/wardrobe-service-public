@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
-import { KindIcon, useConciergeRequest } from '@/components/site/ConciergeRequest';
+import { useConciergeRequest } from '@/components/site/ConciergeRequest';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
@@ -86,8 +86,8 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void;
+export function StylingRoom({ api, onSave, inert, detail, onMessage, onFold }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -121,40 +121,37 @@ export function StylingRoom({ api, onSave, inert, detail, onMessage }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 담은 옷으로 할 수 있는 일: 룩북에 저장, 그리고 컨시어지에 바로 부탁하기(코디 추천·착샷).
-  // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
+  // 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)은 서랍 위 선반에 매단 리본 꼬리표 셋이다.
+  // 꼬리표는 서랍에 붙어 서랍과 함께 밀려 나오고 들어간다. 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
-  const roomActions = (
-    <div className="room-actions">
-      {/* 내가 하는 일(저장)과 컨시어지에 맡기는 일(추천·착샷)을 나눠 둔다 */}
-      <button className="button room-save" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-      {canAsk && <div className="room-ask">
-        <span className="eyebrow">컨시어지에 부탁하기</span>
-        <button type="button" className="button" disabled={!chosen.length} onClick={() => request.open('outfit')}>
-          <KindIcon kind="outfit" />코디 추천
-        </button>
-        <button type="button" className="button" disabled={chosen.length < 2} onClick={() => request.open('look')}>
-          <KindIcon kind="look_image" />착샷
-        </button>
-      </div>}
+  const tags = (
+    <div className="dock-tags" inert={inert} aria-hidden={inert}>
+      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
+      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
+      <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
     </div>
   );
   return <>
-    <section className="styling-panel styling-bar" id="styling-panel" aria-label="코디 구성" inert={inert} aria-hidden={inert}>
-      <div className="styling-heading"><span className="eyebrow">YOUR SELECTION</span><h2>Styling room</h2><p>상세에서 ‘코디에 담기’를 누르시면 이곳에 담아 드려요.</p>
-        {/* 담은 옷 모두 빼기(구경 모드에서는 없다) · 크게 보기 */}
-        {chosen.length > 0 && !api.readOnly && <button type="button" className="fitting-zoom" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
-        {occupied.length > 0 && <button type="button" className="fitting-zoom" onClick={() => setBoard(true)}>크게 보기</button>}</div>
-      <section className="selected-section">
-        <div className="selected-heading"><span>함께 입을 아이템</span><span id="selection-count" className="muted">{chosen.length}개</span></div>
-        <div className="fitting-stage">
-          <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
-        </div>
-        {roomActions}
-      </section>
-      {detail && <section className="room-detail" aria-label="고른 아이템">
-        {detail}
-      </section>}
+    {tags}
+    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 위에 담은 옷 무대, 그 아래 서류철 탭 칸에 고른 옷의 상세를 둔다.
+        서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기 · 접기만 둔다 */}
+    <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
+      <div className="dock-head">
+        <span>
+          {chosen.length > 0 && !api.readOnly && <button type="button" className="quiet" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
+          {occupied.length > 0 && <button type="button" className="quiet" onClick={() => setBoard(true)}>크게 보기</button>}
+          {onFold && <button type="button" className="quiet" onClick={onFold}>접기</button>}
+        </span>
+      </div>
+      <div className="board-stage">
+        <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
+      </div>
+      <div className="board-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true">옷 상세</button>
+      </div>
+      <div className="board-pane room-detail" role="tabpanel" aria-label="고른 아이템">
+        {detail ?? <p className="board-empty">옷을 누르시면 이곳에 자세히 보여 드려요.</p>}
+      </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">
@@ -179,7 +176,7 @@ type Occupied = { slot: FittingSlot; items: Item[] }[];
 
 /** 담은 옷을 몸의 위치대로 겹쳐 놓는 피팅 영역. 패널과 크게 보기 화면이 함께 쓴다. */
 function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api: Api; occupied: Occupied; top: number; heightPercent: number; id?: string; readOnly?: boolean }) {
-  return <div className="fitting-room" id={id} style={{ "--stage-height": api.stage.h + "px", aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+  return <div className="fitting-room" id={id} style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
     {!occupied.length && <p className="muted fitting-empty">코디에 담으신 아이템을 이곳에 놓아 드려요.</p>}
     {occupied.map(({ slot, items }) => {
       const [label, x, y, width, height, layer] = zoneOf(slot, occupied);

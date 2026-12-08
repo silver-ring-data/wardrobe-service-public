@@ -10,31 +10,14 @@ body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout {
 .building-layout .floor-nav { justify-content: center; }
 body[data-page=wardrobe] .building-layout > .interior-room { grid-area: 2 / 1; padding: 0; min-width: 0; width: 100%; height: auto; min-height: 0; max-height: none; background: none; border: 0; }
 .building-layout .room-ceiling { display: none; }
-.maison-building { position: relative; }
-.building-bay { position: absolute; }
-.building-products { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch; }
-.building-product { border: 0; background: none; padding: 0; min-width: 0; min-height: 0; cursor: pointer; position: relative; display: block; }
-.building-product .item-img { display: block; width: 100%; height: 100%; object-fit: contain; transform: none; scale: 1; }
-.building-product:focus-visible { outline: 1px solid #fff4d5; outline-offset: 1px; }
-.building-product:hover { filter: brightness(1.08); z-index: 10; }
-.building-bay[data-kind=clothes] .building-products { display: block; position: relative; }
-.building-bay[data-kind=clothes] .building-product { position: absolute; top: 0; left: calc(var(--position) * 15%); width: 40%; height: 100%; }
-.building-pagination { position: absolute; top: 100%; display: flex; align-items: center; justify-content: center; z-index: 12; }
-.building-pagination button { border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
-.building-pagination button:disabled { cursor: default; }
-.building-window { position: absolute; }
 body[data-page=wardrobe] .building-layout > .styling-panel {
   grid-area: 2 / 2; display: flex; flex-direction: column; gap: 16px; align-self: start; inset-inline: auto; min-width: 0;
   padding: 20px; margin: 0; overflow: auto; background: #f7f4ee;
   border: 1px solid #ded6c9; opacity: 1; visibility: visible; transform: none;
   transition: none; pointer-events: auto;
 }
-.building-layout .styling-heading p { display: block; font-size: 11px; }
-.building-layout .styling-heading h2 { font-size: 30px; }
-.building-layout .styling-panel .selected-section { display: block; width: 100%; height: auto; min-height: 0; padding: 0; overflow: visible; }
-body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 100%; height: auto; min-height: 280px; max-height: none; background: none; margin: 10px 0; }
+body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: min(100%, 170px); height: auto; min-height: 0; max-height: none; background: none; margin: 0 auto; }
 .building-layout .moods { flex-wrap: wrap; }
-.building-layout .styling-toggle { display: none; }
 @media (max-width: 999px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { display: block; padding: 0 0 60px; }
   .building-layout .boutique-controls { padding: 8px 12px; }
@@ -45,11 +28,6 @@ body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 
   .building-layout[data-styling-open=true] .styling-toggle { right: min(360px, 88vw); }
 }
 @media (prefers-reduced-motion: reduce) { body[data-page=wardrobe] .building-layout > .styling-panel { transition: none; } }
-
-.building-layout .styling-heading { display: block; width: 100%; height: auto; }
-.building-layout .styling-heading h2 { margin: 6px 0 10px; }
-.building-layout .styling-panel .selected-heading { display: flex; justify-content: space-between; }
-.building-layout .building-products { grid-template-rows: repeat(3, minmax(0, 1fr)); }
 
 /* 페이지 자체가 스크롤 주체가 되어 휠·터치·스크롤바를 함께 지원한다. */
 html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
@@ -63,119 +41,10 @@ body[data-page=wardrobe] .building-layout > .styling-panel { top: calc(var(--bui
 body[data-page=wardrobe] .building-layout > .interior-room { overflow: clip; }
 
 body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { max-width: none; padding-left: 0; column-gap: 12px; }
-.building-layout [data-bay=necklaces] .building-products { grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
-.building-layout [data-bay=earrings] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(4,minmax(0,1fr)); }
-.building-layout [data-bay=bracelets] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
-.building-layout [data-bay=jewelry] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
-.building-layout [data-bay=hats] .building-products { grid-template-columns: 1fr; grid-template-rows: repeat(3,minmax(0,1fr)); }
-/* 헤어 소품은 작은 물건이라 3×3, 스카프·레그웨어는 3열 한 줄이면 칸이 좁고 길어 상품이 작게 바닥에 붙으므로 2×2로 위 줄까지 쓴다 */
-.building-layout [data-bay=hair] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
-.building-layout [data-bay=eyes] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
-.building-layout [data-bay=belts] .building-products { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: 1fr; }
-.building-layout [data-bay=scarves] .building-products,.building-layout [data-bay=legwear] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-rows: repeat(2,minmax(0,1fr)); }
-
-/* 층(.sketch-floor) 기본값. 층 제목(h2)은 화면에서 숨기고 스크린리더용으로 둔다. */
-.maison-building { width: 100%; margin: 0; aspect-ratio: auto; }
-.sketch-floor { position: relative; }
-.sketch-floor::after { border-block: 1px solid #bca88b; }
-.sketch-floor h2 { font-size: 30px; margin: 0 24px 30px; color: #78644d; }
-.sketch-floor h2 span { margin-left: 16px; }
-
-.sketch-floor { box-sizing: border-box; }
-.sketch-floor h2 { font-family:'Cormorant Garamond',Georgia,serif; font-weight:400; letter-spacing:.05em; }
-@media(max-width:999px) {
-  .sketch-floor h2 { font-size:26px; }
-}
-
-/* 기둥 위치 변수 */
-.maison-building {
-  --pilaster-inset: 4%;
-  --pilaster-width: clamp(7px, 1.6%, 19px);
-}
-.sketch-floor { border-inline: 0; }
-.sketch-floor::after { inset-inline: var(--pilaster-inset); }
-.sketch-floor h2 { margin-inline: calc(var(--pilaster-inset) + var(--pilaster-width) + 12px); }
-.sketch-floor-scene { margin-inline: 0; }
-
-/* 맨 위층 기둥 단면의 윗선 */
-.sketch-floor:first-child::before {
-  border-top: 1px solid #b7a58f;
-}
-
-/* 쓰지 않는 가상 요소는 끈다. */
-.maison-building::before, .maison-building::after,
-.sketch-floor::after, .sketch-floor:first-child::before { content: none; }
-.sketch-floor {
-  grid-template-rows: auto minmax(0, 1fr);
-}
-.sketch-floor h2 { margin-bottom: 12px; }
-
-
-/* 층 안 정렬 */
-.sketch-floor[data-floor] {
-  place-items: center;
-  min-height: 0;
-}
-.sketch-floor h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.sketch-floor[data-floor] .sketch-floor-scene {
-  height: auto;
-}
-.sketch-floor-scene::before {
-  pointer-events: none;
-}
-
-/* 진열 칸은 외관 그림 위에 둔다. */
-.maison-building {
-  isolation: isolate;
-}
-.sketch-floor[data-floor] {
-  padding-block: 48px 24px;
-}
-.sketch-floor[data-floor] .building-bay,
-.sketch-floor[data-floor] .building-window { z-index: 1; }
-
-.building-category-labels {
-  position: absolute;
-  inset: auto 0 calc(100% + 5px);
-  z-index: 2;
-  color: #554434;
-  font: 400 clamp(9px, 1.4vw, 23px)/1.1 'Cormorant Garamond', Georgia, serif;
-  letter-spacing: .025em;
-  text-align: center;
-}
-.building-category-labels span {
-  position: absolute;
-  bottom: 0;
-  text-wrap: balance;
-}
-.building-layout :is([data-bay=shoes], [data-bay=bags], [data-bay=eyes], [data-bay=belts]) .building-products {
-  grid-template-rows: repeat(2, minmax(0, 1fr));
-}
-.building-layout [data-bay=eyes] .building-products {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-.building-layout :is([data-bay=shoes], [data-bay=bags]) .building-product .item-img {
-  object-position: center bottom;
-}
-
-.sketch-floor[data-floor] .sketch-floor-scene {
-  isolation: isolate;
-  z-index: 0;
-}
-.sketch-floor[data-floor] .sketch-floor-scene::before {
-  filter: none;
-  z-index: -1;
-}
 
 /* 층 사이 간격을 줄이고, 스크롤은 층 단위로 멈추며, 화면 아래 끝은 종이색으로 흐려 다음 층을 은은하게 비춘다. */
 html:has(.building-layout) { scroll-snap-type: y mandatory; }
 body[data-page=wardrobe]:has(.building-layout) { --snap-gap: 40px; }
-.maison-building { --floor-spacing: 50px; padding-top: var(--snap-gap); }
-/* 위쪽 페이드 아래에 층이 놓이도록 메뉴 밑으로 여유를 두고 멈춘다. */
-.sketch-floor[data-floor] {
-  scroll-snap-align: start;
-  scroll-margin-top: calc(var(--building-header) + var(--building-menu) + var(--snap-gap));
-}
 /* 위쪽 페이드는 메뉴 줄 바로 아래에 붙여 메뉴 높이가 바뀌어도 틈이 생기지 않게 한다. */
 body[data-page=wardrobe] .building-layout .boutique-controls::after {
   content: '';
@@ -216,27 +85,11 @@ body[data-page=wardrobe] .building-layout > .interior-room::after {
 }
 .boutique-controls .floor-button span { font-size: 12px; white-space: nowrap; }
 
-/* 칸 이름표는 몰딩 띠 안에 한 줄로 새긴 것처럼 보이게 한다. */
-.building-category-labels {
-  height: 2.4cqw;
-  bottom: calc(100% + .25cqw);
-  font-size: max(8px, 1.45cqw);
-  line-height: 1;
-}
-.building-category-labels span {
-  height: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  white-space: nowrap;
-}
-
 /* Styling room 패널: 상자 높이가 내용에 맞게 늘어나도록 하고, 빈 상태는 틀 안 가운데에 둔다. */
 body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { height: auto; min-height: 0; container-type: normal; }
 .building-layout .styling-panel .fitting-room:has(> .fitting-empty) {
   display: grid;
   place-items: center;
-  border: 1px dashed #d8cdbd;
 }
 .building-layout .styling-panel .fitting-empty { margin: 0; padding: 0 24px; text-align: center; font-size: 12px; }
 
@@ -245,103 +98,48 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   .interior-toolbar .search { min-width: 0; }
   .boutique-controls .floor-button span { font-size: 10px; }
   .boutique-controls .floor-button b { font-size: 16px; }
-  /* 이름표는 좁은 칸에서만 줄바꿈을 허용한다. */
-  .building-category-labels span { white-space: normal; text-align: center; line-height: 1.05; }
   /* 스타일링 룸 손잡이는 오른쪽 기둥 위에만 걸치도록 가늘게 만든다. */
   .building-layout .styling-toggle { width: 20px; min-width: 0; height: 56px; min-height: 0; padding: 0; font-size: 10px; letter-spacing: -.1em; border-radius: 6px 0 0 6px; opacity: .9; }
 }
 
 /* 중분류 모아 보기: 이름표를 누르면 진열장 안에 그 칸만 크게 보여 준다. */
-.building-category-labels span { pointer-events: none; }
-.building-label {
-  pointer-events: auto;
-  border: 0; padding: 0 .4em; background: none;
-  font: inherit; color: inherit; letter-spacing: inherit; white-space: inherit;
-  cursor: pointer;
-  text-decoration: underline transparent 1px; text-underline-offset: 3px;
-  transition: text-decoration-color .2s, color .2s;
-}
-.building-label:hover, .building-label[aria-expanded=true] { color: #2f241a; text-decoration-color: #8c7659; }
-.building-label:focus-visible { outline: 1px solid #8c7659; outline-offset: 2px; }
-.building-focus {
-  position: absolute; inset: 0 8.2%; z-index: 20;
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px;
-  padding: 14px 3% 12px;
-  background: linear-gradient(#3a2818f0, #2a1c10f5);
-  color: #f3e7d3;
-  animation: focus-in .25s ease-out;
-}
-.building-focus header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.building-focus h3 { margin: 0; font: 400 clamp(18px, 2cqw, 26px)/1.1 'Cormorant Garamond', Georgia, serif; letter-spacing: .04em; }
-.building-focus h3 small { margin-left: 10px; font: 400 11px 'Noto Sans KR', sans-serif; color: #cdb99c; letter-spacing: .05em; }
-.building-focus-close { border: 1px solid #cdb99c88; background: transparent; color: #f3e7d3; font-size: 11px; padding: 6px 14px; cursor: pointer; }
-.building-focus-close:hover { background: #f3e7d31a; }
-.building-focus-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px 14px; min-height: 0; }
-.building-focus[data-kind=clothes] .building-focus-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.building-focus .building-product { width: 100%; height: 100%; border-radius: 3px; background: #f3e7d30d; }
-.building-focus .building-product:hover { background: #f3e7d31f; }
-.building-focus-empty { align-self: center; justify-self: center; margin: 0; font-size: 12px; color: #cdb99c; }
-.building-focus-pages { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 10px; color: #cdb99c; }
-.building-focus-pages button { border: 0; border-radius: 50%; width: 22px; height: 22px; padding: 0; background: #f3e7d326; color: #f3e7d3; cursor: pointer; }
-.building-focus-pages button:disabled { opacity: .3; cursor: default; }
 @keyframes focus-in { from { opacity: 0; transform: scale(.98); } }
-@media (prefers-reduced-motion: reduce) { .building-focus { animation: none; } }
-
-/* 3층 신발·가방은 선반 윗면에 닿도록 두 줄 높이를 선반 위치에 맞춘다. */
-.building-layout :is([data-bay=shoes], [data-bay=bags]) .building-products { grid-template-rows: 42fr 40.5fr; }
-
-/* 1층: 파노라마를 좌우 창에 나누고, 문 유리는 반투명하게 흐린다. */
-.sketch-floor .building-window.is-left,
-.sketch-floor .building-window.is-right { top: 2.4%; width: 26.4%; height: 93.9%; overflow: hidden; }
-.sketch-floor .building-window.is-left { left: 9%; }
-.sketch-floor .building-window.is-right { left: 64.7%; }
-.sketch-floor .building-window img { width: 100%; height: 100%; object-fit: cover; }
-.sketch-floor .building-window.is-left img { object-position: 1% center; }
-.sketch-floor .building-window.is-right img { object-position: 99% center; }
-.building-door-glass {
-  position: absolute; z-index: 1; pointer-events: none;
-  left: 41.2%; top: 3.6%; width: 17.6%; height: 92.8%;
-  background: linear-gradient(#f4e9da59, #e9dccb7a);
-  backdrop-filter: blur(2px);
-  mix-blend-mode: normal;
-}
 
 /* PC 2단 구성: 왼쪽은 매장, 오른쪽은 화면 전체 높이의 Styling room. */
 @media (min-width: 1000px) {
-  body[data-page=wardrobe]:has(.building-layout) { --room-w: 380px; }
+  body[data-page=wardrobe]:has(.building-layout) { --room-w: 340px; }
   body[data-page=wardrobe]:has(.building-layout) .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
   body[data-page=wardrobe]:has(.building-layout) .topbar .brand { justify-self: start; }
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { grid-template-columns: minmax(0, 1fr); column-gap: 0; padding-right: 0; }
+  /* Styling room 서랍: 층 줄 아래에서 시작해 오른쪽에서 밀려 나온다. 열면 매장 칸이 서랍 폭만큼 줄어 옷을 가리지 않는다 */
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
-    position: fixed; inset: 0 0 0 auto; z-index: 65;
+    position: fixed; inset: auto 0 0 auto; z-index: 65; align-self: stretch;
     width: var(--room-w); max-height: none;
-    margin: 0; padding: 0 24px 18px;
-    display: flex; flex-direction: column; gap: 14px;
-    background: #f7f4ee; border: 0; border-left: 1px solid #d8cdbd;
-    overflow-y: auto;
+    margin: 0; padding: 22px 18px 28px 24px;
+    display: flex; flex-direction: column; gap: 12px;
+    isolation: isolate; border: 0; border-top-left-radius: 28px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
+    box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
+    overflow-y: auto; scrollbar-width: none;
+    transform: translateX(100%); visibility: hidden;
+    transition: transform .35s cubic-bezier(.2, .7, .2, 1), visibility 0s .35s;
   }
-  .building-layout .styling-panel .styling-heading {
-    flex: none; display: flex; align-items: center; width: auto; align-self: stretch;
-    margin: 0 -24px; padding: 0 24px; border-bottom: 1px solid #d8cdbd; box-sizing: border-box;
-  }
-  .building-layout .styling-panel .styling-heading :is(.eyebrow, p) { display: none; }
-  .building-layout .styling-panel .styling-heading h2 { margin: 0; font-size: 28px; }
-  .building-layout .styling-panel .selected-section { flex: none; }
-  body[data-mode=boutique]:not(.is-showwindow) .building-layout .styling-panel .fitting-room {
-    width: min(100%, max(150px, calc((100dvh - 520px) * 106 / 150)));
-    min-height: 0; margin: 6px auto 0;
-  }
+  body[data-page=wardrobe]:not(.is-showwindow) main.building-layout[data-styling-open=true] > section.styling-panel.styling-bar { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+  /* 서랍과 손잡이 높이는 컨시어지 서랍(무대 164px 아래)과 같게 둔다 */
+  .building-layout .styling-toggle { top: calc(var(--building-header) + 228px); }
+  .building-layout .hold-toggle { top: calc(var(--building-header) + 356px); height: 72px; }
+  /* 서랍 뒤 판: 서랍(컨시어지와 같은 모양) 뒤에 한 톤 어두운 린넨 판을 한 장 더 깐다. 상단바 아래부터 바닥까지 이어지고,
+     서랍 위로 드러난 윗부분에 담은 옷으로 할 일 버튼 셋을 둔다. 서랍과 함께 밀려 나온다 */
+  .building-layout .dock-tags { position: fixed; z-index: 64; right: 0; top: calc(var(--building-header) + 64px); bottom: 0; width: var(--room-w); box-sizing: border-box; padding: 44px 18px 0 24px; display: flex; align-items: flex-start; gap: 6px;
+    border-top-left-radius: 28px; background: linear-gradient(rgb(70 50 30 / .07), rgb(70 50 30 / .07)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
+    transform: translateX(100%); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+  .building-layout[data-styling-open=true] .dock-tags { transform: none; }
+  .dock-tag { flex: 1; min-height: 40px; padding: 6px 8px; white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .55); color: var(--ink); font-size: 12px; line-height: 1.3; cursor: pointer; transition: background .2s, border-color .2s; }
+  .dock-tag:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
+  .dock-tag:disabled { color: var(--muted); opacity: .6; cursor: default; }
 }
 
 /* 크게 보기 버튼과 플랫레이 화면. 메모는 html[data-notes=off]일 때 숨긴다. */
-.fitting-stage { position: relative; }
-.fitting-zoom { display: none; }
 @media (min-width: 1000px) {
-  .fitting-zoom {
-    display: block; position: absolute; right: 0; bottom: 0;
-    border: 1px solid #cdbfab; background: #f7f4eeE6; color: #5a4a3b; letter-spacing: .04em; padding: 5px 10px; cursor: pointer;
-  }
-  .fitting-zoom:hover { background: #efe8dc; }
   .flatlay {
     position: fixed; z-index: 64; top: var(--building-header); left: 0; right: var(--room-w); bottom: 0;
     display: flex; flex-direction: column; align-items: center; gap: 12px;
@@ -401,26 +199,10 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 .profile-page .swatches .theme-choice .swatch { height: 86px; border: 1px solid var(--line); }
 .profile-page .swatches .theme-choice .theme-label { height: auto; border: 0; background: none; font-size: 12px; margin-top: 6px; }
 
-/* 칸 넘기기: 진열장 위에서도 보이도록 어두운 알약 모양으로 둔다. */
-.sketch-floor .building-pagination {
-  left: 0; right: 0; width: fit-content; margin: 4px auto 0;
-  padding: 2px 6px; gap: 6px; border-radius: 999px;
-  background: #2a1c10b8; color: #f3e7d3; font-size: 11px; letter-spacing: .04em;
-}
-.sketch-floor .building-pagination button { width: 22px; height: 22px; background: transparent; color: #f3e7d3; font-size: 15px; line-height: 1; }
-.sketch-floor .building-pagination button:not(:disabled):hover { background: #f3e7d326; }
-.sketch-floor .building-pagination button:disabled { opacity: .3; }
-/* 2층 상의·하의는 하의 칸 아래에 나란히 두고 이름을 붙인다. */
-.sketch-floor [data-bay=top] .building-pagination { top: 215%; margin-left: 0; }
-.sketch-floor [data-bay=bottom] .building-pagination { margin-right: 0; }
-.sketch-floor [data-bay=top] .building-pagination::before { content: '상의'; padding-left: 4px; }
-.sketch-floor [data-bay=bottom] .building-pagination::before { content: '하의'; padding-left: 4px; }
-
 /* Styling room 글씨를 읽기 좋은 크기로 올린다. */
 @media (min-width: 1000px) {
   .building-layout .styling-panel .mood { font-size: 12px; }
   .building-layout .styling-panel .prototype-note { font-size: 12px; }
-  .building-layout .styling-panel .fitting-zoom { font-size: 11px; }
   .building-layout .styling-panel .button-row .button { font-size: 12px; }
 }
 
@@ -492,127 +274,18 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
   .analyze-actions { grid-template-columns: 1fr 1fr; }
   .analyze-actions .prototype-note { grid-column: 1 / -1; }
 }
-/* 조립식 외관: 테마색 벽 위에 투명 선화를 얹는다. */
-.modular-building { container-type: inline-size; --floor-spacing: 0px; padding-top: 16px; --facade-light: 1; background: var(--paper); }
-html[data-theme=noir] .modular-building { --facade-light: 1.65; }
-.modular-building .sketch-floor[data-floor] { display: block; height: auto; padding: 0; background: none; }
-.modular-building .sketch-floor[data-floor]::before,
-.modular-building .sketch-floor[data-floor]::after { content: none; }
-.modular-building .sketch-floor[data-floor] .sketch-floor-scene { position: relative; inset: auto; width: 100%; height: auto; aspect-ratio: 3 / 1; background: none; isolation: isolate; }
-.modular-building .sketch-floor[data-floor] .sketch-floor-scene::before {
-  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: var(--wall);
-  mask: url('/interiors/modular-frame-v1.webp') center / 100% 100% no-repeat; filter: none;
-}
-.modular-building .sketch-floor-scene::after {
-  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  background: url('/interiors/modular-frame-line-v2.webp') center / 100% 100% no-repeat;
-  filter: brightness(var(--facade-light));
-}
-.building-crown, .building-storey-join { position: relative; width: 100%; height: 8cqw; }
-.building-crown::before, .building-storey-join::before {
-  content: ''; position: absolute; inset: 0; background: var(--wall);
-  mask: url('/interiors/modular-cornice-v1.webp') center / 100% auto no-repeat;
-}
-.building-crown::after, .building-storey-join::after {
-  content: ''; position: absolute; inset: 0; pointer-events: none;
-  background: url('/interiors/modular-cornice-line-v2.webp') center / 100% auto no-repeat;
-  filter: brightness(var(--facade-light));
-}
-.building-crown span, .building-storey-join span { position: absolute; top: 27%; left: 8%; right: 8%; z-index: 1; text-align: center; font: 400 clamp(9px, 1.6cqw, 20px)/1.2 'Cormorant Garamond', Georgia, serif; color: var(--ink); letter-spacing: .12em; }
-.building-crown span { text-transform: uppercase; letter-spacing: .25em; }
-.modular-compartment { position: absolute; top: 7%; height: 88%; background: url('/interiors/modular-cabinet-v1.webp') center / 100% 100% no-repeat; }
-.modular-building .sketch-floor[data-floor="2"] .modular-compartment { background-image: url('/interiors/modular-rectangle-v3.webp'); }
-.modular-building .sketch-floor[data-floor="3"] .modular-compartment { background-image: url('/interiors/modular-round-shelves-v3.webp'); }
-.modular-building .sketch-floor[data-floor="5"] .modular-compartment { background-image: url('/interiors/modular-jewelry-v1.webp'); }
-.cabinet-divider { position: absolute; top: 0; bottom: 0; right: -.5cqw; width: 1cqw; background: url('/interiors/modular-divider-v1.webp') center / 600% 100% no-repeat; z-index: 1; }
-.cabinet-rail { position: absolute; top: 25%; left: 5%; right: 5%; height: max(2px, .35cqw); background: linear-gradient(var(--metal), var(--wood), var(--metal)); box-shadow: 0 .25cqw .3cqw #0003; }
-.cabinet-shelf { position: absolute; top: 49%; left: 0; right: 0; height: .65cqw; background: linear-gradient(var(--wood-light), var(--wood)); box-shadow: 0 .5cqw .7cqw #0004; }
-.modular-building .building-category-labels { bottom: auto; z-index: 4; color: var(--ink); }
-.modular-building .building-label { padding: 0 .15em; }
-.modular-building .building-label:hover, .modular-building .building-label[aria-expanded=true] { color: var(--wood); text-decoration-color: var(--wood); }
-.modular-building .building-label:focus-visible { outline-color: var(--ink); }
-.modular-building .building-bay .building-products { padding: 2% 3%; box-sizing: border-box; }
-/* 2·3층은 그림 자체의 양쪽 테두리를 사용한다. */
-.modular-building .sketch-floor:is([data-floor="2"], [data-floor="3"]) .cabinet-divider { display: none; }
-.modular-building .sketch-floor[data-floor="3"] .cabinet-shelf { display: none; }
-.modular-building .sketch-floor[data-floor="2"] .cabinet-rail,
-.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { left: 4%; right: 4%; top: 13%; height: .25cqw; background: var(--metal); border-block: 1px solid var(--wood-light); box-shadow: 0 .15cqw .2cqw #0002; }
-.modular-building [data-bay=outer] .building-products, .modular-building [data-bay=dress] .building-products { top: 8%; height: 92%; }
-.modular-building [data-bay=top] .building-products { top: 16%; height: 84%; }
-.modular-building [data-bay=earrings] .building-products { grid-template-columns: repeat(4,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); }
-.modular-building [data-bay=necklaces] .building-products { grid-template-columns: repeat(2,minmax(0,1fr)); }
-.modular-building :is([data-bay=shoes], [data-bay=bags]) .building-products { grid-template-rows: 53fr 40fr; gap: 7% 3%; padding: 0 3%; height: 103%; }
-.modular-building .building-pagination { top: auto; bottom: -7%; margin: 0 auto; z-index: 5; }
-.modular-building [data-bay=top] .building-pagination { top: auto; bottom: -8%; margin: 0 auto; }
-.modular-building [data-bay=bottom] .building-pagination { margin: 0 auto; }
-.modular-building :is([data-bay=top], [data-bay=bottom]) .building-pagination::before { content: none; }
-.modular-building .building-focus { inset: 7% 6% 5%; z-index: 6; }
-.modular-building .sketch-floor .building-window.is-left, .modular-building .sketch-floor .building-window.is-right { top: 7%; width: 32%; height: 88%; }
-.modular-building .sketch-floor .building-window.is-left { left: 6%; }
-.modular-building .sketch-floor .building-window.is-right { left: 62%; }
-.modular-building .sketch-floor .building-window img { object-fit: cover; object-position: center; }
-.modular-building .building-door-glass { left: 38%; top: 5%; width: 24%; height: 91%; background: none; backdrop-filter: none; z-index: 2; }
-.modular-building .building-door-glass::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse, var(--surface), var(--wall)); mask: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; }
-.modular-building .building-door-glass::after { content: ''; position: absolute; inset: 0; background: url('/interiors/modular-door-v1.webp') center / 100% 100% no-repeat; filter: url('/interiors/modular-ink.svg#ink') brightness(var(--facade-light)); }
-@media (max-width: 760px) {
-  .modular-building .building-pagination { font-size: 8px; gap: 2px; padding: 1px 3px; bottom: -11%; }
-  .modular-building .building-pagination button { width: 16px; height: 16px; font-size: 12px; }
-}
-
-/* ── 레이아웃 다듬기 (Claude) ───────────────────────── */
 /* 층 위아래 페이드: 지금 보는 층에 눈이 가도록 되살리되, 외관 경계가 덜 가려지게 낮게 둔다 */
 body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bottom: 120px; }
-/* 진열장이 건물 벽에 들어가 있는 것처럼: 진열장 테두리 바깥에 네모난 그림자, 안쪽 윗부분에 벽이 드리운 그림자 */
-.modular-building .cabinet-recess {
-  position: absolute; left: 6%; width: 88%; top: 7%; height: 88%; pointer-events: none; z-index: 3;
-  box-shadow: 0 0 0 .12cqw #2a1c1055, 0 .5cqw 1.6cqw .2cqw #2a1c1077, inset 0 1.4cqw 1.8cqw -.6cqw #1a0f08a6, inset 0 0 1.4cqw #1a0f0866;
-}
-/* 3층 신발·가방은 선반 면에 닿도록 조금 내린다 */
-.modular-building [data-floor="3"] .building-bay { translate: 0 1.6%; }
-/* 클릭은 보이는 상품 영역에서만 받는다. 옷은 칸 안에서 서로 겹쳐 있어, 투명한 버튼 영역이 옆 옷의 클릭을 가로챘다 */
-.modular-building .building-product { pointer-events: none; }
-.modular-building .building-product :is(.product-silhouette, img.item-img, .photo-missing) { pointer-events: auto; }
-/* 칸 넘기기는 칸 이름표 바로 뒤에 붙인다. 상품을 가리지 않는다 */
-.modular-building .building-category-labels span.building-pagers { position: static; height: auto; width: auto; display: inline-flex; gap: 4px; align-items: center; }
-.modular-building .building-category-labels span.building-pagers:empty { display: none; }
-.modular-building .building-category-labels .building-pagination { position: static; pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; height: auto; margin: 0; padding: 0 4px; border-radius: 999px; background: #2a1c10cc; color: #f3e7d3; font: 10px/1.6 'Noto Sans KR', sans-serif; letter-spacing: .02em; translate: none; }
-.modular-building .building-category-labels .building-pagination span { position: static; height: auto; display: inline; }
-.modular-building .building-category-labels .building-pagination small { font-size: 9px; padding-left: 2px; opacity: .85; }
-.modular-building .building-category-labels .building-pagination button { font-size: 12px; line-height: 1; color: inherit; background: transparent; border: 0; border-radius: 50%; padding: 0; cursor: pointer; }
-.modular-building .building-category-labels .building-pagination button:disabled { opacity: .3; cursor: default; }
-
-/* 2층: 그림자가 그림 영역 밖으로 잘리지 않게 한다 */
-.modular-building .normalized-cutout { overflow: visible; }
-/* 하의 옷봉을 올리고, 그만큼 하의를 길게 늘어뜨린다 */
-.modular-building [data-bay=bottom] .building-products { top: 7%; height: 101%; }
-/* 2층 옷: 한 벌 폭(--item-w)과 간격(--pitch)은 Building이 층 기준으로 계산해 넣는다 */
-.modular-building .building-bay[data-kind=clothes] .building-product { width: var(--item-w, 40%); left: calc(var(--position) * var(--pitch, 15%)); }
-/* Styling room 피팅 영역은 담은 옷이 없어도 같은 크기의 점선 상자로 둔다 */
-.building-layout .styling-panel .fitting-room { border: 1px dashed #d8cdbd; }
-
-/* 옷을 고르면 진열장에서 꺼내듯 살짝 들어 올린다 (상세를 보는 동안 유지) */
-.modular-building .building-product .item-img { transition: translate .38s cubic-bezier(.2,.7,.2,1); }
-.modular-building .building-product:hover .item-img { translate: 0 -1.5%; }
-.modular-building .building-product[data-active=true] { z-index: 11; }
-.modular-building .building-product[data-active=true] .item-img { translate: 0 -6%; }
-@media (prefers-reduced-motion: reduce) { .modular-building .building-product .item-img { transition: none; } }
-/* 3층 신발·가방은 칸 간격을 유지한 채 바닥 기준으로 키운다.
-   scale로 키우면 이미 그린 그림을 확대해 흐려지므로, 그림 영역 자체를 칸보다 크게 잡아 원래 해상도로 그린다 */
-/* 바깥 여백(margin %)은 칸 폭 기준이라 칸 높이가 다른 위·아래 선반에서 어긋났다. top·left(%)는 칸 높이·폭 기준이라 바닥선이 그대로다 */
-.modular-building [data-floor="3"] .building-product .item-img { position: relative; width: 116%; height: 116%; top: -16%; left: -8%; }
-/* 2층 옷은 옷봉에서 꺼내듯 더 높이 든다 */
-.modular-building [data-floor="2"] .building-product[data-active=true] .item-img { translate: 0 -11%; }
 /* 헤더는 모든 페이지에서 같은 폭·같은 자리: 메뉴를 정가운데에 두고, Styling room은 헤더 아래에서 시작한다
    (옷장에서만 패널이 헤더 줄까지 올라와 헤더가 좁아지면, 페이지를 넘길 때 메뉴 위치가 흔들렸다) */
 @media (min-width: 1000px) {
   .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
   .topbar .topbar-side { justify-self: end; }
   body[data-page=wardrobe]:has(.building-layout) { padding-right: 0; }
-  body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout { padding-right: var(--room-w); }
+  body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout[data-styling-open=true]:not(:has(.wall-store)) .wardrobe-main { width: auto; margin-right: var(--room-w); transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
-    top: var(--building-header); height: calc(100dvh - var(--building-header));
+    top: calc(var(--building-header) + 192px); height: auto;
   }
-  .building-layout .styling-panel .styling-heading { min-height: 58px; }
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
 html { scrollbar-gutter: stable; }
@@ -622,84 +295,8 @@ html { scrollbar-gutter: stable; }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }
-
-/* 층 사이 직사각 벽과 넓은 이름표. 진열장 내부 좌표는 유지한다. */
-.modular-building .building-storey-join { height: 5cqw; }
-.modular-building .building-storey-join::before { inset: 2% 1%; background: var(--wall); mask: none; }
-.modular-building .building-storey-join::after { background: url('/interiors/modular-storey-panel-v4.webp') center / 100% 100% no-repeat; }
-.modular-building .building-storey-join span { top: 50%; translate: 0 -50%; font-size: clamp(15px, 1.7cqw, 21px); letter-spacing: .14em; }
-.modular-building .building-category-labels > span { top: 0; bottom: auto; height: 100%; display: flex; justify-content: center; align-items: center; }
-.modular-building .building-label { line-height: 1.15; text-wrap: balance; }
-.modular-building .building-category-labels span.building-pagers { margin-left: 0; flex-wrap: wrap; justify-content: center; }
-.modular-building .building-category-labels .building-pagination { font-size: 11px; }
-.modular-building .building-category-labels .building-pagination button { width: 19px; height: 19px; }
-/* 양끝 고정구까지 포함한 금속 봉. 봉 중심을 옷걸이 높이에 둔다. */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { top: calc(13% - .9cqw); height: 1.8cqw;
-  border: 0;
-  box-shadow: none;
-}
-.modular-building .sketch-floor[data-floor="2"] .cabinet-shelf { top: calc(53% - .9cqw); }
-
-/* ── 이름표 면 절반·층 띠 붙이기·칸 양쪽 화살표 (Claude, 2026-11-15) ──
-   간판 그림은 이름표 면의 빈 가운데를 잘라 높이를 절반으로 줄인 v5를 쓴다 (v4: 771px → v5: 694px, 면 154px → 77px).
-   그림이 층 전체에 늘어나므로 위로 늘린 높이(--sign-ext)도 6.5cqw → 2.5cqw로 줄인다 */
-.modular-building { --sign-ext: 2.5cqw; }
-.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene { margin-top: var(--sign-ext); }
-.modular-building .sketch-floor[data-floor]:not([data-floor="1"]) .sketch-floor-scene::before {
-  top: calc(-1 * var(--sign-ext));
-  mask: linear-gradient(#000 0 0) top / 98% calc(var(--sign-ext) + 2.4cqw) no-repeat, url('/interiors/modular-frame-v1.webp') bottom / 100% calc(100% - var(--sign-ext)) no-repeat;
-}
-.modular-building .sketch-floor:not([data-floor="1"]) .sketch-floor-scene::after { top: calc(-1 * var(--sign-ext)); background-image: url('/interiors/modular-frame-signboard-v5.webp'); }
-/* 이름표: 면 안에 한 줄로 */
-.modular-building .building-category-labels { top: calc(.8cqw - var(--sign-ext)); height: 4cqw; }
-.modular-building .building-category-labels > span { flex-direction: row; gap: 6px; }
-.modular-building .building-label { white-space: nowrap; }
-/* 이름표 옆 묶음 표시(1/2)는 글자만 */
-.modular-building .building-category-labels .building-pagination.is-count { gap: 4px; padding: 0 6px; background: none; color: var(--muted); font-size: 10px; }
-.modular-building .building-category-labels .building-pagination.is-count small { font-size: 9px; }
-/* 층 띠: 아래 간판과 붙이고, 진열장 틀 폭(양쪽 약 1%)에 맞춘다 */
-.modular-building .building-storey-join { margin: 0 auto -.6cqw; }
-/* 칸 넘기기: 칸 양쪽 끝 가운데 */
-.modular-building .bay-arrow {
-  position: absolute; top: 50%; z-index: 6; translate: 0 -50%;
-  display: grid; place-items: center; width: 26px; height: 26px; padding: 0 0 2px;
-  border: 0; border-radius: 50%; background: #2a1c10b3; color: #f3e7d3; font-size: 16px; line-height: 1; cursor: pointer;
-  opacity: .75; transition: opacity .15s, background .15s;
-}
-.modular-building .bay-arrow.is-prev { left: -4px; }
-.modular-building .bay-arrow.is-next { right: -4px; }
-.modular-building .building-bay:hover .bay-arrow, .modular-building .bay-arrow:focus-visible { opacity: 1; }
-.modular-building .bay-arrow:hover { background: #2a1c10e6; }
-.modular-building .bay-arrow:disabled { opacity: .2; cursor: default; }
-.modular-building .bay-arrow:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.modular-building .building-bay { pointer-events: none; }
-.modular-building .building-bay .bay-arrow { pointer-events: auto; }
-.modular-building .building-storey-join { width: 99.2%; margin-bottom: -1.2cqw; }
-.modular-building .building-category-labels { font-size: clamp(13px, 1.4cqw, 17px); }
-/* 옷봉: 양끝 고정구 없이 가운데 결을 가로로 이어 붙인다 (늘리지 않아 칸 폭이 달라도 굵기·결이 같다) */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) {
-  background: url('/interiors/modular-brass-rail-v5.webp') left center / auto 100% repeat-x;
-}
-/* 층 띠: 위층 진열장 틀에도 붙인다 */
-.modular-building .building-storey-join { margin-top: -1.2cqw; }
-/* 옷봉은 칸마다 양쪽 벽 안쪽에서 끝난다 (칸 사이 기둥 위로 이어지지 않게) */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { z-index: 0; }
-/* 옷봉 길이: 칸 사이 기둥 그림(오른쪽 끝 ±.5cqw)에 닿게 */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { left: .35cqw; right: .5cqw; }
 /* 칸 넘기기: 옷이 넘긴 방향에서 옷봉을 따라 미끄러져 들어온다 (진열장 안에서만 보이게 자른다) */
-.modular-building .building-bay[data-kind=clothes] { overflow: clip; overflow-clip-margin: 2cqw; }
-.modular-building .building-products[data-slide] { animation: rack-slide .42s cubic-bezier(.2,.75,.25,1); }
-.modular-building .building-products[data-slide=next] { --from: 38%; }
-.modular-building .building-products[data-slide=prev] { --from: -38%; }
 @keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .modular-building .building-products[data-slide] { animation: none; } }
-/* 옷봉 그림자: 옷 그림자와 같은 방향(오른쪽 아래)으로 뒤 벽에 흐릿하게 진다. 봉 그림 모양 그대로 지도록 drop-shadow를 쓴다 */
-.modular-building .sketch-floor[data-floor="2"] :is(.cabinet-rail, .cabinet-shelf) { filter: drop-shadow(.25cqw .5cqw .12cqw #0d0704e6) drop-shadow(.45cqw .9cqw .35cqw #0d0704b3); }
-
-/* ── 매장 입구(첫 화면): 건축 도면처럼 빈 종이 위의 매장 건물과 층 안내 ──
-   배경은 살롱 · 컨시어지와 같은 아이보리 벽지다. 입구 그림은 살롱 · 컨시어지와 같은 팔레트로 그려 원본 색 그대로 쓴다. 다른 테마는 살롱처럼 벽에 색을 덮고(--wall-tint) 그림에 필터(--scene)를 건다. 양옆 여백에 층 안내(층 · 이름 · 하는 일)를 번갈아 달고,
-   가는 선으로 건물의 그 층과 잇는다. 자리 · 크기는 장면 높이(cqh)로 맞춰 화면 폭이 달라도 비율이 같다.
-   건물(655×1000)의 층 경계: 옥상 0~16.5% · 5층 ~32% · 4층 ~46.5% · 3층 ~61% · 2층 ~76.5% · 1층 ~100% */
 /* 입구는 한 화면이라 페이지를 스크롤하지 않고, 오른쪽 스크롤바 자리도 비우지 않는다 */
 html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
 .entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --scene: brightness(1); --wall-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
@@ -741,7 +338,6 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; --cast: drop-shadow(-1.2cqh -.8cqh .4cqh var(--sun-shadow)); }  /* 좌우를 뒤집었으므로 그림자의 가로 방향도 뒤집어야 화면에서 오른쪽으로 진다 */
 @keyframes plan-tree-sway { from { rotate: -.4deg; } to { rotate: .6deg; } }
 @keyframes plan-leaf { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
-/* 차양 물결 자락(483×26): 건물 그림의 (94, 806)에 겹치고, 위쪽 꿰맨 선을 축으로 바람에 살랑인다 */
 /* 차양 밑 그늘: 차양 띠 바로 아래 쇼윈도 · 문 윗부분이 어둡다 (차양 띠 483×26 → 건물 높이의 2.6%) */
 .plan-awning-shade { position: absolute; left: 14.35%; width: 73.74%; top: 83%; height: 5%; background: linear-gradient(rgb(40 25 15 / .34), rgb(40 25 15 / .12) 45%, transparent); pointer-events: none; }
 .plan-valance { position: absolute; left: 14.35%; top: 80.6%; width: 73.74%; height: auto; filter: var(--scene); transform-origin: 50% 0; animation: plan-valance 2.6s ease-in-out infinite alternate; }

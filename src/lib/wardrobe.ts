@@ -100,8 +100,7 @@ export function categoryGroup(seg: Seg) {
   return { key: seg, label: cat(seg)![1] };
 }
 
+/** 저장된 소분류. 상품명으로 짐작하지 않는다(비어 있으면 미분류) */
 export function itemSubtype(it: Item) {
-  if (it.attrs.subtype) return it.attrs.subtype;
-  if (floorOf(it) !== 3) return '';
-  return SUBTYPES[it.seg].find(value => value !== '기타' && it.name.replace(/\s/g, '').includes(value)) || '';
+  return it.attrs.subtype ?? '';
 }
