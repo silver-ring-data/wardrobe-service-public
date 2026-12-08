@@ -76,6 +76,8 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - 126px); overflow-y: auto; scrollbar-width: none; padding: 28px 32px 0 112px; }
 /* 은방울꽃 벽등 */
 .wall-group::before { content: ""; position: absolute; left: 12px; top: 40px; width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px 3px 3px var(--wall-ink)); pointer-events: none; }
+/* 빈 면: 탭은 두고 벽 가운데 위쪽에 안내 한 줄 */
+.wall-empty { margin: 120px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 22px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
@@ -100,7 +102,7 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 /* 진열 벽: 매장 면이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷는다 */
 .catalog-list:has(> .wall-store) { padding: 0 0 0 24px; }
 /* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 액자 열만 서랍 폭만큼 비켜 놓는다 */
-main[data-styling-open=true] .wall-cols { margin-right: calc(var(--room-w, 340px) + 8px); }
+main[data-styling-open=true] :is(.wall-cols, .wall-empty) { margin-right: calc(var(--room-w, 340px) + 8px); }
 body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store) { padding-bottom: 0; }
 .wall-tabs { display: flex; gap: 32px; align-items: baseline; }
 .wall-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }

@@ -119,7 +119,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length && !edit ? <FrameWall api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -164,6 +164,13 @@ function wallOf(it: Item): { key: string; label: string; order: number } {
   if (w < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
   return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
 }
+/** 층의 면 전체. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
+function wallsOfFloor(floor: number) {
+  const segs = CATS.filter(c => c[2] === floor).map(c => c[0]);
+  if (segs.some(seg => SPLIT_SEGS.includes(seg)))
+    return WALLS.map(([key, label, seg], w) => ({ key, label, order: 10000 + w, segs: seg.split(' ') })).filter(x => x.segs.some(seg => (segs as string[]).includes(seg)));
+  return [...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
+}
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
 const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
@@ -183,6 +190,9 @@ const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST,
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
+  for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
+  // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
+  const owned = new Set(api.visible.filter(it => floorOf(it) === api.floor).map(it => wallOf(it).key));
   for (const it of items) {
     const g = wallOf(it);
     if (!map.has(g.key)) map.set(g.key, { label: g.label, order: g.order, items: [] });
@@ -228,6 +238,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
       <div className="wall-track" style={{ translate: `${-100 * at}% 0` }}>
         {groups.map(([key, g], i) => (
           <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
+            {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
             <div className="wall-cols" style={{ '--cols': cols } as CSSProperties}>
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c}>
