@@ -205,7 +205,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     </nav>
   );
   return (
-    <div className="wall-store" ref={store} style={{ '--at': at } as CSSProperties}>
+    <div className="wall-store" ref={store}>
       {slot && createPortal(tabs, slot)}
       <div className="wall-track" style={{ translate: `${-100 * at}% 0` }}>
         {groups.map(([key, g], i) => (
@@ -225,11 +225,11 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                 </ul>
               ))}
             </div>
+            {/* 바닥(아래 턱 · 헤링본): 마지막 액자 아래에 두어 끝까지 내려야 보인다 */}
+            <div className="wall-floor" aria-hidden />
           </section>
         ))}
       </div>
-      {/* 아래 턱과 바닥: 세로 스크롤 밖에 두고, 중분류를 옮길 때만 진열 벽과 같이 옆으로 밀린다 */}
-      <div className="wall-base" aria-hidden />
     </div>
   );
 }

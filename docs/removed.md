@@ -14,6 +14,8 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 |---|---|---|---|
 | `HangerStore`와 행거 CSS(`.hanger-*`) | `ListView.tsx`, `catalog-grid.css` | 줄마다 행거 하나에 옷을 걸던 바둑판 | 주인 결정: 사실적이지만 고르기에 애매하다. `FrameWall`(`.wall-*`)로 바꿨다 |
 | `public/interiors/wardrobe-rail-{cap-l,tile,cap-r}-v2.webp` | `public/interiors/` | 행거 봉 | 쓰는 화면이 없다 |
+| `public/interiors/wardrobe-topbar-{cap-l,tile,cap-r}-v1.webp`와 오크 상단바 CSS | `public/interiors/`, `catalog-grid.css` | 옷장 툴바 뒤의 오크 판 | 주인 의견: 진열 벽 위에서는 빼고 다른 화면과 같은 툴바로 둔다 |
+| 벽의 창빛(빗살 · 둥근 빛 그라데이션) | `catalog-grid.css` | 앞 왼쪽 창에서 드는 햇빛 | 주인 의견: 지운다 |
 
 ## 2026-12-09 옷장 건물 진열 보기 (브랜치 `chore/remove-building-view`)
 
