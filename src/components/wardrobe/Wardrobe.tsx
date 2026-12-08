@@ -59,6 +59,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     shown.current = true;
   }, [dataMode, router]);
   const [floor, setFloor] = useState(initialFloor);
+  // 층을 옮길 때 진열 벽이 위아래로 움직이도록 방향을 남긴다(올라가면 up). 벽이 움직임을 마치면 지운다
+  const floorRef = useRef(initialFloor);
   const [listView, setListViewState] = useState<ListViewKind>('grid');
   // 처음엔 닫힌 상태로 그린다. 열린 채로 시작하면 모바일에서 첫 1초 동안 패널이 진열장 위를 덮어 옷이 눌리지 않는다
   const [stylingOpen, setStylingOpen] = useState(true);
@@ -188,6 +190,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷을 보고 있었으면 닫는다
   const changeFloor = useCallback((f: number) => {
+    if (f !== floorRef.current) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
+    floorRef.current = f;
     setHoldOpen(false);
     setFloor(f);
     setListFilterState(x => ({ ...x, floor: [String(f)], seg: [], subtype: [] }));

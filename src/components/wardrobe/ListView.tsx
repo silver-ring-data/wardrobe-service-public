@@ -119,7 +119,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -235,7 +235,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   return (
     <div className="wall-store" ref={store}>
       {slot && createPortal(tabs, slot)}
-      <div className="wall-track" style={{ translate: `${-100 * at}% 0` }}>
+      <div className="wall-track" style={{ translate: `${-100 * at}% 0` }} onAnimationEnd={e => { if (e.target === e.currentTarget) delete document.body.dataset.floorMove; }}>
         {groups.map(([key, g], i) => (
           <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
