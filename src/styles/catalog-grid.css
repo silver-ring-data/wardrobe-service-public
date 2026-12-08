@@ -73,10 +73,10 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
 /* 층을 옮길 때(층마다 다시 그린다): 엘리베이터 창처럼 올라가면 새 층이 위에서 내려오고, 내려가면 아래에서 올라온다.
    같은 층 안에서 면을 바꿀 때는 옆으로 미끄러진다(.wall-track의 translate) */
-body[data-floor-move=up] .wall-track { animation: floor-arrive-up .6s cubic-bezier(.3, .7, .2, 1); }
-body[data-floor-move=down] .wall-track { animation: floor-arrive-down .6s cubic-bezier(.3, .7, .2, 1); }
-body[data-floor-move=up] .wall-store { animation: floor-wall-up .6s cubic-bezier(.3, .7, .2, 1); }
-body[data-floor-move=down] .wall-store { animation: floor-wall-down .6s cubic-bezier(.3, .7, .2, 1); }
+body[data-floor-move=up] .wall-track { animation: floor-arrive-up .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=down] .wall-track { animation: floor-arrive-down .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=up] .wall-store { animation: floor-wall-up .7s cubic-bezier(.45, 0, .2, 1); }
+body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-bezier(.45, 0, .2, 1); }
 @keyframes floor-arrive-up { from { transform: translateY(-120px); opacity: 0; } }
 @keyframes floor-arrive-down { from { transform: translateY(120px); opacity: 0; } }
 @keyframes floor-wall-up { from { background-position: 0 -120px, 0 0; } }
