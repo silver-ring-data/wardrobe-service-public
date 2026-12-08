@@ -179,7 +179,7 @@ const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', to
 const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
 /** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
 const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
-/** 한 줄에 거는 액자 수. catalog-grid.css의 .wall-cols와 같게 둔다. 열 폭은 205px까지, 자리가 모자라면 줄어든다 */
+/** 한 줄에 거는 액자 수. catalog-grid.css의 .wall-cols와 같게 둔다. 열 폭은 190px까지, 자리가 모자라면 줄어든다 */
 const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
