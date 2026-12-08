@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
+import { guessSubtype } from '@/lib/ai/rules';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, inSeason, isAttached, isPendingCut, itemSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
@@ -144,8 +145,27 @@ export function ListView({ api }: { api: Api }) {
   );
 }
 
-/** 중분류 순서 (신발 · 가방은 두 중분류를 하나로 묶는다) */
-const segOrder = (seg: string) => CATS.findIndex(c => c[0] === seg);
+/**
+ * 진열 벽의 면(탭). 2 · 3층은 중분류(categoryGroup), 4 · 5층은 한 중분류에 모양이 다른 물건이 섞여 있어 소분류를 묶어 면으로 나눈다.
+ * DB의 중분류(seg)는 그대로이고 화면에서만 나눈다. 소분류가 비어 있으면 상품명으로 짐작하고, 그래도 모르면 「기타」 면에 둔다.
+ */
+const WALLS: [key: string, label: string, seg: string, subtypes: string[]][] = [
+  ['hat', '모자', 'belthat', ['모자']], ['hair', '헤어 소품', 'belthat', ['헤어 소품']], ['belt', '벨트', 'belthat', ['벨트']],
+  ['eyewatch', '안경 · 시계', 'eyewatch', SUBTYPES.eyewatch.filter(x => x !== '기타')],
+  ['scarf', '스카프 · 머플러', 'scarfleg', ['스카프', '머플러']], ['legwear', '레그웨어', 'scarfleg', ['양말', '스타킹', '레그워머']],
+  ['acc-etc', '기타 소품', '', []],
+  ['neck', '목걸이 · 초커', 'jewel', ['목걸이', '초커']], ['ear', '귀걸이 · 귀찌', 'jewel', ['귀걸이', '귀찌', '이어커프']],
+  ['bracelet', '팔찌', 'jewel', ['팔찌']], ['ring', '반지 · 기타', 'jewel', ['반지', '기타']],
+];
+/** 안경 · 시계는 소분류와 관계없이 한 면이다. 짐작이 안 되는 주얼리는 반지 · 기타 면에 둔다 */
+function wallOf(it: Item): { key: string; label: string; order: number } {
+  const i = CATS.findIndex(c => c[0] === it.seg);
+  if (!['belthat', 'eyewatch', 'scarfleg', 'jewel'].includes(it.seg)) return { ...categoryGroup(it.seg), order: i * 100 };
+  const sub = guessSubtype(it);
+  const at = WALLS.findIndex(([, , seg, subs]) => seg === it.seg && (seg === 'eyewatch' || subs.includes(sub)));
+  const w = at >= 0 ? at : WALLS.findIndex(([key]) => key === (it.seg === 'jewel' ? 'ring' : 'acc-etc'));
+  return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
+}
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
 const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
@@ -158,7 +178,7 @@ const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 
 /**
- * 진열 벽: 중분류(categoryGroup)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
+ * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
  * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
  * 높이는 상품컷의 옷 영역(bounds)으로 미리 계산하므로 사진이 오기 전에도 자리가 흔들리지 않는다.
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
@@ -166,8 +186,8 @@ const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST,
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const it of items) {
-    const g = categoryGroup(it.seg);
-    if (!map.has(g.key)) map.set(g.key, { label: g.label, order: segOrder(it.seg), items: [] });
+    const g = wallOf(it);
+    if (!map.has(g.key)) map.set(g.key, { label: g.label, order: g.order, items: [] });
     map.get(g.key)!.items.push(it);
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);

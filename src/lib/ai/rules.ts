@@ -36,6 +36,11 @@ const NAME_SUBTYPES: [RegExp, string][] = [
   [/티셔츠|t-?shirt|\btee\b|반팔티/i, '티셔츠'], [/블라우스|blouse/i, '블라우스'], [/셔츠|shirt/i, '셔츠'], [/니트|스웨터|knit|sweater/i, '니트'],
   [/맨투맨|스웨트셔츠/i, '맨투맨'], [/후드|hood/i, '후드'], [/반팔|반소매|긴팔|골지/i, '티셔츠'],
   [/점프\s*슈트|jumpsuit/i, '점프슈트'], [/셋업|set-?up/i, '셋업'], [/원피스|dress/i, '원피스'],
+  [/캡|비니|버킷햇|베레|hat|cap/i, '모자'], [/벨트|belt/i, '벨트'], [/헤어|핀|집게|머리띠|곱창|스크런치|리본|hair/i, '헤어 소품'],
+  [/선글라스|sunglass/i, '선글라스'], [/안경|glasses/i, '안경'], [/시계|watch/i, '시계'],
+  [/머플러|목도리|muffler/i, '머플러'], [/스카프|scarf/i, '스카프'], [/삭스|양말|socks/i, '양말'], [/스타킹|타이즈|tights/i, '스타킹'], [/레그\s*워머|leg\s*warmer/i, '레그워머'],
+  [/이어\s*커프|ear\s*cuff/i, '이어커프'], [/귀찌|clip-?on/i, '귀찌'], [/귀걸이|이어링|earring/i, '귀걸이'], [/초커|choker/i, '초커'], [/목걸이|네크리스|necklace|펜던트/i, '목걸이'],
+  [/팔찌|뱅글|bracelet|bangle/i, '팔찌'], [/반지|ring/i, '반지'],
 ];
 export function guessSubtype(it: Item) {
   const known = itemSubtype(it);
