@@ -89,7 +89,7 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 /* 빈 면: 탭은 두고 벽 가운데 위쪽에 안내 한 줄 */
 .wall-empty { margin: 120px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
-.wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(var(--cols, 4), 205px); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
+.wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 205px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
 /* 액자: 높이는 FrameWall이 옷 길이로 정한다(aspect-ratio). 테두리는 중분류별 9분할 그림, 안쪽은 벽보다 한 톤 짙은 면.
    그림자 셋: 벽에 지는 넓은 그림자와 틀 가장자리의 짙은 그림자(오른쪽 아래), 틀 안쪽 턱이 면에 드리우는 그림자(왼쪽 위) */
