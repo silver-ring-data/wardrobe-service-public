@@ -36,7 +36,7 @@ const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matche
 
 export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
-  // 찜한 옷: 살까 고민하는 옷. 층 줄의 「찜」을 누르면 진열 자리에 보인다
+  // 찜한 옷: 살까 고민하는 옷. Styling room 꼬리표 줄의 「찜」을 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
   const [serverHeld, setServerHeld] = useState(initialHeld);
   if (initialHeld !== serverHeld) { setServerHeld(initialHeld); setHeld(initialHeld); }
@@ -393,10 +393,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
             onChange={e => setQuery(e.target.value.trim() ? e.target.value : '')}
             onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} />
         </label>
-        <nav className="floor-nav" id="floors" aria-label="층 선택">
-          {/* 찜: 층이 아니라 살까 고민하는 옷을 찜해 둔 자리. 누르면 진열 자리에 찜한 옷이 보인다 */}
-          <button className="floor-button floor-hold" aria-current={holdOpen ? 'page' : undefined} onClick={() => { setHoldOpen(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><b>찜</b><span>{held.length}</span></button>
-        </nav>
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
@@ -427,7 +423,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
-      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
+      <StylingRoom api={api} hold={{ count: held.length, open: holdOpen, toggle: () => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); } }} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
         detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
