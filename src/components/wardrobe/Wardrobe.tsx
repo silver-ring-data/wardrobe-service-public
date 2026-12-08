@@ -397,7 +397,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
           {/* 찜: 층이 아니라 살까 고민하는 옷을 찜해 둔 자리. 누르면 진열 자리에 찜한 옷이 보인다 */}
           <button className="floor-button floor-hold" aria-current={holdOpen ? 'page' : undefined} onClick={() => { setHoldOpen(true); window.scrollTo({ top: 0, behavior: 'instant' }); }}><b>찜</b><span>{held.length}</span></button>
         </nav>
-        {/* 바둑판(행거 진열)의 중분류 탭이 들어오는 자리 (ListView의 HangerStore가 채운다) */}
+        {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>

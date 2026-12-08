@@ -88,7 +88,7 @@ export function ListView({ api }: { api: Api }) {
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
   const allPicked = arr.length > 0 && arr.every(x => api.picked.has(x.id));
   const pick = (id: number, on: boolean) => { const s = new Set(api.picked); if (on) s.add(id); else s.delete(id); api.setPicked(s); };
-  // 개수 · 목록 편집은 툴바 오른쪽 자리(#list-tools)에 둔다. 행거 진열에서는 매장 화면이라 두지 않고 표 보기에서만 보인다
+  // 개수 · 목록 편집은 툴바 오른쪽 자리(#list-tools)에 둔다. 진열 벽은 매장 화면이라 두지 않고 표 보기에서만 보인다
   const [toolSlot, setToolSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { const r = requestAnimationFrame(() => setToolSlot(document.getElementById('list-tools'))); return () => cancelAnimationFrame(r); }, []);
   const tools = !api.readOnly && (api.listView === 'table' || edit) && (
@@ -119,7 +119,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length && !edit ? <HangerStore api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : arr.length && !edit ? <FrameWall api={api} items={arr} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -144,15 +144,26 @@ export function ListView({ api }: { api: Api }) {
   );
 }
 
-/** 중분류의 매장 이름 (신발 · 가방은 두 중분류를 하나로 묶는다) */
+/** 중분류 순서 (신발 · 가방은 두 중분류를 하나로 묶는다) */
 const segOrder = (seg: string) => CATS.findIndex(c => c[0] === seg);
 
+/** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
+const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
+
+/** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
+const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
+/** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
+const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
+/** 칸 폭을 1로 볼 때 액자 높이 */
+const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
+
 /**
- * 행거 진열: 바둑판 보기 대신 옷을 중분류(categoryGroup)마다 한 칸씩 행거에 건다. 매장은 옆으로 길어서, 중분류 칸을 가로로 늘어놓고
- * 옷장 층 줄의 중분류 탭(#list-tabs)을 누르면 그 칸으로 옆으로 옮겨 간다. 칸 안에서는 아래로 스크롤한다.
- * 칸 크기는 바둑판과 같아 한 줄에 들어가는 수는 폭에 따라 바뀐다. 옷을 누르면 Styling room에 담거나 뺀다. 편집 중에는 바둑판 카드를 쓴다.
+ * 진열 벽: 중분류(categoryGroup)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
+ * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
+ * 높이는 상품컷의 옷 영역(bounds)으로 미리 계산하므로 사진이 오기 전에도 자리가 흔들리지 않는다.
+ * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
-function HangerStore({ api, items }: { api: Api; items: Item[] }) {
+function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const it of items) {
     const g = categoryGroup(it.seg);
@@ -161,26 +172,31 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
-  // 줄마다 행거 하나를 그리려고 옷을 줄 단위로 나눈다. 한 줄 수는 칸 폭(바둑판과 같은 최소 150px)으로 정한다
+  // 열 수는 벽 폭으로 정한다 (칸 폭 최소 150px)
   const store = useRef<HTMLDivElement>(null);
   const [cols, setCols] = useState(5);
   useEffect(() => {
     const el = store.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
-      const box = el.querySelector<HTMLElement>('.hanger-group:not([inert]) .hanger-rows') ?? el.querySelector<HTMLElement>('.hanger-rows');
-      if (box) setCols(Math.max(1, Math.floor((box.clientWidth - 64 + 14) / (150 + 14))));
+      const box = el.querySelector<HTMLElement>('.wall-group:not([inert]) .wall-cols') ?? el.querySelector<HTMLElement>('.wall-cols');
+      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + 22) / (150 + 22))));
     });
-    el.querySelectorAll('.hanger-rows').forEach(x => ro.observe(x));
+    el.querySelectorAll('.wall-cols').forEach(x => ro.observe(x));
     return () => ro.disconnect();
   }, [groups.length]);
-  const rowsOf = (xs: Item[]) => Array.from({ length: Math.ceil(xs.length / cols) }, (_, r) => xs.slice(r * cols, r * cols + cols));
+  // 가장 짧은 열에 다음 액자를 놓는다
+  const columnsOf = (xs: Item[]) => {
+    const out: Item[][] = Array.from({ length: cols }, () => []), h = Array(cols).fill(0);
+    for (const it of xs) { const c = h.indexOf(Math.min(...h)); out[c].push(it); h[c] += frameHeight(it) + 0.12; }
+    return out;
+  };
   const at = Math.max(0, groups.findIndex(([k]) => k === pick));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // 탭 자리는 옷장 층 줄에 있다. 그려진 뒤에 찾는다
   useEffect(() => { const r = requestAnimationFrame(() => setSlot(document.getElementById('list-tabs'))); return () => cancelAnimationFrame(r); }, []);
   const tabs = (
-    <nav className="hanger-tabs" aria-label="중분류">
+    <nav className="wall-tabs" aria-label="중분류">
       {groups.map(([key, g], i) => (
         <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => setPick(key)}>
           {g.label}
@@ -189,33 +205,43 @@ function HangerStore({ api, items }: { api: Api; items: Item[] }) {
     </nav>
   );
   return (
-    <div className="hanger-store" ref={store} style={{ '--at': at } as CSSProperties}>
+    <div className="wall-store" ref={store} style={{ '--at': at } as CSSProperties}>
       {slot && createPortal(tabs, slot)}
-      <div className="hanger-track" style={{ translate: `${-100 * at}% 0` }}>
+      <div className="wall-track" style={{ translate: `${-100 * at}% 0` }}>
         {groups.map(([key, g], i) => (
-          <section className="hanger-group" key={key} aria-label={g.label} inert={i !== at}>
-            <div className="hanger-rows">
-              {rowsOf(g.items).map((row, r) => (
-                <ul className="hanger-row" key={r} style={{ '--cols': cols } as CSSProperties}>
-                  {row.map(it => {
-                    const sel = api.isSelected(it.id);
-                    return (
-                      <li key={it.id}>
-                        <button type="button" className="hanger-item" data-item={it.id} aria-pressed={sel} title={it.name}
-                          aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}>
-                          <Photo it={it} />
-                        </button>
-                      </li>
-                    );
-                  })}
+          <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
+            <div className="wall-cols" style={{ '--cols': cols } as CSSProperties}>
+              {columnsOf(g.items).map((col, c) => (
+                <ul className="wall-col" key={c}>
+                  {col.map(it => (
+                    <li key={it.id}>
+                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
+                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
+                        style={{ aspectRatio: `1 / ${frameHeight(it)}` } as CSSProperties}>
+                        <FramedPhoto it={it} />
+                      </button>
+                    </li>
+                  ))}
                 </ul>
               ))}
             </div>
           </section>
         ))}
       </div>
-      {/* 아래 턱과 바닥: 세로 스크롤 밖에 두고, 중분류를 옮길 때만 진열장과 같이 옆으로 밀린다 */}
-      <div className="hanger-base" aria-hidden />
+      {/* 아래 턱과 바닥: 세로 스크롤 밖에 두고, 중분류를 옮길 때만 진열 벽과 같이 옆으로 밀린다 */}
+      <div className="wall-base" aria-hidden />
     </div>
+  );
+}
+
+/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
+function FramedPhoto({ it }: { it: Item }) {
+  const b = it.bounds;
+  if (!b || !it.src) return <Photo it={it} className="wall-photo" />;
+  const W = 1000, H = W / b.aspect;
+  return (
+    <svg className="wall-photo" viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
+      <image href={it.src} width={W} height={H} />
+    </svg>
   );
 }

@@ -66,66 +66,64 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .table-edit { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font-size: 11px; cursor: pointer; }
 .table-edit:hover { border-color: var(--wood-light); }
 
-/* 행거 진열 (ListView의 HangerStore): 요청서 1-1의 v4 그림. 위는 오크 상단바(툴바), 그 아래 갤러리 · 입구와 같은 벽지에 줄마다 끝이 말린 행거 하나.
-   아래 턱과 바닥은 세로 스크롤 밖에 고정한다. 왼쪽 벽에 은방울꽃 벽등, 바닥 구석에 팜파스 화병 · 모자 상자를 뒤에 덤으로 둔다(옷을 가리지 않는 왼쪽 여백).
-   칸 크기는 바둑판(.product-grid)과 같고(한 줄 수는 HangerStore가 폭으로 정한다), 줄 높이는 232px로 고정한다. 빛은 입구와 같이 앞 왼쪽 창에서 온다.
-   --at(지금 중분류 번호)만큼 바닥 무늬도 옆으로 밀어, 칸을 옮길 때 매장이 같이 움직여 보이게 한다 */
-.hanger-store { --rail-ink: rgb(58 38 20 / .28); --gap: 14px; --row: 232px; --slide: calc(var(--at, 0) * -1040px); position: relative; padding-bottom: 64px; overflow: hidden;
+/* 진열 벽 (ListView의 FrameWall, docs/adr/0020): 위는 오크 상단바(툴바), 그 아래 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
+   빛은 입구와 같이 앞 왼쪽 창에서 와서 그림자는 오른쪽 아래로 진다. 아래 턱과 바닥은 세로 스크롤 밖에 고정한다.
+   왼쪽 여백에 벽등 · 화병 · 모자 상자를 둔다(소품은 화면에서 조율한다).
+   --at(지금 중분류 번호)만큼 바닥 무늬도 옆으로 밀어, 면을 옮길 때 매장이 같이 움직여 보이게 한다 */
+.wall-store { --wall-ink: rgb(58 38 20 / .28); --slide: calc(var(--at, 0) * -1040px); position: relative; padding-bottom: 64px; overflow: hidden;
   background: radial-gradient(110% 70% at 12% 0%, rgb(255 238 210 / .5), transparent 70%), repeating-linear-gradient(118deg, transparent 0 160px, rgb(255 247 232 / .38) 160px 250px, transparent 250px 460px), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 은방울꽃 벽등 */
-.hanger-store::before { content: ""; position: absolute; z-index: 1; left: 12px; top: 56px; width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px -2px 3px var(--rail-ink)); pointer-events: none; }
-/* 중분류 칸을 가로로 늘어놓고, 고른 칸으로 옆으로 미끄러진다. 칸 안에서만 아래로 스크롤한다 */
-.hanger-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
-.hanger-base { transition: background-position .55s cubic-bezier(.3, .7, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .hanger-track, .hanger-base { transition: none; } }
-.hanger-base { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 64px; background: url(/interiors/wardrobe-plinth-tile-v1.webp) var(--slide) 0 / 256px 24px repeat-x, url(/interiors/wardrobe-floor-tile-v1.webp) var(--slide) 24px / 512px 40px repeat-x; }
+.wall-store::before { content: ""; position: absolute; z-index: 1; left: 12px; top: 56px; width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px -2px 3px var(--wall-ink)); pointer-events: none; }
+/* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
+.wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
+.wall-base { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: 64px; transition: background-position .55s cubic-bezier(.3, .7, .2, 1);
+  background: url(/interiors/wardrobe-plinth-tile-v1.webp) var(--slide) 0 / 256px 24px repeat-x, url(/interiors/wardrobe-floor-tile-v1.webp) var(--slide) 24px / 512px 40px repeat-x; }
+@media (prefers-reduced-motion: reduce) { .wall-track, .wall-base { transition: none; } }
 /* 바닥 구석의 팜파스 화병과 아래 턱 위의 모자 상자 */
-.hanger-base::before, .hanger-base::after { content: ""; position: absolute; background: 0 0 / 100% 100% no-repeat; filter: drop-shadow(4px -2px 3px var(--rail-ink)); pointer-events: none; }
-.hanger-base::before { left: 20px; bottom: 26px; width: 60px; height: 140px; background-image: url(/interiors/wardrobe-vase-pampas-v1.webp); }
-.hanger-base::after { left: 72px; bottom: 60px; width: 48px; height: 40px; background-image: url(/interiors/wardrobe-hatbox-v1.webp); }
-/* 칸 높이: 화면에서 헤더 70 · 상단바 56 · 아래 턱과 바닥 64를 뺀 만큼. 왼쪽은 벽등 · 화병 자리로 비운다 */
-.hanger-group { flex: 0 0 100%; box-sizing: border-box; height: calc(100dvh - 190px); overflow-y: auto; scrollbar-width: none; padding: 14px 24px 0 96px; }
-/* 행거: 줄(.hanger-row)마다 하나. 왼쪽 말린 끝 · 가운데(가로 반복) · 오른쪽 말린 끝, 높이 32에 봉 중심 22 */
-.hanger-row { position: relative; list-style: none; margin: 0; padding: 0 32px; height: var(--row); display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 0 var(--gap); }
-.hanger-row::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 32px; padding: 0 32px; box-sizing: border-box; pointer-events: none; filter: drop-shadow(4px -3px 2px var(--rail-ink));
-  background: url(/interiors/wardrobe-rail-cap-l-v2.webp) 0 0 / 32px 32px no-repeat, url(/interiors/wardrobe-rail-cap-r-v2.webp) 100% 0 / 32px 32px no-repeat, url(/interiors/wardrobe-rail-tile-v2.webp) 0 0 / 256px 32px repeat-x;
-  background-origin: border-box, border-box, content-box; background-clip: border-box, border-box, content-box; }
-/* 칸마다 옷걸이 고리 */
-.hanger-row li { position: relative; padding-top: 30px; }
-.hanger-row li::after { content: ""; position: absolute; z-index: 1; top: 18px; left: 50%; width: 9px; height: 14px; translate: -50% 0; border: 1.5px solid #7D685A; border-bottom: 0; border-radius: 6px 6px 0 0; }
-.hanger-item { position: relative; z-index: 1; display: block; width: 100%; padding: 4px 6px 8px; border: 0; background: none; cursor: pointer; transition: background .2s; }
-.hanger-item img { display: block; width: 100%; height: 190px; object-fit: contain; object-position: 50% 0; filter: drop-shadow(5px -3px 3px var(--rail-ink)); }
-.hanger-item:hover, .hanger-item:focus-visible { background: rgb(255 250 240 / .45); outline: none; }
-/* 고른 옷: 밝은 면 위에 옅은 나무색 밑줄 */
-.hanger-item[aria-pressed=true] { background: rgb(255 250 240 / .7); box-shadow: inset 0 -2px 0 var(--wood-light); }
+.wall-base::before, .wall-base::after { content: ""; position: absolute; background: 0 0 / 100% 100% no-repeat; filter: drop-shadow(4px -2px 3px var(--wall-ink)); pointer-events: none; }
+.wall-base::before { left: 20px; bottom: 26px; width: 60px; height: 140px; background-image: url(/interiors/wardrobe-vase-pampas-v1.webp); }
+.wall-base::after { left: 72px; bottom: 60px; width: 48px; height: 40px; background-image: url(/interiors/wardrobe-hatbox-v1.webp); }
+/* 면 높이: 화면에서 헤더 70 · 상단바 56 · 아래 턱과 바닥 64를 뺀 만큼. 왼쪽은 벽등 · 화병 자리로 비운다 */
+.wall-group { flex: 0 0 100%; box-sizing: border-box; height: calc(100dvh - 190px); overflow-y: auto; scrollbar-width: none; padding: 28px 32px 32px 112px; }
+/* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
+.wall-cols { --gap: 22px; display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(0, 1fr)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
+.wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
+/* 액자: 높이는 FrameWall이 옷 길이로 정한다(aspect-ratio). 테두리는 중분류별 9분할 그림, 안쪽은 벽보다 한 톤 짙은 면 */
+.wall-frame { display: block; box-sizing: border-box; width: 100%; padding: 13%; border-style: solid; border-color: transparent; border-image-repeat: stretch; cursor: pointer;
+  background: rgb(226 211 192 / .42); box-shadow: 4px 5px 9px rgb(58 38 20 / .16), inset 0 0 10px rgb(58 38 20 / .07); transition: background .2s; }
+.wall-frame[data-frame=outerwear] { border-width: 5px; border-image-source: url(/interiors/wardrobe-border-outerwear-v1.webp); border-image-slice: 24; }
+.wall-frame[data-frame=dresses] { border-width: 4px; border-image-source: url(/interiors/wardrobe-border-dresses-v1.webp); border-image-slice: 24; }
+.wall-frame[data-frame=tops] { border-width: 3px; border-image-source: url(/interiors/wardrobe-border-tops-v1.webp); border-image-slice: 12; }
+.wall-frame[data-frame=bottoms] { border-width: 4px; border-image-source: url(/interiors/wardrobe-border-bottoms-v1.webp); border-image-slice: 18; }
+.wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); }
+.wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
+/* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
+.wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .72); box-shadow: 4px 5px 9px rgb(58 38 20 / .16), inset 0 -2px 0 var(--wood-light); }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }
-/* 행거 진열의 상단바: 툴바 띠 대신 오크 판(v4 그림, 왼쪽 24px 뒤부터 화면 끝까지)을 깔고 그 위에 검색 칸(다른 화면과 같은 모양) · 중분류 · 도구를 얹는다.
+/* 진열 벽의 상단바: 툴바 띠 대신 오크 판(v4 그림, 왼쪽 24px 뒤부터 화면 끝까지)을 깔고 그 위에 검색 칸(다른 화면과 같은 모양) · 중분류 · 도구를 얹는다.
    그림 색은 테마를 따라가지 않으므로 글씨 · 아이콘도 크림색으로 고정한다 */
-body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs) { --cream: #F2EDE5; isolation: isolate; }
-body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 24px; padding: 0 32px;
+body[data-page=wardrobe] .building-layout .boutique-controls:has(.wall-tabs) { --cream: #F2EDE5; isolation: isolate; background: none; }
+body[data-page=wardrobe] .building-layout .boutique-controls:has(.wall-tabs)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 24px; padding: 0 32px;
   background: url(/interiors/wardrobe-topbar-cap-l-v1.webp) 0 0 / 32px 100% no-repeat border-box, url(/interiors/wardrobe-topbar-cap-r-v1.webp) 100% 0 / 32px 100% no-repeat border-box, url(/interiors/wardrobe-topbar-tile-v1.webp) 0 0 / 256px 100% repeat-x content-box; background-origin: border-box, border-box, content-box; }
-body[data-page=wardrobe] .building-layout .boutique-controls:has(.hanger-tabs)::after { display: none; }
-.boutique-controls:has(.hanger-tabs) .building-search { left: 48px; }
-.boutique-controls:has(.hanger-tabs) .hanger-tabs button { color: rgb(242 237 229 / .72); }
-.boutique-controls:has(.hanger-tabs) .hanger-tabs button:hover, .boutique-controls:has(.hanger-tabs) .hanger-tabs button[aria-current] { color: var(--cream); }
-.boutique-controls:has(.hanger-tabs) .hanger-tabs button[aria-current] { border-bottom-color: var(--cream); }
-.boutique-controls:has(.hanger-tabs) .building-tools { color: var(--cream); margin-right: 16px; }
-.boutique-controls:has(.hanger-tabs) .building-tools :is(.tool-icon, button) { color: var(--cream); }
-.boutique-controls:has(.hanger-tabs) .mode-switch { background: none; border-color: rgb(242 237 229 / .45); }
-.boutique-controls:has(.hanger-tabs) .mode-switch button[aria-pressed=true] { background: var(--cream); color: #5b4533; }
-.boutique-controls:has(.hanger-tabs) .tool-add { border-color: rgb(242 237 229 / .55); background: none; }
-/* 행거 진열일 때 맨 위 줄은 크림 안내판이다 */
-.boutique-controls:has(.hanger-tabs) { background: url(/interiors/wardrobe-signboard-tile-v1.webp) 0 0 / 256px 100% repeat-x; }
+body[data-page=wardrobe] .building-layout .boutique-controls:has(.wall-tabs)::after { display: none; }
+.boutique-controls:has(.wall-tabs) .building-search { left: 48px; }
+.boutique-controls:has(.wall-tabs) .wall-tabs button { color: rgb(242 237 229 / .72); }
+.boutique-controls:has(.wall-tabs) .wall-tabs button:hover, .boutique-controls:has(.wall-tabs) .wall-tabs button[aria-current] { color: var(--cream); }
+.boutique-controls:has(.wall-tabs) .wall-tabs button[aria-current] { border-bottom-color: var(--cream); }
+.boutique-controls:has(.wall-tabs) .building-tools { color: var(--cream); margin-right: 16px; }
+.boutique-controls:has(.wall-tabs) .building-tools :is(.tool-icon, button) { color: var(--cream); }
+.boutique-controls:has(.wall-tabs) .mode-switch { background: none; border-color: rgb(242 237 229 / .45); }
+.boutique-controls:has(.wall-tabs) .mode-switch button[aria-pressed=true] { background: var(--cream); color: #5b4533; }
+.boutique-controls:has(.wall-tabs) .tool-add { border-color: rgb(242 237 229 / .55); background: none; }
 .list-tools-slot:empty { display: none; }
 .list-tools-slot .list-tools { padding: 0; }
-/* 행거 진열: 매장 칸이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷는다 */
-.catalog-list:has(> .hanger-store) { padding: 0 0 0 24px; }
-/* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 옷 칸만 서랍 폭만큼 비켜 놓는다 */
-.hanger-rows { transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
-main[data-styling-open=true] .hanger-rows { margin-right: calc(var(--room-w, 340px) + 8px); }
-body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.hanger-store) { padding-bottom: 0; }
-.hanger-tabs { display: flex; gap: 32px; align-items: baseline; }
-.hanger-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
-.hanger-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }
+/* 진열 벽: 매장 면이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷는다 */
+.catalog-list:has(> .wall-store) { padding: 0 0 0 24px; }
+/* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 액자 열만 서랍 폭만큼 비켜 놓는다 */
+main[data-styling-open=true] .wall-cols { margin-right: calc(var(--room-w, 340px) + 8px); }
+body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store) { padding-bottom: 0; }
+.wall-tabs { display: flex; gap: 32px; align-items: baseline; }
+.wall-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
+.wall-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }

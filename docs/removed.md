@@ -6,6 +6,15 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-09 옷장 행거 진열 (브랜치 `feat/wardrobe-frame-wall`)
+
+지우기 직전 커밋: `a160e9d`. 바둑판을 행거 대신 액자를 거는 진열 벽으로 바꿨다(`docs/adr/0020`).
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `HangerStore`와 행거 CSS(`.hanger-*`) | `ListView.tsx`, `catalog-grid.css` | 줄마다 행거 하나에 옷을 걸던 바둑판 | 주인 결정: 사실적이지만 고르기에 애매하다. `FrameWall`(`.wall-*`)로 바꿨다 |
+| `public/interiors/wardrobe-rail-{cap-l,tile,cap-r}-v2.webp` | `public/interiors/` | 행거 봉 | 쓰는 화면이 없다 |
+
 ## 2026-12-09 옷장 건물 진열 보기 (브랜치 `chore/remove-building-view`)
 
 지우기 직전 커밋: `80e7be8`. 옷장은 바둑판 · 표 두 보기만 남기고, 바둑판을 진열 벽으로 만든다(`docs/adr/0020`).

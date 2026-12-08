@@ -281,7 +281,7 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
   .topbar { display: grid; grid-template-columns: 1fr auto 1fr; }
   .topbar .topbar-side { justify-self: end; }
   body[data-page=wardrobe]:has(.building-layout) { padding-right: 0; }
-  body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout[data-styling-open=true]:not(:has(.hanger-store)) .wardrobe-main { width: auto; margin-right: var(--room-w); transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
+  body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout[data-styling-open=true]:not(:has(.wall-store)) .wardrobe-main { width: auto; margin-right: var(--room-w); transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
     top: calc(var(--building-header) + 192px); height: auto;
   }
