@@ -44,7 +44,7 @@ export const STATES = [
   ['wardrobe-floor-3f', async p => { await go(p, '/wardrobe'); await floor(p, 1); await wait(p, 900); }],
   ['wardrobe-floor-5f', async p => { await floor(p, 3); await wait(p, 900); }],
   ['wardrobe-filter', async p => { await go(p, '/wardrobe'); await p.getByRole('button', { name: '필터' }).click({ timeout: 4000 }); }],
-  ['wardrobe-add', async p => { await go(p, '/wardrobe'); await p.locator('.tool-add').click({ timeout: 4000 }); }],
+  ['wardrobe-add', async p => { await go(p, '/wardrobe'); await p.locator('.dock-add').click({ timeout: 4000 }); }],
   ['wardrobe-table', async p => { await go(p, '/wardrobe'); await view(p, 1); }],
   ['concierge-chat', p => go(p, '/ai?demo=busy')],
   ['concierge-busy', p => go(p, '/ai/classic?demo=busy')],

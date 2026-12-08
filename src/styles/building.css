@@ -221,7 +221,6 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .tool-icon .filter-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #4d3b2c; color: #fff; font-size: 9px; line-height: 14px; }
 .building-layout .tool-modes { padding: 2px; margin: 0 4px; }
 .building-layout .tool-modes button { display: grid; place-items: center; padding: 6px 9px; }
-.tool-add { border: 1px solid #bbaa91; }
 @media (max-width: 999px) {
   body[data-page=wardrobe]:has(.building-layout) { --building-menu: 92px; }
   .building-layout .boutique-controls { flex-wrap: wrap; gap: 4px; }
