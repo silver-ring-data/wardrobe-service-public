@@ -181,6 +181,8 @@ const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it
 const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
 /** 액자 열 폭 · 열 사이(px). catalog-grid.css의 .wall-cols와 같게 둔다. 옷은 예전의 1.5배, 테두리는 예전 두께, 여백 · 간격은 줄였다 (2026-12-09) */
 const COL = 205, GAP = 18;
+/** 한 줄에 거는 액자 수의 상한. 넓은 화면에서도 7열을 넘기지 않아 서랍 뒤로 액자가 숨지 않게 한다 */
+const MAX_COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 
@@ -210,7 +212,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const box = el.querySelector<HTMLElement>('.wall-group:not([inert]) .wall-cols') ?? el.querySelector<HTMLElement>('.wall-cols');
-      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + GAP) / (COL + GAP))));
+      if (box) setCols(Math.min(MAX_COLS, Math.max(1, Math.floor((box.clientWidth + GAP) / (COL + GAP)))));
     });
     el.querySelectorAll('.wall-cols').forEach(x => ro.observe(x));
     return () => ro.disconnect();
