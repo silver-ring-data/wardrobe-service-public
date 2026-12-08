@@ -97,6 +97,17 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 190px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
+/* 3층 타워 진열(2026-12-09 주인 결정): 액자 대신 열마다 받침 기둥을 세워 화면 아래(바닥)까지 내린다.
+   한 열 안에서는 아래 옷의 기둥이 앞에 서서 계단처럼 내려오고, 짝수 열은 낮게 시작해 지그재그로 엇갈린다.
+   기둥 면은 그림이 오기 전까지 CSS 색면으로 둔다(handoff/gpt.md 요청 1) */
+body[data-floor="3"] .wall-cols { align-items: stretch; margin-bottom: 0; min-height: calc(100dvh - 154px); }
+body[data-floor="3"] .wall-col { gap: 0; overflow: clip; }
+body[data-floor="3"] .wall-col:nth-child(even) { padding-top: 80px; }
+body[data-floor="3"] .wall-col li { position: relative; padding-bottom: 46px; }
+body[data-floor="3"] .wall-col li:last-child { padding-bottom: 0; }
+body[data-floor="3"] .wall-col li::after { content: ""; position: absolute; left: 4%; right: 4%; top: calc(100% - 50px); height: 3000px;
+  background: linear-gradient(#ece4d7, #e2d8c8 10px, #d8cbb8 10px, #cfc1ad 220px); box-shadow: 0 -6px 12px rgb(58 38 20 / .1), inset -12px 0 16px rgb(120 95 70 / .1); }
+body[data-floor="3"] .wall-col li:last-child::after { top: calc(100% - 4px); }
 /* 액자: 높이는 FrameWall이 옷 길이로 정한다(aspect-ratio). 테두리는 중분류별 9분할 그림, 안쪽은 벽보다 한 톤 짙은 면.
    그림자 셋: 벽에 지는 넓은 그림자와 틀 가장자리의 짙은 그림자(오른쪽 아래), 틀 안쪽 턱이 면에 드리우는 그림자(왼쪽 위) */
 .wall-frame { --frame-shadow: 6px 9px 16px rgb(58 38 20 / .2), 1px 2px 2px rgb(58 38 20 / .22), inset 4px 5px 7px rgb(58 38 20 / .13);
@@ -104,6 +115,9 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
   background: rgb(226 211 192 / .42); box-shadow: var(--frame-shadow); transition: background .2s; }
 .wall-frame[data-frame=outerwear] { border-width: 12px; border-image-source: url(/interiors/wardrobe-border-outerwear-v1.webp); border-image-slice: 24; }
 .wall-frame[data-frame=tops] { border-width: 6px; border-image-source: url(/interiors/wardrobe-border-tops-v1.webp); border-image-slice: 12; }
+/* 3층은 액자 없이 상품컷을 기둥 윗면에 세운다(밑창이 윗면에 닿게 아래로 붙인다) */
+body[data-floor="3"] .wall-frame { position: relative; z-index: 1; border: 0; background: none; box-shadow: none; padding: 0 12%; display: flex; flex-direction: column; justify-content: flex-end; }
+body[data-floor="3"] .wall-photo { width: 100%; height: auto; max-height: 100%; flex: none; }
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
 /* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
