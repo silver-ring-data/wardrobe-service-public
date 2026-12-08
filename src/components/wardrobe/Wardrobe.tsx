@@ -137,6 +137,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 브라우저 저장값 복원 */
     const startFloor = floorFromHash(initialFloor);
     setFloor(startFloor);
+    floorRef.current = startFloor;
     // 컨시어지의 「찜한 옷 보기」는 /wardrobe#hold로 온다
     if (location.hash === '#hold') { setHoldOpen(true); history.replaceState(null, '', location.pathname + location.search); }
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
