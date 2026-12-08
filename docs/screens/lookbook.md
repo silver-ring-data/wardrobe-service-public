@@ -2,7 +2,7 @@
 
 공간 이름은 2026-12-07에 「살롱」에서 「갤러리」(옥상, RF)로 바꿨다. 코드의 `salon-*` 클래스 · 그림 이름은 그대로 둔다.
 
-매장 6층. 브랜드 월 앞 책상에 시즌 룩북이 놓여 있고, 주인은 그것을 넘겨 보며 표지로 쓸 룩을 고르고 Styling room에서 다시 입어 본다. 왜 이 구조인지는 [adr/0012](../adr/0012-salon-desk-lookbook.md). 착샷만 싣는다는 기준은 [adr/0009](../adr/0009-salon-exhibition.md)에서 이어진다.
+매장 6층. 브랜드 월 앞 책상에 시즌 룩북이 놓여 있고, 주인은 그것을 넘겨 보며 표지로 쓸 룩을 고르고 Styling room에서 다시 입어 본다. 왜 이 구조인지는 [adr/0012](../adr/0012-salon-desk-lookbook.md). 착샷이 있는 룩만 싣는다(같은 문서).
 
 코드: `src/app/lookbook/` · `src/components/site/Lookbook.tsx` · `src/styles/lookbook.css` · `LookShot.tsx`(착샷 다시 만들기) · 권 저장은 `src/app/actions.ts`의 `getVolumes`·`setVolumes`
 

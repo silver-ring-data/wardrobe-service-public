@@ -66,7 +66,7 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 .table-edit { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--ink); font-size: 11px; cursor: pointer; }
 .table-edit:hover { border-color: var(--wood-light); }
 
-/* 진열 벽 (ListView의 FrameWall, docs/adr/0020): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
+/* 진열 벽 (ListView의 FrameWall, docs/screens/wardrobe.md): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
    빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
