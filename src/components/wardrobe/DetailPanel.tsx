@@ -10,6 +10,7 @@ import { AttrIcon, ColorDot } from './AttrIcon';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
 import { Photo } from './ProductImage';
+import { FramedPhoto } from './ListView';
 import { RepairDialog } from './RepairDialog';
 import { isCandidate } from '@/lib/candidate';
 import type { Api } from './types';
@@ -165,7 +166,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
           <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
         </div>
         <div id="detail-body">
-          <figure className="sheet-photo"><Photo it={it} /></figure>
+          <figure className="sheet-photo"><FramedPhoto it={it} className="sheet-img" /></figure>
           <div className="sheet-main">
             {title}
             {link}

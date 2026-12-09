@@ -9,29 +9,31 @@
      왼쪽은 사진, 가운데는 옷 정보, 오른쪽 끝은 옆 서랍으로 보내는 담기 버튼, 오른쪽 위는 ⋯ 메뉴 · 닫기 */
   .detail-bottom {
     position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; width: fit-content; min-width: 760px; max-width: calc(100vw - 80px); margin-inline: auto; height: 250px; overflow-y: auto; box-sizing: border-box;
-    padding: 26px 24px 40px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
+    padding: 26px 20px 40px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
     animation: sheet-in .38s cubic-bezier(.2, .7, .2, 1); transition: right .35s cubic-bezier(.2, .7, .2, 1);
   }
   body:has(main[data-styling-open=true]) .detail-bottom { right: calc(var(--room-w) + 56px); max-width: calc(100vw - 80px - var(--room-w)); }
   /* 판이 가린 만큼 진열 벽 아래에 자리를 더 둬서 마지막 줄도 판 위로 올릴 수 있다 */
   body:has(.detail-bottom) .wall-group { padding-bottom: 250px; }
   /* 왼쪽 사진(판 높이에 맞춘다) · 가운데 옷 정보 · 오른쪽 담기. 정보와 담기는 가운데 정렬, 아래는 여백을 둬 읽기 편하게 한다 */
-  .detail-bottom > #detail-body { display: grid; grid-template-columns: 104px minmax(0, 1fr) 160px; column-gap: 20px; align-items: stretch; height: 100%; }
-  .sheet-photo { height: 100%; min-height: 0; margin: 0; display: grid; place-items: center; border-radius: 10px; background: var(--surface); overflow: hidden; }
-  .sheet-photo img { width: 100%; height: 100%; object-fit: contain; }
+  .detail-bottom > #detail-body { display: grid; grid-template-columns: auto minmax(0, 1fr) 140px; column-gap: 16px; align-items: stretch; height: 100%; }
+  /* 사진: 투명 여백을 잘라 옷 영역만 판 높이에 맞추고, 폭은 옷 모양대로 둔다(짧은 재킷은 넓게, 긴 코트는 좁게) */
+  .sheet-photo { height: 184px; margin: 0; padding: 0 6px; display: flex; justify-content: center; }
+  .sheet-photo .sheet-img { display: block; height: 100%; width: auto; max-width: 150px; object-fit: contain; filter: drop-shadow(3px 4px 4px rgb(58 38 20 / .18)); }
   .sheet-main { text-align: center; }
   .detail-bottom .eyebrow { display: block; margin: 2px 0 0; font-size: 10px; }
   .detail-bottom h2 { display: inline; margin: 0; font-family: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
   .sheet-main > .detail-link { margin: 0 0 0 12px; font-size: 12px; }
   /* 옷 정보: 묶음(스타일 · 색 · 소재 · 모양 · 비고) 제목 아래에 이름은 위, 값은 아래로 옆으로 잇는다. 묶음끼리는 얇은 세로선으로만 나눈다 */
   .sheet-facts { display: flex; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: thin; gap: 18px 0; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-  .sheet-group { display: grid; justify-items: center; gap: 8px; padding: 0 12px; border-left: 1px solid var(--line); }
+  .sheet-group { display: grid; align-content: start; justify-items: center; gap: 8px; padding: 0 10px; border-left: 1px solid var(--line); }
   .sheet-group:first-child { border-left: 0; }
   .sheet-group .facts-title { margin: 0; }
-  .sheet-cells { display: flex; flex-wrap: nowrap; justify-content: center; gap: 10px 13px; }
+  .sheet-cells { display: flex; flex-wrap: nowrap; justify-content: center; gap: 10px 12px; }
   .sheet-cells > div { display: grid; gap: 3px; min-width: 0; }
-  .sheet-facts dt { color: var(--muted); font-size: 11px; }
-  .sheet-facts dd { margin: 0; color: var(--ink); font-size: 12.5px; white-space: nowrap; }
+  .sheet-facts dt { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  /* 값 줄은 그림이 있는 값(기장 · 무늬 등)과 높이를 맞춰, 묶음마다 이름 · 값 줄이 같은 높이에 온다 */
+  .sheet-facts dd { display: flex; align-items: center; justify-content: center; min-height: 26px; margin: 0; color: var(--ink); font-size: 12.5px; white-space: nowrap; }
   .sheet-facts .fact-with-icon { display: inline-flex; align-items: center; gap: 5px; }
   /* 오른쪽 위: ⋯(옷 관리 메뉴) · 닫기 */
   .sheet-corner { position: absolute; top: 10px; right: 12px; z-index: 1; display: flex; gap: 2px; }
@@ -46,7 +48,7 @@
   .sheet-menu-list .text-button:hover { background: var(--soft); }
   /* 담기: 옆 Styling room 서랍과 같은 린넨 판에 서랍 쪽(오른쪽)을 가리키는 화살표. 담겨 있으면 화살표 대신 ✓ */
   .sheet-add {
-    display: grid; place-content: center; justify-items: center; gap: 4px; align-self: center; min-height: 120px; margin: 0; padding: 16px 20px; border: 0; border-radius: 14px;
+    display: grid; place-content: center; justify-items: center; gap: 4px; align-self: center; min-height: 120px; margin: 0; padding: 16px 10px; border: 0; border-radius: 14px;
     background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
     box-shadow: 0 2px 6px rgb(60 40 20 / .16); color: var(--ink); text-align: center; cursor: pointer; transition: box-shadow .2s;
   }

@@ -285,13 +285,13 @@ type Kind = 'held' | 'misfit';
 /** 진열 벽 꼬리표 문구 */
 const MARK: Record<Kind, string> = { held: '찜', misfit: '맞지 않음' };
 
-/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
-function FramedPhoto({ it }: { it: Item }) {
+/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 (옷장 상세 판의 사진도 같이 쓴다) */
+export function FramedPhoto({ it, className = 'wall-photo' }: { it: Item; className?: string }) {
   const b = it.bounds;
-  if (!b || !it.src) return <Photo it={it} className="wall-photo" />;
+  if (!b || !it.src) return <Photo it={it} className={className} />;
   const W = 1000, H = W / b.aspect;
   return (
-    <svg className="wall-photo" viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
+    <svg className={className} viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
       <image href={it.src} width={W} height={H} />
     </svg>
   );
