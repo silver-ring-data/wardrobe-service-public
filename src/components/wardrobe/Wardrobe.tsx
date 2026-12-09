@@ -297,7 +297,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   };
 
   const isWindow = false;
-  const docked = useWide() && !isWindow;
+  const wide = useWide() && !isWindow;
 
   // 찜한 옷: 샀어요(옷장 진열로 옮긴다) · 안 살래요(찜한 옷에서 뺀다)
   const jobOf = (it: Item) => jobOfCandidate(it.id);
@@ -428,15 +428,14 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 찜: Styling room 손잡이 아래의 두 번째 손잡이. 피팅룸 옆에 따로 빼 둔 옷처럼, 누르면 진열 벽 자리에 찜한 옷이 보인다 */}
       {!isWindow && <button type="button" className="styling-toggle hold-toggle" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>}
-      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)}
-        detail={docked ? <DetailPanel api={api} toast={toast} docked /> : undefined} />
+      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
       onAdded={it => {
       setItems(list => [...list, it]);
       changeFloor(cat(it.seg)![2]);
     }} />
-    {!docked && <DetailPanel api={api} toast={toast} />}
+    <DetailPanel api={api} toast={toast} sheet={wide} />
     {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
     {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
     <div className="toast" id="toast" role="status" aria-live="polite">

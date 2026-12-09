@@ -30,8 +30,8 @@ function Facts({ title, rows, columns = false }: { title: string; columns?: bool
 }
 
 /** 상품 상세: PC 오른쪽 패널 / 모바일 아래 시트. 열고 닫는 것만으로는 담긴 상태가 바뀌지 않는다 */
-/** docked: PC에서 Styling room 아래 칸에 핵심 정보만 넣는다. 전체 정보·수정은 넓은 창으로 띄운다 */
-export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (m: string) => void; docked?: boolean }) {
+/** sheet: PC에서 진열 벽 아래에서 올라오는 판에 핵심 정보만 넣는다. 전체 정보·수정은 넓은 창으로 띄운다 */
+export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m: string) => void; sheet?: boolean }) {
   const it = api.detail == null ? undefined : api.find(api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
@@ -41,15 +41,23 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
   useEffect(() => {
     if (!it) return;
     close.current?.focus({ preventScroll: true });
-    // 도킹 상태에서는 새 옷을 고를 때 탭 내용을 맨 위부터 보여 준다
-    if (docked) close.current?.closest('.room-tabpanel')?.scrollTo({ top: 0 });
+    if (!sheet) return;
+    // 판이 누른 액자를 가리면 진열 벽을 올려 액자가 판 위에 보이게 한다
+    const r = requestAnimationFrame(() => {
+      const frame = document.querySelector<HTMLElement>(`.wall-group [data-item="${it.id}"]`);
+      const panel = close.current?.closest<HTMLElement>('.detail-bottom');
+      const top = panel ? window.innerHeight - panel.offsetHeight : null;   // 올라오는 중에도 다 올라온 자리로 잰다
+      const over = frame && top != null ? frame.getBoundingClientRect().bottom + 16 - top : 0;
+      if (over > 0) frame!.closest('.wall-group')?.scrollBy({ top: over, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(r);
   }, [it?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && api.detail != null && !document.querySelector('dialog[open]')) { e.preventDefault(); api.closeDetail(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [api]);
-  if (!it) return docked ? <p className="detail-empty">왼쪽 진열장에서 옷을 누르시면 이곳에 자세히 안내해 드려요.</p> : null;
+  if (!it) return null;
   const a = stylingAttrs(it), sel = api.isSelected(it.id), editing = api.editing === it.id;
 
   const fields = stylingFields(it);
@@ -132,14 +140,15 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             {manage}
   </>;
 
-  if (docked) {
-    // 탭에는 사진으로 알 수 없는 정보만 둔다. 색·무늬·핏(사진으로 보임), 용도·분위기(AI 전달용)는 상세 정보 창에서 본다
+  if (sheet) {
+    // 판에는 사진으로 알 수 없는 정보만 둔다. 색·무늬·핏(사진으로 보임), 용도·분위기(AI 전달용)는 상세 정보 창에서 본다
     const key = ([
       ['계절', a.season], ['소재', a.material], ['사이즈', a.purchase_size],
       ['비침', a.sheerness !== '없음' && a.sheerness], ['굽 높이', a.heel_height],
+      ['마켓', it.shop], ['구매일', it.bought_at?.slice(0, 10)],
     ] as [string, ReactNode][]).filter(([, v]) => v);
     return (
-      <div className="detail-docked" aria-labelledby="detail-title">
+      <aside className="detail-bottom" role="dialog" aria-modal="false" aria-labelledby="detail-title">
         <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
         <div id="detail-body">
           {head}
@@ -163,7 +172,7 @@ export function DetailPanel({ api, toast, docked = false }: { api: Api; toast: (
             </WideDialog>
           )}
         {repairDialog}
-      </div>
+      </aside>
     );
   }
 

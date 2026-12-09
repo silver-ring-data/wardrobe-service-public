@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
@@ -82,12 +82,12 @@ export function fittingSlot(item: Item): FittingSlot {
 type Result = { items: Item[]; added: number[]; reason: string };
 
 /**
- * Styling room: 담은 옷을 피팅 영역에 놓고, 바로 아래에 룩북 저장·컨시어지 요청을 둔다.
- * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
+ * Styling room: 담은 옷을 피팅 영역에 놓고, 서랍 위 꼬리표에 룩북 저장·컨시어지 요청을 둔다.
+ * 옷 상세는 서랍이 아니라 진열 벽 아래에서 올라오는 판(DetailPanel의 sheet)에 보인다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage, onFold }: {
-  api: Api; onRegister?: () => void; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
+export function StylingRoom({ api, onRegister, onSave, inert, onMessage, onFold }: {
+  api: Api; onRegister?: () => void; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; onMessage?: (msg: string) => void; onFold?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -135,7 +135,7 @@ export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage,
   );
   return <>
     {tags}
-    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 위에 담은 옷 무대, 그 아래 서류철 탭 칸에 고른 옷의 상세를 둔다.
+    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 전체를 담은 옷 무대로 쓴다.
         서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기 · 접기만 둔다 */}
     <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
       <div className="dock-head">
@@ -147,12 +147,6 @@ export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage,
       </div>
       <div className="board-stage">
         <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
-      </div>
-      <div className="board-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="true">옷 상세</button>
-      </div>
-      <div className="board-pane room-detail" role="tabpanel" aria-label="고른 아이템">
-        {detail ?? <p className="board-empty">옷을 누르시면 이곳에 자세히 보여 드려요.</p>}
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>

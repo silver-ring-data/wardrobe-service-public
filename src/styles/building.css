@@ -16,7 +16,8 @@ body[data-page=wardrobe] .building-layout > .styling-panel {
   border: 1px solid #ded6c9; opacity: 1; visibility: visible; transform: none;
   transition: none; pointer-events: auto;
 }
-body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: min(100%, 170px); height: auto; min-height: 0; max-height: none; background: none; margin: 0 auto; }
+/* 피팅 영역은 서랍 무대를 가득 채운다: 폭과 높이 중 먼저 닿는 쪽에 맞춘다(0.66 = 전신 틀의 가로/세로, StylingRoom의 fixedHeight) */
+body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: min(100cqw, 100cqh * .66); height: auto; min-height: 0; max-height: none; background: none; margin: 0 auto; }
 .building-layout .moods { flex-wrap: wrap; }
 @media (max-width: 999px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { display: block; padding: 0 0 60px; }
