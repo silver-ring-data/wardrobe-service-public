@@ -194,17 +194,13 @@ const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
 /** 층에 따른 칸 높이 */
 const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it));
-/**
- * 2층 첫 줄의 시작 높이(칸 폭 대비): 가운데 열이 가장 높고 바깥 열로 갈수록 내려와 갤러리 벽처럼 아치를 그린다.
- * 다음 액자는 가장 짧은 열에 붙이되 높이가 같으면 가운데 열부터 채운다.
- */
-const GALLERY_DROP = [0.55, 0.26, 0.07, 0, 0.07, 0.26, 0.55];
-const CENTER_FIRST = [3, 2, 4, 1, 5, 0, 6];
+/** 2 · 3층 첫 줄의 시작 높이(칸 폭 대비): 짝수 번째 열을 낮게 시작해 지그재그로 엇갈린다(2026-12-09 주인 결정, 2층도 3층과 같게) */
+const STAGGER_DROP = Array.from({ length: COLS }, (_, c) => (c % 2 ? 0.58 : 0));
 
 /**
  * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
  * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
- * 2층은 첫 줄이 가운데가 높은 아치를 그리고, 3층은 액자 대신 아치 판 + 선반에 상품을 올린다.
+ * 2 · 3층은 첫 줄이 지그재그로 엇갈리고, 3층은 액자 대신 아치 판 + 선반에 상품을 올린다.
  * 높이는 상품컷의 옷 영역(bounds)으로 미리 계산하므로 사진이 오기 전에도 자리가 흔들리지 않는다.
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
@@ -220,14 +216,13 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
-  // 가장 짧은 열에 다음 액자를 놓는다. 2층은 아치 모양으로 시작해 높이가 같으면 가운데 열부터 채운다
-  const gallery = api.floor === 2;
+  // 가장 짧은 열에 다음 액자를 놓는다. 2 · 3층은 엇갈린 시작 높이에서 센다
+  const stagger = api.floor === 2 || api.floor === 3;
   const columnsOf = (xs: Item[]) => {
     const out: Item[][] = Array.from({ length: COLS }, () => []);
-    const h: number[] = gallery ? [...GALLERY_DROP] : Array(COLS).fill(0);
-    const order = gallery ? CENTER_FIRST : [...h.keys()];
+    const h: number[] = stagger ? [...STAGGER_DROP] : Array(COLS).fill(0);
     for (const it of xs) {
-      const c = order.reduce((best, i) => (h[i] < h[best] - 1e-6 ? i : best), order[0]);
+      const c = h.reduce((best, v, i) => (v < h[best] - 1e-6 ? i : best), 0);
       out[c].push(it); h[c] += unitHeight(api.floor, it) + 0.12;
     }
     return out;
@@ -254,7 +249,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
             <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
-                <ul className="wall-col" key={c} style={gallery ? ({ '--drop': GALLERY_DROP[c] } as CSSProperties) : undefined}>
+                <ul className="wall-col" key={c} style={stagger ? ({ '--drop': STAGGER_DROP[c] } as CSSProperties) : undefined}>
                   {col.map(it => (
                     <li key={it.id}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}

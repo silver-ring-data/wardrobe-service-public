@@ -97,16 +97,15 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 190px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
-/* 2층 갤러리 벽: 첫 줄 시작 높이를 열마다 달리해 가운데가 높은 아치를 그린다(--drop은 칸 폭 대비, FrameWall의 GALLERY_DROP).
+/* 2 · 3층: 짝수 번째 열을 낮게 시작해 첫 줄이 지그재그로 엇갈린다(--drop은 칸 폭 대비, FrameWall의 STAGGER_DROP).
    그리드 항목의 % 여백은 열 폭을 기준으로 한다 */
 .wall-col[style*="--drop"] { padding-top: calc(var(--drop) * 100%); }
 /* 3층 아치 진열(2026-12-09 주인 결정): 상품마다 벽에 붙인 아치 판과 앞으로 반원을 그리며 튀어나온 선반을 둔다.
    그림은 원본 폭 380 기준 세 조각(머리 176 · 판 세로 반복 112 · 선반 96, v2)이다. 판(원본 폭 324)은 열 폭의 86%로 두어
    (--u = 원본 1px) 판 사이로 벽이 넓게 드러나게 한다. 위아래 간격도 좌우와 같도록 열 폭의 14%를 더한다.
-   선반은 꽉 찬 폭(원본 373)이 판 폭과 같도록 324/373로 줄인다(--s). 판은 선반 뒤로 10 들어가 모서리가 비치지 않는다. 짝수 열은 낮게 시작해 지그재그로 엇갈린다.
+   선반은 꽉 찬 폭(원본 373)이 판 폭과 같도록 324/373로 줄인다(--s). 판은 선반 뒤로 10 들어가 모서리가 비치지 않는다.
    그림자는 칸 전체(판 · 선반 · 상품)에 한 번 건다(빛은 왼쪽 위) */
 body[data-floor="3"] .wall-col { container-type: inline-size; }
-body[data-floor="3"] .wall-col:nth-child(even) { padding-top: 80px; }
 body[data-floor="3"] .wall-col li { --u: calc(86cqw / 324); margin-inline: 7cqw; --s: calc(324 / 373); position: relative; filter: drop-shadow(5px 8px 9px rgb(58 38 20 / .16)) drop-shadow(1px 2px 1px rgb(58 38 20 / .14)); }
 body[data-floor="3"] .wall-col li + li { margin-top: 14cqw; }
 body[data-floor="3"] .wall-col li::before { content: ""; position: absolute; top: 0; left: 50%; width: calc(380 * var(--u)); height: calc(176 * var(--u)); translate: -50% 0; background: url(/interiors/wardrobe-arch-top-v2-blush.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
