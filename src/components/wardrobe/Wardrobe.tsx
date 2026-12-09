@@ -230,8 +230,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   const toggleStyling = () => setStylingOpen(open => !open);
 
+  const misfitIds = useMemo(() => new Set(misfits.filter(m => !m.returned && m.clothes_id != null).map(m => m.clothes_id!)), [misfits]);
   const api: Api = {
-    items, visible, held,
+    items, visible, held, misfitIds,
     reportMisfit: it => setHoldDialog({ kind: 'misfit', it }),
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
     listFilter, listEdit, listView, picked, dataMode, readOnly,
@@ -391,19 +392,19 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   return <>
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
       <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
-        {/* 옷 검색: 층 줄 왼쪽 */}
-        <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
-          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
-          <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
-            onChange={e => setQuery(e.target.value.trim() ? e.target.value : '')}
-            onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} />
-        </label>
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
-        {/* 오른쪽 아이콘: 필터(왼쪽으로 펼쳐진다) · 보기 전환 · 옷 등록 */}
+        {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
+          {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
+          <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
+            <input id="search" type="search" aria-label="옷 검색" placeholder="옷 검색" value={query}
+              onChange={e => setQuery(e.target.value.trim() ? e.target.value : '')}
+              onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }} />
+          </label>
           <ListFilterBar api={api} open={filterOpen} onOpen={setFilterOpen} />
           <SortMenu value={sort} onChange={setSort} />
           <div className="mode-switch tool-modes" role="group" aria-label="보기 방식">

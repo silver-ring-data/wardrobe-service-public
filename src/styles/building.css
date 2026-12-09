@@ -35,8 +35,6 @@ html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
 html:has(.wall-store) { overflow: hidden; scrollbar-gutter: auto; }
 body[data-page=wardrobe]:has(.building-layout) { display: block; height: auto; min-height: 100dvh; overflow: visible; --building-header: 70px; }
 body:has(.building-layout) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box; background: var(--paper,#f5f2ec); }
-/* 옷장 진열 벽에서는 상단 메뉴의 지금 층 칸 아래 경계선을 걷어, 메뉴와 같은 종이색인 면 탭 묶음과 이어 붙인다. 밑줄 대신 이 면이 지금 층을 가리킨다 */
-body:has(.wall-store) #site-header nav a[aria-current=page]::after { top: -2px; bottom: -10px; left: -14px; right: -14px; z-index: -1; height: auto; border-radius: 10px 10px 0 0; background: var(--paper); }
 body[data-page=wardrobe] .building-layout .boutique-controls { top: var(--building-header); z-index: 40; }
 body[data-page=wardrobe] .building-layout > .styling-panel { top: calc(var(--building-header) + var(--building-menu)); max-height: calc(100dvh - var(--building-header) - var(--building-menu) - 16px); }
 @media(max-width:999px) { body[data-page=wardrobe]:has(.building-layout) { --building-header: 100px; } }
@@ -292,9 +290,9 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
 html { scrollbar-gutter: stable; }
-/* 옷 검색: 층 줄 왼쪽 (오른쪽 끝의 도구 아이콘과 짝) */
-.building-layout .building-search { position: absolute; left: 20px; top: 50%; translate: 0 -50%; z-index: 2; width: 200px; height: 32px; }
-.boutique-controls[data-filter-open=true] .building-search { visibility: hidden; }
+/* 옷 검색: 오른쪽 도구 아이콘 앞. 필터를 펼치면 그 자리를 필터에 내준다 */
+.building-layout .building-search { width: 200px; height: 32px; margin-right: 8px; }
+.boutique-controls[data-filter-open=true] .building-search { display: none; }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }

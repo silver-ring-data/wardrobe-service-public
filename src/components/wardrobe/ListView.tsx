@@ -5,6 +5,7 @@ import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
+import { isCandidate } from '@/lib/candidate';
 import { anyOf } from '@/lib/item-filter';
 import { COLORS } from '@/lib/attr-options';
 import { FilterBar, type FilterField } from './FilterBar';
@@ -24,13 +25,13 @@ function dupIds(items: Item[]) {
   return out;
 }
 
-export function listItems(api: Api) {
+export function listItems(api: Api, pool: Item[] = api.items) {
   const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status.includes('dup') ? dupIds(api.items) : null;
   const status = (it: Item, s: string) => ({
     cutout: !it.hidden && it.prepared, pending: !it.hidden && isPendingCut(it), nocutout: !it.hidden && !it.prepared && !isPendingCut(it), attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
   } as Record<string, boolean>)[s] ?? false;
-  const arr = api.items.filter(it => {
+  const arr = pool.filter(it => {
     const a = it.attrs;
     return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
@@ -119,7 +120,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={[...arr, ...listItems(api, api.held)]} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -183,15 +184,38 @@ const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
 /** 한 줄에 거는 액자 수. catalog-grid.css의 .wall-cols와 같게 둔다. 열 폭은 190px까지, 자리가 모자라면 줄어든다 */
 const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
-const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
+const frameHeight = (it: Item, pad = PAD) => 2 * pad + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * pad) / shapeOf(it)));
+/** 4층 웨인스코팅 패널의 안쪽 여백(칸 폭 대비). 모서리 장식을 피한다. catalog-grid.css의 4층 구획과 같은 값 */
+const PANEL_PAD = 0.12;
+/**
+ * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v3, 판 폭 324는 열 폭의 86%). 판 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
+ * 선반은 꽉 찬 폭이 판 폭과 같게(324/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
+ */
+const ARCH_HEAD = 176 / 324, ARCH_GROUND = 52 / 373;
+/** 가장 낮은 칸의 높이(칸 폭 대비). 낮은 신발도 위에 여백이 남도록 리본 로퍼 한 켤레 높이를 기준으로 둔다(2026-12-09 주인 결정) */
+const ARCH_MIN = 1.12;
+const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
+/** 층에 따른 칸 높이 */
+const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it, floor === 4 ? PANEL_PAD : PAD));
+/**
+ * 첫 줄의 시작 높이(칸 폭 대비). 두 층 모두 첫 열은 낮게, 둘째 열은 높게 시작해 번갈아 엇갈린다(2026-12-09 주인 결정).
+ * 2층은 열마다 높낮이를 조금씩 달리하고(가장 높은 열과 낮은 열의 차이 0.29), 3층은 같은 높이로 번갈아 둔다.
+ */
+const STAGGER_DROP: Record<number, number[]> = {
+  2: [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15],
+  3: Array.from({ length: COLS }, (_, c) => (c % 2 ? 0 : 0.58)),
+};
 
 /**
  * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
  * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
+ * 2 · 3층은 첫 줄이 지그재그로 엇갈리고, 3층은 액자 대신 아치 판 + 선반에 상품을 올린다.
  * 높이는 상품컷의 옷 영역(bounds)으로 미리 계산하므로 사진이 오기 전에도 자리가 흔들리지 않는다.
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
+  // 찜한 옷(아직 사지 않은 옷)과 받아 보니 맞지 않아 입지 못하는 옷은 같은 벽에 걸되 꼬리표로 구분한다
+  const kindOf = (it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
   // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
@@ -203,10 +227,15 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
-  // 가장 짧은 열에 다음 액자를 놓는다
+  // 가장 짧은 열에 다음 액자를 놓는다. 2 · 3층은 엇갈린 시작 높이에서 센다
+  const drops = STAGGER_DROP[api.floor];
   const columnsOf = (xs: Item[]) => {
-    const out: Item[][] = Array.from({ length: COLS }, () => []), h = Array(COLS).fill(0);
-    for (const it of xs) { const c = h.indexOf(Math.min(...h)); out[c].push(it); h[c] += frameHeight(it) + 0.12; }
+    const out: Item[][] = Array.from({ length: COLS }, () => []);
+    const h: number[] = drops ? [...drops] : Array(COLS).fill(0);
+    for (const it of xs) {
+      const c = h.reduce((best, v, i) => (v < h[best] - 1e-6 ? i : best), 0);
+      out[c].push(it); h[c] += unitHeight(api.floor, it) + 0.12;
+    }
     return out;
   };
   const at = Math.max(0, groups.findIndex(([k]) => k === pick));
@@ -231,14 +260,15 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
             <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
-                <ul className="wall-col" key={c}>
+                <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
                   {col.map(it => (
-                    <li key={it.id}>
+                    <li key={it.id} data-kind={kindOf(it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
-                        style={{ aspectRatio: `1 / ${frameHeight(it)}` } as CSSProperties}>
+                        style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
                       </button>
+                      {kindOf(it) && <span className="wall-mark" aria-hidden="true">{MARK[kindOf(it)!]}</span>}
                     </li>
                   ))}
                 </ul>
@@ -250,6 +280,10 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     </div>
   );
 }
+
+type Kind = 'held' | 'misfit';
+/** 진열 벽 꼬리표 문구 */
+const MARK: Record<Kind, string> = { held: '찜', misfit: '맞지 않음' };
 
 /** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
 function FramedPhoto({ it }: { it: Item }) {

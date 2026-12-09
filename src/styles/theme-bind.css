@@ -7,8 +7,8 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 .building-layout .styling-panel .styling-heading { border-color: var(--line); }
 
 /* 목록 보기 바탕 · 편집 줄 */
-body[data-mode=list]:not(.is-showwindow) .interior-room { background: var(--paper); border-top-color: var(--line); }
-.interior-room .catalog-list, .list-sticky { background: var(--paper); }
+body[data-mode=list]:not(.is-showwindow):not(:has(.wall-store)) .interior-room { background: var(--paper); border-top-color: var(--line); }
+.interior-room .catalog-list:not(:has(> .wall-store)), .catalog-list:not(:has(> .wall-store)) .list-sticky { background: var(--paper); }  /* 진열 벽은 body의 기본 벽지를 그대로 보인다 */
 .list-edit-toggle { background: var(--white); color: var(--wood); border-color: var(--line); }
 .list-edit-toggle[aria-pressed=true] { background: var(--wood); border-color: var(--wood); color: #f6efe4; }
 .list-bulk { background: var(--soft); border-color: var(--line); color: var(--ink); }

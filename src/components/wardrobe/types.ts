@@ -10,8 +10,10 @@ export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {
   items: Item[];
-  /** 찜해 둔 옷 (아직 사지 않은 옷, src/lib/holding.ts). 진열 · 목록에는 나오지 않는다 */
+  /** 찜해 둔 옷 (아직 사지 않은 옷, src/lib/holding.ts). 진열 벽에는 「찜」 꼬리표를 달아 함께 걸고, 표 목록에는 나오지 않는다 */
   held: Item[];
+  /** 받아 보니 맞지 않았지만 가지고 있기로 한 옷장 옷의 번호 (src/lib/misfits.ts). 진열 벽에 「맞지 않음」 꼬리표를 단다 */
+  misfitIds: Set<number>;
   /** 받아 보니 맞지 않은 옷을 기록하는 창을 연다 (이슈 #160, 옷장 옷의 상세에서) */
   reportMisfit: (it: Item) => void;
   /** 옷장 옷과 찜한 옷에서 찾는다 (Styling room · 상세) */
