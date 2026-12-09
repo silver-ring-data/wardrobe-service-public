@@ -230,8 +230,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   const toggleStyling = () => setStylingOpen(open => !open);
 
+  const misfitIds = useMemo(() => new Set(misfits.filter(m => !m.returned && m.clothes_id != null).map(m => m.clothes_id!)), [misfits]);
   const api: Api = {
-    items, visible, held,
+    items, visible, held, misfitIds,
     reportMisfit: it => setHoldDialog({ kind: 'misfit', it }),
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
     listFilter, listEdit, listView, picked, dataMode, readOnly,

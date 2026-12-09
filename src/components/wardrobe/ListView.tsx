@@ -5,6 +5,7 @@ import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
+import { isCandidate } from '@/lib/candidate';
 import { anyOf } from '@/lib/item-filter';
 import { COLORS } from '@/lib/attr-options';
 import { FilterBar, type FilterField } from './FilterBar';
@@ -24,13 +25,13 @@ function dupIds(items: Item[]) {
   return out;
 }
 
-export function listItems(api: Api) {
+export function listItems(api: Api, pool: Item[] = api.items) {
   const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status.includes('dup') ? dupIds(api.items) : null;
   const status = (it: Item, s: string) => ({
     cutout: !it.hidden && it.prepared, pending: !it.hidden && isPendingCut(it), nocutout: !it.hidden && !it.prepared && !isPendingCut(it), attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
   } as Record<string, boolean>)[s] ?? false;
-  const arr = api.items.filter(it => {
+  const arr = pool.filter(it => {
     const a = it.attrs;
     return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
@@ -119,7 +120,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={arr} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={[...arr, ...listItems(api, api.held)]} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
@@ -213,6 +214,8 @@ const STAGGER_DROP: Record<number, number[]> = {
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
+  // 찜한 옷(아직 사지 않은 옷)과 받아 보니 맞지 않아 입지 못하는 옷은 같은 벽에 걸되 꼬리표로 구분한다
+  const kindOf = (it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
   // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
@@ -259,12 +262,13 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
                   {col.map(it => (
-                    <li key={it.id}>
+                    <li key={it.id} data-kind={kindOf(it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
                       </button>
+                      {kindOf(it) && <span className="wall-mark" aria-hidden="true">{MARK[kindOf(it)!]}</span>}
                     </li>
                   ))}
                 </ul>
@@ -276,6 +280,10 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     </div>
   );
 }
+
+type Kind = 'held' | 'misfit';
+/** 진열 벽 꼬리표 문구 */
+const MARK: Record<Kind, string> = { held: '찜', misfit: '맞지 않음' };
 
 /** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
 function FramedPhoto({ it }: { it: Item }) {
