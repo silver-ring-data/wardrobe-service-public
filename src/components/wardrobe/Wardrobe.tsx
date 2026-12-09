@@ -431,11 +431,13 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
-      {/* 서랍 위 빈자리: 아직 벽에 걸리지 않은 옷. 옷 추가(분석 · 등록)와 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다). 서랍을 닫아도 남는다 */}
+      {/* 서랍 위 빈자리: 벽에 걸리지 않은 옷. 옷 추가(분석 · 등록), 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다),
+          수거함(더 입지 않는 옷 목록, 이슈 #180. 아직 자리만 두었다). 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
           {!readOnly && <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
           <button type="button" className="intake-button" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
+          <button type="button" className="intake-button" aria-disabled="true" title="준비 중이에요">수거함</button>
         </div>
       )}
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
