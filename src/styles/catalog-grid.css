@@ -68,12 +68,12 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 
 /* 진열 벽 (ListView의 FrameWall, docs/screens/wardrobe.md): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
    빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
-.wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat fixed, var(--paper); }
+.wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; }
 /* 면 탭 묶음만 상단 메뉴와 같은 종이색으로 칠해, 상단 메뉴 아래에 딸린 탭으로 읽히게 한다.
    메뉴 아래 경계선은 끊지 않고(2026-12-09 주인 결정), 지금 층은 메뉴의 밑줄로 가리킨다 */
 main:has(.wall-store) .list-tabs { align-self: stretch; margin-block: -6px; }
-/* 툴바 줄의 바탕은 진열 벽과 같은 벽지로 채운다(상단 메뉴는 종이색 그대로). 무늬는 화면에 고정해 이음매가 없게 한다 */
-body:has(.wall-store) .boutique-controls { background: url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat fixed, var(--paper); }
+/* 툴바 줄과 진열 벽은 따로 칠하지 않아 body의 기본 벽지가 한 장으로 이어진다(상단 메뉴는 종이색 그대로) */
+body:has(.wall-store) .boutique-controls { background: none; }
 main:has(.wall-store) .wall-tabs { height: 100%; align-items: center; padding: 0 28px; border-radius: 0 0 14px 14px; background: var(--paper); }
 /* 중분류 면을 가로로 늘어놓고, 고른 면으로 옆으로 미끄러진다. 면 안에서만 아래로 스크롤한다 */
 .wall-track { display: flex; transition: translate .55s cubic-bezier(.3, .7, .2, 1); }
@@ -139,7 +139,7 @@ body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inse
 body[data-floor="4"] .wall-photo { position: relative; }
 body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(240 229 214 / .35); }
 body[data-floor="4"] .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .55); box-shadow: inset 0 -2px 0 var(--wood-light); }
-.wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); }
+.wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
 /* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
 .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .72); box-shadow: var(--frame-shadow), inset 0 -2px 0 var(--wood-light); }
@@ -148,8 +148,8 @@ body[data-floor="4"] .wall-frame[aria-pressed=true] { background: rgb(255 250 24
 .list-tabs:empty { display: none; }
 .list-tools-slot:empty { display: none; }
 .list-tools-slot .list-tools { padding: 0; }
-/* 진열 벽: 매장 면이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷는다 */
-.catalog-list:has(> .wall-store) { padding: 0; }
+/* 진열 벽: 매장 면이 툴바 아래부터 화면 끝까지 차도록 바깥 여백을 걷고, 바탕은 칠하지 않아 body의 기본 벽지를 보인다 */
+.interior-room .catalog-list:has(> .wall-store) { padding: 0; background: none; }
 /* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 액자 열만 서랍 폭만큼 비켜 놓는다 */
 main[data-styling-open=true] :is(.wall-cols, .wall-empty) { margin-right: calc(var(--room-w, 340px) + 8px); }
 body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store) { padding-bottom: 0; }
