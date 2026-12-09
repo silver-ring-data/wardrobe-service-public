@@ -160,3 +160,11 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 |---|---|---|
 | `public/interiors/salon-objet-vase-v1.webp` · `salon-objet-cup-v1.webp` | 살롱 독서대 옆 연필 선화 화병·커피 잔 | 실사 화병 v2·디퓨저로 바꿈 (`docs/adr/0012`) |
 | `public/interiors/concierge-desk-tile.webp` | 컨시어지 층 안내 줄 아래 연필 선 | 층 띠 그림 `concierge-floor-band-tile-v1`로 바꿈 |
+
+## 2026-12-09 쓰지 않는 옷장 액자 테두리 (브랜치 `chore/remove-unused-borders`)
+
+지우기 직전 커밋: `b2f57e3`
+
+| 지운 것 | 하던 일 | 지운 이유 |
+|---|---|---|
+| `public/interiors/wardrobe-border-bottoms-v1.webp` · `wardrobe-border-dresses-v1.webp` | 옷장 2층 하의 · 원피스 면 액자 테두리 | 2층 네 면을 `wardrobe-border-outerwear-v1` 하나로 통일함 (`docs/screens/wardrobe.md`) |
