@@ -329,7 +329,7 @@ body[data-page=wardrobe]:not(.is-showwindow) .boutique-controls {
   padding-bottom: 3px;
 }
 
-/* Styling room 서랍: 컨시어지 서랍(letters.css의 coord-dock)과 같은 린넨 판 · 탭 손잡이 · 서류철 칸.
+/* Styling room 서랍: 컨시어지 서랍(letters.css의 coord-dock)과 같은 린넨 판 · 서류철 칸. 손잡이는 컨시어지의 세로 글자 딱지(drawer-tab)처럼 테두리 없는 편지지 결에 그림자만 둔다(2026-12-09 주인 결정).
    PC에서는 매장 칸을 서랍 폭만큼 줄여 옷을 가리지 않는다 */
 .wardrobe-layout { --styling-width: 340px; --scene: brightness(1); --wall-tint: transparent; }
 html[data-theme=noir] .wardrobe-layout { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
@@ -347,8 +347,8 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
   place-items: center;
   writing-mode: vertical-rl;
   border: 0;
-  background: url(/interiors/consult-dock-tab-v1.webp) center / 100% 100%;
-  filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2));
+  background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white);
+  box-shadow: 0 4px 10px rgb(60 40 20 / .18);
   color: var(--ink);
   font: 500 13px/1 'Cormorant Garamond', serif;
   letter-spacing: .1em;
