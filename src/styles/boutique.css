@@ -361,8 +361,6 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
   transition: right .35s cubic-bezier(.2, .7, .2, 1);
 }
 .styling-toggle:hover, .styling-toggle[aria-expanded=true], .styling-toggle[aria-pressed=true] { color: var(--wood); }
-/* 찜 손잡이: Styling room 손잡이 바로 아래, 같은 그림을 짧게 */
-.hold-toggle { top: 328px; height: 72px; font-size: 12px; letter-spacing: 0; text-orientation: upright; }
 
 .wardrobe-layout[data-styling-open=true] > .styling-toggle {
   right: var(--styling-width);
@@ -370,12 +368,7 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
 
 .wardrobe-dock .dock-head { display: flex; }
 .wardrobe-dock .dock-head span { margin-left: auto; display: flex; gap: 4px; }
-.wardrobe-dock .board-stage { align-self: stretch; flex: none; background: none; }
-/* 재료 탭과 같은 서류철 탭: 고른 탭은 아래 칸과 같은 색으로 이어진다 */
-.wardrobe-dock .board-tabs { display: flex; gap: 3px; padding: 0 4px; margin: 4px 0 -12px; position: relative; z-index: 1; }
-.wardrobe-dock .board-tabs button { padding: 6px 14px 5px; border: 0; border-radius: 9px 9px 0 0; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); color: var(--ink); font-size: 12px; box-shadow: 0 -1px 2px rgb(58 38 20 / .1); }
-.wardrobe-dock .board-pane { padding: 12px; border-radius: 0 8px 8px 8px; background: color-mix(in srgb, var(--paper) 84%, var(--wood-light)); box-shadow: 0 1px 3px rgb(58 38 20 / .14); }
-.wardrobe-dock .board-empty, .wardrobe-dock .detail-empty { margin: 0; font-size: 12px; color: var(--muted); }
+.wardrobe-dock .board-stage { align-self: stretch; flex: 1 1 0; height: auto; min-height: 0; container-type: size; background: none; place-items: start center; }
 
 @media (min-width: 1000px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout[data-styling-open=true] {

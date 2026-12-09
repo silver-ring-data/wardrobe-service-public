@@ -144,8 +144,13 @@ body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(24
 body[data-floor="4"] .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .55); box-shadow: inset 0 -2px 0 var(--wood-light); }
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
-/* 마우스를 올리면 상품컷이 액자 안에서 위로 천천히 미끄러진다 */
-.wall-frame:is(:hover, :focus-visible) .wall-photo { translate: 0 -6px; }
+/* 마우스를 올리면 상품컷이 액자 안에서 위로 천천히 미끄러진다. 상세 판에 열어 둔 옷은 올라간 채로 둔다 */
+.wall-frame:is(:hover, :focus-visible, [data-current]) .wall-photo { translate: 0 -6px; }
+/* 상세 판에 열어 둔 옷: 액자 둘레에 종이색 띠와 옅은 나무색 선을 두르고 그림자를 깊게 해 앞으로 나와 보이게 한다.
+   틀이 없는 3 · 4층은 칸 전체(판 · 선반 · 패널)를 감싸지 않고 상품컷 그림자만 깊게 한다 */
+.wall-col .wall-frame[data-current] { box-shadow: var(--frame-shadow), 0 0 0 3px var(--white), 0 0 0 4px var(--wood-light), 0 14px 26px rgb(58 38 20 / .22); }
+body:is([data-floor="3"], [data-floor="4"]) .wall-col .wall-frame[data-current] { box-shadow: none; }
+body:is([data-floor="3"], [data-floor="4"]) .wall-frame[data-current] .wall-photo { filter: drop-shadow(0 10px 8px rgb(58 38 20 / .3)); }
 /* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
 .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .72); box-shadow: var(--frame-shadow), inset 0 -2px 0 var(--wood-light); }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */

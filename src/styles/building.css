@@ -16,7 +16,8 @@ body[data-page=wardrobe] .building-layout > .styling-panel {
   border: 1px solid #ded6c9; opacity: 1; visibility: visible; transform: none;
   transition: none; pointer-events: auto;
 }
-body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: min(100%, 170px); height: auto; min-height: 0; max-height: none; background: none; margin: 0 auto; }
+/* 피팅 영역은 서랍 무대를 가득 채운다: 폭과 높이 중 먼저 닿는 쪽에 맞춘다(0.66 = 전신 틀의 가로/세로, StylingRoom의 fixedHeight) */
+body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: min(100cqw, 100cqh * .66); height: auto; min-height: 0; max-height: none; background: none; margin: 0 auto; }
 .building-layout .moods { flex-wrap: wrap; }
 @media (max-width: 999px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { display: block; padding: 0 0 60px; }
@@ -119,7 +120,7 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
     width: var(--room-w); max-height: none;
     margin: 0; padding: 22px 18px 28px 24px;
     display: flex; flex-direction: column; gap: 12px;
-    isolation: isolate; border: 0; border-top-left-radius: 28px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
+    isolation: isolate; border: 0; border-top-left-radius: 28px; background: var(--white);
     box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
     overflow-y: auto; scrollbar-width: none;
     transform: translateX(100%); visibility: hidden;
@@ -128,13 +129,8 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout[data-styling-open=true] > section.styling-panel.styling-bar { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
   /* 서랍과 손잡이 높이는 컨시어지 서랍(무대 164px 아래)과 같게 둔다 */
   .building-layout .styling-toggle { top: calc(var(--building-header) + 228px); }
-  .building-layout .hold-toggle { top: calc(var(--building-header) + 356px); height: 72px; }
-  /* 서랍 뒤 판: 서랍(컨시어지와 같은 모양) 뒤에 한 톤 어두운 린넨 판을 한 장 더 깐다. 상단바 아래부터 바닥까지 이어지고,
-     서랍 위로 드러난 윗부분에 담은 옷으로 할 일 버튼 셋을 둔다. 서랍과 함께 밀려 나온다 */
-  .building-layout .dock-tags { position: fixed; z-index: 64; right: 0; top: calc(var(--building-header) + 64px); bottom: 0; width: var(--room-w); box-sizing: border-box; padding: 44px 18px 0 24px; display: flex; align-items: flex-start; gap: 6px;
-    border-top-left-radius: 28px; background: linear-gradient(rgb(70 50 30 / .07), rgb(70 50 30 / .07)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: -6px 4px 14px rgb(60 40 20 / .18);
-    transform: translateX(100%); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
-  .building-layout[data-styling-open=true] .dock-tags { transform: none; }
+  /* 서랍 아래 버튼 줄: 담은 옷으로 할 일 셋 */
+  .wardrobe-dock .dock-actions { align-self: stretch; display: flex; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
   .dock-tag { flex: 1; min-height: 40px; padding: 6px 8px; white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .55); color: var(--ink); font-size: 12px; line-height: 1.3; cursor: pointer; transition: background .2s, border-color .2s; }
   .dock-tag:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
   .dock-tag:disabled { color: var(--muted); opacity: .6; cursor: default; }
@@ -212,6 +208,11 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .building-layout .boutique-controls { display: flex; align-items: center; justify-content: center; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 .building-layout .boutique-controls .floor-nav { order: 0; margin: 0; }
+/* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
+.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
+.intake-button { flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
+.intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
+.intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
 .building-layout .building-tools {
   order: 1; position: absolute; right: 20px; top: 50%; translate: 0 -50%; z-index: 2;
   display: flex; align-items: center; gap: 4px; width: auto; max-height: none; margin: 0; overflow: visible;
@@ -290,9 +291,9 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
 html { scrollbar-gutter: stable; }
-/* 옷 검색: 오른쪽 도구 아이콘 앞. 필터를 펼치면 그 자리를 필터에 내준다 */
+/* 옷 검색: 오른쪽 도구 아이콘 앞. 좁은 화면에서는 필터를 펼치면 그 자리를 필터에 내준다(PC는 필터가 아래 줄에 뜬다) */
 .building-layout .building-search { width: 200px; height: 32px; margin-right: 8px; }
-.boutique-controls[data-filter-open=true] .building-search { display: none; }
+@media (max-width: 999px) { .boutique-controls[data-filter-open=true] .building-search { display: none; } }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }

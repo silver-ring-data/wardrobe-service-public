@@ -32,6 +32,9 @@ export type Api = {
   listFilter: ListFilter;
   listEdit: boolean;
   listView: ListView;
+  /** 진열 벽에서 보고 있는 면(탭)의 키. 빈 값은 층의 첫 면이다. 바둑판의 소분류 필터가 이 면 안에서 고른다 */
+  face: string;
+  setFace: (key: string) => void;
   picked: Set<number>;
   isSelected: (id: number) => boolean;
   /** opts.info: 목록처럼 이미 요약이 보이는 곳에서는 상세 정보 창까지 바로 연다 */

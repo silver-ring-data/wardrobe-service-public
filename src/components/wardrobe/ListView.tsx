@@ -26,7 +26,9 @@ function dupIds(items: Item[]) {
 }
 
 export function listItems(api: Api, pool: Item[] = api.items) {
-  const q = api.query.toLowerCase(), f = api.listFilter, dups = f.status.includes('dup') ? dupIds(api.items) : null;
+  // 바둑판(진열 벽)은 층 · 면 탭이 대분류 · 중분류를 정하므로 상태 · 중분류 필터를 쓰지 않는다(표에서 고른 값이 남아 있어도 벽을 비우지 않는다)
+  const table = api.listView === 'table', q = api.query.toLowerCase();
+  const f = table ? api.listFilter : { ...api.listFilter, seg: [], status: [] }, dups = f.status.includes('dup') ? dupIds(api.items) : null;
   const status = (it: Item, s: string) => ({
     cutout: !it.hidden && it.prepared, pending: !it.hidden && isPendingCut(it), nocutout: !it.hidden && !it.prepared && !isPendingCut(it), attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
@@ -43,7 +45,8 @@ export function listItems(api: Api, pool: Item[] = api.items) {
   return sortItems(arr, api.sort);
 }
 
-/** 목록 필터 (툴바): 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상 */
+/** 목록 필터 (툴바). 표: 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상과 개수.
+ * 바둑판: 층 · 면 탭이 대분류 · 중분류를 정하므로 지금 면의 소분류부터 · 계절 · 용도 · 분위기 · 색상만 둔다 */
 export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; onOpen: (open: boolean) => void }) {
   const b = listFields(api);
   return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
@@ -62,6 +65,17 @@ function listFields(api: Api) {
     ({ key: k, label, value: f[k], options, onChange: set(k) });
   const list = (values: readonly string[]): [string, string][] => values.map(v => [v, v]);
   const floors = (floor: number) => !f.floor.length || f.floor.includes(String(floor));
+  const attrs: FilterField[] = [
+    field('season', '계절', list(SEASONS)),
+    field('tpo', '용도', list(TPOS)),
+    field('mood', '분위기', list(MOODS)),
+    field('color', '색상', list(COLORS.filter(c => api.visible.some(it => colorOf(it) === c)))),
+  ];
+  if (api.listView !== 'table') {
+    const subs = faceSubtypes(api.floor, currentFace(api));
+    const fields = subs.length ? [field('subtype', '소분류', subs), ...attrs] : attrs;
+    return { fields, active: fields.filter(x => x.value.length).length, summary: '', reset: () => api.setListFilter(EMPTY_LIST_FILTER) };
+  }
   const fields: FilterField[] = [
     field('status', '상태', Object.entries(STATUS).filter(([k]) => k !== 'all')),
     field('floor', '층', ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])),
@@ -69,10 +83,7 @@ function listFields(api: Api) {
     field('subtype', '소분류', [['', '미분류'], ...list([...new Set(CATS
       .filter(([key, , floor]) => floors(floor) && (!f.seg.length || f.seg.includes(categoryGroup(key).key)))
       .flatMap(([key]) => SUBTYPES[key]))])]),
-    field('season', '계절', list(SEASONS)),
-    field('tpo', '용도', list(TPOS)),
-    field('mood', '분위기', list(MOODS)),
-    field('color', '색상', list(COLORS.filter(c => api.visible.some(it => colorOf(it) === c)))),
+    ...attrs,
   ];
   return {
     // 층은 상단 메뉴가 정하므로 걸린 필터 수에 넣지 않는다
@@ -85,7 +96,7 @@ function listFields(api: Api) {
 /** List 모드: 바둑판 카드(사진·이름·계절·소재) 또는 표(속성 전체, `ListTable`) + 목록 편집(선택 삭제·복원·내보내기).
  * 카드에 요약이 보이므로 누르면 상세 정보 창을 바로 연다. 편집 중에는 카드를 눌러 선택한다 */
 export function ListView({ api }: { api: Api }) {
-  const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = f.status.length === 1 && f.status[0] === 'deleted';
+  const f = api.listFilter, arr = listItems(api), edit = api.listEdit, deletedView = api.listView === 'table' && f.status.length === 1 && f.status[0] === 'deleted';
   const picked = [...api.picked].filter(id => arr.some(x => x.id === id));
   const allPicked = arr.length > 0 && arr.every(x => api.picked.has(x.id));
   const pick = (id: number, on: boolean) => { const s = new Set(api.picked); if (on) s.add(id); else s.delete(id); api.setPicked(s); };
@@ -173,6 +184,19 @@ function wallsOfFloor(floor: number) {
   return [...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
 }
 
+/** 지금 보고 있는 면의 키 (고른 면이 이 층에 없으면 첫 면) */
+function currentFace(api: Api) {
+  const walls = wallsOfFloor(api.floor);
+  return walls.some(w => w.key === api.face) || api.face.startsWith('unsorted-') ? api.face : walls[0]?.key ?? '';
+}
+/** 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 소분류 묶음 그대로, 2 · 3층 면은 그 중분류의 소분류에 「미분류」를 더한다. 「미분류」 면은 없다 */
+function faceSubtypes(floor: number, key: string): [string, string][] {
+  const wall = WALLS.find(w => w[0] === key);
+  if (wall) return wall[3].length > 1 ? wall[3].map(v => [v, v]) : [];
+  const subs = [...new Set(CATS.filter(c => c[2] === floor && categoryGroup(c[0]).key === key).flatMap(([seg]) => SUBTYPES[seg]))];
+  return subs.length ? [['', '미분류'], ...subs.map((v): [string, string] => [v, v])] : [];
+}
+
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
 /** 2층은 아우터 테두리 하나로 통일한다(2026-12-09 주인 결정). 3~5층은 아직 상의 테두리를 빌려 쓴다 */
 const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'outerwear', top: 'outerwear', bottom: 'outerwear' };
@@ -226,7 +250,6 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     map.get(g.key)!.items.push(it);
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
-  const [pick, setPick] = useState('');
   // 가장 짧은 열에 다음 액자를 놓는다. 2 · 3층은 엇갈린 시작 높이에서 센다
   const drops = STAGGER_DROP[api.floor];
   const columnsOf = (xs: Item[]) => {
@@ -238,14 +261,14 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     }
     return out;
   };
-  const at = Math.max(0, groups.findIndex(([k]) => k === pick));
+  const at = Math.max(0, groups.findIndex(([k]) => k === api.face));
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   // 탭 자리는 옷장 층 줄에 있다. 그려진 뒤에 찾는다
   useEffect(() => { const r = requestAnimationFrame(() => setSlot(document.getElementById('list-tabs'))); return () => cancelAnimationFrame(r); }, []);
   const tabs = (
     <nav className="wall-tabs" aria-label="중분류">
       {groups.map(([key, g], i) => (
-        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => setPick(key)}>
+        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => api.setFace(key)}>
           {g.label}
         </button>
       ))}
@@ -263,7 +286,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                 <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
                   {col.map(it => (
                     <li key={it.id} data-kind={kindOf(it)}>
-                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
+                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
@@ -285,13 +308,13 @@ type Kind = 'held' | 'misfit';
 /** 진열 벽 꼬리표 문구 */
 const MARK: Record<Kind, string> = { held: '찜', misfit: '맞지 않음' };
 
-/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 */
-function FramedPhoto({ it }: { it: Item }) {
+/** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 (옷장 상세 판의 사진도 같이 쓴다) */
+export function FramedPhoto({ it, className = 'wall-photo' }: { it: Item; className?: string }) {
   const b = it.bounds;
-  if (!b || !it.src) return <Photo it={it} className="wall-photo" />;
+  if (!b || !it.src) return <Photo it={it} className={className} />;
   const W = 1000, H = W / b.aspect;
   return (
-    <svg className="wall-photo" viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
+    <svg className={className} viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
       <image href={it.src} width={W} height={H} />
     </svg>
   );

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
@@ -7,22 +7,22 @@ import { useConciergeRequest } from '@/components/site/ConciergeRequest';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
-// 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이(상의 목 부분 위) → 옷 순서로 쌓는다.
+// 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이 → 옷 순서로 쌓는다. 목걸이는 상의에 겹치지 않고 모자와 상의 사이에 따로 보인다(2026-12-10).
 // 피팅룸은 패널 높이 안에 들어가야 해서 세로로 길어질수록 전부 작아진다. 그래서 세로 간격은 촘촘하게, 아이템은 크게 잡는다.
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
 export const fittingZones = {
-  hat: ['머리', 39, 0, 26, 12, 7],
-  hair: ['헤어 소품', 13, 4, 15, 8, 8],
-  eyes: ['눈', 34, 7, 22, 6, 8],
-  ears: ['귀', 61, 7, 20, 13, 8],
-  choker: ['목', 40, 12, 19, 7, 9],
-  necklace: ['상의 목 부분', 37, 12, 26, 16, 9],
+  hat: ['머리', 39, -15, 26, 12, 7],
+  hair: ['헤어 소품', 13, -12, 15, 8, 8],
+  eyes: ['눈', 34, -8, 22, 6, 8],
+  ears: ['귀', 61, -10, 20, 13, 8],
+  choker: ['목', 40, 2, 19, 7, 9],
+  necklace: ['목걸이', 36, -5, 28, 16, 9],
   scarf: ['가방 위', 62, 3, 32, 24, 7],   // 오른쪽 줄: 스카프(위) · 가방(아래)
   outer: ['아우터', 0, 8, 54, 74, 3],
   top: ['상의', 24, 10, 52, 46, 5],
   dress: ['원피스 · 셋업', 23, 10, 54, 82, 4],
   belt: ['허리', 29, 46, 30, 9, 7],
-  bottom: ['하의', 24, 35, 52, 41, 4],   // 상의와 같은 폭: 옷장 진열처럼 한 벌 폭을 같게 둔다
+  bottom: ['하의', 27, 35, 46, 37, 4],   // 상의보다 조금 작게 둔다(같은 폭이면 바지가 커 보인다, 2026-12-10)
   legwear: ['레그웨어', 31, 66, 36, 15, 1],
   tights: ['스타킹', 30, 53, 40, 38, 1],   // 다리 자리. 스커트·레그워머가 위에 겹쳐도 다리가 보이게 폭을 하의에 맞추고, 하의 아래로 내려 다리가 드러나게 한다
   // 레그워머는 종아리 아래쪽에서 신발 윗부분을 덮는다. 너무 크면 스타킹을 다 가리므로 종아리 높이만 쓴다
@@ -82,12 +82,12 @@ export function fittingSlot(item: Item): FittingSlot {
 type Result = { items: Item[]; added: number[]; reason: string };
 
 /**
- * Styling room: 담은 옷을 피팅 영역에 놓고, 바로 아래에 룩북 저장·컨시어지 요청을 둔다.
- * detail이 있으면(PC) 그 아래에 고른 아이템의 정보를 보여 준다.
+ * Styling room: 담은 옷을 피팅 영역에 놓고, 서랍 위 꼬리표에 룩북 저장·컨시어지 요청을 둔다.
+ * 옷 상세는 서랍이 아니라 진열 벽 아래에서 올라오는 판(DetailPanel의 sheet)에 보인다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage, onFold }: {
-  api: Api; onRegister?: () => void; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; detail?: ReactNode; onMessage?: (msg: string) => void; onFold?: () => void;
+export function StylingRoom({ api, onSave, inert, onMessage }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; onMessage?: (msg: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -102,9 +102,10 @@ export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage,
   const top = Math.min(...occupied.map(({ slot }) => zoneOf(slot, occupied)[2]));
   const bottom = Math.max(...occupied.map(({ slot }) => zoneOf(slot, occupied)[2] + zoneOf(slot, occupied)[4]));
   const heightPercent = occupied.length ? Math.max(24, bottom - top + 8) : 16;
-  // 패널의 피팅 영역은 담은 옷과 상관없이 전신 크기로 고정한다 (크게 보기는 담은 옷에 맞춘다)
+  // 패널의 피팅 영역은 아래로는 전신(신발)까지 두고, 위는 담은 것 중 가장 위 칸에서 시작해 머리 소품이 없으면 옷이 위로 붙는다 (크게 보기는 담은 옷에 맞춘다).
+  // 옷 크기는 피팅 영역의 폭을 따르므로 위 끝이 바뀌어도 옷 크기는 그대로다
   const zones = allZones;
-  const fixedTop = Math.min(...zones.map(z => z[2]));
+  const fixedTop = occupied.length ? top : Math.min(...zones.map(z => z[2]));
   const fixedHeight = Math.max(...zones.map(z => z[2] + z[4])) - fixedTop + 8;
 
 
@@ -121,38 +122,26 @@ export function StylingRoom({ api, onRegister, onSave, inert, detail, onMessage,
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 서랍 위 선반에 매단 리본 꼬리표: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)과 새 옷 맡기기.
-  // 옷장은 옷을 보는 곳이라, 컨시어지로 이어지는 일은 모두 서랍에 둔다(서랍을 접으면 함께 숨는다).
-  // 꼬리표는 서랍에 붙어 서랍과 함께 밀려 나오고 들어간다. 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
+  // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
+  // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
-  const tags = (
-    <div className="dock-tags" inert={inert} aria-hidden={inert}>
-      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
-      <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
-      {onRegister && <button type="button" className="dock-tag dock-add" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={onRegister}>새 옷</button>}
-    </div>
-  );
   return <>
-    {tags}
-    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 위에 담은 옷 무대, 그 아래 서류철 탭 칸에 고른 옷의 상세를 둔다.
-        서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기 · 접기만 둔다 */}
+    {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 전체를 담은 옷 무대로 쓴다.
+        서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기만 둔다(서랍은 손잡이로 넣고 뺀다) */}
     <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
       <div className="dock-head">
         <span>
           {chosen.length > 0 && !api.readOnly && <button type="button" className="quiet" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
           {occupied.length > 0 && <button type="button" className="quiet" onClick={() => setBoard(true)}>크게 보기</button>}
-          {onFold && <button type="button" className="quiet" onClick={onFold}>접기</button>}
         </span>
       </div>
       <div className="board-stage">
         <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
       </div>
-      <div className="board-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected="true">옷 상세</button>
-      </div>
-      <div className="board-pane room-detail" role="tabpanel" aria-label="고른 아이템">
-        {detail ?? <p className="board-empty">옷을 누르시면 이곳에 자세히 보여 드려요.</p>}
+      <div className="dock-actions">
+        <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
+        <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
+        <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
