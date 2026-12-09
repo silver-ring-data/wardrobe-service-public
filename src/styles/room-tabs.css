@@ -5,24 +5,30 @@
   .building-layout .styling-panel .styling-heading .fitting-zoom + .fitting-zoom { margin-left: 6px; }
 
   /* 옷 상세 판: 진열 벽 아래에서 올라오는 흰 판(주인이 보고 누르는 곳). 서랍 · 손잡이와 겹치지 않게 그 왼쪽까지 펼친다. 높이는 내용만큼.
-     사진은 두지 않는다(누른 액자가 위에 보인다). 왼쪽은 옷 정보, 오른쪽 끝은 옆 서랍으로 보내는 담기 버튼, 오른쪽 위는 ⋯ 메뉴 · 닫기 */
+     왼쪽은 사진, 가운데는 옷 정보, 오른쪽 끝은 옆 서랍으로 보내는 담기 버튼, 오른쪽 위는 ⋯ 메뉴 · 닫기 */
   .detail-bottom {
-    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; max-height: min(40dvh, 340px); overflow-y: auto; box-sizing: border-box;
-    padding: 22px 28px 24px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
+    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; max-height: min(46dvh, 400px); overflow-y: auto; box-sizing: border-box;
+    padding: 26px 28px 40px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
     animation: sheet-in .38s cubic-bezier(.2, .7, .2, 1); transition: right .35s cubic-bezier(.2, .7, .2, 1);
   }
   body:has(main[data-styling-open=true]) .detail-bottom { right: calc(var(--room-w) + 56px); }
   /* 판이 가린 만큼 진열 벽 아래에 자리를 더 둬서 마지막 줄도 판 위로 올릴 수 있다 */
-  body:has(.detail-bottom) .wall-group { padding-bottom: 220px; }
-  .detail-bottom > #detail-body { display: grid; grid-template-columns: minmax(0, 1fr) 236px; column-gap: 36px; align-items: stretch; }
+  body:has(.detail-bottom) .wall-group { padding-bottom: 300px; }
+  /* 왼쪽 사진(판 높이에 맞춘다) · 가운데 옷 정보 · 오른쪽 담기. 정보와 담기는 가운데 정렬, 아래는 여백을 둬 읽기 편하게 한다 */
+  .detail-bottom > #detail-body { display: grid; grid-template-columns: 170px minmax(0, 1fr) 236px; column-gap: 32px; align-items: stretch; min-height: 210px; }
+  .sheet-photo { height: 100%; min-height: 0; margin: 0; display: grid; place-items: center; border-radius: 10px; background: var(--surface); overflow: hidden; }
+  .sheet-photo img { width: 100%; height: 100%; max-height: 300px; object-fit: contain; }
+  .sheet-main { text-align: center; }
   .detail-bottom .eyebrow { display: block; margin: 2px 0 0; font-size: 10px; }
   .detail-bottom h2 { display: inline; margin: 0; font-family: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
   .sheet-main > .detail-link { margin: 0 0 0 12px; font-size: 12px; }
-  /* 옷 정보: 이름은 위, 값은 아래. 묶음(스타일 · 색 · 소재 · 모양 · 비고)끼리는 얇은 세로선으로만 나눈다 */
-  .sheet-facts { display: flex; flex-wrap: wrap; gap: 14px 0; margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
-  .sheet-group { display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 0 22px; border-left: 1px solid var(--line); }
-  .sheet-group:first-child { padding-left: 0; border-left: 0; }
-  .sheet-group > div { display: grid; gap: 3px; min-width: 0; }
+  /* 옷 정보: 묶음(스타일 · 색 · 소재 · 모양 · 비고) 제목 아래에 이름은 위, 값은 아래로 옆으로 잇는다. 묶음끼리는 얇은 세로선으로만 나눈다 */
+  .sheet-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 0; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .sheet-group { display: grid; justify-items: center; gap: 8px; padding: 0 24px; border-left: 1px solid var(--line); }
+  .sheet-group:first-child { border-left: 0; }
+  .sheet-group .facts-title { margin: 0; }
+  .sheet-cells { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
+  .sheet-cells > div { display: grid; gap: 3px; min-width: 0; }
   .sheet-facts dt { color: var(--muted); font-size: 11px; }
   .sheet-facts dd { margin: 0; color: var(--ink); font-size: 13px; white-space: nowrap; }
   .sheet-facts .fact-with-icon { display: inline-flex; align-items: center; gap: 5px; }
@@ -39,15 +45,15 @@
   .sheet-menu-list .text-button:hover { background: var(--soft); }
   /* 담기: 옆 Styling room 서랍과 같은 린넨 판에 서랍 쪽(오른쪽)을 가리키는 화살표. 담겨 있으면 화살표 대신 ✓ */
   .sheet-add {
-    position: relative; display: grid; align-content: center; gap: 4px; margin: 26px 0 0; padding: 16px 40px 16px 20px; border: 0; border-radius: 14px;
+    display: grid; place-content: center; justify-items: center; gap: 4px; align-self: center; min-height: 120px; margin: 0; padding: 16px 20px; border: 0; border-radius: 14px;
     background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
-    box-shadow: 0 2px 6px rgb(60 40 20 / .16); color: var(--ink); text-align: left; cursor: pointer; transition: box-shadow .2s, translate .2s;
+    box-shadow: 0 2px 6px rgb(60 40 20 / .16); color: var(--ink); text-align: center; cursor: pointer; transition: box-shadow .2s;
   }
   .sheet-add span { font-size: 14px; font-weight: 500; line-height: 1.4; }
   .sheet-add small { font-size: 11px; color: var(--muted); }
-  .sheet-add i { position: absolute; right: 18px; top: 50%; translate: 0 -50%; font-style: normal; font-size: 18px; color: var(--wood); transition: translate .25s; }
+  .sheet-add i { display: inline-block; margin-left: 4px; font-style: normal; color: var(--wood); transition: translate .25s; }
   .sheet-add:hover { box-shadow: 0 4px 12px rgb(60 40 20 / .22); }
-  .sheet-add:not([aria-pressed=true]):hover i { translate: 4px -50%; }
+  .sheet-add:not([aria-pressed=true]):hover i { translate: 4px 0; }
   .sheet-add[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--wood-light); }
 
   /* 넓은 창 (상세 정보·정보 수정). 기존 상세 패널 스타일(.detail-panel)을 쓰고 위치·크기만 바꾼다 */

@@ -151,7 +151,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   </>;
 
   if (sheet) {
-    // 판에는 사진을 두지 않고(누른 액자가 바로 위에 보인다) 옷 정보만 모두 보인다. 이름은 가로로 긴 판에 맞춰 위 이름 · 아래 값으로 옆으로 잇는다.
+    // 판 왼쪽에 사진(판 높이에 맞춘다), 가운데에 옷 정보를 모두 둔다. 정보는 가로로 긴 판에 맞춰 묶음 제목 아래 이름 위 · 값 아래로 옆으로 잇는다.
     // 옷 정보가 아닌 일(정보 수정 · 수선 · 맞지 않았어요 · 삭제)은 ⋯ 메뉴에 모으고, 오른쪽 끝에는 옆 서랍으로 보내는 「Styling room에 담기」만 둔다
     const cells = groups.map(([t, rows]) => [t, rows.filter(([, v]) => factText(v))] as const).filter(([, rows]) => rows.length);
     const menuOpen = menuItem === it.id;
@@ -165,19 +165,22 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
           <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
         </div>
         <div id="detail-body">
+          <figure className="sheet-photo"><Photo it={it} /></figure>
           <div className="sheet-main">
             {title}
             {link}
             <dl className="sheet-facts">
-              {cells.map(([t, rows]) => <div key={t} className="sheet-group" aria-label={t}>
-                {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? <span className="fact-with-icon">{v[0]}{v[1]}</span> : factText(v)}</dd></div>)}
+              {cells.map(([t, rows]) => <div key={t} className="sheet-group">
+                <p className="facts-title">{t}</p>
+                <div className="sheet-cells">
+                  {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? <span className="fact-with-icon">{v[0]}{v[1]}</span> : factText(v)}</dd></div>)}
+                </div>
               </div>)}
             </dl>
           </div>
           {!it.hidden && <button type="button" className="sheet-add" aria-pressed={sel} data-add={it.id} onClick={() => api.toggleSelection(it.id)}>
-            <span>{sel ? 'Styling room에 담겼어요' : 'Styling room에 담기'}</span>
-            <small>{sel ? '누르면 빼요' : '옆 서랍에 놓아 드려요'}</small>
-            <i aria-hidden="true">{sel ? '✓' : '→'}</i>
+            <span>{sel ? 'Styling room에 담겼어요' : 'Styling room에 담기'} <i aria-hidden="true">{sel ? '✓' : '→'}</i></span>
+            {sel && <small>누르면 빼요</small>}
           </button>}
         </div>
         {editing
