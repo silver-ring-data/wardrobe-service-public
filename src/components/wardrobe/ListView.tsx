@@ -190,7 +190,7 @@ const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST,
  */
 const ARCH_HEAD = 176 / 324, ARCH_GROUND = (52 * 328) / 373 / 324;
 /** 가장 낮은 칸의 높이(칸 폭 대비). 낮은 신발도 위에 여백이 남도록 리본 로퍼 한 켤레 높이를 기준으로 둔다(2026-12-09 주인 결정) */
-const ARCH_MIN = 1.24;
+const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
 /** 층에 따른 칸 높이 */
 const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it));
