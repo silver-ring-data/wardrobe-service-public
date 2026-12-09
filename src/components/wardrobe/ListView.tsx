@@ -186,9 +186,9 @@ const COLS = 7;
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 /**
  * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v2, 판 폭 324가 칸 폭을 채운다). 칸 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
- * 선반은 판보다 양쪽 2씩 넓게(328/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
+ * 선반은 꽉 찬 폭이 판 폭과 같게(324/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
  */
-const ARCH_HEAD = 176 / 324, ARCH_GROUND = (52 * 328) / 373 / 324;
+const ARCH_HEAD = 176 / 324, ARCH_GROUND = 52 / 373;
 /** 가장 낮은 칸의 높이(칸 폭 대비). 낮은 신발도 위에 여백이 남도록 리본 로퍼 한 켤레 높이를 기준으로 둔다(2026-12-09 주인 결정) */
 const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
