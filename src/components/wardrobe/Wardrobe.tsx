@@ -20,9 +20,13 @@ import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage'
 import { isOwnPage, OWN_PAGE_MSG, readClipHash, type Clip } from '@/lib/clip';
 import { offerClip } from '@/lib/clip-relay';
 import { askConfirm } from '@/components/site/ConfirmDialog';
+import { peekParked } from '@/lib/consult-return';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
 import { SortMenu } from './SortMenu';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind } from './types';
+
+/** 구독할 것이 없는 외부 값(useSyncExternalStore)에 넘긴다 */
+const noSubscribe = () => () => {};
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 /** 이미 받은 「옷장에 담기」 값(주소의 # 부분, 최근 20개). 같은 값으로 창을 다시 열지 않는다 */
@@ -64,6 +68,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [listView, setListViewState] = useState<ListViewKind>('grid');
   // 처음엔 닫힌 상태로 그린다. 열린 채로 시작하면 모바일에서 첫 1초 동안 패널이 진열장 위를 덮어 옷이 눌리지 않는다
   const [stylingOpen, setStylingOpen] = useState(true);
+  // 컨시어지에서 「옷장에서 고르기」로 왔으면 아래에 「상담으로 돌아가기」 띠를 띄운다 (consult-return.ts)
+  // (맡겨 둔 상태는 옷장에 있는 동안 바뀌지 않으므로 구독할 것이 없다. 서버 그림에서는 띄우지 않는다)
+  const fromConsult = useSyncExternalStore(noSubscribe, () => peekParked() != null, () => false);
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
   const [selection, setSelection] = useState<number[]>([]);
@@ -439,6 +446,10 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     {!docked && <DetailPanel api={api} toast={toast} />}
     {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
     {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
+    {fromConsult && <div className="consult-return" role="region" aria-label="상담 중">
+      <span>상담 중이에요 · Styling room {selection.length}벌</span>
+      <button type="button" className="button primary" onClick={() => router.push('/ai')}>상담으로 돌아가기</button>
+    </div>}
     <div className="toast" id="toast" role="status" aria-live="polite">
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>
