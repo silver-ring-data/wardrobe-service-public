@@ -46,14 +46,13 @@
   .sheet-menu-list .detail-manage { display: grid; gap: 0; margin: 0; padding: 0; border: 0; }
   .sheet-menu-list .text-button { display: block; width: 100%; padding: 8px 10px; border-radius: 6px; border: 0; text-align: left; text-decoration: none; font-size: 12.5px; }
   .sheet-menu-list .text-button:hover { background: var(--soft); }
-  /* 담기: 옆 Styling room 서랍과 같은 린넨 판에 서랍 쪽(오른쪽)을 가리키는 화살표. 담겨 있으면 화살표 대신 ✓ */
+  /* 담기: 옆 Styling room 서랍과 같은 흰 면에 얇은 선 · 그림자로 띄우고, 서랍 쪽(오른쪽)을 가리키는 화살표를 둔다. 담겨 있으면 화살표 대신 ✓ */
   .sheet-add {
     display: grid; place-content: center; justify-items: center; gap: 4px; align-self: center; min-height: 120px; margin: 0; padding: 16px 10px; border: 0; border-radius: 14px;
-    background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
+    background: var(--white); outline: 1px solid var(--line); outline-offset: -1px;
     box-shadow: 0 2px 6px rgb(60 40 20 / .16); color: var(--ink); text-align: center; cursor: pointer; transition: box-shadow .2s;
   }
   .sheet-add span { font-size: 14px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
-  .sheet-add small { font-size: 11px; color: var(--muted); }
   .sheet-add i { display: inline-block; margin-left: 4px; font-style: normal; color: var(--wood); transition: translate .25s; }
   .sheet-add:hover { box-shadow: 0 4px 12px rgb(60 40 20 / .22); }
   .sheet-add:not([aria-pressed=true]):hover i { translate: 4px 0; }

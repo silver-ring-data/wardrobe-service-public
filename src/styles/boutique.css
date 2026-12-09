@@ -370,7 +370,7 @@ html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.
 
 .wardrobe-dock .dock-head { display: flex; }
 .wardrobe-dock .dock-head span { margin-left: auto; display: flex; gap: 4px; }
-.wardrobe-dock .board-stage { align-self: stretch; flex: 1 1 0; height: auto; min-height: 0; container-type: size; background: none; }
+.wardrobe-dock .board-stage { align-self: stretch; flex: 1 1 0; height: auto; min-height: 0; container-type: size; background: none; place-items: start center; }
 
 @media (min-width: 1000px) {
   body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout[data-styling-open=true] {

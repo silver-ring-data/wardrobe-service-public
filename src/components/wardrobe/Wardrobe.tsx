@@ -81,6 +81,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (filtersRestored) writeSS(SESSION_KEYS.filters, { list: listFilter, query, sort });
   }, [filtersRestored, listFilter, query, sort]);
   const [listEdit, setListEdit] = useState(false);
+  // 진열 벽에서 보고 있는 면(탭). 빈 값은 층의 첫 면이다
+  const [face, setFaceState] = useState('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
@@ -196,6 +198,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     setHoldOpen(false);
     setFloor(f);
     setListFilterState(x => ({ ...x, floor: [String(f)], seg: [], subtype: [] }));
+    setFaceState('');
     try { history.replaceState(null, '', '#floor-' + f); } catch { /* 무시 */ }
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, []);
@@ -215,7 +218,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   }, [changeFloor]);
 
   // 보기는 바둑판 · 표 두 가지
-  const showList = (v: ListViewKind) => { writeLS(KEYS.listView, v); setListViewState(v); };
+  // 소분류 선택지는 보기마다 다르므로(바둑판은 지금 면, 표는 층 · 중분류) 보기를 바꾸면 비운다
+  const showList = (v: ListViewKind) => { writeLS(KEYS.listView, v); setListViewState(v); setListFilterState(x => ({ ...x, subtype: [] })); };
 
   const persistLocal = (nextItems: Item[], nextEdits: Edits) => {
     writeLS(KEYS.hidden, nextItems.filter(x => x.hidden).map(x => x.id));
@@ -235,7 +239,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     items, visible, held, misfitIds,
     reportMisfit: it => setHoldDialog({ kind: 'misfit', it }),
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
-    listFilter, listEdit, listView, picked, dataMode, readOnly,
+    listFilter, listEdit, listView, picked, dataMode, readOnly, face,
+    setFace: k => { setFaceState(k); setListFilterState(x => ({ ...x, subtype: [] })); },
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
     openDetail: (id, trigger, opts) => {
@@ -428,7 +433,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 찜: Styling room 손잡이 아래의 두 번째 손잡이. 피팅룸 옆에 따로 빼 둔 옷처럼, 누르면 진열 벽 자리에 찜한 옷이 보인다 */}
       {!isWindow && <button type="button" className="styling-toggle hold-toggle" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>}
-      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} onFold={() => setStylingOpen(false)} />
+      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
       onAdded={it => {

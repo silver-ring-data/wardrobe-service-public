@@ -7,7 +7,7 @@ import { allZones, fittingSlot, fittingZones, zoneOf, type FittingSlot } from '@
 
 /**
  * 코디를 Styling room처럼 몸의 위치대로 겹쳐 보여 준다 (배치 기준은 Styling room과 같다).
- * full이면 Styling room 패널처럼 담은 옷과 상관없이 전신 크기 틀(점선 상자)로 그린다.
+ * full이면 Styling room 패널처럼 아래를 전신(신발) 높이까지 둔 틀로 그린다.
  * 옷을 누르면 상세를 연다.
  */
 /** plain: 아직 안 산 옷 표시를 달지 않는다 (컨시어지 코디 보드) */
@@ -16,8 +16,10 @@ export function LookBoard({ items, onOpen, full, plain }: { items: Item[]; onOpe
     .map(slot => ({ slot, items: items.filter(item => fittingSlot(item) === slot) }))
     .filter(({ items }) => items.length);
   if (!occupied.length) return null;
-  const zones = full ? allZones : occupied.map(({ slot }) => zoneOf(slot, occupied));
-  const top = Math.min(...zones.map(z => z[2]));
+  const placed = occupied.map(({ slot }) => zoneOf(slot, occupied));
+  const zones = full ? allZones : placed;
+  // 위 끝은 담은 것 중 가장 위 칸이다(머리 소품이 없으면 옷이 위로 붙는다). full이면 아래만 전신까지 둔다
+  const top = Math.min(...placed.map(z => z[2]));
   const bottom = Math.max(...zones.map(z => z[2] + z[4]));
   const heightPercent = Math.max(24, bottom - top + 8);
   return (
