@@ -2,8 +2,9 @@
    새 규칙에는 색을 직접 적지 말고 var(--paper|surface|white|ink|muted|line|wood|wood-light|soft)를 쓴다. */
 
 /* Styling room 패널 */
-body[data-page=wardrobe] .building-layout > .styling-panel,
-body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background-color: var(--paper); border-color: var(--line); color: var(--ink); }
+body[data-page=wardrobe] .building-layout > .styling-panel { background-color: var(--paper); border-color: var(--line); color: var(--ink); }
+/* 옷장 서랍은 옷 상세 판과 같은 흰 면이다 */
+body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background-color: var(--white); border-color: var(--line); color: var(--ink); }
 .building-layout .styling-panel .styling-heading { border-color: var(--line); }
 
 /* 목록 보기 바탕 · 편집 줄 */
