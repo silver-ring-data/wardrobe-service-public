@@ -32,7 +32,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 지우는 동작(삭제·취소·기록 지우기·숨기기)은 버튼을 누른 뒤 `askConfirm()`(`src/components/site/ConfirmDialog.tsx`) 확인 창을 거치기. 문구에 무엇이 지워지는지, 되돌릴 수 있는지 적기 | 사진·결과는 되돌릴 수 없다. 새로 만드는 삭제도 같은 창을 쓴다 |
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
 | 계약을 바꾸기 전에 `docs/contracts.md`와 `grep`으로 참조처를 찾고 영향 표를 보여 주기 | DB·PC 작업자·ChatGPT 연결처럼 앱 밖에서 도는 것이 같이 바뀌어야 한다 |
-| 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본만 |
+| 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본만. 시안은 `../wardrobe-handoff/art/`에 둔다 |
 | 그림은 압축해서 넣기: 실사·사진은 손실 WebP 품질 85, 선화·마스크만 무손실. 한 장 300KB·반복 타일 100KB 이하. 넣기 전 `npm run art:optimize -- <파일>` | 그림은 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다. 무료 호스팅 전송량 한도를 아낀다 |
 | 유료 API·로컬 LLM 쓰지 않기. 앱 안에서는 AI를 부르지 않기 | 무료 운영 (`docs/adr/0001`) |
 | CSS는 덧붙이지 말고 그 자리를 고치기. 색은 테마 변수만 | `docs/workflow.md`의 「CSS 규칙」 |
@@ -98,6 +98,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - 두 파일은 앱 코드와 분리한 `handoff` 브랜치에 있고, 작업 폴더 옆 `../wardrobe-handoff/` 폴더에 늘 꺼내 둔다. 지금 어느 브랜치에서 작업하든 이 한 곳만 읽고 쓴다. 참고 사진은 그 폴더의 `refs/`(git 제외).
 - 넘길 일은 채팅이 아니라 이 파일에 적고 `handoff` 브랜치에 바로 커밋한다(PR 없음). 끝낸 항목은 지우고 「마지막 갱신」 날짜를 고친다.
 - 폴더가 없는 PC에서는 `git worktree add ../wardrobe-handoff handoff`로 꺼낸다.
+- GPT의 작업 공간은 이 폴더 하나다. 그림은 그 폴더의 `art/`(git 제외)에 두고, 코드 작업 폴더에는 파일을 만들거나 덮어쓰지 않는다. 쓰기로 한 그림만 Claude가 작업 브랜치의 `public/interiors/`로 옮겨 커밋한다.
 - 이 파일들에는 **지금 할 일만** 둔다. 화면 구조는 `docs/screens/`, 정한 방향은 `docs/adr/`에 적는다.
 
 ## 계획과 라벨
