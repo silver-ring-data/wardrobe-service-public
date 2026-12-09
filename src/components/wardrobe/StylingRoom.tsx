@@ -86,8 +86,8 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * 옷 상세는 서랍이 아니라 진열 벽 아래에서 올라오는 판(DetailPanel의 sheet)에 보인다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onRegister, onSave, inert, onMessage }: {
-  api: Api; onRegister?: () => void; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; onMessage?: (msg: string) => void;
+export function StylingRoom({ api, onSave, inert, onMessage }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; onMessage?: (msg: string) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -122,20 +122,10 @@ export function StylingRoom({ api, onRegister, onSave, inert, onMessage }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 서랍 위 선반에 매단 리본 꼬리표: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁)과 새 옷 맡기기.
-  // 옷장은 옷을 보는 곳이라, 컨시어지로 이어지는 일은 모두 서랍에 둔다(서랍을 접으면 함께 숨는다).
-  // 꼬리표는 서랍에 붙어 서랍과 함께 밀려 나오고 들어간다. 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
+  // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
+  // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = api.dataMode === 'supabase' && !api.readOnly;
-  const tags = (
-    <div className="dock-tags" inert={inert} aria-hidden={inert}>
-      <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-      <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
-      <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
-      {onRegister && <button type="button" className="dock-tag dock-add" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={onRegister}>새 옷</button>}
-    </div>
-  );
   return <>
-    {tags}
     {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 전체를 담은 옷 무대로 쓴다.
         서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기만 둔다(서랍은 손잡이로 넣고 뺀다) */}
     <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
@@ -147,6 +137,11 @@ export function StylingRoom({ api, onRegister, onSave, inert, onMessage }: {
       </div>
       <div className="board-stage">
         <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
+      </div>
+      <div className="dock-actions">
+        <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
+        <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
+        <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>

@@ -397,6 +397,13 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   return <>
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
       <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
+        {/* 왼쪽: 아직 벽에 걸리지 않은 옷. 새 옷 맡기기(분석 · 등록)와 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다) */}
+        {!isWindow && (
+          <div className="building-intake">
+            {!readOnly && <button type="button" className="intake-button" aria-label="옷 분석 · 등록" title="옷 분석 · 등록" onClick={() => registerRef.current?.showModal()}>새 옷</button>}
+            <button type="button" className="intake-button" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
+          </div>
+        )}
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
@@ -431,9 +438,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
-      {/* 찜: Styling room 손잡이 아래의 두 번째 손잡이. 피팅룸 옆에 따로 빼 둔 옷처럼, 누르면 진열 벽 자리에 찜한 옷이 보인다 */}
-      {!isWindow && <button type="button" className="styling-toggle hold-toggle" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>}
-      <StylingRoom api={api} onRegister={readOnly ? undefined : () => registerRef.current?.showModal()} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
+      <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
     </main>
     <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
       onAdded={it => {
