@@ -129,7 +129,7 @@ const ROOMS: Room[] = [
 ];
 /**
  * 리본에 거는 물건 (예전 리본 구조, docs/screens/concierge.md). 방마다 요청을 거는 방식이 다르고, 작업대를 떠나면 결과 포장으로 바뀐다.
- * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. win은 사진 창의 [왼쪽, 위, 오른쪽, 아래] % (handoff/claude.md)
+ * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. win은 사진 창의 [왼쪽, 위, 오른쪽, 아래] % (../wardrobe-handoff/claude.md)
  */
 const MOUNT_ART: Record<string, { wait: string; done: string }> = {
   pressing: { wait: 'press-hanger', done: 'press-hanger' }, atelier: { wait: 'atelier-order', done: 'atelier-bag' },
@@ -400,7 +400,7 @@ function RepressForm({ onSubmit, initial = '', label = '다시 손질', placehol
 }
 
 /**
- * 작업실 장면: 방마다 직원과 작업대를 한 그림(320×240, 표시 160×120)으로 그린다 (`concierge-room-{방}-*`, handoff/claude.md).
+ * 작업실 장면: 방마다 직원과 작업대를 한 그림(320×240, 표시 160×120)으로 그린다 (`concierge-room-{방}-*`, ../wardrobe-handoff/claude.md).
  * 준비 중인 요청이 없으면 쉬는 자세(idle), 있으면 일하는 자세(work-back). 요청은 작업대 위에 리본으로 매달린다
  */
 type Animal = 'fox' | 'raccoon' | 'owl' | 'squirrel';

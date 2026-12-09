@@ -18,7 +18,7 @@ html[data-theme=gallery] .salon{--scene:saturate(.55) brightness(1.05);--wall-ti
 body[data-page=lookbook] .toast{top:86px;bottom:auto}
 
 /* 브랜드 월: 화면 끝까지 한 면으로 깔고, 위쪽에 음각 글씨(층 표시를 겸한다) */
-/* 그림 자리 (GPT, handoff/gpt.md 「살롱 실사 그림」): 파일이 없으면 그 층은 비고 아래 CSS 면이 보인다. 파일 이름·표시 크기를 바꾸면 요청서도 같이 고친다.
+/* 그림 자리 (GPT, ../wardrobe-handoff/gpt.md 「살롱 실사 그림」): 파일이 없으면 그 층은 비고 아래 CSS 면이 보인다. 파일 이름·표시 크기를 바꾸면 요청서도 같이 고친다.
    벽 위 = salon-wall-tile(256×256 반복) */
 .salon-room{position:relative;flex:1;background:linear-gradient(var(--wall-tint),var(--wall-tint)),url('/interiors/salon-wall-tile-v1.webp') 0 0 / 256px 256px repeat,var(--paper)}
 /* 벽의 빛: 왼쪽 위가 밝고 오른쪽 아래로 은은하게 어두워진다. 창살 사이로 드는 사선 빛줄기 두 줄, 상판과 만나는 벽 아래의 그늘. 물체(.mag-stage)보다 뒤에 깐다 */

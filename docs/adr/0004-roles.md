@@ -18,5 +18,5 @@ GPT는 기능 코드(`src/lib`, `src/app`의 로직, `scripts/`)를 바꾸지 �
 
 ## 따라오는 것
 
-- `handoff/gpt.md`는 그림 요청서다. 요청마다 놓일 자리, 표시 크기, 결, 파일 이름을 적는다.
-- `handoff/claude.md`는 GPT가 그림을 넘길 때 적는 전달서다 (파일, 조각 나눔, 표시 px).
+- `../wardrobe-handoff/gpt.md`는 그림 요청서다. 요청마다 놓일 자리, 표시 크기, 결, 파일 이름을 적는다.
+- `../wardrobe-handoff/claude.md`는 GPT가 그림을 넘길 때 적는 전달서다 (파일, 조각 나눔, 표시 px).
