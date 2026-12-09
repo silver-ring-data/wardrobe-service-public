@@ -81,11 +81,11 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
     });
     close.current?.focus();
   };
-  const head = <>
-          <figure className="detail-photo"><Photo it={it} /></figure>
+  const title = <>
           <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], categoryGroup(it.seg).label, itemSubtype(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
           <h2 id="detail-title">{it.name}</h2>
   </>;
+  const head = <><figure className="detail-photo"><Photo it={it} /></figure>{title}</>;
   const form = (
             <form key={it.id} id="edit-form" className="edit-form edit-3col" onSubmit={save}>
               {/* 1열: 기본 · 구매 정보 */}
@@ -110,13 +110,14 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
               <AttrColumns it={it} a={a} toast={toast} />
             </form>
   );
-  const facts = <>
+  const factList = <>
             <Facts title="스타일" columns rows={[['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]]} />
             <Facts title="색 · 소재" columns rows={[['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]]} />
             <Facts title="모양" columns rows={fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]])} />
             <Facts title="비고" rows={[['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : '']]} />
-            {it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>}
   </>;
+  const link = it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>;
+  const facts = <>{factList}{link}</>;
   // 찜한 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (찜한 옷에서 「샀어요」 · 「안 살래요」)
   const held = isCandidate(it);
   const canRepair = !api.readOnly && !held && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
@@ -141,24 +142,16 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   </>;
 
   if (sheet) {
-    // 판에는 사진으로 알 수 없는 정보만 둔다. 색·무늬·핏(사진으로 보임), 용도·분위기(AI 전달용)는 상세 정보 창에서 본다
-    const key = ([
-      ['계절', a.season], ['소재', a.material], ['사이즈', a.purchase_size],
-      ['비침', a.sheerness !== '없음' && a.sheerness], ['굽 높이', a.heel_height],
-      ['마켓', it.shop], ['구매일', it.bought_at?.slice(0, 10)],
-    ] as [string, ReactNode][]).filter(([, v]) => v);
+    // 판에는 사진을 두지 않고(누른 액자가 바로 위에 보인다) 정보를 모두 보인다: 왼쪽에 분류 · 이름 · 정보 묶음, 오른쪽에 담기 · 고치기
     return (
       <aside className="detail-bottom" role="dialog" aria-modal="false" aria-labelledby="detail-title">
         <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
         <div id="detail-body">
-          {head}
-          {key.length > 0 && <dl className="detail-key">{key.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
-          {addButton}
-          <div className="detail-more">
-            <button type="button" className="text-button" data-detail-info onClick={() => api.setInfo(true)}>상세 정보</button>
-            {!api.readOnly && !held && <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>}
-            {repairButton}
-            {it.source_url && <a className="text-button" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 <span aria-hidden="true">↗</span></a>}
+          <div className="sheet-main">{title}<div className="sheet-facts">{factList}</div></div>
+          <div className="sheet-side">
+            {addButton}
+            {link}
+            {manage}
           </div>
         </div>
         {editing

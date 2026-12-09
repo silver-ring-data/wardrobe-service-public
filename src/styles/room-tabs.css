@@ -5,36 +5,29 @@
   .building-layout .styling-panel .styling-heading .fitting-zoom + .fitting-zoom { margin-left: 6px; }
 
   /* 옷 상세 판: 진열 벽 아래에서 올라오는 흰 판(주인이 보고 누르는 곳). 서랍 · 손잡이와 겹치지 않게 그 왼쪽까지 펼친다.
-     왼쪽에 사진, 가운데에 분류 · 이름 · 핵심 정보, 오른쪽에 담기 버튼과 링크 줄 */
+     사진은 두지 않는다(누른 액자가 위에 보인다). 왼쪽에 분류 · 이름 · 핵심 정보, 오른쪽에 담기 버튼과 링크 줄. 높이는 내용만큼 */
   .detail-bottom {
-    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; height: min(40dvh, 340px); box-sizing: border-box;
+    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; max-height: min(40dvh, 340px); overflow-y: auto; box-sizing: border-box;
     padding: 22px 28px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
     animation: sheet-in .38s cubic-bezier(.2, .7, .2, 1); transition: right .35s cubic-bezier(.2, .7, .2, 1);
   }
   body:has(main[data-styling-open=true]) .detail-bottom { right: calc(var(--room-w) + 56px); }
   /* 판이 가린 만큼 진열 벽 아래에 자리를 더 둬서 마지막 줄도 판 위로 올릴 수 있다 */
-  body:has(.detail-bottom) .wall-group { padding-bottom: min(40dvh, 340px); }
+  body:has(.detail-bottom) .wall-group { padding-bottom: 220px; }
   .detail-bottom .detail-close {
     position: absolute; top: 10px; right: 12px; width: 28px; height: 28px; padding: 0;
     border: 0; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer;
   }
-  .detail-bottom > #detail-body {
-    height: 100%; display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) 220px; column-gap: 28px; align-items: start;
-    grid-template-areas: "photo eyebrow add" "photo title add" "photo key more" "photo key ."; grid-template-rows: auto auto auto 1fr;
-  }
-  .detail-bottom > #detail-body > .detail-photo { grid-area: photo; width: 100%; height: 100%; margin: 0; }
-  .detail-bottom > #detail-body > .eyebrow { grid-area: eyebrow; margin: 4px 0 0; font-size: 10px; }
-  .detail-bottom > #detail-body > h2 { grid-area: title; margin: 6px 0 0; font-family: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
-  .detail-bottom > #detail-body > .detail-key { grid-area: key; }
-  .detail-bottom > #detail-body > .detail-add { grid-area: add; width: 100%; margin-top: 18px; }
-  .detail-bottom > #detail-body > .detail-more { grid-area: more; }
-  .detail-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; gap: 12px 18px; margin: 18px 0 0; }
-  .detail-key div { display: grid; gap: 2px; min-width: 0; font-size: 12.5px; }
-  .detail-key dt { color: var(--muted); font-size: 11px; }
-  .detail-key dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-  .detail-key .color-dot { vertical-align: -1px; }
-  .detail-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 10px; font-size: 12px; }
-  .detail-more .text-button { text-decoration: none; }
+  .detail-bottom > #detail-body { display: grid; grid-template-columns: minmax(0, 1fr) 220px; column-gap: 40px; align-items: start; }
+  .detail-bottom .eyebrow { display: block; margin: 4px 0 0; font-size: 10px; }
+  .detail-bottom h2 { margin: 6px 0 0; font-family: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
+  /* 정보 묶음(스타일 · 색 · 소재 · 모양 · 비고)을 가로로 나란히 둔다 */
+  .sheet-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 28px; }
+  .sheet-facts .detail-facts, .sheet-facts .detail-facts + .detail-facts { margin: 14px 0 0; padding-top: 12px; }
+  .sheet-side { display: grid; gap: 10px; justify-items: center; margin-top: 18px; }
+  .sheet-side .detail-add { width: 100%; }
+  .sheet-side .detail-link { font-size: 12px; }
+  .sheet-side .detail-manage { flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 0; padding-top: 10px; width: 100%; font-size: 12px; }
 
   /* 넓은 창 (상세 정보·정보 수정). 기존 상세 패널 스타일(.detail-panel)을 쓰고 위치·크기만 바꾼다 */
   dialog.detail-panel.wide-dialog {

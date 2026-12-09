@@ -263,7 +263,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                 <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
                   {col.map(it => (
                     <li key={it.id} data-kind={kindOf(it)}>
-                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)}
+                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
