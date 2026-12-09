@@ -179,7 +179,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
             </dl>
           </div>
           {!it.hidden && <button type="button" className="sheet-add" aria-pressed={sel} data-add={it.id} onClick={() => api.toggleSelection(it.id)}>
-            <span>{sel ? 'Styling room에 담겼어요' : 'Styling room에 담기'} <i aria-hidden="true">{sel ? '✓' : '→'}</i></span>
+            <span>Styling room에<br />{sel ? '담겼어요' : '담기'} <i aria-hidden="true">{sel ? '✓' : '→'}</i></span>
             {sel && <small>누르면 빼요</small>}
           </button>}
         </div>

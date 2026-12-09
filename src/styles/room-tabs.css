@@ -4,33 +4,34 @@
   .building-layout .styling-panel .styling-heading .fitting-zoom { position: static; margin-left: auto; }
   .building-layout .styling-panel .styling-heading .fitting-zoom + .fitting-zoom { margin-left: 6px; }
 
-  /* 옷 상세 판: 진열 벽 아래에서 올라오는 흰 판(주인이 보고 누르는 곳). 서랍 · 손잡이와 겹치지 않게 그 왼쪽까지 펼친다. 높이는 내용만큼.
+  /* 옷 상세 판: 진열 벽 아래에서 올라오는 흰 판(주인이 보고 누르는 곳). 서랍 · 손잡이 왼쪽 자리의 가운데에 두고, 폭은 정보가 한 줄로 들어가는 만큼이다(정보가 적어도 760px).
+     높이는 옷마다 달라지지 않게 250px로 두고, 넘치면 판 안에서 스크롤한다. 정보는 줄을 바꾸지 않는다(자리보다 길면 판 안에서 옆으로 민다).
      왼쪽은 사진, 가운데는 옷 정보, 오른쪽 끝은 옆 서랍으로 보내는 담기 버튼, 오른쪽 위는 ⋯ 메뉴 · 닫기 */
   .detail-bottom {
-    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; max-height: min(46dvh, 400px); overflow-y: auto; box-sizing: border-box;
-    padding: 26px 28px 40px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
+    position: fixed; z-index: 62; left: 24px; right: 56px; bottom: 0; width: fit-content; min-width: 760px; max-width: calc(100vw - 80px); margin-inline: auto; height: 250px; overflow-y: auto; box-sizing: border-box;
+    padding: 26px 24px 40px; border-radius: 18px 18px 0 0; background: var(--white); box-shadow: 0 -10px 30px rgb(58 38 20 / .16);
     animation: sheet-in .38s cubic-bezier(.2, .7, .2, 1); transition: right .35s cubic-bezier(.2, .7, .2, 1);
   }
-  body:has(main[data-styling-open=true]) .detail-bottom { right: calc(var(--room-w) + 56px); }
+  body:has(main[data-styling-open=true]) .detail-bottom { right: calc(var(--room-w) + 56px); max-width: calc(100vw - 80px - var(--room-w)); }
   /* 판이 가린 만큼 진열 벽 아래에 자리를 더 둬서 마지막 줄도 판 위로 올릴 수 있다 */
-  body:has(.detail-bottom) .wall-group { padding-bottom: 300px; }
+  body:has(.detail-bottom) .wall-group { padding-bottom: 250px; }
   /* 왼쪽 사진(판 높이에 맞춘다) · 가운데 옷 정보 · 오른쪽 담기. 정보와 담기는 가운데 정렬, 아래는 여백을 둬 읽기 편하게 한다 */
-  .detail-bottom > #detail-body { display: grid; grid-template-columns: 170px minmax(0, 1fr) 236px; column-gap: 32px; align-items: stretch; min-height: 210px; }
+  .detail-bottom > #detail-body { display: grid; grid-template-columns: 104px minmax(0, 1fr) 160px; column-gap: 20px; align-items: stretch; height: 100%; }
   .sheet-photo { height: 100%; min-height: 0; margin: 0; display: grid; place-items: center; border-radius: 10px; background: var(--surface); overflow: hidden; }
-  .sheet-photo img { width: 100%; height: 100%; max-height: 300px; object-fit: contain; }
+  .sheet-photo img { width: 100%; height: 100%; object-fit: contain; }
   .sheet-main { text-align: center; }
   .detail-bottom .eyebrow { display: block; margin: 2px 0 0; font-size: 10px; }
   .detail-bottom h2 { display: inline; margin: 0; font-family: inherit; font-size: 17px; font-weight: 500; line-height: 1.5; letter-spacing: 0; }
   .sheet-main > .detail-link { margin: 0 0 0 12px; font-size: 12px; }
   /* 옷 정보: 묶음(스타일 · 색 · 소재 · 모양 · 비고) 제목 아래에 이름은 위, 값은 아래로 옆으로 잇는다. 묶음끼리는 얇은 세로선으로만 나눈다 */
-  .sheet-facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 0; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
-  .sheet-group { display: grid; justify-items: center; gap: 8px; padding: 0 24px; border-left: 1px solid var(--line); }
+  .sheet-facts { display: flex; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: thin; gap: 18px 0; margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+  .sheet-group { display: grid; justify-items: center; gap: 8px; padding: 0 12px; border-left: 1px solid var(--line); }
   .sheet-group:first-child { border-left: 0; }
   .sheet-group .facts-title { margin: 0; }
-  .sheet-cells { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 22px; }
+  .sheet-cells { display: flex; flex-wrap: nowrap; justify-content: center; gap: 10px 13px; }
   .sheet-cells > div { display: grid; gap: 3px; min-width: 0; }
   .sheet-facts dt { color: var(--muted); font-size: 11px; }
-  .sheet-facts dd { margin: 0; color: var(--ink); font-size: 13px; white-space: nowrap; }
+  .sheet-facts dd { margin: 0; color: var(--ink); font-size: 12.5px; white-space: nowrap; }
   .sheet-facts .fact-with-icon { display: inline-flex; align-items: center; gap: 5px; }
   /* 오른쪽 위: ⋯(옷 관리 메뉴) · 닫기 */
   .sheet-corner { position: absolute; top: 10px; right: 12px; z-index: 1; display: flex; gap: 2px; }
@@ -49,7 +50,7 @@
     background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y;
     box-shadow: 0 2px 6px rgb(60 40 20 / .16); color: var(--ink); text-align: center; cursor: pointer; transition: box-shadow .2s;
   }
-  .sheet-add span { font-size: 14px; font-weight: 500; line-height: 1.4; }
+  .sheet-add span { font-size: 14px; font-weight: 500; line-height: 1.5; white-space: nowrap; }
   .sheet-add small { font-size: 11px; color: var(--muted); }
   .sheet-add i { display: inline-block; margin-left: 4px; font-style: normal; color: var(--wood); transition: translate .25s; }
   .sheet-add:hover { box-shadow: 0 4px 12px rgb(60 40 20 / .22); }
