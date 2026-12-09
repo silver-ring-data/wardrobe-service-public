@@ -194,8 +194,11 @@ const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
 /** 층에 따른 칸 높이 */
 const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it));
-/** 2 · 3층 첫 줄의 시작 높이(칸 폭 대비): 짝수 번째 열을 낮게 시작해 지그재그로 엇갈린다(2026-12-09 주인 결정, 2층도 3층과 같게) */
-const STAGGER_DROP = Array.from({ length: COLS }, (_, c) => (c % 2 ? 0.58 : 0));
+/**
+ * 2 · 3층 첫 줄의 시작 높이(칸 폭 대비). 첫 열은 낮게, 둘째 열은 높게 시작해 번갈아 엇갈리고,
+ * 열마다 높낮이를 조금씩 달리한다. 가장 높은 열과 낮은 열의 차이는 칸 폭의 0.29배다(2026-12-09 주인 결정)
+ */
+const STAGGER_DROP = [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15];
 
 /**
  * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.

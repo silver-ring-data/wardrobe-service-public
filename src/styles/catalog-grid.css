@@ -97,7 +97,7 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 190px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
-/* 2 · 3층: 짝수 번째 열을 낮게 시작해 첫 줄이 지그재그로 엇갈린다(--drop은 칸 폭 대비, FrameWall의 STAGGER_DROP).
+/* 2 · 3층: 열마다 시작 높이를 달리해 첫 줄이 높낮이를 번갈아 엇갈린다(--drop은 칸 폭 대비, FrameWall의 STAGGER_DROP).
    그리드 항목의 % 여백은 열 폭을 기준으로 한다 */
 .wall-col[style*="--drop"] { padding-top: calc(var(--drop) * 100%); }
 /* 3층 아치 진열(2026-12-09 주인 결정): 상품마다 벽에 붙인 아치 판과 앞으로 반원을 그리며 튀어나온 선반을 둔다.
