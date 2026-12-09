@@ -290,9 +290,9 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
 html { scrollbar-gutter: stable; }
-/* 옷 검색: 층 줄 왼쪽 (오른쪽 끝의 도구 아이콘과 짝) */
-.building-layout .building-search { position: absolute; left: 20px; top: 50%; translate: 0 -50%; z-index: 2; width: 200px; height: 32px; }
-.boutique-controls[data-filter-open=true] .building-search { visibility: hidden; }
+/* 옷 검색: 오른쪽 도구 아이콘 앞. 필터를 펼치면 그 자리를 필터에 내준다 */
+.building-layout .building-search { width: 200px; height: 32px; margin-right: 8px; }
+.boutique-controls[data-filter-open=true] .building-search { display: none; }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }
