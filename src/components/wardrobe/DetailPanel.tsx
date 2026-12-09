@@ -37,6 +37,14 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
   // 옷 수선 맡기기 창을 연 옷 (진열 중인 옷만, Supabase 모드에서 주인만)
   const [repairing, setRepairing] = useState<number | null>(null);
+  // 상세 판의 옷 관리 메뉴(⋯)를 연 옷: 다른 옷을 고르면 저절로 닫힌다
+  const [menuItem, setMenuItem] = useState<number | null>(null);
+  useEffect(() => {
+    if (menuItem == null) return;
+    const shut = (e: MouseEvent) => { if (!(e.target as Element).closest?.('.sheet-menu')) setMenuItem(null); };
+    document.addEventListener('mousedown', shut);
+    return () => document.removeEventListener('mousedown', shut);
+  }, [menuItem]);
   const collapsed = it != null && collapsedItem === it.id;
   useEffect(() => {
     if (!it) return;
@@ -110,12 +118,13 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
               <AttrColumns it={it} a={a} toast={toast} />
             </form>
   );
-  const factList = <>
-            <Facts title="스타일" columns rows={[['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]]} />
-            <Facts title="색 · 소재" columns rows={[['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]]} />
-            <Facts title="모양" columns rows={fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]])} />
-            <Facts title="비고" rows={[['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : '']]} />
-  </>;
+  const groups: [title: string, rows: [string, FactValue][], columns: boolean][] = [
+    ['스타일', [['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]], true],
+    ['색 · 소재', [['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]], true],
+    ['모양', fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]]), true],
+    ['비고', [['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : ''], ['사이즈', a.purchase_size], ['마켓', it.shop], ['구매일', it.bought_at?.slice(0, 10)]], false],
+  ];
+  const factList = <>{groups.map(([t, rows, columns]) => <Facts key={t} title={t} columns={columns} rows={rows} />)}</>;
   const link = it.source_url && <a className="detail-link" href={it.source_url} target="_blank" rel="noopener noreferrer">상품 링크 열기 <span aria-hidden="true">↗</span></a>;
   const facts = <>{factList}{link}</>;
   // 찜한 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (찜한 옷에서 「샀어요」 · 「안 살래요」)
@@ -142,17 +151,34 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   </>;
 
   if (sheet) {
-    // 판에는 사진을 두지 않고(누른 액자가 바로 위에 보인다) 정보를 모두 보인다: 왼쪽에 분류 · 이름 · 정보 묶음, 오른쪽에 담기 · 고치기
+    // 판에는 사진을 두지 않고(누른 액자가 바로 위에 보인다) 옷 정보만 모두 보인다. 이름은 가로로 긴 판에 맞춰 위 이름 · 아래 값으로 옆으로 잇는다.
+    // 옷 정보가 아닌 일(정보 수정 · 수선 · 맞지 않았어요 · 삭제)은 ⋯ 메뉴에 모으고, 오른쪽 끝에는 옆 서랍으로 보내는 「Styling room에 담기」만 둔다
+    const cells = groups.map(([t, rows]) => [t, rows.filter(([, v]) => factText(v))] as const).filter(([, rows]) => rows.length);
+    const menuOpen = menuItem === it.id;
     return (
       <aside className="detail-bottom" role="dialog" aria-modal="false" aria-labelledby="detail-title">
-        <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
+        <div className="sheet-corner">
+          {manage && <div className="sheet-menu">
+            <button type="button" className="sheet-menu-button" aria-label="옷 관리" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuItem(menuOpen ? null : it.id)}>⋯</button>
+            {menuOpen && <div className="sheet-menu-list" role="menu" onClick={() => setMenuItem(null)}>{manage}</div>}
+          </div>}
+          <button ref={close} type="button" className="detail-close" aria-label="상세 닫기" onClick={api.closeDetail}>×</button>
+        </div>
         <div id="detail-body">
-          <div className="sheet-main">{title}<div className="sheet-facts">{factList}</div></div>
-          <div className="sheet-side">
-            {addButton}
+          <div className="sheet-main">
+            {title}
             {link}
-            {manage}
+            <dl className="sheet-facts">
+              {cells.map(([t, rows]) => <div key={t} className="sheet-group" aria-label={t}>
+                {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? <span className="fact-with-icon">{v[0]}{v[1]}</span> : factText(v)}</dd></div>)}
+              </div>)}
+            </dl>
           </div>
+          {!it.hidden && <button type="button" className="sheet-add" aria-pressed={sel} data-add={it.id} onClick={() => api.toggleSelection(it.id)}>
+            <span>{sel ? 'Styling room에 담겼어요' : 'Styling room에 담기'}</span>
+            <small>{sel ? '누르면 빼요' : '옆 서랍에 놓아 드려요'}</small>
+            <i aria-hidden="true">{sel ? '✓' : '→'}</i>
+          </button>}
         </div>
         {editing
           ? <WideDialog className="detail-edit-dialog" eyebrow="EDIT" title={it.name} label={it.name + ' 정보 수정'} onClose={() => api.setEditing(null)}>{form}</WideDialog>

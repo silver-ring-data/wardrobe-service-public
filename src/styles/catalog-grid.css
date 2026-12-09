@@ -148,8 +148,8 @@ body[data-floor="4"] .wall-frame[aria-pressed=true] { background: rgb(255 250 24
 .wall-frame:is(:hover, :focus-visible, [data-current]) .wall-photo { translate: 0 -6px; }
 /* 상세 판에 열어 둔 옷: 액자 둘레에 종이색 띠와 옅은 나무색 선을 두르고 그림자를 깊게 해 앞으로 나와 보이게 한다.
    틀이 없는 3 · 4층은 칸 전체(판 · 선반 · 패널)를 감싸지 않고 상품컷 그림자만 깊게 한다 */
-.wall-frame[data-current] { box-shadow: var(--frame-shadow), 0 0 0 3px var(--white), 0 0 0 4px var(--wood-light), 0 14px 26px rgb(58 38 20 / .22); }
-body:is([data-floor="3"], [data-floor="4"]) .wall-frame[data-current] { box-shadow: none; }
+.wall-col .wall-frame[data-current] { box-shadow: var(--frame-shadow), 0 0 0 3px var(--white), 0 0 0 4px var(--wood-light), 0 14px 26px rgb(58 38 20 / .22); }
+body:is([data-floor="3"], [data-floor="4"]) .wall-col .wall-frame[data-current] { box-shadow: none; }
 body:is([data-floor="3"], [data-floor="4"]) .wall-frame[data-current] .wall-photo { filter: drop-shadow(0 10px 8px rgb(58 38 20 / .3)); }
 /* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
 .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .72); box-shadow: var(--frame-shadow), inset 0 -2px 0 var(--wood-light); }
