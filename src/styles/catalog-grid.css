@@ -99,7 +99,7 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
 /* 3층 타워 진열(2026-12-09 주인 결정): 액자 대신 열마다 받침 기둥을 세워 화면 아래(바닥)까지 내린다.
    한 열 안에서는 아래 옷의 기둥이 앞에 서서 계단처럼 내려오고, 짝수 열은 낮게 시작해 지그재그로 엇갈린다.
-   기둥 면은 그림이 오기 전까지 CSS 색면으로 둔다(handoff/gpt.md 요청 1) */
+   기둥 면은 그림이 오기 전까지 CSS 색면으로 둔다(../wardrobe-handoff/gpt.md 요청 1) */
 body[data-floor="3"] .wall-cols { align-items: stretch; margin-bottom: 0; min-height: calc(100dvh - 154px); }
 body[data-floor="3"] .wall-col { gap: 0; overflow: clip; }
 body[data-floor="3"] .wall-col:nth-child(even) { padding-top: 80px; }
