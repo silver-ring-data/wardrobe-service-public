@@ -185,10 +185,10 @@ const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 /**
- * 3층 아치 판 + 선반(wardrobe-arch-*-v1, 원본 폭 380). 칸 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
+ * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v2, 원본 폭 380). 칸 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
  * 상품컷은 좌우 18% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
  */
-const ARCH_HEAD = 176 / 380, ARCH_SHELF = 74 / 380, ARCH_GROUND = 42 / 380;
+const ARCH_HEAD = 176 / 380, ARCH_SHELF = 96 / 380, ARCH_GROUND = 52 / 380;
 const archHeight = (it: Item) => Math.max(ARCH_HEAD + ARCH_SHELF + 0.12, ARCH_HEAD * 0.8 + Math.min(1.3, Math.max(0.26, 0.64 / shapeOf(it))) + ARCH_GROUND);
 /** 층에 따른 칸 높이 */
 const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it));
