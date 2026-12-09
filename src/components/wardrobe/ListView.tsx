@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
@@ -173,14 +173,15 @@ function wallsOfFloor(floor: number) {
 }
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
-const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'dresses', top: 'tops', bottom: 'bottoms' };
+/** 2층은 아우터 테두리 하나로 통일한다(2026-12-09 주인 결정). 3~5층은 아직 상의 테두리를 빌려 쓴다 */
+const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'outerwear', top: 'outerwear', bottom: 'outerwear' };
 
 /** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
 const shapeOf = (it: Item) => (it.bounds ? (it.bounds.w * it.bounds.aspect) / it.bounds.h : 0.8);
 /** 액자 안쪽 여백(칸 폭 대비)과 옷 높이의 한도(칸 폭의 몇 배) */
-const PAD = 0.13, TALLEST = 2.3, SHORTEST = 0.55;
-/** 액자 열 폭 · 열 사이(px). catalog-grid.css의 .wall-cols와 같게 둔다 (2026-12-09 1.5배로 키움) */
-const COL = 255, GAP = 33;
+const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
+/** 한 줄에 거는 액자 수. catalog-grid.css의 .wall-cols와 같게 둔다. 열 폭은 190px까지, 자리가 모자라면 줄어든다 */
+const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
 
@@ -202,22 +203,9 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
   const [pick, setPick] = useState('');
-  // 열 수는 벽 폭으로 정한다 (열 폭은 COL로 고정, 남는 폭은 오른쪽에 둔다)
-  const store = useRef<HTMLDivElement>(null);
-  const [cols, setCols] = useState(5);
-  useEffect(() => {
-    const el = store.current;
-    if (!el) return;
-    const ro = new ResizeObserver(() => {
-      const box = el.querySelector<HTMLElement>('.wall-group:not([inert]) .wall-cols') ?? el.querySelector<HTMLElement>('.wall-cols');
-      if (box) setCols(Math.max(1, Math.floor((box.clientWidth + GAP) / (COL + GAP))));
-    });
-    el.querySelectorAll('.wall-cols').forEach(x => ro.observe(x));
-    return () => ro.disconnect();
-  }, [groups.length]);
   // 가장 짧은 열에 다음 액자를 놓는다
   const columnsOf = (xs: Item[]) => {
-    const out: Item[][] = Array.from({ length: cols }, () => []), h = Array(cols).fill(0);
+    const out: Item[][] = Array.from({ length: COLS }, () => []), h = Array(COLS).fill(0);
     for (const it of xs) { const c = h.indexOf(Math.min(...h)); out[c].push(it); h[c] += frameHeight(it) + 0.12; }
     return out;
   };
@@ -235,13 +223,13 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     </nav>
   );
   return (
-    <div className="wall-store" ref={store}>
+    <div className="wall-store">
       {slot && createPortal(tabs, slot)}
       <div className="wall-track" style={{ translate: `${-100 * at}% 0` }} onAnimationEnd={e => { if (e.target === e.currentTarget) delete document.body.dataset.floorMove; }}>
         {groups.map(([key, g], i) => (
           <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
-            <div className="wall-cols" style={{ '--cols': cols } as CSSProperties}>
+            <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c}>
                   {col.map(it => (

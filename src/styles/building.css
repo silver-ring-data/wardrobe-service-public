@@ -31,8 +31,12 @@ body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 
 
 /* 페이지 자체가 스크롤 주체가 되어 휠·터치·스크롤바를 함께 지원한다. */
 html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
+/* 진열 벽은 면 안에서만 스크롤하므로 페이지 스크롤바 자리를 비우지 않는다(비우면 벽 오른쪽이 15px 끊겨 보인다) */
+html:has(.wall-store) { overflow: hidden; scrollbar-gutter: auto; }
 body[data-page=wardrobe]:has(.building-layout) { display: block; height: auto; min-height: 100dvh; overflow: visible; --building-header: 70px; }
 body:has(.building-layout) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box; background: var(--paper,#f5f2ec); }
+/* 옷장 진열 벽에서는 상단 메뉴의 지금 층 칸 아래 경계선을 걷어, 메뉴와 같은 종이색인 면 탭 묶음과 이어 붙인다. 밑줄 대신 이 면이 지금 층을 가리킨다 */
+body:has(.wall-store) #site-header nav a[aria-current=page]::after { top: -2px; bottom: -10px; left: -14px; right: -14px; z-index: -1; height: auto; border-radius: 10px 10px 0 0; background: var(--paper); }
 body[data-page=wardrobe] .building-layout .boutique-controls { top: var(--building-header); z-index: 40; }
 body[data-page=wardrobe] .building-layout > .styling-panel { top: calc(var(--building-header) + var(--building-menu)); max-height: calc(100dvh - var(--building-header) - var(--building-menu) - 16px); }
 @media(max-width:999px) { body[data-page=wardrobe]:has(.building-layout) { --building-header: 100px; } }
@@ -388,5 +392,6 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon .plan-note-line, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 .plan-note-line, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 .plan-note-line, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 .plan-note-line, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 .plan-note-line, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge .plan-note-line { background: var(--wood); }
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon b, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 b, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 b, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 b, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 b, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge b { color: #2e2219; }
 
-/* 목록(바둑판·표)은 아래쪽 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
-body[data-page=wardrobe][data-mode=list] .building-layout > .interior-room::after { display: none; }
+/* 목록(바둑판·표)은 위 · 아래 페이드로 가리지 않는다. 페이드는 진열 화면의 층 사이를 부드럽게 하려는 것이다 */
+body[data-page=wardrobe][data-mode=list] .building-layout > .interior-room::after,
+body[data-page=wardrobe][data-mode=list] .building-layout .boutique-controls::after { display: none; }
