@@ -183,7 +183,9 @@ const PAD = 0.07, TALLEST = 2.3, SHORTEST = 0.55;
 /** 한 줄에 거는 액자 수. catalog-grid.css의 .wall-cols와 같게 둔다. 열 폭은 190px까지, 자리가 모자라면 줄어든다 */
 const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
-const frameHeight = (it: Item) => 2 * PAD + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * PAD) / shapeOf(it)));
+const frameHeight = (it: Item, pad = PAD) => 2 * pad + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * pad) / shapeOf(it)));
+/** 4층 웨인스코팅 패널의 안쪽 여백(칸 폭 대비). 모서리 장식을 피한다. catalog-grid.css의 4층 구획과 같은 값 */
+const PANEL_PAD = 0.12;
 /**
  * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v3, 판 폭 324는 열 폭의 86%). 판 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
  * 선반은 꽉 찬 폭이 판 폭과 같게(324/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
@@ -193,7 +195,7 @@ const ARCH_HEAD = 176 / 324, ARCH_GROUND = 52 / 373;
 const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
 /** 층에 따른 칸 높이 */
-const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it));
+const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it, floor === 4 ? PANEL_PAD : PAD));
 /**
  * 첫 줄의 시작 높이(칸 폭 대비). 두 층 모두 첫 열은 낮게, 둘째 열은 높게 시작해 번갈아 엇갈린다(2026-12-09 주인 결정).
  * 2층은 열마다 높낮이를 조금씩 달리하고(가장 높은 열과 낮은 열의 차이 0.29), 3층은 같은 높이로 번갈아 둔다.
