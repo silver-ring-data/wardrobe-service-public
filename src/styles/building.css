@@ -128,7 +128,7 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
   }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout[data-styling-open=true] > section.styling-panel.styling-bar { transform: none; visibility: visible; transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
   /* 서랍과 손잡이 높이는 컨시어지 서랍(무대 164px 아래)과 같게 둔다 */
-  .building-layout .styling-toggle { top: calc(var(--building-header) + 140px); }
+  .building-layout .styling-toggle { top: calc(var(--building-header) + 228px); }
   /* 서랍 아래 버튼 줄: 담은 옷으로 할 일 셋 */
   .wardrobe-dock .dock-actions { align-self: stretch; display: flex; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
   .dock-tag { flex: 1; min-height: 40px; padding: 6px 8px; white-space: nowrap; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .55); color: var(--ink); font-size: 12px; line-height: 1.3; cursor: pointer; transition: background .2s, border-color .2s; }
@@ -208,9 +208,9 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .building-layout .boutique-controls { display: flex; align-items: center; justify-content: center; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 .building-layout .boutique-controls .floor-nav { order: 0; margin: 0; }
-/* 왼쪽: 새 옷 · 찜. 진열 벽의 첫 열(왼쪽 여백 112px)에 맞춘다 */
-.building-layout .building-intake { position: absolute; left: 112px; top: 50%; translate: 0 -50%; z-index: 2; display: flex; gap: 6px; }
-.intake-button { height: 32px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
+/* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
+.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
+.intake-button { flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
 .intake-button:hover, .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
 .building-layout .building-tools {
   order: 1; position: absolute; right: 20px; top: 50%; translate: 0 -50%; z-index: 2;
@@ -285,7 +285,7 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
   body[data-page=wardrobe]:has(.building-layout) { padding-right: 0; }
   body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout.building-layout[data-styling-open=true]:not(:has(.wall-store)) .wardrobe-main { width: auto; margin-right: var(--room-w); transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
   body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar {
-    top: calc(var(--building-header) + var(--building-menu) + 48px); height: auto;
+    top: calc(var(--building-header) + 192px); height: auto;
   }
 }
 /* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
