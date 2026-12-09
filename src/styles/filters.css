@@ -1,14 +1,17 @@
-/* 툴바 필터: 아이콘을 누르면 아이콘 왼쪽으로 필터 칸이 한 줄로 펼쳐진다 (진열·목록 공통) */
+/* 툴바 필터: 아이콘을 누르면 필터 칸이 한 줄로 펼쳐진다 (진열·목록 공통). PC는 도구 줄 아래 오른쪽에 바탕 없이 칸만 띄워
+   가운데 면 탭과 겹치지 않고 검색도 그대로 둔다(2026-12-10). 좁은 화면은 아이콘 왼쪽 자리에 펼친다 */
 .filter-count{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--wood);color:var(--white);font-size:10px}
 .filter-bar {
   display: flex; align-items: center; gap: 6px; flex: 0 1 auto; min-width: 0;
   max-width: min(860px, calc(100vw - var(--room-w, 0px) - 250px));
   padding: 4px 6px 4px 10px; overflow-x: auto; scrollbar-width: thin;
-  background: var(--paper, #f5f2ec);
   animation: filter-unfurl .28s cubic-bezier(.22, .7, .25, 1);
 }
 @keyframes filter-unfurl { from { clip-path: inset(0 0 0 100%); opacity: .4; } to { clip-path: inset(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .filter-bar { animation: none; } }
+.building-layout .filter-bar { position: absolute; top: calc(100% + 8px); right: 0; max-width: none; padding: 0; overflow: visible; transition: right .35s cubic-bezier(.2, .7, .2, 1); }
+/* 서랍이 열려 있으면 서랍 왼쪽 끝에 맞춰 서랍 뒤 판과 겹치지 않게 한다 */
+.building-layout[data-styling-open=true] .filter-bar { right: calc(var(--room-w) - 8px); }
 .filter-field {
   flex: none; display: inline-flex; align-items: center; gap: 6px; height: 30px; margin: 0; padding: 0 11px 0 13px;
   border: 1px solid var(--line); border-radius: 15px; background: var(--white); color: var(--wood);
@@ -39,7 +42,8 @@
 .sort-dirs button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); color: var(--wood); }
 .tool-icon .sort-dot { position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--wood); }
 .filter-summary { flex: none; margin-left: 4px; font-size: 11px; color: var(--muted); white-space: nowrap; }
-.filter-reset { flex: none; font-size: 11px; white-space: nowrap; }
+.filter-reset { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--white); font-size: 11px; white-space: nowrap; text-decoration: none; }
+.filter-reset:disabled { color: var(--muted); }
 /* 펼친 동안 층 메뉴는 감춘다 */
 .boutique-controls[data-filter-open=true] .floor-nav { visibility: hidden; }
 
@@ -58,7 +62,7 @@ body[data-mode=list] .building-layout .list-sticky { position: static; }
 #site-header .toolbar-search { width: 220px; height: 32px; }
 @media (max-width: 999px) {
   #site-header .toolbar-search { width: 150px; }
-  .filter-bar { flex: 1 1 auto; max-width: none; }
+  .filter-bar, .building-layout .filter-bar { position: static; flex: 1 1 auto; max-width: none; padding: 4px 6px 4px 10px; overflow-x: auto; }
 }
 
 /* 내 정보 아래 계정(로그아웃) */
