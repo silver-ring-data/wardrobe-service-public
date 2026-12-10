@@ -34,6 +34,8 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TaskTab } from './ConsultTabs';
+import { ClientCard } from './ClientCard';
+import type { CardProfile } from '@/lib/card-profile';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -49,6 +51,8 @@ type FlowKey = 'atelier' | 'studio' | 'critique' | 'private' | 'pressing' | 'rep
 type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bkind' | 'bshape' | 'bscene' | 'blike';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
+/** 대화에서 결과 말풍선이 이만큼 보이면 열어 본 것으로 친다 (ms) */
+const SEEN_MS = 2500;
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
   // 먼저 구경용 샘플인지 실제로 입을 코디인지 묻는다. 샘플이면 입을 자리를 묻지 않는다.
   // 꼭 넣을 옷(여러 벌)과 나머지 자리 채우기는 한 물음에서 함께 정한다
@@ -68,6 +72,8 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
 const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
+/** 상담 목록 수첩의 칸: 상담 목록 · 모든 상담에서 받은 결과 */
+const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
 /** 처음 기능 메뉴: 묶음마다 세로 한 줄. 이름 아래 한 줄 설명 */
 const FLOW_GROUPS: { title: string; keys: FlowKey[] }[] = [
   { title: '코디', keys: ['atelier', 'critique', 'studio'] },
@@ -77,8 +83,11 @@ const FLOW_NOTE: Record<FlowKey, string> = {
   atelier: '입을 자리에 맞춰 코디를 받아요', critique: '정해 둔 코디를 봐 드려요', studio: '코디를 입은 사진을 만들어요',
   private: '살까 말까 · 후보 비교', pressing: '산 옷을 상품컷으로 등록해요', repair: '상품컷 모양을 고쳐요', details: '이름 · 사이즈 같은 정보를 고쳐요',
 };
-/** 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다 */
-function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () => void; chosen?: string }) {
+/**
+ * 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다.
+ * card: 아래 줄 오른쪽의 「고객 카드 고치기」(취향이 바뀌었을 때). 맡기는 일이 아니라 기능 목록과 다른 색의 작은 버튼으로 둔다
+ */
+function FlowMenu({ pick, ask, card, chosen }: { pick: (k: FlowKey) => void; ask: () => void; card?: () => void; chosen?: string }) {
   return (
     <div className="flow-menu" data-done={chosen ? true : undefined}>
       {FLOW_GROUPS.map(g => (
@@ -87,7 +96,10 @@ function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () =
           {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}><b>{FLOWS[k].label}</b><span>{FLOW_NOTE[k]}</span></button>)}
         </div>
       ))}
-      {!chosen && <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>}
+      {!chosen && <div className="flow-foot">
+        <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>
+        {card && <button type="button" className="flow-card" onClick={card}>고객 카드 고치기</button>}
+      </div>}
     </div>
   );
 }
@@ -317,12 +329,12 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 /** 상담 시작일 안내: 2026년 11월 27일 목요일 */
 const dayLine = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
-/** 고객 카드: 「내 정보」에 있는 칸. weight는 새로 더하는 칸이다 */
-type ProfileKey = 'height' | 'weight' | 'top_size' | 'waist' | 'shoe' | 'moods' | 'avoid' | 'personal_color';
-const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '좋아하는 것', avoid: '피하는 것', personal_color: '퍼스널 컬러' };
+/** 고객 카드: 「내 정보」에 있는 칸 (customer-card.ts의 CARD_KEYS). 상담 메모(memos)는 주인이 직접 한 말 한 줄이다 */
+type ProfileKey = 'height' | 'weight' | 'top_size' | 'waist' | 'shoe' | 'moods' | 'avoid' | 'personal_color' | 'interest' | 'memos';
+const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '선호', avoid: '비선호', personal_color: '퍼스널 컬러', interest: '요즘 관심', memos: '상담 메모' };
 const PROFILE_UNIT: Partial<Record<ProfileKey, string>> = { height: 'cm', weight: 'kg', waist: 'inch', shoe: 'mm' };
 type Profile = Record<ProfileKey, string | string[]>;
-const PROFILE_DEMO: Profile = { height: '163', weight: '55', top_size: 'S', waist: '26', shoe: '230', moods: ['단정한', '여리여리한'], avoid: ['짧은 기장', '핑크'], personal_color: '여름 쿨' };
+const PROFILE_DEMO: Profile = { height: '163', weight: '55', top_size: 'S', waist: '26', shoe: '230', moods: ['단정한', '여리여리한'], avoid: ['짧은 기장', '핑크'], personal_color: '여름 쿨', interest: ['정장룩'], memos: ['회사에 셔츠를 자주 입어요', '초록은 아직 없어서 한 벌 들이고 싶어요'] };
 /** 바뀌는 값 하나. 목록 칸(좋아하는 것 · 피하는 것)은 더한다 */
 type Change = { key: ProfileKey; from?: string; to: string; add?: boolean };
 
@@ -607,7 +619,8 @@ const shrink = async (f: File, side = 2048) => (await import('@/components/wardr
  * rehearsal: 리허설 (/ai/rehearsal). 예시 상담 없이 빈 상담에서 시작하고, 맡기면 몇 초 뒤 예시 결과가 도착해 다음 단계로 넘어갈 수 있다.
  * 저장 · 이미지 생성 · 작업자 호출을 하지 않는다 (live가 없을 때와 같다)
  */
-export function Consult({ items, wardrobe, live, rehearsal = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean }) {
+/** cardDemo: 고객 카드에 예시 값을 쓴다 (로컬 모드 예시 화면) */
+export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; cardDemo?: boolean }) {
   const router = useRouter();
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
@@ -629,7 +642,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const [profile, setProfile] = useState<Profile>(PROFILE_DEMO);
   // 「내 정보」의 「상담에서 알게 된 정보 저장」 설정. 꺼져 있으면 적지도 묻지도 않는다
   const [consent, setConsent] = useState(true);
-  const [recent, setRecent] = useState<ProfileKey[]>([]);
+  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」 · 기능 메뉴의 「고객 카드 고치기」)
+  const [cardEdit, setCardEdit] = useState(false);
+  // 예시 화면의 고객 카드 값: 예시 대화에서 알아들은 값이 바로 보이게 profile에서 만든다
+  const demoCard = useMemo<CardProfile>(() => ({
+    interest: profile.interest as string[], interest_at: daysAgo(12), moods: profile.moods as string[], avoid: profile.avoid as string[],
+    memos: (profile.memos as string[]).map((text, i) => ({ text, at: daysAgo(30 - i * 9) })),
+  }), [profile]);
   // 기본 담당은 「내 정보」에서 정하고, 상담마다 바꿀 수 있다
   // 기본 담당은 「내 정보」에서 정한다(profile의 stylist). 상담마다 머리에서 바꿀 수 있다
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
@@ -741,7 +760,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const max = el.scrollHeight - el.clientHeight;
     return a ? Math.min(max, a.offsetTop - el.offsetTop - ANCHOR_GAP) : max;
   };
-  /** 선반에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
+  /** 받은 결과에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
   const landAt = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = feed.current;
@@ -1147,9 +1166,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const lastMsg = talk.msgs.at(-1);
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
   /** 코디 추천의 Styling room 곁칸: 꼭 넣을 옷을 묻는 때부터 맡길 때까지 연다 (접으면 말풍선에서 다시 연다) */
-  const [dockOpen, setDockOpen] = useState(true);
+  // Styling room 서랍: 손잡이는 늘 보이고, 옷을 고르는 단계에 들어서면 열린다
+  const [dockOpen, setDockOpen] = useState(false);
+  /** 수첩에 펼친 칸 */
+  const [bookTab, setBookTab] = useState<'talks' | 'results'>('talks');
   const dockReady = (talk.draft?.flow === 'atelier' && (step === 'base' || !!talk.draft.baseDone)) || ((talk.draft?.flow === 'studio' || talk.draft?.flow === 'critique') && talk.draft.lookVia === 'own' && step === 'look');
-  const dockOn = dockOpen && dockReady;
+  const dockOn = dockOpen;
+  useEffect(() => {
+    setDockOpen(dockReady);
+  }, [dockReady]);
   // 넣을 옷 · 입힐 코디는 늘 옷장 Styling room에 담긴 옷이다(곁칸은 보기만 한다). 곁칸을 쓰는 동안 담긴 옷을 그대로 옮겨 둔다
   useEffect(() => {
     const d = talk.draft;
@@ -1262,7 +1287,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const openChat = () => { setChatOpen(true); setTimeout(() => { textRef.current?.focus(); textRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0); };
   const saveProfile = (cs: Change[]) => {
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? [...(p[c.key] as string[]), c.to] : c.to; return n; });
-    setRecent(cs.map(c => c.key));
   };
   /** 잘못 알아들었을 때: 적은 값을 이전 값으로 되돌린다 */
   const undoNote = (i: number) => {
@@ -1270,7 +1294,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     if (m?.by !== 'card') return;
     const cs = m.changes;
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? (p[c.key] as string[]).filter(v => v !== c.to) : c.from ?? ''; return n; });
-    setRecent([]);
     patch(t => ({ ...t, msgs: t.msgs.map((x, j) => j === i && x.by === 'card' ? { ...x, undone: true } : x) }));
   };
 
@@ -2106,17 +2129,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     </div>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
-  /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 빈 새 상담에서는 모든 상담(보관 제외), 상담 안은 그 상담만 본다 */
+  /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 무대는 상담 전체를 다루므로 어느 상담을 열어도 모든 상담(보관 제외)을 본다 */
   const busyAt = (msgs: Msg[], dept: Dept) => msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept && m.state !== 'done' && !m.failed);
-  const stageTalks = talk.msgs.length ? [talk] : talks.filter(t => !shelf.archived.includes(t.id));
+  const stageTalks = talks.filter(t => !shelf.archived.includes(t.id));
   const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d, stageTalks.some(t => busyAt(t.msgs, d) >= 0)])) as Partial<Record<Dept, boolean>>;
   const openStage = (d: Dept) => {
-    if (talk.msgs.length) { const i = busyAt(talk.msgs, d); if (i >= 0) jump(i); return; }
+    // 지금 상담에 그 일이 있으면 그 말풍선으로, 없으면 그 일이 있는 상담을 연다
+    if (talk.msgs.length) { const i = busyAt(talk.msgs, d); if (i >= 0) { jump(i); return; } }
     const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0);
     if (t) open(t.id);
   };
   /**
-   * 결과 선반: 받은 결과마다 한 칸. 아직 열어 보지 않은 결과는 리본 상자, 열어 본 결과는 대표 사진 액자다.
+   * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 문 앞에 선물 상자로 쌓이고, 수첩의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
    * 「열어 봄」은 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
    * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다
    */
@@ -2144,13 +2168,31 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       writeLS(KEYS.seen, next); setSeenJobs(next); window.dispatchEvent(new Event(SEEN_EVENT));
     } else setOpenedLocal(xs => [...xs, `${t.id}:${i}`]);
   };
-  // 결과 선반은 어느 상담에서든 받은 결과를 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
+  // 받은 결과는 어느 상담에서든 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
   const shelfItems: ShelfItem[] = talks.filter(t => !shelf.archived.includes(t.id)).flatMap(t => t.msgs.flatMap((m, i) => {
     if (!resultAt(m)) return [];
     const cell: ShelfItem = { key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh: isFresh(t, i), dept: m.dept,
       onOpen: () => { markOpened(t, i); if (t.id === openId) jump(i); else { landAt.current = i; open(t.id); } } };
     return [[m.job ?? 0, cell] as const];
   }).reverse()).sort((a, b) => b[0] - a[0]).map(([, cell]) => cell);
+  // 대화에서 아직 열어 보지 않은 결과 말풍선이 화면에 잠시(SEEN_MS) 머무르면 열어 본 것으로 치고, 무대의 문 앞 상자를 거둔다.
+  // 결과가 도착하는 순간 대화를 보고 있어도 작업자가 상자를 내려놓는 모습은 보이도록 바로 거두지 않는다
+  const freshHere = talk.msgs.flatMap((m, i) => (resultAt(m) && isFresh(talk, i) ? [i] : [])).join(',');
+  useEffect(() => {
+    const ol = feed.current;
+    if (!ol || !freshHere) return;
+    const waits = new Map<number, number>();
+    const io = new IntersectionObserver(es => {
+      for (const e of es) {
+        const i = Number((e.target as HTMLElement).dataset.i);
+        if (e.isIntersecting) { if (!waits.has(i)) waits.set(i, window.setTimeout(() => markOpened(talk, i), SEEN_MS)); }
+        else { window.clearTimeout(waits.get(i)); waits.delete(i); }
+      }
+    }, { root: ol, threshold: 0.2 });
+    for (const i of freshHere.split(',')) { const el = ol.querySelector(`:scope > [data-i="${i}"]`); if (el) io.observe(el); }
+    return () => { io.disconnect(); waits.forEach(t => window.clearTimeout(t)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 열어 보지 않은 결과 목록이 바뀔 때만 다시 본다
+  }, [freshHere, openId]);
   // 작업 목차(편지지 왼쪽 인덱스 탭): 이 상담에서 맡긴 일마다 하나, 맡기기 전에 고르는 일이 있으면 「작성 중」
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
@@ -2161,16 +2203,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     ...(talk.draft ? [{ at: null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: '작성 중', state: 'work' as const, title: '맡기기 전에 고르는 중' }] : []),
   ];
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
+  // 맡긴 일 · 끝난 일은 상담 전체(보관 제외)로 센다: 어느 상담을 보고 있어도 결과가 오면 작업자가 상자를 내려놓는다. 내 말 · 스타일리스트의 말은 지금 상담만 본다
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
-  const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
-  const stageLog: StageLog | undefined = openId === HOME ? undefined
-    : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
-      done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
+  const stageLog: StageLog = { talk: openId, depts: stageTalks.reduce((n, t) => n + t.msgs.filter(m => m.by === 'dept').length, 0), dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
+    done: shelfItems.length, doneDept: shelfItems[0]?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
 
   return (
-    <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
+    <div className="consult consult-final" data-layout="free" data-dock={dockOn || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
@@ -2192,15 +2233,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
               {/* 기본 담당은 내 정보에서만 정한다. 여기서 바꾼 것은 이 상담에만 */}
               <p className="client-consent">이 상담에만 적용돼요.</p>
               <a className="text-link" href="/profile?tab=stylist">내 정보에서 기본 담당 정하기</a>
-              {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다. 그 전에는 예시 화면에서만 담당 카드 안에서 본다 */}
-              {!live && <details className="stylist-client"><summary>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</summary>
-                <dl>{(Object.keys(PROFILE_LABEL) as ProfileKey[]).map(k => (
-                  <div key={k} data-recent={recent.includes(k) || undefined}><dt>{PROFILE_LABEL[k]}</dt>
-                    <dd>{Array.isArray(profile[k]) ? (profile[k] as string[]).join(' · ') : showValue(k, profile[k] as string)}{recent.includes(k) && <em>방금 바뀜</em>}</dd></div>
-                ))}</dl>
-                <p className="client-consent">상담에서 알게 된 정보 저장 · <b>{consent ? '켜짐' : '꺼짐'}</b></p>
-                <a className="text-link" href="/profile?tab=size">내 정보에서 고치기 · 저장 설정</a>
-              </details>}
             </div>
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
@@ -2215,10 +2247,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5 3 13z M9.5 4l2 2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
         <span>새 상담 쓰기</span>
       </button>
-      <nav className="consult-list" aria-label="상담 목록">
-        <p className="eyebrow">상담 목록</p>
+      <nav className="consult-list" aria-label={bookTab === 'talks' ? '상담 목록' : '받은 결과'}>
+        {/* 수첩 머리의 칸 둘: 상담 목록 · 받은 결과. 열어 보지 않은 결과가 있으면 「받은 결과」에 점이 켜진다 */}
+        <div className="book-tabs" role="tablist">{BOOK_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={bookTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined} onClick={() => setBookTab(k)}>{label}</button>)}</div>
+        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 최근 순으로 한 줄씩. 대표 사진 · 제목 · 상태(작업실 · 새 결과 여부). 누르면 그 상담의 그 결과로 간다 */}
+        {bookTab === 'results' && (shelfItems.length ? <ul className="result-rows">{shelfItems.map(x => <li key={x.key}>
+          <button type="button" className="result-row" data-new={x.fresh || undefined} onClick={x.onOpen}>
+            <span className="result-thumb">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
+            <span>{x.title}</span>
+            <small>{DEPTS[x.dept].ko} · {x.fresh ? '새 결과' : '열어 봄'}</small>
+          </button>
+        </li>)}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
-        <div className="consult-list-body">
+        <div className="consult-list-body" hidden={bookTab !== 'talks'}>
           {shelf.groups.map(g => {
             const list = talks.filter(t => g.ids.includes(t.id) && !shelf.archived.includes(t.id));
             return listFold(g.id, g.name, list, g);
@@ -2232,8 +2273,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
 
 
       <>
-      {/* 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이다. 손잡이로 열고 닫는다 */}
-      {dockReady && <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(v => !v)}>Styling room</button>}
+      {/* Styling room은 대화 위로 덮이는 서랍이다. 손잡이를 누르면 열고, 다시 누르면 닫는다 */}
+      <nav className="ref-handles" aria-label="Styling room">
+        <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
+      </nav>
+      {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장(ClientCard.tsx). 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
+      <ClientCard demo={cardDemo || !live ? demoCard : undefined} edit={cardEdit} onEdit={setCardEdit} />
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
@@ -2244,7 +2289,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
           <div className="welcome">
             <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
             {/* 할 수 있는 일: 말풍선 안 세로 메뉴 (예시 문장은 마우스를 올리면 보인다) */}
-            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />
+            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} card={() => setCardEdit(true)} />
             </div></div>
           </div>
         )}
@@ -2473,7 +2518,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             ? null
             : <li className="msg msg-stylist next-start"><div className="bubble">
               <Lines text={speak(NEXT_ASK)} />
-              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} />
+              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} card={() => setCardEdit(true)} />
             </div></li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">
@@ -2515,17 +2560,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
-      <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}>{dockReady && talk.draft && <div className="dock-inner">
-        {/* 옷장 Styling room을 보기만 한다. 담고 빼는 것은 옷장에서 하고, 머리에는 옷장에서 고르기 · 접기만 둔다 */}
-        <div className="dock-head">
-          <span><button type="button" className="quiet" onClick={goWardrobe}>옷장에서 고르기</button>
-            <button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
-        <div className="board-stage dock-stage">
-          {roomItems.length ? <LookBoard items={roomItems} onOpen={() => undefined} full plain />
-            : <p className="board-empty">Styling room에 담긴 옷이 없어요.<br />옷장에서 골라 담아 주세요.</p>}
-        </div>
-        {dockExtras(talk.draft).length > 0 && <div className="board-chosen">{dockExtras(talk.draft).map((x, k) => <span key={k} className="board-chip board-extra"><i>없는 옷</i>{x.slot} · {x.name}</span>)}</div>}
-      </div>}</aside>
+      <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}><div className="dock-inner">
+        <div className="dock-head"><span><button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
+        <>
+          {/* 옷장 Styling room을 보기만 한다. 담고 빼는 것은 옷장에서 한다 */}
+          <div className="board-stage dock-stage">
+            {roomItems.length ? <LookBoard items={roomItems} onOpen={() => undefined} full plain />
+              : <p className="board-empty">Styling room에 담긴 옷이 없어요.<br />옷장에서 골라 담아 주세요.</p>}
+          </div>
+          {talk.draft && dockExtras(talk.draft).length > 0 && <div className="board-chosen">{dockExtras(talk.draft).map((x, k) => <span key={k} className="board-chip board-extra"><i>없는 옷</i>{x.slot} · {x.name}</span>)}</div>}
+          <button type="button" className="quiet ref-go" onClick={goWardrobe}>옷장에서 고르기</button>
+        </>
+      </div></aside>
       </>
     </div>
   );

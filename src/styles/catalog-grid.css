@@ -68,6 +68,10 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 
 /* 진열 벽 (ListView의 FrameWall, docs/screens/wardrobe.md): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
    빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
+/* --held · --misfit: 찜한 옷 · 수거함(받아 보니 맞지 않는 옷)의 액자 물들임 색 (찜은 세이지 초록, 수거함은 컨시어지의 --alert와 같은 붉은빛. 2026-12-10 찜을 세이지 초록빛에서 바꿈).
+   서랍 위 「찜」 · 「수거함」 버튼의 점도 같은 색이라 옷장 전체(.building-layout)에 둔다 */
+.building-layout { --held: #5f7d5c; --misfit: #a5402f; }
+html[data-theme=noir] .building-layout { --held: #9dbb99; --misfit: #dc7b68; }
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; }
 /* 면 탭 묶음만 상단 메뉴와 같은 종이색으로 칠해, 상단 메뉴 아래에 딸린 탭으로 읽히게 한다.
    메뉴 아래 경계선은 끊지 않고(2026-12-09 주인 결정), 지금 층은 메뉴의 밑줄로 가리킨다 */
@@ -115,11 +119,11 @@ body[data-floor="3"] .wall-col li + li { margin-top: 14cqw; }
 body[data-floor="3"] .wall-col li::before { content: ""; position: absolute; top: 0; left: 50%; width: calc(380 * var(--u)); height: calc(176 * var(--u)); translate: -50% 0; background: url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
 /* 액자: 높이는 FrameWall이 옷 길이로 정한다(aspect-ratio). 테두리는 중분류별 9분할 그림, 안쪽은 벽보다 한 톤 짙은 면.
    그림자 셋: 벽에 지는 넓은 그림자와 틀 가장자리의 짙은 그림자(오른쪽 아래), 틀 안쪽 턱이 면에 드리우는 그림자(왼쪽 위) */
-.wall-frame { --frame-shadow: 6px 9px 16px rgb(58 38 20 / .2), 1px 2px 2px rgb(58 38 20 / .22), inset 4px 5px 7px rgb(58 38 20 / .13);
-  display: block; box-sizing: border-box; width: 100%; padding: 7%; border-style: solid; border-color: transparent; border-image-repeat: stretch; cursor: pointer;
+.wall-frame { --frame-shadow: 6px 9px 16px rgb(58 38 20 / .2), 1px 2px 2px rgb(58 38 20 / .22), inset 4px 5px 7px rgb(58 38 20 / .13); --bw: 6px;
+  position: relative; display: block; box-sizing: border-box; width: 100%; padding: 7%; border-style: solid; border-color: transparent; border-image-repeat: stretch; cursor: pointer;
   background: rgb(226 211 192 / .42); box-shadow: var(--frame-shadow); transition: background .2s; }
-.wall-frame[data-frame=outerwear] { border-width: 12px; border-image-source: url(/interiors/wardrobe-border-outerwear-v1.webp); border-image-slice: 24; }
-.wall-frame[data-frame=tops] { border-width: 6px; border-image-source: url(/interiors/wardrobe-border-tops-v1.webp); border-image-slice: 12; }
+.wall-frame[data-frame=outerwear] { --bw: 12px; border-width: 12px; border-image-source: url(/interiors/wardrobe-border-outerwear-v1.webp); border-image-slice: 24; }
+.wall-frame[data-frame=tops] { --bw: 6px; border-width: 6px; border-image-source: url(/interiors/wardrobe-border-tops-v1.webp); border-image-slice: 12; }
 /* 3층은 액자 대신 판 · 선반에 상품컷을 세운다. 판 세로 반복은 머리 아래부터 선반 뒤끝까지(::before), 선반은 맨 아래(::after).
    밑창 · 가방 바닥은 선반 윗면에서 44, 판은 선반 뒤로 10 들어간다(원본 px, 선반 쪽은 --s배) */
 body[data-floor="3"] .wall-frame { position: relative; border: 0; background: none; box-shadow: none; padding: 0 10% calc(52 * var(--s) * var(--u)); display: flex; flex-direction: column; justify-content: flex-end; }
@@ -127,12 +131,20 @@ body[data-floor="3"] .wall-frame::before { content: ""; position: absolute; left
 body[data-floor="3"] .wall-frame::after { content: ""; position: absolute; left: 50%; bottom: 0; width: calc(380 * var(--s) * var(--u)); translate: -50% 0; height: calc(96 * var(--s) * var(--u)); background: url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; }
 body[data-floor="3"] .wall-photo { position: relative; z-index: 1; width: 100%; height: auto; max-height: 100%; flex: none; }
 body[data-floor="3"] .wall-frame:is(:hover, :focus-visible) { background: none; }
-body[data-floor="3"] .wall-frame[aria-pressed=true] { background: none; box-shadow: none; }
-body[data-floor="3"] .wall-frame[aria-pressed=true]::after { border-bottom: 2px solid var(--wood-light); }
-/* 찜한 옷 · 맞지 않는 옷: 같은 벽에 걸되 액자 위쪽 가운데에 작은 종이 꼬리표를 단다. 맞지 않는 옷은 상품컷을 흐리게 둔다 */
+/* 찜한 옷 · 수거함의 옷: 같은 벽에 걸되 글자 없이 액자 색으로 가른다. 찜은 세이지 초록빛, 수거함은 붉은빛으로 액자 틀을 물들이고(::before)
+   안쪽 면도 같은 색을 옅게 섞는다. 틀이 없는 3 · 4층은 안쪽 면만 물들인다. 수거함의 옷은 상품컷을 흐리게 둔다 */
 .wall-col li { position: relative; }
-.wall-mark { position: absolute; z-index: 2; top: 0; left: 50%; translate: -50% -40%; padding: 3px 9px; border-radius: 999px; background: var(--white); box-shadow: 0 2px 5px rgb(58 38 20 / .18); color: var(--wood); font-size: 11px; line-height: 1.2; white-space: nowrap; pointer-events: none; }
-.wall-col li[data-kind=misfit] .wall-mark { color: var(--muted); }
+.wall-col li[data-kind=held] { --kind: var(--held); }
+.wall-col li[data-kind=misfit] { --kind: var(--misfit); }
+body:not([data-floor="3"], [data-floor="4"]) .wall-col li[data-kind] .wall-frame::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(var(--kind), var(--kind)) 1; mix-blend-mode: multiply; opacity: .36; pointer-events: none; }
+.wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 16%, rgb(226 211 192 / .42)); }
+body[data-floor="3"] .wall-col li[data-kind] .wall-frame { background: none; }
+/* 3층: 아치 판(위 · 몸통)과 선반 그림을 같은 색으로 곱해 물들이고, 그림 모양으로 가려 그림 밖(투명한 곳)은 물들지 않게 한다 */
+body[data-floor="3"] .wall-col li[data-kind] { --tint: color-mix(in srgb, var(--kind) 30%, white); }
+body[data-floor="3"] .wall-col li[data-kind]::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; }
+body[data-floor="3"] .wall-col li[data-kind] .wall-frame::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; }
+body[data-floor="3"] .wall-col li[data-kind] .wall-frame::after { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; }
+body[data-floor="4"] .wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 14%, transparent); }
 .wall-col li[data-kind=misfit] .wall-photo { opacity: .5; filter: grayscale(.6) drop-shadow(4px 4px 3px var(--wall-ink)); }
 /* 4층 웨인스코팅(2026-12-09 주인 결정): 벽과 같은 색 몰딩 패널(wardrobe-panel-wainscot-v2, 원본 380 · 9분할 모서리 84)을 칸마다 하나 둔다.
    모서리 장식은 열 폭에 비례하게(원본 84/380) 두고, 안쪽은 투명해 벽이 그대로 보인다. 상품컷은 안쪽 여백 12%(FrameWall의 PANEL_PAD) */
@@ -141,18 +153,20 @@ body[data-floor="4"] .wall-frame { position: relative; border: 0; padding: 12%; 
 body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inset: 0; border: calc(100cqw * 84 / 380) solid transparent; border-image: url(/interiors/wardrobe-panel-wainscot-v2-bold.webp) 84 stretch; filter: drop-shadow(1px 2px 2px rgb(58 38 20 / .14)); pointer-events: none; }
 body[data-floor="4"] .wall-photo { position: relative; }
 body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(240 229 214 / .35); }
-body[data-floor="4"] .wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .55); box-shadow: inset 0 -2px 0 var(--wood-light); }
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
 /* 마우스를 올리면 상품컷이 액자 안에서 위로 천천히 미끄러진다. 상세 판에 열어 둔 옷은 올라간 채로 둔다 */
 .wall-frame:is(:hover, :focus-visible, [data-current]) .wall-photo { translate: 0 -6px; }
-/* 상세 판에 열어 둔 옷: 액자 둘레에 종이색 띠와 옅은 나무색 선을 두르고 그림자를 깊게 해 앞으로 나와 보이게 한다.
+/* 상세 판에 열어 둔 옷: 아래 상세 판이 이미 가리키므로 따로 두르지 않고, 액자 틀의 명암(빛이 오는 왼쪽 위는 밝게, 오른쪽 아래는 짙게)만 조금 강조한다(::after).
    틀이 없는 3 · 4층은 칸 전체(판 · 선반 · 패널)를 감싸지 않고 상품컷 그림자만 깊게 한다 */
-.wall-col .wall-frame[data-current] { box-shadow: var(--frame-shadow), 0 0 0 3px var(--white), 0 0 0 4px var(--wood-light), 0 14px 26px rgb(58 38 20 / .22); }
+body:not([data-floor="3"], [data-floor="4"]) .wall-frame[data-current]::after { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(135deg, color-mix(in srgb, var(--white) 75%, transparent), transparent 55%, color-mix(in srgb, var(--wood) 28%, transparent)) 1; pointer-events: none; }
 body:is([data-floor="3"], [data-floor="4"]) .wall-col .wall-frame[data-current] { box-shadow: none; }
 body:is([data-floor="3"], [data-floor="4"]) .wall-frame[data-current] .wall-photo { filter: drop-shadow(0 10px 8px rgb(58 38 20 / .3)); }
-/* Styling room에 담긴 옷: 안쪽 면을 밝히고 옅은 나무색 밑줄 */
-.wall-frame[aria-pressed=true] { background: rgb(255 250 240 / .72); box-shadow: var(--frame-shadow), inset 0 -2px 0 var(--wood-light); }
+/* Styling room에 담긴 옷: 액자 오른쪽 위 안쪽에 나무색 동그라미 체크(.wall-check, ListView). 글자는 쓰지 않는다 */
+.wall-check { position: absolute; z-index: 2; top: 6px; right: 6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--wood-light); color: var(--white); box-shadow: 0 1px 2px rgb(58 38 20 / .3); pointer-events: none; }
+.wall-check svg { width: 11px; height: 11px; }
+/* 4층은 조각 패널 모서리 장식을 피해 패널 안쪽에 둔다 */
+body[data-floor="4"] .wall-check { top: 14%; right: 9%; }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }

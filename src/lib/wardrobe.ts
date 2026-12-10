@@ -50,6 +50,8 @@ export const cat = (k: string) => CATS.find(c => c[0] === k);
 export const floorOf = (it: Pick<Item, 'seg'>) => cat(it.seg)?.[2] ?? 0;
 
 export const MOODS = ['로맨틱', '미니멀', '클래식', '캐주얼', '오피스', '시크', '페미닌', '러블리', '스트릿'];
+/** 피하고 싶은 스타일 고르기 칸 (내 정보 · 고객 카드). 고객 카드에서는 직접 적은 말도 더할 수 있다 */
+export const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
 export const SEASONS = ['봄', '여름', '가을', '겨울'];
 export const TPOS = ['데일리', '출근/오피스', '데이트', '하객/격식', '여행/휴양', '운동/홈웨어'];
 

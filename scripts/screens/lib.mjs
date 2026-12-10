@@ -10,7 +10,7 @@ export const THEMES = ['natural', 'gallery', 'noir'];
 /** 테마·컨시어지 표시 방식은 앱이 읽는 브라우저 저장값으로 넣는다 (src/components/wardrobe/storage.ts의 KEYS) */
 export async function open({ theme = 'natural', desk = 'brief', seen = [31, 22, 19, 33, 29, 36] } = {}) {
   const browser = await chromium.launch();
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   await ctx.addInitScript(([theme, desk, seen]) => {
     try {
       localStorage.setItem('boutique-theme', theme);

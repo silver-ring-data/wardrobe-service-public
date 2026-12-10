@@ -1,4 +1,4 @@
-// Client Book 통계 (/insights, 이슈 #138 · #149). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
+// 옷장 통계 (옷장 기록 /insights · 옷장 점검, 이슈 #138 · #149). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
 // 화면과 서버가 같이 쓰므로 서버 전용 코드를 두지 않는다.
 import { CATS, colorOf, floorOf, SEASONS, type Item } from './wardrobe';
 import { COLORS } from './attr-options';

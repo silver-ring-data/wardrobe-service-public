@@ -27,7 +27,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
   if (!supabaseEnabled() && process.env.NODE_ENV === 'development') {
     const demo = await import('@/data/demo-jobs');
     const name = await scene;
-    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} />;
+    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} cardDemo />;
   }
   return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} />;
 }

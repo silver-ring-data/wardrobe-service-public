@@ -177,3 +177,24 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 지운 것 | 하던 일 | 지운 이유 |
 |---|---|---|
 | `public/interiors/wardrobe-border-bottoms-v1.webp` · `wardrobe-border-dresses-v1.webp` | 옷장 2층 하의 · 원피스 면 액자 테두리 | 2층 네 면을 `wardrobe-border-outerwear-v1` 하나로 통일함 (`docs/screens/wardrobe.md`) |
+
+## 2026-12-10 컨시어지 무대 정리 (브랜치 `feat/stage-layout`)
+
+지우기 직전 커밋: `28b2ea1` (그림 일부는 더 앞 커밋 `0f3d3fa^`)
+
+| 지운 것 | 하던 일 | 지운 이유 |
+|---|---|---|
+| 결과 선반 (`ConsultStage.tsx`의 선반 칸 · 「전체」 펼침 · 꼬리표, `letters.css`의 `.stage-shelf` · `.shelf-*`), `public/interiors/consult-shelf-{cap-l,cap-r,tile,frame}-v1.webp` · `consult-door-box-open-v2.webp` | 오른쪽 벽 선반에 받은 결과를 상자 · 액자로 진열 | 무대를 대칭으로 두려고 문 아래 책상 위 작업실별 결과 함과 참고자료 서랍의 「받은 결과」 칸으로 옮김 |
+| `consult-door-box-v2.webp` | 정면에서 본 리본 상자 (선반 · 문 앞 결과 상자) | 주인이 처음 판인 비스듬히 본 상자를 골라 `consult-gift-box-v1`(예전 `consult-door-box-v1`과 같은 그림)로 바꿈 |
+| `consult-stage-crown-tile-v1.webp` | 무대 위 몰딩 | 주인이 뺌 |
+| `consult-stage-floor-tile-v4.webp` | 무대 바닥 | 문 색 헤링본 `consult-stage-floor-herringbone-v2`로 바꿈 |
+| `consult-dock-tab-v1.webp` | Styling room 서랍 손잡이 탭 | 칸마다 손잡이를 두는 참고자료 서랍으로 바꿈 |
+| `consult-desk-tile-v1` · `-v2`, `consult-desk-edge-tile-v1` · `-v2` | 컨시어지 책상 | 색만 아이보리 쪽으로 옮긴 `-v3`으로 바꿈 |
+| `consult-notebook-{top,tile,bottom}-v2.webp` | 상담 목록 수첩 | 가죽 채도를 낮춘 `-v3`으로 바꿈 |
+| `consult-pigeonhole-v1` · `consult-sconce-v1` · `consult-desk-bell-v1` | GPT 원본 | 나무 색을 문에 맞춘 `-v2`로 바꿈 (원본은 `../wardrobe-handoff/art/`) |
+| `consult-pigeonhole-v2.webp`, 양 끝 벽등 한 쌍 중 하나 | 양 끝 벽의 편지 분류함과 그 양옆 벽등 | 주인이 분류함과 벽등 하나를 뺌. 벽등은 양 끝에 하나씩 남김 |
+| `consult-staff-{squirrel,owl,raccoon}-*-v1` · `consult-staff-fox-*-v2` (각 7장) | 결과 상자를 내려놓는 작업실 직원 | 선반 기준으로 그린 그림이라 토끼와 같은 결로 다시 그린 `-v4`(각 9장)로 바꿈 |
+| 참고자료 서랍의 칸 셋(`REF_TABS`, 손잡이 묶음 `.ref-handle-stack`, 세로 글씨 「참고자료」 `.ref-hint`) | Styling room · 받은 결과 · 고객 카드를 한 서랍에 묶음 | 결이 달라 나눔: 서랍은 Styling room만, 받은 결과는 수첩 칸, 고객 카드는 책상 위 종이 |
+| 무대 왼쪽 끝 새 상담 편지지 스탠드 (GPT 그림 `consult-letter-stand-v1`, 레포에 넣지 않음) | 새 상담 쓰기를 무대로 옮기려던 시안 | 무대 배율에서는 편지지가 너무 작아, 책상 위 메모지 묶음을 그대로 씀 |
+| 진열 벽 꼬리표 `.wall-mark` (「찜」 · 「맞지 않음」, `ListView.tsx`의 `MARK`) | 찜한 옷 · 수거함 옷을 액자 위 글자로 구분 | 주인이 글자 대신 액자 색(찜 황금빛 · 수거함 붉은빛)으로 가르기로 함 |
+| 고객 카드의 통계 칸(손님 치수 · 스타일 레이더 · 계절별 수, `insights.ts`의 `clientBook`, `.client-book*`)과 예시 담당 카드 안의 고객 카드(`.stylist-client`) | 고객 카드에서 치수와 옷장 숫자를 함께 봄 | 예전에 많이 산 것이 지금 원하는 것과 다를 수 있어 카드는 대화에서 나온 취향(요즘 관심 · 선호 · 비선호 · 상담 메모)만 싣고, 통계는 옷장 기록(`/insights`), 치수는 내 정보에 둠 |

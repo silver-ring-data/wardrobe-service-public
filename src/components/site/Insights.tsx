@@ -1,11 +1,11 @@
 'use client';
-// 소비 패턴 (/insights, 이슈 #138): 옷장 전체를 숫자로 본다. 막대는 한 가지 색(테마의 --wood)만 쓰고, 값은 막대 끝 글자로 적는다.
+// 옷장 기록 (/insights, 이슈 #138, 예전 이름 「소비 패턴」): 옷장 전체를 숫자로 본다. 막대는 한 가지 색(테마의 --wood)만 쓰고, 값은 막대 끝 글자로 적는다.
 // 색 막대 앞의 견본은 옷의 색 자체를 보여 주는 것이라 막대 색과 섞지 않는다.
 import { useEffect, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { getSettings } from './settings';
 import { StyleRadar } from './StyleRadar';
-import { moodToStyle, groupOf, STYLE_GROUPS, STYLES, type StyleGroupKey } from '@/lib/styles';
+import { groupOf, prefGroups, STYLE_GROUPS, STYLES } from '@/lib/styles';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import type { Bar, Insights as Data } from '@/lib/insights';
 import type { Item } from '@/lib/wardrobe';
@@ -67,15 +67,6 @@ function Chips({ items, onOpen, note }: { items: { item: Item; note?: string }[]
   );
 }
 
-/** 「내 정보」의 선호 분위기를 묶음 비율로 (고른 분위기를 고르게 나눈다) */
-function prefGroups(moods: string[]): Record<StyleGroupKey, number> | null {
-  const keys = moods.map(moodToStyle).filter((k): k is NonNullable<typeof k> => !!k);
-  if (!keys.length) return null;
-  const out = Object.fromEntries(STYLE_GROUPS.map(g => [g.key, 0])) as Record<StyleGroupKey, number>;
-  for (const k of keys) { const g = groupOf(k); if (g !== 'point') out[g] += 1 / keys.length; }
-  return out;
-}
-
 export function Insights({ data }: { data: Data }) {
   const peek = useItemPeek();
   useEffect(() => { document.body.dataset.page = 'insights'; }, []);
@@ -99,7 +90,7 @@ export function Insights({ data }: { data: Data }) {
     <main className="insights">
       <header className="ins-head">
         <span className="eyebrow">INSIGHTS</span>
-        <h1>소비 패턴</h1>
+        <h1>옷장 기록</h1>
         <p>옷장과 갤러리를 숫자로 정리해 드렸어요. 어떤 옷을 많이 들이고, 무엇을 자주 입으시는지 한눈에 보실 수 있어요.</p>
       </header>
 
