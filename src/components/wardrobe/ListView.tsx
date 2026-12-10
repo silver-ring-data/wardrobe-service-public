@@ -238,7 +238,7 @@ const STAGGER_DROP: Record<number, number[]> = {
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
-  // 찜한 옷(아직 사지 않은 옷)과 받아 보니 맞지 않아 입지 못하는 옷은 같은 벽에 걸되 꼬리표로 구분한다
+  // 찜한 옷(아직 사지 않은 옷)과 받아 보니 맞지 않아 입지 못하는 옷(수거함)은 같은 벽에 걸되 액자 색으로 구분한다(catalog-grid.css)
   const kindOf = (it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
@@ -287,11 +287,10 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                   {col.map(it => (
                     <li key={it.id} data-kind={kindOf(it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
-                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
+                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name}${kindOf(it) ? ` · ${KIND_LABEL[kindOf(it)!]}` : ''} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
                       </button>
-                      {kindOf(it) && <span className="wall-mark" aria-hidden="true">{MARK[kindOf(it)!]}</span>}
                     </li>
                   ))}
                 </ul>
@@ -305,8 +304,8 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
 }
 
 type Kind = 'held' | 'misfit';
-/** 진열 벽 꼬리표 문구 */
-const MARK: Record<Kind, string> = { held: '찜', misfit: '맞지 않음' };
+/** 화면 읽기 프로그램에 읽어 줄 구분 (화면에는 글자 없이 액자 색으로만 보인다) */
+const KIND_LABEL: Record<Kind, string> = { held: '찜한 옷', misfit: '수거함' };
 
 /** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 (옷장 상세 판의 사진도 같이 쓴다) */
 export function FramedPhoto({ it, className = 'wall-photo' }: { it: Item; className?: string }) {
