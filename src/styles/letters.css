@@ -397,8 +397,8 @@ html[data-theme=noir] .consult-final .consult-new::before { display: none; }
 .consult-final .consult-list > * { flex: none; }
 .consult-final .consult-list-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
-.consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v2.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v2.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
-.consult-final .consult-list::after { inset: 0 0 auto; height: 40px; background: url(/interiors/consult-notebook-top-v2.webp) 0 0 / 100% 40px no-repeat; filter: var(--scene); }
+.consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v3.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v3.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
+.consult-final .consult-list::after { inset: 0 0 auto; height: 40px; background: url(/interiors/consult-notebook-top-v3.webp) 0 0 / 100% 40px no-repeat; filter: var(--scene); }
 /* 편지지: 대화 칸 위에 놓인 한 장. 오른쪽 여백에 깃털펜이 놓인다 */
 /* 편지지 한 장: 9조각 그림(consult-letter-frame-v1, 가장자리 48 → 24px)을 border-image로 늘린다. 누아르는 그림 대신 색을 덮은 종이 질감 */
 .consult-final .consult-chat { border: 24px solid transparent; border-image: url(/interiors/consult-letter-frame-v1.webp) 48 fill / 24px / 0 round; background: none; justify-self: center; width: var(--chat-w); margin: 28px 0 0; box-shadow: 0 10px 20px -10px rgb(60 40 20 / .3); position: relative; z-index: 1; }
