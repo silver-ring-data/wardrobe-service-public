@@ -23,6 +23,7 @@ import { Footer } from './SiteHeader';
 import { NAV } from './PageFade';
 import { PressEditForm } from './PressEditForm';
 import { flyToRoom } from './fly';
+import { MOUNT_ART, MOUNT_WIN } from './mounts';
 
 // 컨시어지: 요청은 옷에 다는 행택(번호·도장), 제안은 Maison Eun 쇼핑백으로 보인다. 상태는 행택에 찍힌 도장으로 표시한다.
 const KIND_LABEL = { purchase: '구매 상담', outfit: '코디 추천', look_image: '착샷', model_samples: '매장 모델 얼굴', compare: '구매 상담', question: '질문', pressing: '옷 맡기기' } as const;
@@ -129,17 +130,8 @@ const ROOMS: Room[] = [
 ];
 /**
  * 리본에 거는 물건 (예전 리본 구조, docs/screens/concierge.md). 방마다 요청을 거는 방식이 다르고, 작업대를 떠나면 결과 포장으로 바뀐다.
- * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. win은 사진 창의 [왼쪽, 위, 오른쪽, 아래] % (../wardrobe-handoff/claude.md)
- */
-const MOUNT_ART: Record<string, { wait: string; done: string }> = {
-  pressing: { wait: 'press-hanger', done: 'press-hanger' }, atelier: { wait: 'atelier-order', done: 'atelier-bag' },
-  studio: { wait: 'studio-polaroid', done: 'studio-print' }, private: { wait: 'private-card', done: 'private-card' },
-};
-const MOUNT_WIN: Record<string, [number, number, number, number]> = {
-  'press-hanger': [8, 22, 92, 100], 'atelier-order': [26.2, 30.1, 56.2, 53.9], 'atelier-bag': [20, 34.9, 80, 90.1],
-  'studio-polaroid': [16.2, 15.1, 83.8, 59.9], 'studio-print': [11.9, 12, 88.1, 78], 'private-card': [30, 22, 70, 55.1],
-};
-/**
+ * 그림은 260×332, 맨 위 가운데가 리본에 닿는다. 틀 그림과 사진 창은 mounts.ts에 있다.
+ *
  * 위에 달린 부분(갈고리 · 핀 머리 · 손잡이 · 집게 · 고리): [잘라 낼 폭 %, 잘라 낼 높이 %, 리본에 걸리는 점 %].
  * 걸리는 점은 그림 위에서 리본이 지나갈 높이다(갈고리 · 고리 · 손잡이의 굽은 안쪽 꼭대기, 집게의 물린 곳)
  */

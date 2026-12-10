@@ -1,6 +1,6 @@
 'use client';
 // 컨시어지 고객 카드 (docs/screens/concierge.md의 「고객 카드 펼침」, 이슈 #149).
-// 무대 왼쪽 벽의 카드꽂이를 누르면 대화 편지지 위에 덮인다. 칸은 「손님」(상담에서 쌓인 치수 · 취향과 스타일)과 「옷장」(계절마다 모자란 종류) 둘이다.
+// 오른쪽 참고자료 서랍의 「고객 카드」 칸에 펼친다. 칸은 「손님」(상담에서 쌓인 치수 · 취향과 스타일)과 「옷장」(계절마다 모자란 종류) 둘이다.
 // 숫자는 서버가 옷 속성으로 계산해 넘기고(src/lib/insights.ts의 clientBook), AI를 부르지 않는다(docs/adr/0001).
 import { useEffect, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
@@ -28,13 +28,8 @@ function useProfile(demo?: ClientProfile): ClientProfile {
   return p;
 }
 
-export function ClientCard({ book, demo, onClose }: { book: ClientBook; demo?: ClientProfile; onClose: () => void }) {
+export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProfile }) {
   const p = useProfile(demo);
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [onClose]);
   const filled = FIELDS.filter(([k]) => String(p[k] ?? '').trim() && p[k] !== '모름');
   const moods = p.moods ?? [], avoid = p.avoid ?? [];
   const pref = prefGroups(moods);
@@ -46,11 +41,7 @@ export function ClientCard({ book, demo, onClose }: { book: ClientBook; demo?: C
   ];
   const lean = [...STYLE_GROUPS].sort((a, b) => st.owned[b.key] - st.owned[a.key]);
   return (
-    <aside className="client-book" role="dialog" aria-label="고객 카드">
-      <header className="client-book-head">
-        <h2>고객 카드</h2>
-        <button type="button" className="quiet" onClick={onClose}>접기</button>
-      </header>
+    <div className="client-book">
       <div className="client-book-body">
         <section className="client-book-guest" aria-label="손님">
           <h3>손님</h3>
@@ -86,6 +77,6 @@ export function ClientCard({ book, demo, onClose }: { book: ClientBook; demo?: C
           {book.undatedSeason > 0 && <p className="client-book-note">계절이 적히지 않은 옷 {book.undatedSeason}벌은 세지 않았어요.</p>}
         </section>
       </div>
-    </aside>
+    </div>
   );
 }
