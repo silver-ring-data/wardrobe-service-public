@@ -1,8 +1,6 @@
 /* PC 옷 상세 판과 넓은 창(상세 정보 · 정보 수정) */
 @media (min-width: 1000px) {
   /* 비우기 · 크게 보기: Styling room 제목 줄 오른쪽에 나란히 */
-  .building-layout .styling-panel .styling-heading .fitting-zoom { position: static; margin-left: auto; }
-  .building-layout .styling-panel .styling-heading .fitting-zoom + .fitting-zoom { margin-left: 6px; }
 
   /* 옷 상세 판: 진열 벽 아래에서 올라오는 흰 판(주인이 보고 누르는 곳). 서랍 · 손잡이 왼쪽 자리의 가운데에 두고, 폭은 정보가 한 줄로 들어가는 만큼이다(정보가 적어도 760px).
      높이는 옷마다 달라지지 않게 250px로 두고, 넘치면 판 안에서 스크롤한다. 정보는 줄을 바꾸지 않는다(자리보다 길면 판 안에서 옆으로 민다).
@@ -73,10 +71,6 @@
   /* 옷 수선 맡기기: 왼쪽에 지금 상품컷 · 새 사진, 오른쪽에 입력 */
   dialog.detail-panel.repair-dialog { width: min(820px, 94vw); }
   /* 컨시어지 「정보 고치기」 창: 왼쪽 만든 상품컷, 오른쪽 정보 수정과 같은 서식 */
-  dialog.detail-panel.press-edit-dialog { width: min(1180px, 96vw); }
-  .press-edit-dialog .press-edit-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
-  .press-edit-photo { margin: 0; height: 280px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); }
-  .press-edit-photo img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .repair-form { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 28px; align-items: start; }
   .repair-photos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .repair-photos figure { display: flex; flex-direction: column; gap: 6px; margin: 0; }
@@ -99,17 +93,8 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .selected-heading { di
 body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { margin-top: 0; }
 
 /* 코디 탭을 없애고, 피팅 영역 아래에 담은 옷으로 할 일(룩북 저장·컨시어지 요청)을 바로 둔다 */
-.room-actions { margin-top: 12px; }
-.room-actions .button { min-height: 40px; font-size: 12px; justify-content: center; text-align: center; }
 /* 컨시어지에 바로 부탁하기(코디 추천·착샷)가 있으면 세 칸 */
-.room-actions[data-ask=true] { grid-template-columns: 1.1fr 1fr 1fr; }
-.room-actions .button { gap: 6px; padding: 0 8px; }
-.room-actions .kind-icon { color: currentColor; }
 /* Styling room 할 일: 위에 룩북에 저장(한 줄), 아래에 「컨시어지에 부탁하기」 묶음 */
-.room-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.room-actions .room-save { width: 100%; }
-.room-ask { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; padding-top: 10px; border-top: 1px dashed var(--line); }
-.room-ask .eyebrow { grid-column: 1 / -1; font-size: 9px; }
 
 /* 컨시어지에서 옷을 고르러 온 동안의 띠: 진열 벽 아래 가운데(서랍 왼쪽)에 떠 있다. 상담으로 돌아가는 길만 둔다 */
 .consult-return {

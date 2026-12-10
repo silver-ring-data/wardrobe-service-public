@@ -14,7 +14,6 @@ export function FitPhoto({ it }: { it: Item }) {
 /** 일반 사진 (상세·목록·Styling room) */
 export function Photo({ it, className }: { it: Item; className?: string }) {
   if (!it.src) return <span className={'photo-missing ' + (className || '')}>사진 준비 중</span>;
-  // eslint-disable-next-line @next/next/no-img-element -- Storage 서명 URL·쇼핑몰 썸네일이라 next/image 최적화를 안 쓴다
   return <img src={it.src} alt={it.name} className={className} loading="lazy" referrerPolicy="no-referrer" />;
 }
 

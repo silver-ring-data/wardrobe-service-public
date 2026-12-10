@@ -119,7 +119,6 @@
 .concierge{margin:0 auto;padding:22px 4% 0}
 .concierge > .ai-status{margin:10px 0 0}
 /* 탭 모양은 Styling room 아래 탭과 같게 맞춘다 */
-.concierge-empty{font-size:12px;color:var(--muted);margin:8px 0}
 .concierge-pane{min-height:0;overflow-y:auto;overscroll-behavior:contain}
 .concierge-pane .model-desk{margin:0}
 .pane-actions{display:flex;gap:10px;align-items:center;margin-top:14px}
@@ -140,7 +139,6 @@
 .pane-letter{flex:1 1 0;min-height:0;display:flex;flex-direction:column}
 .pane-head{flex:none;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:18px;border-bottom:1px solid var(--line)}
 .pane-head h2{font:24px/1.3 'Cormorant Garamond','Noto Serif KR',serif;font-weight:400;margin:4px 0 0}
-.pane-meta{margin:4px 0 0;font-size:12px;color:var(--muted)}
 .pane-head .pane-actions{margin:0;align-self:center}
 .pane-body{flex:1 1 0;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);gap:24px;align-items:stretch}
 .pane-body:is(.is-outfit,.is-purchase,.is-waiting){grid-template-columns:auto minmax(0,1fr)}
@@ -177,7 +175,6 @@
 .pane-from{display:grid;gap:4px;min-width:0}
 .pane-from .eyebrow{font-size:9px;color:var(--wood)}
 .pane-comment{margin:0;font:15px/1.6 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink);-webkit-box-orient:vertical}
-.pane-foot .pane-meta{margin:0}
 .pane-foot .pane-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pane-foot .pane-actions .button{min-height:38px;padding:0 16px;font-size:12px}
 /* 착샷과 옷 배치는 같은 높이로 */
@@ -253,10 +250,6 @@
 /* ── 컨시어지 요청함: 겹겹이 쌓인 폴더 (받은 제안 / 보낸 요청, 보낸 요청 안에 진행 중·대기 중·실패)
    색은 배경과 같은 종이 톤만, 이름표는 기본 글꼴. 이름표를 누르면 몸통 높이가 바뀌며 위아래로 미끄러진다 ── */
 /* 종이 한 장 = 요청 한 건 */
-.folder-stamp{align-self:start;padding:4px 6px;border:3px dotted var(--white);outline:1px solid var(--line);outline-offset:-4px;background:var(--white);font:600 8px/1 'Noto Sans KR',sans-serif;letter-spacing:.14em;color:var(--muted);rotate:5deg}
-.folder-stamp[data-status=done]{color:#3c6a52}
-.folder-stamp[data-status=running]{color:var(--wood)}
-.folder-stamp[data-status=failed]{color:#a5402f}
 
 /* 코디 보드 속 아직 사지 않은 옷: 아래에 작은 표시 */
 .look-board li.is-candidate{position:relative}
@@ -563,7 +556,6 @@ html[data-theme=noir] .svc-mount-badge{color:#1d1a17}
 .pane-notes header p{margin:0;font-size:11.5px;line-height:1.6;color:var(--muted)}
 .pane-notes .qa-list{flex:1;gap:16px;padding:4px 4px 4px 2px}
 .pane-notes .qa-list:empty{display:flex}
-.qa-none{margin:auto 0;padding:18px 10px;border:1px dashed var(--line);font-size:12px;color:var(--muted);text-align:center}
 /* 안내 메시지(진행 기록): 쪽지 · 답장과 달리 종이 없이 가운데에 둔다. 시각 양옆에 가는 선을 그어 기록 줄처럼 보인다 */
 .qa-notice{display:grid;justify-items:center;gap:2px;margin:2px 6px;text-align:center;font-size:11.5px;line-height:1.55;color:var(--muted)}
 .qa-notice time{display:flex;align-items:center;gap:8px;width:100%;font:500 9.5px/1.4 'Noto Sans KR',sans-serif;letter-spacing:.08em;color:var(--wood)}

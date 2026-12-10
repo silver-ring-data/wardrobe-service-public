@@ -67,7 +67,6 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   // 옷의 정보(이름 · 분류 · 사이즈 · 색 · 소재)만 고친다. 상품컷의 모양을 바꾸는 수선과 달리 작업실에 맡기지 않고 바로 저장한다
   details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
-const FLOW_KEYS = Object.keys(FLOWS) as FlowKey[];
 const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
 /** 처음 기능 메뉴: 묶음마다 세로 한 줄. 이름 아래 한 줄 설명 */
 const FLOW_GROUPS: { title: string; keys: FlowKey[] }[] = [
@@ -657,6 +656,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   useEffect(() => {
     const t = askedOpen ? serverTalks.find(x => x.jobs?.includes(askedOpen)) : undefined;
     if (t) setOpenId(t.id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 주소의 요청 번호가 바뀔 때만 옮긴다. 상담 목록이 새로 와도 사용자가 연 상담을 바꾸지 않는다
   }, [askedOpen]);
   const [sending, setSending] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -671,6 +671,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
     const sel = readLS<number[]>(KEYS.selection, []).filter(id => items[id]);
     if (live || sel.length) setRoom(sel);
     clearParked();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 열 때 한 번만 옷장 Styling room을 읽는다
   }, []);
   // 자료 서랍: 평소에는 닫혀 있고, 답장 속 사진이나 머리의 「자료」를 누르면 오른쪽에 펼친다. 숫자는 펼쳐 보일 결과의 대화 위치
   /** 결과의 다음 일 버튼으로 시작한 일이면 그 결과의 자리 (흐름 지도의 갈래) */
@@ -678,7 +679,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const [picker, setPicker] = useState<'mine' | 'attach' | null>(null);
   const [text, setText] = useState('');
   const [attach, setAttach] = useState<Attach[]>([]);
-  const [scenePick, setScenePick] = useState<string[]>([]);
   const [memo, setMemo] = useState({ price: '', note: '' });
   /** 룩북에서 고르기로 불러온 코디 (undefined 아직 안 불러옴) */
   const [savedLooks, setSavedLooks] = useState<Look[] | null | undefined>(undefined);
@@ -978,7 +978,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       const ended = d.flow === 'details' && !!d.pick.mine?.id;
       return { ...t, draft: ended ? undefined : told(d), title: autoTitle(t, d), msgs: [...t.msgs, { by: 'me', at, text: said, attach: att }, ...asks(d, at)] };
     });
-    setPicker(null); setScenePick([]);
+    setPicker(null);
   };
   /** 확인 전표를 맡김으로 바꾼다. dispatch면 부서 의뢰(준비 중)를 붙인다 */
   const markSent = (t: Talk, at: string, d: Draft, dispatch: boolean): Talk => {
@@ -1695,6 +1695,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         timers.push(setTimeout(() => setMsg(t.id, i, () => ({ by: 'stylist', at: now(), answer: true, ...(t.msgs.slice(0, i).findLast(x => x.by === 'me')?.text === '이 코디를 봐 주세요.' ? { sections: [['잘된 점', ['(리허설) 어울리는 점이 여기에 와요.']], ['개선할 점', ['(리허설) 바꾸면 좋을 점이 여기에 와요.']], ['그 외', ['(리허설) 입기 좋은 자리 같은 말이 와요.']]] as [string, string[]][] } : {}), text: '(리허설 답장) 실제로는 담당 스타일리스트가 지금까지의 대화와 받은 결과를 보고 답해 드려요. 「그렇게 맡겨 주세요」처럼 말씀하시면 바로 맡기기도 해요.' })), 1500));
       }
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fakeResult는 그릴 때마다 새로 만들어지는 예시 결과 함수라 대화가 바뀔 때만 돈다
   }, [demoTalks, live]);
   /** 옷장에서 종류별로 한 벌씩 (예시 코디) */
   const pickSeg = (segs: string[], skip: number[] = []) => wardrobe.find(w => segs.includes(w.seg) && !skip.includes(w.id) && !isCandidate(w) && items[w.id]?.img)?.id;
@@ -1955,7 +1956,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
             : !savedLooks?.length ? <small className="muted">갤러리에 저장한 코디가 없어요.</small>
             : <div className="book-pick">{savedLooks.slice(0, 24).map(l => (
               <button key={l.id} type="button" title={l.title} onClick={() => use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `갤러리의 「${l.title}」로 ${verb}.`)}>
-                {/* eslint-disable-next-line @next/next/no-img-element -- 착샷 · 옷 사진 */}
                 {(l.src || items[l.item_ids[0]]?.img) ? <img src={l.src || items[l.item_ids[0]]?.img} alt="" /> : <span />}<small>{l.title}</small>
               </button>
             ))}</div>}
@@ -1992,7 +1992,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
         {d.heldPick ? <>
           {heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => (
             <button key={h.id} type="button" className="held-pick" title={h.name} onClick={() => { const a: Attach = { kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }; answer(`찜한 옷 「${short(h.name)}」이에요.`, x => ({ ...x, heldPick: false, cands: [...x.cands, a] }), [a]); }}>
-              {/* eslint-disable-next-line @next/next/no-img-element -- 찜한 옷 상품컷 */}
               {(items[h.id]?.img ?? h.src) && <img src={items[h.id]?.img ?? h.src} alt="" />}{short(h.name)}</button>))}
           <button type="button" onClick={() => answer('다른 방법으로 할게요.', x => ({ ...x, heldPick: false, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>다른 방법으로</button>
         </> : <>
@@ -2271,7 +2270,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
                   {m.sections?.map(([k, xs]) => <section key={k} className="answer-part"><b>{k}</b><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
                   {m.failed && <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>}
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 올린 사진(브라우저 안의 주소) · 옷 사진 */}
                   {m.pics && m.pics.length > 0 && <div className="slip-pics">{m.pics.map((src, k) => <img key={k} src={src} alt="" />)}</div>}
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
                   {m.act && !m.act.done && (a => {

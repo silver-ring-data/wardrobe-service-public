@@ -185,7 +185,6 @@ export function ConciergeBell() {
   const row = (r: Row, meta: string) => (
     <li key={r.key}><button type="button" className="bell-row" data-tone={r.tone} onClick={() => go(r)}>
       {r.thumb
-        // eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다
         ? <span className="bell-thumb"><img src={r.thumb} alt="" loading="lazy" /><span className="bell-badge"><Icon d={KIND[r.kind].icon} size={11} /></span></span>
         : <span className="bell-icon"><Icon d={KIND[r.kind].icon} size={18} /></span>}
       <span className="bell-text">

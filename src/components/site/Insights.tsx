@@ -57,7 +57,6 @@ function Chips({ items, onOpen, note }: { items: { item: Item; note?: string }[]
       {items.map(({ item, note: n }) => (
         <li key={item.id}>
           <button type="button" onClick={() => onOpen(item)} aria-label={item.name + ' 상세 보기'}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 상품컷 고정 주소라 next/image 최적화를 쓰지 않는다 */}
             {item.src ? <img src={item.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
             <span>{item.name}</span>
             {n && <small>{n}</small>}

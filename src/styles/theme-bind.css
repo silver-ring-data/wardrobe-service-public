@@ -5,7 +5,6 @@
 body[data-page=wardrobe] .building-layout > .styling-panel { background-color: var(--paper); border-color: var(--line); color: var(--ink); }
 /* 옷장 서랍은 옷 상세 판과 같은 흰 면이다 */
 body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styling-panel.styling-bar { background-color: var(--white); border-color: var(--line); color: var(--ink); }
-.building-layout .styling-panel .styling-heading { border-color: var(--line); }
 
 /* 목록 보기 바탕 · 편집 줄 */
 body[data-mode=list]:not(.is-showwindow):not(:has(.wall-store)) .interior-room { background: var(--paper); border-top-color: var(--line); }
@@ -18,7 +17,6 @@ body[data-mode=list]:not(.is-showwindow):not(:has(.wall-store)) .interior-room {
 .mode-switch { background: var(--white); border-color: var(--line); }
 .tool-icon { color: var(--wood); }
 .tool-icon:hover, .tool-icon[aria-expanded=true] { background: var(--soft); }
-.boutique-controls .floor-button[aria-current=page] { color: var(--ink); }
 
 /* 글자 버튼 · 링크 */
 .text-button, .detail-link { color: var(--wood-light); }

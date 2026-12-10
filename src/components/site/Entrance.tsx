@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react';
 import Link from 'next/link';
 import { NAV } from './PageFade';
 
-/* eslint-disable @next/next/no-img-element -- 매장 그림 (public/interiors, 미리 줄여 둔 파일) */
 // 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
 // 벤치는 가로등 옆에 하나씩 두어 입구를 막지 않는다. 구름은 크기를 달리해 건물 뒤로 한쪽으로 흐르고,
 // 차양 물결 자락과 나뭇잎은 바람에 살랑인다. 그림은 살롱 · 컨시어지와 같은 팔레트로 그렸다. 양옆 여백에 층 안내를 단다.

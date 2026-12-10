@@ -282,7 +282,6 @@ function ItemList({ items, caption, onOpen, rows }: { items: Item[]; caption?: (
   return <ul className={rows ? 'look-items is-rows' : 'look-items'}>{items.map(it => (
     <li key={it.id}>
       <button type="button" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
         <span>{it.name}{caption && <small>{caption(it)}</small>}</span>
       </button>
@@ -301,7 +300,6 @@ function Marked({ text, byId, onOpen }: { text: string; byId: Map<number, Item>;
     if (!it) return null;
     return (
       <button key={i} type="button" className="item-chip" onClick={() => onOpen(it)} title={it.name} aria-label={it.name + ' 상세 보기'}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         {it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
         <span>{it.name}</span>
       </button>
@@ -423,7 +421,6 @@ function SceneArt({ room, working }: { room: string; working: boolean }) {
     const t = setInterval(() => setAlt(a => !a), 700);
     return () => clearInterval(t);
   }, [working, hasB]);
-  // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
   return <img className="svc-scene" src={sceneArt(room, !working ? 'idle' : alt && hasB ? 'work-b' : 'work-back')} alt="" width={160} height={120} />;
 }
 
@@ -709,14 +706,11 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <button type="button" className="svc-mount" data-job={job.id} data-status={job.status} data-zone={zone} data-shape={square ? 'square' : card ? 'card' : undefined} onClick={() => pickRow(job.id)} aria-label={label} title={label}
           style={{ '--wl': `${l}%`, '--wt': `${t}%`, '--ww': `${r - l}%`, '--wh': `${b - t}%`, '--cw': hook[0], '--ch': card ? 11.5 : hook[1], '--hp': hook[2] } as React.CSSProperties}>
           <span className="svc-mount-photo">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
             {photo ? <img src={photo} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
           </span>
           {square || card
-            // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             ? <><span className="svc-mount-hook" aria-hidden="true"><img src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} /></span>
               {square && <span className="svc-mount-kind" aria-hidden="true"><KindIcon kind={job.kind} /></span>}</>
-            // eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다
             : <img className="svc-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" width={260} height={332} />}
           {!square && room.key === 'private' && (verdict ? <em className="svc-card-verdict" data-verdict={verdict}>{VERDICT_LABEL[verdict]}</em> : !finished && <span className="svc-mount-q" aria-hidden="true">?</span>)}
           {/* 결과에 붙는 띠: 확인할 것(새 제안 · 확인 대기 · 답장 도착)은 초록, 다시 요청이 필요한 것은 빨강 (배포 화면의 띠와 같다) */}
@@ -874,7 +868,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       body = <div className="pane-body is-waiting">
         <div className="compare-photos press-review try-list">
           {tries.map((t, i) => <figure key={t.image}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
             <img src={imgUrl(t.image)} alt={`${i + 1}차 ${job.kind === 'look_image' ? '착샷' : '상품컷'}`} />
             <figcaption>{tries.length > 1 && `${i + 1}차`}{status.owner && <button type="button" className="button" onClick={() => act(() => acceptAttemptJob(job.id, i), job.kind === 'look_image' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.')}>이 사진 쓰기</button>}</figcaption>
             {/* 마지막 사진의 의견은 오른쪽 고칠 점 칸에서 고르므로, 예전 작업처럼 사진이 여러 장일 때 앞 사진의 의견만 적는다 */}
@@ -895,7 +888,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     } else if (shotResult) {
       // 착샷이 결론이고, 입힌 옷은 그 옆에 설명처럼 둔다
       body = <div className="pane-body is-shot">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img className="pane-shot" src={imgUrl(shotResult.image)} alt={subject + ' 착샷'} />
         <div className="pane-worn">
           <h4>이 착샷에 입은 옷</h4>
@@ -922,7 +914,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       const c = (job.result as { candidate?: Candidate } | null)?.candidate;
       body = <div className="pane-body is-waiting">
         {c ? board([candidateItem(c, job.id, imgUrl(c.image))])
-          // eslint-disable-next-line @next/next/no-img-element
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
       </div>;
     } else if (done && job.kind === 'purchase') {
@@ -934,7 +925,6 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       body = <div className="pane-body is-purchase">
         {/* 후보 옷 상품컷이 있으면 내 옷과 함께 Styling room처럼 놓고, 없으면(예전 제안) 맡긴 사진을 보여 준다 */}
         {boardItems.length ? board(boardItems)
-          // eslint-disable-next-line @next/next/no-img-element
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : <span className="ai-thumb-empty pane-shot" />}
         <div className="pane-side-col">
           <div className="pane-note ai-verdict" data-verdict={r.verdict}>
@@ -963,14 +953,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
       body = <div className="pane-body is-purchase is-compare">
         {/* 고른 후보를 내 옷과 함께 놓는다. 상품컷이 없으면 고른 후보의 사진 */}
         {boardItems.length ? board(boardItems)
-          // eslint-disable-next-line @next/next/no-img-element
           : photos[r.pick] ? <img className="pane-shot" src={photos[r.pick]} alt={r.options[r.pick]?.name} /> : <span className="ai-thumb-empty pane-shot" />}
         <div className="pane-side-col">
           <div className="pane-note">
             <h3 className="letter-title">{r.headline}</h3>
             <ol className="compare-options">{r.options.map((o, i) => (
               <li key={i} data-pick={i === r.pick}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 {photos[i] ? <img src={photos[i]} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}
                 <div>
                   <span className="ai-verdict" data-verdict={o.verdict}><span className="ai-verdict-tag">{VERDICT_LABEL[o.verdict]}</span></span>
@@ -1002,14 +990,12 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <PressEditForm key={job.updated_at} r={pressed} toast={setMsg} onCancel={() => setPressEditing(null)}
           onSave={async e => { await act(() => editPressingJob(job.id, e), '고치신 정보로 바꿔 두었어요.'); setPressEditing(null); }} />
       </div> : <div className="pane-body is-waiting">
-        {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {review && before && pressed
           ? <div className="compare-photos press-review">
             <figure><img src={before} alt={subject + ' 맡긴 사진'} /><figcaption>{repair ? '지금 상품컷' : '맡긴 사진'}</figcaption></figure>
             <figure><img src={imgUrl(pressed.image)} alt={pressed.name + ' 상품컷'} /><figcaption>{repair ? '수선한 상품컷' : '만든 상품컷'}</figcaption></figure>
           </div>
           : photo ? <img className="pane-shot" src={photo} alt={subject} /> : null}
-        {/* eslint-enable @next/next/no-img-element */}
         {/* 진행 안내(접수 · 손질 중 · 확인 대기 · 진열 · 실패)는 오른쪽 쪽지 칸의 기록이 맡는다. 여기에는 분류 정보만 둔다 */}
         {pressed && !repair ? <div className="pane-note"><PressFacts r={pressed} /></div>
           : !pressed && facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
@@ -1017,11 +1003,9 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
     } else {
       // 아직 준비 중이거나 다시 요청이 필요한 요청: 맡긴 옷(또는 사진). 진행 안내는 오른쪽 쪽지 칸의 기록에 있다
       body = <div className="pane-body is-waiting">
-        {/* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */}
         {baseItems.length ? board(baseItems)
           : photos.length > 1 ? <div className="compare-photos">{photos.map((src, i) => <img key={i} src={src} alt={`후보 ${i + 1}`} />)}</div>
           : job.src ? <img className="pane-shot" src={job.src} alt={subject} /> : null}
-        {/* eslint-enable @next/next/no-img-element */}
         {/* 작업 중에는 맡긴 것 옆에 요청하신 내용을 둔다 (진행 안내는 쪽지 칸) */}
         {facts.length > 0 && <div className="pane-note"><RequestFacts facts={facts} /></div>}
       </div>;
