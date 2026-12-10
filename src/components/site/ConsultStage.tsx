@@ -69,11 +69,11 @@ const EAR_MS = 550;
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 받은 결과 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 받은 결과 (최근 것이 앞). log · writing · stylist: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, closed }: {
-  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
+export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist, closed }: {
+  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[];
   log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; closed?: boolean;
 }) {
   const [blink, setBlink] = useState<Seat>(0);
@@ -181,8 +181,8 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
   const flip = walk && DOOR_X[walk.dept] < 0;
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실" data-closed={closed || undefined}>
-      {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 빈 새 상담을 연다 */}
-      {onHome ? <button type="button" className="stage-title" title="새 상담 쓰기" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
+      {/* 스타일리스트 뒤 벽의 간판 글자 (누르는 자리가 아니다) */}
+      <span className="stage-title">Concierge</span>
       <div className="stage-floor" />
       <div className="stage-desk" />
       {DOORS.map(([d, x]) => {
