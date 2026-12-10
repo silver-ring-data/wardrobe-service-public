@@ -68,10 +68,10 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
 
 /* 진열 벽 (ListView의 FrameWall, docs/screens/wardrobe.md): 갤러리 · 입구와 같은 벽지에 중분류마다 액자를 건다.
    빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
-/* --held · --misfit: 찜한 옷 · 수거함(받아 보니 맞지 않는 옷)의 액자 물들임 색 (컨시어지의 --hold · --alert와 같은 색).
+/* --held · --misfit: 찜한 옷 · 수거함(받아 보니 맞지 않는 옷)의 액자 물들임 색 (찜은 세이지 초록, 수거함은 컨시어지의 --alert와 같은 붉은빛. 2026-12-10 찜을 세이지 초록빛에서 바꿈).
    서랍 위 「찜」 · 「수거함」 버튼의 점도 같은 색이라 옷장 전체(.building-layout)에 둔다 */
-.building-layout { --held: #9a7426; --misfit: #a5402f; }
-html[data-theme=noir] .building-layout { --held: #d2ad62; --misfit: #dc7b68; }
+.building-layout { --held: #5f7d5c; --misfit: #a5402f; }
+html[data-theme=noir] .building-layout { --held: #9dbb99; --misfit: #dc7b68; }
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; }
 /* 면 탭 묶음만 상단 메뉴와 같은 종이색으로 칠해, 상단 메뉴 아래에 딸린 탭으로 읽히게 한다.
    메뉴 아래 경계선은 끊지 않고(2026-12-09 주인 결정), 지금 층은 메뉴의 밑줄로 가리킨다 */
@@ -131,7 +131,7 @@ body[data-floor="3"] .wall-frame::before { content: ""; position: absolute; left
 body[data-floor="3"] .wall-frame::after { content: ""; position: absolute; left: 50%; bottom: 0; width: calc(380 * var(--s) * var(--u)); translate: -50% 0; height: calc(96 * var(--s) * var(--u)); background: url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; }
 body[data-floor="3"] .wall-photo { position: relative; z-index: 1; width: 100%; height: auto; max-height: 100%; flex: none; }
 body[data-floor="3"] .wall-frame:is(:hover, :focus-visible) { background: none; }
-/* 찜한 옷 · 수거함의 옷: 같은 벽에 걸되 글자 없이 액자 색으로 가른다. 찜은 황금빛, 수거함은 붉은빛으로 액자 틀을 물들이고(::before)
+/* 찜한 옷 · 수거함의 옷: 같은 벽에 걸되 글자 없이 액자 색으로 가른다. 찜은 세이지 초록빛, 수거함은 붉은빛으로 액자 틀을 물들이고(::before)
    안쪽 면도 같은 색을 옅게 섞는다. 틀이 없는 3 · 4층은 안쪽 면만 물들인다. 수거함의 옷은 상품컷을 흐리게 둔다 */
 .wall-col li { position: relative; }
 .wall-col li[data-kind=held] { --kind: var(--held); }

@@ -207,7 +207,7 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .intake-button { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
 .intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
 .intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
-/* 찜 · 수거함 버튼은 진열 벽에서 물든 찜(황금빛) · 수거함(붉은빛) 액자와 같은 색으로 칠한다: 테두리는 액자 틀, 면은 액자 안쪽(catalog-grid.css의 --held · --misfit) */
+/* 찜 · 수거함 버튼은 진열 벽에서 물든 찜(세이지 초록빛) · 수거함(붉은빛) 액자와 같은 색으로 칠한다: 테두리는 액자 틀, 면은 액자 안쪽(catalog-grid.css의 --held · --misfit) */
 .intake-button[data-kind=held] { --kind: var(--held); }
 .intake-button[data-kind=misfit] { --kind: var(--misfit); }
 .intake-button[data-kind] { border-color: color-mix(in srgb, var(--kind) 45%, #e2d3c0); background: color-mix(in srgb, var(--kind) 14%, #ede3d5); color: color-mix(in srgb, var(--kind) 55%, var(--ink)); }
