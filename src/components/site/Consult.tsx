@@ -52,6 +52,8 @@ type FlowKey = 'atelier' | 'studio' | 'critique' | 'private' | 'pressing' | 'rep
 type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bkind' | 'bshape' | 'bscene' | 'blike';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
+/** 대화에서 결과 말풍선이 이만큼 보이면 열어 본 것으로 친다 (ms) */
+const SEEN_MS = 2500;
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
   // 먼저 구경용 샘플인지 실제로 입을 코디인지 묻는다. 샘플이면 입을 자리를 묻지 않는다.
   // 꼭 넣을 옷(여러 벌)과 나머지 자리 채우기는 한 물음에서 함께 정한다
@@ -2163,6 +2165,24 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       onOpen: () => { markOpened(t, i); if (t.id === openId) jump(i); else { landAt.current = i; open(t.id); } } };
     return [[m.job ?? 0, cell] as const];
   }).reverse()).sort((a, b) => b[0] - a[0]).map(([, cell]) => cell);
+  // 대화에서 아직 열어 보지 않은 결과 말풍선이 화면에 잠시(SEEN_MS) 머무르면 열어 본 것으로 치고, 무대의 문 앞 상자를 거둔다.
+  // 결과가 도착하는 순간 대화를 보고 있어도 작업자가 상자를 내려놓는 모습은 보이도록 바로 거두지 않는다
+  const freshHere = talk.msgs.flatMap((m, i) => (resultAt(m) && isFresh(talk, i) ? [i] : [])).join(',');
+  useEffect(() => {
+    const ol = feed.current;
+    if (!ol || !freshHere) return;
+    const waits = new Map<number, number>();
+    const io = new IntersectionObserver(es => {
+      for (const e of es) {
+        const i = Number((e.target as HTMLElement).dataset.i);
+        if (e.isIntersecting) { if (!waits.has(i)) waits.set(i, window.setTimeout(() => markOpened(talk, i), SEEN_MS)); }
+        else { window.clearTimeout(waits.get(i)); waits.delete(i); }
+      }
+    }, { root: ol, threshold: 0.2 });
+    for (const i of freshHere.split(',')) { const el = ol.querySelector(`:scope > [data-i="${i}"]`); if (el) io.observe(el); }
+    return () => { io.disconnect(); waits.forEach(t => window.clearTimeout(t)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 열어 보지 않은 결과 목록이 바뀔 때만 다시 본다
+  }, [freshHere, openId]);
   // 작업 목차(편지지 왼쪽 인덱스 탭): 이 상담에서 맡긴 일마다 하나, 맡기기 전에 고르는 일이 있으면 「작성 중」
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
@@ -2182,7 +2202,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
   return (
     <div className="consult consult-final" data-layout="free" data-dock={dockOn || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} onTray={() => { setRefTab('results'); setDockOpen(true); }} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">

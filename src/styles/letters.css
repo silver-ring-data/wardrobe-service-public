@@ -302,21 +302,20 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-floor { position: absolute; left: 0; right: 0; bottom: var(--desk-up); height: var(--floor-d); background: linear-gradient(rgb(40 36 32 / .16), rgb(40 36 32 / 0) 45%), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-stage-floor-herringbone-v2.webp) 0 100% / auto 40px repeat-x; filter: var(--scene); }
 /* 책상 먼 모서리: 아래 책상 그림과 이어지도록 같은 타일을 같은 자리에 깔고, 벽에 옅은 그림자를 둔다 */
 .stage-desk { position: absolute; z-index: 1; left: 0; right: 0; bottom: 0; height: var(--desk-up); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-edge-tile-v3.webp) 0 0 / 256px 14px repeat-x, url(/interiors/consult-desk-tile-v3.webp) 0 -14px / 256px 256px repeat; box-shadow: 0 -2px 4px rgb(60 40 20 / .22); }
-/* 작업실: 문은 평소 닫혀 있고, 맡긴 일이 있으면 「작업 중」 팻말이 걸린 문(누르면 그 일로). 결과는 문 아래 책상 위 결과 함에 쌓인다 */
+/* 작업실: 문은 평소 닫혀 있고, 맡긴 일이 있으면 「작업 중」 팻말이 걸린 문(누르면 그 일로). 결과 상자는 문 바깥쪽 발치에 놓인다 */
 .stage-room { position: absolute; bottom: var(--stand); left: calc(50% + var(--x) - 48px); width: 96px; height: 112px; }
 .stage-door { position: relative; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; }
 /* 작업실 CLOSED면 문 유리창(그림의 9칸 창, 표시 96×112에서 x 14~82 · y 11~73)에 짙은 색을 곱해 안쪽 불이 꺼진 것처럼 보인다 */
 .consult-stage[data-closed] .stage-door::after { content: ''; position: absolute; left: 14px; top: 11px; width: 68px; height: 62px; background: rgb(52 38 26 / .55); mix-blend-mode: multiply; pointer-events: none; }
 .stage-sign { position: absolute; z-index: 1; left: 50%; top: 46px; width: 60px; height: 19px; transform: translateX(-50%); background: url(/interiors/consult-door-sign-v1.webp) center / 100% 100%; filter: var(--scene) var(--contact) var(--cast); font: 600 9.5px/19px 'Cormorant Garamond', serif; letter-spacing: .1em; color: #4a3826; text-align: center; }
-/* 결과 함: 작업실마다 문 바로 아래 책상 위(z-index 3, 명패와 같은 층). 아직 열어 보지 않은 결과가 리본 상자로 쌓인다(최대 3).
-   함 그림이 오기 전에는 오크 판 모양으로만 둔다 */
-.stage-tray { position: absolute; z-index: 3; left: calc(50% + var(--x) - 26px); bottom: 3px; width: 52px; height: 12px; padding: 0; border: 0; border-radius: 2px; background: color-mix(in srgb, var(--wood) 80%, var(--paper)); box-shadow: inset 0 2px 0 rgb(255 255 255 / .25), inset 0 -2px 0 rgb(60 40 20 / .18); filter: var(--scene) var(--contact) var(--cast-near); cursor: pointer; }
-.stage-tray img { position: absolute; left: calc(50% - 11px); bottom: 7px; width: 22px; height: 22px; pointer-events: none; }
-/* 둘째까지는 나란히, 셋째는 그 위 가운데에 얹는다 */
-.stage-tray[data-n="2"] img:nth-child(1), .stage-tray[data-n="3"] img:nth-child(1) { left: calc(50% - 22px); }
-.stage-tray[data-n="2"] img:nth-child(2), .stage-tray[data-n="3"] img:nth-child(2) { left: 50%; }
-.stage-tray img:nth-child(3) { bottom: 25px; }
-.stage-tray:hover, .stage-tray:focus-visible { translate: 0 -1px; }
+/* 결과 상자: 작업실 문 바깥쪽 발치 바닥에 내려놓은 리본 상자(22×22). 누르지 않는 표시이고, 둘까지 나란히, 셋째는 그 위 가운데에 얹는다 */
+.stage-parcels { position: absolute; bottom: -5px; width: 44px; height: 22px; pointer-events: none; }
+.stage-room[data-side=l] .stage-parcels { right: calc(100% - 4px); }
+.stage-room[data-side=r] .stage-parcels { left: calc(100% - 4px); }
+.stage-parcels img { position: absolute; bottom: 0; left: 11px; width: 22px; height: 22px; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-parcels[data-n="2"] img:nth-child(1), .stage-parcels[data-n="3"] img:nth-child(1) { left: 0; }
+.stage-parcels[data-n="2"] img:nth-child(2), .stage-parcels[data-n="3"] img:nth-child(2) { left: 22px; }
+.stage-parcels img:nth-child(3) { bottom: 18px; }
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
@@ -347,7 +346,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-walker img { height: 100%; width: auto; filter: var(--scene) var(--contact) drop-shadow(calc(8px * var(--flip)) 4px 3px rgb(0 0 0 / .32)); }
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
 .stage-walker img[hidden] { display: none; }
-/* 결과를 함에 넣는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
+/* 결과 상자를 문 앞에 내려놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
 /* 스타일리스트 뒤 벽의 글자(화면 글자, 갤러리 간판 「Maison Eun」과 같은 색 · 굵기). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 빈 새 상담을 연다 */
 .stage-title { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: none; font: 400 17px/1 'Cormorant Garamond', serif; letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; white-space: nowrap; color: var(--wood-light); text-shadow: 0 1px 0 var(--white); }
 button.stage-title { cursor: pointer; }
