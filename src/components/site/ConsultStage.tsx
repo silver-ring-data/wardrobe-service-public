@@ -15,7 +15,7 @@ const ART = '/interiors/';
 const TAG: Record<Dept, keyof typeof KIND_ICON> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
 const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
-const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
+const DOORS: [Dept, number][] = [['pressing', -600], ['atelier', -470], ['studio', -340], ['private', -210]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 방 그림 판 번호 (문 표식을 선반 꼬리표에 맞춘 방은 v2) */
 const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };
@@ -28,7 +28,7 @@ const S_BACK: [string, number][] = [['return-step', 150], ['return-pass', 110]];
 const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) => f))];
 /** 작업자가 걷는 빠르기 (px/초)와 선반 앞에 서는 자리 (무대 가운데에서) */
 const STAFF_SPEED = 240;
-const SHELF_STOP = 420;
+const SHELF_STOP = 200;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
 /* 앉은 자세는 모두 기본 자세(0-v4) 위에 겹쳐 다시 그린 판이다: 자세마다 바뀌는 부분(눈 · 귀 · 펜 쥔 손 · 팔)만 다르다.
@@ -203,7 +203,6 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
   const flip = walk && DOOR_X[walk.dept] < 0;
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실" data-closed={closed || undefined}>
-      <div className="stage-crown" />
       {/* 스타일리스트 뒤 벽의 금빛 글자. 상담 안에서는 누르면 빈 새 상담을 연다 */}
       {onHome ? <button type="button" className="stage-title" title="새 상담 쓰기" onClick={onHome}>Concierge</button> : <span className="stage-title">Concierge</span>}
       <div className="stage-floor" />
