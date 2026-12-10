@@ -1,5 +1,5 @@
 'use client';
-// 스타일 레이더 (이슈 #149, 소비 패턴 · 컨시어지 고객 카드). 축은 기본 스타일 묶음 5개(src/lib/styles.ts의 STYLE_GROUPS).
+// 스타일 레이더 (이슈 #149, 옷장 기록 /insights). 축은 기본 스타일 묶음 5개(src/lib/styles.ts의 STYLE_GROUPS).
 // 계열은 셋: 가진 것(면) · 입은 것(실선과 점) · 선호(점선). 색만으로 구분하지 않도록 면 · 실선 · 점선으로 나누고 범례를 둔다.
 // 꼭짓점에 마우스를 올리면 값이 보이고, 아래 표에 같은 값을 적는다.
 import { STYLE_GROUPS, type StyleGroupKey } from '@/lib/styles';

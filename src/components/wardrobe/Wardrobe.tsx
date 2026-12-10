@@ -427,6 +427,10 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
           </div>
+          {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
+          <a className="tool-icon tool-record" href="/insights" aria-label="옷장 기록" title="옷장 기록">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 19V11M10 19V6M15 19v-5M20 19V9M3.5 19.5h17" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
+          </a>
         </div>
       </section>
       <section className="wardrobe-main interior-room" aria-label="옷 목록">

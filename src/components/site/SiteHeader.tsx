@@ -9,7 +9,7 @@ import { NAV } from './PageFade';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
 // 매장 층 순서로 두고 이름 위에 층을 작게 적는다: 1층 컨시어지 | 2~5층 옷장의 각 층 | 옥상 갤러리. 입구는 로고로 간다.
-// 소비 패턴(/insights)은 고객 카드로 옮길 때까지 메뉴에 두지 않는다(이슈 #149)
+// 옷장 기록(/insights)은 메뉴에 두지 않고 옷장 도구 줄의 아이콘으로 들어간다
 // 무리마다 세로줄로 나눈다. 옷장 층(floor 숫자)은 옷장 안에서는 페이지를 다시 열지 않고 그 층으로 옮긴다
 type NavLink = [Page, string, string, string?, number?];
 const GROUPS: NavLink[][] = [

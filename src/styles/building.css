@@ -215,6 +215,7 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
   position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
+.tool-record { color: inherit; }
 .tool-icon .filter-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #4d3b2c; color: #fff; font-size: 9px; line-height: 14px; }
 .building-layout .tool-modes { padding: 2px; margin: 0 4px; }
 .building-layout .tool-modes button { display: grid; place-items: center; padding: 6px 9px; }
