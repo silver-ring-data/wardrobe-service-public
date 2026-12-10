@@ -15,6 +15,8 @@ const EMPTY = '아직 듣지 못했어요';
 /** 칸: [키, 이름, 고르기 칸, 직접 적기 예시] */
 const ROWS = [['interest', '요즘 관심', [], '예: 정장룩'], ['moods', '선호', MOODS, '예: 초록'], ['avoid', '비선호', AVOID, '예: 핑크']] as const;
 type ChipKey = (typeof ROWS)[number][0];
+/** 요약 줄 앞 표시: 선호 ○ · 비선호 ✕ (글자색도 칸마다 다르다, letters.css의 .client-summary) */
+const MARK: Partial<Record<ChipKey, string>> = { moods: '○', avoid: '✕' };
 
 /** sync: DB에 고칠 수 있음(주인) · guest: 보기만 · local: 이 브라우저에 적음 · demo: 예시 화면(저장하지 않음) */
 type Store = 'sync' | 'guest' | 'local' | 'demo';
@@ -85,7 +87,7 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
         </span>
         {!edit && <span className="client-summary">
           {ROWS.map(([k, label]) => (
-            <span key={k}><em>{label}</em><span>{card[k].length ? card[k].join(' · ') : EMPTY}{k === 'interest' && card.interest.length > 0 && card.interest_at && <small>{dayLabel(card.interest_at)}에 적음</small>}</span></span>
+            <span key={k} data-row={k}><em><i aria-hidden="true">{MARK[k]}</i>{label}</em><span>{card[k].length ? card[k].join(' · ') : EMPTY}{k === 'interest' && card.interest.length > 0 && card.interest_at && <small>{dayLabel(card.interest_at)}에 적음</small>}</span></span>
           ))}
         </span>}
       </summary>
