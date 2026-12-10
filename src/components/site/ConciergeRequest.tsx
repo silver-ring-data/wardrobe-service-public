@@ -75,7 +75,6 @@ function OutfitRequest({ byId, onDone }: { byId: Map<number, Item>; onDone: (msg
 
 function SelectionThumbs({ items }: { items: Item[] }) {
   return <ul className="tag-items" aria-label="Styling room에 담은 옷">{items.slice(0, 12).map(it => (
-    // eslint-disable-next-line @next/next/no-img-element
     <li key={it.id} title={it.name}><span>{it.src ? <img src={it.src} alt="" loading="lazy" /> : <span className="ai-thumb-empty" />}</span></li>
   ))}</ul>;
 }
@@ -168,7 +167,6 @@ function PurchaseRequest({ onDone }: { onDone: (msg: string) => void }) {
           <div key={i} className="compare-slot">
             <small>후보 {i + 1}{i > 0 ? ' (선택)' : ''}</small>
             <label className="purchase-photo" data-filled={!!s.preview}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               {s.preview ? <img src={s.preview} alt={`후보 ${i + 1}`} /> : <span>＋ 사진</span>}
               <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={e => pick(i, e.target.files?.[0])} />
             </label>

@@ -12,7 +12,6 @@ export const faceLabel = (key: string) => FACE_STYLES.find(f => f.key === key)?.
 export function SamplesView({ r, current, onChoose }: { r: ModelSamplesResult; current: string | null; onChoose: (image: string, style: string) => void }) {
   return <ul className="face-samples">{r.samples.map(s => (
     <li key={s.image} data-current={current === s.image}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={imgUrl(s.image)} alt={faceLabel(s.style) + ' 얼굴 샘플'} loading="lazy" />
       <span>{faceLabel(s.style)}</span>
       {current === s.image ? <small>기본 얼굴</small>
@@ -47,7 +46,6 @@ export function ModelDesk({ face }: { face: ModelFaceView }) {
   return (
     <div className="model-settings">
       <div className="model-desk">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
         {current ? <img src={current.src} alt="" /> : <span className="ai-thumb-empty" aria-hidden="true" />}
         <div>
           <span className="eyebrow">HOUSE MODEL</span>

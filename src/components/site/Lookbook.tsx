@@ -195,7 +195,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
-  /* eslint-disable @next/next/no-img-element -- 사진은 고정 주소(/img)라 next/image 최적화를 쓰지 않는다 */
   // 착샷은 지면과 같은 3:4로 만든다(PC 작업자가 자른다). 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
   const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
     <img src={src} alt={alt} />
@@ -337,7 +336,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     // 빠지는 움직임(책마다 50ms씩 늦게 시작)이 끝난 뒤 다음 책을 꽂는다
     window.setTimeout(() => { setShelfPage(next); setShelfMotion('in'); }, 260 + SHELF_SIZE * 50);
   };
-  /* eslint-enable @next/next/no-img-element */
 
   return <>
     <main className="salon">
@@ -354,9 +352,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
-            {/* eslint-disable-next-line @next/next/no-img-element -- 레포의 작은 그림이라 next/image 최적화를 쓰지 않는다 */}
             <img className="salon-vase" src="/interiors/salon-objet-vase-v2.webp" alt="" width={420} height={1120} />
-            {/* eslint-disable-next-line @next/next/no-img-element -- 위와 같다 */}
             <img className="salon-diffuser" src="/interiors/salon-objet-diffuser-v1.webp" alt="" width={160} height={320} />
           </div>
           {/* 독서대: 고정 자리 · 고정 크기. 표지는 펼친 면 자리의 가운데에 선다 */}
@@ -405,7 +401,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             {shown.map(l => {
               const order = draft.look_ids.indexOf(l.id);
               return <li key={l.id}><button type="button" aria-pressed={order >= 0} onClick={() => toggleDraft(l.id)} aria-label={l.title}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={l.src!} alt="" loading="lazy" />
                 {order >= 0 && <span className="volume-pick-no">{order + 1}</span>}
                 <span className="volume-pick-title">{l.title}</span>

@@ -82,7 +82,6 @@ export function HoldShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[
             <ul className="misfit-list">
               {misfits.map(m => (
                 <li key={m.id}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- 기록용 상품컷(/img 고정 주소) */}
                   <span className="misfit-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>
                   <span className="misfit-text">
                     <b>{m.name}</b>

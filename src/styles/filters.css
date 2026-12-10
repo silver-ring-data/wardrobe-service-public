@@ -43,7 +43,6 @@
 .filter-reset { flex: none; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--white); font-size: 11px; white-space: nowrap; text-decoration: none; }
 .filter-reset:disabled { color: var(--muted); }
 /* 펼친 동안 층 메뉴는 감춘다 */
-.boutique-controls[data-filter-open=true] .floor-nav { visibility: hidden; }
 
 /* 목록 위: 개수와 목록 편집만. 카드를 가리지 않도록 고정하지 않는다 */
 body[data-mode=list] .building-layout .list-sticky { position: static; }

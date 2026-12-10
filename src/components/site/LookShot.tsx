@@ -59,7 +59,6 @@ export function ShotForm({ target, onDone, onCancel }: { target: ShotTarget; onD
           {library.length ? <div className="shot-face-list">{library.map(f => (
             <label key={f.image} title={faceLabel(f.style)}>
               <input type="radio" name="face" value={f.image} checked={face === f.image} onChange={() => setFace(f.image)} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={f.src} alt="" loading="lazy" />
               <span>{faceLabel(f.style)}{faces?.current?.image === f.image && <small> · 기본</small>}</span>
             </label>

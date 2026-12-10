@@ -173,7 +173,6 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
               onDragOver={e => { e.preventDefault(); setDrag(true); }}
               onDragLeave={() => setDrag(false)}
               onDrop={e => { e.preventDefault(); setDrag(false); pickFile(e.dataTransfer.files[0]); }}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               {source?.preview ? <img src={source.preview} alt="분석할 옷 사진" />
                 : <span className="analyze-drop-hint"><b aria-hidden="true">＋</b>사진 넣기<small>끌어다 놓거나 눌러서 고르기</small></span>}
               {reading && <span className="analyze-busy">읽는 중…</span>}
@@ -184,7 +183,6 @@ export const AnalyzeDialog = forwardRef<HTMLDialogElement, { dataMode: 'supabase
                 {choices.map((src, i) => (
                   <button key={src} type="button" role="radio" aria-checked={src === source.preview} aria-label={`사진 후보 ${i + 1}`}
                     onClick={() => setSource({ ...source, preview: src })}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" />
                   </button>
                 ))}

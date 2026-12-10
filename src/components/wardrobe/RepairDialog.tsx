@@ -49,7 +49,6 @@ export function RepairDialog({ it, onClose, toast }: { it: Item; onClose: () => 
         <div className="repair-photos">
           <figure><Photo it={it} /><figcaption>지금 상품컷</figcaption></figure>
           <figure>
-            {/* eslint-disable-next-line @next/next/no-img-element -- 고른 사진의 미리보기(브라우저 안의 주소) */}
             {preview ? <img src={preview} alt="새 사진" /> : <span className="repair-empty">새 사진 없음<br />지금 상품컷과 고칠 점으로 고쳐요</span>}
             <figcaption>새 사진 (선택)</figcaption>
           </figure>

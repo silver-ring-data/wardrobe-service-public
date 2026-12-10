@@ -501,7 +501,6 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
       </div>
       {model === 'face' && (library.length ? <div className="shot-faces-row">{library.map(f => (
         <button key={f.image} type="button" aria-pressed={face === f.image} title={FACE_STYLES.find(x => x.key === f.style)?.label} onClick={() => setFace(f.image)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- 얼굴 보관함 사진 */}
           <img src={f.src} alt="" loading="lazy" /><small>{FACE_STYLES.find(x => x.key === f.style)?.label}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
         </button>
       ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}

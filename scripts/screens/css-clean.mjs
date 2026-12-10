@@ -30,9 +30,13 @@ const context = node => { const c = []; for (let p = node.parent; p && p.type !=
 const inKeyframes = node => { for (let p = node.parent; p; p = p.parent) if (p.type === 'atrule' && /keyframes$/.test(p.name)) return true; return false; };
 
 const stats = {};
-const seen = new Map(); // 문맥 | 선택자 → 속성 → 앞선 선언들
-const sheets = ORDER.map(name => {
+const layoutSeen = new Map(); // 문맥 | 선택자 → 속성 → 앞선 선언들 (레이아웃 CSS는 한 장으로 이어서 본다)
+// 페이지·컴포넌트가 따로 불러오는 CSS(예: letters.css). 그 화면에서만 레이아웃 CSS 뒤에 붙으므로,
+// 덮인 선언은 그 파일 안에서만 본다 (다른 화면에서는 앞 파일의 선언이 살아 있다)
+const PAGE = [...new Set(walk('src').filter(f => /\.tsx?$/.test(f) && !f.endsWith(path.join('app', 'layout.tsx'))).flatMap(f => [...readFileSync(f, 'utf8').matchAll(/import '@\/styles\/([\w-]+)\.css'/g)].map(m => m[1])))].filter(n => !ORDER.includes(n));
+const sheets = [...ORDER, ...PAGE].map(name => {
   const file = `src/styles/${name}.css`;
+  const seen = PAGE.includes(name) ? new Map() : layoutSeen;
   const css = readFileSync(file, 'utf8');
   const ast = postcss.parse(css);
   const st = stats[name] = { 전: css.length, '죽은 선택자': 0, '죽은 규칙': 0, '덮인 선언': 0 };

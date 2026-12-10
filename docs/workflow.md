@@ -21,7 +21,7 @@
 | 무엇 | 명령 |
 |---|---|
 | 타입 | `npx tsc --noEmit` (새로 받은 폴더에서는 `npx next typegen` 먼저: 라우트 타입이 생성 파일이다) |
-| 린트 | `npx eslint src scripts` |
+| 린트 | `npx eslint src scripts` (CI는 경고도 실패로 본다. 일부러 두는 경고는 그 줄에 `eslint-disable-next-line 규칙 -- 이유`로 끈다) |
 | 빌드 | `npx next build` |
 | 화면 | 아래 「화면 확인 도구」 |
 
@@ -44,7 +44,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 |---|---|
 | `npm run screens:shoot -- [테마\|all] [상태 이름 일부…]` | 주요 화면 상태를 스크린샷으로 남긴다. 예: `-- noir concierge` |
 | `npm run screens:styles -- snapshot` → `measure before` → (CSS 수정) → `measure after` → `compare before after` | 모든 요소의 계산된 스타일을 전후로 비교한다. 「모양을 안 바꾸는 정리」의 증명 |
-| `npm run screens:css-clean [-- --write]` | 안 쓰는 클래스의 규칙과 뒤에서 덮인 선언을 찾아 지운다 (값은 안 바꾼다) |
+| `npm run screens:css-clean [-- --write]` | 안 쓰는 클래스의 규칙과 뒤에서 덮인 선언을 찾아 지운다 (값은 안 바꾼다). 루트 레이아웃 CSS와 페이지가 따로 불러오는 CSS(`letters.css` 등)를 모두 본다 |
 
 - 화면 상태 목록은 `scripts/screens/lib.mjs`의 `STATES`다. 화면을 새로 만들거나 구조를 바꾸면 상태를 더한다.
 - 컨시어지 예시는 주소로 장면을 고른다: `/ai`(상담) · `/ai/classic`(예전 방 네 칸)에 `?demo=busy`(준비·대기가 쌓임) · `?demo=away`(작업실 CLOSED · 예전 AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`를 붙인다. 없으면 20초마다 진행. 정의는 `src/data/demo-jobs.ts`.

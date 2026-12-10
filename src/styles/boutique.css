@@ -8,7 +8,7 @@
 /* 쇼윈도 */
 .home{max-width:1500px;margin:auto;padding:54px 4%}
 /* 진열 벽 */
-.wardrobe-layout{display:grid;grid-template-columns:110px minmax(0,1fr) 265px;gap:30px;max-width:1700px;margin:auto;padding:38px 3%}.floor-nav{margin-top:22px;display:flex;flex-direction:column;gap:5px}.floor-button{display:flex;align-items:baseline;gap:12px;text-align:left;border:0;border-left:2px solid transparent;padding:14px 0 14px 12px;color:var(--muted);font-size:11px}.floor-button b{font:25px 'Cormorant Garamond',serif}.floor-button[aria-current=page]{color:var(--ink);border-left-color:var(--wood)}.wardrobe-main{min-width:0}.wardrobe-main .page-head h1{font-size:40px}.search{min-width:0;flex:1;max-width:320px;position:relative}.search input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:10px 0;font-size:12px;border-radius:0}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filter{font-size:10px;background:transparent;border:1px solid var(--line);padding:7px 11px}.filter[aria-pressed=true]{border-color:var(--wood);background:var(--soft)}.empty{padding:35px 15px;text-align:center;color:var(--muted);font-size:12px;grid-column:1/-1}
+.wardrobe-layout{display:grid;grid-template-columns:110px minmax(0,1fr) 265px;gap:30px;max-width:1700px;margin:auto;padding:38px 3%}.wardrobe-main{min-width:0}.wardrobe-main .page-head h1{font-size:40px}.search{min-width:0;flex:1;max-width:320px;position:relative}.search input{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);padding:10px 0;font-size:12px;border-radius:0}.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.filter{font-size:10px;background:transparent;border:1px solid var(--line);padding:7px 11px}.filter[aria-pressed=true]{border-color:var(--wood);background:var(--soft)}.empty{padding:35px 15px;text-align:center;color:var(--muted);font-size:12px;grid-column:1/-1}
 /* 스타일링 패널 */
 .styling-panel{padding:10px 0 0 20px;border-left:1px solid var(--line);position:sticky;top:24px;align-self:start;min-width:0}.styling-panel h2{font:30px 'Cormorant Garamond',serif;margin:6px 0 24px}.selected-list{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:14px 0}.selected-list li{position:relative;width:60px;height:72px;background:var(--surface);padding:7px}.selected-list img{width:100%;height:100%;object-fit:contain}.selected-list button{position:absolute;right:-5px;top:-7px;border:1px solid var(--line);background:var(--paper);border-radius:50%;width:23px;height:23px;font-size:12px}.moods{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 20px}.mood{padding:6px 10px;background:none;border:1px solid var(--line);font-size:10px}.mood[aria-pressed=true]{border-color:var(--wood);background:var(--soft)}.styling-panel .button-row{display:grid;grid-template-columns:1fr}.prototype-note{font-size:10px;line-height:1.7;color:var(--muted);margin-top:12px}.toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%);background:var(--wood);color:white;padding:12px 22px;font-size:12px;z-index:80;max-width:90vw}.toast:empty{display:none}
 /* 모달과 룩북 */
@@ -25,18 +25,15 @@ dialog{border:1px solid var(--line);padding:32px;background:var(--paper);color:v
 @media (prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*),::view-transition-group(*){animation-duration:0s!important;animation-delay:0s!important}}
 /* 내 정보 */
 .profile-layout{display:grid;grid-template-columns:minmax(0,720px) 1fr;gap:10%}.form-section{padding:26px 0;border-top:1px solid var(--line)}.form-section h2{font-size:16px;font-weight:500;margin:0 0 7px}.form-section p{font-size:12px;color:var(--muted);margin:0 0 22px}.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}label.field{display:flex;flex-direction:column;gap:8px;font-size:11px;margin:12px 0}.field input,.field select,.field textarea{width:100%;padding:12px 0;background:transparent;border:0;border-bottom:1px solid var(--line);border-radius:0;min-height:44px;resize:vertical}.profile-aside{padding:30px 0;align-self:start}.profile-aside .serif{font-size:36px;line-height:1.2}.profile-aside p{font-size:12px;line-height:1.9;color:var(--muted)}.swatches{grid-template-columns:repeat(3,1fr);margin:24px 0}.swatch{height:86px;border:1px solid var(--line);background:linear-gradient(90deg,#e8e4db 70%,#514136 70%)}.swatch.gallery{background:linear-gradient(90deg,#f9f8f5 70%,#aaa59c 70%)}.swatch.noir{background:linear-gradient(90deg,#37312b 70%,#99836a 70%)}.theme-label{font-size:10px;display:block;margin-top:5px}.theme-choice{background:none;border:1px solid transparent;padding:5px;text-align:left}.theme-choice[aria-pressed=true]{border-color:var(--wood)}
-@media(max-width:1150px){.wardrobe-layout{grid-template-columns:85px minmax(0,1fr) 230px;gap:18px;padding:28px 2%}.floor-button{padding-left:6px;gap:6px}.styling-panel{padding-left:16px}}
-@media(max-width:900px){.account{display:none}.topbar{height:76px;padding:0 5%}.topbar nav{gap:18px}.wardrobe-layout{grid-template-columns:minmax(0,1fr) 230px;gap:22px;padding:28px 4%}.floor-nav{flex-direction:row;margin:0;border-bottom:1px solid var(--line)}.floor-button{border-left:0;border-bottom:2px solid transparent;padding:8px 15px}.floor-button[aria-current=page]{border-bottom-color:var(--wood)}}
-@media(max-width:650px){.topbar{height:auto;min-height:78px;flex-wrap:wrap;gap:8px;padding-top:14px;padding-bottom:12px}.brand{font-size:25px}.topbar nav{gap:18px;font-size:11px}.home{padding:32px 5%}.wardrobe-layout{display:block;padding:20px 4%}.floor-button{flex:1;justify-content:center;padding:8px 3px}.wardrobe-main .page-head h1{font-size:35px}.page-head{align-items:flex-start;gap:12px}.page-head .button{padding:8px 12px}.styling-panel{position:static;border-left:0;border-top:1px solid var(--line);margin-top:28px;padding:25px 0 0}.styling-panel h2{margin-bottom:15px}.styling-panel .button-row{grid-template-columns:1fr 1fr}.profile-layout{grid-template-columns:1fr}.profile-aside{border-top:1px solid var(--line);margin-top:30px}.page-head h1{font-size:40px}.look-collage{gap:12px}.look-collage img{height:115px}dialog{padding:22px}.footer{font-size:9px;gap:15px}.form-grid{gap:16px}}
+@media(max-width:1150px){.wardrobe-layout{grid-template-columns:85px minmax(0,1fr) 230px;gap:18px;padding:28px 2%}.styling-panel{padding-left:16px}}
+@media(max-width:900px){.account{display:none}.topbar{height:76px;padding:0 5%}.topbar nav{gap:18px}.wardrobe-layout{grid-template-columns:minmax(0,1fr) 230px;gap:22px;padding:28px 4%}}
+@media(max-width:650px){.topbar{height:auto;min-height:78px;flex-wrap:wrap;gap:8px;padding-top:14px;padding-bottom:12px}.brand{font-size:25px}.topbar nav{gap:18px;font-size:11px}.home{padding:32px 5%}.wardrobe-layout{display:block;padding:20px 4%}.wardrobe-main .page-head h1{font-size:35px}.page-head{align-items:flex-start;gap:12px}.page-head .button{padding:8px 12px}.styling-panel{position:static;border-left:0;border-top:1px solid var(--line);margin-top:28px;padding:25px 0 0}.styling-panel h2{margin-bottom:15px}.styling-panel .button-row{grid-template-columns:1fr 1fr}.profile-layout{grid-template-columns:1fr}.profile-aside{border-top:1px solid var(--line);margin-top:30px}.page-head h1{font-size:40px}.look-collage{gap:12px}.look-collage img{height:115px}dialog{padding:22px}.footer{font-size:9px;gap:15px}.form-grid{gap:16px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 /* 정면 입면: 석회벽, 밝은 오크 니치, 브론즈 레일, 은은한 선반 조명 */
 body[data-page=wardrobe]{--plaster:#d8cfc1;--plaster-light:#e8e0d4;--oak:#c4af90;--oak-light:#e7d5b9;--bronze:#927951;--stone:#b9aa94}
 .sr-only{position:absolute!important;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .interior-layout.wardrobe-layout{max-width:none;width:100%;margin:0;padding:0}
 .boutique-controls{display:flex;flex-direction:column;align-items:center}
-.boutique-controls .floor-nav{display:flex;flex-direction:row;justify-content:center;align-items:center;margin:0;border:0}
-.boutique-controls .floor-button{display:flex;align-items:center;gap:9px;border:0;border-bottom:1px solid transparent;color:#898075}
-.boutique-controls .floor-button b{letter-spacing:.03em}.boutique-controls .floor-button[aria-current=page]{border-bottom-color:#8c7659}
 .interior-toolbar{display:flex;justify-content:center;align-items:center;width:100%}.interior-toolbar .search{display:flex;align-items:center;gap:11px;flex:0 1 310px;border-bottom:1px solid #cfc6b9}.interior-toolbar .button{border-bottom:1px solid #b4a187;color:#5c4c39;font-size:11px}
 /* 매장 외벽과 천장 */
 .interior-room{width:100%;position:relative;border-top:1px solid #c6b9a7;isolation:isolate}
@@ -48,24 +45,23 @@ body[data-page=wardrobe]{--plaster:#d8cfc1;--plaster-light:#e8e0d4;--oak:#c4af90
 /* 가로로 펼친 스타일링 테이블 */
 .styling-bar.styling-panel{position:static;display:grid;align-items:start;width:100%;margin:0;border:0}.styling-bar .mood{border-color:#d8cfc1}.styling-bar .button-row{display:grid;grid-template-columns:1fr 1fr}
 @media(max-width:1100px){.interior-room{padding:0 2.5%}.interior-room:before,.interior-room:after{width:2.5%}.styling-bar.styling-panel{grid-template-columns:130px 1fr 1.2fr;gap:20px;padding:28px 4%}}
-@media(max-width:760px){.boutique-controls{padding:20px 4%;gap:16px}.boutique-controls .floor-nav{gap:10px;width:100%}.boutique-controls .floor-button{font-size:10px;gap:6px;flex:1;justify-content:center;padding:5px}.interior-toolbar{gap:16px}.interior-room{padding:0 2%;overflow-x:auto}.room-ceiling{min-width:840px}.room-ceiling{height:45px}.styling-bar.styling-panel{grid-template-columns:120px 1fr;gap:22px;padding:25px 5%}.styling-bar h2{margin:0}}
+@media(max-width:760px){.boutique-controls{padding:20px 4%;gap:16px}.interior-toolbar{gap:16px}.interior-room{padding:0 2%;overflow-x:auto}.room-ceiling{min-width:840px}.room-ceiling{height:45px}.styling-bar.styling-panel{grid-template-columns:120px 1fr;gap:22px;padding:25px 5%}.styling-bar h2{margin:0}}
 /* 한 화면 안에 진열장과 스타일링 테이블을 함께 배치 */
 body[data-page=wardrobe]{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 body[data-page=wardrobe] .topbar{height:60px;min-height:60px;flex-shrink:0;padding-top:0;padding-bottom:0}
 .interior-layout.wardrobe-layout{flex:1;min-height:0;display:flex;flex-direction:column}
 .boutique-controls{flex-shrink:0;padding:12px 4% 8px}
-.interior-toolbar{order:0;gap:12px}.boutique-controls .floor-nav{order:1}
+.interior-toolbar{order:0;gap:12px}
 .interior-toolbar .search{max-width:320px;flex-basis:320px;background:#fff;border:1px solid #e6dfd4;border-radius:999px;padding:0 17px;min-height:38px;color:#8c7d68}
 .interior-toolbar .search input{background:transparent;padding:7px 0;border:0;font-size:11px;min-height:34px;outline-offset:0}
 .interior-toolbar .button{border:1px solid #bbaa91;padding:7px 16px;min-height:36px;background:transparent;gap:18px}
-.boutique-controls .floor-button{padding:3px 7px;min-height:29px;font-size:10px}.boutique-controls .floor-button b{font-size:19px}
 .interior-room{flex:1;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .interior-room:before,.interior-room:after{width:3%}
 .room-ceiling{height:23px;min-height:23px;border-bottom-width:4px;flex-shrink:0}.room-ceiling i{width:12px;height:5px;border-width:1px}
 /* 가방과 신발은 기존 조명 선반을 낮은 진열장에 맞춘다. */.interior-room .empty{font-size:10px;position:absolute;inset:0;display:flex;align-items:center;justify-content:center;margin:0;padding:10px}
 /* 하단 가로 스타일링 패널 */
 .styling-bar.styling-panel{flex-shrink:0;overflow:hidden}.styling-bar h2{margin:7px 0}.styling-bar .eyebrow{font-size:8px;letter-spacing:.13em}.styling-bar .selected-list{margin:12px 0 0}.styling-bar .selected-list button{font-size:10px}.styling-bar .button-row{gap:6px}.styling-bar .button-row .button{padding:4px}.styling-bar .prototype-note{max-width:100%}
-@media(max-height:700px) and (min-width:801px){body[data-page=wardrobe] .topbar{height:49px;min-height:49px}.boutique-controls{padding:7px 4% 5px;gap:4px}.interior-toolbar .search{min-height:32px}.interior-toolbar .search input{min-height:30px;padding:5px 0}.interior-toolbar .button{min-height:31px;padding:4px 14px}.boutique-controls .floor-button{min-height:26px}.room-ceiling{height:17px;min-height:17px}}
+@media(max-height:700px) and (min-width:801px){body[data-page=wardrobe] .topbar{height:49px;min-height:49px}.boutique-controls{padding:7px 4% 5px;gap:4px}.interior-toolbar .search{min-height:32px}.interior-toolbar .search input{min-height:30px;padding:5px 0}.interior-toolbar .button{min-height:31px;padding:4px 14px}.room-ceiling{height:17px;min-height:17px}}
 @media(max-width:1100px) and (min-width:801px){.styling-bar h2{font-size:24px}}
 @media(max-width:800px){body[data-page=wardrobe]{overflow:auto;min-height:100dvh;height:auto}.interior-layout.wardrobe-layout{flex:none}.boutique-controls{padding:12px 4% 8px}.interior-room{height:clamp(280px,45dvh,420px);flex:none;overflow-x:auto}.room-ceiling{min-width:610px;height:20px;min-height:20px}.styling-bar .button-row{display:flex}.styling-bar .button-row .button{min-width:90px}}
 /* 층마다 재료와 진열 방식을 바꾸되 탐색 방향은 같은 레일 위로 유지한다. */
@@ -86,15 +82,12 @@ body[data-floor="4"] .room-ceiling{background:linear-gradient(#8c7760,#b7a48a);b
 .boutique-controls{gap:0;padding-top:10px;padding-bottom:8px}
 .interior-toolbar{max-height:48px;opacity:1;visibility:visible;transform:translateY(0);overflow:hidden;margin-bottom:8px;transition:opacity .32s ease,transform .4s ease,max-height .45s ease,margin .45s ease,visibility 0s}
 .interior-toolbar .button{white-space:nowrap;flex-shrink:0}
-.boutique-controls .floor-nav{gap:28px;min-height:31px}
-.floor-button{background:transparent}
 .interior-room{padding:0;border:0;background:#d8c6ac}
 .interior-room:before,.interior-room:after,.room-ceiling{display:none}
 body[data-floor="4"] .interior-room .empty{color:#e2d2bd}
 .styling-bar.styling-panel{opacity:1;visibility:visible;transform:translateY(0);transition:opacity .28s ease,transform .4s ease,height .45s ease,min-height .45s ease,max-height .45s ease,padding .45s ease,visibility 0s}
 .styling-bar.styling-panel{background:#f5f2ec;border-top:1px solid #e5dfd3}
 @media(max-width:800px){.interior-toolbar .button{padding:7px 13px;gap:10px}
- .boutique-controls .floor-nav{gap:12px}.boutique-controls .floor-button{gap:5px;padding-left:3px;padding-right:3px;font-size:9px}
  .interior-room{padding:0}
 }
 @media(prefers-reduced-motion:reduce){.interior-toolbar,.styling-bar.styling-panel{transition:none;transform:none}}
