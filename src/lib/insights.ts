@@ -1,4 +1,4 @@
-// Client Book 통계 (/insights, 이슈 #138 · #149). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
+// 옷장 통계 (소비 패턴 /insights · 컨시어지 고객 카드, 이슈 #138 · #149). 옷 목록과 룩북 룩만으로 계산한다 (AI를 부르지 않는다, docs/adr/0001).
 // 화면과 서버가 같이 쓰므로 서버 전용 코드를 두지 않는다.
 import { CATS, colorOf, floorOf, SEASONS, type Item } from './wardrobe';
 import { COLORS } from './attr-options';
@@ -122,3 +122,13 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
     undatedSeason: shown.filter(it => ['top', 'bottom', 'dress', 'heels', 'casual'].includes(it.seg) && !seasonsOf(it).length).length,
   };
 }
+
+/** 컨시어지 고객 카드의 「옷장」 칸에 넘길 값만 추린다 (옷 목록은 넘기지 않는다) */
+export type ClientBook = Pick<Insights, 'style' | 'outfitsBySeason' | 'undatedSeason' | 'prepared'> & {
+  /** 아직 코디에 쓰지 않은 진열 옷 수 · 최근 12개월 들인 옷 수 */
+  unused: number; recent: number;
+};
+export const clientBook = (x: Insights): ClientBook => ({
+  style: x.style, outfitsBySeason: x.outfitsBySeason, undatedSeason: x.undatedSeason, prepared: x.prepared,
+  unused: x.unused.length, recent: x.months.reduce((n, m) => n + m.count, 0),
+});

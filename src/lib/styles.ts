@@ -146,3 +146,12 @@ export function styleTilt(it: Pick<Item, 'name' | 'seg' | 'attrs'>): { basic: bo
 /** 스타일 → 묶음 (포인트 스타일은 'point') */
 export const groupOf = (k: StyleKey): StyleGroupKey | 'point' =>
   (POINT_STYLES as readonly StyleKey[]).includes(k) ? 'point' : STYLE_GROUPS.find(g => (g.styles as readonly StyleKey[]).includes(k))!.key;
+
+/** 「내 정보」의 선호 분위기를 묶음 비율로 바꾼다 (고른 분위기를 고르게 나눈다). 고른 것이 없으면 null */
+export function prefGroups(moods: string[]): Record<StyleGroupKey, number> | null {
+  const keys = moods.map(moodToStyle).filter((k): k is StyleKey => !!k);
+  if (!keys.length) return null;
+  const out = Object.fromEntries(STYLE_GROUPS.map(g => [g.key, 0])) as Record<StyleGroupKey, number>;
+  for (const k of keys) { const g = groupOf(k); if (g !== 'point') out[g] += 1 / keys.length; }
+  return out;
+}

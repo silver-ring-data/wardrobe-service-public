@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { getSettings } from './settings';
 import { StyleRadar } from './StyleRadar';
-import { moodToStyle, groupOf, STYLE_GROUPS, STYLES, type StyleGroupKey } from '@/lib/styles';
+import { groupOf, prefGroups, STYLE_GROUPS, STYLES } from '@/lib/styles';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import type { Bar, Insights as Data } from '@/lib/insights';
 import type { Item } from '@/lib/wardrobe';
@@ -65,15 +65,6 @@ function Chips({ items, onOpen, note }: { items: { item: Item; note?: string }[]
       ))}
     </ul>
   );
-}
-
-/** 「내 정보」의 선호 분위기를 묶음 비율로 (고른 분위기를 고르게 나눈다) */
-function prefGroups(moods: string[]): Record<StyleGroupKey, number> | null {
-  const keys = moods.map(moodToStyle).filter((k): k is NonNullable<typeof k> => !!k);
-  if (!keys.length) return null;
-  const out = Object.fromEntries(STYLE_GROUPS.map(g => [g.key, 0])) as Record<StyleGroupKey, number>;
-  for (const k of keys) { const g = groupOf(k); if (g !== 'point') out[g] += 1 / keys.length; }
-  return out;
 }
 
 export function Insights({ data }: { data: Data }) {

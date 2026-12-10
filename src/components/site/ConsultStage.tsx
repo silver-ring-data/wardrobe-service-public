@@ -69,9 +69,10 @@ export type ShelfItem = { key: string; title: string; pic?: string; fresh: boole
  * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, closed }: {
+export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, closed, client }: {
   mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
   log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; closed?: boolean;
+  client?: { open: boolean; toggle: () => void };
 }) {
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
@@ -218,6 +219,8 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
             : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}</span>}
         </div>;
       })}
+      {/* 왼쪽 벽의 고객 카드꽂이: 누르면 고객 카드가 편지지 위에 덮인다. 그림이 오기 전에는 화면 글자만 둔다 */}
+      {client && <button type="button" className="stage-client" aria-expanded={client.open} onClick={client.toggle}>고객 카드</button>}
       {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
       <div className="stage-shelf">
         <ul ref={shelfRef}>{items.slice(0, fit).map(cell)}</ul>

@@ -34,6 +34,8 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TaskTab } from './ConsultTabs';
+import { ClientCard, type ClientProfile } from './ClientCard';
+import type { ClientBook } from '@/lib/insights';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -607,7 +609,8 @@ const shrink = async (f: File, side = 2048) => (await import('@/components/wardr
  * rehearsal: 리허설 (/ai/rehearsal). 예시 상담 없이 빈 상담에서 시작하고, 맡기면 몇 초 뒤 예시 결과가 도착해 다음 단계로 넘어갈 수 있다.
  * 저장 · 이미지 생성 · 작업자 호출을 하지 않는다 (live가 없을 때와 같다)
  */
-export function Consult({ items, wardrobe, live, rehearsal = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean }) {
+/** book: 고객 카드의 「옷장」 칸 (서버가 옷 속성으로 계산한다). 없으면 무대에 카드꽂이를 두지 않는다. bookDemo: 손님 칸에 예시 값을 쓴다 (로컬 모드 예시 화면) */
+export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDemo = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; book?: ClientBook; bookDemo?: boolean }) {
   const router = useRouter();
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
@@ -635,6 +638,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
   useEffect(() => { const p = readLS<{ stylist?: unknown; consult_memory?: unknown }>(KEYS.profile, {}); setBaseStylist(readStylist(p.stylist)); setConsent(readMemory(p.consult_memory) !== 'off'); }, []);
   const [stylistOpen, setStylistOpen] = useState(false);
+  const [clientOpen, setClientOpen] = useState(false);
   /** 상담 목록에서 ⋯ 메뉴를 연 줄: 상담 번호(보관 · 그룹 · 지우기) 또는 그룹 번호(이름 바꾸기 · 그룹 지우기) */
   const [rowMenu, setRowMenu] = useState<number | string | null>(null);
   useEffect(() => {
@@ -2170,7 +2174,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
   return (
     <div className="consult consult-final" data-layout="free" data-dock={(openId !== HOME && dockOn) || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} client={book && { open: clientOpen, toggle: () => setClientOpen(v => !v) }} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
@@ -2205,6 +2209,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false }: { items: R
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
       {/* 바깥은 자리와 기울기를 맡는다. 안쪽은 한 그림을 네 토막(깃대 → 깃털 셋)으로 나눠 마디마다 이어 붙여, 깃털이 휘며 흔들린다 */}
+      {/* 고객 카드: 대화 편지지 위에 덮인다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
+      {book && clientOpen && <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} onClose={() => setClientOpen(false)} />}
       <ConsultTabs tabs={taskTabs} feed={feed} gap={ANCHOR_GAP} />
       <span ref={penRef} className="desk-pen" aria-hidden="true">
         <span className="quill-seg"><span className="quill-seg"><span className="quill-seg"><span className="quill-seg" /></span></span></span>
