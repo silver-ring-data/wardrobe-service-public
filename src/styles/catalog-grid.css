@@ -139,7 +139,11 @@ body[data-floor="3"] .wall-frame:is(:hover, :focus-visible) { background: none; 
 body:not([data-floor="3"], [data-floor="4"]) .wall-col li[data-kind] .wall-frame::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(var(--kind), var(--kind)) 1; mix-blend-mode: multiply; opacity: .36; pointer-events: none; }
 .wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 16%, rgb(226 211 192 / .42)); }
 body[data-floor="3"] .wall-col li[data-kind] .wall-frame { background: none; }
-body[data-floor="3"] .wall-col li[data-kind] .wall-frame::before { background-color: color-mix(in srgb, var(--kind) 22%, transparent); background-blend-mode: multiply; }
+/* 3층: 아치 판(위 · 몸통)과 선반 그림을 같은 색으로 곱해 물들이고, 그림 모양으로 가려 그림 밖(투명한 곳)은 물들지 않게 한다 */
+body[data-floor="3"] .wall-col li[data-kind] { --tint: color-mix(in srgb, var(--kind) 30%, white); }
+body[data-floor="3"] .wall-col li[data-kind]::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; }
+body[data-floor="3"] .wall-col li[data-kind] .wall-frame::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; }
+body[data-floor="3"] .wall-col li[data-kind] .wall-frame::after { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; }
 body[data-floor="4"] .wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 14%, transparent); }
 .wall-col li[data-kind=misfit] .wall-photo { opacity: .5; filter: grayscale(.6) drop-shadow(4px 4px 3px var(--wall-ink)); }
 /* 4층 웨인스코팅(2026-12-09 주인 결정): 벽과 같은 색 몰딩 패널(wardrobe-panel-wainscot-v2, 원본 380 · 9분할 모서리 84)을 칸마다 하나 둔다.
