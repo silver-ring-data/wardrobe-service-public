@@ -219,8 +219,8 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       })}
       {/* 양 끝 벽: 편지 분류함과 그 양옆 벽등 한 쌍. 오른쪽은 같은 그림을 좌우로 뒤집어 대칭으로 건다 */}
       {[-1, 1].map(side => <div key={side} className="stage-wall-set" data-side={side > 0 ? 'r' : 'l'} style={{ ['--side' as string]: side }} aria-hidden="true">
-        <span className="stage-pigeonhole"><img src={`${ART}consult-pigeonhole-v1.webp`} alt="" draggable={false} /></span>
-        {[-1, 1].map(k => <span key={k} className="stage-sconce" style={{ ['--k' as string]: k }}><i /><img src={`${ART}consult-sconce-v1.webp`} alt="" draggable={false} /></span>)}
+        <span className="stage-pigeonhole"><img src={`${ART}consult-pigeonhole-v2.webp`} alt="" draggable={false} /></span>
+        {[-1, 1].map(k => <span key={k} className="stage-sconce" style={{ ['--k' as string]: k }}><i /><img src={`${ART}consult-sconce-v2.webp`} alt="" draggable={false} /></span>)}
       </div>)}
       {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
       <div className="stage-shelf">
@@ -250,7 +250,7 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       {/* 책상 위 물건: 명패 · 만년필 · 편지지 더미 (쓰는 자세에서는 펜을 손에 들고 있다) */}
       <span className="stage-nameplate" aria-hidden="true"><img src={`${ART}consult-desk-nameplate-v2.webp`} alt="" draggable={false} />{mark && <b>STYLIST · {mark}</b>}</span>
       <img className="stage-pen" src={`${ART}consult-desk-pen-v2.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
-      <img className="stage-bell" src={`${ART}consult-desk-bell-v1.webp`} alt="" draggable={false} />
+      <img className="stage-bell" src={`${ART}consult-desk-bell-v2.webp`} alt="" draggable={false} />
       <img className="stage-papers" src={`${ART}consult-desk-papers-v1.webp`} alt="" draggable={false} />
       {stylist?.open && stylist.card}
     </section>
