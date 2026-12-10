@@ -6,6 +6,15 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-10 코디 보드와 지난 상담 시안 (브랜치 `chore/remove-old-prototypes`)
+
+지우기 직전 커밋: `dcbbea3`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `src/components/site/CoordBoard.tsx` | 컨시어지 | 상담 말풍선 안에서 가진 옷 · 찜한 옷 · 없는 옷을 골라 담던 코디 보드 | 2026-12-09 옷 고르는 곳을 옷장으로 옮긴 뒤 불러오는 곳이 없다 ([ADR 0018](adr/0018-concierge-coord-board.md)) |
+| `src/components/site/Letters.tsx`, `/ai/letters`의 `?layout=free·bottom·column·bench` | 컨시어지 시안 | 확정 전 상담 화면 시안 네 가지 | 2026-11-27 시안 확정 뒤 쓰지 않는다. `/ai/letters`는 예시 상담(최종 화면)만 남긴다 |
+
 ## 2026-12-09 지난 결정 기록 (ADR 여섯 장, 브랜치 `docs/remove-old-adrs`)
 
 지우기 직전 커밋: `dbe283b`. 주인 결정으로 이미 다른 결정에 바뀌었거나 근거가 약해진 ADR을 지웠다. 아직 쓰는 기준은 다른 문서로 옮겼다.
