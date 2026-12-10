@@ -124,11 +124,11 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
 }
 
 /** 컨시어지 고객 카드의 「옷장」 칸에 넘길 값만 추린다 (옷 목록은 넘기지 않는다) */
-export type ClientBook = Pick<Insights, 'style' | 'outfitsBySeason' | 'undatedSeason' | 'prepared'> & {
+export type ClientBook = Pick<Insights, 'style' | 'outfitsBySeason' | 'prepared'> & {
   /** 아직 코디에 쓰지 않은 진열 옷 수 · 최근 12개월 들인 옷 수 */
   unused: number; recent: number;
 };
 export const clientBook = (x: Insights): ClientBook => ({
-  style: x.style, outfitsBySeason: x.outfitsBySeason, undatedSeason: x.undatedSeason, prepared: x.prepared,
+  style: x.style, outfitsBySeason: x.outfitsBySeason, prepared: x.prepared,
   unused: x.unused.length, recent: x.months.reduce((n, m) => n + m.count, 0),
 });

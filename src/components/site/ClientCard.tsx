@@ -3,7 +3,7 @@
 // 편지지 오른쪽 위 책상에 놓인 종이 한 장(.client-paper)이다. 접혀 있으면 머리에 고객 요약 세 줄(취향 · 스타일 · 옷장)만 보이고, 누르면 같은 폭으로 아래로 펼쳐
 // 「손님」(치수)과 「스타일」(레이더), 「옷장」(계절별 상의 · 하의 · 신발 수) 칸을 보인다. 요약에 적은 값은 아래 칸에 다시 적지 않는다.
 // 숫자는 서버가 옷 속성으로 계산해 넘기고(src/lib/insights.ts의 clientBook), AI를 부르지 않는다(docs/adr/0001).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
 import { getSettings } from './settings';
 import { StyleRadar } from './StyleRadar';
@@ -51,6 +51,15 @@ function summary(p: ClientProfile, book: ClientBook): string[] {
 
 export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProfile }) {
   const p = useProfile(demo);
+  // 카드 오른쪽 위 ⋯ 메뉴 (내 정보에서 고치기). 메뉴 밖을 누르면 닫는다
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [menu]);
   const filled = FIELDS.filter(([k]) => String(p[k] ?? '').trim() && p[k] !== '모름');
   const pref = prefGroups(p.moods ?? []);
   const st = book.style;
@@ -63,6 +72,11 @@ export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProf
     <details className="client-paper">
       <summary>
         <b>고객 카드</b>
+        {/* 요약 머리 안의 메뉴라 누를 때 카드가 펼쳐지거나 접히지 않게 막는다 */}
+        <span ref={menuRef} className="client-menu" onClick={e => e.preventDefault()}>
+          <button type="button" className="row-more" aria-label="고객 카드 메뉴" aria-expanded={menu} onClick={() => setMenu(v => !v)}>⋯</button>
+          {menu && <span className="row-pop" role="menu"><a role="menuitem" href="/profile?tab=size">내 정보에서 고치기</a></span>}
+        </span>
         <span className="client-summary">{summary(p, book).map(l => <span key={l}>{l}</span>)}</span>
       </summary>
       <div className="client-book">
@@ -71,7 +85,6 @@ export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProf
           {filled.length > 0
             ? <dl className="client-book-facts">{filled.map(([k, label, unit]) => <div key={k}><dt>{label}</dt><dd>{String(p[k])}{unit && <small>{unit}</small>}</dd></div>)}</dl>
             : <p className="client-book-empty">아직 적어 둔 치수가 없어요. 상담하며 알려 주시면 적어 둘게요.</p>}
-          <a className="text-link" href="/profile?tab=size">내 정보에서 고치기</a>
         </section>
         <section className="client-book-style" aria-label="스타일">
           <h3>스타일</h3>
@@ -88,7 +101,6 @@ export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProf
               <td>{x.dresses}</td>
             </tr>)}</tbody>
           </table>
-          {book.undatedSeason > 0 && <p className="client-book-note">계절이 적히지 않은 옷 {book.undatedSeason}벌은 세지 않았어요.</p>}
         </section>
       </div>
     </details>
