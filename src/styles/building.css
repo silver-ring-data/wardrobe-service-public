@@ -204,9 +204,13 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .building-layout .boutique-controls { display: flex; align-items: center; justify-content: center; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 /* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜 · 수거함 · 옷장 기록. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
 .building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
-.intake-button { display: grid; place-items: center; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
+.intake-button { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
 .intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
 .intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
+/* 찜 · 수거함 버튼 앞의 점: 진열 벽의 찜(황금빛) · 수거함(붉은빛) 액자 색과 같다(catalog-grid.css의 --held · --misfit) */
+.intake-button[data-kind]::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--kind-dot); }
+.intake-button[data-kind=held] { --kind-dot: var(--held); }
+.intake-button[data-kind=misfit] { --kind-dot: var(--misfit); }
 .building-layout .building-tools {
   order: 1; position: absolute; right: 20px; top: 50%; translate: 0 -50%; z-index: 2;
   display: flex; align-items: center; gap: 4px; width: auto; max-height: none; margin: 0; overflow: visible;

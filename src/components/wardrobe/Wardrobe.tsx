@@ -443,8 +443,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && (
         <div className="building-intake">
           {!readOnly && <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
-          <button type="button" className="intake-button" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
-          <button type="button" className="intake-button" aria-disabled="true" title="준비 중이에요">수거함</button>
+          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
+          <button type="button" className="intake-button" data-kind="misfit" aria-disabled="true" title="준비 중이에요">수거함</button>
           {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
           <a className="intake-button" href="/insights">옷장 기록</a>
         </div>

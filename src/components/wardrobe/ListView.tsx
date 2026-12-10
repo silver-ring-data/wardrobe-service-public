@@ -290,6 +290,8 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name}${kindOf(it) ? ` · ${KIND_LABEL[kindOf(it)!]}` : ''} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
+                        {/* Styling room에 담긴 옷 표시 */}
+                        {api.isSelected(it.id) && <span className="wall-check" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}
                       </button>
                     </li>
                   ))}
