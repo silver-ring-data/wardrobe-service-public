@@ -320,13 +320,9 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
-/* 양 끝 벽의 편지 분류함(150×84)과 벽등(28×52) 한 쌍. 무대 가운데에서 ±555px, 오른쪽은 그림만 좌우로 뒤집고 그림자 방향은 그대로 둔다. 벽등 위 벽에는 옅은 불빛이 번진다 */
-.stage-wall-set { position: absolute; left: calc(50% + var(--side) * 555px); bottom: calc(var(--stand) + 34px); width: 0; height: 0; }
-.stage-pigeonhole { position: absolute; left: -75px; bottom: 0; width: 150px; height: 84px; filter: var(--scene) var(--contact) var(--cast-near); }
-.stage-pigeonhole img, .stage-sconce img { display: block; width: 100%; height: 100%; }
-.stage-sconce img { position: relative; filter: var(--scene) var(--contact) var(--cast-near); }
-.stage-wall-set[data-side=r] .stage-pigeonhole img { transform: scaleX(-1); }
-.stage-sconce { position: absolute; left: calc(var(--k) * 106px - 14px); bottom: 26px; width: 28px; height: 52px; }
+/* 양 끝 벽의 벽등(28×52) 하나씩: 무대 가운데에서 ±555px. 벽등 위 벽에는 옅은 불빛이 번진다 */
+.stage-sconce { position: absolute; left: calc(50% + var(--side) * 555px - 14px); bottom: calc(var(--stand) + 60px); width: 28px; height: 52px; }
+.stage-sconce img { position: relative; display: block; width: 100%; height: 100%; filter: var(--scene) var(--contact) var(--cast-near); }
 .stage-sconce > i { position: absolute; left: -36px; right: -36px; top: -30px; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 236 200 / .55), transparent); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
 /* 의자 · 스타일리스트 그림자: 의자는 다른 물체와 같은 두 겹(--contact · --cast)이고, 아래가 책상에 가려진 그림이라 책상선 아래로 넘치는 그림자는 clip-path로 자른다(룩북 독서대와 같은 방법). 스타일리스트는 등받이와 책상에 진다 */
@@ -347,7 +343,9 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-walker img { height: 100%; width: auto; filter: var(--scene) var(--contact) drop-shadow(calc(8px * var(--flip)) 4px 3px rgb(0 0 0 / .32)); }
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
 .stage-walker img[hidden] { display: none; }
-/* 결과 상자를 문 앞에 내려놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 · 같은 배율 · 같은 층(의자 뒤, 화분 앞)이다 */
+/* 결과 상자를 문 앞에 내려놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 크기 · 같은 층(의자 뒤, 화분 앞)이다.
+   발(원본 y=472)을 문 앞 상자 바닥(.stage-parcels, --stand - 5px)에 맞춰 문 바로 앞에 선다 */
+.stage-runner { bottom: calc(var(--stand) - 7px); }
 /* 스타일리스트 뒤 벽의 글자(화면 글자, 갤러리 간판 「Maison Eun」과 같은 색 · 굵기). 귀에 일부가 가려지는 벽 간판이고, 상담 안에서는 누르면 빈 새 상담을 연다 */
 .stage-title { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); padding: 0; border: 0; background: none; font: 400 17px/1 'Cormorant Garamond', serif; letter-spacing: .42em; padding-left: .42em; text-transform: uppercase; white-space: nowrap; color: var(--wood-light); text-shadow: 0 1px 0 var(--white); }
 button.stage-title { cursor: pointer; }
@@ -805,9 +803,9 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .ref-handles { position: absolute; z-index: 5; right: 0; top: calc((100% + var(--stage-h)) / 2); transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; transition: right .35s cubic-bezier(.2, .7, .2, 1); }
 .ref-handle-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .consult-final[data-dock] .ref-handles { right: 340px; }
-.ref-hint { position: absolute; top: 50%; right: calc(100% + 12px); transform: translateY(-50%); display: flex; align-items: center; gap: 8px; font: 500 25px/1 'Noto Serif KR', serif; letter-spacing: .4em; color: var(--wood); white-space: nowrap; }
+.ref-hint { position: absolute; top: 50%; right: calc(100% + 26px); transform: translateY(-50%); display: flex; align-items: center; gap: 7px; font: 500 21px/1 'Noto Serif KR', serif; letter-spacing: .4em; color: var(--wood); white-space: nowrap; }
 .ref-hint-text { writing-mode: vertical-rl; text-orientation: upright; margin-bottom: -.4em; }
-.ref-hint-arrow { font-size: 22px; letter-spacing: 0; }
+.ref-hint-arrow { font-size: 19px; letter-spacing: 0; }
 /* 손잡이는 서랍과 같은 린넨 면이다(서랍처럼 그림 왼쪽의 오크 테두리는 밀어 내 보이지 않는다). 곧은 오른쪽 끝이 서랍에 붙고, 열린 칸은 조금 더 나온다 */
 .drawer-dock { position: relative; top: auto; right: auto; transform: none; width: 32px; height: auto; min-height: 92px; padding: 14px 0; display: grid; place-items: center; border-radius: 10px 0 0 10px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 12.5px/1 'Noto Serif KR', serif; letter-spacing: .14em; }
 /* 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점을 켠다 */

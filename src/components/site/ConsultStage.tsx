@@ -3,7 +3,7 @@
 // 벽은 룩북 벽 그림(salon-wall-tile)이고, 방 · 의자 · 소품은 투명 조각으로 얹는다.
 // 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 스타일리스트는 책상 뒤에 앉아 앞발을 책상에 올린다.
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
-// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 나와 문 바깥쪽 발치 바닥에 선물 상자를 내려놓고 들어간다.
+// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 상자를 들고 문 바깥쪽으로 걸어 나와 발치 바닥에 선물 상자를 내려놓고 돌아 들어간다.
 // 상자는 아직 열어 보지 않은 결과이고, 누르면 가장 최근 결과로 간다. 대화나 참고자료 서랍의 「받은 결과」 칸에서 보아도 상자가 사라진다.
 // 무대는 상담 전체를 다룬다: 팻말 · 상자는 어느 상담을 열어도 모든 상담(보관 제외)을 보인다.
 // 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 만년필과 편지지 더미가 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
@@ -13,18 +13,28 @@ import { DEPTS, type Dept } from './ConsultParts';
 const ART = '/interiors/';
 const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
-const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
+const DOORS: [Dept, number][] = [['pressing', -355], ['atelier', -195], ['studio', 195], ['private', 355]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 방 그림 판 번호 */
 const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };
-/** 결과 상자를 문 앞에 내려놓는 작업자와 그림 판 번호 (consult-staff-<이름>-<동작>-v<판>). 그림이 없는 작업실은 문만 열렸다 닫힌다 */
-const STAFF: Partial<Record<Dept, [string, number]>> = { pressing: ['squirrel', 1], atelier: ['fox', 2], studio: ['raccoon', 1], private: ['owl', 1] };
-/** 작업자 그림: 문에서 상자를 들고 나와 · 문 바깥쪽 발치에 내려놓고 · 손을 거둔다. 걷지 않는다. 숫자는 한 장을 보여 주는 시간(ms) */
-const S_DROP: [string, number][] = [['carry-pass', 260], ['place', 260], ['release', 220]];
-const STAFF_FRAMES = [...new Set(S_DROP.map(([f]) => f))];
-/** 문 앞에 쌓아 보이는 상자 수 (더 많아도 이만큼만 쌓는다) · 작업자가 문 가운데에서 상자 쪽으로 비켜서는 거리(px) */
+/**
+ * 결과 상자를 문 앞에 내려놓는 작업자: 이름 · 그림 판 번호(consult-staff-<이름>-<동작>-v<판>) · 내려놓은 상자 아래 가운데의 x(원본 520×480 판 기준).
+ * 그림은 오른쪽(문 바깥쪽)을 보고, 왼쪽 작업실이면 좌우를 뒤집는다. 그림이 없는 작업실은 문만 열렸다 닫힌다
+ */
+const STAFF: Partial<Record<Dept, [string, number, number]>> = { pressing: ['squirrel', 4, 373], atelier: ['fox', 4, 367], studio: ['raccoon', 4, 389], private: ['owl', 4, 395] };
+/** 작업자 그림 판의 표시 배율 (원본 520×480을 높이 110px로) */
+const STAFF_SCALE = 110 / 480;
+/** 문 가운데에서 문 앞 상자(.stage-parcels 첫 상자) 가운데까지 (px, letters.css와 맞춘다) */
+const PILE_X = 67;
+/** 작업자 동작 (숫자는 한 장을 보여 주는 시간 ms): 정면으로 걸어 나와 · 문 바깥쪽을 보고 서서 · 내려놓고 · 손을 거두고 · 뒷모습으로 돌아 들어간다 */
+const S_OUT: [string, number][] = [['carry-step-a', 150], ['carry-pass', 100], ['carry-step-b', 150], ['carry-pass', 100]];
+const S_DROP: [string, number][] = [['carry', 280], ['place', 320], ['release', 300]];
+const S_BACK: [string, number][] = [['return-step-a', 150], ['return-pass', 100], ['return-step-b', 150], ['return-pass', 100]];
+const STAFF_FRAMES = [...new Set([...S_OUT, ...S_DROP, ...S_BACK].map(([f]) => f))];
+/** 작업자가 문 가운데와 상자 자리 사이를 걷는 시간 (ms) */
+const STAFF_WALK = 800;
+/** 문 앞에 쌓아 보이는 상자 수 (더 많아도 이만큼만 쌓는다) */
 const PILE_MAX = 3;
-const DROP_SHIFT = 18;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
 /* 앉은 자세는 모두 기본 자세(0-v4) 위에 겹쳐 다시 그린 판이다: 자세마다 바뀌는 부분(눈 · 귀 · 펜 쥔 손 · 팔)만 다르다.
@@ -69,7 +79,7 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
   const [blink, setBlink] = useState<Seat>(0);
   const [ear, setEar] = useState(false);
   const [walk, setWalk] = useState<Walk | null>(null);
-  const [runner, setRunner] = useState<(Walk & { who: [string, number] }) | null>(null);
+  const [runner, setRunner] = useState<(Walk & { who: [string, number, number] }) | null>(null);
   const [pen, setPen] = useState<Seat>(4);
   const [out, setOut] = useState<Dept | null>(null);
   /** 문 앞에 내놓은 결과 수: 새 결과의 상자는 작업자가 내려놓은 뒤에 보인다 */
@@ -129,15 +139,22 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       const who = STAFF[doneDept];
       if (!who) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
       else {
-        // 작업자가 문을 열고 상자를 들고 나와 문 바깥쪽 발치에 내려놓고(손을 거두는 순간 상자가 보인다) 들어가 문을 닫는다
-        const from = DOOR_X[doneDept] + Math.sign(DOOR_X[doneDept]) * DROP_SHIFT;
-        let t = 200;
+        // 작업자가 문을 열고 상자를 들고 걸어 나와 문 바깥쪽 발치에 내려놓고(손을 거두는 순간 그림 속 상자 대신 문 앞 상자가 보인다),
+        // 돌아서 문 가운데로 걸어 들어가면 문을 닫는다. 서는 자리는 그림 속 상자가 문 앞 상자 자리에 오도록 정한다
+        const door = DOOR_X[doneDept], side = Math.sign(door);
+        const drop = door + side * (PILE_X - (who[2] - 260) * STAFF_SCALE);
+        const step = (seq: [string, number][], from: number, until: number) => { let t = from; for (let k = 0; t < until; k++) { const [f, ms] = seq[k % seq.length]; at(t, () => setRunner(r => r && { ...r, frame: f })); t += ms; } return t; };
         at(0, () => setOut(doneDept));
+        at(200, () => setRunner({ who, dept: doneDept, x: door, dur: 0, frame: S_OUT[0][0], door: false }));
+        at(240, () => setRunner(r => r && { ...r, x: drop, dur: STAFF_WALK }));
+        let t = step(S_OUT, 200, 240 + STAFF_WALK);
         for (const [f, ms] of S_DROP) {
-          at(t, () => setRunner({ who, dept: doneDept, x: from, dur: 0, frame: f, door: false }));
+          at(t, () => setRunner(r => r && { ...r, frame: f }));
           if (f === 'release') at(t, () => setShown(done!));
           t += ms;
         }
+        at(t, () => setRunner(r => r && { ...r, x: door, dur: STAFF_WALK }));
+        t = step(S_BACK, t, t + STAFF_WALK);
         at(t, () => setRunner(null)); at(t + 150, () => setOut(null));
       }
     }
@@ -172,7 +189,8 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
         const style = { ['--x' as string]: `${x}px` };
         const away = walk?.dept === d;
         const opened = (away && walk.door) || out === d;
-        const img = <img src={`${ART}consult-room-${d}-${opened ? 'open' : 'closed'}-v${ROOM_V[d]}.webp`} alt="" draggable={false} />;
+        // 열린 문 · 닫힌 문 그림을 둘 다 두고 보이기만 바꾼다 (주소를 바꾸면 새 그림을 그리는 동안 문이 잠깐 비어 보인다)
+        const img = <>{(['open', 'closed'] as const).map(k => <img key={k} src={`${ART}consult-room-${d}-${k}-v${ROOM_V[d]}.webp`} alt="" hidden={opened !== (k === 'open')} draggable={false} />)}</>;
         const pile = items.filter(it => it.fresh && it.dept === d).slice(0, PILE_MAX);
         return <div key={d} className="stage-room" style={style} data-side={x < 0 ? 'l' : 'r'}>
           {signs[d] && !away
@@ -184,15 +202,12 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
           </button>}
         </div>;
       })}
-      {/* 양 끝 벽: 편지 분류함과 그 양옆 벽등 한 쌍. 오른쪽은 같은 그림을 좌우로 뒤집어 대칭으로 건다 */}
-      {[-1, 1].map(side => <div key={side} className="stage-wall-set" data-side={side > 0 ? 'r' : 'l'} style={{ ['--side' as string]: side }} aria-hidden="true">
-        <span className="stage-pigeonhole"><img src={`${ART}consult-pigeonhole-v2.webp`} alt="" draggable={false} /></span>
-        {[-1, 1].map(k => <span key={k} className="stage-sconce" style={{ ['--k' as string]: k }}><i /><img src={`${ART}consult-sconce-v2.webp`} alt="" draggable={false} /></span>)}
-      </div>)}
+      {/* 양 끝 벽: 벽등 하나씩 대칭으로 건다 */}
+      {[-1, 1].map(side => <span key={side} className="stage-sconce" style={{ ['--side' as string]: side }} aria-hidden="true"><i /><img src={`${ART}consult-sconce-v2.webp`} alt="" draggable={false} /></span>)}
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다. 작업자는 일이 준비 중인 작업실 것만 */}
-      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{(Object.entries(STAFF) as [Dept, [string, number]][]).filter(([d]) => signs[d]).flatMap(([, [w, v]]) => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}-v${v}.webp`} alt="" />))}</div>}
-      {runner && <div className="stage-walker stage-runner" style={{ left: `calc(50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: runner.x < 0 ? -1 : 1 }}>
+      {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{(Object.entries(STAFF) as [Dept, [string, number, number]][]).filter(([d]) => signs[d]).flatMap(([, [w, v]]) => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}-v${v}.webp`} alt="" />))}</div>}
+      {runner && <div className="stage-walker stage-runner" style={{ left: `calc(50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: DOOR_X[runner.dept] < 0 ? -1 : 1 }}>
         {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who[0]}-${f}-v${runner.who[1]}.webp`} alt="" hidden={runner.frame !== f} draggable={false} />)}
       </div>}
       {walk && <div className="stage-walker" style={{ left: `calc(50% + ${walk.x}px)`, transitionDuration: `${walk.dur}ms`, ['--flip' as string]: flip ? -1 : 1 }}>

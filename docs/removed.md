@@ -192,3 +192,6 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | `consult-desk-tile-v1` · `-v2`, `consult-desk-edge-tile-v1` · `-v2` | 컨시어지 책상 | 색만 아이보리 쪽으로 옮긴 `-v3`으로 바꿈 |
 | `consult-notebook-{top,tile,bottom}-v2.webp` | 상담 목록 수첩 | 가죽 채도를 낮춘 `-v3`으로 바꿈 |
 | `consult-pigeonhole-v1` · `consult-sconce-v1` · `consult-desk-bell-v1` | GPT 원본 | 나무 색을 문에 맞춘 `-v2`로 바꿈 (원본은 `../wardrobe-handoff/art/`) |
+| `consult-pigeonhole-v2.webp`, 양 끝 벽등 한 쌍 중 하나 | 양 끝 벽의 편지 분류함과 그 양옆 벽등 | 주인이 분류함과 벽등 하나를 뺌. 벽등은 양 끝에 하나씩 남김 |
+| `consult-staff-{squirrel,owl,raccoon}-*-v1` · `consult-staff-fox-*-v2` (각 7장) | 결과 상자를 내려놓는 작업실 직원 | 선반 기준으로 그린 그림이라 토끼와 같은 결로 다시 그린 `-v4`(각 9장)로 바꿈 |
+| 진열 벽 꼬리표 `.wall-mark` (「찜」 · 「맞지 않음」, `ListView.tsx`의 `MARK`) | 찜한 옷 · 수거함 옷을 액자 위 글자로 구분 | 주인이 글자 대신 액자 색(찜 황금빛 · 수거함 붉은빛)으로 가르기로 함 |
