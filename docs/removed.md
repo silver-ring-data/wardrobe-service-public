@@ -177,3 +177,17 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 지운 것 | 하던 일 | 지운 이유 |
 |---|---|---|
 | `public/interiors/wardrobe-border-bottoms-v1.webp` · `wardrobe-border-dresses-v1.webp` | 옷장 2층 하의 · 원피스 면 액자 테두리 | 2층 네 면을 `wardrobe-border-outerwear-v1` 하나로 통일함 (`docs/screens/wardrobe.md`) |
+
+## 2026-12-10 컨시어지 무대 정리 (브랜치 `feat/stage-layout`)
+
+지우기 직전 커밋: `28b2ea1` (그림 일부는 더 앞 커밋 `0f3d3fa^`)
+
+| 지운 것 | 하던 일 | 지운 이유 |
+|---|---|---|
+| 결과 선반 (`ConsultStage.tsx`의 선반 칸 · 「전체」 펼침 · 꼬리표, `letters.css`의 `.stage-shelf` · `.shelf-*`), `public/interiors/consult-shelf-{cap-l,cap-r,tile,frame}-v1.webp` · `consult-door-box-open-v2.webp` | 오른쪽 벽 선반에 받은 결과를 상자 · 액자로 진열 | 무대를 대칭으로 두려고 문 아래 책상 위 작업실별 결과 함과 참고자료 서랍의 「받은 결과」 칸으로 옮김 |
+| `consult-stage-crown-tile-v1.webp` | 무대 위 몰딩 | 주인이 뺌 |
+| `consult-stage-floor-tile-v4.webp` | 무대 바닥 | 문 색 헤링본 `consult-stage-floor-herringbone-v2`로 바꿈 |
+| `consult-dock-tab-v1.webp` | Styling room 서랍 손잡이 탭 | 칸마다 손잡이를 두는 참고자료 서랍으로 바꿈 |
+| `consult-desk-tile-v1` · `-v2`, `consult-desk-edge-tile-v1` · `-v2` | 컨시어지 책상 | 색만 아이보리 쪽으로 옮긴 `-v3`으로 바꿈 |
+| `consult-notebook-{top,tile,bottom}-v2.webp` | 상담 목록 수첩 | 가죽 채도를 낮춘 `-v3`으로 바꿈 |
+| `consult-pigeonhole-v1` · `consult-sconce-v1` · `consult-desk-bell-v1` | GPT 원본 | 나무 색을 문에 맞춘 `-v2`로 바꿈 (원본은 `../wardrobe-handoff/art/`) |

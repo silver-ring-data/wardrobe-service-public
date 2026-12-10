@@ -1,34 +1,28 @@
 'use client';
 // 컨시어지 상단의 상담실 무대: 화면 폭 전체에 걸친 띠. 작업실 넷의 문과 가운데 담당 스타일리스트.
-// 벽은 룩북 벽 그림(salon-wall-tile)이고, 위 몰딩은 가로 반복 타일이다. 방 · 의자는 투명 조각으로 얹는다.
+// 벽은 룩북 벽 그림(salon-wall-tile)이고, 방 · 의자 · 소품은 투명 조각으로 얹는다.
 // 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 스타일리스트는 책상 뒤에 앉아 앞발을 책상에 올린다.
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
-// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 잠깐 열렸다 닫히고, 오른쪽 벽 선반에 리본 상자가 하나 올라간다.
-// 상자를 누르면 풀리며 그 결과로 가고, 그 자리에는 결과의 대표 사진 액자가 남는다.
+// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 나와 문 바로 아래 책상 위의 그 작업실 함에 결과를 넣는다.
+// 함에는 아직 열어 보지 않은 결과가 쌓이고, 함을 누르면 참고자료 서랍의 「받은 결과」 칸이 열린다.
 // 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 만년필과 편지지 더미가 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
-import { KindIcon, type KIND_ICON } from './ConciergeRequest';
 
 const ART = '/interiors/';
-/** 선반 칸의 꼬리표: 어느 작업실에서 온 결과인지 예전 컨시어지의 작업 표식(다리미 · 옷걸이 · 카메라 · 쇼핑백)으로 보인다 */
-const TAG: Record<Dept, keyof typeof KIND_ICON> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
 const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
 const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
-/** 방 그림 판 번호 (문 표식을 선반 꼬리표에 맞춘 방은 v2) */
+/** 방 그림 판 번호 */
 const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };
-/** 결과를 선반에 갖다 놓는 작업자와 그림 판 번호 (consult-staff-<이름>-<동작>-v<판>). 그림이 없는 작업실은 문만 열렸다 닫힌다 */
+/** 결과를 함에 넣는 작업자와 그림 판 번호 (consult-staff-<이름>-<동작>-v<판>). 그림이 없는 작업실은 문만 열렸다 닫힌다 */
 const STAFF: Partial<Record<Dept, [string, number]>> = { pressing: ['squirrel', 1], atelier: ['fox', 2], studio: ['raccoon', 1], private: ['owl', 1] };
-/** 작업자 그림: 상자 들고 걷기(오른쪽을 본다) · 올려놓기 · 손 거두기 · 돌아가기(왼쪽을 본다). 숫자는 한 장을 보여 주는 시간(ms) */
-const S_CARRY: [string, number][] = [['carry-step-a', 150], ['carry-pass', 100], ['carry-step-b', 150], ['carry-pass', 100]];
-const S_PLACE: [string, number][] = [['place', 240], ['release', 180]];
-const S_BACK: [string, number][] = [['return-step', 150], ['return-pass', 110]];
-const STAFF_FRAMES = [...new Set([...S_CARRY, ...S_PLACE, ...S_BACK].map(([f]) => f))];
-/** 작업자가 걷는 빠르기 (px/초)와 선반 앞에 서는 자리 (무대 가운데에서) */
-const STAFF_SPEED = 240;
-const SHELF_STOP = 200;
+/** 작업자 그림: 문에서 상자를 들고 나와 · 함에 넣고 · 손을 거둔다. 함이 문 바로 아래라 걷지 않는다. 숫자는 한 장을 보여 주는 시간(ms) */
+const S_DROP: [string, number][] = [['carry-pass', 260], ['place', 260], ['release', 220]];
+const STAFF_FRAMES = [...new Set(S_DROP.map(([f]) => f))];
+/** 함 하나에 쌓아 보이는 상자 수 (더 많아도 이만큼만 쌓는다) */
+const PILE_MAX = 3;
 /** 앉은 자세: 기본 · 반쯤 감은 눈 · 감은 눈 · 귀 기울이기 · 답장 쓰기 · 편지 내밀기 · 답장 쓰기(펜을 옮김 · 펜을 듦) */
 /* 모든 자세는 기본 자세(0)에서 뽑은 팔레트(design/palette/rabbit.json, npm run art:palette)로 색을 맞춘 판이다(번갈아 보여도 색이 깜빡이지 않게) */
 /* 앉은 자세는 모두 기본 자세(0-v4) 위에 겹쳐 다시 그린 판이다: 자세마다 바뀌는 부분(눈 · 귀 · 펜 쥔 손 · 팔)만 다르다.
@@ -52,25 +46,22 @@ const STOP = 70;
 type Walk = { dept: Dept; x: number; dur: number; frame: string; door: boolean };
 /** 지금 상담의 기록 수: 같은 상담에서 수가 늘면 새 일 · 새 말 · 새 결과로 본다 (상담을 바꾼 것은 치지 않는다). dept는 마지막으로 맡긴 작업실, doneDept는 마지막으로 끝난 작업실 */
 export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number; done: number; doneDept?: Dept; said: number };
-/** 결과가 올 때 문이 열려 있는 시간 · 상자를 풀 때 열린 상자를 보이는 시간 · 편지를 내미는 시간 (ms) */
+/** 결과가 올 때 문이 열려 있는 시간 · 편지를 내미는 시간 (ms) */
 const OUT_MS = 700;
-const UNWRAP_MS = 380;
 const GIVE_MS = 1200;
 /** 답이 「작성 중」 없이 바로 붙었을 때, 편지를 내밀기 전에 쓰는 자세를 보이는 시간 (ms). 답장 글은 기다리지 않고 바로 보인다 */
 const SCRIBBLE_MS = 1000;
 /** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
 const EAR_MS = 550;
-/** 선반 한 칸이 차지하는 폭 (가장 넓은 액자 44px + 간격 6px)과 선반 양 끝 여백. 선반 폭에 들어가는 만큼 놓고, 더 많으면 「전체」로 펼친다 */
-const SHELF_CELL = 50, SHELF_PAD = 28;
-/** 선반 한 칸: fresh면 아직 열어 보지 않은 리본 상자, 아니면 대표 사진(pic) 액자 */
+/** 받은 결과 하나: fresh면 아직 열어 보지 않은 결과(함에 상자로 쌓인다). 서랍의 「받은 결과」 칸도 같은 목록을 쓴다 */
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 결과 선반 (최근 것이 앞). log · writing · stylist · onHome: 상담 안에서만.
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 받은 결과 (최근 것이 앞). onTray: 함을 누르면(서랍의 「받은 결과」 칸을 연다). log · writing · stylist · onHome: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
-export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing, stylist, closed }: {
-  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onHome?: () => void;
+export function ConsultStage({ mark, signs, onOpen, shelf, onTray, onHome, log, writing, stylist, closed }: {
+  mark?: string; signs: Partial<Record<Dept, boolean>>; onOpen: (dept: Dept) => void; shelf: ShelfItem[]; onTray: (dept: Dept) => void; onHome?: () => void;
   log?: StageLog; writing?: boolean; stylist?: { open: boolean; toggle: () => void; card: ReactNode }; closed?: boolean;
 }) {
   const [blink, setBlink] = useState<Seat>(0);
@@ -79,25 +70,13 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
   const [runner, setRunner] = useState<(Walk & { who: [string, number] }) | null>(null);
   const [pen, setPen] = useState<Seat>(4);
   const [out, setOut] = useState<Dept | null>(null);
-  /** 선반에 내놓은 결과 수: 새 결과의 상자는 문이 열렸다 닫힌 뒤에 올라간다 */
+  /** 함에 넣은 결과 수: 새 결과의 상자는 작업자가 함에 넣은 뒤에 보인다 */
   const [shown, setShown] = useState(log?.done ?? 0);
   const [give, setGive] = useState(false);
   /** 답이 바로 붙어 「작성 중」이 없었을 때 잠깐 쓰는 자세. wrote: 마지막 답 뒤로 「작성 중」이 있었는지 */
   const [scribble, setScribble] = useState(false);
   const wrote = useRef(false);
   useEffect(() => { if (writing) wrote.current = true; }, [writing]);
-  const [unwrap, setUnwrap] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
-  /** 선반 폭에 들어가는 칸 수 (화면 폭에 따라 달라진다) */
-  const shelfRef = useRef<HTMLUListElement>(null);
-  const [fit, setFit] = useState(5);
-  useEffect(() => {
-    const ul = shelfRef.current;
-    if (!ul) return;
-    const ro = new ResizeObserver(() => setFit(Math.max(1, Math.floor((ul.clientWidth - SHELF_PAD + 6) / SHELF_CELL))));
-    ro.observe(ul);
-    return () => ro.disconnect();
-  }, []);
   const still = useRef(false);
   const timers = useRef<number[]>([]);
   const at = (ms: number, f: () => void) => { timers.current.push(window.setTimeout(f, ms)); };
@@ -148,18 +127,15 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       const who = STAFF[doneDept];
       if (!who) { at(0, () => setOut(doneDept)); at(OUT_MS, () => { setOut(null); setShown(done!); }); }
       else {
-        // 작업자가 문을 열고 나와 선반까지 상자를 들고 가서 올려놓고(손을 거두는 순간 상자가 선반에 보인다) 돌아가 문을 닫는다
-        const from = DOOR_X[doneDept], dur = Math.round(Math.abs(SHELF_STOP - from) / STAFF_SPEED * 1000);
-        let t = 0;
-        const step = (seq: [string, number][], until: number) => { for (let k = 0; t < until; k++) { const [f, ms] = seq[k % seq.length]; at(t, () => setRunner(w => w && { ...w, frame: f })); t += ms; } };
+        // 작업자가 문을 열고 상자를 들고 나와 바로 아래 함에 넣고(손을 거두는 순간 상자가 함에 보인다) 들어가 문을 닫는다
+        const from = DOOR_X[doneDept];
+        let t = 200;
         at(0, () => setOut(doneDept));
-        at(200, () => setRunner({ who, dept: doneDept, x: from, dur: 0, frame: S_CARRY[0][0], door: false }));
-        at(240, () => setRunner(w => w && { ...w, x: SHELF_STOP, dur }));
-        t = 240; step(S_CARRY, 240 + dur);
-        at(t, () => setRunner(w => w && { ...w, frame: S_PLACE[0][0] })); t += S_PLACE[0][1];
-        at(t, () => { setRunner(w => w && { ...w, frame: S_PLACE[1][0] }); setShown(done!); }); t += S_PLACE[1][1];
-        at(t, () => setRunner(w => w && { ...w, x: from }));
-        step(S_BACK, t + dur);
+        for (const [f, ms] of S_DROP) {
+          at(t, () => setRunner({ who, dept: doneDept, x: from, dur: 0, frame: f, door: false }));
+          if (f === 'release') at(t, () => setShown(done!));
+          t += ms;
+        }
         at(t, () => setRunner(null)); at(t + 150, () => setOut(null));
       }
     }
@@ -181,24 +157,8 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
   }, [talk, depts, mine, done, said]);
 
   const seat: Seat = ear ? 3 : give ? 5 : penning ? pen : blink;
-  // 문이 열렸다 닫히는 동안에는 새 상자(맨 앞 칸)를 아직 올리지 않는다
+  // 작업자가 함에 넣기 전에는 새 상자(맨 앞)를 아직 보이지 않는다
   const items = (done ?? 0) > shown && shelf[0]?.fresh ? shelf.slice(1) : shelf;
-  const openItem = (x: ShelfItem) => {
-    setAll(false);
-    if (x.fresh && !still.current) { setUnwrap(x.key); at(UNWRAP_MS, () => setUnwrap(k => (k === x.key ? null : k))); }
-    x.onOpen();
-  };
-  const cell = (x: ShelfItem) => {
-    const boxed = x.fresh || unwrap === x.key;
-    return <li key={x.key}>
-      <button type="button" className={boxed ? 'shelf-box' : 'shelf-frame'} title={x.fresh ? `${DEPTS[x.dept].ko}에서 온 결과: ${x.title}` : x.title} aria-label={x.fresh ? `새 결과 열기: ${x.title}` : `결과 보기: ${x.title}`} onClick={() => openItem(x)}>
-        {boxed
-          ? <img src={`${ART}consult-door-box-${unwrap === x.key ? 'open-' : ''}v2.webp`} alt="" draggable={false} />
-          : <>{x.pic ? <img className="shelf-pic" src={x.pic} alt="" draggable={false} /> : <span className="shelf-pic" />}<img className="shelf-frame-art" src={`${ART}consult-shelf-frame-v1.webp`} alt="" draggable={false} /></>}
-        <span className="shelf-tag" title={DEPTS[x.dept].ko}><KindIcon kind={TAG[x.dept]} /></span>
-      </button>
-    </li>;
-  };
   const flip = walk && DOOR_X[walk.dept] < 0;
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실" data-closed={closed || undefined}>
@@ -222,12 +182,6 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
         <span className="stage-pigeonhole"><img src={`${ART}consult-pigeonhole-v2.webp`} alt="" draggable={false} /></span>
         {[-1, 1].map(k => <span key={k} className="stage-sconce" style={{ ['--k' as string]: k }}><i /><img src={`${ART}consult-sconce-v2.webp`} alt="" draggable={false} /></span>)}
       </div>)}
-      {/* 선반은 결과가 없어도 늘 벽에 걸려 있다 */}
-      <div className="stage-shelf">
-        <ul ref={shelfRef}>{items.slice(0, fit).map(cell)}</ul>
-        {items.length > fit && <button type="button" className="shelf-all" aria-expanded={all} onClick={() => setAll(v => !v)}>전체 {items.length}</button>}
-        {all && <ul className="shelf-pop" aria-label="받은 결과 전체">{items.map(cell)}</ul>}
-      </div>
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다. 작업자는 일이 준비 중인 작업실 것만 */}
       {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{(Object.entries(STAFF) as [Dept, [string, number]][]).filter(([d]) => signs[d]).flatMap(([, [w, v]]) => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}-v${v}.webp`} alt="" />))}</div>}
@@ -252,6 +206,14 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
       <img className="stage-pen" src={`${ART}consult-desk-pen-v2.webp`} alt="" hidden={!walk && (seat === 4 || seat === 6 || seat === 7)} draggable={false} />
       <img className="stage-bell" src={`${ART}consult-desk-bell-v2.webp`} alt="" draggable={false} />
       <img className="stage-papers" src={`${ART}consult-desk-papers-v1.webp`} alt="" draggable={false} />
+      {/* 작업실마다 문 바로 아래 책상 위의 결과 함: 아직 열어 보지 않은 결과가 상자로 쌓인다 */}
+      {DOORS.map(([d, x]) => {
+        const pile = items.filter(it => it.fresh && it.dept === d);
+        return <button key={d} type="button" className="stage-tray" style={{ ['--x' as string]: `${x}px` }} data-n={Math.min(pile.length, PILE_MAX) || undefined}
+          title={pile.length ? `${DEPTS[d].ko}에서 온 새 결과 ${pile.length}개` : `${DEPTS[d].ko} 결과 함`} aria-label={`${DEPTS[d].ko} 결과 함${pile.length ? `, 새 결과 ${pile.length}개` : ''}: 받은 결과 보기`} onClick={() => onTray(d)}>
+          {pile.slice(0, PILE_MAX).map(it => <img key={it.key} src={`${ART}consult-door-box-v2.webp`} alt="" draggable={false} />)}
+        </button>;
+      })}
       {stylist?.open && stylist.card}
     </section>
   );

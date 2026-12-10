@@ -747,7 +747,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     const max = el.scrollHeight - el.clientHeight;
     return a ? Math.min(max, a.offsetTop - el.offsetTop - ANCHOR_GAP) : max;
   };
-  /** 선반에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
+  /** 받은 결과에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
   const landAt = useRef<number | null>(null);
   useLayoutEffect(() => {
     const el = feed.current;
@@ -2128,7 +2128,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     if (t) open(t.id);
   };
   /**
-   * 결과 선반: 받은 결과마다 한 칸. 아직 열어 보지 않은 결과는 리본 상자, 열어 본 결과는 대표 사진 액자다.
+   * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 함에 리본 상자로 쌓이고, 서랍의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
    * 「열어 봄」은 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
    * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다
    */
@@ -2156,7 +2156,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       writeLS(KEYS.seen, next); setSeenJobs(next); window.dispatchEvent(new Event(SEEN_EVENT));
     } else setOpenedLocal(xs => [...xs, `${t.id}:${i}`]);
   };
-  // 결과 선반은 어느 상담에서든 받은 결과를 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
+  // 받은 결과는 어느 상담에서든 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
   const shelfItems: ShelfItem[] = talks.filter(t => !shelf.archived.includes(t.id)).flatMap(t => t.msgs.flatMap((m, i) => {
     if (!resultAt(m)) return [];
     const cell: ShelfItem = { key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh: isFresh(t, i), dept: m.dept,
@@ -2182,7 +2182,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
   return (
     <div className="consult consult-final" data-layout="free" data-dock={dockOn || undefined} data-writing={penWriting || undefined}>
       {/* 담당 스타일리스트: 상담 안에서 무대의 스타일리스트를 누르면 이 상담의 담당을 바꾸는 카드가 열린다 */}
-      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
+      <ConsultStage mark={st.mark} closed={!!live?.status && !live.status.enabled} signs={stageSigns} onOpen={openStage} shelf={shelfItems} onTray={() => { setRefTab('results'); setDockOpen(true); }} log={stageLog} writing={openId !== HOME && lastMsg?.by === 'typing'} onHome={talk.msgs.length ? () => open(HOME) : undefined} stylist={openId === HOME ? undefined : { open: stylistOpen, toggle: () => setStylistOpen(v => !v), card: (
             <div className="client-card stylist-card" role="dialog" aria-label="담당 스타일리스트">
               <div className="client-card-head"><b>담당 스타일리스트</b><button type="button" className="quiet" onClick={() => setStylistOpen(false)}>닫기</button></div>
               <ul className="stylist-presets">
