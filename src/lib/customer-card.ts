@@ -5,15 +5,19 @@ import 'server-only';
 // 결과(result.card)에 상태를 남겨 상담 화면이 「적어 둘까요?」 · 「되돌리기」를 보인다.
 import { adminClient } from '@/lib/supabase/admin';
 import { readMemory } from '@/lib/stylist';
+import { MEMO_KEEP, MEMO_MAX, memosOf, today } from '@/lib/card-profile';
 
-export const CARD_KEYS = ['height', 'weight', 'top_size', 'waist', 'shoe', 'moods', 'avoid', 'personal_color'] as const;
+export const CARD_KEYS = ['height', 'weight', 'top_size', 'waist', 'shoe', 'moods', 'avoid', 'personal_color', 'interest', 'memos'] as const;
 export type CardKey = (typeof CARD_KEYS)[number];
-/** 목록 칸(좋아하는 것 · 피하는 것)은 더하고(add), 나머지는 바꾼다. from은 바꾸기 전 값 (되돌릴 때 쓴다) */
+/**
+ * 목록 칸(좋아하는 것 · 피하는 것 · 요즘 관심 · 상담 메모)은 더하고(add), 나머지는 바꾼다. from은 바꾸기 전 값 (되돌릴 때 쓴다).
+ * 요즘 관심을 더하면 interest_at(적은 날)을 오늘로 바꾸고, 상담 메모는 { text, at } 로 적는다
+ */
 export type CardChange = { key: CardKey; to: string; add?: boolean; from?: string };
 /** ask: 물어보는 중 · applied: 적음 · declined: 적지 않기로 함 · undone: 되돌림 */
 export type CardState = { state: 'ask' | 'applied' | 'declined' | 'undone'; changes: CardChange[] };
 
-const LIST: CardKey[] = ['moods', 'avoid'];
+const LIST: CardKey[] = ['moods', 'avoid', 'interest', 'memos'];
 const NUMBER: CardKey[] = ['height', 'weight', 'waist', 'shoe'];
 const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 const COLORS = ['봄 웜', '여름 쿨', '가을 웜', '겨울 쿨'];
@@ -24,7 +28,7 @@ export function cleanProfileChanges(raw: unknown): CardChange[] {
   for (const x of Array.isArray(raw) ? raw.slice(0, 8) : []) {
     const o = (x ?? {}) as Record<string, unknown>;
     const key = CARD_KEYS.find(k => k === o.key);
-    const to = String(o.to ?? '').trim().slice(0, 30);
+    const to = String(o.to ?? '').trim().slice(0, key === 'memos' ? MEMO_MAX : 30);
     if (!key || !to) continue;
     if (NUMBER.includes(key) && !/^\d{1,3}(\.\d)?$/.test(to)) continue;
     if (key === 'top_size' && !SIZES.includes(to)) continue;
@@ -52,6 +56,7 @@ const listOf = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 /** 지금 값과 견줘 실제로 바뀌는 것만 남기고 바꾸기 전 값을 붙인다 */
 function diff(profile: Record<string, unknown>, changes: CardChange[]): CardChange[] {
   return changes.flatMap(c => {
+    if (c.key === 'memos') return memosOf(profile.memos).some(m => m.text === c.to) ? [] : [c];
     if (c.add) return listOf(profile[c.key]).includes(c.to) ? [] : [c];
     const from = String(profile[c.key] ?? '');
     return from === c.to ? [] : [{ ...c, from }];
@@ -61,6 +66,12 @@ function diff(profile: Record<string, unknown>, changes: CardChange[]): CardChan
 function apply(profile: Record<string, unknown>, changes: CardChange[], undo = false): Record<string, unknown> {
   const next = { ...profile };
   for (const c of changes) {
+    if (c.key === 'memos') {
+      const left = memosOf(next.memos).filter(m => m.text !== c.to);
+      next.memos = undo ? left : [...left, { text: c.to, at: today() }].slice(-MEMO_KEEP);
+      continue;
+    }
+    if (c.key === 'interest' && !undo) next.interest_at = today();
     if (c.add) next[c.key] = undo ? listOf(next[c.key]).filter(v => v !== c.to) : [...listOf(next[c.key]), c.to];
     else next[c.key] = undo ? c.from ?? '' : c.to;
   }

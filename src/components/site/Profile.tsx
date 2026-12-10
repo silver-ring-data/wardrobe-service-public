@@ -1,13 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { MOODS } from '@/lib/wardrobe';
+import { AVOID, MOODS } from '@/lib/wardrobe';
 import { BODY_FIELDS } from '@/lib/measures';
 import { MEMORY_MODES, STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type MemoryMode, type Stylist } from '@/lib/stylist';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
 
-const AVOID = ['크롭 기장', '미니 기장', '오버핏', '와이드 팬츠', '형광 컬러', '오프숄더'];
 type ProfileData = Record<string, unknown> & { moods?: string[]; avoid?: string[]; stylist?: unknown; consult_memory?: unknown };
 
 /** 내 정보 탭. 주소의 ?tab= 으로 바로 열 수 있다(컨시어지의 「내 정보에서 기본 담당 정하기」 등) */
@@ -56,7 +55,8 @@ export function Profile() {
     e.preventDefault();
     // 숨은 탭의 칸도 폼에 남아 있어 한 번에 저장된다
     const data = { ...Object.fromEntries(new FormData(e.currentTarget)), moods, avoid, stylist, consult_memory: memory };
-    writeLS(KEYS.profile, data);
+    // 이 화면에 없는 칸(고객 카드의 요즘 관심 · 상담 메모)은 그대로 둔다. 서버도 칸끼리 합쳐 적는다
+    writeLS(KEYS.profile, { ...readLS<ProfileData>(KEYS.profile, {}), ...data });
     if (store !== 'sync') return setMsg('아카이브 대신 이 브라우저에 적어 두었어요.');
     setMsg('저장하는 중…');
     putSettings({ profile: data }).then(ok => setMsg(ok ? '내 정보를 저장했어요. 다른 기기에서도 같아요.' : '아카이브에 남기지 못했어요. 잠시 뒤에 다시 눌러 주세요.'));
@@ -91,11 +91,11 @@ export function Profile() {
 
           <section className="form-section" role="tabpanel" hidden={tab !== 'style'}>
             <h2>좋아하는 분위기</h2><p>지금 내가 입고 싶은 스타일을 골라보세요.</p>
-            {chips(MOODS, moods, setMoods)}
+            {chips([...MOODS, ...moods.filter(v => !MOODS.includes(v))], moods, setMoods)}
             <label className="field">내 말로 표현하면<input name="style_note" placeholder="예: 단정하면서도 여리여리한 느낌" /></label>
             <label className="field">퍼스널 컬러<select name="personal_color" defaultValue="모름">{['모름', '봄 웜', '여름 쿨', '가을 웜', '겨울 쿨'].map(s => <option key={s}>{s}</option>)}</select></label>
             <h2 className="sub-head">피하고 싶은 스타일</h2><p>컨시어지가 코디를 고를 때 이런 스타일은 피해요.</p>
-            {chips(AVOID, avoid, setAvoid)}
+            {chips([...AVOID, ...avoid.filter(v => !AVOID.includes(v))], avoid, setAvoid)}
           </section>
 
           <section className="form-section" role="tabpanel" hidden={tab !== 'stylist'}>
