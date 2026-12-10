@@ -68,7 +68,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 옷장 `/wardrobe` (진열·목록·Styling room·새 옷 넣기) | `src/components/wardrobe/`, `src/styles/boutique.css`·`building.css`·`room-tabs.css`·`catalog-grid.css`·`filters.css` | `docs/screens/wardrobe.md` |
 | 컨시어지 `/ai` (상담) · `/ai/classic` (예전 방 네 칸) | `src/components/site/Consult.tsx`·`ConsultParts.tsx`·`consult-jobs.ts`, `src/styles/letters.css` · 예전: `AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css` · 서버 `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts` | `docs/screens/concierge.md` |
 | 룩북 `/lookbook` | `src/components/site/Lookbook.tsx`·`LookBoard.tsx`·`LookShot.tsx` | `docs/screens/lookbook.md` |
-| 소비 패턴 `/insights` | `src/components/site/Insights.tsx`, `src/lib/insights.ts`, `src/styles/insights.css` | `docs/screens/insights.md` |
+| 소비 패턴 `/insights` (메뉴에 없음, 컨시어지 고객 카드로 옮기는 중) | `src/components/site/Insights.tsx`·`StyleRadar.tsx`, `src/lib/insights.ts`, 스타일 분류 `src/lib/styles.ts`, `src/styles/insights.css` | `docs/screens/insights.md` |
 | 상단 메뉴·화면 설정 | `src/components/site/SiteHeader.tsx`(루트 레이아웃에서 한 번만 그린다), `src/app/settings-actions.ts`, `theme.ts` | `docs/contracts.md` |
 | 옷·룩북 서버 액션, 링크 읽기 | `src/app/actions.ts`, `src/app/ai-actions.ts`, `src/lib/ai/` | |
 | 옷 속성 선택지·필터 | `src/lib/attr-options.ts`, `src/lib/item-filter.ts`, `src/lib/styling-fields.ts` | `docs/screens/wardrobe.md` |
