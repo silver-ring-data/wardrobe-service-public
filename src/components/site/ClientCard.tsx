@@ -1,6 +1,6 @@
 'use client';
 // 컨시어지 고객 카드 (docs/screens/concierge.md의 「고객 카드 펼침」, 이슈 #149).
-// 편지지 오른쪽 위 책상에 놓인 종이(.client-paper)를 누르면 펼친다. 칸은 「손님」(상담에서 쌓인 치수 · 취향과 스타일)과 「옷장」(계절마다 모자란 종류) 둘이다.
+// 수첩과 편지지 사이 책상에 놓인 종이(.client-paper)를 누르면 펼친다. 칸은 「손님」(상담에서 쌓인 치수 · 취향과 스타일)과 「옷장」(계절마다 모자란 종류) 둘이다.
 // 숫자는 서버가 옷 속성으로 계산해 넘기고(src/lib/insights.ts의 clientBook), AI를 부르지 않는다(docs/adr/0001).
 import { useEffect, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';

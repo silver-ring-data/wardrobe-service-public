@@ -2279,7 +2279,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       <nav className="ref-handles" aria-label="Styling room">
         <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
       </nav>
-      {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장. 접혀 있다가 누르면 펼친다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
+      {/* 고객 카드: 수첩과 편지지 사이 책상에 놓인 종이 한 장. 접혀 있다가 누르면 펼친다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
       {book && <details className="client-paper">
         <summary>고객 카드</summary>
         <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />
