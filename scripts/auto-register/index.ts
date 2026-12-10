@@ -457,7 +457,7 @@ const PROFILE_CHANGES_SCHEMA = {
 const CARD_RULE = '- profile_changes: 주인이 이번 글에서 자기 치수 · 취향을 새로 밝혔을 때만 적는다(없으면 빈 배열). key는 height(키 cm) · weight(몸무게 kg) · top_size(XS·S·M·L·XL) · waist(허리 inch) · shoe(신발 mm) · moods(좋아하는 분위기·색·옷, 한 항목에 하나) · avoid(피하는 것, 한 항목에 하나) · personal_color(봄 웜·여름 쿨·가을 웜·겨울 쿨) · interest(요즘 관심 있는 스타일·옷, 한 항목에 하나. 「요즘 ○○에 꽂혔어요」처럼 지금 끌린다고 말했을 때) · memos(앞으로 상담에 기억해 둘 주인의 말을 주인이 한 말 그대로 60자 이내 한 줄로. 추측이나 해석은 적지 않는다) 중 하나. to는 숫자 또는 짧은 낱말(memos는 한 줄). 「3kg 빠졌어요」처럼 차이만 말하면 주인의 스타일 정보에 있는 지금 값으로 계산하고, 계산할 수 없으면 적지 않는다';
 
 /** 주인의 스타일 정보를 따르는 순서 (고객 카드, docs/screens/concierge.md) */
-const STYLE_ORDER_RULE = '- 주인의 스타일 정보는 이 순서로 따른다: avoid(비선호)는 늘 쓰지 않는다 → interest(요즘 관심, interest_at에 적은 날)를 먼저 살린다 → moods(선호)와 personal_color를 참고한다 → 옷장 목록에 많은 스타일은 예전 구매일 뿐이라 참고만 한다. 요즘 관심과 선호가 부딪치면 어느 쪽을 따랐는지 reason에 한 줄로 밝힌다. memos는 주인이 상담에서 직접 한 말이다';
+const STYLE_ORDER_RULE = '- 주인의 스타일 정보는 이 순서로 따른다: avoid(비선호)는 늘 쓰지 않는다 → interest(요즘 관심)를 먼저 살린다 → moods(선호)와 personal_color를 참고한다 → 옷장 목록에 많은 스타일은 예전 구매일 뿐이라 참고만 한다. 요즘 관심과 선호가 부딪치면 어느 쪽을 따랐는지 reason에 한 줄로 밝힌다. memos는 주인이 상담에서 직접 한 말이다';
 
 // ── AI 작업함: 살까 말까 ─────────────────────────────
 type Job = {

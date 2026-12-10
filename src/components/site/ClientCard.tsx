@@ -1,21 +1,22 @@
 'use client';
 // 컨시어지 고객 카드 (docs/screens/concierge.md의 「고객 카드」, 이슈 #149).
-// 편지지 오른쪽 위 책상에 놓인 종이 한 장(.client-paper)이다. 접혀 있으면 머리에 요즘 관심 · 선호 · 비선호 세 줄이 보이고,
-// 누르면 같은 폭으로 아래로 펼쳐 상담 메모(주인이 직접 한 말과 적은 날)를 보인다.
+// 편지지 오른쪽 위 책상에 놓인 종이 두 장이다. 앞 종이(.client-paper)는 요즘 관심 · 선호 · 비선호 세 줄이고,
+// 누르면 뒤에 숨어 있던 메모지(.client-memos, 상담 메모: 주인이 직접 한 말)가 아래로 미끄러져 나온다. 적은 날은 저장만 하고 보이지 않는다
+// (오래전에 적은 취향도 지금과 같을 수 있어 날짜로 최신인지 가리지 않는다, 2026-12-10 주인 결정).
 // 통계(가진 옷 스타일 · 계절별 수)는 싣지 않는다: 예전에 많이 산 것이 지금 원하는 것과 다를 수 있어, 옷장 기록(/insights)에서 따로 본다.
 // 치수는 내 정보에만 둔다. 고치기는 ⋯ 메뉴의 「바로 고치기」나 대화창의 「고객 카드」 버튼(edit)으로 연다.
 import { useEffect, useRef, useState } from 'react';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { loadCard, saveCard } from '@/app/settings-actions';
 import { AVOID, MOODS } from '@/lib/wardrobe';
-import { CHIP_KEEP, CHIP_MAX, MEMO_MAX, cardOf, dayLabel, today, type CardProfile } from '@/lib/card-profile';
+import { CHIP_KEEP, CHIP_MAX, MEMO_MAX, cardOf, today, type CardProfile } from '@/lib/card-profile';
 import { askConfirm } from './ConfirmDialog';
 
 const EMPTY = '아직 듣지 못했어요';
 /** 칸: [키, 이름, 고르기 칸, 직접 적기 예시] */
 const ROWS = [['interest', '요즘 관심', [], '예: 정장룩'], ['moods', '선호', MOODS, '예: 초록'], ['avoid', '비선호', AVOID, '예: 핑크']] as const;
 type ChipKey = (typeof ROWS)[number][0];
-/** 요약 줄 앞 표시: 선호 ○ · 비선호 ✕ (글자색도 칸마다 다르다, letters.css의 .client-summary) */
+/** 요약 줄 앞 표시: 선호 ○ · 비선호 ✕. 이름 글자는 화면에 적지 않는다(읽기 도구에만). 글자색도 칸마다 다르다(letters.css의 .client-summary) */
 const MARK: Partial<Record<ChipKey, string>> = { moods: '○', avoid: '✕' };
 
 /** sync: DB에 고칠 수 있음(주인) · guest: 보기만 · local: 이 브라우저에 적음 · demo: 예시 화면(저장하지 않음) */
@@ -40,7 +41,7 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CardProfile>(card);
   const [msg, setMsg] = useState('');
-  const paper = useRef<HTMLDetailsElement>(null);
+  const paper = useRef<HTMLDivElement>(null);
   // 카드 오른쪽 위 ⋯ 메뉴. 메뉴 밖을 누르면 닫는다
   const [menu, setMenu] = useState(false);
   const menuRef = useRef<HTMLSpanElement>(null);
@@ -50,11 +51,11 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [menu]);
-  // 고치기를 열면 지금 값으로 시작하고, 카드를 펼쳐 보이게 한다
+  // 고치기를 열면 지금 값으로 시작하고, 카드가 보이게 한다
   useEffect(() => {
     if (!edit) return;
     /* eslint-disable react-hooks/set-state-in-effect -- 고치기를 여는 순간의 값을 옮긴다 */
-    setDraft(card); setMsg(''); setOpen(true);
+    setDraft(card); setMsg('');
     /* eslint-enable react-hooks/set-state-in-effect */
     paper.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [edit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,32 +74,37 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
   };
 
   return (
-    <details ref={paper} className="client-paper" open={open} data-edit={edit || undefined} onToggle={e => setOpen(e.currentTarget.open)}>
-      {/* 고치는 중에는 머리를 눌러도 접지 않는다 */}
-      <summary onClick={e => { if (edit) e.preventDefault(); }}>
-        <b>고객 카드</b>
-        {/* 요약 머리 안의 메뉴라 누를 때 카드가 펼쳐지거나 접히지 않게 막는다 */}
-        <span ref={menuRef} className="client-menu" onClick={e => e.preventDefault()}>
+    <div ref={paper} className="client-desk" data-open={(open && !edit) || undefined} data-edit={edit || undefined}>
+      {/* 앞 종이: 고객 카드 요약. 누르면 뒤에 있던 상담 메모 종이가 아래로 미끄러져 나온다 */}
+      <section className="client-paper" aria-label="고객 카드">
+        {/* 요약 머리 안의 메뉴. 메뉴를 눌러도 메모 종이가 열리거나 닫히지 않는다 */}
+        <span ref={menuRef} className="client-menu">
           <button type="button" className="row-more" aria-label="고객 카드 메뉴" aria-expanded={menu} onClick={() => setMenu(v => !v)}>⋯</button>
           {menu && <span className="row-pop" role="menu">
             {canEdit && !edit && <button type="button" role="menuitem" onClick={() => { setMenu(false); onEdit(true); }}>바로 고치기</button>}
             <a role="menuitem" href="/profile?tab=style">내 정보에서 고치기</a>
           </span>}
         </span>
-        {!edit && <span className="client-summary">
-          {ROWS.map(([k, label]) => (
-            <span key={k} data-row={k}><em><i aria-hidden="true">{MARK[k]}</i>{label}</em><span>{card[k].length ? card[k].join(' · ') : EMPTY}{k === 'interest' && card.interest.length > 0 && card.interest_at && <small>{dayLabel(card.interest_at)}에 적음</small>}</span></span>
-          ))}
-        </span>}
-      </summary>
-      {edit ? <CardEditor draft={draft} setDraft={setDraft} canEdit={canEdit} msg={msg} onCancel={() => onEdit(false)} onSave={() => void save()} />
-        : <section className="client-memos" aria-label="상담 메모">
-          <h3>상담 메모</h3>
-          {card.memos.length
-            ? <ul>{[...card.memos].reverse().map((m, i) => <li key={i}><p>{m.text}</p>{m.at && <time dateTime={m.at}>{dayLabel(m.at)}</time>}</li>)}</ul>
-            : <p className="client-empty">상담 중에 하신 말씀 가운데 기억해 둘 것을 적어 둘게요.</p>}
-        </section>}
-    </details>
+        {edit ? <>
+          <b className="client-title">고객 카드</b>
+          <CardEditor draft={draft} setDraft={setDraft} canEdit={canEdit} msg={msg} onCancel={() => onEdit(false)} onSave={() => void save()} />
+        </> : <button type="button" className="client-face" aria-expanded={open} aria-controls="client-memos" onClick={() => setOpen(v => !v)}>
+          <b className="client-title">고객 카드</b>
+          <span className="client-summary">
+            {ROWS.map(([k, label]) => (
+              <span key={k} data-row={k}>{MARK[k] ? <em title={label}><i aria-hidden="true">{MARK[k]}</i><span className="sr-only">{label}</span></em> : <em>{label}</em>}<span>{card[k].length ? card[k].join(' · ') : EMPTY}</span></span>
+            ))}
+          </span>
+        </button>}
+      </section>
+      {/* 뒤 종이: 상담 메모. 닫혀 있으면 앞 종이 뒤에 숨어 있다 */}
+      {!edit && <section id="client-memos" className="client-memos" aria-label="상담 메모" inert={!open}>
+        <h3>상담 메모</h3>
+        {card.memos.length
+          ? <ul>{[...card.memos].reverse().map((m, i) => <li key={i}><p>{m.text}</p></li>)}</ul>
+          : <p className="client-empty">상담 중에 하신 말씀 가운데 기억해 둘 것을 적어 둘게요.</p>}
+      </section>}
+    </div>
   );
 }
 

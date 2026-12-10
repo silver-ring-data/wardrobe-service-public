@@ -34,10 +34,3 @@ export function cardOf(p: Record<string, unknown> | undefined): CardProfile {
     memos: memosOf(x.memos).map(m => ({ text: m.text.slice(0, MEMO_MAX), at: /^\d{4}-\d{2}-\d{2}$/.test(m.at) ? m.at : '' })).slice(-MEMO_KEEP),
   };
 }
-
-/** 날짜 표시: 「12월 10일」, 올해가 아니면 「2025년 12월 10일」 */
-export function dayLabel(iso: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  return `${y === Number(today().slice(0, 4)) ? '' : `${y}년 `}${m}월 ${d}일`;
-}

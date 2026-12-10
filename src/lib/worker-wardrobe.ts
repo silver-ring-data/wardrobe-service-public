@@ -34,14 +34,14 @@ export async function wardrobeBriefs() {
 }
 
 /**
- * 코디 판단에 참고할 내 정보 (스타일 메모 · 요즘 관심과 적은 날 · 선호 분위기 · 피하는 것 · 퍼스널 컬러 · 체형 메모 · 최근 상담 메모).
- * 사이즈 숫자는 넣지 않는다. 고객 카드 칸은 card-profile.ts의 cardOf로 다듬어 넣는다
+ * 코디 판단에 참고할 내 정보 (스타일 메모 · 요즘 관심 · 선호 분위기 · 피하는 것 · 퍼스널 컬러 · 체형 메모 · 최근 상담 메모).
+ * 사이즈 숫자와 고객 카드의 적은 날은 넣지 않는다(오래전 취향도 지금과 같을 수 있다). 고객 카드 칸은 card-profile.ts의 cardOf로 다듬어 넣는다
  */
 export async function styleProfile(): Promise<Record<string, unknown>> {
   const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
   const card = cardOf(p);
-  const all = { style_note: p.style_note, interest: card.interest, interest_at: card.interest.length ? card.interest_at : '', moods: card.moods, avoid: card.avoid, personal_color: p.personal_color, body_note: p.body_note, memos: card.memos.slice(-MEMO_PROMPT) };
+  const all = { style_note: p.style_note, interest: card.interest, moods: card.moods, avoid: card.avoid, personal_color: p.personal_color, body_note: p.body_note, memos: card.memos.slice(-MEMO_PROMPT).map(m => m.text) };
   return Object.fromEntries(Object.entries(all).filter(([, v]) => v !== undefined && v !== '' && !(Array.isArray(v) && !v.length)));
 }
 
