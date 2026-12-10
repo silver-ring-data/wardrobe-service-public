@@ -202,9 +202,9 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 /* 상단 메뉴 한 줄: 층 탭은 가운데, 도구 아이콘은 오른쪽 끝. */
 body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .building-layout .boutique-controls { display: flex; align-items: center; justify-content: center; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
-/* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
+/* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜 · 수거함 · 옷장 기록. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
 .building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
-.intake-button { flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
+.intake-button { display: grid; place-items: center; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
 .intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
 .intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
 .building-layout .building-tools {
@@ -215,7 +215,6 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
   position: relative; display: grid; place-items: center; width: 34px; height: 34px; padding: 0;
   border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
-.tool-record { color: inherit; }
 .tool-icon .filter-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; background: #4d3b2c; color: #fff; font-size: 9px; line-height: 14px; }
 .building-layout .tool-modes { padding: 2px; margin: 0 4px; }
 .building-layout .tool-modes button { display: grid; place-items: center; padding: 6px 9px; }
