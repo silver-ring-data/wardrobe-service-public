@@ -34,8 +34,8 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TaskTab } from './ConsultTabs';
-import { ClientCard, type ClientProfile } from './ClientCard';
-import type { ClientBook } from '@/lib/insights';
+import { ClientCard } from './ClientCard';
+import type { CardProfile } from '@/lib/card-profile';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
@@ -323,12 +323,12 @@ const daysAgo = (n: number) => { const d = new Date(); d.setDate(d.getDate() - n
 /** 상담 시작일 안내: 2026년 11월 27일 목요일 */
 const dayLine = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
-/** 고객 카드: 「내 정보」에 있는 칸. weight는 새로 더하는 칸이다 */
-type ProfileKey = 'height' | 'weight' | 'top_size' | 'waist' | 'shoe' | 'moods' | 'avoid' | 'personal_color';
-const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '좋아하는 것', avoid: '피하는 것', personal_color: '퍼스널 컬러' };
+/** 고객 카드: 「내 정보」에 있는 칸 (customer-card.ts의 CARD_KEYS). 상담 메모(memos)는 주인이 직접 한 말 한 줄이다 */
+type ProfileKey = 'height' | 'weight' | 'top_size' | 'waist' | 'shoe' | 'moods' | 'avoid' | 'personal_color' | 'interest' | 'memos';
+const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '선호', avoid: '비선호', personal_color: '퍼스널 컬러', interest: '요즘 관심', memos: '상담 메모' };
 const PROFILE_UNIT: Partial<Record<ProfileKey, string>> = { height: 'cm', weight: 'kg', waist: 'inch', shoe: 'mm' };
 type Profile = Record<ProfileKey, string | string[]>;
-const PROFILE_DEMO: Profile = { height: '163', weight: '55', top_size: 'S', waist: '26', shoe: '230', moods: ['단정한', '여리여리한'], avoid: ['짧은 기장', '핑크'], personal_color: '여름 쿨' };
+const PROFILE_DEMO: Profile = { height: '163', weight: '55', top_size: 'S', waist: '26', shoe: '230', moods: ['단정한', '여리여리한'], avoid: ['짧은 기장', '핑크'], personal_color: '여름 쿨', interest: ['정장룩'], memos: ['회사에 셔츠를 자주 입어요', '초록은 아직 없어서 한 벌 들이고 싶어요'] };
 /** 바뀌는 값 하나. 목록 칸(좋아하는 것 · 피하는 것)은 더한다 */
 type Change = { key: ProfileKey; from?: string; to: string; add?: boolean };
 
@@ -613,8 +613,8 @@ const shrink = async (f: File, side = 2048) => (await import('@/components/wardr
  * rehearsal: 리허설 (/ai/rehearsal). 예시 상담 없이 빈 상담에서 시작하고, 맡기면 몇 초 뒤 예시 결과가 도착해 다음 단계로 넘어갈 수 있다.
  * 저장 · 이미지 생성 · 작업자 호출을 하지 않는다 (live가 없을 때와 같다)
  */
-/** book: 고객 카드의 「옷장」 칸 (서버가 옷 속성으로 계산한다). 없으면 무대에 카드꽂이를 두지 않는다. bookDemo: 손님 칸에 예시 값을 쓴다 (로컬 모드 예시 화면) */
-export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDemo = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; book?: ClientBook; bookDemo?: boolean }) {
+/** cardDemo: 고객 카드에 예시 값을 쓴다 (로컬 모드 예시 화면) */
+export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; cardDemo?: boolean }) {
   const router = useRouter();
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
@@ -636,7 +636,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
   const [profile, setProfile] = useState<Profile>(PROFILE_DEMO);
   // 「내 정보」의 「상담에서 알게 된 정보 저장」 설정. 꺼져 있으면 적지도 묻지도 않는다
   const [consent, setConsent] = useState(true);
-  const [recent, setRecent] = useState<ProfileKey[]>([]);
+  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」 · 대화창의 「고객 카드」 버튼)
+  const [cardEdit, setCardEdit] = useState(false);
+  // 예시 화면의 고객 카드 값: 예시 대화에서 알아들은 값이 바로 보이게 profile에서 만든다
+  const demoCard = useMemo<CardProfile>(() => ({
+    interest: profile.interest as string[], interest_at: daysAgo(12), moods: profile.moods as string[], avoid: profile.avoid as string[],
+    memos: (profile.memos as string[]).map((text, i) => ({ text, at: daysAgo(30 - i * 9) })),
+  }), [profile]);
   // 기본 담당은 「내 정보」에서 정하고, 상담마다 바꿀 수 있다
   // 기본 담당은 「내 정보」에서 정한다(profile의 stylist). 상담마다 머리에서 바꿀 수 있다
   const [baseStylist, setBaseStylist] = useState<Stylist>(STYLISTS[0]);
@@ -1275,7 +1281,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
   const openChat = () => { setChatOpen(true); setTimeout(() => { textRef.current?.focus(); textRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0); };
   const saveProfile = (cs: Change[]) => {
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? [...(p[c.key] as string[]), c.to] : c.to; return n; });
-    setRecent(cs.map(c => c.key));
   };
   /** 잘못 알아들었을 때: 적은 값을 이전 값으로 되돌린다 */
   const undoNote = (i: number) => {
@@ -1283,7 +1288,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     if (m?.by !== 'card') return;
     const cs = m.changes;
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? (p[c.key] as string[]).filter(v => v !== c.to) : c.from ?? ''; return n; });
-    setRecent([]);
     patch(t => ({ ...t, msgs: t.msgs.map((x, j) => j === i && x.by === 'card' ? { ...x, undone: true } : x) }));
   };
 
@@ -2223,15 +2227,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
               {/* 기본 담당은 내 정보에서만 정한다. 여기서 바꾼 것은 이 상담에만 */}
               <p className="client-consent">이 상담에만 적용돼요.</p>
               <a className="text-link" href="/profile?tab=stylist">내 정보에서 기본 담당 정하기</a>
-              {/* 고객 카드는 2단계(상담에서 알게 된 정보를 작업자가 찾아 적는다)부터 실제로 쓴다. 그 전에는 예시 화면에서만 담당 카드 안에서 본다 */}
-              {!live && <details className="stylist-client"><summary>고객 카드{recent.length > 0 && <i aria-label="방금 바뀜" />}</summary>
-                <dl>{(Object.keys(PROFILE_LABEL) as ProfileKey[]).map(k => (
-                  <div key={k} data-recent={recent.includes(k) || undefined}><dt>{PROFILE_LABEL[k]}</dt>
-                    <dd>{Array.isArray(profile[k]) ? (profile[k] as string[]).join(' · ') : showValue(k, profile[k] as string)}{recent.includes(k) && <em>방금 바뀜</em>}</dd></div>
-                ))}</dl>
-                <p className="client-consent">상담에서 알게 된 정보 저장 · <b>{consent ? '켜짐' : '꺼짐'}</b></p>
-                <a className="text-link" href="/profile?tab=size">내 정보에서 고치기 · 저장 설정</a>
-              </details>}
             </div>
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
@@ -2277,7 +2272,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
         <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
       </nav>
       {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장(ClientCard.tsx). 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
-      {book && <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />}
+      <ClientCard demo={cardDemo || !live ? demoCard : undefined} edit={cardEdit} onEdit={setCardEdit} />
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
@@ -2539,6 +2534,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
                 <span className="compose-attach">
                   <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else setAttach(xs => [...xs, SOURCES[0]]); }}>사진</button>
                   <button type="button" onClick={() => { if (live || rehearsal) askLink(); else setAttach(xs => [...xs, SOURCES[1]]); }}>링크</button>
+                  {/* 취향이 바뀌었을 때 대화 중에도 고객 카드를 바로 고친다 (편지지 오른쪽 위 카드가 고치기로 펼쳐진다) */}
+                  <button type="button" aria-pressed={cardEdit} onClick={() => setCardEdit(v => !v)}>고객 카드</button>
                 </span>
                 {step !== 'note' && <button type="button" onClick={() => { setChatOpen(false); setText(''); setAttach([]); setLinkHint(false); if (fixAt >= 0) { const a = (talk.msgs[fixAt] as Extract<Msg, { by: 'stylist' }>).act!; closeAct(fixAt); resume(resAt(a), '다시 맡기지 않을게요.'); } }}>취소</button>}
                 <button type="submit" className="strong" disabled={!text.trim() && !attach.length}>보내기</button>
