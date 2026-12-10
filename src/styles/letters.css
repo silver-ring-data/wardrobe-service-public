@@ -334,6 +334,14 @@ html[data-theme=gallery] .consult.consult-final { --scene: saturate(.55) brightn
 .stage-door img { width: 100%; height: 100%; filter: var(--scene) var(--contact); }
 button.stage-door { cursor: pointer; }
 button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(--scene) var(--contact) brightness(1.06); }
+/* 양 끝 벽의 편지 분류함(150×84)과 벽등(28×52) 한 쌍. 무대 가운데에서 ±555px, 오른쪽은 그림만 좌우로 뒤집고 그림자 방향은 그대로 둔다. 벽등 위 벽에는 옅은 불빛이 번진다 */
+.stage-wall-set { position: absolute; left: calc(50% + var(--side) * 555px); bottom: calc(var(--stand) + 34px); width: 0; height: 0; }
+.stage-pigeonhole { position: absolute; left: -75px; bottom: 0; width: 150px; height: 84px; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-pigeonhole img, .stage-sconce img { display: block; width: 100%; height: 100%; }
+.stage-sconce img { position: relative; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-wall-set[data-side=r] .stage-pigeonhole img { transform: scaleX(-1); }
+.stage-sconce { position: absolute; left: calc(var(--k) * 106px - 14px); bottom: 26px; width: 28px; height: 52px; }
+.stage-sconce > i { position: absolute; left: -36px; right: -36px; top: -30px; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 236 200 / .55), transparent); }
 .stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
 /* 의자 · 스타일리스트 그림자: 의자는 다른 물체와 같은 두 겹(--contact · --cast)이고, 아래가 책상에 가려진 그림이라 책상선 아래로 넘치는 그림자는 clip-path로 자른다(룩북 독서대와 같은 방법). 스타일리스트는 등받이와 책상에 진다 */
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 112px; height: 69px; transform: translateX(-50%); filter: var(--scene) var(--contact) drop-shadow(14px 5px 8px rgb(58 38 20 / .12)); clip-path: inset(-30px -40px 0 -30px); }
@@ -375,6 +383,8 @@ button.stage-title:hover, button.stage-title:focus-visible { color: var(--wood);
 .stage-pen[hidden] { display: none; }
 /* 편지지 더미: 만년필 오른쪽, 책상 면에 아래 끝을 맞춘다. 토끼가 쓰는 편지보다 크지 않게 원본(160×48)을 줄인다 */
 .stage-papers { left: calc(50% + 58px); width: 40px; height: 12px; }
+/* 탁상 벨: 명패 왼쪽 책상 면 */
+.stage-bell { position: absolute; z-index: 3; bottom: 5px; left: calc(50% - 150px); width: 24px; height: 20px; pointer-events: none; filter: var(--scene) var(--contact) var(--cast-near); }
 
 /* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 무대의 책상 띠(.stage-desk)와 같은 그림이며, 원래 오크 책상 그림의 색만 아이보리 쪽으로 옮겼다. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
