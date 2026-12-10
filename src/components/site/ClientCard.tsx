@@ -1,7 +1,7 @@
 'use client';
 // 컨시어지 고객 카드 (docs/screens/concierge.md의 「고객 카드」, 이슈 #149).
 // 편지지 오른쪽 위 책상에 놓인 종이 두 장이다. 앞 종이(.client-paper)는 요즘 관심 · 선호 · 비선호 세 줄이고,
-// 누르면 뒤에 숨어 있던 메모지(.client-memos, 상담 메모: 주인이 직접 한 말)가 아래로 미끄러져 나온다. 적은 날은 저장만 하고 보이지 않는다
+// 그 뒤에 깔린 메모지(.client-memos, 상담 메모: 주인이 직접 한 말)는 오른쪽 · 아래 가장자리만 보이다가, 누르면 아래로 미끄러져 나온다. 적은 날은 저장만 하고 보이지 않는다
 // (오래전에 적은 취향도 지금과 같을 수 있어 날짜로 최신인지 가리지 않는다, 2026-12-10 주인 결정).
 // 통계(가진 옷 스타일 · 계절별 수)는 싣지 않는다: 예전에 많이 산 것이 지금 원하는 것과 다를 수 있어, 옷장 기록(/insights)에서 따로 본다.
 // 치수는 내 정보에만 둔다. 고치기는 ⋯ 메뉴의 「바로 고치기」나 대화창의 「고객 카드」 버튼(edit)으로 연다.
@@ -97,8 +97,8 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
           </span>
         </button>}
       </section>
-      {/* 뒤 종이: 상담 메모. 닫혀 있으면 앞 종이 뒤에 숨어 있다 */}
-      {!edit && <section id="client-memos" className="client-memos" aria-label="상담 메모" inert={!open}>
+      {/* 뒤 종이: 상담 메모. 닫혀 있으면 앞 종이 뒤에 깔려 오른쪽 · 아래 가장자리만 보이고, 그곳을 눌러도 나온다 */}
+      {!edit && <section id="client-memos" className="client-memos" aria-label="상담 메모" aria-hidden={!open} onClick={() => { if (!open) setOpen(true); }}>
         <h3>상담 메모</h3>
         {card.memos.length
           ? <ul>{[...card.memos].reverse().map((m, i) => <li key={i}><p>{m.text}</p></li>)}</ul>

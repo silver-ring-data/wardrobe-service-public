@@ -804,9 +804,9 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .client-summary em i { font: 400 14px/1.6 'Noto Sans KR', sans-serif; font-style: normal; }
 .client-summary [data-row=moods] :is(i, em + span) { color: var(--ready); }
 .client-summary [data-row=avoid] :is(i, em + span) { color: var(--alert); }
-/* 상담 메모: 앞 종이 뒤에 숨어 있던 메모지(조금 좁고 반대로 살짝 기울었다). 앞 종이를 누르면 아래로 미끄러져 나오고, 다시 누르면 뒤로 들어간다. 새 메모가 위 */
-.client-memos { position: relative; z-index: 1; margin: -12px 12px 0; padding: 24px 16px 14px; max-height: 40vh; overflow-y: auto; scrollbar-width: thin; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); box-shadow: 0 8px 14px -8px rgb(60 40 20 / .3), 0 1px 2px rgb(60 40 20 / .1); rotate: -1deg; translate: 0 -100%; visibility: hidden; transition: translate .35s cubic-bezier(.2, .7, .2, 1), visibility 0s .35s; }
-.client-desk[data-open] .client-memos { translate: 0 0; visibility: visible; transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
+/* 상담 메모: 앞 종이 뒤에 깔린 메모지. 닫혀 있으면 앞 종이의 오른쪽 · 아래로 가장자리만 비어져 나와 있고, 앞 종이나 비어져 나온 곳을 누르면 아래로 미끄러져 나온다. 새 메모가 위 */
+.client-memos { position: relative; z-index: 1; margin: -12px 12px 0; padding: 24px 16px 14px; max-height: 40vh; overflow-y: auto; scrollbar-width: thin; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); box-shadow: 0 8px 14px -8px rgb(60 40 20 / .3), 0 1px 2px rgb(60 40 20 / .1); rotate: 1.2deg; translate: 20px calc(-100% + 22px); cursor: pointer; transition: translate .35s cubic-bezier(.2, .7, .2, 1), rotate .35s; }
+.client-desk[data-open] .client-memos { translate: 6px 0; rotate: -1deg; cursor: auto; }
 .client-memos h3, .client-edit legend { margin: 0 0 8px; padding: 0; font: 500 11.5px/1.3 'Noto Sans KR', sans-serif; letter-spacing: .04em; color: var(--muted); }
 .client-memos ul { margin: 0; padding: 0; list-style: none; display: grid; }
 .client-memos li { padding: 8px 0; border-top: 1px solid var(--line); }
