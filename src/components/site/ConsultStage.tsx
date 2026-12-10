@@ -55,7 +55,8 @@ const WALK_FRAMES = [...new Set([...CARRY, ...BACK, ...HAND].map(([f]) => f))];
 const SPEED = 140;
 const STOP = 70;
 
-type Walk = { dept: Dept; x: number; dur: number; frame: string; door: boolean };
+/** back: 일을 건네고 자리로 돌아오는 길 (그림이 모두 오른쪽을 보고 있어 가는 길과 반대로 뒤집는다) */
+type Walk = { dept: Dept; x: number; dur: number; frame: string; door: boolean; back?: boolean };
 /** 지금 상담의 기록 수: 같은 상담에서 수가 늘면 새 일 · 새 말 · 새 결과로 본다 (상담을 바꾼 것은 치지 않는다). dept는 마지막으로 맡긴 작업실, doneDept는 마지막으로 끝난 작업실 */
 export type StageLog = { talk: number; depts: number; dept?: Dept; mine: number; done: number; doneDept?: Dept; said: number };
 /** 결과가 올 때 문이 열려 있는 시간 · 편지를 내미는 시간 (ms) */
@@ -168,7 +169,7 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
       t = 40; step(CARRY, 40 + dur);
       at(t, () => setWalk(w => w && { ...w, door: true }));
       for (const [f, ms] of HAND) { at(t, () => setWalk(w => w && { ...w, frame: f })); t += ms; }
-      at(t, () => setWalk(w => w && { ...w, door: false, x: 0 }));
+      at(t, () => setWalk(w => w && { ...w, door: false, x: 0, back: true }));
       step(BACK, t + dur);
       at(t, () => setWalk(null));
     }
@@ -178,7 +179,7 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
   const seat: Seat = ear ? 3 : give ? 5 : penning ? pen : blink;
   // 작업자가 내려놓기 전에는 새 상자(맨 앞)를 아직 보이지 않는다
   const items = (done ?? 0) > shown && shelf[0]?.fresh ? shelf.slice(1) : shelf;
-  const flip = walk && DOOR_X[walk.dept] < 0;
+  const flip = walk && (DOOR_X[walk.dept] < 0) !== !!walk.back;
   return (
     <section className="consult-stage" aria-label="스타일리스트 상담실" data-closed={closed || undefined}>
       {/* 스타일리스트 뒤 벽의 간판 글자 (누르는 자리가 아니다) */}
