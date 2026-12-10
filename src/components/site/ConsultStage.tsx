@@ -3,8 +3,9 @@
 // 벽은 룩북 벽 그림(salon-wall-tile)이고, 방 · 의자 · 소품은 투명 조각으로 얹는다.
 // 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 스타일리스트는 책상 뒤에 앉아 앞발을 책상에 올린다.
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
-// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 나와 문 바깥쪽 발치 바닥에 리본 상자를 내려놓고 들어간다.
-// 상자는 아직 열어 보지 않은 결과의 표시일 뿐 누르지 않는다. 결과는 대화나 참고자료 서랍의 「받은 결과」 칸에서 보고, 보면 상자가 사라진다.
+// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 나와 문 바깥쪽 발치 바닥에 선물 상자를 내려놓고 들어간다.
+// 상자는 아직 열어 보지 않은 결과이고, 누르면 가장 최근 결과로 간다. 대화나 참고자료 서랍의 「받은 결과」 칸에서 보아도 상자가 사라진다.
+// 무대는 상담 전체를 다룬다: 팻말 · 상자는 어느 상담을 열어도 모든 상담(보관 제외)을 보인다.
 // 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 만년필과 편지지 더미가 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DEPTS, type Dept } from './ConsultParts';
@@ -177,8 +178,10 @@ export function ConsultStage({ mark, signs, onOpen, shelf, onHome, log, writing,
           {signs[d] && !away
             ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}<span className="stage-sign">작업 중</span></button>
             : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}</span>}
-          {/* 문 바깥쪽 발치에 내려놓은 리본 상자: 아직 열어 보지 않은 결과 (둘까지 나란히, 셋째는 위에) */}
-          {pile.length > 0 && <span className="stage-parcels" data-n={pile.length} aria-hidden="true">{pile.map(it => <img key={it.key} src={`${ART}consult-door-box-v2.webp`} alt="" draggable={false} />)}</span>}
+          {/* 문 바깥쪽 발치에 내려놓은 선물 상자: 아직 열어 보지 않은 결과 (둘까지 나란히, 셋째는 위에). 누르면 가장 최근 결과로 간다 */}
+          {pile.length > 0 && <button type="button" className="stage-parcels" data-n={pile.length} title={`${DEPTS[d].ko}에서 온 새 결과: ${pile[0].title}`} aria-label={`${DEPTS[d].ko}에서 온 새 결과 열기: ${pile[0].title}`} onClick={pile[0].onOpen}>
+            {pile.map(it => <img key={it.key} src={`${ART}consult-gift-box-v1.webp`} alt="" draggable={false} />)}
+          </button>}
         </div>;
       })}
       {/* 양 끝 벽: 편지 분류함과 그 양옆 벽등 한 쌍. 오른쪽은 같은 그림을 좌우로 뒤집어 대칭으로 건다 */}

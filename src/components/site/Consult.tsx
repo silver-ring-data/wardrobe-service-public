@@ -2120,12 +2120,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     </div>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
-  /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 빈 새 상담에서는 모든 상담(보관 제외), 상담 안은 그 상담만 본다 */
+  /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 무대는 상담 전체를 다루므로 어느 상담을 열어도 모든 상담(보관 제외)을 본다 */
   const busyAt = (msgs: Msg[], dept: Dept) => msgs.findLastIndex(m => m.by === 'dept' && m.dept === dept && m.state !== 'done' && !m.failed);
-  const stageTalks = talk.msgs.length ? [talk] : talks.filter(t => !shelf.archived.includes(t.id));
+  const stageTalks = talks.filter(t => !shelf.archived.includes(t.id));
   const stageSigns = Object.fromEntries((Object.keys(DEPTS) as Dept[]).map(d => [d, stageTalks.some(t => busyAt(t.msgs, d) >= 0)])) as Partial<Record<Dept, boolean>>;
   const openStage = (d: Dept) => {
-    if (talk.msgs.length) { const i = busyAt(talk.msgs, d); if (i >= 0) jump(i); return; }
+    // 지금 상담에 그 일이 있으면 그 말풍선으로, 없으면 그 일이 있는 상담을 연다
+    if (talk.msgs.length) { const i = busyAt(talk.msgs, d); if (i >= 0) { jump(i); return; } }
     const t = stageTalks.find(x => busyAt(x.msgs, d) >= 0);
     if (t) open(t.id);
   };
@@ -2193,11 +2194,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     ...(talk.draft ? [{ at: null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: '작성 중', state: 'work' as const, title: '맡기기 전에 고르는 중' }] : []),
   ];
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
+  // 맡긴 일 · 끝난 일은 상담 전체(보관 제외)로 센다: 어느 상담을 보고 있어도 결과가 오면 작업자가 상자를 내려놓는다. 내 말 · 스타일리스트의 말은 지금 상담만 본다
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
-  const doneMsgs = talk.msgs.filter((m): m is Extract<Msg, { by: 'dept' }> => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed);
-  const stageLog: StageLog | undefined = openId === HOME ? undefined
-    : { talk: openId, depts: talk.msgs.filter(m => m.by === 'dept').length, dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
-      done: doneMsgs.length, doneDept: doneMsgs.at(-1)?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
+  const stageLog: StageLog = { talk: openId, depts: stageTalks.reduce((n, t) => n + t.msgs.filter(m => m.by === 'dept').length, 0), dept: lastDept?.by === 'dept' ? lastDept.dept : undefined, mine: talk.msgs.filter(m => m.by === 'me').length,
+    done: shelfItems.length, doneDept: shelfItems[0]?.dept, said: talk.msgs.filter(m => m.by === 'stylist').length };
 
   return (
     <div className="consult consult-final" data-layout="free" data-dock={dockOn || undefined} data-writing={penWriting || undefined}>

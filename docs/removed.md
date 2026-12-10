@@ -185,6 +185,7 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 지운 것 | 하던 일 | 지운 이유 |
 |---|---|---|
 | 결과 선반 (`ConsultStage.tsx`의 선반 칸 · 「전체」 펼침 · 꼬리표, `letters.css`의 `.stage-shelf` · `.shelf-*`), `public/interiors/consult-shelf-{cap-l,cap-r,tile,frame}-v1.webp` · `consult-door-box-open-v2.webp` | 오른쪽 벽 선반에 받은 결과를 상자 · 액자로 진열 | 무대를 대칭으로 두려고 문 아래 책상 위 작업실별 결과 함과 참고자료 서랍의 「받은 결과」 칸으로 옮김 |
+| `consult-door-box-v2.webp` | 정면에서 본 리본 상자 (선반 · 문 앞 결과 상자) | 주인이 처음 판인 비스듬히 본 상자를 골라 `consult-gift-box-v1`(예전 `consult-door-box-v1`과 같은 그림)로 바꿈 |
 | `consult-stage-crown-tile-v1.webp` | 무대 위 몰딩 | 주인이 뺌 |
 | `consult-stage-floor-tile-v4.webp` | 무대 바닥 | 문 색 헤링본 `consult-stage-floor-herringbone-v2`로 바꿈 |
 | `consult-dock-tab-v1.webp` | Styling room 서랍 손잡이 탭 | 칸마다 손잡이를 두는 참고자료 서랍으로 바꿈 |
