@@ -207,10 +207,11 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 .intake-button { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
 .intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
 .intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
-/* 찜 · 수거함 버튼 앞의 작은 액자: 진열 벽의 찜(황금빛) · 수거함(붉은빛) 액자가 물든 모습(틀 · 안쪽 면)과 같은 색으로 섞는다(catalog-grid.css의 --held · --misfit) */
-.intake-button[data-kind]::before { content: ""; flex: none; box-sizing: border-box; width: 13px; height: 13px; border: 3px solid color-mix(in srgb, var(--kind-dot) 45%, #e2d3c0); border-radius: 1px; background: color-mix(in srgb, var(--kind-dot) 12%, #e6d9c8); }
-.intake-button[data-kind=held] { --kind-dot: var(--held); }
-.intake-button[data-kind=misfit] { --kind-dot: var(--misfit); }
+/* 찜 · 수거함 버튼은 진열 벽에서 물든 찜(황금빛) · 수거함(붉은빛) 액자와 같은 색으로 칠한다: 테두리는 액자 틀, 면은 액자 안쪽(catalog-grid.css의 --held · --misfit) */
+.intake-button[data-kind=held] { --kind: var(--held); }
+.intake-button[data-kind=misfit] { --kind: var(--misfit); }
+.intake-button[data-kind] { border-color: color-mix(in srgb, var(--kind) 45%, #e2d3c0); background: color-mix(in srgb, var(--kind) 14%, #ede3d5); color: color-mix(in srgb, var(--kind) 55%, var(--ink)); }
+.intake-button[data-kind]:hover:not([aria-disabled=true]), .intake-button[data-kind][aria-pressed=true] { border-color: color-mix(in srgb, var(--kind) 70%, #e2d3c0); color: color-mix(in srgb, var(--kind) 75%, var(--ink)); }
 .building-layout .building-tools {
   order: 1; position: absolute; right: 20px; top: 50%; translate: 0 -50%; z-index: 2;
   display: flex; align-items: center; gap: 4px; width: auto; max-height: none; margin: 0; overflow: visible;
