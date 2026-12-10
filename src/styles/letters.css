@@ -809,7 +809,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .ref-handles { position: absolute; z-index: 5; right: 0; top: calc(var(--stage-h) + 40px); display: flex; align-items: center; gap: 8px; transition: right .35s cubic-bezier(.2, .7, .2, 1); }
 .ref-handle-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .consult-final[data-dock] .ref-handles { right: 340px; }
-.ref-hint { font-size: 12px; letter-spacing: .1em; color: var(--paper); text-shadow: 0 1px 2px rgb(58 38 20 / .35); white-space: nowrap; }
+.ref-hint { font-size: 12px; letter-spacing: .1em; color: var(--wood); white-space: nowrap; }
 /* 손잡이는 서랍과 같은 린넨 면이다(서랍처럼 그림 왼쪽의 오크 테두리는 밀어 내 보이지 않는다). 곧은 오른쪽 끝이 서랍에 붙고, 열린 칸은 조금 더 나온다 */
 .drawer-dock { position: relative; top: auto; right: auto; transform: none; width: 32px; height: auto; min-height: 92px; padding: 14px 0; display: grid; place-items: center; border-radius: 10px 0 0 10px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 12.5px/1 'Noto Serif KR', serif; letter-spacing: .14em; }
 /* 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점을 켠다 */
