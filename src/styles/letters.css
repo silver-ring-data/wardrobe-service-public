@@ -219,7 +219,11 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 이미 고른 메뉴 (대화에 남은 말풍선): 고른 것만 진하게 */
 .flow-menu[data-done] .flow-group button { cursor: default; opacity: .45; }
 .flow-menu[data-done] .flow-group button[aria-pressed=true] { opacity: 1; border-color: var(--wood); background: var(--soft); }
-.flow-menu .flow-ask { grid-column: 1 / -1; justify-self: start; border: 0; background: none; padding: 2px; font-size: 12px; color: var(--wood); text-decoration: underline; text-underline-offset: 3px; }
+/* 기능 메뉴 아래 줄: 왼쪽 「그 밖의 것」 글자 링크, 오른쪽 「고객 카드 고치기」. 고객 카드는 맡기는 일이 아니라 기능 버튼과 다른 색(옅은 월넛 면)의 작은 버튼이다 */
+.flow-menu .flow-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.flow-menu .flow-card { padding: 5px 12px; border: 1px solid var(--wood-light); border-radius: 14px; background: color-mix(in srgb, var(--wood-light) 14%, transparent); font-size: 12px; color: var(--wood); cursor: pointer; }
+.flow-menu .flow-card:hover { background: color-mix(in srgb, var(--wood-light) 26%, transparent); }
+.flow-menu .flow-ask { border: 0; background: none; padding: 2px; font-size: 12px; color: var(--wood); text-decoration: underline; text-underline-offset: 3px; }
 /* 착샷의 룩북에서 고르기 */
 .book-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
 .consult-final .quick .book-pick button { display: grid; gap: 3px; padding: 4px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; text-align: center; }

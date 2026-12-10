@@ -83,8 +83,11 @@ const FLOW_NOTE: Record<FlowKey, string> = {
   atelier: '입을 자리에 맞춰 코디를 받아요', critique: '정해 둔 코디를 봐 드려요', studio: '코디를 입은 사진을 만들어요',
   private: '살까 말까 · 후보 비교', pressing: '산 옷을 상품컷으로 등록해요', repair: '상품컷 모양을 고쳐요', details: '이름 · 사이즈 같은 정보를 고쳐요',
 };
-/** 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다 */
-function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () => void; chosen?: string }) {
+/**
+ * 처음 기능 메뉴. 답 버튼과 달리 이름과 설명이 있는 세로 목록으로 보인다.
+ * card: 아래 줄 오른쪽의 「고객 카드 고치기」(취향이 바뀌었을 때). 맡기는 일이 아니라 기능 목록과 다른 색의 작은 버튼으로 둔다
+ */
+function FlowMenu({ pick, ask, card, chosen }: { pick: (k: FlowKey) => void; ask: () => void; card?: () => void; chosen?: string }) {
   return (
     <div className="flow-menu" data-done={chosen ? true : undefined}>
       {FLOW_GROUPS.map(g => (
@@ -93,7 +96,10 @@ function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () =
           {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}><b>{FLOWS[k].label}</b><span>{FLOW_NOTE[k]}</span></button>)}
         </div>
       ))}
-      {!chosen && <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>}
+      {!chosen && <div className="flow-foot">
+        <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>
+        {card && <button type="button" className="flow-card" onClick={card}>고객 카드 고치기</button>}
+      </div>}
     </div>
   );
 }
@@ -636,7 +642,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const [profile, setProfile] = useState<Profile>(PROFILE_DEMO);
   // 「내 정보」의 「상담에서 알게 된 정보 저장」 설정. 꺼져 있으면 적지도 묻지도 않는다
   const [consent, setConsent] = useState(true);
-  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」 · 대화창의 「고객 카드」 버튼)
+  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」 · 기능 메뉴의 「고객 카드 고치기」)
   const [cardEdit, setCardEdit] = useState(false);
   // 예시 화면의 고객 카드 값: 예시 대화에서 알아들은 값이 바로 보이게 profile에서 만든다
   const demoCard = useMemo<CardProfile>(() => ({
@@ -2283,7 +2289,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           <div className="welcome">
             <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
             {/* 할 수 있는 일: 말풍선 안 세로 메뉴 (예시 문장은 마우스를 올리면 보인다) */}
-            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />
+            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} card={() => setCardEdit(true)} />
             </div></div>
           </div>
         )}
@@ -2512,7 +2518,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             ? null
             : <li className="msg msg-stylist next-start"><div className="bubble">
               <Lines text={speak(NEXT_ASK)} />
-              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} />
+              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} card={() => setCardEdit(true)} />
             </div></li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">
@@ -2534,8 +2540,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                 <span className="compose-attach">
                   <button type="button" onClick={() => { if (live || rehearsal) pickPhoto(false); else setAttach(xs => [...xs, SOURCES[0]]); }}>사진</button>
                   <button type="button" onClick={() => { if (live || rehearsal) askLink(); else setAttach(xs => [...xs, SOURCES[1]]); }}>링크</button>
-                  {/* 취향이 바뀌었을 때 대화 중에도 고객 카드를 바로 고친다 (편지지 오른쪽 위 카드가 고치기로 펼쳐진다) */}
-                  <button type="button" aria-pressed={cardEdit} onClick={() => setCardEdit(v => !v)}>고객 카드</button>
                 </span>
                 {step !== 'note' && <button type="button" onClick={() => { setChatOpen(false); setText(''); setAttach([]); setLinkHint(false); if (fixAt >= 0) { const a = (talk.msgs[fixAt] as Extract<Msg, { by: 'stylist' }>).act!; closeAct(fixAt); resume(resAt(a), '다시 맡기지 않을게요.'); } }}>취소</button>}
                 <button type="submit" className="strong" disabled={!text.trim() && !attach.length}>보내기</button>
