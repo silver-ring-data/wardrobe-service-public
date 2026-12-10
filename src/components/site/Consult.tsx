@@ -2229,7 +2229,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
         <span>새 상담 쓰기</span>
       </button>
       <nav className="consult-list" aria-label="상담 목록">
-        <p className="eyebrow">상담 목록</p>
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
         <div className="consult-list-body">
           {shelf.groups.map(g => {
@@ -2246,11 +2245,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
 
       <>
       {/* 참고자료는 대화 위로 덮이는 서랍이다. 칸마다 손잡이가 있어 그 칸으로 열고, 열린 칸의 손잡이를 다시 누르면 닫는다.
-          모두 닫혀 있으면 손잡이 위에 「참고자료」를 적는다. 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점이 켜진다 */}
+          모두 닫혀 있으면 손잡이 왼쪽 가운데에 「‹ 참고자료」를 적는다. 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점이 켜진다 */}
       <nav className="ref-handles" aria-label="참고자료">
         {!dockOn && <span className="ref-hint" aria-hidden="true">‹ 참고자료</span>}
-        {REF_TABS.filter(([k]) => k !== 'client' || book).map(([k, label]) => <button key={k} type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn && refTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined}
-          onClick={() => { if (dockOn && refTab === k) setDockOpen(false); else { setRefTab(k); setDockOpen(true); } }}>{label}</button>)}
+        <div className="ref-handle-stack">{REF_TABS.filter(([k]) => k !== 'client' || book).map(([k, label]) => <button key={k} type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn && refTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined}
+          onClick={() => { if (dockOn && refTab === k) setDockOpen(false); else { setRefTab(k); setDockOpen(true); } }}>{label}</button>)}</div>
       </nav>
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
