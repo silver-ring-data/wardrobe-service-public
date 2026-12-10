@@ -34,7 +34,6 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, talksFromJobs } from './consult-jobs';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TaskTab } from './ConsultTabs';
-import { MOUNT_ART, MOUNT_WIN } from './mounts';
 import { ClientCard, type ClientProfile } from './ClientCard';
 import type { ClientBook } from '@/lib/insights';
 import { AppealForm, DEPTS, ExtraChip, InfoForm, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
@@ -2250,16 +2249,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       <nav className="consult-list" aria-label={bookTab === 'talks' ? '상담 목록' : '받은 결과'}>
         {/* 수첩 머리의 칸 둘: 상담 목록 · 받은 결과. 열어 보지 않은 결과가 있으면 「받은 결과」에 점이 켜진다 */}
         <div className="book-tabs" role="tablist">{BOOK_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={bookTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined} onClick={() => setBookTab(k)}>{label}</button>)}</div>
-        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 작업실별 틀에 담아 최근 순으로 건다. 누르면 그 상담의 그 결과로 간다 */}
-        {bookTab === 'results' && (shelfItems.length ? <ul className="ref-results">{shelfItems.map(x => {
-          const art = MOUNT_ART[x.dept].done, [l, t, r, b] = MOUNT_WIN[art];
-          return <li key={x.key}><button type="button" className="ref-mount" data-dept={x.dept} title={x.title} aria-label={`${x.fresh ? '새 결과' : '결과'}: ${x.title}`} onClick={x.onOpen}
-            style={{ ['--wl' as string]: `${l}%`, ['--wt' as string]: `${t}%`, ['--ww' as string]: `${r - l}%`, ['--wh' as string]: `${b - t}%` }}>
-            <span className="ref-mount-photo">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
-            <img className="ref-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" draggable={false} />
-            {x.fresh && <i className="ref-new">새 결과</i>}
-          </button><small>{x.title}</small></li>;
-        })}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
+        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 최근 순으로 한 줄씩. 대표 사진 · 제목 · 상태(작업실 · 새 결과 여부). 누르면 그 상담의 그 결과로 간다 */}
+        {bookTab === 'results' && (shelfItems.length ? <ul className="result-rows">{shelfItems.map(x => <li key={x.key}>
+          <button type="button" className="result-row" data-new={x.fresh || undefined} onClick={x.onOpen}>
+            <span className="result-thumb">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
+            <span>{x.title}</span>
+            <small>{DEPTS[x.dept].ko} · {x.fresh ? '새 결과' : '열어 봄'}</small>
+          </button>
+        </li>)}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
         <div className="consult-list-body" hidden={bookTab !== 'talks'}>
           {shelf.groups.map(g => {
@@ -2279,11 +2276,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       <nav className="ref-handles" aria-label="Styling room">
         <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
       </nav>
-      {/* 고객 카드: 수첩과 편지지 사이 책상에 놓인 종이 한 장. 접혀 있다가 누르면 펼친다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
-      {book && <details className="client-paper">
-        <summary>고객 카드</summary>
-        <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />
-      </details>}
+      {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장(ClientCard.tsx). 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
+      {book && <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />}
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 

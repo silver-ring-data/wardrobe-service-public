@@ -1,6 +1,7 @@
 'use client';
 // 컨시어지 고객 카드 (docs/screens/concierge.md의 「고객 카드 펼침」, 이슈 #149).
-// 수첩과 편지지 사이 책상에 놓인 종이(.client-paper)를 누르면 펼친다. 칸은 「손님」(상담에서 쌓인 치수 · 취향과 스타일)과 「옷장」(계절마다 모자란 종류) 둘이다.
+// 편지지 오른쪽 위 책상에 놓인 종이 한 장(.client-paper)이다. 접혀 있으면 머리에 고객 요약 세 줄(취향 · 스타일 · 옷장)만 보이고, 누르면 같은 폭으로 아래로 펼쳐
+// 「손님」(치수)과 「스타일」(레이더), 「옷장」(계절별 상의 · 하의 · 신발 수) 칸을 보인다. 요약에 적은 값은 아래 칸에 다시 적지 않는다.
 // 숫자는 서버가 옷 속성으로 계산해 넘기고(src/lib/insights.ts의 clientBook), AI를 부르지 않는다(docs/adr/0001).
 import { useEffect, useState } from 'react';
 import { KEYS, readLS } from '@/components/wardrobe/storage';
@@ -28,55 +29,68 @@ function useProfile(demo?: ClientProfile): ClientProfile {
   return p;
 }
 
+/** 앞말의 받침에 맞춘 조사 (은/는 · 이/가) */
+const josa = (w: string, [yes, no]: [string, string]) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 ? yes : no; };
+
+/** 고객 요약 세 줄: 취향(좋아하는 것 · 피하는 것), 가장 많은 스타일(가진 옷 · 룩북 코디), 옷장 쓰임 */
+function summary(p: ClientProfile, book: ClientBook): string[] {
+  const moods = p.moods ?? [], avoid = p.avoid ?? [];
+  const like = moods.join(' · '), hate = avoid.join(' · ');
+  const taste = moods.length && avoid.length ? `${like} 분위기를 좋아하시고, ${hate}${josa(hate, ['은', '는'])} 피하세요.`
+    : moods.length ? `${like} 분위기를 좋아하세요.`
+    : avoid.length ? `${hate}${josa(hate, ['은', '는'])} 피하세요.` : '아직 좋아하시는 분위기를 듣지 못했어요.';
+  const top = (v: Record<string, number>) => [...STYLE_GROUPS].sort((a, b) => v[b.key] - v[a.key])[0];
+  const st = book.style, own = top(st.owned), worn = top(st.worn);
+  const wornAny = STYLE_GROUPS.some(g => st.worn[g.key] > 0);
+  const style = !wornAny ? `가진 옷은 ${own.label}${josa(own.label, ['이', '가'])} 가장 많아요(${pct(st.owned[own.key])}).`
+    : own.key === worn.key ? `가진 옷도 룩북 코디도 ${own.label}${josa(own.label, ['이', '가'])} 가장 많아요(${pct(st.owned[own.key])} · ${pct(st.worn[worn.key])}).`
+    : `가진 옷은 ${own.label}(${pct(st.owned[own.key])}), 룩북 코디는 ${worn.label}(${pct(st.worn[worn.key])})${josa(worn.label, ['이', '가'])} 가장 많아요.`;
+  const closet = `진열 ${book.prepared}벌 가운데 ${book.unused}벌은 아직 코디에 쓰지 않았고, 최근 12개월에 ${book.recent}벌을 들이셨어요.`;
+  return [taste, style, closet];
+}
+
 export function ClientCard({ book, demo }: { book: ClientBook; demo?: ClientProfile }) {
   const p = useProfile(demo);
   const filled = FIELDS.filter(([k]) => String(p[k] ?? '').trim() && p[k] !== '모름');
-  const moods = p.moods ?? [], avoid = p.avoid ?? [];
-  const pref = prefGroups(moods);
+  const pref = prefGroups(p.moods ?? []);
   const st = book.style;
   const series = [
     { key: 'owned' as const, label: '가진 옷', values: st.owned },
     { key: 'worn' as const, label: '룩북 코디', values: st.worn },
     ...(pref ? [{ key: 'pref' as const, label: '좋아하는 분위기', values: pref }] : []),
   ];
-  const lean = [...STYLE_GROUPS].sort((a, b) => st.owned[b.key] - st.owned[a.key]);
   return (
-    <div className="client-book">
-      <div className="client-book-body">
+    <details className="client-paper">
+      <summary>
+        <b>고객 카드</b>
+        <span className="client-summary">{summary(p, book).map(l => <span key={l}>{l}</span>)}</span>
+      </summary>
+      <div className="client-book">
         <section className="client-book-guest" aria-label="손님">
           <h3>손님</h3>
           {filled.length > 0
             ? <dl className="client-book-facts">{filled.map(([k, label, unit]) => <div key={k}><dt>{label}</dt><dd>{String(p[k])}{unit && <small>{unit}</small>}</dd></div>)}</dl>
             : <p className="client-book-empty">아직 적어 둔 치수가 없어요. 상담하며 알려 주시면 적어 둘게요.</p>}
-          <dl className="client-book-likes">
-            <div><dt>좋아하는 것</dt><dd>{moods.length ? moods.join(' · ') : '—'}</dd></div>
-            <div><dt>피하는 것</dt><dd>{avoid.length ? avoid.join(' · ') : '—'}</dd></div>
-          </dl>
           <a className="text-link" href="/profile?tab=size">내 정보에서 고치기</a>
         </section>
         <section className="client-book-style" aria-label="스타일">
-          <h3>스타일 <small>가장 많이 가지신 스타일 · {lean[0].label} {pct(st.owned[lean[0].key])}</small></h3>
+          <h3>스타일</h3>
           <StyleRadar series={series} />
         </section>
+        {/* 계절별 수만 보인다. 무엇이 모자란지는 상담 결과에서 담당이 말한다 */}
         <section className="client-book-closet" aria-label="옷장">
-          <h3>옷장 <small>진열 {book.prepared}벌 · 코디에 아직 안 쓴 옷 {book.unused}벌 · 최근 12개월 들인 옷 {book.recent}벌</small></h3>
+          <h3>옷장</h3>
           <table className="client-book-season">
-            <thead><tr><th scope="col">계절</th>{KIND.map(([, l]) => <th key={l} scope="col">{l}</th>)}<th scope="col">원피스</th><th scope="col">가장 모자란 것</th></tr></thead>
-            <tbody>{book.outfitsBySeason.map(x => {
-              // 상의 · 하의 · 신발 가운데 가장 적은 것이 그 계절 코디의 병목이다. 원피스는 상의+하의를 대신하므로 병목으로 치지 않는다
-              const min = Math.min(x.tops, x.bottoms, x.shoes);
-              const short = KIND.filter(([k]) => x[k] === min).map(([, l]) => l);
-              return <tr key={x.season}>
-                <th scope="row">{x.season}</th>
-                {KIND.map(([k]) => <td key={k} data-few={x[k] === min || undefined}>{x[k]}</td>)}
-                <td>{x.dresses}</td>
-                <td>{short.join(' · ')}</td>
-              </tr>;
-            })}</tbody>
+            <thead><tr><th scope="col">계절</th>{KIND.map(([, l]) => <th key={l} scope="col">{l}</th>)}<th scope="col">원피스</th></tr></thead>
+            <tbody>{book.outfitsBySeason.map(x => <tr key={x.season}>
+              <th scope="row">{x.season}</th>
+              {KIND.map(([k]) => <td key={k}>{x[k]}</td>)}
+              <td>{x.dresses}</td>
+            </tr>)}</tbody>
           </table>
           {book.undatedSeason > 0 && <p className="client-book-note">계절이 적히지 않은 옷 {book.undatedSeason}벌은 세지 않았어요.</p>}
         </section>
       </div>
-    </div>
+    </details>
   );
 }
