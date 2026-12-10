@@ -12,8 +12,8 @@ import { DEPTS, type Dept } from './ConsultParts';
 
 const ART = '/interiors/';
 const RABBIT = `${ART}consult-stylist-rabbit-`;
-/** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
-const DOORS: [Dept, number][] = [['pressing', -355], ['atelier', -195], ['studio', 195], ['private', 355]];
+/** 방 자리: 무대 가운데에서 방 가운데까지 (px, 문 사이 160). 1440 폭에서 왼쪽 끝 편지지 스탠드(수첩 위, 폭 300)와 프레싱 룸 문 앞 상자가 겹치지 않는 자리다. 방 그림은 consult-room-<부서>-{closed,open}-v1 */
+const DOORS: [Dept, number][] = [['pressing', -310], ['atelier', -150], ['studio', 150], ['private', 310]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 방 그림 판 번호 */
 const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };

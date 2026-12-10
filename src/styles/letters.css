@@ -324,7 +324,7 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 .stage-sconce { position: absolute; left: calc(50% + var(--side) * 555px - 14px); bottom: calc(var(--stand) + 60px); width: 28px; height: 52px; }
 .stage-sconce img { position: relative; display: block; width: 100%; height: 100%; filter: var(--scene) var(--contact) var(--cast-near); }
 .stage-sconce > i { position: absolute; left: -36px; right: -36px; top: -30px; height: 70px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 236 200 / .55), transparent); }
-.stage-vase { position: absolute; left: calc(50% + 82px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
+.stage-vase { position: absolute; left: calc(50% + 64px); bottom: var(--stand); height: 84px; width: auto; filter: var(--scene) var(--contact) var(--cast-near); }
 /* 의자 · 스타일리스트 그림자: 의자는 다른 물체와 같은 두 겹(--contact · --cast)이고, 아래가 책상에 가려진 그림이라 책상선 아래로 넘치는 그림자는 clip-path로 자른다(룩북 독서대와 같은 방법). 스타일리스트는 등받이와 책상에 진다 */
 .stage-chair { position: absolute; left: 50%; bottom: 0; width: 112px; height: 69px; transform: translateX(-50%); filter: var(--scene) var(--contact) drop-shadow(14px 5px 8px rgb(58 38 20 / .12)); clip-path: inset(-30px -40px 0 -30px); }
 /* 문은 벽에 붙어 있어 닿은 자리 그늘만 진다. 스타일리스트의 그림자는 따로 깐 그늘 층(.stage-stylist-shade)이 등받이 · 책상에만 드리운다 */
