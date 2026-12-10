@@ -73,8 +73,8 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
 };
 const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
-/** 참고자료 서랍의 칸 */
-const REF_TABS = [['room', 'Styling room'], ['results', '받은 결과'], ['client', '고객 카드']] as const;
+/** 상담 목록 수첩의 칸: 상담 목록 · 모든 상담에서 받은 결과 */
+const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
 /** 처음 기능 메뉴: 묶음마다 세로 한 줄. 이름 아래 한 줄 설명 */
 const FLOW_GROUPS: { title: string; keys: FlowKey[] }[] = [
   { title: '코디', keys: ['atelier', 'critique', 'studio'] },
@@ -1155,14 +1155,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
   const lastMsg = talk.msgs.at(-1);
   const step = talk.draft && lastMsg?.by === 'stylist' ? lastMsg.step : undefined;
   /** 코디 추천의 Styling room 곁칸: 꼭 넣을 옷을 묻는 때부터 맡길 때까지 연다 (접으면 말풍선에서 다시 연다) */
-  // 참고자료 서랍: 손잡이는 늘 보이고, 안에 Styling room · 받은 결과 · 고객 카드 칸이 있다. 옷을 고르는 단계에 들어서면 Styling room 칸으로 열린다
+  // Styling room 서랍: 손잡이는 늘 보이고, 옷을 고르는 단계에 들어서면 열린다
   const [dockOpen, setDockOpen] = useState(false);
-  const [refTab, setRefTab] = useState<'room' | 'results' | 'client'>('room');
+  /** 수첩에 펼친 칸 */
+  const [bookTab, setBookTab] = useState<'talks' | 'results'>('talks');
   const dockReady = (talk.draft?.flow === 'atelier' && (step === 'base' || !!talk.draft.baseDone)) || ((talk.draft?.flow === 'studio' || talk.draft?.flow === 'critique') && talk.draft.lookVia === 'own' && step === 'look');
   const dockOn = dockOpen;
   useEffect(() => {
     setDockOpen(dockReady);
-    if (dockReady) setRefTab('room');
   }, [dockReady]);
   // 넣을 옷 · 입힐 코디는 늘 옷장 Styling room에 담긴 옷이다(곁칸은 보기만 한다). 곁칸을 쓰는 동안 담긴 옷을 그대로 옮겨 둔다
   useEffect(() => {
@@ -2131,7 +2131,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
     if (t) open(t.id);
   };
   /**
-   * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 함에 리본 상자로 쌓이고, 서랍의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
+   * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 문 앞에 선물 상자로 쌓이고, 수첩의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
    * 「열어 봄」은 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
    * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다
    */
@@ -2237,7 +2237,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
       {/* 바깥은 자리와 기울기를 맡는다. 안쪽은 한 그림을 네 토막(깃대 → 깃털 셋)으로 나눠 마디마다 이어 붙여, 깃털이 휘며 흔들린다 */}
-      {/* 고객 카드: 대화 편지지 위에 덮인다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
       <ConsultTabs tabs={taskTabs} feed={feed} gap={ANCHOR_GAP} />
       <span ref={penRef} className="desk-pen" aria-hidden="true">
         <span className="quill-seg"><span className="quill-seg"><span className="quill-seg"><span className="quill-seg" /></span></span></span>
@@ -2248,9 +2247,21 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M3 13l1-3.5L10.5 3a1.4 1.4 0 0 1 2 2L6 11.5 3 13z M9.5 4l2 2" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
         <span>새 상담 쓰기</span>
       </button>
-      <nav className="consult-list" aria-label="상담 목록">
+      <nav className="consult-list" aria-label={bookTab === 'talks' ? '상담 목록' : '받은 결과'}>
+        {/* 수첩 머리의 칸 둘: 상담 목록 · 받은 결과. 열어 보지 않은 결과가 있으면 「받은 결과」에 점이 켜진다 */}
+        <div className="book-tabs" role="tablist">{BOOK_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={bookTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined} onClick={() => setBookTab(k)}>{label}</button>)}</div>
+        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 작업실별 틀에 담아 최근 순으로 건다. 누르면 그 상담의 그 결과로 간다 */}
+        {bookTab === 'results' && (shelfItems.length ? <ul className="ref-results">{shelfItems.map(x => {
+          const art = MOUNT_ART[x.dept].done, [l, t, r, b] = MOUNT_WIN[art];
+          return <li key={x.key}><button type="button" className="ref-mount" data-dept={x.dept} title={x.title} aria-label={`${x.fresh ? '새 결과' : '결과'}: ${x.title}`} onClick={x.onOpen}
+            style={{ ['--wl' as string]: `${l}%`, ['--wt' as string]: `${t}%`, ['--ww' as string]: `${r - l}%`, ['--wh' as string]: `${b - t}%` }}>
+            <span className="ref-mount-photo">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
+            <img className="ref-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" draggable={false} />
+            {x.fresh && <i className="ref-new">새 결과</i>}
+          </button><small>{x.title}</small></li>;
+        })}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
-        <div className="consult-list-body">
+        <div className="consult-list-body" hidden={bookTab !== 'talks'}>
           {shelf.groups.map(g => {
             const list = talks.filter(t => g.ids.includes(t.id) && !shelf.archived.includes(t.id));
             return listFold(g.id, g.name, list, g);
@@ -2264,13 +2275,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
 
 
       <>
-      {/* 참고자료는 대화 위로 덮이는 서랍이다. 칸마다 손잡이가 있어 그 칸으로 열고, 열린 칸의 손잡이를 다시 누르면 닫는다.
-          모두 닫혀 있으면 손잡이 왼쪽 가운데에 「참고자료」를 세로로 적고, 그 왼쪽 가운데에 화살표 ‹를 둔다. 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점이 켜진다 */}
-      <nav className="ref-handles" aria-label="참고자료">
-        <div className="ref-handle-stack">{REF_TABS.filter(([k]) => k !== 'client' || book).map(([k, label]) => <button key={k} type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn && refTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined}
-          onClick={() => { if (dockOn && refTab === k) setDockOpen(false); else { setRefTab(k); setDockOpen(true); } }}>{label}</button>)}</div>
-        {!dockOn && <span className="ref-hint" aria-hidden="true"><span className="ref-hint-arrow">‹</span><span className="ref-hint-text">참고자료</span></span>}
+      {/* Styling room은 대화 위로 덮이는 서랍이다. 손잡이를 누르면 열고, 다시 누르면 닫는다 */}
+      <nav className="ref-handles" aria-label="Styling room">
+        <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
       </nav>
+      {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장. 접혀 있다가 누르면 펼친다. 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
+      {book && <details className="client-paper">
+        <summary>고객 카드</summary>
+        <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />
+      </details>}
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
@@ -2552,9 +2565,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
-      <aside className="coord-dock" aria-label="참고자료" aria-hidden={!dockOn}><div className="dock-inner">
+      <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}><div className="dock-inner">
         <div className="dock-head"><span><button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
-        {refTab === 'room' && <>
+        <>
           {/* 옷장 Styling room을 보기만 한다. 담고 빼는 것은 옷장에서 한다 */}
           <div className="board-stage dock-stage">
             {roomItems.length ? <LookBoard items={roomItems} onOpen={() => undefined} full plain />
@@ -2562,18 +2575,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
           </div>
           {talk.draft && dockExtras(talk.draft).length > 0 && <div className="board-chosen">{dockExtras(talk.draft).map((x, k) => <span key={k} className="board-chip board-extra"><i>없는 옷</i>{x.slot} · {x.name}</span>)}</div>}
           <button type="button" className="quiet ref-go" onClick={goWardrobe}>옷장에서 고르기</button>
-        </>}
-        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 작업실별 틀에 담아 최근 순으로 건다. 누르면 그 상담의 그 결과로 간다 */}
-        {refTab === 'results' && (shelfItems.length ? <ul className="ref-results">{shelfItems.map(x => {
-          const art = MOUNT_ART[x.dept].done, [l, t, r, b] = MOUNT_WIN[art];
-          return <li key={x.key}><button type="button" className="ref-mount" data-dept={x.dept} title={x.title} aria-label={`${x.fresh ? '새 결과' : '결과'}: ${x.title}`} onClick={x.onOpen}
-            style={{ ['--wl' as string]: `${l}%`, ['--wt' as string]: `${t}%`, ['--ww' as string]: `${r - l}%`, ['--wh' as string]: `${b - t}%` }}>
-            <span className="ref-mount-photo">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
-            <img className="ref-mount-art" src={`/interiors/concierge-mount-${art}-v1.webp`} alt="" draggable={false} />
-            {x.fresh && <i className="ref-new">새 결과</i>}
-          </button><small>{x.title}</small></li>;
-        })}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
-        {refTab === 'client' && book && <ClientCard book={book} demo={bookDemo || !live ? profile as unknown as ClientProfile : undefined} />}
+        </>
       </div></aside>
       </>
     </div>

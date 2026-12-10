@@ -376,8 +376,8 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
    그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복 + 아래 끝, ::after 위 끝)에 깔고 테마 필터를 그 층에만 건다.
    그림자는 ::before에만 건다(위 끝 조각에 걸면 그 그림자가 아래 종이에 떨어져 띠처럼 보인다).
    아래 끝 조각(높이 40)은 위쪽 절반이 수첩 끝, 아래쪽 절반이 책갈피 끈이다 */
-/* 새 상담: 수첩 위에 따로 놓인 메모지 묶음(consult-memo-stack-v1, 폭은 아래 수첩과 같게 늘린다). 글자 · 연필 표시는 맨 위 장(위쪽 약 43px)에 올린다 */
-.consult-final .consult-new { flex: none; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 8px; width: calc(100% - 12px); height: 52px; margin: 26px 0 4px 12px; padding: 0 16px 9px; border-radius: 0; font-size: 13px; color: var(--ink); border: 0 solid transparent; border-right-width: 12px; border-image: url(/interiors/consult-memo-stack-v1.webp) 0 24 0 0 fill / 0 12px 0 0 stretch; background: none; box-shadow: 0 6px 10px -4px rgb(60 40 20 / .22); }
+/* 새 상담: 수첩 위 가운데에 따로 놓인 메모지 묶음(consult-memo-stack-v1, 폭 280으로 수첩보다 조금 좁다). 글자 · 연필 표시는 맨 위 장(위쪽 약 43px)에 올린다 */
+.consult-final .consult-new { flex: none; position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 8px; width: 280px; height: 52px; margin: 26px 0 4px calc(12px + (100% - 12px - 280px) / 2); padding: 0 16px 9px; border-radius: 0; font-size: 13px; color: var(--ink); border: 0 solid transparent; border-right-width: 12px; border-image: url(/interiors/consult-memo-stack-v1.webp) 0 24 0 0 fill / 0 12px 0 0 stretch; background: none; box-shadow: 0 6px 10px -4px rgb(60 40 20 / .22); }
 /* 메모지는 오른쪽 쌓인 가장자리(원본 24px)를 늘리지 않고 나머지만 늘린다(border-image). 맨 위 한 장(높이 43px)은 같은 종이색 면으로 한 겹 더 깔아, 마우스를 올리면 그 장만 글자와 함께 들린다 */
 .consult-final .consult-new::before { content: ''; position: absolute; z-index: -1; left: 0; right: -6px; top: 0; height: 43px; background: rgb(243 238 231); box-shadow: inset 0 -1px 0 rgb(203 198 184 / .7); transition: transform .2s, box-shadow .2s; }
 .consult-final .consult-new > * { transition: transform .2s; }
@@ -387,6 +387,13 @@ html[data-theme=noir] .consult-final .consult-new { border-image: none; border-r
 html[data-theme=noir] .consult-final .consult-new::before { display: none; }
 .consult-final .consult-list { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; background: none; border: 0; margin: 14px 0 22px 12px; padding: 24px 16px 50px; }
 .consult-final .consult-list > * { flex: none; }
+/* 수첩 머리의 칸 둘(상담 목록 · 받은 결과): 글자 탭, 지금 칸은 밑줄. 열어 보지 않은 결과가 있으면 「받은 결과」 옆에 점을 켠다 */
+.book-tabs { display: flex; gap: 18px; margin: 0 0 10px; padding: 0 4px 6px; border-bottom: 1px solid rgb(120 90 60 / .18); }
+.book-tabs button { position: relative; padding: 2px 0 4px; border: 0; border-bottom: 1px solid transparent; background: none; font: 500 12.5px/1.2 'Noto Serif KR', serif; letter-spacing: .08em; color: var(--muted); cursor: pointer; }
+.book-tabs button[aria-selected=true] { color: var(--ink); border-bottom-color: var(--wood-light); }
+.book-tabs button[data-new]::after { content: ''; position: absolute; top: 0; right: -8px; width: 5px; height: 5px; border-radius: 50%; background: var(--ready); }
+.consult-final .consult-list > :is(.ref-results, .board-empty) { flex: 1 1 0; }
+.consult-final .consult-list > .board-empty { margin: 12px 4px; }
 .consult-final .consult-list-body { flex: 1; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; scrollbar-color: rgb(120 90 60 / .3) transparent; }
 .consult-final .consult-list::before, .consult-final .consult-list::after { content: ""; position: absolute; z-index: -1; pointer-events: none; }
 .consult-final .consult-list::before { inset: 40px 0 0; padding-bottom: 40px; background: url(/interiors/consult-notebook-bottom-v3.webp) 0 100% / 100% 40px no-repeat padding-box, url(/interiors/consult-notebook-tile-v3.webp) 0 0 / 100% 64px repeat-y content-box; filter: var(--scene) drop-shadow(0 6px 8px rgb(60 40 20 / .2)); }
@@ -797,17 +804,20 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 서랍 손잡이: 세로 글자 딱지. Styling room은 화면 오른쪽 끝에 있고, 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */
 .drawer-tab { position: absolute; z-index: 5; top: calc(var(--stage-h) + 48px); width: 26px; height: auto; writing-mode: vertical-rl; padding: 12px 0; font-size: 11.5px; letter-spacing: .06em; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); border: 0; box-shadow: 0 4px 10px rgb(60 40 20 / .18); transition: left .35s cubic-bezier(.2, .7, .2, 1), right .35s cubic-bezier(.2, .7, .2, 1); }
 .drawer-tab:hover, .drawer-tab[aria-expanded=true] { color: var(--wood); }
-/* 참고자료 손잡이: 칸마다 하나씩 세로로 쌓아 책상(무대 아래 칸) 높이의 가운데에 두고, 서랍이 열리면 함께 서랍 왼쪽 테두리로 옮긴다. 모두 닫혀 있으면 손잡이 왼쪽 가운데에 「‹ 참고자료」를 손잡이와 같은 명조 글씨의 두 배 크기로 띄어 세로로 적는다 */
+/* Styling room 손잡이: 책상(무대 아래 칸) 높이의 가운데에 두고, 서랍이 열리면 함께 서랍 왼쪽 테두리로 옮긴다 */
 .ref-handles { position: absolute; z-index: 5; right: 0; top: calc((100% + var(--stage-h)) / 2); transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-end; transition: right .35s cubic-bezier(.2, .7, .2, 1); }
-.ref-handle-stack { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .consult-final[data-dock] .ref-handles { right: 340px; }
-.ref-hint { position: absolute; top: 50%; right: calc(100% + 26px); transform: translateY(-50%); display: flex; align-items: center; gap: 7px; font: 500 21px/1 'Noto Serif KR', serif; letter-spacing: .4em; color: var(--wood); white-space: nowrap; }
-.ref-hint-text { writing-mode: vertical-rl; text-orientation: upright; margin-bottom: -.4em; }
-.ref-hint-arrow { font-size: 19px; letter-spacing: 0; }
 /* 손잡이는 서랍과 같은 린넨 면이다(서랍처럼 그림 왼쪽의 오크 테두리는 밀어 내 보이지 않는다). 곧은 오른쪽 끝이 서랍에 붙고, 열린 칸은 조금 더 나온다 */
 .drawer-dock { position: relative; top: auto; right: auto; transform: none; width: 32px; height: auto; min-height: 92px; padding: 14px 0; display: grid; place-items: center; border-radius: 10px 0 0 10px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-dock-tile-v1.webp) -22px 0 / 364px 68px repeat-y; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 12.5px/1 'Noto Serif KR', serif; letter-spacing: .14em; }
-/* 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점을 켠다 */
-.drawer-dock[data-new]::after { content: ''; position: absolute; top: 8px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ready); }
+/* 고객 카드: 편지지 오른쪽 위 책상에 비스듬히 놓인 종이 한 장. 접혀 있으면 「고객 카드」만 보이고, 누르면 반듯하게 펼쳐 손님 · 스타일 · 옷장 칸을 보인다.
+   서랍이 열리면 서랍 아래로 들어간다 */
+.client-paper { position: absolute; z-index: 4; left: calc(50% + var(--chat-w) / 2 + 56px); top: calc(var(--stage-h) + 40px); width: 200px; padding: 14px 18px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); box-shadow: 0 8px 16px -8px rgb(60 40 20 / .35), 0 1px 2px rgb(60 40 20 / .12); rotate: 2deg; transition: rotate .25s, width .25s; }
+.client-paper summary { list-style: none; cursor: pointer; font: 500 13px/1.3 'Noto Serif KR', serif; letter-spacing: .1em; color: var(--ink); text-align: center; }
+.client-paper summary::-webkit-details-marker { display: none; }
+.client-paper:not([open]):hover { rotate: 0deg; }
+.client-paper[open] { rotate: 0deg; width: 380px; max-height: calc(100% - var(--stage-h) - 80px); overflow-y: auto; scrollbar-width: thin; }
+.client-paper[open] summary { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); text-align: left; }
+.client-paper .client-book { overflow: visible; padding: 0; }
 .drawer-dock[aria-expanded=true] { width: 36px; color: var(--ink); }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
 .coord-dock { border-left: 1px solid var(--line); background: var(--surface); overflow-x: hidden; overflow-y: auto; min-width: 0; min-height: 0; }
