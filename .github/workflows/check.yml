@@ -1,0 +1,32 @@
+# PR마다 타입 검사와 린트를 돌린다. 빌드는 Vercel 미리보기 배포가 맡으므로 넣지 않는다.
+name: check
+
+on:
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+# 같은 PR에 새로 push하면 앞의 실행을 취소한다.
+concurrency:
+  group: check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      # RouteContext · LayoutProps 같은 라우트 타입은 생성 파일이라 git에 없다. tsc 전에 만든다.
+      - run: npx next typegen
+      - run: npx tsc --noEmit
+      - run: npx eslint src scripts
