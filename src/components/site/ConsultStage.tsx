@@ -189,12 +189,13 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
         const style = { ['--x' as string]: `${x}px` };
         const away = walk?.dept === d;
         const opened = (away && walk.door) || out === d;
-        // 열린 문 · 닫힌 문 그림을 둘 다 두고 보이기만 바꾼다 (주소를 바꾸면 새 그림을 그리는 동안 문이 잠깐 비어 보인다)
+        // 열린 문 · 닫힌 문 그림을 둘 다 두고 보이기만 바꾼다 (주소를 바꾸면 새 그림을 그리는 동안 문이 잠깐 비어 보인다).
+        // 「작업 중」 팻말은 닫힌 문짝에 걸린 것이라, 문이 열려 있는 동안은 감춘다(드나드는 직원의 얼굴을 가리지 않게)
         const img = <>{(['open', 'closed'] as const).map(k => <img key={k} src={`${ART}consult-room-${d}-${k}-v${ROOM_V[d]}.webp`} alt="" hidden={opened !== (k === 'open')} draggable={false} />)}</>;
         const pile = items.filter(it => it.fresh && it.dept === d).slice(0, PILE_MAX);
         return <div key={d} className="stage-room" style={style} data-side={x < 0 ? 'l' : 'r'}>
           {signs[d] && !away
-            ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}<span className="stage-sign">작업 중</span></button>
+            ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}{!opened && <span className="stage-sign">작업 중</span>}</button>
             : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}</span>}
           {/* 문 바깥쪽 발치에 내려놓은 선물 상자: 아직 열어 보지 않은 결과 (둘까지 나란히, 셋째는 위에). 누르면 가장 최근 결과로 간다 */}
           {pile.length > 0 && <button type="button" className="stage-parcels" data-n={pile.length} title={`${DEPTS[d].ko}에서 온 새 결과: ${pile[0].title}`} aria-label={`${DEPTS[d].ko}에서 온 새 결과 열기: ${pile[0].title}`} onClick={pile[0].onOpen}>
