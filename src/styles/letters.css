@@ -166,8 +166,6 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .compose-actions .strong { border-color: var(--wood); color: var(--wood); }
 .free-guess { margin: 5px 2px 0; min-height: 15px; font-size: 10px; color: var(--wood); }
 .bubble.confirm { max-width: 88%; }
-.drawer-tab { right: 0; transform: translateY(-50%); border-right: 0; }
-.drawer-tab[aria-expanded=true] { right: 300px; color: var(--ink); background: var(--white); }
 
 /* 새 상담 첫 화면: 스타일리스트 인사 + 할 수 있는 일 여섯 개 */
 .welcome { overflow-y: auto; padding: 40px max(40px, calc((100% - 720px) / 2)); display: grid; align-content: start; gap: 22px; }
@@ -808,12 +806,15 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 서랍 손잡이: 세로 글자 딱지. Styling room은 화면 오른쪽 끝에 있고, 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */
 .drawer-tab { position: absolute; z-index: 5; top: calc(var(--stage-h) + 48px); width: 26px; height: auto; writing-mode: vertical-rl; padding: 12px 0; font-size: 11.5px; letter-spacing: .06em; color: var(--ink); background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); border: 0; box-shadow: 0 4px 10px rgb(60 40 20 / .18); transition: left .35s cubic-bezier(.2, .7, .2, 1), right .35s cubic-bezier(.2, .7, .2, 1); }
 .drawer-tab:hover, .drawer-tab[aria-expanded=true] { color: var(--wood); }
-/* Styling room 손잡이는 서랍과 같은 결의 탭 그림(consult-dock-tab-v1)이다. 곧은 오른쪽 끝이 서랍 왼쪽 테두리에 붙는다 */
-.drawer-dock { right: 0; top: calc(var(--stage-h) + 64px); transform: none; width: 32px; height: 120px; padding: 0; display: grid; place-items: center; border-radius: 0; background: url(/interiors/consult-dock-tab-v1.webp) center / 100% 100%; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 12.5px/1 'Noto Serif KR', serif; letter-spacing: .14em; }
-/* 열어 보지 않은 결과가 있으면 손잡이 · 받은 결과 칸에 점을 켠다 */
-.drawer-dock[data-new]::after, .ref-tab[data-new]::after { content: ''; position: absolute; top: 10px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--ready); }
-.ref-tab[data-new]::after { top: 2px; right: -8px; }
-.consult-final[data-dock] .drawer-dock { right: 340px; }
+/* 참고자료 손잡이: 칸마다 하나씩 세로로 쌓고, 서랍이 열리면 함께 서랍 왼쪽 테두리로 옮긴다. 모두 닫혀 있으면 위에 「‹ 참고자료」를 적는다 */
+.ref-handles { position: absolute; z-index: 5; right: 0; top: calc(var(--stage-h) + 40px); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; transition: right .35s cubic-bezier(.2, .7, .2, 1); }
+.consult-final[data-dock] .ref-handles { right: 340px; }
+.ref-hint { margin: 0 6px 2px 0; font-size: 11px; letter-spacing: .08em; color: var(--muted); white-space: nowrap; }
+/* 손잡이는 서랍과 같은 결의 탭 그림(consult-dock-tab-v1)이다. 곧은 오른쪽 끝이 서랍 왼쪽 테두리에 붙고, 열린 칸은 조금 더 나온다 */
+.drawer-dock { position: relative; top: auto; right: auto; transform: none; width: 32px; height: auto; min-height: 92px; padding: 14px 0; display: grid; place-items: center; border-radius: 0; background: url(/interiors/consult-dock-tab-v1.webp) center / 100% 100%; box-shadow: none; filter: var(--scene) drop-shadow(-2px 2px 3px rgb(58 38 20 / .2)); font: 500 12.5px/1 'Noto Serif KR', serif; letter-spacing: .14em; }
+/* 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점을 켠다 */
+.drawer-dock[data-new]::after { content: ''; position: absolute; top: 8px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ready); }
+.drawer-dock[aria-expanded=true] { width: 36px; color: var(--ink); }
 html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89d; --hold: #d2ad62; }
 .coord-dock { border-left: 1px solid var(--line); background: var(--surface); overflow-x: hidden; overflow-y: auto; min-width: 0; min-height: 0; }
 .dock-inner { width: 340px; box-sizing: border-box; padding: 16px 14px 24px; display: grid; align-content: start; gap: 10px; }
@@ -821,9 +822,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .dock-head b { font-weight: 500; font-size: 13px; }
 .dock-head small { font-size: 11px; color: var(--muted); }
 .dock-head span { margin-left: auto; display: flex; gap: 4px; }
-/* 참고자료 서랍의 칸: Styling room · 받은 결과 · 고객 카드 */
-.ref-tab { position: relative; padding: 2px 0 4px; margin-right: 14px; border: 0; border-bottom: 1px solid transparent; background: none; font-size: 13px; color: var(--muted); cursor: pointer; }
-.ref-tab[aria-selected=true] { color: var(--ink); border-bottom-color: var(--ink); }
 .ref-go { align-self: center; }
 /* 받은 결과: 작업실별 틀(옷걸이 · 쇼핑백 · 사진 · 카드)에 대표 사진을 담아 두 줄로 건다. 틀의 사진 창 위치는 mounts.ts */
 .ref-results { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; list-style: none; margin: 0; padding: 4px 2px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; align-content: start; }

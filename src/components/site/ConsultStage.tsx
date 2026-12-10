@@ -15,7 +15,7 @@ const ART = '/interiors/';
 const TAG: Record<Dept, keyof typeof KIND_ICON> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
 const RABBIT = `${ART}consult-stylist-rabbit-`;
 /** 방 자리: 무대 가운데에서 방 가운데까지 (px). 방 그림은 consult-room-<부서>-{closed,open}-v1 */
-const DOORS: [Dept, number][] = [['pressing', -540], ['atelier', -260], ['studio', 260], ['private', 540]];
+const DOORS: [Dept, number][] = [['pressing', -330], ['atelier', -185], ['studio', 185], ['private', 330]];
 const DOOR_X = Object.fromEntries(DOORS) as Record<Dept, number>;
 /** 방 그림 판 번호 (문 표식을 선반 꼬리표에 맞춘 방은 v2) */
 const ROOM_V: Record<Dept, number> = { pressing: 3, atelier: 1, studio: 1, private: 2 };

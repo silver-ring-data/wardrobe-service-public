@@ -2245,8 +2245,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
 
 
       <>
-      {/* 참고자료는 대화 위로 덮이는 서랍이다. 손잡이로 열고 닫고, 열어 보지 않은 결과가 있으면 손잡이에 점이 켜진다 */}
-      <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} data-new={shelfItems.some(x => x.fresh) || undefined} onClick={() => setDockOpen(v => !v)}>참고자료</button>
+      {/* 참고자료는 대화 위로 덮이는 서랍이다. 칸마다 손잡이가 있어 그 칸으로 열고, 열린 칸의 손잡이를 다시 누르면 닫는다.
+          모두 닫혀 있으면 손잡이 위에 「참고자료」를 적는다. 열어 보지 않은 결과가 있으면 「받은 결과」 손잡이에 점이 켜진다 */}
+      <nav className="ref-handles" aria-label="참고자료">
+        {!dockOn && <span className="ref-hint" aria-hidden="true">‹ 참고자료</span>}
+        {REF_TABS.filter(([k]) => k !== 'client' || book).map(([k, label]) => <button key={k} type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn && refTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined}
+          onClick={() => { if (dockOn && refTab === k) setDockOpen(false); else { setRefTab(k); setDockOpen(true); } }}>{label}</button>)}
+      </nav>
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
@@ -2529,9 +2534,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, book, bookDe
         {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
       <aside className="coord-dock" aria-label="참고자료" aria-hidden={!dockOn}><div className="dock-inner">
-        <div className="dock-head" role="tablist">
-          {REF_TABS.filter(([k]) => k !== 'client' || book).map(([k, label]) => <button key={k} type="button" role="tab" className="ref-tab" aria-selected={refTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined} onClick={() => setRefTab(k)}>{label}</button>)}
-          <span><button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
+        <div className="dock-head"><span><button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
         {refTab === 'room' && <>
           {/* 옷장 Styling room을 보기만 한다. 담고 빼는 것은 옷장에서 한다 */}
           <div className="board-stage dock-stage">
