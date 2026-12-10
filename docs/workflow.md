@@ -20,10 +20,12 @@
 
 | 무엇 | 명령 |
 |---|---|
-| 타입 | `npx tsc --noEmit` |
+| 타입 | `npx tsc --noEmit` (새로 받은 폴더에서는 `npx next typegen` 먼저: 라우트 타입이 생성 파일이다) |
 | 린트 | `npx eslint src scripts` |
 | 빌드 | `npx next build` |
 | 화면 | 아래 「화면 확인 도구」 |
+
+PR을 올리면 GitHub Actions(`.github/workflows/check.yml`)가 타입과 린트를 자동으로 돌린다. 문서만 바꾼 PR은 건너뛴다. 빌드는 Vercel 미리보기가 맡는다.
 
 화면 작업은 **로컬 모드**(Supabase 키 없음)로 한다. `.env.local`에 키가 있는 PC에서는 키를 비워 띄운다.
 

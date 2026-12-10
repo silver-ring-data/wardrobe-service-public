@@ -55,7 +55,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 로컬 모드 (화면 작업은 이걸로) | `npm install` → `npm run dev`. `.env.local`에 키가 있는 PC에서는 `SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111` |
 | Supabase 모드 | `.env.local`에 키 (`.env.local.example` 참고) |
 | PC AI 작업자 | `npm run auto-register` (`docs/workflow.md`의 「PC AI 작업자」). 설정의 「작업실 OPEN · CLOSED」(예전 이름 「AI 연결」)가 스위치다 |
-| 확인 | `npx tsc --noEmit` · `npx eslint src scripts` · `npx next build` |
+| 확인 | `npx tsc --noEmit` · `npx eslint src scripts` · `npx next build`. PR마다 타입·린트는 CI(`.github/workflows/check.yml`)가 다시 돈다 |
 | 화면 확인 | `npm run screens:shoot` · `screens:styles` · `screens:css-clean` (`docs/workflow.md`) |
 
 보고할 때는 화면으로 본 것과 못 본 것을 나눠 적는다.
