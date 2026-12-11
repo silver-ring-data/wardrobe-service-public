@@ -1,7 +1,7 @@
 'use client';
-// 입구의 시계탑 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
-// 시계탑 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
-// 밤에는 시계탑 문자판에 불을 켜고, 눈이 오면 시계탑 · 안내판에 눈을 얹는다.
+// 입구의 공원 시계 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
+// 시계 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
+// 밤에는 시계 문자판에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
 // 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨와 상관없이 날씨 · 밤 장면을 바꿔 볼 수 있게 한다.
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { entranceWeather } from '@/app/entrance-actions';
@@ -11,7 +11,7 @@ const ART = '/interiors/';
 let asked: Promise<NowWeather | null> | null = null;
 const askWeather = () => (asked ??= entranceWeather().catch(() => null));
 
-/** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계탑 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
+/** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
 type Preview = { sky: string; night: boolean } | null;
 let preview: Preview = null;
 const listeners = new Set<() => void>();
@@ -46,19 +46,19 @@ const isNight = (w: NowWeather | null, now: Date | null) => (w ? !w.day : now ? 
 /** 날씨 말을 안내판 그림 이름으로 */
 const ICON: Record<string, string> = { 맑음: 'clear', 구름: 'cloudy', 안개: 'cloudy', 비: 'rain', 뇌우: 'rain', 눈: 'snow' };
 
-export function ClockTower() {
+export function ParkClock() {
   const w = useWeather(), now = useNow();
   const hour = now ? ((now.getHours() % 12) + now.getMinutes() / 60) * 30 : 0;
   const minute = now ? (now.getMinutes() + now.getSeconds() / 60) * 6 : 0;
   return (
-    <span className="plan-tower" aria-hidden>
-      <img src={`${ART}entrance-clocktower-v1.webp`} alt="" draggable={false} />
-      {isNight(w, now) && <img src={`${ART}entrance-clocktower-v1-lit.webp`} alt="" draggable={false} />}
-      {w?.sky === '눈' && <img src={`${ART}entrance-clocktower-v1-snow.webp`} alt="" draggable={false} />}
-      {now && <>
-        <img className="plan-tower-hand is-hour" src={`${ART}entrance-clocktower-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
-        <img className="plan-tower-hand is-minute" src={`${ART}entrance-clocktower-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
-      </>}
+    <span className="plan-clock" aria-hidden>
+      <img src={`${ART}entrance-parkclock-v1.webp`} alt="" draggable={false} />
+      {isNight(w, now) && <img src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" draggable={false} />}
+      {w?.sky === '눈' && <img src={`${ART}entrance-parkclock-v1-snow.webp`} alt="" draggable={false} />}
+      {now && <span className="plan-clock-hands">
+        <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
+        <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
+      </span>}
     </span>
   );
 }

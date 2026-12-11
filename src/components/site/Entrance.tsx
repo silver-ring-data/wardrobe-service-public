@@ -1,14 +1,14 @@
 import { Suspense, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { getRole } from '@/lib/auth-server';
-import { ClockTower, WeatherBoard, WeatherPreview } from './EntranceWeather';
+import { ParkClock, WeatherBoard, WeatherPreview } from './EntranceWeather';
 import { NAV } from './PageFade';
 
 // 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
 // 벤치는 가로등 옆에 하나씩 두어 입구를 막지 않는다. 구름은 크기를 달리해 건물 뒤로 한쪽으로 흐르고,
 // 차양 물결 자락과 나뭇잎은 바람에 살랑인다. 그림은 살롱 · 컨시어지와 같은 팔레트로 그렸다. 양옆 여백에 층 안내를 단다.
 // 건물은 서비스의 안내도다: 옥상 온실 = 살롱(룩북), 2~5층 = 옷장의 각 층, 1층 = 컨시어지.
-// 왼쪽 나무 뒤 먼 곳에는 지금 시각을 가리키는 시계탑이, 왼쪽 벤치 바깥 옆에는 지역 · 날씨 · 기온을 적은 날씨 안내판이 선다(EntranceWeather.tsx).
+// 왼쪽 나무 앞 돌바닥에는 지금 시각을 가리키는 공원 기둥 시계가, 왼쪽 벤치 바깥 옆에는 지역 · 날씨 · 기온을 적은 날씨 안내판이 선다(EntranceWeather.tsx).
 // 층 안내와 건물의 그 층은 같은 곳으로 가고, 어느 쪽에 마우스를 올려도 둘이 함께 밝아진다.
 const ART = '/interiors/';
 
@@ -57,8 +57,6 @@ export function Entrance() {
           style={{ '--top': `${c.top}cqh`, '--size': `${c.size}cqh`, animationDuration: `${c.sec}s`, animationDelay: `-${c.at}s` } as CSSProperties} />
       ))}
       <span className="plan-ground" aria-hidden />
-      {/* 먼 곳의 시계탑: 왼쪽 나무 뒤에 서서 문자판만 잎 위로 드러난다 */}
-      <ClockTower />
       {/* 정원: 건물 양옆으로 나무 · 울타리 · 수풀 화단을 뒤에서 앞 순서로 쌓는다 */}
       <Tree side="left" />
       <Tree side="right" />
@@ -66,6 +64,8 @@ export function Entrance() {
       <span className="plan-fence is-right" aria-hidden />
       <span className="plan-hedge is-left" aria-hidden />
       <span className="plan-hedge is-right" aria-hidden />
+      {/* 공원 기둥 시계: 가로등과 한 짝인 무광 오크 시계를 왼쪽 나무 앞에 세운다 */}
+      <ParkClock />
       <img className="plan-prop plan-lamp is-left" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-lamp is-right" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <div className="plan-building">
