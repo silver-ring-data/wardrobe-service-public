@@ -213,20 +213,18 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
-/* 처음 기능 메뉴: 답 버튼과 다른 모양. 묶음마다 세로 목록, 버튼마다 이름 + 한 줄 설명 */
-.flow-menu { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 10px 14px; margin-top: 12px; }
+/* 처음 기능 메뉴: 작업실마다 한 묶음(2열), 묶음 안은 세로 목록. 버튼은 답 버튼과 같은 모양이고 글자는 가운데 */
+.flow-menu { display: grid; grid-template-columns: repeat(2, minmax(200px, 1fr)); gap: 14px 14px; margin-top: 12px; }
 .flow-group { display: grid; gap: 6px; align-content: start; }
-.flow-group > small { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); margin: 0 0 2px 2px; }
-.flow-menu .flow-group button { display: grid; gap: 1px; text-align: left; padding: 9px 14px; border: 1px solid var(--line); border-radius: 3px; background: var(--paper); cursor: pointer; }
-.flow-menu .flow-group button:hover { border-color: var(--wood); background: var(--white); }
-.flow-menu .flow-group button b { font-weight: 500; font-size: 13.5px; color: var(--ink); }
-.flow-menu .flow-group button span { font-size: 11px; color: var(--muted); }
+.flow-group > small { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); text-align: center; margin-bottom: 2px; }
+.flow-menu .flow-group button { padding: 6px 14px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; background: var(--white); cursor: pointer; }
+.flow-menu .flow-group button:hover { border-color: var(--wood-light); }
 /* 이미 고른 메뉴 (대화에 남은 말풍선): 고른 것만 진하게 */
 .flow-menu[data-done] .flow-group button { cursor: default; opacity: .45; }
 .flow-menu[data-done] .flow-group button[aria-pressed=true] { opacity: 1; border-color: var(--wood); background: var(--soft); }
 /* 기능 메뉴 아래 줄: 왼쪽 「그 밖의 것」 글자 링크, 오른쪽 「고객 카드 고치기」. 고객 카드는 맡기는 일이 아니라 기능 버튼과 다른 색(옅은 월넛 면)의 작은 버튼이다 */
 .flow-menu .flow-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.flow-menu .flow-card { padding: 5px 12px; border: 1px solid var(--wood-light); border-radius: 14px; background: color-mix(in srgb, var(--wood-light) 14%, transparent); font-size: 12px; color: var(--wood); cursor: pointer; }
+.flow-menu .flow-card { padding: 6px 14px; border: 1px solid var(--wood-light); border-radius: 3px; background: color-mix(in srgb, var(--wood-light) 14%, transparent); font-size: 12px; color: var(--wood); cursor: pointer; }
 .flow-menu .flow-card:hover { background: color-mix(in srgb, var(--wood-light) 26%, transparent); }
 .flow-menu .flow-ask { border: 0; background: none; padding: 2px; font-size: 12px; color: var(--wood); text-decoration: underline; text-underline-offset: 3px; }
 /* 착샷의 룩북에서 고르기 */
@@ -974,6 +972,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .hand-off-rows dd { margin: 0; color: var(--ink); }
 /* 확인 전표는 물어본 순서대로 ①②로 번호를 단다 (답 버튼과 같은 번호 모양) */
 .hand-off-rows[data-numbered] { counter-reset: answer; }
+.hand-off-rows[data-numbered] div { grid-template-columns: 92px 1fr; }
 .hand-off-rows[data-numbered] dt::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
 /* 내 코디 평가의 항목 (잘된 점 · 개선할 점 · 그 외) */
 .answer-part { margin-top: 10px; }
@@ -1011,6 +1010,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .consult-final .bubble.order p, .consult-final .bubble.order .line { font-size: 13px !important; line-height: 1.6 !important; color: color-mix(in srgb, var(--ink) 70%, var(--muted)) !important; }
 .consult-final .bubble.order .hand-off-rows { margin: 2px 0 0 14px; padding: 0; background: none; font-size: 11px; line-height: 1.6; gap: 0; color: var(--muted); }
 .consult-final .bubble.order .hand-off-rows div { grid-template-columns: 56px 1fr; }
+.consult-final .bubble.order .hand-off-rows[data-numbered] div { grid-template-columns: 72px 1fr; }
 .consult-final .bubble.order .hand-off-rows dt { opacity: .75; }
 .consult-final .bubble.order .hand-off-rows dd { color: var(--muted); }
 /* 다른 말 안에 감싼 스타일리스트 말풍선(고객 카드 · 부서 의뢰서)도 보통 말풍선처럼 글 길이만큼 늘고 줄게.

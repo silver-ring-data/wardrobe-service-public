@@ -12,7 +12,7 @@ import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
-import type { AskRow, Attach, Msg, Picks, StageMark, Talk } from './Consult';
+import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
@@ -129,7 +129,9 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       }
       case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['전할 말', str(i.memo)]];
-      default: return [];
+      default: return i.mode === 'checkup'
+        ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
+        : i.mode === 'critique' ? [['코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question)]] : [];
     }
   })();
   return rows.filter(([, v]) => v);
@@ -225,7 +227,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const said = saidOf(j, nameOf);
   const me: Msg = { by: 'me', at: hm(j.created_at), text: said.text, attach: said.attach };
   // 상담에 묻기: 묻기 전까지 저장한 대화가 있으면 다시 만든 「내 말」 대신 그 대화
-  if (saved.length && j.kind === 'question') return [...saved.map(storedMsg), ...talkOf(j, nameOf, []).slice(1)];
+  if (saved.length && j.kind === 'question') return [...saved.map(storedMsg), ...talkOf(j, nameOf, []).slice(1).map(m => (m.by === 'dept' ? { ...m, viaSlip: true } : m))];
   if (saved.length) {
     const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
     const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
@@ -234,6 +236,13 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     return [...talk, { ...dispatch, viaSlip: true } as Msg];
   }
   if (j.kind === 'question') {
+    // 내 코디 평가 · 옷장 점검은 스타일링 아틀리에가 보고 담당이 편지로 전한다: 의뢰서(준비 중) 뒤에 편지 답장
+    const letter: Letter | null = j.input.mode === 'checkup' || j.input.mode === 'critique' ? j.input.mode : null;
+    const start = logAt(j, 'start');
+    const order: Msg[] = letter ? [{
+      by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: 'atelier', job: j.id, ask: askOf(j, nameOf), letter,
+      state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined,
+    }] : [];
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
       // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)
@@ -248,10 +257,10 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
       const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(wants?.length ? { wants } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
-      return [me, answer, ...fail];
+      return [me, ...order, answer, ...fail];
     }
-    if (j.status === 'failed') return [me, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.', job: j.id }];
-    return [me, { by: 'typing', at: hm(j.created_at) }];
+    if (j.status === 'failed') return [me, ...order, { by: 'stylist', at: hm(j.updated_at), text: '답장을 준비하지 못했어요.', failed: j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.', job: j.id }];
+    return [me, ...(letter ? order : [{ by: 'typing', at: hm(j.created_at) } as Msg])];
   }
   const dept = DEPT_OF[j.kind]!;
   const result = resultOf(j, nameOf);
@@ -294,7 +303,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
 /** 코디 추천의 차수: 한 상담 안에서 아틀리에에 맡긴 순서 */
 function numberRounds(msgs: Msg[]) {
   let n = 0;
-  return msgs.map(m => (m.by === 'dept' && m.dept === 'atelier' ? { ...m, round: ++n } : m));
+  return msgs.map(m => (m.by === 'dept' && m.dept === 'atelier' && !m.letter ? { ...m, round: ++n } : m));
 }
 
 /** 요청 목록을 상담 목록으로 (최근에 움직인 상담이 위) */
