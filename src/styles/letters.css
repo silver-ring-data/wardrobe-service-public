@@ -213,8 +213,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
-/* 처음 기능 메뉴: 작업실마다 한 묶음(2열), 묶음 안은 세로 목록. 버튼은 답 버튼과 같은 모양이고 글자는 가운데 */
-.flow-menu { display: grid; grid-template-columns: repeat(2, minmax(200px, 1fr)); gap: 14px 14px; margin-top: 12px; }
+/* 처음 기능 메뉴: 작업실마다 한 열(무대의 문 순서), 열 안은 세로 목록. 버튼은 답 버튼과 같은 모양이고 글자는 가운데 */
+.flow-menu { display: grid; grid-template-columns: repeat(4, minmax(112px, 1fr)); gap: 14px 10px; margin-top: 12px; }
 .flow-group { display: grid; gap: 6px; align-content: start; }
 .flow-group > small { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); text-align: center; margin-bottom: 2px; }
 .flow-menu .flow-group button { padding: 6px 14px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; background: var(--white); cursor: pointer; }

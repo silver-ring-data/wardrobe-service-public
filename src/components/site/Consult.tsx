@@ -62,25 +62,25 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   // 착샷은 입힐 코디와 촬영 조건(배경 등)을 꼭 묻는다
   studio: { label: '착샷', dept: 'studio', need: ['look', 'shot'], opt: [], ex: '이 코디 입은 모습이 보고 싶어요' },
   // 내가 정한 코디를 스타일링 아틀리에가 봐 준다 (추천이 아니라 평가. 답은 담당이 편지로 전한다)
-  critique: { label: '내 코디 평가', dept: 'atelier', need: ['look', 'etc'], opt: [], ex: '이 코디 어때요? 봐 주세요' },
+  critique: { label: '코디 평가', dept: 'atelier', need: ['look', 'etc'], opt: [], ex: '이 코디 어때요? 봐 주세요' },
   // 사진 · 링크를 받은 뒤 구매 목적을 묻고, 목적에 따라 갈래 물음(찾는 옷 · 모양 · 마음에 든 점 · 자리)을 이어 묻는다.
   // 맡기기 전에 지금 마음과 걸리는 점을 먼저 묻고(작업자가 그 점을 중심으로 판정한다), 정보를 더할지 묻는다 (가격 · 메모 · 참고 링크 · 후보)
   private: { label: '구매 상담', dept: 'private', need: ['source', 'buy', 'bkind', 'bshape', 'blike', 'bscene', 'bmind', 'bworry', 'pinfo'], opt: ['cand', 'product', 'ref'], ex: '이 재킷 살까 말까 고민돼요' },
   // 첫 사진으로 상품컷을 만들고, 더한 사진(사이즈표 · 다른 각도)은 정보를 채우는 데 참고한다
-  pressing: { label: '새 옷 맡기기', dept: 'pressing', need: ['source', 'info'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
+  pressing: { label: '옷 추가', dept: 'pressing', need: ['source', 'info'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
   repair: { label: '수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
   // 옷의 정보(이름 · 분류 · 사이즈 · 색 · 소재)만 고친다. 상품컷의 모양을 바꾸는 수선과 달리 작업실에 맡기지 않고 바로 저장한다
-  details: { label: '정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
+  details: { label: '옷장 정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
   // 점검 목적(계절 · 쓰임 · 전체)에 맞게 옷장을 돌아보고 다음을 제안받는다. 스타일링 아틀리에가 옷장 기록 숫자와 함께 보고, 답은 담당이 편지로 전한다
   checkup: { label: '옷장 점검', dept: 'atelier', need: ['focus', 'etc'], opt: [], ex: '이번 계절 옷장 한번 봐 주세요' },
 };
 const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
 /** 상담 목록 수첩의 칸: 상담 목록 · 모든 상담에서 받은 결과 */
 const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
-/** 처음 기능 메뉴: 맡을 작업실마다 한 묶음 (정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 묶음에 둔다) */
+/** 처음 기능 메뉴: 맡을 작업실마다 한 열, 무대의 문 순서(프레싱 룸 · 아틀리에 · 스튜디오 · 상담실)대로. 옷장 정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 열에 둔다 */
 const FLOW_GROUPS: { dept: Dept; keys: FlowKey[] }[] = [
-  { dept: 'atelier', keys: ['atelier', 'critique', 'checkup'] },
   { dept: 'pressing', keys: ['pressing', 'repair', 'details'] },
+  { dept: 'atelier', keys: ['atelier', 'critique', 'checkup'] },
   { dept: 'studio', keys: ['studio'] },
   { dept: 'private', keys: ['private'] },
 ];
@@ -735,7 +735,7 @@ const HOME = 0;
 type Overlay = { msgs: Msg[]; draft?: Draft; title?: string; started?: string; stylist?: Stylist; wait?: number; waitSaved?: number };
 type Res = { ok: boolean; error?: string; id?: number };
 /** 앱 안에서 AI를 부르지 않으므로(adr/0001) 맡길 결과가 없는 자유 대화는 아직 받을 곳이 없다 (2단계에서 대화 저장과 함께) */
-const NO_FREE = '지금은 코디 추천 · 착샷 · 구매 상담 · 새 옷 맡기기 · 수선을 부서에 맡겨 드릴 수 있어요. 결과가 도착한 뒤에는 그 결과에 대해 편하게 물어보셔도 돼요.';
+const NO_FREE = '지금은 코디 추천 · 착샷 · 구매 상담 · 옷 추가 · 수선을 부서에 맡겨 드릴 수 있어요. 결과가 도착한 뒤에는 그 결과에 대해 편하게 물어보셔도 돼요.';
 /** 상품이 도착했을 때 탭 제목 앞에 붙이는 말 */
 const CLIP_TITLE = '상품이 도착했어요 · ';
 const DEFAULT_SHOT_OPT: ShotOpt = { model: 'face', hair: 'auto', background: 'studio', time: 'auto', pose: 'stand' };
@@ -1051,8 +1051,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 상담 제목은 다시 찾을 때 떠올릴 말로 짓는다 (예: 출근 코디 상담). 첫 문장은 대화에 그대로 남는다 */
   const OCCASIONS = ['출근', '면접', '데이트', '하객', '모임', '여행', '주말', '저녁', '전시회', '결혼식'];
   const topic = (d: Draft) => d.flow === 'atelier' ? `${d.scene.find(x => OCCASIONS.includes(x)) ?? ''} 코디 상담`.trim()
-    : d.flow === 'studio' ? '착샷 상담' : d.flow === 'critique' ? '내 코디 평가' : d.flow === 'private' ? `${d.cands[0]?.label ?? ''} 구매 상담`.trim()
-    : d.flow === 'pressing' ? '새 옷 맡기기' : d.flow === 'details' ? '정보 수정' : d.flow === 'checkup' ? '옷장 점검' : '수선 상담';
+    : d.flow === 'studio' ? '착샷 상담' : d.flow === 'critique' ? '코디 평가' : d.flow === 'private' ? `${d.cands[0]?.label ?? ''} 구매 상담`.trim()
+    : d.flow === 'pressing' ? '옷 추가' : d.flow === 'details' ? '옷장 정보 수정' : d.flow === 'checkup' ? '옷장 점검' : '수선 상담';
   const autoTitle = (t: Talk, d: Draft) => t.title === '새 상담' || /^(코디 상담|구매 상담)$/.test(t.title) ? topic(d) : t.title;
 
   /** 초안의 다음 물음: 고른 「더할 것」 → 꼭 필요한 빈 칸 → 확인 */

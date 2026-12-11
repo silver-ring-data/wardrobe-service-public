@@ -66,7 +66,7 @@ function titleOf(j: JobView): string {
     case 'look_image': return `${str(i.title) || '코디'} 착샷`;
     case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 판정` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
-    case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '새 옷'} 맡기기`;
+    case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '옷'} 추가`;
     default: return i.mode === 'checkup' ? '옷장 점검' : '물어보기';
   }
 }
