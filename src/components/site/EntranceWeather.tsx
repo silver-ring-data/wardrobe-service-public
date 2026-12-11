@@ -2,8 +2,9 @@
 // 입구의 공원 시계 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
 // 시계 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
 // 밤에는 시계 문자판에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
+// 장면 전체의 날씨(흐린 하늘 · 비 · 눈 · 밤)는 WeatherScene이 입구에 data-sky · data-night를 달아 CSS로 바꾼다.
 // 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨와 상관없이 날씨 · 밤 장면을 바꿔 볼 수 있게 한다.
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
 
@@ -59,6 +60,30 @@ export function ParkClock() {
         <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
         <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
       </span>}
+    </span>
+  );
+}
+
+/** 장면 전체의 날씨: 입구(부모)에 data-sky(clear · cloudy · rain · snow) · data-night를 달고, 비 · 눈 내리는 층, 젖은 건물 덧그림, 밤의 가로등 불빛을 그린다 */
+export function WeatherScene() {
+  const w = useWeather(), now = useNow();
+  const ref = useRef<HTMLSpanElement>(null);
+  const sky = w ? ICON[w.sky] ?? 'cloudy' : null;
+  const night = isNight(w, now);
+  useEffect(() => {
+    const el = ref.current?.parentElement;
+    if (!el) return;
+    if (sky) el.dataset.sky = sky; else delete el.dataset.sky;
+    if (night) el.dataset.night = ''; else delete el.dataset.night;
+  }, [sky, night]);
+  return (
+    <span ref={ref} className="plan-weather" aria-hidden>
+      {sky === 'rain' && <>
+        <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
+        <span className="plan-fall is-rain" />
+      </>}
+      {sky === 'snow' && <span className="plan-fall is-snow" />}
+      {night && <><span className="plan-glow is-left" /><span className="plan-glow is-right" /></>}
     </span>
   );
 }

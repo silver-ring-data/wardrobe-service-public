@@ -313,7 +313,29 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 @keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
 /* 입구는 한 화면이라 페이지를 스크롤하지 않고, 오른쪽 스크롤바 자리도 비우지 않는다 */
 html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
-.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --scene: brightness(1); --wall-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --sky: brightness(1); --dark: brightness(1); --scene: var(--sky) var(--dark); --wall-tint: transparent; --sky-tint: transparent; --dark-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; background: linear-gradient(var(--dark-tint), var(--dark-tint)), linear-gradient(var(--sky-tint), var(--sky-tint)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+/* 날씨 · 밤 (EntranceWeather.tsx의 WeatherScene이 data-sky · data-night를 단다): 하늘빛은 벽에 얇은 색 면을 겹치고 그림에는 --sky · --dark 필터를 건다.
+   흐린 날에는 해 그림자를 옅게 한다. 테마(누아르 · 화이트)는 --scene을 따로 정하므로 아직 날씨를 따르지 않는다 */
+.entrance-plan[data-sky=cloudy] { --sky: saturate(.8) brightness(.97); --sky-tint: rgb(140 146 152 / .14); --sun-shadow: rgb(58 38 20 / .14); }
+.entrance-plan[data-sky=rain] { --sky: saturate(.7) brightness(.9); --sky-tint: rgb(100 108 120 / .26); --sun-shadow: rgb(40 40 45 / .1); }
+.entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.98); --sky-tint: rgb(150 160 175 / .22); --sun-shadow: rgb(40 40 45 / .1); }
+.entrance-plan[data-night] { --dark: brightness(.5) saturate(.7) hue-rotate(-8deg); --dark-tint: rgb(20 24 46 / .66); --sun-shadow: rgb(0 0 0 / .2); }
+/* 밤의 가로등 불빛: 가로등 머리(그림 위 약 12%) 둘레에 따뜻한 빛을 번지게 한다. 유리 안 불(entrance-lamp-v1-lit)은 그림이 오면 겹친다 */
+.plan-glow { position: absolute; bottom: calc(var(--base) + 20.5cqh); width: 22cqh; height: 22cqh; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 170 / .55), rgb(255 214 150 / .18) 45%, transparent); mix-blend-mode: screen; pointer-events: none; }
+.plan-glow.is-left { left: calc(50% - 31.5cqh + 2.55cqh); }
+.plan-glow.is-right { left: calc(50% + 26.5cqh + 2.55cqh); }
+.entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud { opacity: .85; }
+.entrance-plan[data-sky=rain] .plan-ground { background-image: url(/interiors/entrance-paving-wet-tile-v1.webp); }
+.plan-weather { display: contents; }
+/* 젖은 건물 덧그림(entrance-boutique-v2-wet, 655×1000): 건물 그림과 같은 자리 · 같은 크기로 겹친다 */
+.plan-wet { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); aspect-ratio: 655 / 1000; translate: -50% 0; filter: var(--scene); pointer-events: none; }
+/* 내리는 비 · 눈: 장면 전체를 덮는 층. 비는 빗줄기 타일(entrance-rain-tile-v1, 512)을 가림막으로 써 회청색 줄기로 칠하고, 눈은 눈송이 타일(요청서 2-2의 entrance-snow-tile-v1)이 오기 전까지 크기가 다른 둥근 점 세 겹으로 대신한다 */
+.plan-fall { position: absolute; inset: 0; pointer-events: none; }
+.plan-fall.is-rain { background: rgb(64 74 92 / .95); mask: url(/interiors/entrance-rain-tile-v1.webp) 0 0 / 42cqh 42cqh repeat; animation: plan-rain .5s linear infinite; }
+@keyframes plan-rain { to { mask-position: 0 42cqh; } }
+.plan-fall.is-snow { --f: rgb(255 255 255 / .95); background-image: radial-gradient(circle, var(--f) 0 .4cqh, transparent .52cqh), radial-gradient(circle, var(--f) 0 .26cqh, transparent .36cqh), radial-gradient(circle, var(--f) 0 .32cqh, transparent .44cqh); background-size: 13cqh 17cqh, 7cqh 9.5cqh, 19cqh 23cqh; background-position: 0 0, 3cqh 5cqh, 9cqh 11cqh; filter: drop-shadow(0 0 .12cqh rgb(110 120 135 / .6)); animation: plan-snow 9s linear infinite; }
+@keyframes plan-snow { to { background-position: 0 17cqh, 3cqh 24cqh, 9cqh 34cqh; } }
+@media (prefers-reduced-motion: reduce) { .plan-fall { animation: none; } }
 html[data-theme=noir] .entrance-plan { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); --sun-shadow: rgb(0 0 0 / .45); }
 html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
 .plan-building { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); translate: -50% 0; filter: var(--cast); }

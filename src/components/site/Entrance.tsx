@@ -1,7 +1,7 @@
 import { Suspense, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { getRole } from '@/lib/auth-server';
-import { ParkClock, WeatherBoard, WeatherPreview } from './EntranceWeather';
+import { ParkClock, WeatherBoard, WeatherPreview, WeatherScene } from './EntranceWeather';
 import { NAV } from './PageFade';
 
 // 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
@@ -81,6 +81,7 @@ export function Entrance() {
       <img className="plan-prop plan-bench is-left" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-bench is-right" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
       <WeatherBoard />
+      <WeatherScene />
       <Suspense fallback={null}><OwnerWeatherPreview /></Suspense>
       {FLOORS.map(f => (
         <Link key={f.key} transitionTypes={NAV} className={`plan-note is-${f.key} is-${f.side}`} href={f.href} tabIndex={-1} aria-hidden>
