@@ -210,17 +210,15 @@ body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empt
 .building-layout .boutique-controls { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 /* 서랍 위 칸(찜 · 수거함 · 옷장 기록): 서랍과 같은 폭 · 흰 면 · 그림자. 서랍 윗변(층 줄 + 192px)과 14px 띄우고, 세 칸을 나란히 둔다 */
 .building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 14px); width: var(--room-w); height: 164px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 14px 14px 18px; border-radius: 28px 0 0 28px; background: var(--white); box-shadow: -6px 4px 14px rgb(60 40 20 / .18); }
-/* 칸: 종이색 면에 아이콘 · 이름 · 수, 그 아래 단계 · 이유별 수. 아이콘과 수는 진열 벽 액자를 물들이는 색(--held · --misfit), 옷장 기록은 나무색 */
-.intake-button { --tone: var(--held); display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 14px 4px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); cursor: pointer; transition: background .2s, border-color .2s; }
+/* 칸: 종이색 면 가운데에 아이콘 · 이름 · 수. 아이콘과 수는 진열 벽 액자를 물들이는 색(--held · --misfit), 옷장 기록은 나무색 */
+.intake-button { --tone: var(--held); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-width: 0; padding: 0 4px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); cursor: pointer; transition: background .2s, border-color .2s; }
 .intake-button[data-kind=misfit] { --tone: var(--misfit); }
 .intake-button[data-kind=stats] { --tone: var(--wood); }
 .intake-button svg { flex: none; color: var(--tone); }
 .intake-name { font: 12px/1 'Noto Sans KR', sans-serif; white-space: nowrap; }
-.intake-count { font: 400 24px/1 'Cormorant Garamond', serif; color: var(--tone); }
+.intake-count { font: 400 28px/1 'Cormorant Garamond', serif; color: var(--tone); }
 .intake-button:hover, .intake-button:focus-visible { border-color: var(--wood-light); }
 .intake-button[aria-pressed=true] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--paper)); }
-.intake-tally { display: flex; flex-direction: column; align-items: center; gap: 1px; margin-top: 2px; color: var(--muted); font: 10.5px/1.35 'Noto Sans KR', sans-serif; white-space: nowrap; }
-.intake-tally b { font-weight: 500; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .intake-button { transition: none; } }
 .building-layout .building-tools {
   order: 1; position: relative; z-index: 2;

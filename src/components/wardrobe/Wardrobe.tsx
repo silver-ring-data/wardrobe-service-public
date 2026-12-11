@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { buyHeldItem, releaseHeldItem } from '@/app/ai-job-actions';
-import { HOLD_STAGES, holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
+import { holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
 import { binItem, discardBinned, removeMisfitRecord, rejudgeHeldItem, reportMisfitHeld, reportMisfitItem, updateHeldItem } from '@/app/hold-actions';
-import { BIN_REASONS, binOf, inBin, type MisfitView } from '@/lib/misfit-options';
+import { binOf, inBin, type MisfitView } from '@/lib/misfit-options';
 import { HoldShelf } from './HoldShelf';
 import { BinShelf } from './BinShelf';
 import { BinDialog, HoldNoteDialog, MisfitDialog, type BinReport, type MisfitReport } from './HoldDialogs';
@@ -519,26 +519,23 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {/* 서랍 위 칸: 진열 벽 대신 진열 자리에 띄우는 옷장 공용 화면 셋. 찜한 옷(찜한 옷 표), 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180),
           옷장 기록(가진 옷의 스타일 · 계절별 수 같은 통계, /insights 주소로도 열린다. 컨시어지 고객 카드에는 싣지 않고 여기서 본다).
           층과 상관없는 옷장 공용 화면이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 두고, 세 칸을 나란히 세운다.
-          칸마다 아이콘 · 이름 · 수 아래에 찜은 진행 단계별, 수거함은 수거 이유별 수를 둔다(옷이 늘어도 길이가 같다). 서랍을 닫아도 남는다 */}
+          칸마다 아이콘 · 이름 · 수(옷장 기록은 가진 옷 수)만 둔다. 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
           <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => togglePane('held')}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19.5s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
             <span className="intake-name">찜</span>
             <b className="intake-count">{held.length}</b>
-            <IntakeTally parts={HOLD_STAGES.map(([k]) => [STAGE_SHORT[k], held.filter(x => (holdOf(x)?.stage ?? 'thinking') === k).length])} />
           </button>
           <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => togglePane('bin')}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h16l-1.5 11.5h-13zM3 8l2.5-3.5h13L21 8M9.5 12h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <span className="intake-name">수거함</span>
             <b className="intake-count">{misfitIds.size}</b>
-            <IntakeTally parts={BIN_REASONS.map(r => [r, misfits.filter(m => inBin(m) && binOf(m).includes(r)).length])} />
           </button>
           <button type="button" className="intake-button" data-kind="stats" aria-pressed={statsOpen} aria-label={`옷장 기록 (가진 옷 ${visible.length}벌)`} onClick={() => togglePane('stats')}>
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <span className="intake-name">옷장 기록</span>
             <b className="intake-count">{visible.length}</b>
-            <span className="intake-tally" aria-hidden="true"><span>가진 옷</span><span>스타일 · 계절</span></span>
           </button>
         </div>
       )}
@@ -562,17 +559,4 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>
   </>;
-}
-
-/** 서랍 위 칸에 쓰는 진행 단계의 짧은 이름 (표의 진행 칸은 긴 이름을 쓴다) */
-const STAGE_SHORT: Record<HoldStage, string> = { thinking: '고민 중', asking: '답 기다림', ordered: '주문함' };
-
-/** 서랍 위 칸의 줄마다 곁들이는 단계 · 이유별 수. 0인 것은 빼고, 모두 0이면 안내 한 줄을 둔다 */
-function IntakeTally({ parts }: { parts: [string, number][] }) {
-  const shown = parts.filter(([, n]) => n > 0);
-  return (
-    <span className="intake-tally" aria-hidden="true">
-      {shown.length ? shown.map(([l, n]) => <span key={l}>{l} <b>{n}</b></span>) : <small>아직 비어 있어요</small>}
-    </span>
-  );
 }
