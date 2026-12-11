@@ -2296,7 +2296,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   };
   /**
    * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 문 앞에 선물 상자로 쌓이고, 수첩의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
-   * 「열어 봄」은 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
+   * 열어 보았는지는 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
    * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다
    */
   const [seenJobs, setSeenJobs] = useState<number[] | null>(null);
@@ -2409,12 +2409,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       <nav className="consult-list" aria-label={bookTab === 'talks' ? '상담 목록' : '받은 결과'}>
         {/* 수첩 머리의 칸 둘: 상담 목록 · 받은 결과. 열어 보지 않은 결과가 있으면 「받은 결과」에 점이 켜진다 */}
         <div className="book-tabs" role="tablist">{BOOK_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={bookTab === k} data-new={(k === 'results' && shelfItems.some(x => x.fresh)) || undefined} onClick={() => setBookTab(k)}>{label}</button>)}</div>
-        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 최근 순으로 한 줄씩. 대표 사진 · 제목 · 상태(작업실 · 새 결과 여부). 누르면 그 상담의 그 결과로 간다 */}
+        {/* 받은 결과: 모든 상담(보관한 상담 제외)의 결과를 최근 순으로 한 줄씩. 대표 사진 · 제목 · 작업실(열어 보지 않았으면 「새 결과」). 누르면 그 상담의 그 결과로 간다 */}
         {bookTab === 'results' && (shelfItems.length ? <ul className="result-rows">{shelfItems.map(x => <li key={x.key}>
           <button type="button" className="result-row" data-new={x.fresh || undefined} onClick={x.onOpen}>
             <span className="result-thumb">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
             <span>{x.title}</span>
-            <small>{DEPTS[x.dept].ko} · {x.fresh ? '새 결과' : '열어 봄'}</small>
+            <small>{DEPTS[x.dept].ko}{x.fresh && ' · 새 결과'}</small>
           </button>
         </li>)}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
