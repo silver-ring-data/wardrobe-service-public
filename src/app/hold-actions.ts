@@ -5,7 +5,7 @@ import { isOwner } from '@/lib/auth-server';
 import { adminClient } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
 import { HoldError, holdFromPressing, rejudgeHeld, updateHeld } from '@/lib/holding';
-import { MisfitError, misfitFromClothes, misfitFromHeld, removeMisfit } from '@/lib/misfits';
+import { discardMisfit, MisfitError, misfitFromClothes, misfitFromHeld, removeMisfit } from '@/lib/misfits';
 import type { HoldStage } from '@/lib/candidate';
 import type { Misfit } from '@/lib/misfit-options';
 import type { Item } from '@/lib/wardrobe';
@@ -56,6 +56,18 @@ export async function reportMisfitHeld(jobId: number, report: Report): Promise<R
     const it = data as Item;
     return { ok: true, misfit, item: { ...it, src: it.image ? imgUrl(it.image) : undefined } };
   } catch (e) { return fail(e); }
+}
+
+/** 옷장 옷을 수거함에 넣는다 (옷은 옷장에 그대로 걸어 둔다). bin: 이유, reasons: 사이즈일 때 맞지 않는 곳 */
+export async function binItem(clothesId: number, report: { bin: string[]; reasons: string[]; note: string }): Promise<Result & { misfit?: Misfit }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { return { ok: true, misfit: await misfitFromClothes(id(clothesId), { ...report, returned: false }, 'closet') }; } catch (e) { return fail(e); }
+}
+
+/** 수거함의 옷을 폐기한다. 폐기 때 확인한 이유로 기록을 고치고, 옷은 목록에서 숨긴다 */
+export async function discardBinned(recordId: string, report: { bin: string[]; reasons: string[]; note: string }): Promise<Result & { misfit?: Misfit }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { return { ok: true, misfit: await discardMisfit(String(recordId), report) }; } catch (e) { return fail(e); }
 }
 
 /** 맞지 않은 옷 기록을 지운다 (옷장 옷은 그대로 둔다) */

@@ -3,9 +3,8 @@
 // 종류가 섞이지 않도록 의류 · 슈즈·백 · 소품·주얼리 세 줄로 나누고, 빈 줄은 그리지 않는다.
 // 누르면 Styling room에 담겨 착샷 · 코디 추천을 맡길 수 있다. 「샀어요」는 옷장 진열로, 「안 살래요」는 찜한 옷에서 뺀다.
 // 이슈 #160: 옷마다 진행(고민 중 · 판매자 답 기다림 · 주문했어요)과 다시 맡긴 판정을 보이고, 주문한 옷은 「맞지 않았어요」로 끝낼 수 있다.
-// 맨 아래에는 받아 보니 맞지 않았던 옷의 기록을 둔다.
+// 맞지 않았던 옷의 기록은 수거함(BinShelf.tsx)에 둔다.
 import { HOLD_STAGES, holdOf, type HoldStage } from '@/lib/candidate';
-import type { MisfitView } from '@/lib/misfit-options';
 import { floorOf, type Item } from '@/lib/wardrobe';
 import { FitPhoto } from './ProductImage';
 import type { Api } from './types';
@@ -21,10 +20,9 @@ const VERDICT = { buy: ['○', '사셔도 좋아요'], think: ['△', '한 번 �
 export type HoldHandlers = {
   onBuy: (it: Item) => void; onRelease: (it: Item) => void;
   onStage: (it: Item, stage: HoldStage) => void; onNote: (it: Item) => void; onMisfit: (it: Item) => void;
-  onForget: (m: MisfitView) => void;
 };
 
-export function HoldShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]; on: HoldHandlers }) {
+export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
   const rows = ROWS.map(r => ({ ...r, items: api.held.filter(it => (r.floors as readonly number[]).includes(floorOf(it))) })).filter(r => r.items.length);
   return (
     <section className="hold-shelf" aria-label="찜한 옷">
@@ -74,27 +72,6 @@ export function HoldShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[
           </ul>
         </div>
       ))}
-      {misfits.length > 0 && (
-        <div className="hold-row misfit-row">
-          <h3>맞지 않았던 옷</h3>
-          <div>
-            <p className="misfit-lead">다음 구매 상담에서 같은 점이 걱정되는 옷을 보면 짚어 드려요.</p>
-            <ul className="misfit-list">
-              {misfits.map(m => (
-                <li key={m.id}>
-                  <span className="misfit-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>
-                  <span className="misfit-text">
-                    <b>{m.name}</b>
-                    <small>{[m.reasons.join(' · '), m.returned ? '반품' : '가지고 있음'].filter(Boolean).join(' / ')}</small>
-                    {m.note && <small className="misfit-note">{m.note}</small>}
-                  </span>
-                  {!api.readOnly && <button type="button" className="text-button danger" onClick={() => on.onForget(m)}>기록 지우기</button>}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

@@ -31,6 +31,7 @@
 .misfit-text b{font-weight:500}
 .misfit-text small{font-size:11px;color:var(--muted)}
 .misfit-text .misfit-note{color:var(--ink)}
+.bin-actions{display:flex;gap:14px}
 /* 찜한 옷 창 두 개(메모 · 다시 판정, 맞지 않았어요): 왼쪽 상품컷, 오른쪽 입력 */
 dialog.detail-panel.hold-dialog{width:min(760px,94vw)}
 .hold-dialog-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;align-items:start}
