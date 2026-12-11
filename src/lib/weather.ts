@@ -1,5 +1,5 @@
 import 'server-only';
-// 코디 추천의 그날 날씨: 무료 날씨 서비스 Open-Meteo(키 없음, AI 아님)로 장소 이름을 좌표로 바꾸고 그날 예보를 찾는다.
+// 코디 추천의 그날 날씨 · 입구의 지금 날씨: 무료 날씨 서비스 Open-Meteo(키 없음, AI 아님)로 장소 이름을 좌표로 바꾸고 그날 예보를 찾는다.
 // 예보는 16일 앞까지만 있다. 찾지 못하면 null을 돌려주고, 작업자는 날짜의 계절로 판단한다.
 // 보내는 값은 장소 이름과 좌표 · 날짜뿐이다.
 
@@ -19,8 +19,8 @@ function skyOf(code: number): string {
   return '뇌우';
 }
 
-async function getJson(url: string): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(6000), next: { revalidate: 3600 } });
+async function getJson(url: string, revalidate = 3600): Promise<unknown> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000), next: { revalidate } });
   if (!res.ok) throw new Error(`날씨 서비스 응답 ${res.status}`);
   return res.json();
 }
@@ -56,6 +56,25 @@ export async function dayWeather(date: string, place: string): Promise<DayWeathe
     const rain = Math.round(d.precipitation_probability_max?.[0] ?? 0), sky = skyOf(d.weather_code?.[0] ?? 0);
     const md = `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일`;
     return { date, place: at.name, min, max, rain, sky, text: `${md} ${at.name} · ${sky} · ${min}~${max}°${rain ? ` · 강수 ${rain}%` : ''}` };
+  } catch (e) {
+    console.error('[weather]', e);
+    return null;
+  }
+}
+
+export type NowWeather = { place: string; sky: string; temp: number; day: boolean };
+
+/** 지금 날씨 (입구의 날씨 안내판 · 시계탑). 15분마다 새로 받는다. 찾지 못하면 null */
+export async function nowWeather(place: string): Promise<NowWeather | null> {
+  if (!place.trim()) return null;
+  try {
+    const at = await geocode(place.trim().slice(0, 40));
+    if (!at) return null;
+    const r = await getJson(`${FORECAST}?latitude=${at.lat}&longitude=${at.lon}&current=temperature_2m,weather_code,is_day&timezone=auto`, 900) as
+      { current?: { temperature_2m?: number; weather_code?: number; is_day?: number } };
+    const c = r.current;
+    if (typeof c?.temperature_2m !== 'number') return null;
+    return { place: at.name, sky: skyOf(c.weather_code ?? 0), temp: Math.round(c.temperature_2m), day: c.is_day !== 0 };
   } catch (e) {
     console.error('[weather]', e);
     return null;
