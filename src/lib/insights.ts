@@ -137,6 +137,29 @@ export function computeInsights(all: Item[], lookItemIds: number[][], records: M
   };
 }
 
+/**
+ * 옷장 점검의 목적: 계절(이번 · 다음 계절), 쓰임(출근 · 주말 · 모임), 옷장 전체.
+ * 화면(고르는 버튼 · 내 말)과 서버(작업 입력)가 같이 쓴다
+ */
+export const CHECKUP_FOCUS = ['now', 'next', 'work', 'weekend', 'event', 'all'] as const;
+export type CheckupFocus = (typeof CHECKUP_FOCUS)[number];
+const USE_LABEL: Partial<Record<CheckupFocus, string>> = { work: '출근 · 일', weekend: '주말 · 나들이', event: '모임 · 행사' };
+export const isCheckupFocus = (x: unknown): x is CheckupFocus => (CHECKUP_FOCUS as readonly unknown[]).includes(x);
+/** 점검 범위: 계절로 보면 season, 쓰임으로 보면 use, 옷장 전체면 둘 다 빈 글자 */
+export function checkupScope(f: CheckupFocus, today = new Date()): { season: string; use: string } {
+  return { season: f === 'now' || f === 'next' ? checkupSeason(f, today) : '', use: USE_LABEL[f] ?? '' };
+}
+/** 고르는 버튼의 이름 (「이번 계절 · 겨울」 「출근 · 일」 「옷장 전체」) */
+export function checkupFocusLabel(f: CheckupFocus, today = new Date()): string {
+  const { season, use } = checkupScope(f, today);
+  return season ? `${f === 'now' ? '이번' : '다음'} 계절 · ${season}` : use || '옷장 전체';
+}
+/** 골랐을 때의 내 말 */
+export function checkupFocusSaid(f: CheckupFocus, today = new Date()): string {
+  const { season, use } = checkupScope(f, today);
+  return season ? `${f === 'now' ? '이번' : '다음'} 계절(${season}) 옷장을 봐 주세요.` : use ? `${use}에 입을 옷을 봐 주세요.` : '옷장 전체를 봐 주세요.';
+}
+
 /** 옷장 점검이 볼 계절: 이번 계절(now) · 다음 계절(next). 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울로 본다 */
 export function checkupSeason(which: 'now' | 'next', today = new Date()): string {
   const now = Math.floor(((today.getMonth() + 10) % 12) / 3);

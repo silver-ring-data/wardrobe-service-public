@@ -487,7 +487,7 @@ type Job = {
     /** 새 옷 맡기기에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도, Storage 경로) */
     photos?: string[];
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
-    season?: string; summary?: Record<string, unknown>;
+    season?: string; use?: string; now_season?: string; summary?: Record<string, unknown>;
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean; resting?: string };
@@ -773,16 +773,23 @@ const CHECKUP_SCHEMA = {
   },
 };
 function checkupPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
-  const season = job.input.season || '이번 계절';
+  // 점검 목적: season이 있으면 그 계절, use가 있으면 그 쓰임(출근 · 주말 · 모임), 둘 다 없으면 옷장 전체를 본다
+  const { season, use, now_season: now } = job.input;
+  const focus = season ? `${season} 옷장` : use ? `${use}에 입을 옷` : '옷장 전체';
+  const scope = season
+    ? `- ${season}에 입을 수 있는 옷(계절 칸이 ${season} · 사계절이거나 비어 있는 옷)만 본다. 다른 계절 옷은 말하지 않는다`
+    : use
+      ? `- ${use}에 입을 수 있는 옷(TPO 칸이 그 쓰임에 맞거나 비어 있는 옷)을 중심으로 본다. 계절은 지금 계절(${now || '이번 계절'})을 먼저 다루고, 다른 계절은 비어 있는 자리가 뚜렷할 때만 짧게 덧붙인다`
+      : `- 옷장 전체를 계절 · 쓰임 구분 없이 본다. 지금 계절(${now || '이번 계절'})의 옷을 먼저 다룬다`;
   return [
-    `너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 ${season} 옷장 점검을 맡겼다. 옷장 목록과 옷장 기록 숫자를 보고 ${season}에 입을 옷을 돌아본 뒤 JSON으로만 답한다. 새 코디를 짜거나 상품을 찾아 주지 않는다.`,
+    `너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 ${focus} 점검을 맡겼다. 옷장 목록과 옷장 기록 숫자를 보고 ${focus}을 돌아본 뒤 JSON으로만 답한다. 새 코디를 짜거나 상품을 찾아 주지 않는다.`,
     toneOf(job),
     '',
     '[규칙]',
-    `- ${season}에 입을 수 있는 옷(계절 칸이 ${season} · 사계절이거나 비어 있는 옷)만 본다. 다른 계절 옷은 말하지 않는다`,
+    scope,
     '- answer: 총평 1~2문장 (해요체). 숫자를 하나 넣어 근거를 보인다(예: 「룩북에 한 번도 안 쓰인 옷이 12벌이에요」)',
     '- checkup.worn: 잘 입으신 옷 1~3개. 룩북에 자주 쓰인 옷(summary.favorites)을 중심으로 왜 잘 맞는지 한 문장씩',
-    '- checkup.idle: 쉬고 있는 옷 0~3개. 룩북에 쓰이지 않은 옷(summary.unused) 가운데 이 계절 옷을 골라, 함께 입을 내 옷을 붙여 살리는 방법을 한 문장씩. 버리라고 하지 않는다',
+    '- checkup.idle: 쉬고 있는 옷 0~3개. 룩북에 쓰이지 않은 옷(summary.unused) 가운데 점검 범위에 드는 옷을 골라, 함께 입을 내 옷을 붙여 살리는 방법을 한 문장씩. 버리라고 하지 않는다',
     '- checkup.gaps: 비어 있는 자리 0~3개. 입을 자리 × 계절로 보아 코디가 잘 완성되지 않는 곳(summary.outfits_by_season · 분류 수). want는 있으면 좋을 옷의 모습(색 · 길이 · 종류, 20자 이내 명사구, 예: 「베이지 미디 플리츠스커트」), why는 어느 자리 · 계절에 왜 필요한지와 같이 입을 내 옷 한두 벌. 옷장에 이미 비슷한 옷이 있으면 넣지 않는다',
     '- 항목마다 한 문장(60자 안팎). 같은 옷을 여러 칸에 되풀이하지 않는다. 주인이 바라는 점을 적었으면 그것부터 다룬다',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다. held인 옷은 아직 사지 않은 옷이라 잘 입은 옷 · 쉬는 옷에 넣지 않는다`,
