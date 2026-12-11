@@ -1,19 +1,20 @@
 'use client';
 // 입구의 공원 시계 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
 // 시계 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
-// 밤에는 시계 문자판에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
-// 장면 전체의 날씨(흐린 하늘 · 비 · 눈 · 밤)는 WeatherScene이 입구에 data-sky · data-night를 달아 CSS로 바꾼다.
-// 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨와 상관없이 날씨 · 밤 장면을 바꿔 볼 수 있게 한다.
+// 해 질 녘부터 해 뜬 직후까지는 시계 문자판 · 가로등에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
+// 장면 전체의 날씨(흐린 하늘 · 비 · 눈)와 하늘빛(새벽 · 노을 · 밤, entrance-light.ts)은 WeatherScene이 입구에 달아 CSS로 바꾼다.
+// 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각과 상관없이 날씨와 때를 바꿔 볼 수 있게 한다.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
+import { lightAt, previewNow, PREVIEW_TIMES, type PreviewTime } from './entrance-light';
 
 const ART = '/interiors/';
 let asked: Promise<NowWeather | null> | null = null;
 const askWeather = () => (asked ??= entranceWeather().catch(() => null));
 
 /** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
-type Preview = { sky: string; night: boolean } | null;
+type Preview = { sky: string; time: PreviewTime } | null;
 let preview: Preview = null;
 const listeners = new Set<() => void>();
 const setPreview = (p: Preview) => { preview = p; listeners.forEach(f => f()); };
@@ -28,12 +29,16 @@ function useRealWeather() {
   useEffect(() => { let on = true; void askWeather().then(x => { if (on) setW(x); }); return () => { on = false; }; }, []);
   return w;
 }
-/** 지금 날씨. 받기 전 · 받지 못했으면 null. 미리보기 중이면 그 날씨로 바꿔 돌려준다 */
-function useWeather() {
-  const w = useRealWeather();
-  const p = usePreview();
-  if (!p) return w;
-  return { place: w?.place ?? '서울', sky: p.sky, temp: SAMPLE_TEMP[p.sky] ?? w?.temp ?? 0, day: !p.night };
+/**
+ * 장면이 따르는 날씨 · 시각 · 하늘빛. 미리보기 중이면 고른 날씨와 고른 때(해 시각 기준)로 바꾼다.
+ * w는 받기 전 · 받지 못했으면 null, at · light는 화면이 열리기 전에는 null
+ */
+function useScene() {
+  const real = useRealWeather(), p = usePreview(), now = useNow();
+  const rise = real?.rise ?? null, set = real?.set ?? null;
+  const w: NowWeather | null = p ? { place: real?.place ?? '서울', sky: p.sky, temp: SAMPLE_TEMP[p.sky] ?? real?.temp ?? 0, day: true, rise, set } : real;
+  const at = now ? (p ? previewNow(p.time, now.getTime(), rise, set) : now.getTime()) : null;
+  return { w, at, light: at == null ? null : lightAt(at, rise, set) };
 }
 /** 지금 시각. 화면이 열리기 전에는 null */
 function useNow() {
@@ -46,20 +51,19 @@ function useNow() {
   }, []);
   return now;
 }
-/** 날씨를 받지 못했으면 브라우저 시각으로 밤(18시 ~ 6시)을 가린다 */
-const isNight = (w: NowWeather | null, now: Date | null) => (w ? !w.day : now ? now.getHours() >= 18 || now.getHours() < 6 : false);
 
 /** 날씨 말을 안내판 그림 이름으로 */
 const ICON: Record<string, string> = { 맑음: 'clear', 구름: 'cloudy', 안개: 'cloudy', 비: 'rain', 뇌우: 'rain', 눈: 'snow' };
 
 export function ParkClock() {
-  const w = useWeather(), now = useNow();
+  const { w, at, light } = useScene();
+  const now = at == null ? null : new Date(at);
   const hour = now ? ((now.getHours() % 12) + now.getMinutes() / 60) * 30 : 0;
   const minute = now ? (now.getMinutes() + now.getSeconds() / 60) * 6 : 0;
   return (
     <span className="plan-clock" aria-hidden>
       <img src={`${ART}entrance-parkclock-v1.webp`} alt="" draggable={false} />
-      {isNight(w, now) && <img src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" draggable={false} />}
+      {light?.lamps && <img src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" draggable={false} />}
       {w?.sky === '눈' && <img src={`${ART}entrance-parkclock-v1-snow.webp`} alt="" draggable={false} />}
       {now && <span className="plan-clock-hands">
         <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
@@ -154,18 +158,23 @@ function Puddles() {
   ));
 }
 
-/** 장면 전체의 날씨: 입구(부모)에 data-sky(clear · cloudy · rain · snow) · data-night를 달고, 비 · 눈 내리는 층, 젖은 건물 덧그림, 밤의 가로등 불빛을 그린다 */
+/**
+ * 장면 전체의 날씨 · 하늘빛: 입구(부모)에 data-sky(clear · cloudy · rain · snow), 어두울 때 data-night, 하늘빛 변수(--tint-top 등)를 달고,
+ * 비 · 눈 내리는 층, 젖은 건물 덧그림, 불 켜는 때의 가로등 불빛을 그린다
+ */
 export function WeatherScene() {
-  const w = useWeather(), now = useNow();
+  const { w, light } = useScene();
   const ref = useRef<HTMLSpanElement>(null);
   const sky = w ? ICON[w.sky] ?? 'cloudy' : null;
-  const night = isNight(w, now);
+  const lamps = !!light?.lamps, vars = light?.vars;
   useEffect(() => {
     const el = ref.current?.parentElement;
     if (!el) return;
     if (sky) el.dataset.sky = sky; else delete el.dataset.sky;
-    if (night) el.dataset.night = ''; else delete el.dataset.night;
-  }, [sky, night]);
+    if (light?.dark) el.dataset.night = ''; else delete el.dataset.night;
+    for (const [k, v] of Object.entries(vars ?? {})) el.style.setProperty(k, v);
+  }, [sky, light?.dark, vars]);
+  const night = lamps;
   return (
     <span ref={ref} className="plan-weather" aria-hidden>
       {sky === 'rain' && <>
@@ -180,7 +189,7 @@ export function WeatherScene() {
 }
 
 export function WeatherBoard() {
-  const w = useWeather();
+  const { w } = useScene();
   return (
     <span className="plan-board" role="img" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도` : '날씨 안내판'}>
       <img src={`${ART}entrance-weather-board-v1.webp`} alt="" draggable={false} />
@@ -195,14 +204,21 @@ export function WeatherBoard() {
 }
 
 const SKIES = ['맑음', '구름', '비', '눈'] as const;
+const TIMES = Object.keys(PREVIEW_TIMES) as PreviewTime[];
 
-/** 주인 전용 날씨 미리보기: 오른쪽 아래 버튼을 누르면 날씨 · 밤을 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
+/** 실제 지금이 미리보기의 어느 때에 가장 가까운지 (처음 고를 때 이어받는다) */
+function nearestTime(now: number, rise: number | null, set: number | null): PreviewTime {
+  const gap = (t: PreviewTime) => { const d = Math.abs(previewNow(t, now, rise, set) - now) % 86_400_000; return Math.min(d, 86_400_000 - d); };
+  return TIMES.reduce((a, b) => (gap(b) < gap(a) ? b : a));
+}
+
+/** 주인 전용 날씨 미리보기: 오른쪽 아래 버튼을 누르면 날씨와 때(새벽 · 낮 · 노을 · 저녁 · 밤)를 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
 export function WeatherPreview() {
   const p = usePreview(), real = useRealWeather(), now = useNow();
   const [open, setOpen] = useState(false);
   useEffect(() => () => setPreview(null), []);
-  // 처음 고를 때는 실제 낮 · 밤과 하늘을 이어받아, 밤에 「비」를 고르면 비 오는 밤이 된다
-  const base = p ?? { sky: real?.sky ?? '맑음', night: isNight(real, now) };
+  // 처음 고를 때는 실제 하늘과 때를 이어받아, 밤에 「비」를 고르면 비 오는 밤이 된다
+  const base = p ?? { sky: real?.sky ?? '맑음', time: now ? nearestTime(now.getTime(), real?.rise ?? null, real?.set ?? null) : '낮' };
   const pick = (sky: string) => setPreview({ ...base, sky });
   return (
     <div className="plan-preview" data-open={open || undefined}>
@@ -211,8 +227,10 @@ export function WeatherPreview() {
         {SKIES.map(sky => (
           <button key={sky} type="button" className="plan-preview-chip" aria-pressed={p?.sky === sky} onClick={() => pick(sky)}>{sky}</button>
         ))}
-        <button type="button" className="plan-preview-chip" aria-pressed={base.night}
-          onClick={() => setPreview({ ...base, night: !base.night })}>밤</button>
+        <span className="plan-preview-gap" aria-hidden />
+        {TIMES.map(time => (
+          <button key={time} type="button" className="plan-preview-chip" aria-pressed={!!p && p.time === time} onClick={() => setPreview({ ...base, time })}>{time}</button>
+        ))}
       </div>}
       <button type="button" className="plan-preview-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
