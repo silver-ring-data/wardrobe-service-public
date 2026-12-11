@@ -457,8 +457,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .consult-final .chat-feed, .consult-final .welcome { flex: 1; min-height: 0; }
 /* 대화 끝의 빈 자리: 내용이 짧아도 이번 차례의 시작(내 마지막 말)을 대화 칸 위쪽까지 올릴 수 있게 한다 */
 .consult-final .chat-feed::after { content: ""; flex: none; height: 45vh; }
-.look-attach { display: inline-grid; grid-template-columns: 120px; gap: 4px; background: var(--white); border: 1px solid var(--line); padding: 4px; vertical-align: top; }
-.look-attach-board { height: 150px; display: grid; place-items: center; }
+.look-attach { display: inline-grid; grid-template-columns: 180px; gap: 4px; background: var(--white); border: 1px solid var(--line); padding: 4px; vertical-align: top; }
+.look-attach-board { height: 225px; display: grid; place-items: center; }
 .look-attach-board .look-board.is-full { height: 100%; border: 0; }
 .look-attach small { font-size: 10px; color: var(--ink); text-align: left; }
 
