@@ -1,7 +1,7 @@
 'use client';
 // 수거함: 옷장에 걸어 둔 채 지금 입지 않는 옷 (이슈 #180, src/lib/misfits.ts). 서랍 위 「수거함」을 누르면 진열 자리에 보인다.
 // 위 칸은 수거된 옷(다시 입기 · 폐기), 아래 칸은 지난 기록(폐기 · 반품). 받아 보니 맞지 않아 가지고 있기로 한 옷도 수거함에 들어온다.
-// 옷장의 보기 방식을 따른다: 바둑판이면 사진이 큰 카드, 표면 한 벌이 한 줄이고 속성이 칸이다. 수거 이유 다섯 가지는 각각 칸을 두고 해당하는 곳에 표시한다.
+// 옷장의 보기 방식(바둑판 · 표)과 상관없이 늘 표로 보인다: 한 벌이 한 줄이고 속성이 칸이다. 수거 이유 다섯 가지는 각각 칸을 두고 해당하는 곳에 표시한다.
 import { BIN_REASONS, binOf, stateOf, type MisfitView } from '@/lib/misfit-options';
 import { cat } from '@/lib/wardrobe';
 import type { Api } from './types';
@@ -17,19 +17,17 @@ const kindOf = (m: MisfitView) => [cat(m.seg)?.[1], m.subtype].filter(Boolean).j
 export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]; on: BinHandlers }) {
   const taken = misfits.filter(m => stateOf(m) === 'bin' && m.clothes_id != null);
   const past = misfits.filter(m => stateOf(m) !== 'bin');
-  const table = api.listView === 'table';
   const actions = (m: MisfitView) => !api.readOnly && (stateOf(m) === 'bin'
     ? <span className="bin-actions">
       <button type="button" className="text-button" onClick={() => on.onWear(m)}>다시 입기</button>
       <button type="button" className="text-button danger" onClick={() => on.onDiscard(m)}>폐기</button>
     </span>
     : <span className="bin-actions"><button type="button" className="text-button danger" onClick={() => on.onForget(m)}>기록 지우기</button></span>);
-  const reasons = (m: MisfitView) => <span className="bin-reasons">{binOf(m).map(r => <b key={r}>{r}</b>)}</span>;
   const fit = (m: MisfitView) => (m.reasons.length ? m.reasons.join(' · ') : '');
   const photo = (m: MisfitView) => <span className="bin-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>;
 
-  const list = (rows: MisfitView[], title: string) => table
-    ? <table className="bin-table">
+  const list = (rows: MisfitView[], title: string) => (
+    <table className="bin-table">
       <caption className="sr-only">{title}</caption>
       <colgroup>
         <col className="c-photo" /><col className="c-name" /><col className="c-kind" />
@@ -57,17 +55,7 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
         );
       })}</tbody>
     </table>
-    : <ul className="bin-cards">{rows.map(m => (
-      <li key={m.id}>
-        {photo(m)}
-        <span className="bin-name" title={m.name}>{m.name}</span>
-        {reasons(m)}
-        {fit(m) && <small>맞지 않는 곳 {fit(m)}</small>}
-        {m.note && <small className="bin-note">{m.note}</small>}
-        <small className="bin-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</small>
-        {actions(m)}
-      </li>
-    ))}</ul>;
+  );
 
   return (
     <section className="hold-shelf" aria-label="수거함">
