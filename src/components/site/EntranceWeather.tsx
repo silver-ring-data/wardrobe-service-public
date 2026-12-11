@@ -134,6 +134,26 @@ function SnowFall() {
   return <canvas ref={ref} className="plan-fall is-snow" />;
 }
 
+/** 비 웅덩이: 돌바닥 앞쪽 띠에 흩어 놓는다. left는 화면 폭(%), bottom · 폭은 장면 높이(cqh), 물결은 웅덩이마다 두 번 엇갈려 퍼진다 */
+const PUDDLES: { kind: 'a' | 'b' | 'c'; left: number; bottom: number; width: number; flip?: boolean }[] = [
+  { kind: 'a', left: 17, bottom: 4, width: 20 },
+  { kind: 'c', left: 40, bottom: 1.2, width: 16 },
+  { kind: 'b', left: 64, bottom: 4.6, width: 18 },
+  { kind: 'a', left: 86, bottom: 1.6, width: 17, flip: true },
+];
+
+function Puddles() {
+  return PUDDLES.map((p, i) => (
+    <span key={i} className={`plan-puddle${p.flip ? ' is-flip' : ''}`} style={{ left: `${p.left}%`, bottom: `${p.bottom}cqh`, width: `${p.width}cqh` }}>
+      <img src={`${ART}entrance-puddle-${p.kind}-v1.webp`} alt="" draggable={false} />
+      {[0, 1].map(k => (
+        <img key={k} className="plan-ripple" src={`${ART}entrance-puddle-ripple-v1.webp`} alt="" draggable={false}
+          style={{ left: `${30 + ((i * 23 + k * 37) % 40)}%`, animationDelay: `${-(i * 0.7 + k * 0.9)}s` }} />
+      ))}
+    </span>
+  ));
+}
+
 /** 장면 전체의 날씨: 입구(부모)에 data-sky(clear · cloudy · rain · snow) · data-night를 달고, 비 · 눈 내리는 층, 젖은 건물 덧그림, 밤의 가로등 불빛을 그린다 */
 export function WeatherScene() {
   const w = useWeather(), now = useNow();
@@ -150,6 +170,7 @@ export function WeatherScene() {
     <span ref={ref} className="plan-weather" aria-hidden>
       {sky === 'rain' && <>
         <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
+        <Puddles />
         <span className="plan-fall is-rain" />
       </>}
       {sky === 'snow' && <SnowFall />}

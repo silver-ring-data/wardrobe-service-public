@@ -39,12 +39,14 @@ const FLOORS: Floor[] = [
   { key: 'concierge', no: '1', name: 'CONCIERGE', desc: '상담', href: '/ai', side: 'right' },
 ];
 
-/** 나무: 여름 줄기 위에 잎 덩어리 셋을 겹쳐, 잎마다 따로 살랑인다 (겨울 줄기는 눈 오는 날에 쓴다, #212) */
+/** 나무: 여름 줄기 위에 잎 덩어리 셋을 겹쳐, 잎마다 따로 살랑인다. 눈 오는 날에는 잎을 빼고 눈 얹힌 겨울 줄기로 바꾼다 */
 function Tree({ side }: { side: 'left' | 'right' }) {
   return (
     <span className={`plan-tree is-${side}`} aria-hidden>
       <img src={`${ART}entrance-tree-trunk-summer-v2-oak.webp`} alt="" draggable={false} />
       {(['a', 'b', 'c'] as const).map(k => <img key={k} className={`is-${k}`} src={`${ART}entrance-tree-leaves-${k}-v4-hedge.webp`} alt="" draggable={false} />)}
+      <img className="is-winter" src={`${ART}entrance-tree-trunk-winter-v2-oak.webp`} alt="" loading="lazy" draggable={false} />
+      <img className="is-winter" src={`${ART}entrance-tree-trunk-winter-v2-snow.webp`} alt="" loading="lazy" draggable={false} />
     </span>
   );
 }
@@ -68,8 +70,11 @@ export function Entrance() {
       <ParkClock />
       <img className="plan-prop plan-lamp is-left" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-lamp is-right" src={`${ART}entrance-lamp-v1-oak.webp`} alt="" draggable={false} />
+      <img className="plan-prop plan-lamp is-left plan-snow" src={`${ART}entrance-lamp-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
+      <img className="plan-prop plan-lamp is-right plan-snow" src={`${ART}entrance-lamp-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
       <div className="plan-building">
         <img src={`${ART}entrance-boutique-v2-pump.webp`} alt="Maison Eun 매장 건물" draggable={false} />
+        <img className="plan-snow" src={`${ART}entrance-boutique-v2-snow.webp`} alt="" loading="lazy" draggable={false} />
         <span className="plan-awning-shade" aria-hidden />
         <img className="plan-valance" src={`${ART}entrance-awning-valance-v1.webp`} alt="" draggable={false} />
         {FLOORS.map(f => (
@@ -80,6 +85,11 @@ export function Entrance() {
       <img className="plan-prop plan-planter is-right" src={`${ART}entrance-planter-v1.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-bench is-left" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-bench is-right" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
+      {/* 눈 오는 날의 쌓인 눈: 같은 자리 · 같은 크기로 겹치고, 그 날에만 보인다(loading="lazy"라 숨어 있는 동안은 받지 않는다) */}
+      <img className="plan-prop plan-planter is-left plan-snow" src={`${ART}entrance-planter-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
+      <img className="plan-prop plan-planter is-right plan-snow" src={`${ART}entrance-planter-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
+      <img className="plan-prop plan-bench is-left plan-snow" src={`${ART}entrance-bench-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
+      <img className="plan-prop plan-bench is-right plan-snow" src={`${ART}entrance-bench-v1-snow.webp`} alt="" loading="lazy" draggable={false} />
       <WeatherBoard />
       <WeatherScene />
       <Suspense fallback={null}><OwnerWeatherPreview /></Suspense>
