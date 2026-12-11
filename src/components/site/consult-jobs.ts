@@ -101,7 +101,7 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
   }
 }
 /** 옷장 점검을 맡기는 내 말 (리허설은 이 말로 예시 답을 고른다) */
-export const CHECKUP_SAID = '옷장 점검 부탁드려요.';
+export const CHECKUP_SAID = '옷장을 봐 주세요.';
 /** 판정에 이의를 낸 말 (내 말풍선) */
 export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 판단해 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };

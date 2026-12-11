@@ -2408,8 +2408,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     return () => { io.disconnect(); waits.forEach(t => window.clearTimeout(t)); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 열어 보지 않은 결과 목록이 바뀔 때만 다시 본다
   }, [freshHere, openId]);
-  // 작업 목차(편지지 왼쪽 인덱스 탭): 이 상담에서 맡긴 일마다 하나, 맡기기 전에 고르는 일이 있으면 「작성 중」
+  // 작업 목차(편지지 왼쪽 인덱스 탭): 이 상담에서 맡긴 일마다 하나, 맡기기 전에 고르는 일이 있으면 「작성 중」.
+  // 작업실에 맡기지 않고 담당이 직접 답하는 일(내 코디 평가 · 옷장 점검)도 맡긴 말마다 탭을 붙여, 답을 기다리는 동안은 준비 중, 답이 오면 받음으로 보인다
+  const direct = (text: string) => (text === CHECKUP_SAID ? 'checkup' : text === '이 코디를 봐 주세요.' ? 'critique' : null);
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
+    ...talk.msgs.flatMap((m, i): TaskTab[] => {
+      const kind = m.by === 'me' ? direct(m.text) : null;
+      if (!kind) return [];
+      const reply = talk.msgs.slice(i + 1).find(x => x.by !== 'me');
+      return [{ at: i, key: `s${i}`, icon: TAB_ICON[FLOWS[kind].dept], label: kind === 'checkup' ? '점검' : '평가',
+        state: reply?.by === 'stylist' ? (reply.failed ? 'fail' : 'done') : 'work', title: `${FLOWS[kind].label} · 담당 스타일리스트가 직접 답해요` }];
+    }),
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
       at: i, key: `d${i}`, icon: TAB_ICON[m.dept], label: m.dept === 'pressing' ? (m.repair ? '수선' : '상품컷') : TAB_LABEL[m.dept],
       state: m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
@@ -2420,7 +2429,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       steps: talk.draft.flow === 'details' ? undefined : stageStates(talk.draft, lastMsg?.by === 'stylist' ? lastMsg.step : undefined).map(st => ({
         label: st.label, state: st.state, at: (k => (k >= 0 ? k : null))(talk.msgs.findLastIndex(x => x.by === 'stylist' && !!x.step && (st.label === '확인' ? x.step === 'confirm' || CONFIRM_STEPS.includes(x.step as StepKind) : st.steps.includes(x.step as StepKind)))),
       })) }] : []),
-  ];
+  ].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   // 맡긴 일 · 끝난 일은 상담 전체(보관 제외)로 센다: 어느 상담을 보고 있어도 결과가 오면 작업자가 상자를 내려놓는다. 내 말 · 스타일리스트의 말은 지금 상담만 본다
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
