@@ -23,7 +23,8 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
       <button type="button" className="text-button danger" onClick={() => on.onDiscard(m)}>폐기</button>
     </span>
     : <span className="bin-actions"><button type="button" className="text-button danger" onClick={() => on.onForget(m)}>기록 지우기</button></span>);
-  const fit = (m: MisfitView) => (m.reasons.length ? m.reasons.join(' · ') : '');
+  /** 맞지 않는 곳은 따로 칸을 두지 않고 메모 칸 위에 작게 보인다 (받아 보니 맞지 않은 옷 · 예전 기록) */
+  const fit = (m: MisfitView) => (m.reasons.length ? '맞지 않는 곳 ' + m.reasons.join(' · ') : '');
   const photo = (m: MisfitView) => <span className="bin-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>;
 
   const list = (rows: MisfitView[], title: string) => (
@@ -32,13 +33,13 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
       <colgroup>
         <col className="c-photo" /><col className="c-name" /><col className="c-kind" />
         {BIN_REASONS.map(r => <col key={r} className="c-reason" />)}
-        <col className="c-fit" /><col /><col className="c-date" /><col className="c-act" />
+        <col /><col className="c-date" /><col className="c-act" />
       </colgroup>
       <thead>
         <tr>
           <th scope="col" rowSpan={2}>사진</th><th scope="col" rowSpan={2}>이름</th><th scope="col" rowSpan={2}>분류</th>
           <th scope="colgroup" colSpan={BIN_REASONS.length} className="bin-group">수거 이유</th>
-          <th scope="col" rowSpan={2}>맞지 않는 곳</th><th scope="col" rowSpan={2}>메모</th><th scope="col" rowSpan={2}>상태</th>
+          <th scope="col" rowSpan={2}>메모</th><th scope="col" rowSpan={2}>상태</th>
           <th scope="col" rowSpan={2}><span className="sr-only">할 일</span></th>
         </tr>
         <tr>{BIN_REASONS.map(r => <th key={r} scope="col" className="bin-check">{r}</th>)}</tr>
@@ -49,7 +50,7 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
           <tr key={m.id}>
             <td>{photo(m)}</td><td className="bin-name">{m.name}</td><td>{kindOf(m)}</td>
             {BIN_REASONS.map(r => <td key={r} className="bin-check">{picked.includes(r) ? <span aria-label="해당">✓</span> : null}</td>)}
-            <td>{fit(m)}</td><td className="bin-note">{m.note}</td>
+            <td className="bin-note">{fit(m) && <small>{fit(m)}</small>}{m.note}</td>
             <td className="bin-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</td><td>{actions(m)}</td>
           </tr>
         );
