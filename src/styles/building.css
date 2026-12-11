@@ -201,23 +201,25 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 
 /* 옷장 메뉴 두 줄: 위는 중분류 탭(상단 메뉴에 매달린 종이 탭), 그 아래 가운데에 옷 검색 · 필터 · 정렬 · 보기 전환.
    도구는 옷장 진열에만 듣기 때문에 진열을 따라 탭 아래에 둔다(2026-12-11, 예전에는 오른쪽 끝) */
-/* 탭이 없는 화면(표 보기 · 찜한 옷 · 수거함 · 옷장 기록)도 탭 자리를 비워 두고, 도구 줄은 감춰도 자리를 남겨
-   화면을 바꿔도 메뉴 높이와 아래 내용의 시작 높이가 같게 둔다 */
+/* 탭이 없는 표 보기도 탭 자리를 비워 두어, 보기를 바꿔도 도구 줄이 같은 자리에 머문다 */
 body[data-page=wardrobe]:has(.building-layout) { --building-menu: 88px; }
-body[data-page=wardrobe] .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
+/* 찜한 옷 · 수거함 · 옷장 기록은 따로 된 화면이라 탭 · 도구 줄을 빼고 상단 메뉴 바로 아래로 당긴다 */
+body[data-page=wardrobe]:has(.building-layout .hold-shelf) { --building-menu: 0px; }
+body[data-page=wardrobe] .building-layout:has(.hold-shelf) .boutique-controls { padding-block: 0; }
+body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
 .building-layout .boutique-controls { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
-/* 서랍 위 칸(찜 · 수거함 · 옷장 기록): 서랍과 같은 폭 · 흰 면 · 그림자. 서랍 윗변(층 줄 + 192px)과 14px 띄운다 */
-.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 14px); width: var(--room-w); height: 164px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 22px 0 26px; border-radius: 28px 0 0 28px; background: var(--white); box-shadow: -6px 4px 14px rgb(60 40 20 / .18); }
-/* 찜 · 수거함 줄: 왼쪽은 도구 줄의 옷장 기록과 같은 둥근 버튼(아이콘은 액자 물들임 색 --held · --misfit), 오른쪽은 단계 · 이유별 수 */
-.intake-button { --tone: var(--held); display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 8px 6px 0; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; transition: background .2s; }
+/* 서랍 위 칸(찜 · 수거함 · 옷장 기록): 서랍과 같은 폭 · 흰 면 · 그림자. 서랍 윗변(층 줄 + 192px)과 14px 띄우고, 세 칸을 나란히 둔다 */
+.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 14px); width: var(--room-w); height: 164px; box-sizing: border-box; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 14px 14px 14px 18px; border-radius: 28px 0 0 28px; background: var(--white); box-shadow: -6px 4px 14px rgb(60 40 20 / .18); }
+/* 칸: 종이색 면에 아이콘 · 이름 · 수, 그 아래 단계 · 이유별 수. 아이콘과 수는 진열 벽 액자를 물들이는 색(--held · --misfit), 옷장 기록은 나무색 */
+.intake-button { --tone: var(--held); display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 0; padding: 14px 4px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--paper); color: var(--ink); cursor: pointer; transition: background .2s, border-color .2s; }
 .intake-button[data-kind=misfit] { --tone: var(--misfit); }
 .intake-button[data-kind=stats] { --tone: var(--wood); }
-.intake-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; width: 112px; height: 34px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); color: var(--ink); font: 12px/1 'Noto Sans KR', sans-serif; white-space: nowrap; }
-.intake-pill svg { flex: none; color: var(--tone); }
-.intake-pill b { margin-left: auto; font: 500 12px/1 'Noto Sans KR', sans-serif; color: var(--tone); }
-.intake-button:hover .intake-pill, .intake-button:focus-visible .intake-pill { border-color: var(--wood-light); }
-.intake-button[aria-pressed=true] .intake-pill { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--paper)); }
-.intake-tally { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: var(--muted); font: 11px/1.4 'Noto Sans KR', sans-serif; }
+.intake-button svg { flex: none; color: var(--tone); }
+.intake-name { font: 12px/1 'Noto Sans KR', sans-serif; white-space: nowrap; }
+.intake-count { font: 400 24px/1 'Cormorant Garamond', serif; color: var(--tone); }
+.intake-button:hover, .intake-button:focus-visible { border-color: var(--wood-light); }
+.intake-button[aria-pressed=true] { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--paper)); }
+.intake-tally { display: flex; flex-direction: column; align-items: center; gap: 1px; margin-top: 2px; color: var(--muted); font: 10.5px/1.35 'Noto Sans KR', sans-serif; white-space: nowrap; }
 .intake-tally b { font-weight: 500; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .intake-button { transition: none; } }
 .building-layout .building-tools {

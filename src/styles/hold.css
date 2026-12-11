@@ -3,10 +3,11 @@
 
 /* 진열 벽이 아닌 화면(찜한 옷 · 수거함 · 표 보기)은 옷장 화면 전체를 종이 면으로 덮는다(벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
 .building-layout:not(:has(.wall-store)){background:var(--paper)}
-/* 도구 줄(.tool-core: 옷 추가 · 검색 · 필터 · 정렬 · 보기 전환, 자리만 묶고 배치에는 끼지 않는다)은 찜한 옷 · 수거함 · 옷장 기록에서 흐리게 두어 쓸 수 없음을 보인다 */
-.tool-core{display:contents}
-.tool-core>*{transition:opacity .18s ease}
-.tool-core[data-off]>*{opacity:.4}
+/* 찜한 옷 · 수거함 · 옷장 기록으로 바꿀 때 도구 줄을 흐리게 지운 뒤 뺀다. 진열 벽으로 돌아오면 다시 서서히 띄운다 */
+.building-tools{transition:opacity .18s ease}
+.building-tools[data-off]{opacity:0}
+.building-tools[data-gone]{display:none}
+.building-tools:not([data-off]){animation:pane-in .32s ease backwards}
 /* 페이지는 스크롤하지 않고 이 칸 안에서만 스크롤한다(진열 벽의 면과 같다). 스크롤 막대는 숨긴다 */
 .hold-shelf{box-sizing:border-box;height:calc(100dvh - var(--building-header) - var(--building-menu));overflow-y:auto;scrollbar-width:none;padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
 .stats-shelf{padding:0}
