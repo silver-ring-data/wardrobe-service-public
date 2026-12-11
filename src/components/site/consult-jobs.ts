@@ -12,7 +12,7 @@ import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
-import type { AskRow, Attach, Msg, Picks, Talk } from './Consult';
+import type { AskRow, Attach, Msg, Picks, StageMark, Talk } from './Consult';
 import type { Dept, Result } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
@@ -205,7 +205,7 @@ function storedMsg(m: ConsultMessageRow): Msg {
   const d = m.data as Record<string, unknown>;
   const at = hm(m.created_at);
   if (m.by === 'card') return { by: 'card', at, changes: (d.changes ?? []) as Extract<Msg, { by: 'card' }>['changes'], undone: !!d.undone };
-  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined };
+  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined, stages: Array.isArray(d.stages) ? d.stages as StageMark[] : undefined };
   return { by: 'me', at, text: m.text, attach: d.attach as Attach[] | undefined };
 }
 
