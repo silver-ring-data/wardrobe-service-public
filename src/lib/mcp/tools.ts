@@ -12,7 +12,7 @@ import { CATS, SUBTYPES, cat, colorOf, floorOf, inSeason, validSubtype, type Att
 import { fetchProductImage, readProductLink } from '@/lib/ai/product-link';
 import { HOLD_NOTE_MAX, HOLD_STAGES, MAX_REFS, jobOfCandidate } from '@/lib/candidate';
 import { holdFromPhoto, listHeld, rejudgeHeld, setHeldVerdict, updateHeld } from '@/lib/holding';
-import { listMisfits, misfitFromClothes, misfitFromHeld } from '@/lib/misfits';
+import { listMisfits, misfitFromClothes, misfitFromHeld, restingReasons } from '@/lib/misfits';
 import { MISFIT_NOTE_MAX, MISFIT_REASONS } from '@/lib/misfit-options';
 import { BODY_FIELDS, MEASURE_KEYS } from '@/lib/measures';
 import { fitProfile } from '@/lib/worker-wardrobe';
@@ -80,7 +80,7 @@ export function buildServer() {
     instructions: [
       'Maison Eun 개인 옷장 서비스다. 옷은 중분류(seg)·소분류(subtype)·속성(attrs)으로 정리되어 있다.',
       '옷을 등록하거나 속성을 고칠 때는 먼저 get_wardrobe_schema로 선택지를 확인하고, 선택지 안의 값만 쓴다.',
-      '코디를 추천할 때는 search_items로 후보를 고르고, 필요하면 get_item으로 사진을 확인한 뒤 save_look으로 저장한다.',
+      '코디를 추천할 때는 search_items로 후보를 고르고, 필요하면 get_item으로 사진을 확인한 뒤 save_look으로 저장한다. resting이 붙은 옷은 주인이 지금 입지 않아 수거함에 둔 옷이라 주인이 고르지 않으면 쓰지 않는다.',
       '살까 말까 고민하는 옷은 찜해 둔다(hold_item). 찜한 옷과 지난번 맞지 않았던 옷은 list_hold로, 주인의 체형 · 치수와 기준 옷의 실측은 get_fit_profile로 본다.',
       '대화에서 판정을 내리거나 판매자 답 · 실측을 알게 되면 update_hold로 남긴다. 받아 보니 맞지 않은 옷은 record_misfit으로 까닭을 남긴다. 이 기록은 앱의 다음 구매 상담 근거가 된다.',
     ].join('\n'),
@@ -129,7 +129,9 @@ export function buildServer() {
       return true;
     });
     const limit = q.limit ?? 300;
-    return text({ total: found.length, items: found.slice(0, limit).map(brief), truncated: found.length > limit || undefined });
+    // resting: 수거함에 둔 옷의 까닭 (지금 입지 않는 옷, 이슈 #180)
+    const resting = await restingReasons();
+    return text({ total: found.length, items: found.slice(0, limit).map(it => ({ ...brief(it), ...(resting.has(it.id) ? { resting: resting.get(it.id) } : {}) })), truncated: found.length > limit || undefined });
   }));
 
   server.registerTool('get_item', {

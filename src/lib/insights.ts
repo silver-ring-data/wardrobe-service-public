@@ -2,6 +2,7 @@
 // 화면과 서버가 같이 쓰므로 서버 전용 코드를 두지 않는다.
 import { CATS, colorOf, floorOf, SEASONS, type Item } from './wardrobe';
 import { COLORS } from './attr-options';
+import { BIN_REASONS, binOf, inBin, MISFIT_REASONS, stateOf, type Misfit } from './misfit-options';
 import { groupOf, POINT_STYLES, STYLE_GROUPS, styleTilt, type StyleGroupKey, type StyleKey } from './styles';
 
 export type Bar = { key: string; label: string; count: number };
@@ -38,6 +39,11 @@ export type Insights = {
   /** 계절마다 완성되는 코디 수: (상의 × 하의 + 원피스) × 신발. 계절이 적히지 않은 옷은 따로 센다 */
   outfitsBySeason: { season: string; tops: number; bottoms: number; dresses: number; shoes: number; outfits: number }[];
   undatedSeason: number;
+  /**
+   * 안 입게 된 이유 (수거함 · 폐기 · 반품 기록, src/lib/misfits.ts, 이슈 #180): 까닭별 건수(한 기록에 여러 까닭이면 각각 센다),
+   * 사이즈일 때 맞지 않았던 곳, 상태별 건수
+   */
+  retired: { reasons: Bar[]; fit: Bar[]; resting: number; discarded: number; returned: number; records: number };
 };
 
 const FLOOR_LABEL: Record<number, string> = { 2: '의류', 3: '슈즈 · 백', 4: '패션 소품', 5: '주얼리' };
@@ -48,8 +54,10 @@ const sorted = (m: Map<string, number>, label = (k: string) => k): Bar[] =>
 /** 구매일 'YYYY-MM-DD'에서 'YYYY-MM' (없으면 빈 문자열) */
 const monthOf = (v: string | null) => (/^\d{4}-\d{2}/.test(v ?? '') ? v!.slice(0, 7) : '');
 
-export function computeInsights(all: Item[], lookItemIds: number[][], today = new Date()): Insights {
+export function computeInsights(all: Item[], lookItemIds: number[][], records: Misfit[] = [], today = new Date()): Insights {
   const items = all.filter(it => !it.hidden);
+  // 수거함에 둔 옷은 「아직 코디에 쓰지 않은 옷」에서 뺀다 (안 입는 까닭을 이미 알고 있다)
+  const resting = new Set(records.filter(inBin).map(m => m.clothes_id));
   const shown = items.filter(it => it.prepared);
   const uses = tally(lookItemIds.flat().map(String));
   const useOf = (it: Item) => uses.get(String(it.id)) ?? 0;
@@ -112,7 +120,7 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
     floors, categories, colors, seasons, shops, months,
     dated: items.filter(it => monthOf(it.bought_at)).length,
     favorites: shown.filter(it => useOf(it) > 0).sort((a, b) => useOf(b) - useOf(a)).slice(0, 5).map(item => ({ item, count: useOf(item) })),
-    unused: shown.filter(it => useOf(it) === 0).sort((a, b) => String(a.bought_at ?? '9').localeCompare(String(b.bought_at ?? '9'))),
+    unused: shown.filter(it => useOf(it) === 0 && !resting.has(it.id)).sort((a, b) => String(a.bought_at ?? '9').localeCompare(String(b.bought_at ?? '9'))),
     style: {
       owned: ownedStyle.groups, worn: wornStyle.groups, detail: ownedStyle.styles,
       point: POINT_STYLES.map(key => ({ key, owned: ownedStyle.styles[key] ?? 0, worn: wornStyle.styles[key] ?? 0 })),
@@ -120,6 +128,12 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
     },
     outfitsBySeason,
     undatedSeason: shown.filter(it => ['top', 'bottom', 'dress', 'heels', 'casual'].includes(it.seg) && !seasonsOf(it).length).length,
+    retired: {
+      reasons: BIN_REASONS.map(r => ({ key: r, label: r, count: records.filter(m => binOf(m).includes(r)).length })).filter(b => b.count).sort((a, b) => b.count - a.count),
+      fit: MISFIT_REASONS.map(r => ({ key: r, label: r, count: records.filter(m => m.reasons.includes(r)).length })).filter(b => b.count).sort((a, b) => b.count - a.count),
+      resting: records.filter(m => stateOf(m) === 'bin').length, discarded: records.filter(m => stateOf(m) === 'discarded').length,
+      returned: records.filter(m => stateOf(m) === 'returned').length, records: records.length,
+    },
   };
 }
 

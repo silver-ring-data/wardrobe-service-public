@@ -9,6 +9,8 @@ export type ConfirmOptions = {
   body: string;
   /** 확인 버튼 문구 (기본 「삭제」) */
   confirm?: string;
+  /** 취소 버튼 문구 (기본 「취소」) */
+  cancel?: string;
 };
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
 
@@ -45,7 +47,7 @@ export function ConfirmHost() {
         <h2 id="confirm-title">{pending.title}</h2>
         <p id="confirm-body">{pending.body}</p>
         <div className="confirm-actions">
-          <button type="button" className="button" autoFocus onClick={() => finish(false)}>취소</button>
+          <button type="button" className="button" autoFocus onClick={() => finish(false)}>{pending.cancel ?? '취소'}</button>
           <button type="button" className="button danger" onClick={() => finish(true)}>{pending.confirm ?? '삭제'}</button>
         </div>
       </>}
