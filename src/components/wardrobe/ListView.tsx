@@ -198,7 +198,7 @@ function faceSubtypes(floor: number, key: string): [string, string][] {
 }
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */
-/** 2층은 아우터 테두리 하나로 통일한다(2026-12-09 주인 결정). 3 · 4 · 5층은 테두리 대신 층마다 장치(아치 판 · 패널 · 가로대)를 쓴다 */
+/** 2층은 아우터 테두리 하나로 통일한다(2026-12-09 주인 결정). 5층은 크림 가죽 받침 하나로 통일한다(2026-12-11). 3 · 4층은 테두리 대신 층마다 장치(아치 판 · 패널)를 쓴다 */
 const FRAME: Record<string, string> = { outer: 'outerwear', dress: 'outerwear', top: 'outerwear', bottom: 'outerwear' };
 
 /** 옷 영역(투명 여백을 뺀 부분)의 가로 ÷ 세로. 없으면 세로로 긴 상품컷으로 본다 */
@@ -219,15 +219,10 @@ const ARCH_HEAD = 176 / 324, ARCH_GROUND = 52 / 373;
 /** 가장 낮은 칸의 높이(칸 폭 대비). 낮은 신발도 위에 여백이 남도록 리본 로퍼 한 켤레 높이를 기준으로 둔다(2026-12-09 주인 결정) */
 const ARCH_MIN = 1.12;
 const archHeight = (it: Item) => Math.max(ARCH_MIN, ARCH_HEAD * 0.75 + Math.min(1.5, Math.max(0.34, 0.8 / shapeOf(it))) + ARCH_GROUND);
-/**
- * 5층 주얼리(2026-12-11): 줄마다 오크 가로대를 잇고, 귀걸이 · 반지 등은 가로대에 건 크림 카드에, 목걸이 · 초커 · 팔찌는 가로대 아래 크림 고리에 건다.
- * 칸 높이를 모두 같게(칸 폭 대비 JEWEL_UNIT) 두어 줄이 맞고 가로대가 이어진다. catalog-grid.css의 5층 구획과 같은 값을 쓴다
- */
-const JEWEL_UNIT = 1.3;
-const PEG_SUBTYPES = new Set(['목걸이', '초커', '팔찌']);
-const hangOf = (it: Item) => (PEG_SUBTYPES.has(itemSubtype(it)) ? 'peg' : 'card');
+/** 5층 가죽 받침의 안쪽 여백(칸 폭 대비): 스티치 테두리(22px, 열 폭 190px 기준 약 12%)와 그 안 여백 8%. catalog-grid.css의 5층 구획과 같은 값 */
+const JEWEL_PAD = 0.2;
 /** 층에 따른 칸 높이 */
-const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : floor === 5 ? JEWEL_UNIT : frameHeight(it, floor === 4 ? PANEL_PAD : PAD));
+const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it, floor === 4 ? PANEL_PAD : floor === 5 ? JEWEL_PAD : PAD));
 /**
  * 첫 줄의 시작 높이(칸 폭 대비). 두 층 모두 첫 열은 낮게, 둘째 열은 높게 시작해 번갈아 엇갈린다(2026-12-09 주인 결정).
  * 2층은 열마다 높낮이를 조금씩 달리하고(가장 높은 열과 낮은 열의 차이 0.29), 3층은 같은 높이로 번갈아 둔다.
@@ -291,13 +286,12 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
             <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
-                  {col.map((it, r) => (
-                    <li key={it.id} data-kind={kindOf(it)} data-hang={api.floor === 5 ? hangOf(it) : undefined}
-                      data-rail={api.floor === 5 ? railEnds(c, r * COLS + c === g.items.length - 1) : undefined}>
-                      <button type="button" className="wall-frame" data-item={it.id} data-frame={FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
+                  {col.map(it => (
+                    <li key={it.id} data-kind={kindOf(it)}>
+                      <button type="button" className="wall-frame" data-item={it.id} data-frame={api.floor === 5 ? 'jewel' : FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
                         title={it.name} aria-haspopup="dialog" aria-label={`${it.name}${kindOf(it) ? ` · ${KIND_LABEL[kindOf(it)!]}` : ''} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
-                        <FramedPhoto it={it} align={api.floor === 5 ? 'top' : undefined} />
+                        <FramedPhoto it={it} />
                         {/* Styling room에 담긴 옷 표시 */}
                         {api.isSelected(it.id) && <span className="wall-check" aria-hidden="true"><svg viewBox="0 0 12 12"><path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}
                       </button>
@@ -318,16 +312,12 @@ type Kind = 'held' | 'misfit';
 const KIND_LABEL: Record<Kind, string> = { held: '찜한 옷', misfit: '수거함' };
 
 /** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 (옷장 상세 판의 사진도 같이 쓴다) */
-/** 5층 가로대의 끝: 첫 열은 왼쪽 끝 조각, 마지막 열이나 면의 마지막 옷은 오른쪽 끝 조각을 붙인다(칸 높이가 같아 줄이 맞는다) */
-const railEnds = (col: number, last: boolean) => [col === 0 && 'l', (col === COLS - 1 || last) && 'r'].filter(Boolean).join(' ') || undefined;
-
-/** align이 top이면 옷 영역을 칸 위에 붙인다(5층: 고리 · 카드 구멍에 걸린 모양) */
-export function FramedPhoto({ it, className = 'wall-photo', align }: { it: Item; className?: string; align?: 'top' }) {
+export function FramedPhoto({ it, className = 'wall-photo' }: { it: Item; className?: string }) {
   const b = it.bounds;
   if (!b || !it.src) return <Photo it={it} className={className} />;
   const W = 1000, H = W / b.aspect;
   return (
-    <svg className={className} viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio={align === 'top' ? 'xMidYMin meet' : 'xMidYMid meet'} role="img" aria-label={it.name}>
+    <svg className={className} viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={it.name}>
       <image href={it.src} width={W} height={H} />
     </svg>
   );

@@ -136,7 +136,7 @@ body[data-floor="3"] .wall-frame:is(:hover, :focus-visible) { background: none; 
 .wall-col li { position: relative; }
 .wall-col li[data-kind=held] { --kind: var(--held); }
 .wall-col li[data-kind=misfit] { --kind: var(--misfit); }
-body:not([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-col li[data-kind] .wall-frame::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(var(--kind), var(--kind)) 1; mix-blend-mode: multiply; opacity: .36; pointer-events: none; }
+body:not([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-col li[data-kind] .wall-frame:not([data-frame=jewel])::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(var(--kind), var(--kind)) 1; mix-blend-mode: multiply; opacity: .36; pointer-events: none; }
 .wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 16%, rgb(226 211 192 / .42)); }
 body:is([data-floor="3"], [data-floor="5"]) .wall-col li[data-kind] .wall-frame { background: none; }
 /* 3층: 아치 판(위 · 몸통)과 선반 그림을 같은 색으로 곱해 물들이고, 그림 모양으로 가려 그림 밖(투명한 곳)은 물들지 않게 한다 */
@@ -153,28 +153,11 @@ body[data-floor="4"] .wall-frame { position: relative; border: 0; padding: 12%; 
 body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inset: 0; border: calc(100cqw * 84 / 380) solid transparent; border-image: url(/interiors/wardrobe-panel-wainscot-v2-bold.webp) 84 stretch; filter: drop-shadow(1px 2px 2px rgb(58 38 20 / .14)); pointer-events: none; }
 body[data-floor="4"] .wall-photo { position: relative; }
 body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(240 229 214 / .35); }
-/* 5층 주얼리(2026-12-11 주인 결정): 줄마다 오크 가로대(wardrobe-jewel-rail-{cap-l,tile,cap-r}-v1, 원본 높이 38)를 잇고,
-   귀걸이 · 반지 등은 가로대에 접힌 윗단을 걸친 크림 카드(wardrobe-jewel-card-v1, 300×400, 구멍 높이 33%) 위에,
-   목걸이 · 초커 · 팔찌는 가로대 아래 크림 고리(wardrobe-jewel-peg-v1, 58×82, 앞 원통 중심 36 · 60)에 건다(ListView의 hangOf).
-   칸 높이는 모두 칸 폭의 1.3배(JEWEL_UNIT)라 줄이 맞는다. 단위는 칸 폭(cqw)이다 */
-body[data-floor="5"] .wall-col { container-type: inline-size; }
-body[data-floor="5"] .wall-col li::before { content: ""; position: absolute; top: 3cqw; left: calc(var(--gap) / -2); right: calc(var(--gap) / -2); height: 10cqw; background: url(/interiors/wardrobe-jewel-rail-tile-v1.webp) 0 0 / auto 100% repeat-x; filter: drop-shadow(2px 3px 3px rgb(58 38 20 / .22)); pointer-events: none; }
-body[data-floor="5"] .wall-col li[data-rail~=l]::before { left: -2cqw; background: url(/interiors/wardrobe-jewel-rail-cap-l-v1.webp) 0 0 / auto 100% no-repeat, url(/interiors/wardrobe-jewel-rail-tile-v1.webp) 0 0 / auto 100% repeat-x; }
-body[data-floor="5"] .wall-col li[data-rail~=r]::before { right: -2cqw; background: url(/interiors/wardrobe-jewel-rail-cap-r-v1.webp) 100% 0 / auto 100% no-repeat, url(/interiors/wardrobe-jewel-rail-tile-v1.webp) 0 0 / auto 100% repeat-x; }
-body[data-floor="5"] .wall-col li[data-rail="l r"]::before { background: url(/interiors/wardrobe-jewel-rail-cap-l-v1.webp) 0 0 / auto 100% no-repeat, url(/interiors/wardrobe-jewel-rail-cap-r-v1.webp) 100% 0 / auto 100% no-repeat, url(/interiors/wardrobe-jewel-rail-tile-v1.webp) 0 0 / auto 100% repeat-x; }
-body[data-floor="5"] .wall-frame { position: relative; border: 0; padding: 0; background: none; box-shadow: none; }
-body[data-floor="5"] .wall-frame:is(:hover, :focus-visible) { background: none; }
-body[data-floor="5"] .wall-frame::after { content: ""; position: absolute; background: var(--hang) 0 0 / 100% 100% no-repeat; filter: drop-shadow(3px 5px 5px rgb(58 38 20 / .2)); pointer-events: none; }
-body[data-floor="5"] .wall-photo { position: absolute; z-index: 1; }
-body[data-floor="5"] li[data-hang=card] { --hang: url(/interiors/wardrobe-jewel-card-v1.webp); }
-body[data-floor="5"] li[data-hang=card] .wall-frame::after { left: 10.5cqw; top: 1cqw; width: 79cqw; height: 105.3cqw; }
-body[data-floor="5"] li[data-hang=card] .wall-photo { left: 20cqw; top: 39cqw; width: 60cqw; height: 54cqw; }
-body[data-floor="5"] li[data-hang=peg] { --hang: url(/interiors/wardrobe-jewel-peg-v1.webp); }
-body[data-floor="5"] li[data-hang=peg] .wall-frame::after { z-index: 2; left: 40.7cqw; top: 11cqw; width: 15cqw; height: 21.2cqw; }
-body[data-floor="5"] li[data-hang=peg] .wall-photo { left: 8cqw; top: 25cqw; width: 84cqw; height: 101cqw; }
-/* 찜 · 수거함 옷은 카드 · 고리를 그 색으로 곱해 물들인다(3층과 같은 방식) */
-body[data-floor="5"] .wall-col li[data-kind] .wall-frame::after { background: linear-gradient(var(--tint), var(--tint)), var(--hang) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: var(--hang) 0 0 / 100% 100% no-repeat; }
-body[data-floor="5"] .wall-col li[data-kind] { --tint: color-mix(in srgb, var(--kind) 30%, white); }
+/* 5층 주얼리(2026-12-11 주인 결정): 상품마다 스티치를 두른 크림 가죽 받침(wardrobe-border-jewel-v3, 380×380, 9분할 사방 44 · 가운데까지 채움)에 올린다.
+   높이는 2층 액자처럼 상품 모양으로 정한다(FrameWall의 JEWEL_PAD). 찜 · 수거함 옷은 가죽 받침 전체를 그 색으로 곱해 물들인다 */
+.wall-frame[data-frame=jewel] { --bw: 22px; border-width: 22px; border-image: url(/interiors/wardrobe-border-jewel-v3.webp) 44 fill / 22px round; padding: 8%; background: none; box-shadow: 4px 7px 12px rgb(58 38 20 / .18), 1px 2px 2px rgb(58 38 20 / .16); border-radius: 11px; }
+.wall-frame[data-frame=jewel]:is(:hover, :focus-visible) { background: none; }
+.wall-col li[data-kind] .wall-frame[data-frame=jewel]::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border-radius: 11px; background: color-mix(in srgb, var(--kind) 20%, transparent); mix-blend-mode: multiply; pointer-events: none; }
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
 /* 마우스를 올리면 상품컷이 액자 안에서 위로 천천히 미끄러진다. 상세 판에 열어 둔 옷은 올라간 채로 둔다 */
@@ -189,8 +172,8 @@ body:is([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-frame[data-c
 .wall-check svg { width: 11px; height: 11px; }
 /* 4층은 조각 패널 모서리 장식을 피해 패널 안쪽에 둔다 */
 body[data-floor="4"] .wall-check { top: 14%; right: 9%; }
-/* 5층은 카드 · 고리 옆 가로대 아래에 둔다 */
-body[data-floor="5"] .wall-check { top: 16cqw; right: 6cqw; }
+/* 5층은 가죽 받침의 스티치 안쪽에 둔다 */
+body[data-floor="5"] .wall-check { top: 26px; right: 26px; }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }
