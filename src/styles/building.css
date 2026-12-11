@@ -433,15 +433,17 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-preview-toggle:hover, .plan-preview-chip:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
 .plan-preview[data-open] .plan-preview-toggle, .plan-preview-chip[aria-pressed=true] { background: var(--white); border-color: var(--wood); }
 .plan-preview-panel { display: flex; gap: 6px; padding: 8px; border-radius: 999px; background: rgb(255 255 255 / .6); box-shadow: 0 6px 18px rgb(58 38 20 / .12); animation: pane-in .2s ease backwards; }
-/* 건물의 층마다 누르는 자리. 그 층 안내에 마우스를 올려도 같이 밝아진다 */
-.plan-spot { position: absolute; left: 13%; right: 13%; transition: background .2s; }
-.plan-spot.is-salon { top: 0; height: 16.5%; left: 18%; right: 18%; }
-.plan-spot.is-f5 { top: 16.5%; height: 15.5%; }
-.plan-spot.is-f4 { top: 32%; height: 14.5%; }
-.plan-spot.is-f3 { top: 46.5%; height: 14.5%; }
-.plan-spot.is-f2 { top: 61%; height: 15.5%; }
-.plan-spot.is-concierge { top: 76.5%; bottom: 0; }
-.plan-spot:hover, .plan-spot:focus-visible { background: rgb(255 250 238 / .22); outline: none; }
+/* 건물의 층마다 누르는 자리(그 층 안내에 마우스를 올려도 같이 밝아진다. --t 위 · --h 높이 · --l 양옆 여백, 건물 그림 기준 %). 밝아지는 면(::before)은 건물 그림 전체 크기로 펼쳐 건물 모양으로 가린 뒤,
+   그 층의 띠만 남겨 네모가 아니라 건물 윤곽을 따라 밝아진다 */
+.plan-spot { --l: 13; position: absolute; top: calc(var(--t) * 1%); height: calc(var(--h) * 1%); left: calc(var(--l) * 1%); right: calc(var(--l) * 1%); outline: none; }
+.plan-spot::before { content: ""; position: absolute; top: calc(var(--t) / var(--h) * -100%); height: calc(10000% / var(--h)); left: calc(var(--l) / (100 - 2 * var(--l)) * -100%); width: calc(10000% / (100 - 2 * var(--l))); mask: url(/interiors/entrance-boutique-v2-pump.webp) 0 0 / 100% 100% no-repeat; clip-path: inset(calc(var(--t) * 1%) 0 calc((100 - var(--t) - var(--h)) * 1%) 0); transition: background .2s; pointer-events: none; }
+.plan-spot.is-salon { --t: 0; --h: 16.5; --l: 18; }
+.plan-spot.is-f5 { --t: 16.5; --h: 15.5; }
+.plan-spot.is-f4 { --t: 32; --h: 14.5; }
+.plan-spot.is-f3 { --t: 46.5; --h: 14.5; }
+.plan-spot.is-f2 { --t: 61; --h: 15.5; }
+.plan-spot.is-concierge { --t: 76.5; --h: 23.5; }
+.plan-spot:hover::before, .plan-spot:focus-visible::before { background: rgb(255 250 238 / .22); }
 /* 층 안내: 글자 묶음과 건물까지 이어지는 가는 선. 왼쪽 안내는 선이 오른쪽으로, 오른쪽 안내는 왼쪽으로 간다 */
 .plan-note { position: absolute; display: flex; align-items: center; gap: 1cqh; width: 40cqh; translate: 0 -50%; color: var(--ink); text-decoration: none; }
 .plan-note.is-left { right: calc(50% + var(--b-half) - 6cqh); }
@@ -464,7 +466,7 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-note.is-f2 { top: calc(var(--b-top) + var(--b-h) * .685); }
 .plan-note.is-concierge { top: calc(var(--b-top) + var(--b-h) * .8); }
 /* 안내와 건물의 그 층은 한쪽에 마우스를 올리면 다른 쪽도 함께 밝힌다 */
-.entrance-plan:has(.plan-note.is-salon:hover) .plan-spot.is-salon, .entrance-plan:has(.plan-note.is-f5:hover) .plan-spot.is-f5, .entrance-plan:has(.plan-note.is-f4:hover) .plan-spot.is-f4, .entrance-plan:has(.plan-note.is-f3:hover) .plan-spot.is-f3, .entrance-plan:has(.plan-note.is-f2:hover) .plan-spot.is-f2, .entrance-plan:has(.plan-note.is-concierge:hover) .plan-spot.is-concierge { background: rgb(255 250 238 / .22); }
+.entrance-plan:has(.plan-note.is-salon:hover) .plan-spot.is-salon::before, .entrance-plan:has(.plan-note.is-f5:hover) .plan-spot.is-f5::before, .entrance-plan:has(.plan-note.is-f4:hover) .plan-spot.is-f4::before, .entrance-plan:has(.plan-note.is-f3:hover) .plan-spot.is-f3::before, .entrance-plan:has(.plan-note.is-f2:hover) .plan-spot.is-f2::before, .entrance-plan:has(.plan-note.is-concierge:hover) .plan-spot.is-concierge::before { background: rgb(255 250 238 / .22); }
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon .plan-note-line, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 .plan-note-line, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 .plan-note-line, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 .plan-note-line, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 .plan-note-line, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge .plan-note-line { background: var(--wood); }
 .entrance-plan:has(.plan-spot.is-salon:hover) .plan-note.is-salon b, .entrance-plan:has(.plan-spot.is-f5:hover) .plan-note.is-f5 b, .entrance-plan:has(.plan-spot.is-f4:hover) .plan-note.is-f4 b, .entrance-plan:has(.plan-spot.is-f3:hover) .plan-note.is-f3 b, .entrance-plan:has(.plan-spot.is-f2:hover) .plan-note.is-f2 b, .entrance-plan:has(.plan-spot.is-concierge:hover) .plan-note.is-concierge b { color: #2e2219; }
 
