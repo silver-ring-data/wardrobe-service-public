@@ -1,8 +1,8 @@
 'use client';
 // 수거함: 옷장에 걸어 둔 채 지금 입지 않는 옷 (이슈 #180, src/lib/misfits.ts). 서랍 위 「수거함」을 누르면 진열 자리에 보인다.
 // 위 칸은 수거된 옷(다시 입기 · 폐기), 아래 칸은 지난 기록(폐기 · 반품). 받아 보니 맞지 않아 가지고 있기로 한 옷도 수거함에 들어온다.
-// 옷장의 보기 방식을 따른다: 바둑판이면 사진이 큰 카드, 표면 사진 · 이름 · 이유 · 메모 · 날짜 줄.
-import { binOf, stateOf, type MisfitView } from '@/lib/misfit-options';
+// 옷장의 보기 방식을 따른다: 바둑판이면 사진이 큰 카드, 표면 한 벌이 한 줄이고 속성이 칸이다. 수거 이유 다섯 가지는 각각 칸을 두고 해당하는 곳에 표시한다.
+import { BIN_REASONS, binOf, stateOf, type MisfitView } from '@/lib/misfit-options';
 import { cat } from '@/lib/wardrobe';
 import type { Api } from './types';
 
@@ -31,13 +31,31 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
   const list = (rows: MisfitView[], title: string) => table
     ? <table className="bin-table">
       <caption className="sr-only">{title}</caption>
-      <thead><tr><th scope="col">사진</th><th scope="col">이름</th><th scope="col">분류</th><th scope="col">이유</th><th scope="col">맞지 않는 곳</th><th scope="col">메모</th><th scope="col">상태</th><th scope="col"><span className="sr-only">할 일</span></th></tr></thead>
-      <tbody>{rows.map(m => (
-        <tr key={m.id}>
-          <td>{photo(m)}</td><td className="bin-name">{m.name}</td><td>{kindOf(m)}</td><td>{reasons(m)}</td><td>{fit(m)}</td><td className="bin-note">{m.note}</td>
-          <td className="bin-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</td><td>{actions(m)}</td>
+      <colgroup>
+        <col className="c-photo" /><col className="c-name" /><col className="c-kind" />
+        {BIN_REASONS.map(r => <col key={r} className="c-reason" />)}
+        <col className="c-fit" /><col /><col className="c-date" /><col className="c-act" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th scope="col" rowSpan={2}>사진</th><th scope="col" rowSpan={2}>이름</th><th scope="col" rowSpan={2}>분류</th>
+          <th scope="colgroup" colSpan={BIN_REASONS.length} className="bin-group">수거 이유</th>
+          <th scope="col" rowSpan={2}>맞지 않는 곳</th><th scope="col" rowSpan={2}>메모</th><th scope="col" rowSpan={2}>상태</th>
+          <th scope="col" rowSpan={2}><span className="sr-only">할 일</span></th>
         </tr>
-      ))}</tbody>
+        <tr>{BIN_REASONS.map(r => <th key={r} scope="col" className="bin-check">{r}</th>)}</tr>
+      </thead>
+      <tbody>{rows.map(m => {
+        const picked = binOf(m);
+        return (
+          <tr key={m.id}>
+            <td>{photo(m)}</td><td className="bin-name">{m.name}</td><td>{kindOf(m)}</td>
+            {BIN_REASONS.map(r => <td key={r} className="bin-check">{picked.includes(r) ? <span aria-label="해당">✓</span> : null}</td>)}
+            <td>{fit(m)}</td><td className="bin-note">{m.note}</td>
+            <td className="bin-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</td><td>{actions(m)}</td>
+          </tr>
+        );
+      })}</tbody>
     </table>
     : <ul className="bin-cards">{rows.map(m => (
       <li key={m.id}>
