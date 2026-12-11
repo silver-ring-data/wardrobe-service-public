@@ -1,15 +1,21 @@
-import type { CSSProperties } from 'react';
+import { Suspense, type CSSProperties } from 'react';
 import Link from 'next/link';
-import { ClockTower, WeatherBoard } from './EntranceWeather';
+import { getRole } from '@/lib/auth-server';
+import { ClockTower, WeatherBoard, WeatherPreview } from './EntranceWeather';
 import { NAV } from './PageFade';
 
 // 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
 // 벤치는 가로등 옆에 하나씩 두어 입구를 막지 않는다. 구름은 크기를 달리해 건물 뒤로 한쪽으로 흐르고,
 // 차양 물결 자락과 나뭇잎은 바람에 살랑인다. 그림은 살롱 · 컨시어지와 같은 팔레트로 그렸다. 양옆 여백에 층 안내를 단다.
 // 건물은 서비스의 안내도다: 옥상 온실 = 살롱(룩북), 2~5층 = 옷장의 각 층, 1층 = 컨시어지.
-// 왼쪽 나무 뒤 먼 곳에는 지금 시각을 가리키는 시계탑이, 오른쪽 벤치 옆에는 지역 · 날씨 · 기온을 적은 날씨 안내판이 선다(EntranceWeather.tsx).
+// 왼쪽 나무 뒤 먼 곳에는 지금 시각을 가리키는 시계탑이, 왼쪽 벤치 바깥 옆에는 지역 · 날씨 · 기온을 적은 날씨 안내판이 선다(EntranceWeather.tsx).
 // 층 안내와 건물의 그 층은 같은 곳으로 가고, 어느 쪽에 마우스를 올려도 둘이 함께 밝아진다.
 const ART = '/interiors/';
+
+/** 날씨 미리보기 버튼은 주인에게만 보인다. 쿠키를 읽으므로 장면과 따로 Suspense 안에서 그린다 */
+async function OwnerWeatherPreview() {
+  return (await getRole()) === 'owner' ? <WeatherPreview /> : null;
+}
 
 // 구름: 날씨 창 조각(consult-window-cloud-tile-v2)의 구름 둘(b 큰 구름 · c 납작한 구름)을 크기 · 높이 · 빠르기를 섞어 띄운다.
 // 조각 왼쪽 끝 구름은 오른쪽 끝과 이어져 잘려 있어 쓰지 않는다. flip은 좌우를 뒤집어 같은 구름이 달라 보이게 한다.
@@ -75,6 +81,7 @@ export function Entrance() {
       <img className="plan-prop plan-bench is-left" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
       <img className="plan-prop plan-bench is-right" src={`${ART}entrance-bench-v1-oak.webp`} alt="" draggable={false} />
       <WeatherBoard />
+      <Suspense fallback={null}><OwnerWeatherPreview /></Suspense>
       {FLOORS.map(f => (
         <Link key={f.key} transitionTypes={NAV} className={`plan-note is-${f.key} is-${f.side}`} href={f.href} tabIndex={-1} aria-hidden>
           <span className="plan-note-text">

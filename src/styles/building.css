@@ -381,6 +381,13 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-board-text span { display: flex; align-items: center; gap: .4cqh; font-size: 1.25cqh; }
 .plan-board-text span img { width: 2.4cqh; height: 2.4cqh; }
 .plan-board-text b { font: 300 2.5cqh/1 'Noto Sans KR', sans-serif; letter-spacing: .02em; }
+/* 주인 전용 날씨 미리보기: 오른쪽 아래 버튼과 그 위로 펼치는 고르기 줄. 버튼 결은 옷장 서랍의 알약 버튼(.dock-tag)을 따른다 */
+.plan-preview { position: absolute; right: 24px; bottom: 24px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.plan-preview-toggle, .plan-preview-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .82); color: var(--ink); font-size: 12px; cursor: pointer; transition: background .2s, border-color .2s; }
+.plan-preview-toggle:hover, .plan-preview-chip:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
+.plan-preview[data-open] .plan-preview-toggle, .plan-preview-chip[aria-pressed=true] { background: var(--white); border-color: var(--wood); }
+.plan-preview-chip:disabled { color: var(--muted); opacity: .6; cursor: default; }
+.plan-preview-panel { display: flex; gap: 6px; padding: 8px; border-radius: 999px; background: rgb(255 255 255 / .6); box-shadow: 0 6px 18px rgb(58 38 20 / .12); animation: pane-in .2s ease backwards; }
 /* 건물의 층마다 누르는 자리. 그 층 안내에 마우스를 올려도 같이 밝아진다 */
 .plan-spot { position: absolute; left: 13%; right: 13%; transition: background .2s; }
 .plan-spot.is-salon { top: 0; height: 16.5%; left: 18%; right: 18%; }
