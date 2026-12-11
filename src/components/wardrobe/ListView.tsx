@@ -224,13 +224,10 @@ const JEWEL_PAD = 0.2;
 /** 층에 따른 칸 높이 */
 const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : frameHeight(it, floor === 4 ? PANEL_PAD : floor === 5 ? JEWEL_PAD : PAD));
 /**
- * 첫 줄의 시작 높이(칸 폭 대비). 두 층 모두 첫 열은 낮게, 둘째 열은 높게 시작해 번갈아 엇갈린다(2026-12-09 주인 결정).
- * 2층은 열마다 높낮이를 조금씩 달리하고(가장 높은 열과 낮은 열의 차이 0.29), 3층은 같은 높이로 번갈아 둔다.
+ * 첫 줄의 시작 높이(칸 폭 대비). 첫 열은 낮게, 둘째 열은 높게 시작해 열마다 높낮이를 조금씩 달리한다(가장 높은 열과 낮은 열의 차이 0.29).
+ * 2 · 3 · 4 · 5층 모두 같은 값을 쓴다(2026-12-11 주인 결정, 예전에는 3층은 0.58로 번갈아, 4 · 5층은 나란히 시작했다).
  */
-const STAGGER_DROP: Record<number, number[]> = {
-  2: [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15],
-  3: Array.from({ length: COLS }, (_, c) => (c % 2 ? 0 : 0.58)),
-};
+const STAGGER_DROP = [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15];
 
 /**
  * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
@@ -252,15 +249,16 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
     map.get(g.key)!.items.push(it);
   }
   const groups = [...map].sort((a, b) => a[1].order - b[1].order);
-  // 가장 짧은 열에 다음 액자를 놓는다. 2 · 3층은 엇갈린 시작 높이에서 센다
-  const drops = STAGGER_DROP[api.floor];
+  // 둘째 줄부터는 가장 짧은 열에 다음 액자를 놓는다. 엇갈린 시작 높이에서 센다
+  const drops = STAGGER_DROP;
   const columnsOf = (xs: Item[]) => {
     const out: Item[][] = Array.from({ length: COLS }, () => []);
-    const h: number[] = drops ? [...drops] : Array(COLS).fill(0);
-    for (const it of xs) {
-      const c = h.reduce((best, v, i) => (v < h[best] - 1e-6 ? i : best), 0);
+    const h: number[] = [...drops];
+    xs.forEach((it, n) => {
+      // 첫 줄은 왼쪽부터 차례로 채워, 옷이 적은 면에서도 열 사이가 비지 않게 한다
+      const c = n < COLS ? n : h.reduce((best, v, i) => (v < h[best] - 1e-6 ? i : best), 0);
       out[c].push(it); h[c] += unitHeight(api.floor, it) + 0.12;
-    }
+    });
     return out;
   };
   const at = Math.max(0, groups.findIndex(([k]) => k === api.face));
@@ -285,7 +283,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
             <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
-                <ul className="wall-col" key={c} style={drops ? ({ '--drop': drops[c] } as CSSProperties) : undefined}>
+                <ul className="wall-col" key={c} style={{ '--drop': drops[c] } as CSSProperties}>
                   {col.map(it => (
                     <li key={it.id} data-kind={kindOf(it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={api.floor === 5 ? 'jewel' : FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}

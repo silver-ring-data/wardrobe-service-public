@@ -105,7 +105,7 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 190px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }
-/* 2 · 3층: 열마다 시작 높이를 달리해 첫 줄이 높낮이를 번갈아 엇갈린다(--drop은 칸 폭 대비, FrameWall의 STAGGER_DROP).
+/* 모든 층: 열마다 시작 높이를 달리해 첫 줄이 높낮이를 번갈아 엇갈린다(--drop은 칸 폭 대비, FrameWall의 STAGGER_DROP).
    그리드 항목의 % 여백은 열 폭을 기준으로 한다 */
 .wall-col[style*="--drop"] { padding-top: calc(var(--drop) * 100%); }
 /* 3층 아치 진열(2026-12-09 주인 결정): 상품마다 벽에 붙인 아치 판과 앞으로 반원을 그리며 튀어나온 선반을 둔다.
@@ -153,9 +153,9 @@ body[data-floor="4"] .wall-frame { position: relative; border: 0; padding: 12%; 
 body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inset: 0; border: calc(100cqw * 84 / 380) solid transparent; border-image: url(/interiors/wardrobe-panel-wainscot-v2-bold.webp) 84 stretch; filter: drop-shadow(1px 2px 2px rgb(58 38 20 / .14)); pointer-events: none; }
 body[data-floor="4"] .wall-photo { position: relative; }
 body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(240 229 214 / .35); }
-/* 5층 주얼리(2026-12-11 주인 결정): 상품마다 스티치를 두른 크림 가죽 받침(wardrobe-border-jewel-v3-muted: GPT v3에서 Claude가 채도만 절반으로 낮춰 벽지와 결을 맞춘 판, 380×380, 9분할 사방 44 · 가운데까지 채움)에 올린다.
+/* 5층 주얼리(2026-12-11 주인 결정): 상품마다 스티치를 두른 크림 가죽 받침(wardrobe-border-jewel-v3-sand: GPT v3에서 Claude가 색만 벽지와 3층 아치 판 사이의 모래빛 크림으로 옮긴 판, 380×380, 9분할 사방 44 · 가운데까지 채움)에 올린다.
    높이는 2층 액자처럼 상품 모양으로 정한다(FrameWall의 JEWEL_PAD). 찜 · 수거함 옷은 가죽 받침 전체를 그 색으로 곱해 물들인다 */
-.wall-frame[data-frame=jewel] { --bw: 22px; border-width: 22px; border-image: url(/interiors/wardrobe-border-jewel-v3-muted.webp) 44 fill / 22px round; padding: 8%; background: none; box-shadow: 4px 7px 12px rgb(58 38 20 / .18), 1px 2px 2px rgb(58 38 20 / .16); border-radius: 11px; }
+.wall-frame[data-frame=jewel] { --bw: 22px; border-width: 22px; border-image: url(/interiors/wardrobe-border-jewel-v3-sand.webp) 44 fill / 22px round; padding: 8%; background: none; box-shadow: 4px 7px 12px rgb(58 38 20 / .18), 1px 2px 2px rgb(58 38 20 / .16); border-radius: 11px; }
 .wall-frame[data-frame=jewel]:is(:hover, :focus-visible) { background: none; }
 .wall-col li[data-kind] .wall-frame[data-frame=jewel]::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border-radius: 11px; background: color-mix(in srgb, var(--kind) 20%, transparent); mix-blend-mode: multiply; pointer-events: none; }
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
