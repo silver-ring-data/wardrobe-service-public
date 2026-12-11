@@ -7,7 +7,7 @@ import 'server-only';
 // 기록은 PC 작업자의 스타일 정보(/api/worker/wardrobe의 style.misfits)로 넘어가 다음 구매 상담의 근거가 된다.
 import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
-import { cleanBin, cleanReasons, MISFIT_NOTE_MAX, stateOf, type Misfit, type MisfitView } from '@/lib/misfit-options';
+import { binOf, cleanBin, cleanReasons, inBin, MISFIT_NOTE_MAX, stateOf, type Misfit, type MisfitView } from '@/lib/misfit-options';
 import { buyHeld, HoldError, listHeld, releaseHeld } from '@/lib/holding';
 
 const KEY = 'misfits';
@@ -34,6 +34,11 @@ async function write(items: Misfit[]) {
 
 export async function listMisfits(): Promise<MisfitView[]> {
   return (await read()).map(m => ({ ...m, src: m.image ? imgUrl(m.image) : undefined }));
+}
+
+/** 수거함에 있는 옷장 옷: 옷 번호 → 까닭 한 줄 (예: 「사이즈 · 손상」). 코디 · 착샷에서 빼고 구매 판단에서는 따로 짚는다 */
+export async function restingReasons(): Promise<Map<number, string>> {
+  return new Map((await read()).filter(inBin).map(m => [m.clothes_id!, binOf(m).join(' · ')]));
 }
 
 /** 작업자에게 넘길 요약: 최근 기록 몇 건의 종류 · 까닭 · 메모 */
