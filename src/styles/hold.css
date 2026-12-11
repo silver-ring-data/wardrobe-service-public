@@ -33,14 +33,14 @@
 .bin-actions{display:flex;gap:14px}
 .bin-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
 /* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 네 칸 · 메모 · 상태 · 할 일 */
-.bin-table .c-photo{width:76px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
+.bin-table .c-photo{width:124px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
 .bin-table .c-date{width:120px}.bin-table .c-act{width:130px}
 .bin-table th.bin-group{padding-bottom:4px;border-bottom:0;text-align:center;letter-spacing:.08em}
 .bin-table .bin-check{text-align:center;padding-left:4px;padding-right:4px}
 .bin-table td.bin-check{color:var(--misfit);font-size:14px}
 .bin-table th{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--muted);text-align:left;white-space:nowrap}
 .bin-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.bin-table .bin-photo{width:56px;height:64px}
+.bin-table .bin-photo{width:104px;height:120px}
 .bin-table .bin-note{color:var(--ink)}
 .bin-table .bin-note small{display:block;color:var(--muted);font-size:11px}
 .bin-table .bin-date{white-space:nowrap;color:var(--muted)}
