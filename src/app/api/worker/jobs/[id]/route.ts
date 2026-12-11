@@ -6,10 +6,13 @@ import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompar
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
 import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
-import { getAllItems, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
+import { getAllItems, getAllItemsWithHeld, restingIds } from '@/lib/worker-wardrobe';
 
 // AI 작업 하나 (PC 작업자 전용)
 // GET: 입력 사진 · POST: { action: 'start' | 'done' | 'fail', result?, error? }
+
+/** 수거함에 둔 옷을 뺀 내 옷 (구매 판단의 겹치는 옷) */
+const activeItems = async () => { const [all, resting] = await Promise.all([getAllItems(), restingIds()]); return all.filter(it => !resting.has(it.id)); };
 
 const idOf = async (ctx: RouteContext<'/api/worker/jobs/[id]'>) => {
   const id = Number((await ctx.params).id);
@@ -45,7 +48,8 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'purchase') {
-      const result = cleanPurchase(body.result, await getAllItems());
+      // 수거함에 둔 옷은 겹치는 옷으로 세지 않는다 (작업자가 reason에서 따로 짚는다)
+      const result = cleanPurchase(body.result, await activeItems());
       await finishJob(id, result);
       // 찜한 옷에서 다시 맡긴 판정이면 그 찜한 옷에 판정을 남긴다 (src/lib/holding.ts의 rejudgeHeld)
       const from = Number((await getJob(id)).input.held_from);
@@ -55,7 +59,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'done' && body.kind === 'compare') {
       const job = await getJob(id);
       const count = Array.isArray(job.input.candidates) ? job.input.candidates.length : 0;
-      await finishJob(id, cleanCompare(body.result, await getAllItems(), count));
+      await finishJob(id, cleanCompare(body.result, await activeItems(), count));
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
@@ -69,10 +73,10 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (body.action === 'done' && body.kind === 'outfit') {
       const job = await getJob(id);
       const base = Array.isArray(job.input.base_ids) ? (job.input.base_ids as unknown[]).map(Number) : [];
-      // 찜한 옷(아직 사지 않은 옷)은 기준 옷으로 고른 때만 코디에 넣는다
-      const all = await getAllItemsWithHeld();
+      // 찜한 옷(아직 사지 않은 옷) · 수거함에 둔 옷은 기준 옷으로 고른 때만 코디에 넣는다
+      const [all, resting] = await Promise.all([getAllItemsWithHeld(), restingIds()]);
       const fill = isFill(job.input.fill) ? job.input.fill : 'wardrobe';
-      const result = cleanOutfit(body.result, all.filter(it => !isCandidateId(it.id) || base.includes(it.id)), base, fill);
+      const result = cleanOutfit(body.result, all.filter(it => (!isCandidateId(it.id) && !resting.has(it.id)) || base.includes(it.id)), base, fill);
       if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
       await finishJob(id, await withCard(result, body.result));
       return NextResponse.json({ ok: true });

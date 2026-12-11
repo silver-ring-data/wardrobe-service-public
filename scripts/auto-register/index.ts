@@ -488,7 +488,7 @@ type Job = {
     photos?: string[];
   };
 };
-type Brief = Record<string, unknown> & { id: number; held?: boolean };
+type Brief = Record<string, unknown> & { id: number; held?: boolean; resting?: string };
 /** 옷장 요약을 받는다. held: true는 찜해 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
 async function wardrobe(owned = false) {
   // body: 구매 판단에만 쓰는 체형 · 치수 (이슈 #152). 옷 요약의 measures는 실측(cm), fit_ref는 잘 맞는 기준 옷이다
@@ -503,10 +503,10 @@ const cell = (v: unknown) => String(v ?? '').replace(/[|\n]/g, '/').trim();
 /** 옷장 목록: 옷마다 키 이름을 되풀이하지 않고 자리(role)로 묶어 한 줄씩 적는다. measures면 실측 · 기준 옷 표시를 붙인다 */
 function wardrobeLines(items: Brief[], measures = false): string[] {
   const roles = [...new Set(items.map(i => cell(i.role)))];
-  return ['[내 옷장 목록] 한 줄: id|이름|소분류|색|계절|자리·용도|분위기|길이|핏|소재 (빈 칸은 모름, 「held」는 아직 사지 않은 옷)', ...roles.flatMap(r => [`# ${r}`, ...items.filter(i => cell(i.role) === r).map(i => {
+  return ['[내 옷장 목록] 한 줄: id|이름|소분류|색|계절|자리·용도|분위기|길이|핏|소재 (빈 칸은 모름, 「held」는 아직 사지 않은 옷, 「resting(까닭)」은 주인이 지금 입지 않아 수거함에 둔 옷이다. resting인 옷은 주인이 직접 고른 옷이 아니면 코디 · 착샷 · 추천에 쓰지 않는다)', ...roles.flatMap(r => [`# ${r}`, ...items.filter(i => cell(i.role) === r).map(i => {
     const row = [i.id, cell(i.name), ...BRIEF_COLS.map(k => cell(i[k]))].join('|').replace(/\|+$/, '');
     const m = measures && i.measures ? Object.entries(i.measures as Record<string, unknown>).map(([k, v]) => `${k}=${v}`).join(',') : '';
-    return row + (i.held ? ' held' : '') + (m ? ` measures(cm):${m}` : '') + (measures && i.fit_ref ? ' fit_ref' : '');
+    return row + (i.held ? ' held' : '') + (i.resting ? ` resting(${cell(i.resting)})` : '') + (m ? ` measures(cm):${m}` : '') + (measures && i.fit_ref ? ' fit_ref' : '');
   })])];
 }
 /** 주인의 스타일 정보. 맞지 않은 옷 기록(misfits)은 구매 판단에만 넘긴다 */
@@ -557,6 +557,7 @@ const BUY_CONTEXT_RULES = [
   '- 메모의 「지금 마음」은 판정 전에 들은 주인의 의견이고, 「걸리는 점」은 주인이 가장 신경 쓰는 점이다. reason은 걸리는 점에 대한 판단부터 말하고, 주인의 마음과 판정이 다르면 왜 다른지 짚는다. 걸리는 점이 「딱히 없음」이면 목적에 맞는지를 중심으로 본다',
   '- 메모 · 후보 메모에 이미 적힌 가격 · 소재 · 안감 · 실측은 그대로 믿고 판단에 쓴다. 다시 묻지 않는다',
   '- 참고 링크는 같은 옷으로 보이는 다른 판매 글 · 후기다. 후보로 세지 않고, 실측 · 소재 · 실제 색을 판단하는 근거로만 쓴다. 같은 옷인지 확실하지 않으면 그렇다고 말한다',
+  '- 옷장 목록의 resting인 옷은 지금 입지 않는 옷이다. duplicates에 넣지 않는다. 후보와 비슷하면 reason에서 「비슷한 옷이 있지만 사이즈 때문에 쉬고 있는 옷이에요」처럼 그 까닭과 함께 짚는다',
   '- 주인의 스타일 정보의 misfits는 받아 보니 맞지 않았던 옷과 그 까닭(기장 · 품 · 소재 등)이다. 후보가 같은 종류이고 같은 까닭이 걱정되면 판단과 reason에서 짚고(예: 「지난번 자켓도 기장이 길어 맞지 않으셨어요」), 판매자에게 확인할 점을 말한다',
 ];
 /** 체형 · 실측 비교 (이슈 #152) */
@@ -1043,7 +1044,7 @@ async function processLookImage(job: Job, work: string) {
     log(`  착샷 코디 채우기 (${job.input.fill})`);
     const { items, style } = await wardrobe();
     picked = await codexJson<{ item_ids: number[]; extras: Extra[] }>(fillPrompt(job, items, style), [], FILL_SCHEMA, work, 'fill');
-    const owned = new Set(items.filter(w => !w.held || (job.input.item_ids ?? []).includes(w.id)).map(w => w.id));
+    const owned = new Set(items.filter(w => (!w.held && !w.resting) || (job.input.item_ids ?? []).includes(w.id)).map(w => w.id));
     const ids = [...new Set([...(job.input.item_ids ?? []), ...(job.input.fill === 'example' ? [] : picked.item_ids.filter(id => owned.has(id)))])].slice(0, 10);
     const extras = [...(job.input.extras ?? []), ...(job.input.fill === 'wardrobe' ? [] : picked.extras)].slice(0, 4);
     picked = { item_ids: ids, extras };

@@ -6,6 +6,10 @@ import type { Item } from '@/lib/wardrobe';
 import { listHeld } from '@/lib/holding';
 import { BODY_KEYS, cleanCm, isFitRef, measuresOf } from '@/lib/measures';
 import { MEMO_PROMPT, cardOf } from '@/lib/card-profile';
+import { restingReasons } from '@/lib/misfits';
+
+/** 수거함에 있는 옷 번호 (코디 · 착샷 결과에서 빼고, 구매 판단의 겹치는 옷에서 뺀다) */
+export const restingIds = async () => new Set((await restingReasons()).keys());
 
 /** 숨기지 않은 옷 전체 (상품컷 대기 중인 옷 포함) */
 export async function getAllItems(): Promise<Item[]> {
@@ -22,13 +26,14 @@ export async function getAllItemsWithHeld(): Promise<Item[]> {
 
 /**
  * 진열 중인 옷의 짧은 설명 목록. 찜해 둔 옷은 held: true로 표시한다(기준 옷으로 고른 때만 쓰게 한다).
- * 실측을 적은 옷은 measures(cm), 잘 맞는 기준 옷은 fit_ref: true를 붙인다 (이슈 #152)
+ * 실측을 적은 옷은 measures(cm), 잘 맞는 기준 옷은 fit_ref: true, 수거함에 둔 옷은 resting(까닭)을 붙인다 (이슈 #152 · #180)
  */
 export async function wardrobeBriefs() {
-  const [owned, held] = await Promise.all([getAllItems(), listHeld()]);
+  const [owned, held, resting] = await Promise.all([getAllItems(), listHeld(), restingReasons()]);
+  // resting: 수거함에 둔 옷의 까닭 (src/lib/misfits.ts, 이슈 #180)
   const withFit = (it: Item) => {
     const m = measuresOf(it);
-    return { ...brief(it), ...(Object.keys(m).length ? { measures: m } : {}), ...(isFitRef(it) ? { fit_ref: true } : {}) };
+    return { ...brief(it), ...(Object.keys(m).length ? { measures: m } : {}), ...(isFitRef(it) ? { fit_ref: true } : {}), ...(resting.has(it.id) ? { resting: resting.get(it.id) } : {}) };
   };
   return [...owned.filter(it => it.prepared).map(withFit), ...held.map(it => ({ ...brief(it), held: true }))];
 }
