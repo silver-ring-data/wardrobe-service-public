@@ -1,12 +1,14 @@
 'use client';
 // 작업 목차: 편지지 왼쪽 가장자리에 서류철 칸막이처럼 튀어나온 인덱스 탭. 상담 안에서 맡긴 일마다 탭이 하나씩 붙는다(그만둔 일 포함).
 // 대화 칸의 스크롤바 대신 위치를 알려 주는 몫이다: 지금 보고 있는 일의 탭이 앞으로 나오고, 탭을 누르면 대화의 그 자리로 간다.
-// 맡기기 전에 고르고 있는 일이 있으면 맨 아래에 「작성 중」 탭이 붙는다.
+// 맡기기 전에 고르고 있는 일이 있으면 맨 아래에 「작성 중」 탭이 붙고, 그 아래에 이 상담의 단계 지도(지나온 단계 · 지금 단계 · 남은 단계)를 잇는다.
 import { useEffect, useState, type RefObject } from 'react';
 import { KindIcon, type KIND_ICON } from './ConciergeRequest';
 
-/** at: 대화에서 그 일의 말 번호(data-i). 「작성 중」은 null */
-export type TaskTab = { at: number | null; key: string; label: string; icon: keyof typeof KIND_ICON; state: 'work' | 'done' | 'fail' | 'stop'; title: string };
+/** 단계 지도의 한 칸: at은 그 단계를 물은 말풍선 번호 (아직 묻지 않았으면 null) */
+export type TabStep = { label: string; state: 'done' | 'now' | 'todo' | 'skip'; at: number | null };
+/** at: 대화에서 그 일의 말 번호(data-i). 「작성 중」은 null. steps: 「작성 중」 아래의 단계 지도 */
+export type TaskTab = { at: number | null; key: string; label: string; icon: keyof typeof KIND_ICON; state: 'work' | 'done' | 'fail' | 'stop'; title: string; steps?: TabStep[] };
 
 const STATE_KO: Record<TaskTab['state'], string> = { work: '준비 중', done: '받음', fail: '못 받음', stop: '그만둠' };
 
@@ -40,7 +42,7 @@ export function ConsultTabs({ tabs, feed, gap }: { tabs: TaskTab[]; feed: RefObj
   // 같은 이름의 일이 여럿이면 차례 번호를 붙인다 (착샷 1 · 착샷 2)
   const many = (label: string) => tabs.filter(x => x.label === label).length > 1;
   const nth = (t: TaskTab) => tabs.filter(x => x.label === t.label).indexOf(t) + 1;
-  const go = (t: TaskTab) => {
+  const go = (t: { at: number | null }) => {
     const el = feed.current;
     if (!el) return;
     const li = spot(el, t.at);
@@ -54,6 +56,11 @@ export function ConsultTabs({ tabs, feed, gap }: { tabs: TaskTab[]; feed: RefObj
             <button type="button" data-state={t.state} aria-current={now === t.key || undefined} title={`${t.title} · ${STATE_KO[t.state]}`} onClick={() => go(t)}>
               <KindIcon kind={t.icon} /><span>{many(t.label) ? `${t.label} ${nth(t)}` : t.label}</span>
             </button>
+            {t.steps && <ol className="tab-steps" aria-label="상담 단계">
+              {t.steps.map((st, n) => <li key={n} data-state={st.state}>
+                <button type="button" disabled={st.at === null} title={st.state === 'skip' ? '해당하지 않아 건너뛴 단계' : undefined} aria-current={st.state === 'now' ? 'step' : undefined} onClick={() => go(st)}>{st.label}</button>
+              </li>)}
+            </ol>}
           </li>
         ))}
       </ol>

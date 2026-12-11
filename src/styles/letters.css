@@ -59,6 +59,8 @@ html:has(.consult-final) { overflow: hidden; scrollbar-gutter: auto; }
 .bubble .quick-links { display: flex; justify-content: flex-end; margin: 22px 0 0; }
 .quick-links .quit { margin-left: auto; border: 0; background: none; padding: 0; font-size: 11px; color: var(--alert); }
 .quick-links .quit:hover { text-decoration: underline; }
+.quick-links .back { border: 0; background: none; padding: 0; font-size: 11px; color: var(--muted); }
+.quick-links .back:hover { color: var(--ink); text-decoration: underline; }
 
 /* 대화: 주인공. 흰 면 */
 .consult-chat { background: var(--white); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
@@ -235,7 +237,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 코디 추천의 옷 고르기 단계 줄: 물음 말풍선 밖 위. 지금 단계는 진하게, 지난 단계는 옅은 나무색 */
 .chat-feed > li:has(> .step-line) { flex-wrap: wrap; }
 .step-line { flex: 1 0 100%; min-width: 0; box-sizing: border-box; list-style: none; display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0 0 6px; padding: 0 0 0 42px; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
-.step-line li[data-done] { color: var(--wood-light); }
+.step-line li[data-state=done] { color: var(--wood-light); }
+.step-line li[data-state=skip] { color: var(--wood-light); text-decoration: line-through; }
+.step-line[data-past] { opacity: .55; }
 .step-line li[aria-current] { color: var(--ink); font-weight: 500; border-bottom: 1px solid var(--wood); }
 /* 찜한 옷에서 고르기: 버튼을 누르면 그 아래 찜한 옷 이름이 펼쳐진다 */
 .held-picks { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
@@ -417,6 +421,19 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .task-tabs button[data-state=fail] { color: var(--alert); }
 .task-tabs button[data-state=stop] { opacity: .55; }
 .task-tabs button[data-state=stop] span { text-decoration: line-through; }
+/* 「작성 중」 아래의 단계 지도: 세로 선에 단계마다 점. 지나온 단계는 채운 점, 지금 단계는 진한 점, 남은 단계는 빈 점 */
+.task-tabs .tab-steps { position: relative; list-style: none; margin: 6px 0 4px 4px; padding: 0; }
+.task-tabs .tab-steps::before { content: ''; position: absolute; left: 3px; top: 10px; bottom: 10px; border-left: 1px solid var(--wood-light); }
+.task-tabs .tab-steps li { position: relative; padding-left: 13px; }
+.task-tabs .tab-steps li::before { content: ''; position: absolute; left: 0; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; box-sizing: border-box; border: 1px solid var(--wood-light); border-radius: 50%; background: var(--paper); }
+.task-tabs .tab-steps li[data-state=done]::before { background: var(--wood-light); }
+.task-tabs .tab-steps li[data-state=skip]::before { border-style: dashed; }
+.task-tabs .tab-steps li[data-state=skip] button { text-decoration: line-through; }
+.task-tabs .tab-steps li[data-state=now]::before { background: var(--wood); border-color: var(--wood); box-shadow: 0 0 0 2px color-mix(in srgb, var(--wood) 25%, transparent); }
+.task-tabs .tab-steps button { display: block; width: auto; height: auto; padding: 3px 0; border-radius: 0; background: none; box-shadow: none; transform: none; font-size: 11px; font-weight: 400; color: var(--muted); }
+.task-tabs .tab-steps button:hover:enabled { color: var(--ink); transform: none; }
+.task-tabs .tab-steps button:disabled { cursor: default; opacity: .6; }
+.task-tabs .tab-steps button[aria-current] { background: none; color: var(--ink); font-weight: 600; }
 .desk-pen { position: absolute; z-index: 2; left: calc(50% + var(--chat-w) / 2 - 30px); top: var(--pen-y, calc(var(--stage-h) + 60px)); width: 52px; height: 390px; transform: rotate(172deg); transition: transform .4s cubic-bezier(.2, .7, .2, 1), top .2s ease-out; filter: var(--scene) var(--contact) var(--cast); pointer-events: none; user-select: none; }
 /* 깃털펜 그림(52×390으로 표시, 원본 80×600)을 네 토막으로 나눠 위로 이어 붙인다: 깃대 266~390px(펜촉 포함, 흔들리지 않음) → 깃털 177~266 → 89~177 → 0~89.
    토막마다 아래 가운데(앞 토막과의 마디)를 축으로 돌아 깃털이 휜다 (Consult.tsx의 swayQuill) */
@@ -501,6 +518,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .info-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 4px; font-size: 11px; color: var(--muted); }
 .info-form > .strong { align-self: flex-end; }
 .prod-quick label.wide input { width: 200px; }
+.prod-quick.cand-notes { flex-direction: column; align-items: flex-start; }
 
 /* ── 결과물 카드: 모든 종류가 같은 틀 (머리 / 그림 · 설명 / 할 일) ── */
 .rcard-text { margin: 0; font-size: 13px; line-height: 1.7; word-break: keep-all; }
