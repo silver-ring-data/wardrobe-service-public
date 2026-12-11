@@ -500,11 +500,24 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 서랍 위 칸: 찜한 옷(누르면 진열 벽 자리에 찜한 옷 표가 보인다)과 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180).
-          층과 상관없는 옷장 공용 목록이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 둔다. 서랍을 닫아도 남는다 */}
+          층과 상관없는 옷장 공용 목록이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 둔다. 줄마다 도구 줄과 같은 둥근 버튼에
+          최근 옷 넷을 작게 곁들여 무엇이 들어 있는지 보인다. 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
-          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜<b>{held.length}</b></button>
-          <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>수거함<b>{misfitIds.size}</b></button>
+          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
+            <span className="intake-pill">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19.5s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
+              찜<b>{held.length}</b>
+            </span>
+            <IntakeThumbs srcs={held.map(x => x.src)} />
+          </button>
+          <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
+            <span className="intake-pill">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 8h16l-1.5 11.5h-13zM3 8l2.5-3.5h13L21 8M9.5 12h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              수거함<b>{misfitIds.size}</b>
+            </span>
+            <IntakeThumbs srcs={misfits.filter(inBin).map(m => m.src)} />
+          </button>
         </div>
       )}
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
@@ -527,4 +540,14 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>
   </>;
+}
+
+/** 서랍 위 칸의 줄마다 곁들이는 최근 옷 사진 넷. 비어 있으면 안내 한 줄을 둔다 */
+function IntakeThumbs({ srcs }: { srcs: (string | undefined)[] }) {
+  if (!srcs.length) return <span className="intake-thumbs" aria-hidden="true"><small>아직 비어 있어요</small></span>;
+  return (
+    <span className="intake-thumbs" aria-hidden="true">
+      {srcs.slice(-4).reverse().map((src, i) => <i key={i}>{src && <img src={src} alt="" />}</i>)}
+    </span>
+  );
 }
