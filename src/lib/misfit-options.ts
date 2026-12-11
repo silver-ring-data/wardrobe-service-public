@@ -6,7 +6,8 @@ export const MISFIT_REASONS = ['기장', '품', '어깨', '소매', '허리', '�
 export type MisfitReason = typeof MISFIT_REASONS[number];
 
 /** 수거함에 넣는 까닭 (안 입게 된 이유 통계의 기준). 사이즈는 체형 변화 · 받아 보니 맞지 않음을 함께 센다 */
-export const BIN_REASONS = ['사이즈', '손상', '유행 지남', '손이 안 감', '기타'] as const;
+/** 손이 안 감에는 유행이 지나 안 입게 된 옷도 들어간다(2026-12-11, 따로 두던 「유행 지남」을 합쳤다) */
+export const BIN_REASONS = ['사이즈', '손상', '손이 안 감', '기타'] as const;
 export type BinReason = typeof BIN_REASONS[number];
 
 /**
