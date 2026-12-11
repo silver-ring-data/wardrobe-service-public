@@ -285,7 +285,8 @@ const PICK_LABEL: Record<string, string> = { look: '코디', base: '넣을 옷',
 /** 초안에서 모은 행 (순서는 askRows가 정한다) */
 const rawRows = (d: Draft): AskRow[] => ([
   ['용도', d.purpose === 'sample' ? '그냥 구경' : d.purpose === 'real' ? '입을 날 있음' : ''], ['날짜', d.date ? dayLabel(d.date) : ''], ['행사', d.scene.join(' · ')], ['장소', d.place ?? ''], ['메모', d.sceneMemo ?? ''], ['날씨', d.weather ?? ''],
-  ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
+  // 넣을 옷은 이름 대신 벌 수만 (옷 사진은 전표의 사진 줄에 보인다)
+  ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, k === 'base' && a?.ids?.length ? `Styling room ${a.ids.length}벌` : a?.label ?? ''] as AskRow),
   d.flow === 'pressing' && d.cands.length > 1 ? ['맡길 옷', `${d.cands[0].label} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
   ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? (d.flow === 'atelier' ? ATELIER_FILLS.find(([k]) => k === d.fill)?.[1] ?? fillLabel(d.fill) : fillLabel(d.fill)) : ''], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ...etcRow(d), ['점검 목적', d.focus ? (d.focusBy ? `${FOCUS_BY[d.focusBy]} → ` : '') + checkupFocusLabel(d.focus) : ''],
   ...buyRows(d.buy),
@@ -2288,8 +2289,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       case 'base': {
         const chosen = baseIds(d);
         const has = chosen.length || d.pick.base || d.extras?.length;
-        const done = () => answer(has ? `넣을 옷: ${[...chosen.map(nm).filter(Boolean), ...(d.extras ?? []).map(e => `${e.name}(없는 옷)`)].join(' · ') || d.pick.base?.label}` : '넣을 옷은 없어요.',
-          x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length }));
+        // 답은 옷 이름을 늘어놓지 않고 Styling room 배치를 그대로 붙인다 (없는 옷은 배치 아래 딱지)
+        const room = chosen.length ? [{ kind: 'look' as const, label: 'Styling room', ids: chosen, extras: d.extras }] : undefined;
+        const done = () => answer(!has ? '넣을 옷은 없어요.' : room ? 'Styling room에 담은 옷을 넣어 주세요.' : `넣을 옷: ${(d.extras ?? []).map(e => `${e.name}(없는 옷)`).join(' · ') || d.pick.base?.label}`,
+          x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length }), room);
         return <div className="base-form">
           {/* 옷은 옷장에서 Styling room에 담는다. 말풍선에는 옷장에서 고르기와 곁칸 열기만 */}
           <span className="base-dock"><button type="button" onClick={goWardrobe}>옷장에서 고르기</button>{!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
