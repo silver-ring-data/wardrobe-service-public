@@ -64,7 +64,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [pane, setPane] = useState<Pane>('wall');
   const [drawn, setDrawn] = useState<Pane>('wall');
   const holdOpen = pane === 'held', binOpen = pane === 'bin', statsOpen = pane === 'stats';
-  const togglePane = (p: Pane) => setPane(now => (now === p ? 'wall' : p));
   useEffect(() => {
     if (pane === drawn) return;
     const t = setTimeout(() => { setDrawn(pane); window.scrollTo({ top: 0, behavior: 'instant' }); }, PANE_OUT);
@@ -95,6 +94,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const fromConsult = useSyncExternalStore(noSubscribe, () => peekParked() != null, () => false);
   const [query, setQuery] = useState('');
   const [filterOpen, setFilterOpen] = useState(false);
+  // 진열 자리 화면을 연다(같은 것을 다시 누르면 진열 벽으로). 펼친 필터는 닫는다
+  const togglePane = (p: Pane) => { setFilterOpen(false); setPane(now => (now === p ? 'wall' : p)); };
   const [selection, setSelection] = useState<number[]>([]);
   const [mood, setMood] = useState('로맨틱');
   const [detail, setDetail] = useState<number | null>(null);
@@ -474,8 +475,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
-        {/* 찜한 옷 · 수거함 · 옷장 기록에는 검색 · 필터 · 정렬 · 보기 전환이 듣지 않으므로 흐리게 감춘다(자리는 남겨 화면이 출렁이지 않는다). 옷 추가 · 옷장 기록은 남긴다 */}
-        <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow} data-off={pane !== 'wall' || undefined}>
+        <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
           {/* 옷 추가(분석 · 등록): 검색 왼쪽. 구경용에는 두지 않는다 */}
@@ -483,6 +483,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5a1.5 1.5 0 1 1 1.5 1.5v1.5L2.6 13.4c-.6.5-.3 1.4.5 1.4h11.8c.8 0 1.1-.9.5-1.4L9 8.5M19 15v6M16 18h6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             옷 추가
           </button>}
+          {/* 검색 · 필터 · 정렬 · 보기 전환은 진열 벽에만 듣는다. 찜한 옷 · 수거함 · 옷장 기록에서는 보이되 흐리게 두고 누를 수 없게 한다(옷 추가 · 옷장 기록은 그대로) */}
+          <div className="tool-core" inert={pane !== 'wall'} data-off={pane !== 'wall' || undefined}>
           {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
           <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
@@ -499,6 +501,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
             <button type="button" data-mode="table" aria-pressed={listView === 'table'} aria-label="표 목록 (속성 전체)" title="표 목록 (속성 전체)" onClick={() => showList('table')}>
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
+          </div>
           </div>
           {/* 옷장 기록: 가진 옷의 스타일 · 계절별 수 같은 통계. 진열 자리에 띄운다(/insights 주소로도 열린다). 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
           <button type="button" className="tool-pill" aria-pressed={statsOpen} onClick={() => togglePane('stats')}>
