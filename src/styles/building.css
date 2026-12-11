@@ -207,16 +207,22 @@ body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
 body[data-page=wardrobe]:has(.building-layout):not(:has(.hold-shelf)) { --building-menu: 88px; }
 body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
 .building-layout .boutique-controls { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
-/* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜 · 수거함 · 옷장 기록. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
-.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
-.intake-button { display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; flex: 1; height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font-size: 12px; white-space: nowrap; cursor: pointer; transition: border-color .2s, color .2s; }
-.intake-button:hover:not([aria-disabled=true]), .intake-button[aria-pressed=true] { border-color: var(--wood-light); color: var(--wood); }
-.intake-button[aria-disabled=true] { color: var(--muted); cursor: default; }
-/* 찜 · 수거함 버튼은 진열 벽에서 물든 찜(세이지 초록빛) · 수거함(붉은빛) 액자와 같은 색으로 칠한다: 테두리는 액자 틀, 면은 액자 안쪽(catalog-grid.css의 --held · --misfit) */
-.intake-button[data-kind=held] { --kind: var(--held); }
-.intake-button[data-kind=misfit] { --kind: var(--misfit); }
-.intake-button[data-kind] { border-color: color-mix(in srgb, var(--kind) 45%, #e2d3c0); background: color-mix(in srgb, var(--kind) 14%, #ede3d5); color: color-mix(in srgb, var(--kind) 55%, var(--ink)); }
-.intake-button[data-kind]:hover:not([aria-disabled=true]), .intake-button[data-kind][aria-pressed=true] { border-color: color-mix(in srgb, var(--kind) 70%, #e2d3c0); color: color-mix(in srgb, var(--kind) 75%, var(--ink)); }
+/* 서랍 위 벽: 무광 오크 페그 레일(wardrobe-tag-rail-v1, 340×28, 페그 중심 x 42 · 127 · 213 · 298)에 행택 넷(옷 추가 · 찜 · 수거함 · 옷장 기록)을 끈으로 건다.
+   서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다. 행택(72×120)은 끈 윗끝(36, 7)을 페그에 맞추고, 글자는 행택 면 가운데(56×48, 중심 y 79)에 올린다.
+   행택마다 조금씩 더 내려 걸고(--drop), 늘어난 만큼 끈을 CSS로 잇는다 */
+.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 26px); width: 340px; height: 160px; display: grid; grid-template-columns: repeat(4, 85px); align-items: start; background: url(/interiors/wardrobe-tag-rail-v1.webp) 0 0 / 340px 28px no-repeat; filter: drop-shadow(3px 4px 4px rgb(58 38 20 / .18)); }
+.intake-button { --tag: url(/interiors/wardrobe-tag-cream-v1.webp); --drop: 0px; position: relative; justify-self: center; display: grid; place-items: center; box-sizing: border-box; width: 72px; height: 120px; margin-top: calc(5px + var(--drop)); padding: 55px 6px 17px; border: 0; background: var(--tag) 0 0 / 100% 100% no-repeat; color: #4a3a2c; font: 500 12px/1.3 'Noto Sans KR', sans-serif; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; transform-origin: 36px 7px; transition: rotate .35s cubic-bezier(.3, .7, .3, 1); }
+.intake-button::before { content: ""; position: absolute; left: 35px; top: calc(7px - var(--drop)); width: 2px; height: var(--drop); background: #eae7de; }
+.building-intake > :nth-child(2) { --drop: 9px; }
+.building-intake > :nth-child(3) { --drop: 3px; }
+.building-intake > :nth-child(4) { --drop: 12px; }
+/* 마우스를 올리면 행택이 살짝 흔들리고, 펼쳐 둔 화면(찜 · 수거함)의 행택은 글자에 밑줄을 긋는다 */
+.intake-button:hover, .intake-button:focus-visible { rotate: -3deg; }
+.intake-button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
+/* 찜 · 수거함 행택은 진열 벽에서 물든 찜(세이지) · 수거함(버건디) 액자와 같은 색이다. 짙은 면이라 밝은 글자를 쓴다 */
+.intake-button[data-kind=held] { --tag: url(/interiors/wardrobe-tag-sage-v1.webp); color: #f3eee6; }
+.intake-button[data-kind=misfit] { --tag: url(/interiors/wardrobe-tag-burgundy-v1.webp); color: #f3eee6; }
+@media (prefers-reduced-motion: reduce) { .intake-button { transition: none; } }
 .building-layout .building-tools {
   order: 1; position: relative; z-index: 2;
   display: flex; align-items: center; justify-content: center; gap: 4px; width: auto; max-height: none; margin: 0; overflow: visible;

@@ -493,7 +493,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
           수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180). 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
-          {!readOnly && <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
+          {/* 서랍 위 벽의 페그 레일에 행택 넷을 건다(building.css). 구경용은 옷 추가 행택 자리를 비워 둔다 */}
+          {readOnly ? <span aria-hidden="true" /> : <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
           <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
           <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>수거함 {misfitIds.size}</button>
           {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
