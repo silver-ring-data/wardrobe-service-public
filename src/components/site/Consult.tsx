@@ -308,9 +308,10 @@ export type Msg =
   /**
    * step이 있으면 그 칸을 묻는 말이고, 대화의 마지막 물음이면 아래에 바로 답하기 버튼이 붙는다.
    * answer는 물음에 대한 담당의 답(아래에 이어 말할 선택지가 붙는다), of는 그 물음이 이어진 원래 의뢰, sections는 내 코디 평가의 항목.
-   * job은 이 말이 답한 요청(이어 묻기), failed는 답하지 못한 까닭(다시 맡기기 버튼이 붙는다)
+   * job은 이 말이 답한 요청(이어 묻기), failed는 답하지 못한 까닭(다시 맡기기 버튼이 붙는다).
+   * picks는 지난 물음의 답 버튼(opts)과 그중 고른 것(on): 답한 뒤에도 버튼 줄을 흐리게 남기고 고른 것만 진하게 보인다
    */
-  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][] }
+  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; picks?: Picks }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
   | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; from?: number; fromJob?: number }
   | { by: 'typing'; at: string }
@@ -319,6 +320,26 @@ export type Msg =
   /** 고객 카드에 적은 것: 스타일리스트가 짧게 알리고, 잘못 알아들었으면 되돌린다 */
   /** 실제 연결: job은 이 카드가 붙은 의뢰, state는 물어보는 중(ask) · 적음(applied) · 적지 않음(declined) · 되돌림(undone) */
   | { by: 'card'; at: string; changes: Change[]; undone?: boolean; job?: number; state?: 'ask' | 'applied' | 'declined' | 'undone' };
+
+/** 지난 물음의 답 버튼 줄: 보인 버튼 글자(opts)와 고른 것(on) */
+export type Picks = { opts: string[]; on: string[] };
+/**
+ * 답 버튼을 누른 순간 그 줄의 버튼과 고른 것을 읽는다. 여러 개 고르는 칩은 「다 골랐어요」를 누를 때 눌린 칩을 고른 것으로 본다.
+ * 입력 칸이 있는 서식(날짜 · 촬영 조건 · 옷 정보 · 가격 등)은 남기지 않는다(내 답 말풍선에 적은 값이 남는다)
+ */
+function readPicks(row: HTMLElement, target: EventTarget): Picks | null {
+  const b = (target as Element).closest?.('button');
+  if (!b || b.disabled || !row.contains(b)) return null;
+  if (row.querySelector('input, textarea, select, .base-form, .book-pick')) return null;
+  const chips = row.querySelector('button[aria-pressed]');
+  if (chips && b.hasAttribute('aria-pressed')) return null;
+  const say = (x: Element) => x.textContent?.trim() ?? '';
+  const all = [...row.querySelectorAll('button')];
+  const opts = (chips ? all.filter(x => !x.classList.contains('strong')) : all).map(say).filter(Boolean);
+  const on = chips ? all.filter(x => x.getAttribute('aria-pressed') === 'true').map(say) : [say(b)];
+  if (!on.length) { on.push(say(b)); opts.push(say(b)); }
+  return { opts, on };
+}
 
 /** 부서가 준비하는 동안 하는 일 */
 const DOING: Record<Dept, string> = { atelier: '코디를 고르고 있어요', studio: '착샷을 찍고 있어요', private: '꼼꼼히 살펴보고 있어요', pressing: '상품컷을 만들고 있어요' };
@@ -883,7 +904,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 화면에 붙여 둔 말(아직 저장 안 한 말)을 저장할 모양으로. 올린 사진의 파일 · 임시 주소는 저장하지 않는다 */
   const toStore = (msgs: Msg[]): NewMessage[] => msgs.flatMap((m): NewMessage[] => {
     if (m.by === 'me') return [{ by: 'me', text: m.text, data: m.attach?.length ? { attach: m.attach.map(a => ({ kind: a.kind, label: a.label, ...(a.src?.startsWith('https://') ? { pic: true } : a.src && !a.src.startsWith('blob:') ? { src: a.src } : {}), ...(a.extras?.length ? { extras: a.extras } : {}), ...(a.site ? { site: a.site } : {}), ...(a.ids ? { ids: a.ids } : {}), ...(a.id ? { id: a.id } : {}), ...(a.url ? { url: a.url } : {}) })) } : {} }];
-    if (m.by === 'stylist') return [{ by: 'stylist', text: m.text, data: { ...(m.rows ? { rows: m.rows } : {}), ...(m.points ? { points: m.points } : {}), ...(m.step === 'confirm' ? { step: 'confirm' } : {}), ...(m.sentAt ? { sentAt: m.sentAt } : {}), ...(m.fromJob ? { fromJob: m.fromJob } : {}), ...(m.intent ? { intent: m.intent } : {}), ...(m.menu ? { menu: m.menu } : {}) } }];
+    if (m.by === 'stylist') return [{ by: 'stylist', text: m.text, data: { ...(m.rows ? { rows: m.rows } : {}), ...(m.points ? { points: m.points } : {}), ...(m.step === 'confirm' ? { step: 'confirm' } : {}), ...(m.sentAt ? { sentAt: m.sentAt } : {}), ...(m.fromJob ? { fromJob: m.fromJob } : {}), ...(m.intent ? { intent: m.intent } : {}), ...(m.menu ? { menu: m.menu } : {}), ...(m.picks ? { picks: m.picks } : {}) } }];
     if (m.by === 'card') return [{ by: 'card', text: '', data: { changes: m.changes, ...(m.undone ? { undone: true } : {}) } }];
     return [];
   });
@@ -2437,9 +2458,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       }} /></div> : null;
                   })(m.act)}
                   {i === answerIdx && !chatOpen && answerNext(m, i)}
+                  {/* 답한 물음: 버튼 줄을 흐리게 남기고 고른 버튼만 진하게 (누를 수 없다) */}
+                  {m.picks && !m.sentAt && !(i === lastStylistIdx && i === talk.msgs.length - 1 && step) && <div className="quick" data-past>
+                    {m.picks.opts.map((o, k) => <button key={k} type="button" disabled aria-pressed={m.picks!.on.includes(o)}>{o}</button>)}
+                  </div>}
                   {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <>
                     {/* 답 버튼 줄 끝에 다른 요청(바탕색 버튼), 아래 줄에는 작업 그만두기(작은 빨간 글자, 고른 내용이 있으면 확인 창)만 */}
-                    {!textOnly && <div className="quick" data-step={step}>{quick()}{!(talk.draft?.flow === 'atelier' && (step === 'base' || step === 'fill')) && <button type="button" className="other-ask" onClick={openChat}>다른 요청</button>}</div>}
+                    {!textOnly && <div className="quick" data-step={step} onClickCapture={e => { const p = readPicks(e.currentTarget, e.target); if (p) patch(t => ({ ...t, msgs: t.msgs.map((x, j) => (j === i && x.by === 'stylist' ? { ...x, picks: p } : x)) })); }}>{quick()}{!(talk.draft?.flow === 'atelier' && (step === 'base' || step === 'fill')) && <button type="button" className="other-ask" onClick={openChat}>다른 요청</button>}</div>}
                     <p className="quick-links"><button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button></p>
                   </>}
                   <time>{m.sentAt ?? m.at}</time>

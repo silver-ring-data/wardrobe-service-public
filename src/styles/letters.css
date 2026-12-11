@@ -177,6 +177,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .quick button:hover, .chips button:hover { border-color: var(--wood-light); }
 .quick button.strong, .chips button.strong { border-color: var(--wood); color: var(--wood); }
 .quick button[aria-pressed=true], .chips button[aria-pressed=true] { background: var(--soft); border-color: var(--wood); }
+/* 답한 물음의 버튼 줄: 전체를 흐리게, 고른 버튼만 진하게 (처음 기능 메뉴와 같은 방식) */
+.quick[data-past] button { cursor: default; opacity: .45; }
+.quick[data-past] button[aria-pressed=true] { opacity: 1; color: var(--ink); font-weight: 500; }
 .quick.follow { margin: 8px 0 0 46px; }
 .quick.follow button { border-style: dashed; color: var(--muted); }
 .quick.follow button:hover { color: var(--ink); border-style: solid; }
