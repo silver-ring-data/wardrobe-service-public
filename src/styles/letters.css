@@ -972,6 +972,9 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .hand-off-rows div { display: grid; grid-template-columns: 76px 1fr; gap: 10px; }
 .hand-off-rows dt { color: var(--muted); }
 .hand-off-rows dd { margin: 0; color: var(--ink); }
+/* 확인 전표는 물어본 순서대로 ①②로 번호를 단다 (답 버튼과 같은 번호 모양) */
+.hand-off-rows[data-numbered] { counter-reset: answer; }
+.hand-off-rows[data-numbered] dt::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
 /* 내 코디 평가의 항목 (잘된 점 · 개선할 점 · 그 외) */
 .answer-part { margin-top: 10px; }
 .answer-part b { font-weight: 500; font-size: 13px; color: var(--wood); }

@@ -284,16 +284,36 @@ export type AskRow = [string, string];
 /** 확인 전표를 맡긴 뒤의 글: 바로 다음 부서 메시지의 작업실 이름으로 */
 const sentLine = (msgs: Msg[], i: number) => { const rest = msgs.slice(i + 1), end = rest.findIndex(x => x.by === 'me'); const d = rest.slice(0, end < 0 ? undefined : end).find(x => x.by === 'dept'); return d?.by === 'dept' ? `${DEPTS[d.dept].no} ${DEPTS[d.dept].ko}에 맡겼어요.` : '스타일리스트에게 전했어요.'; };
 const PICK_LABEL: Record<string, string> = { look: '코디', base: '넣을 옷', mine: '맡길 옷' };
-/** 여쭤 모은 칸을 항목별 행으로 정리한다 (맡김 말풍선에 그대로 보인다) */
-const askRows = (d: Draft): AskRow[] => ([
+/** 초안에서 모은 행 (순서는 askRows가 정한다) */
+const rawRows = (d: Draft): AskRow[] => ([
   ['용도', d.purpose === 'sample' ? '그냥 구경' : d.purpose === 'real' ? '입을 날 있음' : ''], ['날짜', d.date ? dayLabel(d.date) : ''], ['행사', d.scene.join(' · ')], ['장소', d.place ?? ''], ['메모', d.sceneMemo ?? ''], ['날씨', d.weather ?? ''],
   ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, a?.label ?? ''] as AskRow),
   d.flow === 'pressing' && d.cands.length > 1 ? ['맡길 옷', `${d.cands[0].label} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '판정할 옷' : d.flow === 'repair' ? '새 사진' : '맡길 옷', d.cands[0]?.label ?? ''],
-  ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? (d.flow === 'atelier' ? ATELIER_FILLS.find(([k]) => k === d.fill)?.[1] ?? fillLabel(d.fill) : fillLabel(d.fill)) : ''], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ['요청 사항', d.fillNote ?? ''], ['점검 목적', d.focus ? checkupFocusLabel(d.focus) : ''],
+  ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? (d.flow === 'atelier' ? ATELIER_FILLS.find(([k]) => k === d.fill)?.[1] ?? fillLabel(d.fill) : fillLabel(d.fill)) : ''], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ...etcRow(d), ['점검 목적', d.focus ? (d.focusBy ? `${FOCUS_BY[d.focusBy]} → ` : '') + checkupFocusLabel(d.focus) : ''],
   ...buyRows(d.buy),
   ...d.cands.map((c, i): AskRow => [d.cands.length > 1 ? `후보 ${i + 1} 메모` : '옷 메모', d.flow === 'private' ? c.note ?? '' : '']),
   ['구매', d.intent === 'bought' ? '구매함 · 옷장에 등록' : d.intent === 'hold' ? '아직 안 삼 · 찜하기' : ''], ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ...(d.shotOpt ? shotRows(d.shotOpt) : [['촬영 조건', d.shot ?? ''] as AskRow]), ...infoRows(d), ['요청', d.note ?? ''],
 ] as AskRow[]).filter(([, v]) => v);
+/** 점검 목적의 첫 물음에서 고른 갈래 (확인 전표에 「계절 옷 정리 → 이번 계절 · 겨울」처럼 고른 순서대로 적는다) */
+const FOCUS_BY = { season: '계절 옷 정리', use: '쓰임별 점검' } as const;
+/** 마지막 물음(요청 사항 · 궁금한 점): 고른 버튼 → 덧붙인 글 순서로 적고, 없다고 답했으면 「없어요」 */
+function etcRow(d: Draft): AskRow[] {
+  if (d.flow === 'critique') return [['궁금한 점', d.concerns?.length && d.fillNote?.startsWith('궁금한 점') ? `이 점을 봐 주세요 → ${d.concerns.join(' · ')}` : d.fillNote ? `다른 요청 → ${d.fillNote}` : d.etcDone ? '전체적으로' : '']];
+  if (d.flow === 'checkup') return [['요청 사항', d.fillNote ? `다른 요청 → ${d.fillNote}` : d.etcDone ? '없어요' : '']];
+  return [['요청 사항', d.fillNote ?? (d.etcDone && FLOWS[d.flow].need.includes('etc') ? '없어요' : '')]];
+}
+/** 행 이름이 어느 물음에서 나왔는지. 확인 전표는 물어본 단계 순서대로 늘어놓는다 (여기 없는 행은 원래 자리 순서대로 뒤에) */
+const ROW_STEP: Record<string, StepKind> = {
+  용도: 'purpose', 날짜: 'scene', 행사: 'scene', 장소: 'scene', 메모: 'scene', 날씨: 'scene', 코디: 'look', '예시 옷': 'look', '넣을 옷': 'base', '없는 옷': 'base', 채우기: 'fill',
+  '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '맡길 옷': 'source', 후보: 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy', '바꿀 옷': 'bkind', '찾는 옷': 'bkind',
+  '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '상품 정보': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note',
+};
+/** 여쭤 모은 칸을 물어본 순서대로 항목별 행으로 정리한다 (맡김 말풍선에 ①②로 번호를 달아 보인다) */
+const askRows = (d: Draft): AskRow[] => {
+  const order = stagesOf(d).flatMap(st => st.steps);
+  const rank = (k: string) => { const i = order.indexOf(ROW_STEP[k]); return i < 0 ? order.length : i; };
+  return rawRows(d).map((row, i) => ({ row, i })).sort((a, b) => rank(a.row[0]) - rank(b.row[0]) || a.i - b.i).map(x => x.row);
+};
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
 function infoRows(d: Draft): AskRow[] {
   const v = d.infoOpt;
@@ -2559,7 +2579,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
                   {m.failed && <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>}
                   {m.pics && m.pics.length > 0 && <div className="slip-pics">{m.pics.map((src, k) => <img key={k} src={src} alt="" />)}</div>}
-                  {m.rows && m.rows.length > 0 && <dl className="hand-off-rows">{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+                  {m.rows && m.rows.length > 0 && <dl className="hand-off-rows" data-numbered={m.step === 'confirm' || undefined}>{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
                   {m.act && !m.act.done && (a => {
                     const at = resAt(a), res = talk.msgs[at];
                     const product = res?.by === 'dept' && res.result?.type === 'product' ? res.result : undefined;
