@@ -114,8 +114,8 @@ export function MisfitDialog({ it, from, onSubmit, onClose }: {
 export type BinReport = { bin: BinReason[]; reasons: MisfitReason[]; note: string };
 
 /**
- * 수거함에 넣기(add) · 폐기할 이유 고치기(discard). 이유는 여러 개 고르고, 사이즈를 고르면 맞지 않는 곳(기장 · 품 등)도 고를 수 있다.
- * 메모에는 다시 입을 수 있는 조건(살 빼면 · 수선하면)을 적는다
+ * 수거함에 넣기(add) · 폐기할 이유 고치기(discard). 이유는 여러 개 고른다.
+ * 맞지 않는 곳 · 다시 입을 수 있는 조건(살 빼면 · 수선하면)은 메모에 적는다. 예전 기록의 맞지 않는 곳(reasons)은 고치지 않고 그대로 넘긴다
  */
 export function BinDialog({ it, mode, init, onSubmit, onClose }: {
   it: Item; mode: 'add' | 'discard'; init?: BinReport; onClose: () => void;
@@ -124,16 +124,15 @@ export function BinDialog({ it, mode, init, onSubmit, onClose }: {
 }) {
   const ref = useModal();
   const [bin, setBin] = useState<BinReason[]>(init?.bin ?? []);
-  const [reasons, setReasons] = useState<MisfitReason[]>(init?.reasons ?? []);
+  const reasons = init?.reasons ?? [];
   const [note, setNote] = useState(init?.note ?? '');
   const [busy, setBusy] = useState(false);
   const flip = <T,>(xs: T[], x: T) => (xs.includes(x) ? xs.filter(y => y !== x) : [...xs, x]);
-  const sized = bin.includes('사이즈');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!bin.length) return;
     setBusy(true);
-    try { if (await onSubmit({ bin, reasons: sized ? reasons : [], note: note.trim() })) ref.current?.close(); } finally { setBusy(false); }
+    try { if (await onSubmit({ bin, reasons: bin.includes('사이즈') ? reasons : [], note: note.trim() })) ref.current?.close(); } finally { setBusy(false); }
   };
   return (
     <dialog ref={ref} className="detail-panel wide-dialog hold-dialog" aria-label={it.name + (mode === 'add' ? ' 수거함에 넣기' : ' 폐기 이유')} onClose={onClose}>
@@ -146,12 +145,8 @@ export function BinDialog({ it, mode, init, onSubmit, onClose }: {
             <legend>{mode === 'add' ? '안 입는 이유' : '폐기하는 이유'} · 여러 개 고르셔도 돼요</legend>
             {BIN_REASONS.map(r => <button key={r} type="button" aria-pressed={bin.includes(r)} onClick={() => setBin(xs => flip(xs, r))}>{r}</button>)}
           </fieldset>
-          {sized && <fieldset className="misfit-reasons">
-            <legend>맞지 않는 곳 (선택)</legend>
-            {MISFIT_REASONS.map(r => <button key={r} type="button" aria-pressed={reasons.includes(r)} onClick={() => setReasons(xs => flip(xs, r))}>{r}</button>)}
-          </fieldset>}
           <label className="field">메모 (선택)
-            <textarea rows={3} maxLength={MISFIT_NOTE_MAX} value={note} onChange={e => setNote(e.target.value)} placeholder="예: 살이 빠지면 다시 입을 수 있어요 · 밑단을 수선하면 입을 수 있어요" />
+            <textarea rows={3} maxLength={MISFIT_NOTE_MAX} value={note} onChange={e => setNote(e.target.value)} placeholder="예: 허리가 작아요. 살이 빠지면 다시 입을 수 있어요 · 밑단을 수선하면 입을 수 있어요" />
           </label>
           <p className="muted">{mode === 'add'
             ? '옷은 옷장에 그대로 걸어 두고 수거함 색으로 표시해 드려요. 다시 입게 되면 수거함에서 빼실 수 있어요.'
