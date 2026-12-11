@@ -460,6 +460,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         <div className="interior-toolbar building-tools" inert={isWindow || holdOpen || binOpen} aria-hidden={isWindow || holdOpen || binOpen} data-off={holdOpen || binOpen || undefined}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
+          {/* 옷 추가(분석 · 등록): 검색 왼쪽. 구경용에는 두지 않는다 */}
+          {!readOnly && <button type="button" className="tool-pill" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
           {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
           <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
@@ -477,6 +479,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
           </div>
+          {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
+          <a className="tool-pill" href="/insights">옷장 기록</a>
         </div>
       </section>
       <section className="wardrobe-main interior-room" aria-label="옷 목록">
@@ -489,16 +493,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
-      {/* 서랍 위 빈자리: 벽에 걸리지 않은 옷. 옷 추가(분석 · 등록), 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다),
-          수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180). 서랍을 닫아도 남는다 */}
+      {/* 서랍 위 벽: 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다)와 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180).
+          벽 고리에 쇼핑백 · 리넨 주머니를 거는 그림을 받기 전까지는 행택 둘을 건다. 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
-          {/* 서랍 위 벽의 페그 레일에 행택 넷을 건다(building.css). 구경용은 옷 추가 행택 자리를 비워 둔다 */}
-          {readOnly ? <span aria-hidden="true" /> : <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
           <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
           <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>수거함 {misfitIds.size}</button>
-          {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
-          <a className="intake-button" href="/insights">옷장 기록</a>
         </div>
       )}
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />

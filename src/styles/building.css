@@ -210,12 +210,10 @@ body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empt
 /* 서랍 위 벽: 무광 오크 페그 레일(wardrobe-tag-rail-v1, 340×28, 페그 중심 x 42 · 127 · 213 · 298)에 행택 넷(옷 추가 · 찜 · 수거함 · 옷장 기록)을 끈으로 건다.
    서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다. 행택(72×120)은 끈 윗끝(36, 7)을 페그에 맞추고, 글자는 행택 면 가운데(56×48, 중심 y 79)에 올린다.
    행택마다 조금씩 더 내려 걸고(--drop), 늘어난 만큼 끈을 CSS로 잇는다 */
-.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 26px); width: 340px; height: 160px; display: grid; grid-template-columns: repeat(4, 85px); align-items: start; background: url(/interiors/wardrobe-tag-rail-v1.webp) 0 0 / 340px 28px no-repeat; filter: drop-shadow(3px 4px 4px rgb(58 38 20 / .18)); }
+.building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 26px); width: 340px; height: 160px; display: grid; grid-template-columns: repeat(2, 85px); justify-content: center; align-items: start; background: url(/interiors/wardrobe-tag-rail-v1.webp) 85px 0 / 170px 28px no-repeat; filter: drop-shadow(3px 4px 4px rgb(58 38 20 / .18)); }
 .intake-button { --tag: url(/interiors/wardrobe-tag-cream-v1.webp); --drop: 0px; position: relative; justify-self: center; display: grid; place-items: center; box-sizing: border-box; width: 72px; height: 120px; margin-top: calc(5px + var(--drop)); padding: 55px 6px 17px; border: 0; background: var(--tag) 0 0 / 100% 100% no-repeat; color: #4a3a2c; font: 500 12px/1.3 'Noto Sans KR', sans-serif; text-align: center; text-decoration: none; white-space: nowrap; cursor: pointer; transform-origin: 36px 7px; transition: rotate .35s cubic-bezier(.3, .7, .3, 1); }
 .intake-button::before { content: ""; position: absolute; left: 35px; top: calc(7px - var(--drop)); width: 2px; height: var(--drop); background: #eae7de; }
 .building-intake > :nth-child(2) { --drop: 9px; }
-.building-intake > :nth-child(3) { --drop: 3px; }
-.building-intake > :nth-child(4) { --drop: 12px; }
 /* 마우스를 올리면 행택이 살짝 흔들리고, 펼쳐 둔 화면(찜 · 수거함)의 행택은 글자에 밑줄을 긋는다 */
 .intake-button:hover, .intake-button:focus-visible { rotate: -3deg; }
 .intake-button[aria-pressed=true] { text-decoration: underline; text-underline-offset: 4px; }
@@ -305,6 +303,9 @@ html { scrollbar-gutter: stable; }
 /* 도구 줄(검색 · 필터 · 정렬 · 보기 전환)은 벽 위에 뜨므로 모두 상단 메뉴와 같은 종이색 면과 얇은 선을 둔다(흰 면은 벽 위에서 너무 밝다) */
 .building-tools :is(.building-search, .tool-modes) { background: var(--paper); }
 .building-tools .tool-icon { border: 1px solid var(--line); background: var(--paper); }
+/* 옷 추가 · 옷장 기록: 검색 양 끝의 종이색 글자 버튼 */
+.building-tools .tool-pill { display: inline-grid; place-items: center; height: 34px; padding: 0 16px; margin: 0 8px; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); color: var(--ink); font: 500 13px/1 'Noto Sans KR', sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.building-tools .tool-pill:hover, .building-tools .tool-pill:focus-visible { border-color: var(--ink); }
 @media (max-width: 999px) { .boutique-controls[data-filter-open=true] .building-search { display: none; } }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */

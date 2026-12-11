@@ -1,6 +1,6 @@
 # 옷장 기록 (`/insights`)
 
-옷장과 룩북을 숫자와 스타일로 본다. 이슈 #138 · #149. 상단 메뉴에는 없고 옷장 서랍 위 버튼 줄(옷 추가 · 찜 · 수거함 · 옷장 기록)의 「옷장 기록」으로 들어간다. 예전 이름은 「소비 패턴」. 컨시어지 고객 카드에는 통계를 싣지 않는다(예전에 많이 산 것이 지금 원하는 것과 다를 수 있다, `docs/screens/concierge.md`의 「고객 카드」). 옷장 점검 의뢰가 이 숫자를 함께 넘긴다.
+옷장과 룩북을 숫자와 스타일로 본다. 이슈 #138 · #149. 상단 메뉴에는 없고 옷장 도구 줄(검색 · 필터 · 정렬 · 보기 전환) 오른쪽 끝의 「옷장 기록」으로 들어간다. 예전 이름은 「소비 패턴」. 컨시어지 고객 카드에는 통계를 싣지 않는다(예전에 많이 산 것이 지금 원하는 것과 다를 수 있다, `docs/screens/concierge.md`의 「고객 카드」). 옷장 점검 의뢰가 이 숫자를 함께 넘긴다.
 
 코드: `src/app/insights/page.tsx` · `src/components/site/Insights.tsx` · `StyleRadar.tsx` · 계산 `src/lib/insights.ts`(`computeInsights`) · 스타일 분류 `src/lib/styles.ts` · `src/styles/insights.css`
 
