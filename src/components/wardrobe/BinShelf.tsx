@@ -18,17 +18,17 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
   const taken = misfits.filter(m => stateOf(m) === 'bin' && m.clothes_id != null);
   const past = misfits.filter(m => stateOf(m) !== 'bin');
   const actions = (m: MisfitView) => !api.readOnly && (stateOf(m) === 'bin'
-    ? <span className="bin-actions">
+    ? <span className="shelf-actions">
       <button type="button" className="text-button" onClick={() => on.onWear(m)}>다시 입기</button>
       <button type="button" className="text-button danger" onClick={() => on.onDiscard(m)}>폐기</button>
     </span>
-    : <span className="bin-actions"><button type="button" className="text-button danger" onClick={() => on.onForget(m)}>기록 지우기</button></span>);
+    : <span className="shelf-actions"><button type="button" className="text-button danger" onClick={() => on.onForget(m)}>기록 지우기</button></span>);
   /** 맞지 않는 곳은 따로 칸을 두지 않고 메모 칸 위에 작게 보인다 (받아 보니 맞지 않은 옷 · 예전 기록) */
   const fit = (m: MisfitView) => (m.reasons.length ? '맞지 않는 곳 ' + m.reasons.join(' · ') : '');
-  const photo = (m: MisfitView) => <span className="bin-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>;
+  const photo = (m: MisfitView) => <span className="shelf-photo">{m.src ? <img src={m.src} alt="" /> : null}</span>;
 
   const list = (rows: MisfitView[], title: string) => (
-    <table className="bin-table">
+    <table className="shelf-table">
       <caption className="sr-only">{title}</caption>
       <colgroup>
         <col className="c-photo" /><col className="c-name" /><col className="c-kind" />
@@ -48,10 +48,10 @@ export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]
         const picked = binOf(m);
         return (
           <tr key={m.id}>
-            <td>{photo(m)}</td><td className="bin-name">{m.name}</td><td>{kindOf(m)}</td>
+            <td>{photo(m)}</td><td className="shelf-name">{m.name}</td><td>{kindOf(m)}</td>
             {BIN_REASONS.map(r => <td key={r} className="bin-check">{picked.includes(r) ? <span aria-label="해당">✓</span> : null}</td>)}
-            <td className="bin-note">{fit(m) && <small>{fit(m)}</small>}{m.note}</td>
-            <td className="bin-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</td><td>{actions(m)}</td>
+            <td className="shelf-note">{fit(m) && <small>{fit(m)}</small>}{m.note}</td>
+            <td className="shelf-date">{STATE_LABEL[stateOf(m)]} {dateOf(m)}</td><td>{actions(m)}</td>
           </tr>
         );
       })}</tbody>

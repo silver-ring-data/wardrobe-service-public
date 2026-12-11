@@ -1,5 +1,5 @@
-/* 옷장의 찜한 옷: 살까 고민하는 옷 (src/components/wardrobe/HoldShelf.tsx). 진열 자리에 세 줄(의류 · 슈즈·백 · 소품·주얼리)로 둔다.
-   카드 아래: 진행(고르기) · 판정 한 줄 → 메모 · 다시 판정 → 샀어요 · 안 살래요(주문했으면 맞지 않았어요). 맨 아래 줄은 맞지 않았던 옷의 기록 (이슈 #160) */
+/* 옷장의 찜한 옷 (HoldShelf.tsx) · 수거함 (BinShelf.tsx): 진열 자리에 같은 표(.shelf-table)로 둔다. 한 벌이 한 줄이고 속성이 칸이다.
+   왼쪽에 묶음 이름(찜: 의류 · 슈즈·백 · 소품·주얼리, 수거함: 수거된 옷 · 지난 기록)과 개수를 둔다 */
 
 /* 진열 벽이 아닌 화면(찜한 옷 · 수거함 · 표 보기)은 옷장 화면 전체를 종이 면으로 덮는다(벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
 .building-layout:not(:has(.wall-store)){background:var(--paper)}
@@ -12,38 +12,31 @@
 .hold-empty{margin:40px auto;padding:28px 32px;border:1px dashed var(--line);font-size:13px;color:var(--muted);text-align:center}
 .hold-row{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;align-items:start;padding-top:18px;border-top:1px solid var(--line)}
 .hold-row h3{margin:6px 0 0;font:500 12px 'Noto Sans KR',sans-serif;letter-spacing:.04em;color:var(--muted)}
-.hold-row ul{display:flex;flex-wrap:wrap;gap:16px;margin:0;padding:0;list-style:none}
-.hold-row li{width:170px;display:flex;flex-direction:column;gap:6px}
-.hold-card{display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
-.hold-card:hover,.hold-row li[data-selected] .hold-card{border-color:var(--wood)}
-.hold-photo{height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.hold-photo :is(img,svg){max-width:100%;max-height:100%;object-fit:contain}
-.hold-name{font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.hold-in{font-size:10.5px;color:var(--wood)}
-.hold-actions{display:flex;gap:14px;justify-content:center}
-.hold-status{display:flex;flex-direction:column;align-items:center;gap:3px}
+.hold-in{display:block;margin-top:3px;font-size:10.5px;color:var(--wood)}
 .hold-stage{padding:3px 6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:11px}
-.hold-verdict{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.4}
+.hold-verdict{color:var(--muted);line-height:1.5}
 .hold-verdict b{font-weight:500;color:var(--wood)}
-/* 수거함 (BinShelf.tsx): 옷장의 보기 방식을 따른다. 바둑판은 찜한 옷 카드와 같은 폭의 카드, 표는 사진 · 이름 · 분류 · 이유 · 맞지 않는 곳 · 메모 · 상태 줄. 이유는 수거함 색 딱지 */
-.bin-row h3 small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.hold-row h3 small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
 .bin-lead{margin:2px 0 10px;font-size:11.5px;color:var(--muted)}
-.bin-photo{display:flex;align-items:center;justify-content:center;overflow:hidden}
-.bin-photo img{max-width:100%;max-height:100%;object-fit:contain}
-.bin-actions{display:flex;gap:14px}
-.bin-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
-/* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 네 칸 · 메모 · 상태 · 할 일 */
-.bin-table .c-photo{width:124px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
-.bin-table .c-date{width:120px}.bin-table .c-act{width:130px}
-.bin-table th.bin-group{padding-bottom:4px;border-bottom:0;text-align:center;letter-spacing:.08em}
-.bin-table .bin-check{text-align:center;padding-left:4px;padding-right:4px}
-.bin-table td.bin-check{color:var(--misfit);font-size:14px}
-.bin-table th{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--muted);text-align:left;white-space:nowrap}
-.bin-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
-.bin-table .bin-photo{width:104px;height:120px}
-.bin-table .bin-note{color:var(--ink)}
-.bin-table .bin-note small{display:block;color:var(--muted);font-size:11px}
-.bin-table .bin-date{white-space:nowrap;color:var(--muted)}
+.shelf-photo{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.shelf-photo :is(img,svg){max-width:100%;max-height:100%;object-fit:contain}
+.shelf-actions{display:flex;gap:14px}
+.shelf-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
+/* 한 화면의 표들이 칸이 위아래로 맞도록 폭을 정해 둔다. 수거함: 사진 · 이름 · 분류 · 수거 이유 네 칸 · 메모 · 상태 · 할 일, 찜: 사진 · 이름 · 분류 · 진행 · 판정 · 메모 · 할 일 */
+.shelf-table .c-photo{width:124px}.shelf-table .c-name{width:17%}.shelf-table .c-kind{width:9%}.shelf-table .c-reason{width:68px}
+.shelf-table .c-date{width:120px}.shelf-table .c-act{width:130px}
+.hold-table .c-name{width:19%}.hold-table .c-kind{width:11%}.hold-table .c-stage{width:150px}.hold-table .c-verdict{width:15%}.hold-table .c-act{width:210px}
+.hold-table tr[data-selected]{background:var(--soft)}
+.hold-table .hold-notes{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-bottom:4px;white-space:pre-line}
+.shelf-table th.bin-group{padding-bottom:4px;border-bottom:0;text-align:center;letter-spacing:.08em}
+.shelf-table .bin-check{text-align:center;padding-left:4px;padding-right:4px}
+.shelf-table td.bin-check{color:var(--misfit);font-size:14px}
+.shelf-table th{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--muted);text-align:left;white-space:nowrap}
+.shelf-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.shelf-table .shelf-photo{width:104px;height:120px}
+.shelf-table .shelf-note{color:var(--ink)}
+.shelf-table .shelf-note small{display:block;color:var(--muted);font-size:11px}
+.shelf-table .shelf-date{white-space:nowrap;color:var(--muted)}
 /* 찜한 옷 창 두 개(메모 · 다시 판정, 맞지 않았어요): 왼쪽 상품컷, 오른쪽 입력 */
 dialog.detail-panel.hold-dialog{width:min(760px,94vw)}
 .hold-dialog-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;align-items:start}
@@ -59,7 +52,3 @@ dialog.detail-panel.hold-dialog{width:min(760px,94vw)}
 .misfit-reasons button[aria-pressed=true]{border-color:var(--wood);background:var(--soft);color:var(--wood)}
 .misfit-keep{flex-direction:column}
 .misfit-keep label{display:flex;align-items:center;gap:8px;font-size:12px}
-/* 의류는 걸어 두는 레일, 슈즈·백은 선반, 소품·주얼리는 트레이처럼 카드 아래 선만 바꾼다 */
-.hold-row[data-row=rail] .hold-card{border-top:2px solid var(--wood-light)}
-.hold-row[data-row=shelf] .hold-card{border-bottom:3px solid var(--wood-light)}
-.hold-row[data-row=tray] .hold-card{background:var(--soft)}
