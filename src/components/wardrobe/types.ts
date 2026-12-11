@@ -12,10 +12,12 @@ export type Api = {
   items: Item[];
   /** 찜해 둔 옷 (아직 사지 않은 옷, src/lib/holding.ts). 진열 벽에는 「찜」 꼬리표를 달아 함께 걸고, 표 목록에는 나오지 않는다 */
   held: Item[];
-  /** 받아 보니 맞지 않았지만 가지고 있기로 한 옷장 옷의 번호 (src/lib/misfits.ts). 진열 벽에 「맞지 않음」 꼬리표를 단다 */
+  /** 수거함에 있는 옷장 옷의 번호 (src/lib/misfits.ts, 이슈 #180). 진열 벽에 수거함 색 액자로 건다 */
   misfitIds: Set<number>;
-  /** 받아 보니 맞지 않은 옷을 기록하는 창을 연다 (이슈 #160, 옷장 옷의 상세에서) */
-  reportMisfit: (it: Item) => void;
+  /** 옷 상세의 수거함: 넣는 창을 열기(toBin), 다시 입기 · 폐기 (그 옷이 수거함에 있을 때) */
+  toBin: (it: Item) => void;
+  wearAgain: (id: number) => void;
+  discard: (id: number) => void;
   /** 옷장 옷과 찜한 옷에서 찾는다 (Styling room · 상세) */
   find: (id: number) => Item | undefined;
   visible: Item[];

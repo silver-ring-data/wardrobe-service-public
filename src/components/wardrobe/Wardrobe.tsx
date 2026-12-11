@@ -4,10 +4,11 @@ import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { buyHeldItem, releaseHeldItem } from '@/app/ai-job-actions';
 import { holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
-import { removeMisfitRecord, rejudgeHeldItem, reportMisfitHeld, reportMisfitItem, updateHeldItem } from '@/app/hold-actions';
-import type { MisfitView } from '@/lib/misfit-options';
+import { binItem, discardBinned, removeMisfitRecord, rejudgeHeldItem, reportMisfitHeld, reportMisfitItem, updateHeldItem } from '@/app/hold-actions';
+import { binOf, inBin, type MisfitView } from '@/lib/misfit-options';
 import { HoldShelf } from './HoldShelf';
-import { HoldNoteDialog, MisfitDialog, type MisfitReport } from './HoldDialogs';
+import { BinShelf } from './BinShelf';
+import { BinDialog, HoldNoteDialog, MisfitDialog, type BinReport, type MisfitReport } from './HoldDialogs';
 import { announceJobs } from '@/components/site/ConciergeBell';
 import { cat, type Item } from '@/lib/wardrobe';
 import { DetailPanel } from './DetailPanel';
@@ -49,8 +50,10 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [misfits, setMisfits] = useState(initialMisfits);
   const [serverMisfits, setServerMisfits] = useState(initialMisfits);
   if (initialMisfits !== serverMisfits) { setServerMisfits(initialMisfits); setMisfits(initialMisfits); }
-  // 열린 창: 찜한 옷 메모 · 다시 판정(note) 또는 맞지 않았어요(misfit, 찜한 옷 또는 옷장 옷)
-  const [holdDialog, setHoldDialog] = useState<{ kind: 'note' | 'misfit'; it: Item } | null>(null);
+  // 열린 창: 찜한 옷 메모 · 다시 판정(note), 맞지 않았어요(misfit, 찜한 옷), 수거함에 넣기(bin) · 폐기 이유 고치기(discard, 옷장 옷)
+  const [holdDialog, setHoldDialog] = useState<{ kind: 'note' | 'misfit' | 'bin' | 'discard'; it: Item; m?: MisfitView } | null>(null);
+  // 진열 자리에 보일 것: 진열 벽 · 찜한 옷 · 수거함 (holdOpen과 binOpen은 함께 열리지 않는다)
+  const [binOpen, setBinOpen] = useState(false);
   // 옷장 화면은 다른 화면에 갔다 와도 지워지지 않고 보존된다(Cache Components). 처음 받은 목록을 들고 있으면
   // 컨시어지에서 진열한 옷이 대기 중 모습으로 남으므로, 서버에서 새 목록이 오면 바꾸고 다시 보일 때 새로 받는다
   const router = useRouter();
@@ -198,11 +201,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     b.classList.remove('is-showwindow', 'detail-open');
   }, []);
 
-  // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷을 보고 있었으면 닫는다
+  // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷 · 수거함을 보고 있었으면 닫는다
   const changeFloor = useCallback((f: number) => {
     if (f !== floorRef.current) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
     floorRef.current = f;
     setHoldOpen(false);
+    setBinOpen(false);
     setFloor(f);
     setListFilterState(x => ({ ...x, floor: [String(f)], seg: [], subtype: [] }));
     setFaceState('');
@@ -216,7 +220,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     return () => window.removeEventListener('hashchange', onHash);
   }, [changeFloor]);
   // 지금 층을 상단 메뉴에 알린다 (층 선택은 상단 메뉴가 맡는다. 찜을 보는 동안은 층 없음)
-  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: holdOpen ? 0 : floor })); }, [floor, holdOpen]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: holdOpen || binOpen ? 0 : floor })); }, [floor, holdOpen, binOpen]);
   // 상단 메뉴의 로고 · 옷장 링크는 옷장 안에서 층 이동이 된다
   useEffect(() => {
     const go = (e: Event) => changeFloor(Number((e as CustomEvent<number>).detail));
@@ -241,10 +245,13 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   const toggleStyling = () => setStylingOpen(open => !open);
 
-  const misfitIds = useMemo(() => new Set(misfits.filter(m => !m.returned && m.clothes_id != null).map(m => m.clothes_id!)), [misfits]);
+  const misfitIds = useMemo(() => new Set(misfits.filter(inBin).map(m => m.clothes_id!)), [misfits]);
+  const binRecord = (id: number) => misfits.find(m => inBin(m) && m.clothes_id === id);
   const api: Api = {
     items, visible, held, misfitIds,
-    reportMisfit: it => setHoldDialog({ kind: 'misfit', it }),
+    toBin: it => setHoldDialog({ kind: 'bin', it }),
+    wearAgain: id => { const m = binRecord(id); if (m) void wearAgain(m); },
+    discard: id => { const m = binRecord(id); if (m) void discard(m); },
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
     listFilter, listEdit, listView, picked, dataMode, readOnly, face,
     setFace: k => { setFaceState(k); setListFilterState(x => ({ ...x, subtype: [] })); },
@@ -377,12 +384,54 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       if (report.returned) setItems(list => list.map(x => (x.id === it.id ? { ...x, hidden: true } : x)));
       if (r.misfit) setMisfits(m => [{ ...r.misfit!, src: it.src }, ...m]);
     }
-    toast(report.returned ? '기록을 남기고 정리해 두었어요.' : '기록을 남겨 두었어요. 다음 구매 상담에서 짚어 드릴게요.');
+    toast(report.returned ? '기록을 남기고 정리해 두었어요.' : '기록을 남기고 수거함에 맡아 두었어요. 다음 구매 상담에서 짚어 드릴게요.');
+    return true;
+  };
+  /** 옷장 옷을 수거함에 넣는다 (옷은 벽에 그대로 걸려 수거함 색 액자가 된다) */
+  const putInBin = async (it: Item, r: BinReport) => {
+    if (dataMode !== 'supabase') { toast('아카이브에 연결되지 않아 수거함에 넣을 수 없어요.'); return false; }
+    const res = await binItem(it.id, r);
+    if (!res.ok) { toast(res.error); return false; }
+    if (res.misfit) setMisfits(m => [{ ...res.misfit!, src: it.src }, ...m]);
+    toast('수거함에 맡아 두었어요.');
+    return true;
+  };
+  /** 다시 입기: 수거함 기록을 지운다 (옷은 그대로) */
+  const wearAgain = async (m: MisfitView) => {
+    if (dataMode !== 'supabase') return void local();
+    if (!(await askConfirm({ title: `「${m.name}」을 다시 입으실까요?`, body: `수거함에서 빼고 적어 둔 이유(${binOf(m).join(' · ')})를 지워요. 지운 이유는 되돌릴 수 없어요. 옷은 옷장에 그대로 있어요.`, confirm: '수거함에서 빼기' }))) return;
+    const r = await removeMisfitRecord(m.id);
+    if (!r.ok) return toast(r.error);
+    setMisfits(list => list.filter(x => x.id !== m.id));
+    toast('수거함에서 꺼내 두었어요.');
+  };
+  /**
+   * 폐기: 정말 폐기할지 묻고, 적어 둔 이유와 같은지 다시 묻는다. 같으면 그대로, 다르면 이유를 고치는 창을 연 뒤 폐기한다.
+   * 옷은 목록에서 빠지고(숨긴 옷에서 복원할 수 있다) 기록은 통계에 남는다
+   */
+  const discard = async (m: MisfitView) => {
+    if (dataMode !== 'supabase') return void local();
+    const it = items.find(x => x.id === m.clothes_id);
+    if (!it) return toast('옷장에서 이 옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
+    if (!(await askConfirm({ title: `「${m.name}」을 폐기할까요?`, body: '옷 목록에서 빠지고 진열 벽에도 걸리지 않아요. 이유 기록은 옷장 기록에 남아요. 잘못 폐기하셨으면 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '폐기' }))) return;
+    const why = [binOf(m).join(' · '), m.reasons.length ? `맞지 않는 곳 ${m.reasons.join(' · ')}` : '', m.note].filter(Boolean).join(' / ');
+    const same = await askConfirm({ title: '폐기하는 이유가 적어 둔 이유와 같나요?', body: `적어 둔 이유: ${why}`, confirm: '같아요 · 폐기', cancel: '이유 고치기' });
+    if (same) return void finishDiscard(m, it, { bin: binOf(m), reasons: m.reasons, note: m.note });
+    setHoldDialog({ kind: 'discard', it, m });
+  };
+  const finishDiscard = async (m: MisfitView, it: Item, r: BinReport) => {
+    const res = await discardBinned(m.id, r);
+    if (!res.ok) { toast(res.error); return false; }
+    setMisfits(list => list.map(x => (x.id === m.id ? { ...res.misfit!, src: x.src } : x)));
+    setItems(list => list.map(x => (x.id === it.id ? { ...x, hidden: true } : x)));
+    if (selection.includes(it.id)) { const next = selection.filter(id => id !== it.id); setSelection(next); writeLS(KEYS.selection, next); }
+    if (detail === it.id) { setDetail(null); setEditing(null); setInfo(false); }
+    toast('폐기해 두었어요. 이유는 옷장 기록에 남겨 두었어요.');
     return true;
   };
   const forgetMisfit = async (m: MisfitView) => {
     if (dataMode !== 'supabase') return void local();
-    if (!(await askConfirm({ title: `「${m.name}」 기록을 지울까요?`, body: '맞지 않았던 점의 기록만 지워지고 되돌릴 수 없어요. 옷장의 옷은 그대로예요.', confirm: '기록 지우기' }))) return;
+    if (!(await askConfirm({ title: `「${m.name}」 기록을 지울까요?`, body: '안 입게 된 이유의 기록만 지워지고 되돌릴 수 없어요. 옷장 기록의 통계에서도 빠져요.', confirm: '기록 지우기' }))) return;
     const r = await removeMisfitRecord(m.id);
     if (!r.ok) return toast(r.error);
     setMisfits(list => list.filter(x => x.id !== m.id));
@@ -407,7 +456,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
-        <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
+        {/* 찜한 옷 · 수거함에는 검색 · 필터 · 정렬 · 보기 전환이 듣지 않으므로 자리만 남기고 감춘다 */}
+        <div className="interior-toolbar building-tools" inert={isWindow || holdOpen || binOpen} aria-hidden={isWindow || holdOpen || binOpen} data-off={holdOpen || binOpen || undefined}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
           {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
@@ -431,7 +481,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       <section className="wardrobe-main interior-room" aria-label="옷 목록">
         <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        {holdOpen ? <HoldShelf api={api} misfits={misfits} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }), onForget: forgetMisfit }} /> : <ListView api={api} />}
+        {holdOpen ? <HoldShelf api={api} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }) }} />
+          : binOpen ? <BinShelf api={api} misfits={misfits} on={{ onWear: wearAgain, onDiscard: discard, onForget: forgetMisfit }} /> : <ListView api={api} />}
         <p id="display-count" className="sr-only" aria-live="polite">
           {isWindow ? '1F 쇼윈도' : '목록 보기'}
         </p>
@@ -439,12 +490,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 서랍 위 빈자리: 벽에 걸리지 않은 옷. 옷 추가(분석 · 등록), 찜한 옷 보기(누르면 진열 벽 자리에 찜한 옷이 보인다),
-          수거함(더 입지 않는 옷 목록, 이슈 #180. 아직 자리만 두었다). 서랍을 닫아도 남는다 */}
+          수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180). 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
           {!readOnly && <button type="button" className="intake-button" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>옷 추가</button>}
-          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
-          <button type="button" className="intake-button" data-kind="misfit" aria-disabled="true" title="준비 중이에요">수거함</button>
+          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>찜 {held.length}</button>
+          <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>수거함 {misfitIds.size}</button>
           {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
           <a className="intake-button" href="/insights">옷장 기록</a>
         </div>
@@ -458,6 +509,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     }} />
     <DetailPanel api={api} toast={toast} sheet={wide} />
     {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
+    {holdDialog?.kind === 'bin' && <BinDialog it={holdDialog.it} mode="add" onClose={() => setHoldDialog(null)} onSubmit={r => putInBin(holdDialog.it, r)} />}
+    {holdDialog?.kind === 'discard' && holdDialog.m && <BinDialog it={holdDialog.it} mode="discard" init={{ bin: binOf(holdDialog.m), reasons: holdDialog.m.reasons, note: holdDialog.m.note }} onClose={() => setHoldDialog(null)} onSubmit={r => finishDiscard(holdDialog.m!, holdDialog.it, r)} />}
     {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
     {fromConsult && <div className="consult-return" role="region" aria-label="상담 중">
       <span>상담 중이에요 · Styling room {selection.length}벌</span>

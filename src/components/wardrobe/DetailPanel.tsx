@@ -136,7 +136,10 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}
-              {canRepair && <button type="button" className="text-button" onClick={() => api.reportMisfit(it)}>맞지 않았어요</button>}
+              {canRepair && (api.misfitIds.has(it.id)
+                ? <><button type="button" className="text-button" onClick={() => api.wearAgain(it.id)}>다시 입기</button>
+                  <button type="button" className="text-button danger" onClick={() => api.discard(it.id)}>폐기</button></>
+                : <button type="button" className="text-button" onClick={() => api.toBin(it)}>수거함에 넣기</button>)}
               {it.hidden
                 ? <button type="button" className="text-button" data-restore-item={it.id} onClick={() => api.restoreItems([it.id])}>복원</button>
                 : <button type="button" className="text-button danger" data-delete-item={it.id} onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>}
@@ -153,7 +156,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
 
   if (sheet) {
     // 판 왼쪽에 사진(판 높이에 맞춘다), 가운데에 옷 정보를 모두 둔다. 정보는 가로로 긴 판에 맞춰 묶음 제목 아래 이름 위 · 값 아래로 옆으로 잇는다.
-    // 옷 정보가 아닌 일(정보 수정 · 수선 · 맞지 않았어요 · 삭제)은 ⋯ 메뉴에 모으고, 오른쪽 끝에는 옆 서랍으로 보내는 「Styling room에 담기」만 둔다
+    // 옷 정보가 아닌 일(정보 수정 · 수선 · 수거함 · 삭제)은 ⋯ 메뉴에 모으고, 오른쪽 끝에는 옆 서랍으로 보내는 「Styling room에 담기」만 둔다
     const cells = groups.map(([t, rows]) => [t, rows.filter(([, v]) => factText(v))] as const).filter(([, rows]) => rows.length);
     const menuOpen = menuItem === it.id;
     return (

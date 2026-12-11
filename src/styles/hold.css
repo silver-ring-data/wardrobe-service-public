@@ -1,7 +1,10 @@
 /* 옷장의 찜한 옷: 살까 고민하는 옷 (src/components/wardrobe/HoldShelf.tsx). 진열 자리에 세 줄(의류 · 슈즈·백 · 소품·주얼리)로 둔다.
    카드 아래: 진행(고르기) · 판정 한 줄 → 메모 · 다시 판정 → 샀어요 · 안 살래요(주문했으면 맞지 않았어요). 맨 아래 줄은 맞지 않았던 옷의 기록 (이슈 #160) */
 
-.hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px;background:var(--paper)}
+/* 찜한 옷 · 수거함을 펼치면 옷장 화면 전체를 종이 면으로 덮는다(진열 벽의 벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
+.building-layout:has(.hold-shelf){background:var(--paper)}
+.building-tools[data-off]{visibility:hidden}
+.hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
 .hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
 .hold-head h2{margin:4px 0 6px;font:30px 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink)}
 .hold-head p{margin:0;font-size:12.5px;color:var(--muted)}
@@ -21,16 +24,25 @@
 .hold-stage{padding:3px 6px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font-size:11px}
 .hold-verdict{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.4}
 .hold-verdict b{font-weight:500;color:var(--wood)}
-/* 맞지 않았던 옷: 작은 사진 · 이름 · 까닭 한 줄 · 메모, 오른쪽 끝에 기록 지우기 */
-.misfit-lead{margin:2px 0 10px;font-size:11.5px;color:var(--muted)}
-.misfit-list{display:flex;flex-direction:column;gap:8px;margin:0;padding:0;list-style:none}
-.hold-row .misfit-list li{width:auto;display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;max-width:640px;padding:8px 10px;border:1px solid var(--line);background:var(--white)}
-.misfit-photo{height:52px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.misfit-photo img{max-width:100%;max-height:100%;object-fit:contain}
-.misfit-text{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
-.misfit-text b{font-weight:500}
-.misfit-text small{font-size:11px;color:var(--muted)}
-.misfit-text .misfit-note{color:var(--ink)}
+/* 수거함 (BinShelf.tsx): 옷장의 보기 방식을 따른다. 바둑판은 찜한 옷 카드와 같은 폭의 카드, 표는 사진 · 이름 · 분류 · 이유 · 맞지 않는 곳 · 메모 · 상태 줄. 이유는 수거함 색 딱지 */
+.bin-row h3 small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.bin-lead{margin:2px 0 10px;font-size:11.5px;color:var(--muted)}
+.bin-photo{display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bin-photo img{max-width:100%;max-height:100%;object-fit:contain}
+.bin-actions{display:flex;gap:14px}
+.bin-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
+/* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 네 칸 · 메모 · 상태 · 할 일 */
+.bin-table .c-photo{width:124px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
+.bin-table .c-date{width:120px}.bin-table .c-act{width:130px}
+.bin-table th.bin-group{padding-bottom:4px;border-bottom:0;text-align:center;letter-spacing:.08em}
+.bin-table .bin-check{text-align:center;padding-left:4px;padding-right:4px}
+.bin-table td.bin-check{color:var(--misfit);font-size:14px}
+.bin-table th{padding:8px 10px;border-bottom:1px solid var(--line);font-weight:500;font-size:11px;color:var(--muted);text-align:left;white-space:nowrap}
+.bin-table td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.bin-table .bin-photo{width:104px;height:120px}
+.bin-table .bin-note{color:var(--ink)}
+.bin-table .bin-note small{display:block;color:var(--muted);font-size:11px}
+.bin-table .bin-date{white-space:nowrap;color:var(--muted)}
 /* 찜한 옷 창 두 개(메모 · 다시 판정, 맞지 않았어요): 왼쪽 상품컷, 오른쪽 입력 */
 dialog.detail-panel.hold-dialog{width:min(760px,94vw)}
 .hold-dialog-body{display:grid;grid-template-columns:260px minmax(0,1fr);gap:26px;align-items:start}

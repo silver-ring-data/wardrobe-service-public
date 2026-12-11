@@ -238,7 +238,7 @@ const STAGGER_DROP: Record<number, number[]> = {
  * 옷을 누르면 Styling room 서랍의 「옷 상세」 칸에 상세가 열린다. 편집 중에는 바둑판 카드를 쓴다.
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
-  // 찜한 옷(아직 사지 않은 옷)과 받아 보니 맞지 않아 입지 못하는 옷(수거함)은 같은 벽에 걸되 액자 색으로 구분한다(catalog-grid.css)
+  // 찜한 옷(아직 사지 않은 옷)과 지금 입지 않는 옷(수거함)은 같은 벽에 걸되 액자 색으로 구분한다(catalog-grid.css)
   const kindOf = (it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
