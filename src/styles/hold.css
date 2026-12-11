@@ -3,7 +3,7 @@
 
 /* 진열 벽이 아닌 화면(찜한 옷 · 수거함 · 표 보기)은 옷장 화면 전체를 종이 면으로 덮는다(벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
 .building-layout:not(:has(.wall-store)){background:var(--paper)}
-/* 검색 · 필터 · 정렬 · 보기 전환(.tool-core, 자리만 묶고 배치에는 끼지 않는다)은 찜한 옷 · 수거함 · 옷장 기록에서 흐리게 두어 쓸 수 없음을 보인다 */
+/* 도구 줄(.tool-core: 옷 추가 · 검색 · 필터 · 정렬 · 보기 전환, 자리만 묶고 배치에는 끼지 않는다)은 찜한 옷 · 수거함 · 옷장 기록에서 흐리게 두어 쓸 수 없음을 보인다 */
 .tool-core{display:contents}
 .tool-core>*{transition:opacity .18s ease}
 .tool-core[data-off]>*{opacity:.4}

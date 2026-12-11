@@ -478,13 +478,13 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
+          {/* 도구 줄은 모두 진열 벽에 쓰는 것이다: 옷 추가 · 검색 · 필터 · 정렬 · 보기 전환. 찜한 옷 · 수거함 · 옷장 기록에서는 보이되 흐리게 두고 누를 수 없게 한다 */}
+          <div className="tool-core" inert={pane !== 'wall'} data-off={pane !== 'wall' || undefined}>
           {/* 옷 추가(분석 · 등록): 검색 왼쪽. 구경용에는 두지 않는다 */}
           {!readOnly && <button type="button" className="tool-pill" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5a1.5 1.5 0 1 1 1.5 1.5v1.5L2.6 13.4c-.6.5-.3 1.4.5 1.4h11.8c.8 0 1.1-.9.5-1.4L9 8.5M19 15v6M16 18h6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             옷 추가
           </button>}
-          {/* 검색 · 필터 · 정렬 · 보기 전환은 진열 벽에만 듣는다. 찜한 옷 · 수거함 · 옷장 기록에서는 보이되 흐리게 두고 누를 수 없게 한다(옷 추가 · 옷장 기록은 그대로) */}
-          <div className="tool-core" inert={pane !== 'wall'} data-off={pane !== 'wall' || undefined}>
           {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
           <label className="toolbar-search building-search" inert={isWindow} aria-hidden={isWindow}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.3" /><path d="m16 16 4 4" stroke="currentColor" strokeWidth="1.3" /></svg>
@@ -503,11 +503,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
             </button>
           </div>
           </div>
-          {/* 옷장 기록: 가진 옷의 스타일 · 계절별 수 같은 통계. 진열 자리에 띄운다(/insights 주소로도 열린다). 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
-          <button type="button" className="tool-pill" aria-pressed={statsOpen} onClick={() => togglePane('stats')}>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            옷장 기록
-          </button>
         </div>
       </section>
       <section key={drawn} className="wardrobe-main interior-room" aria-label="옷 목록" data-pane={drawn} data-leaving={pane !== drawn || undefined}>
@@ -522,9 +517,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       {/* Styling room 손잡이: 컨시어지 서랍과 같은 탭 그림. 서랍이 열리면 서랍 바깥 끝으로 옮긴다 */}
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
-      {/* 서랍 위 칸: 찜한 옷(누르면 진열 벽 자리에 찜한 옷 표가 보인다)과 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180).
+      {/* 서랍 위 칸: 진열 벽 대신 진열 자리에 띄우는 옷장 공용 화면 셋. 찜한 옷(찜한 옷 표), 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180), 옷장 기록.
           층과 상관없는 옷장 공용 목록이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 둔다. 줄마다 도구 줄과 같은 둥근 버튼에
-          찜은 진행 단계별, 수거함은 수거 이유별 수를 곁들인다(옷이 늘어도 길이가 같다). 서랍을 닫아도 남는다 */}
+          찜은 진행 단계별, 수거함은 수거 이유별 수, 옷장 기록은 가진 옷 수를 곁들인다(옷이 늘어도 길이가 같다). 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
           <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => togglePane('held')}>
@@ -540,6 +535,14 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
               수거함<b>{misfitIds.size}</b>
             </span>
             <IntakeTally parts={BIN_REASONS.map(r => [r, misfits.filter(m => inBin(m) && binOf(m).includes(r)).length])} />
+          </button>
+          {/* 옷장 기록: 가진 옷의 스타일 · 계절별 수 같은 통계. 진열 자리에 띄운다(/insights 주소로도 열린다). 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
+          <button type="button" className="intake-button" data-kind="stats" aria-pressed={statsOpen} onClick={() => togglePane('stats')}>
+            <span className="intake-pill">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              옷장 기록
+            </span>
+            <IntakeTally parts={[['가진 옷', visible.length]]} />
           </button>
         </div>
       )}
