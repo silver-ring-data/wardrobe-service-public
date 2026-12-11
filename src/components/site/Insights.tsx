@@ -67,9 +67,10 @@ function Chips({ items, onOpen, note }: { items: { item: Item; note?: string }[]
   );
 }
 
-export function Insights({ data }: { data: Data }) {
+/** embedded: 옷장 진열 자리에 띄울 때. 페이지 표시(body data-page)를 바꾸지 않고 main 대신 section으로 그린다 */
+export function Insights({ data, embedded = false }: { data: Data; embedded?: boolean }) {
   const peek = useItemPeek();
-  useEffect(() => { document.body.dataset.page = 'insights'; }, []);
+  useEffect(() => { if (!embedded) document.body.dataset.page = 'insights'; }, [embedded]);
   // 선호 분위기: 브라우저에 저장된 내 정보, 주인은 DB에 저장된 값으로 맞춘다
   const [moods, setMoods] = useState<string[]>([]);
   useEffect(() => {
@@ -86,8 +87,9 @@ export function Insights({ data }: { data: Data }) {
   ];
   const lean = [...STYLE_GROUPS].sort((a, b) => st.owned[b.key] - st.owned[a.key]);
   const lowSeason = data.outfitsBySeason.filter(x => x.outfits < 10);
+  const Root = embedded ? 'section' : 'main';
   return (
-    <main className="insights">
+    <Root className="insights">
       <header className="ins-head">
         <span className="eyebrow">INSIGHTS</span>
         <h1>옷장 기록</h1>
@@ -186,6 +188,6 @@ export function Insights({ data }: { data: Data }) {
         </section>
       </div>
       {peek.dialog}
-    </main>
+    </Root>
   );
 }

@@ -3,9 +3,19 @@
 
 /* 진열 벽이 아닌 화면(찜한 옷 · 수거함 · 표 보기)은 옷장 화면 전체를 종이 면으로 덮는다(벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
 .building-layout:not(:has(.wall-store)){background:var(--paper)}
-/* 찜한 옷 · 수거함에는 옷장 도구가 듣지 않아 감춘다 */
-.building-tools[data-off]{display:none}
-.hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
+/* 찜한 옷 · 수거함 · 옷장 기록으로 바꿀 때 도구 줄을 흐리게 지운 뒤 뺀다. 진열 벽으로 돌아오면 다시 서서히 띄운다 */
+.building-tools{transition:opacity .18s ease}
+.building-tools[data-off]{opacity:0}
+.building-tools[data-gone]{display:none}
+.building-tools:not([data-off]){animation:pane-in .32s ease backwards}
+/* 페이지는 스크롤하지 않고 이 칸 안에서만 스크롤한다(진열 벽의 면과 같다). 스크롤 막대는 숨긴다 */
+.hold-shelf{box-sizing:border-box;height:calc(100dvh - var(--building-header) - var(--building-menu));overflow-y:auto;scrollbar-width:none;padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
+.stats-shelf{padding:0}
+/* 진열 자리 화면을 바꿀 때: 지금 화면을 흐리게 지우고(Wardrobe.tsx의 PANE_OUT과 같은 .18s) 새 화면을 서서히 띄운다 */
+.wardrobe-main{animation:pane-in .32s ease backwards}
+.wardrobe-main[data-leaving]{opacity:0;transition:opacity .18s ease}
+@keyframes pane-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.wardrobe-main{animation:none}.wardrobe-main[data-leaving]{transition:none}}
 .hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
 .hold-head h2{margin:4px 0 6px;font:30px 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink)}
 .hold-head p{margin:0;font-size:12.5px;color:var(--muted)}
