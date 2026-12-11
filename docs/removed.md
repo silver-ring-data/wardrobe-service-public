@@ -63,6 +63,14 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 오늘 코너에서 시작하는 코디 추천(`Draft.askEvent`, 입을 자리 칩 물음, `todayAsk` · `afterOpen`) | `Consult.tsx` | 폴라로이드를 누르면 오늘 날짜 · 장소 · 날씨를 채우고 입을 자리만 묻는 코디 추천 | 들어갈 곳(폴라로이드)이 없어졌다. 오늘 코디는 다음에 다시 만든다 |
 | `consult-window-frame-v3` · `consult-window-sky-{day,grey}-v2` · `consult-window-{cloud,rain,snow}-tile-v2` · `consult-window-polaroid-v1` · `consult-window-memo-v1` · `consult-today-easel-v1` (`.webp`) | `public/interiors/` | 창틀 · 하늘 · 날씨 조각, 폴라로이드 · 메모 · 이젤 | 위와 같다 |
 
+## 2026-12-11 작업실 문 팻말 v1 (브랜치 `feat/consult-signs-memo`)
+
+지우기 직전 커밋: `bf3235d`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `consult-door-sign-v1.webp` | `public/interiors/` | 작업실 문 유리에 붙은 「작업 중」 팻말 | 끈으로 거는 팻말(`consult-door-sign-hang-{work,closed}-v2`)로 바꾸고 「CLOSED」 팻말을 같은 모양으로 더함 |
+
 ## 2026-12-07 무대 책상 명패 · 만년필 v1 · 책 더미 (브랜치 `feat/dock-art`)
 
 지우기 직전 커밋: `f78c806`.

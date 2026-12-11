@@ -3,7 +3,7 @@
 // 벽은 룩북 벽 그림(salon-wall-tile)이고, 방 · 의자 · 소품은 투명 조각으로 얹는다.
 // 아래 내용 칸이 책상 위다. 무대 아래는 책상 먼 모서리, 그 뒤로 바닥이 보이고 방 문은 바닥에 선다. 스타일리스트는 책상 뒤에 앉아 앞발을 책상에 올린다.
 // 작업실 문은 평소 닫혀 있다. 일을 맡기면 스타일리스트가 옷 꾸러미를 들고 그 문까지 걸어가 건네고 돌아오며,
-// 그 뒤로 문에 「작업 중」 팻말이 걸린다. 결과가 오면 그 문이 열리고 작업실 직원이 상자를 들고 문 바깥쪽으로 걸어 나와 발치 바닥에 선물 상자를 내려놓고 돌아 들어간다.
+// 그 뒤로 문에 「작업 중」 팻말이 끈으로 걸린다(작업실 CLOSED면 모든 문에 「CLOSED」 팻말). 결과가 오면 그 문이 열리고 작업실 직원이 상자를 들고 문 바깥쪽으로 걸어 나와 발치 바닥에 선물 상자를 내려놓고 돌아 들어간다.
 // 상자는 아직 열어 보지 않은 결과이고, 누르면 가장 최근 결과로 간다. 대화나 상담 목록 수첩의 「받은 결과」 칸에서 보아도 상자가 사라진다.
 // 무대는 상담 전체를 다룬다: 팻말 · 상자는 어느 상담을 열어도 모든 상담(보관 제외)을 보인다.
 // 책상 위에는 스타일리스트 왼쪽에 담당 명패, 오른쪽에 만년필과 편지지 더미가 놓인다. 만년필은 스타일리스트가 쓰는 펜이라 쓰는 동안에는 책상에서 사라진다.
@@ -70,7 +70,7 @@ const EAR_MS = 550;
 export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
 
 /**
- * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡다. shelf: 받은 결과 (최근 것이 앞). log · writing · stylist: 상담 안에서만.
+ * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡고 모든 문에 「CLOSED」 팻말이 걸린다. shelf: 받은 결과 (최근 것이 앞). log · writing · stylist: 상담 안에서만.
  * 스타일리스트를 누르면 담당 카드(card)를 무대 아래 가운데에 열고, 뒤 벽의 「Concierge」 글자는 빈 새 상담을 연다
  */
 export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist, closed }: {
@@ -194,10 +194,12 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
         // 「작업 중」 팻말은 닫힌 문짝에 걸린 것이라, 문이 열려 있는 동안은 감춘다(드나드는 직원의 얼굴을 가리지 않게)
         const img = <>{(['open', 'closed'] as const).map(k => <img key={k} src={`${ART}consult-room-${d}-${k}-v${ROOM_V[d]}.webp`} alt="" hidden={opened !== (k === 'open')} draggable={false} />)}</>;
         const pile = items.filter(it => it.fresh && it.dept === d).slice(0, PILE_MAX);
+        // 문에 끈으로 거는 팻말: 작업실을 닫았으면 모든 문에 「CLOSED」, 열려 있으면 일이 준비 중인 문에 「작업 중」 (같은 모양, 판 색만 다르다)
+        const sign = closed ? <span className="stage-sign" data-kind="closed">CLOSED</span> : signs[d] && !away ? <span className="stage-sign">작업 중</span> : null;
         return <div key={d} className="stage-room" style={style} data-side={x < 0 ? 'l' : 'r'}>
           {signs[d] && !away
-            ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}{!opened && <span className="stage-sign">작업 중</span>}</button>
-            : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}</span>}
+            ? <button type="button" className="stage-door" title={`${DEPTS[d].ko}에서 준비하고 있어요`} aria-label={`${DEPTS[d].ko}: 준비 중인 일로 가기`} onClick={() => onOpen(d)}>{img}{!opened && sign}</button>
+            : <span className="stage-door" title={closed ? `${DEPTS[d].ko} · CLOSED` : DEPTS[d].ko}>{img}{!opened && sign}</span>}
           {/* 문 바깥쪽 발치에 내려놓은 선물 상자: 아직 열어 보지 않은 결과 (둘까지 나란히, 셋째는 위에). 누르면 가장 최근 결과로 간다 */}
           {pile.length > 0 && <button type="button" className="stage-parcels" data-n={pile.length} title={`${DEPTS[d].ko}에서 온 새 결과: ${pile[0].title}`} aria-label={`${DEPTS[d].ko}에서 온 새 결과 열기: ${pile[0].title}`} onClick={pile[0].onOpen}>
             {pile.map(it => <img key={it.key} src={`${ART}consult-gift-box-v1.webp`} alt="" draggable={false} />)}
