@@ -70,7 +70,7 @@ export function ParkClock() {
 }
 
 /**
- * 내리는 눈: 캔버스에 크기 · 빠르기 · 투명도가 다른 눈송이를 그려, 좌우로 살랑이며 천천히 떨어뜨린다.
+ * 내리는 눈: 캔버스에 크기 · 빠르기 · 투명도 · 가장자리 번짐이 다른 눈송이를 그려, 좌우로 살랑이며 천천히 떨어뜨린다.
  * 가까운(큰) 눈송이일수록 빠르고 진하다. 화면 밖으로 나가면 위에서 다시 내린다. 움직임 줄이기 설정이면 멈춘 채로 둔다
  */
 function SnowFall() {
@@ -79,11 +79,24 @@ function SnowFall() {
     const cv = ref.current, ctx = cv?.getContext('2d');
     if (!cv || !ctx) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    type Flake = { x: number; y: number; r: number; v: number; a: number; phase: number; sway: number };
+    type Flake = { x: number; y: number; r: number; v: number; a: number; phase: number; sway: number; soft: number };
+    // 눈송이 가장자리: 단단한 가운데에서 투명한 끝으로 번지는 정도(soft)를 눈송이마다 달리한다. 단계별로 미리 그려 두고 크기만 바꿔 찍는다
+    const SOFT = [0.25, 0.4, 0.55, 0.7, 0.85];
+    const sprites = SOFT.map(soft => {
+      const c = document.createElement('canvas'), R = 32;
+      c.width = c.height = R * 2;
+      const g = c.getContext('2d')!, grad = g.createRadialGradient(R, R, 0, R, R, R);
+      grad.addColorStop(0, 'rgb(255 255 255 / 1)');
+      grad.addColorStop(1 - soft, 'rgb(255 255 255 / .95)');
+      grad.addColorStop(Math.min(1 - soft / 2, 0.92), 'rgb(236 240 247 / .45)');
+      grad.addColorStop(1, 'rgb(220 226 236 / 0)');
+      g.fillStyle = grad; g.fillRect(0, 0, R * 2, R * 2);
+      return c;
+    });
     let w = 0, h = 0, flakes: Flake[] = [], raf = 0;
     const make = (y?: number): Flake => {
       const depth = Math.random();
-      return { x: Math.random() * w, y: y ?? Math.random() * h, r: 1.4 + depth * 3.4, v: 0.4 + depth * 1, a: 0.6 + depth * 0.4, phase: Math.random() * Math.PI * 2, sway: 0.3 + Math.random() * 0.7 };
+      return { x: Math.random() * w, y: y ?? Math.random() * h, r: 1.4 + depth * 3.4, v: 0.4 + depth * 1, a: 0.6 + depth * 0.4, phase: Math.random() * Math.PI * 2, sway: 0.3 + Math.random() * 0.7, soft: Math.floor(Math.random() * SOFT.length) };
     };
     const size = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -95,10 +108,10 @@ function SnowFall() {
     const draw = () => {
       ctx.clearRect(0, 0, w, h);
       for (const f of flakes) {
+        // 번지는 끝자락만큼 크게 찍어, 단단한 가운데가 눈송이 크기(r)가 되게 한다
+        const R = f.r / (1 - SOFT[f.soft] / 2);
         ctx.globalAlpha = f.a;
-        ctx.shadowColor = 'rgb(110 120 135 / .55)';
-        ctx.shadowBlur = f.r * 1.6;
-        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        ctx.drawImage(sprites[f.soft], f.x - R, f.y - R, R * 2, R * 2);
       }
     };
     const step = () => {

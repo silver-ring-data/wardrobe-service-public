@@ -319,7 +319,7 @@ html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
 .entrance-plan[data-sky=cloudy] { --sky: saturate(.8) brightness(.97); --sky-tint: rgb(140 146 152 / .14); --sun-shadow: rgb(58 38 20 / .14); }
 .entrance-plan[data-sky=rain] { --sky: saturate(.7) brightness(.9); --sky-tint: rgb(100 108 120 / .26); --sun-shadow: rgb(40 40 45 / .1); }
 .entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.96); --sky-tint: rgb(140 150 168 / .3); --sun-shadow: rgb(40 40 45 / .1); }
-.entrance-plan[data-night] { --dark: brightness(.74) saturate(.8); --dark-tint: rgb(30 36 66 / .42); --sun-shadow: rgb(0 0 0 / .16); }
+.entrance-plan[data-night] { --dark: brightness(.55) saturate(.72); --dark-tint: rgb(20 24 46 / .64); --sun-shadow: rgb(0 0 0 / .16); }
 /* 밤에도 서비스 안내인 건물 · 층 명패는 덜 어둡게 두고, 빗줄기는 어두운 하늘에서 보이도록 밝은 색으로 칠한다 */
 .entrance-plan[data-night] .plan-building > img { filter: var(--sky) brightness(.93); }
 .entrance-plan[data-night] .plan-note-text { filter: var(--sky) brightness(.93) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); }
