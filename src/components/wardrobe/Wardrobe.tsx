@@ -455,7 +455,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
-        <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow}>
+        {/* 찜한 옷 · 수거함에는 검색 · 필터 · 정렬 · 보기 전환이 듣지 않으므로 자리만 남기고 감춘다 */}
+        <div className="interior-toolbar building-tools" inert={isWindow || holdOpen || binOpen} aria-hidden={isWindow || holdOpen || binOpen} data-off={holdOpen || binOpen || undefined}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
           {/* 옷 검색: 오른쪽 도구 아이콘 앞 */}
