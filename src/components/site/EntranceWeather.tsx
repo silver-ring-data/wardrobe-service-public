@@ -2,7 +2,8 @@
 // 입구의 시계탑 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
 // 시계탑 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
 // 밤에는 시계탑 문자판에 불을 켜고, 눈이 오면 시계탑 · 안내판에 눈을 얹는다.
-import { useEffect, useState } from 'react';
+// 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨와 상관없이 날씨 · 밤 장면을 바꿔 볼 수 있게 한다.
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
 
@@ -10,11 +11,23 @@ const ART = '/interiors/';
 let asked: Promise<NowWeather | null> | null = null;
 const askWeather = () => (asked ??= entranceWeather().catch(() => null));
 
-/** 지금 날씨. 받기 전 · 받지 못했으면 null */
+/** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계탑 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
+type Preview = { sky: string; night: boolean } | null;
+let preview: Preview = null;
+const listeners = new Set<() => void>();
+const setPreview = (p: Preview) => { preview = p; listeners.forEach(f => f()); };
+const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
+const usePreview = () => useSyncExternalStore(subscribe, () => preview, () => null);
+/** 미리보기 날씨마다 보일 예시 기온 */
+const SAMPLE_TEMP: Record<string, number> = { 맑음: 18, 구름: 14, 비: 11, 눈: -2 };
+
+/** 지금 날씨. 받기 전 · 받지 못했으면 null. 미리보기 중이면 그 날씨로 바꿔 돌려준다 */
 function useWeather() {
   const [w, setW] = useState<NowWeather | null>(null);
+  const p = usePreview();
   useEffect(() => { let on = true; void askWeather().then(x => { if (on) setW(x); }); return () => { on = false; }; }, []);
-  return w;
+  if (!p) return w;
+  return { place: w?.place ?? '서울', sky: p.sky, temp: SAMPLE_TEMP[p.sky] ?? w?.temp ?? 0, day: !p.night };
 }
 /** 지금 시각. 화면이 열리기 전에는 null */
 function useNow() {
@@ -62,5 +75,34 @@ export function WeatherBoard() {
         <b>{w.temp}°</b>
       </span>}
     </span>
+  );
+}
+
+const SKIES = ['맑음', '구름', '비', '눈'] as const;
+
+/** 주인 전용 날씨 미리보기: 오른쪽 아래 버튼을 누르면 날씨 · 밤을 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
+export function WeatherPreview() {
+  const p = usePreview();
+  const [open, setOpen] = useState(false);
+  useEffect(() => () => setPreview(null), []);
+  const pick = (sky: string) => setPreview({ sky, night: p?.night ?? false });
+  return (
+    <div className="plan-preview" data-open={open || undefined}>
+      {open && <div className="plan-preview-panel" role="group" aria-label="날씨 미리보기">
+        <button type="button" className="plan-preview-chip" aria-pressed={!p} onClick={() => setPreview(null)}>지금 날씨</button>
+        {SKIES.map(sky => (
+          <button key={sky} type="button" className="plan-preview-chip" aria-pressed={p?.sky === sky} onClick={() => pick(sky)}>{sky}</button>
+        ))}
+        <button type="button" className="plan-preview-chip" aria-pressed={!!p?.night} disabled={!p}
+          onClick={() => p && setPreview({ ...p, night: !p.night })}>밤</button>
+      </div>}
+      <button type="button" className="plan-preview-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+          <circle cx="9" cy="9" r="3.2" /><path d="M9 2.5v1.4M9 14.1v1.4M2.5 9h1.4M14.1 9h1.4M4.4 4.4l1 1M12.6 12.6l1 1M4.4 13.6l1-1M12.6 5.4l1-1" />
+          <path d="M11 20.5h7.5a3.5 3.5 0 0 0 0-7 4.6 4.6 0 0 0-8.8 1.3A2.9 2.9 0 0 0 11 20.5z" fill="var(--white)" />
+        </svg>
+        날씨 미리보기
+      </button>
+    </div>
   );
 }
