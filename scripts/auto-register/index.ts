@@ -486,6 +486,8 @@ type Job = {
     appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
     /** 새 옷 맡기기에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도, Storage 경로) */
     photos?: string[];
+    /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
+    season?: string; summary?: Record<string, unknown>;
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean };
@@ -749,6 +751,49 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
     '[봐 달라는 코디]',
     ...pickLines(job.input.item_ids, wardrobe),
     ...(job.input.extras ?? []).map(e => `- (옷장에 없는 옷) ${e.slot}: ${e.name}`),
+    '',
+    '[주인의 말]',
+    job.input.question || '(따로 없음)',
+  ].join('\n');
+}
+
+/** 옷장 점검 (question, input.mode = 'checkup'): 맡기기 없이 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리로 나눠 답한다 */
+const CHECKUP_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['answer', 'checkup', 'item_ids', 'profile_changes'],
+  properties: {
+    answer: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA,
+    checkup: {
+      type: 'object', additionalProperties: false, required: ['worn', 'idle', 'gaps'],
+      properties: {
+        worn: { type: 'array', items: { type: 'string' } }, idle: { type: 'array', items: { type: 'string' } },
+        gaps: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['want', 'why'], properties: { want: { type: 'string' }, why: { type: 'string' } } } },
+      },
+    },
+  },
+};
+function checkupPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const season = job.input.season || '이번 계절';
+  return [
+    `너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 ${season} 옷장 점검을 맡겼다. 옷장 목록과 옷장 기록 숫자를 보고 ${season}에 입을 옷을 돌아본 뒤 JSON으로만 답한다. 새 코디를 짜거나 상품을 찾아 주지 않는다.`,
+    toneOf(job),
+    '',
+    '[규칙]',
+    `- ${season}에 입을 수 있는 옷(계절 칸이 ${season} · 사계절이거나 비어 있는 옷)만 본다. 다른 계절 옷은 말하지 않는다`,
+    '- answer: 총평 1~2문장 (해요체). 숫자를 하나 넣어 근거를 보인다(예: 「룩북에 한 번도 안 쓰인 옷이 12벌이에요」)',
+    '- checkup.worn: 잘 입으신 옷 1~3개. 룩북에 자주 쓰인 옷(summary.favorites)을 중심으로 왜 잘 맞는지 한 문장씩',
+    '- checkup.idle: 쉬고 있는 옷 0~3개. 룩북에 쓰이지 않은 옷(summary.unused) 가운데 이 계절 옷을 골라, 함께 입을 내 옷을 붙여 살리는 방법을 한 문장씩. 버리라고 하지 않는다',
+    '- checkup.gaps: 비어 있는 자리 0~3개. 입을 자리 × 계절로 보아 코디가 잘 완성되지 않는 곳(summary.outfits_by_season · 분류 수). want는 있으면 좋을 옷의 모습(색 · 길이 · 종류, 20자 이내 명사구, 예: 「베이지 미디 플리츠스커트」), why는 어느 자리 · 계절에 왜 필요한지와 같이 입을 내 옷 한두 벌. 옷장에 이미 비슷한 옷이 있으면 넣지 않는다',
+    '- 항목마다 한 문장(60자 안팎). 같은 옷을 여러 칸에 되풀이하지 않는다. 주인이 바라는 점을 적었으면 그것부터 다룬다',
+    `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다. held인 옷은 아직 사지 않은 옷이라 잘 입은 옷 · 쉬는 옷에 넣지 않는다`,
+    '- item_ids: worn · idle · gaps에서 가리킨 내 옷 id',
+    CARD_RULE,
+    '',
+    ...styleLines(style),
+    '',
+    ...wardrobeLines(wardrobe),
+    '',
+    '[옷장 기록 숫자] favorites = 룩북에 많이 쓰인 옷 id와 횟수, unused = 룩북에 한 번도 쓰이지 않은 옷 id(오래 산 순), outfits_by_season = 계절마다 (상의 × 하의 + 원피스) × 신발로 완성되는 코디 수',
+    JSON.stringify(job.input.summary ?? {}),
     '',
     '[주인의 말]',
     job.input.question || '(따로 없음)',
@@ -1160,8 +1205,9 @@ async function runJob(job: Job) {
       log(`작업 #${job.id} 이어서 묻기 시작`);
       const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as QuestionContext;
       const { items, style } = await wardrobe();
-      const critique = job.input.mode === 'critique';
-      const result = await codexJson<{ answer: string }>(critique ? critiquePrompt(job, items, style) : questionPrompt(job, ctx, items, style), [], critique ? CRITIQUE_SCHEMA : QUESTION_SCHEMA, work, 'question');
+      const mode = job.input.mode;
+      const [prompt, schema] = mode === 'critique' ? [critiquePrompt(job, items, style), CRITIQUE_SCHEMA] : mode === 'checkup' ? [checkupPrompt(job, items, style), CHECKUP_SCHEMA] : [questionPrompt(job, ctx, items, style), QUESTION_SCHEMA];
+      const result = await codexJson<{ answer: string }>(prompt, [], schema, work, 'question');
       await post({ action: 'done', kind: 'question', result });
       log(`작업 #${job.id} 완료`);
       return;

@@ -542,9 +542,14 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
  * 이어서 묻기의 답. answer는 한두 문장 결론, points는 짧은 항목(예전 답에는 없다).
  * 글 속 `{{옷 id}}`는 화면이 옷 칩으로 바꾼다(item-marks.ts). item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다)
  */
-export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview };
+export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; checkup?: CheckupReview };
 /** 내 코디 평가(input.mode = 'critique')의 잘된 점 · 개선할 점 · 그 외. 이때 points는 없다 */
 export type CritiqueReview = { good: string[]; improve: string[]; etc: string[] };
+/**
+ * 옷장 점검(input.mode = 'checkup')의 잘 입으신 옷 · 쉬고 있는 옷 · 비어 있는 자리. 이때 points는 없다.
+ * gaps의 want는 있으면 좋을 옷의 모습(종류 · 색 · 길이, 구매 상담의 첫 말이 된다), why는 입을 자리 × 계절과 같이 입을 내 옷
+ */
+export type CheckupReview = { worn: string[]; idle: string[]; gaps: { want: string; why: string }[] };
 
 export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const o = (raw ?? {}) as Record<string, unknown>;
@@ -555,9 +560,17 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const points = lines(o.points, 5);
   const rv = (o.review ?? null) as Record<string, unknown> | null;
   const review: CritiqueReview = { good: lines(rv?.good, 4), improve: lines(rv?.improve, 4), etc: lines(rv?.etc, 3) };
-  const said = [...review.good, ...review.improve, ...review.etc];
+  const ck = (o.checkup ?? null) as Record<string, unknown> | null;
+  const checkup: CheckupReview = {
+    worn: lines(ck?.worn, 3), idle: lines(ck?.idle, 3),
+    gaps: (Array.isArray(ck?.gaps) ? ck.gaps : []).map(g => (g ?? {}) as Record<string, unknown>)
+      .map(g => ({ want: str(g.want, 40), why: keepMarks(str(g.why, 200), ids) })).filter(g => g.want).slice(0, 3),
+  };
+  const said = [...review.good, ...review.improve, ...review.etc, ...checkup.worn, ...checkup.idle, ...checkup.gaps.map(g => g.why)];
   const item_ids = [...new Set([...(Array.isArray(o.item_ids) ? o.item_ids : []).map(Number), ...[answer, ...points, ...said].flatMap(markedIds)].filter(id => ids.has(id)))].slice(0, 8);
-  return { answer, ...(points.length ? { points } : {}), item_ids, ...(said.length ? { review } : {}) };
+  const hasReview = review.good.length + review.improve.length + review.etc.length > 0;
+  const hasCheckup = checkup.worn.length + checkup.idle.length + checkup.gaps.length > 0;
+  return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(hasCheckup ? { checkup } : {}) };
 }
 
 /** extras: 예시 옷 (input.fill이 example · mixed일 때만) */

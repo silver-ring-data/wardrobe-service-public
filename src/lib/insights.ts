@@ -122,3 +122,27 @@ export function computeInsights(all: Item[], lookItemIds: number[][], today = ne
     undatedSeason: shown.filter(it => ['top', 'bottom', 'dress', 'heels', 'casual'].includes(it.seg) && !seasonsOf(it).length).length,
   };
 }
+
+/** 옷장 점검이 볼 계절: 이번 계절(now) · 다음 계절(next). 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울로 본다 */
+export function checkupSeason(which: 'now' | 'next', today = new Date()): string {
+  const now = Math.floor(((today.getMonth() + 10) % 12) / 3);
+  return SEASONS[(now + (which === 'next' ? 1 : 0)) % 4];
+}
+
+/**
+ * 옷장 점검 의뢰에 함께 넘기는 옷장 기록 요약 (ai_jobs.input.summary). 작업자가 이 숫자와 옷장 목록을 함께 본다.
+ * 옷은 id로만 적는다 (이름 · 분류는 작업자가 옷장 목록에서 찾는다)
+ */
+export type CheckupSummary = {
+  season: string; looks: number; used_rate: number;
+  favorites: { id: number; count: number }[]; unused: number[];
+  outfits_by_season: Insights['outfitsBySeason']; categories: { label: string; count: number }[]; colors: { label: string; count: number }[];
+};
+export function checkupSummary(d: Insights, season: string): CheckupSummary {
+  const bars = (xs: Bar[], n: number) => xs.slice(0, n).map(({ label, count }) => ({ label, count }));
+  return {
+    season, looks: d.looks, used_rate: Math.round(d.usedRate * 100) / 100,
+    favorites: d.favorites.map(f => ({ id: f.item.id, count: f.count })), unused: d.unused.slice(0, 20).map(it => it.id),
+    outfits_by_season: d.outfitsBySeason, categories: bars(d.categories, 10), colors: bars(d.colors, 8),
+  };
+}

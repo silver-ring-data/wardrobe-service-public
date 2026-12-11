@@ -67,7 +67,7 @@ function titleOf(j: JobView): string {
     case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 판정` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
     case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '새 옷'} 맡기기`;
-    default: return '물어보기';
+    default: return i.mode === 'checkup' ? '옷장 점검' : '물어보기';
   }
 }
 
@@ -97,9 +97,11 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
       return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(j.src, '원본 사진') };
     default: return i.mode === 'critique'
       ? { text: '이 코디를 봐 주세요.', attach: [{ kind: 'look', label: '내 코디', ids: ids(i.item_ids), extras: cleanExtras(i.extras) }] }
-      : { text: str(i.question) };
+      : i.mode === 'checkup' ? { text: CHECKUP_SAID } : { text: str(i.question) };
   }
 }
+/** 옷장 점검을 맡기는 내 말 (리허설은 이 말로 예시 답을 고른다) */
+export const CHECKUP_SAID = '옷장 점검 부탁드려요.';
 /** 판정에 이의를 낸 말 (내 말풍선) */
 export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 판단해 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
@@ -235,11 +237,15 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
       // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)
-      // sections: 내 코디 평가의 잘된 점 · 개선할 점 · 그 외, of: 이어 물은 원래 의뢰 (다음 말도 그 결과에 이어진다)
-      const sections = r.review && ([['잘된 점', r.review.good], ['개선할 점', r.review.improve], ['그 외', r.review.etc]] as [string, string[]][])
-        .filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
+      // sections: 내 코디 평가의 잘된 점 · 개선할 점 · 그 외, 옷장 점검의 잘 입으신 옷 · 쉬고 있는 옷 · 비어 있는 자리
+      // wants: 옷장 점검의 비어 있는 자리에 있으면 좋을 옷 (구매 상담 버튼이 된다), of: 이어 물은 원래 의뢰 (다음 말도 그 결과에 이어진다)
+      const ck = r.checkup;
+      const parts = r.review ? [['잘된 점', r.review.good], ['개선할 점', r.review.improve], ['그 외', r.review.etc]] as [string, string[]][]
+        : ck ? [['잘 입으신 옷', ck.worn], ['쉬고 있는 옷', ck.idle], ['비어 있는 자리', ck.gaps.map(g => `${g.want}: ${g.why}`)]] as [string, string[]][] : undefined;
+      const sections = parts?.filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
+      const wants = ck?.gaps.map(g => g.want);
       const of = Number(j.input.parent_id) || undefined;
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections ? { sections } : {}), ...(of ? { of } : {}) };
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(wants?.length ? { wants } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, answer, ...fail];
