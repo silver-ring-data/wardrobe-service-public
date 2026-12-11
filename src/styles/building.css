@@ -434,6 +434,8 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-preview-toggle:hover, .plan-preview-chip:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
 .plan-preview[data-open] .plan-preview-toggle, .plan-preview-chip[aria-pressed=true] { background: var(--white); border-color: var(--wood); }
 .plan-preview-panel { display: flex; gap: 6px; padding: 8px; border-radius: 999px; background: rgb(255 255 255 / .6); box-shadow: 0 6px 18px rgb(58 38 20 / .12); animation: pane-in .2s ease backwards; }
+.plan-preview-row { display: flex; gap: 8px; }
+.plan-preview-toggle { text-decoration: none; }
 .plan-preview-gap { width: 1px; margin: 6px 4px; background: var(--line); }
 /* 건물의 층마다 누르는 자리(그 층 안내에 마우스를 올려도 같이 밝아진다. --t 위 · --h 높이 · --l 양옆 여백, 건물 그림 기준 %). 밝아지는 면(::before)은 건물 그림 전체 크기로 펼쳐 건물 모양으로 가린 뒤,
    그 층의 띠만 남겨 네모가 아니라 건물 윤곽을 따라 밝아진다 */
