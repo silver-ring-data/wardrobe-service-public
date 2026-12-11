@@ -23,8 +23,8 @@
 
 - 뒤에서 앞 순서: 구름 → 돌바닥 → 시계탑 → 나무 → 울타리 → 수풀 화단 → 가로등 → 건물 → 화분 · 벤치 · 날씨 안내판 → 명패.
 - 시계탑과 날씨 안내판 (이슈 #212, 2026-12-11, `EntranceWeather.tsx`):
-  - 시계탑(`entrance-clocktower-v1`)은 왼쪽 나무 뒤 먼 곳에 서서 문자판만 잎 위로 드러난다(높이 50cqh, 대비를 조금 낮춤). 바늘(`entrance-clocktower-hand-{hour,minute}-v1`)은 브라우저 시각으로 20초마다 돌린다.
-  - 날씨 안내판(`entrance-weather-board-v1`)은 오른쪽 벤치 바깥 옆 돌바닥에 서고, 종이 면에 지역 · 날씨 그림(`entrance-weather-icon-{clear,cloudy,rain,snow}-v1`)과 날씨 · 기온을 적는다.
+  - 시계탑(`entrance-clocktower-v1`)은 왼쪽 나무 뒤 먼 곳에 서서 문자판은 잎 위로 드러나고 밑동은 나무 줄기 뒤 땅에 닿는다(높이 78cqh, 대비를 조금 낮춤). 바늘(`entrance-clocktower-hand-{hour,minute}-v1`)은 브라우저 시각으로 20초마다 돌린다.
+  - 날씨 안내판(`entrance-weather-board-v1`)은 시계탑 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 서고, 종이 면에 지역 · 날씨 그림(`entrance-weather-icon-{clear,cloudy,rain,snow}-v1`)과 날씨 · 기온을 적는다.
   - 지금 날씨는 Open-Meteo에서 15분마다 받는다(`src/lib/weather.ts`의 `nowWeather`, 서버 액션 `src/app/entrance-actions.ts`). 주인은 내 정보의 사는 곳(비어 있으면 서울), 구경하는 사람은 서울 날씨를 본다. 받지 못하면 안내판 글자를 비운다.
   - 밤(날씨 서비스의 낮 · 밤, 받지 못하면 18시 ~ 6시)에는 시계탑 문자판에 불을 켜고(`-lit`), 눈이 오면 시계탑 · 안내판에 눈을 얹는다(`-snow`).
   - 시계와 날씨는 화면이 열린 뒤에 그린다(서버에서 그린 화면과 어긋나지 않게).
