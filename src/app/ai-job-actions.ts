@@ -3,7 +3,7 @@
 import { archiveMessage } from '@/lib/archive-error';
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
-import { getItems, imgUrl } from '@/lib/data';
+import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
@@ -15,6 +15,8 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
+import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
+import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
 
@@ -204,17 +206,26 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
 /**
  * 담당 스타일리스트에게 묻기. parentId가 있으면 받은 제안에 이어 묻고(원래 요청에 붙는다),
  * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다.
- * critique가 있으면 내 코디 평가다: 그 코디를 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외로 온다
+ * mode가 코디(item_ids)면 내 코디 평가다: 그 코디를 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외로 온다.
+ * mode가 { checkup }이면 옷장 점검이다: 점검 목적(계절 · 쓰임 · 전체)과 옷장 기록 요약(src/lib/insights.ts)을 함께 넘기고 답은 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리로 온다
  */
-export async function askConcierge(parentId: number | null, question: string, consult?: number, critique?: { item_ids: number[]; extras?: Extra[] }): Promise<Result & { id?: number }> {
+export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[] } | { checkup: CheckupFocus }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = question.trim().slice(0, 600);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
   try {
     if (parentId == null) {
       if (!consultOf(consult).consult) return { ok: false, error: '상담을 찾지 못했어요.' };
-      const extras = cleanExtras(critique?.extras);
-      const look = critique ? { mode: 'critique', item_ids: await wardrobeOrHeldIds(critique.item_ids, 10), ...(extras.length ? { extras } : {}) } : {};
+      if (mode && 'checkup' in mode) {
+        // 계절로 보면 season, 쓰임으로 보면 use를 넘긴다. now_season은 쓰임 · 전체 점검에서도 지금 계절을 함께 보도록 늘 넘긴다
+        const { season, use } = checkupScope(isCheckupFocus(mode.checkup) ? mode.checkup : 'now');
+        // 수거함에 둔 옷은 쉬는 옷으로 권하지 않도록 함께 넘긴다
+        const [{ items }, looks, misfits] = await Promise.all([getItems(), listLooks(), getMisfits()]);
+        const summary = checkupSummary(computeInsights(items, (looks ?? []).map(l => l.item_ids ?? []), misfits), season, misfits);
+        return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, mode: 'checkup', season, ...(use ? { use } : {}), now_season: checkupSeason('now'), summary }) };
+      }
+      const extras = cleanExtras(mode?.extras);
+      const look = mode ? { mode: 'critique', item_ids: await wardrobeOrHeldIds(mode.item_ids, 10), ...(extras.length ? { extras } : {}) } : {};
       return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look }) };
     }
     const parent = await getJob(parentId);

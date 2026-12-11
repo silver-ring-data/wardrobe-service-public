@@ -136,3 +136,53 @@ export function computeInsights(all: Item[], lookItemIds: number[][], records: M
     },
   };
 }
+
+/**
+ * 옷장 점검의 목적: 계절(이번 · 다음 계절), 쓰임(출근 · 주말 · 모임), 옷장 전체.
+ * 화면(고르는 버튼 · 내 말)과 서버(작업 입력)가 같이 쓴다
+ */
+export const CHECKUP_FOCUS = ['now', 'next', 'work', 'weekend', 'event', 'all'] as const;
+export type CheckupFocus = (typeof CHECKUP_FOCUS)[number];
+const USE_LABEL: Partial<Record<CheckupFocus, string>> = { work: '출근 · 일', weekend: '주말 · 나들이', event: '모임 · 행사' };
+export const isCheckupFocus = (x: unknown): x is CheckupFocus => (CHECKUP_FOCUS as readonly unknown[]).includes(x);
+/** 점검 범위: 계절로 보면 season, 쓰임으로 보면 use, 옷장 전체면 둘 다 빈 글자 */
+export function checkupScope(f: CheckupFocus, today = new Date()): { season: string; use: string } {
+  return { season: f === 'now' || f === 'next' ? checkupSeason(f, today) : '', use: USE_LABEL[f] ?? '' };
+}
+/** 고르는 버튼의 이름 (「이번 계절 · 겨울」 「출근 · 일」 「옷장 전체」) */
+export function checkupFocusLabel(f: CheckupFocus, today = new Date()): string {
+  const { season, use } = checkupScope(f, today);
+  return season ? `${f === 'now' ? '이번' : '다음'} 계절 · ${season}` : use || '옷장 전체';
+}
+/** 골랐을 때의 내 말 */
+export function checkupFocusSaid(f: CheckupFocus, today = new Date()): string {
+  const { season, use } = checkupScope(f, today);
+  return season ? `${f === 'now' ? '이번' : '다음'} 계절(${season}) 옷장을 봐 주세요.` : use ? `${use}에 입을 옷을 봐 주세요.` : '옷장 전체를 봐 주세요.';
+}
+
+/** 옷장 점검이 볼 계절: 이번 계절(now) · 다음 계절(next). 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울로 본다 */
+export function checkupSeason(which: 'now' | 'next', today = new Date()): string {
+  const now = Math.floor(((today.getMonth() + 10) % 12) / 3);
+  return SEASONS[(now + (which === 'next' ? 1 : 0)) % 4];
+}
+
+/**
+ * 옷장 점검 의뢰에 함께 넘기는 옷장 기록 요약 (ai_jobs.input.summary). 작업자가 이 숫자와 옷장 목록을 함께 본다.
+ * 옷은 id로만 적는다 (이름 · 분류는 작업자가 옷장 목록에서 찾는다).
+ * 수거함에 둔 옷은 unused에서 빠지고(computeInsights에 records를 넘긴다), resting에 안 입는 까닭과 함께 따로 적어 점검에서 권하지 않게 한다
+ */
+export type CheckupSummary = {
+  season: string; looks: number; used_rate: number;
+  favorites: { id: number; count: number }[]; unused: number[];
+  outfits_by_season: Insights['outfitsBySeason']; categories: { label: string; count: number }[]; colors: { label: string; count: number }[];
+  resting: { id: number; why: string[] }[];
+};
+export function checkupSummary(d: Insights, season: string, records: Misfit[] = []): CheckupSummary {
+  const bars = (xs: Bar[], n: number) => xs.slice(0, n).map(({ label, count }) => ({ label, count }));
+  return {
+    season, looks: d.looks, used_rate: Math.round(d.usedRate * 100) / 100,
+    favorites: d.favorites.map(f => ({ id: f.item.id, count: f.count })), unused: d.unused.slice(0, 20).map(it => it.id),
+    outfits_by_season: d.outfitsBySeason, categories: bars(d.categories, 10), colors: bars(d.colors, 8),
+    resting: records.filter(inBin).slice(0, 30).map(m => ({ id: m.clothes_id as number, why: binOf(m) })),
+  };
+}
