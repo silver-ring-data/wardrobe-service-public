@@ -368,12 +368,14 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-bench { bottom: calc(var(--base) - 2cqh); height: 11cqh; }
 .plan-bench.is-left { right: calc(50% + 33cqh); }
 .plan-bench.is-right { left: calc(50% + 33cqh); }
-/* 시계탑(entrance-clocktower-v1, 300×1200, 문자판 중심 150 · 487): 왼쪽 나무 뒤 먼 곳에 서서, 문자판이 잎 위로 드러나고 밑동은 나무 줄기 뒤 땅에 닿는다.
-   멀리 있으므로 대비를 조금 낮춘다. 덧그림(밤 불빛 · 눈)은 같은 자리에 겹치고, 바늘(12×64, 축 6 · 58)은 문자판 중심을 축으로 돈다 */
-.plan-tower { position: absolute; left: calc(50% - 78cqh); translate: -50% 0; bottom: calc(var(--base) + 6cqh); height: 78cqh; aspect-ratio: 1 / 4; filter: var(--scene) contrast(.9) brightness(1.03); pointer-events: none; }
-.plan-tower img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.plan-tower .plan-tower-hand { left: 48%; top: 35.75%; width: 4%; height: 5.33%; transform-origin: 50% 90.625%; }
-/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계탑 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다 */
+/* 공원 기둥 시계(entrance-parkclock-v1, 200×760, 받침 바닥이 아래 끝, 문자판 중심 100 · 134 · 지름 160): 왼쪽 나무 앞 돌바닥에 가로등과 같은 거리로 선다.
+   덧그림(밤 불빛 · 눈)은 같은 자리에 겹친다. 바늘은 문자판 중심을 축으로 돈다: 시침 20×58(축 10 · 48, 좌상단 90 · 86), 분침 20×78(축 10 · 68, 좌상단 90 · 66) */
+.plan-clock { position: absolute; left: calc(50% - 78cqh); translate: -50% 0; bottom: calc(var(--base) - 1cqh); height: 34cqh; aspect-ratio: 200 / 760; filter: var(--scene) var(--contact) var(--cast); --cast: drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
+.plan-clock img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-clock .plan-clock-hand { left: 45%; width: 10%; }
+.plan-clock .plan-clock-hand.is-hour { top: 11.316%; height: 7.632%; transform-origin: 50% 82.759%; }
+.plan-clock .plan-clock-hand.is-minute { top: 8.684%; height: 10.263%; transform-origin: 50% 87.179%; }
+/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다 */
 .plan-board { position: absolute; left: calc(50% - 60cqh); bottom: calc(var(--base) - 2.5cqh); height: 13cqh; aspect-ratio: 4 / 5; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); }
 .plan-board > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plan-board-text { position: absolute; left: 10%; top: 18.3%; width: 80%; height: 53.3%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqh; color: #5a4636; text-align: center; line-height: 1.15; }
