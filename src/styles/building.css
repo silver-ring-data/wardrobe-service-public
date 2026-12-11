@@ -296,6 +296,9 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
 html { scrollbar-gutter: stable; }
 /* 옷 검색: 도구 아이콘 앞. 탭 아래 가운데 줄에 넉넉히 둔다. 좁은 화면에서는 필터를 펼치면 그 자리를 필터에 내준다(PC는 필터가 아래 줄에 뜬다) */
 .building-layout .building-search { width: 380px; height: 34px; margin-right: 8px; }
+/* 도구 줄(검색 · 필터 · 정렬 · 보기 전환)은 벽 위에 뜨므로 모두 상단 메뉴와 같은 종이색 면과 얇은 선을 둔다(흰 면은 벽 위에서 너무 밝다) */
+.building-tools :is(.building-search, .tool-modes) { background: var(--paper); }
+.building-tools .tool-icon { border: 1px solid var(--line); background: var(--paper); }
 @media (max-width: 999px) { .boutique-controls[data-filter-open=true] .building-search { display: none; } }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */
