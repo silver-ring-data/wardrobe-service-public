@@ -55,10 +55,10 @@ export function ParkClock() {
       <img src={`${ART}entrance-parkclock-v1.webp`} alt="" draggable={false} />
       {isNight(w, now) && <img src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" draggable={false} />}
       {w?.sky === '눈' && <img src={`${ART}entrance-parkclock-v1-snow.webp`} alt="" draggable={false} />}
-      {now && <>
+      {now && <span className="plan-clock-hands">
         <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
         <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
-      </>}
+      </span>}
     </span>
   );
 }

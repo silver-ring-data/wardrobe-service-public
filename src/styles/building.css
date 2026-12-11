@@ -368,10 +368,12 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-bench { bottom: calc(var(--base) - 2cqh); height: 11cqh; }
 .plan-bench.is-left { right: calc(50% + 33cqh); }
 .plan-bench.is-right { left: calc(50% + 33cqh); }
-/* 공원 기둥 시계(entrance-parkclock-v1, 200×760, 받침 바닥이 아래 끝, 문자판 중심 100 · 134 · 지름 160): 왼쪽 나무 앞 돌바닥에 가로등과 같은 거리로 선다.
+/* 공원 기둥 시계(entrance-parkclock-v1, 200×760, 받침 바닥이 아래 끝, 문자판 중심 100 · 134 · 지름 160): 왼쪽 나무 줄기 오른쪽, 날씨 안내판 옆 돌바닥에 가로등과 같은 거리로 선다.
+   밤 덧그림(-lit)은 노란 기를 덜어 날씨 안내판 종이와 같은 아이보리 불빛으로 맞췄다.
    덧그림(밤 불빛 · 눈)은 같은 자리에 겹친다. 바늘은 문자판 중심을 축으로 돈다: 시침 20×58(축 10 · 48, 좌상단 90 · 86), 분침 20×78(축 10 · 68, 좌상단 90 · 66) */
-.plan-clock { position: absolute; left: calc(50% - 78cqh); translate: -50% 0; bottom: calc(var(--base) - 1cqh); height: 34cqh; aspect-ratio: 200 / 760; filter: var(--scene) var(--contact) var(--cast); --cast: drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
+.plan-clock { position: absolute; left: calc(50% - 67cqh); translate: -50% 0; bottom: calc(var(--base) - 1cqh); height: 34cqh; aspect-ratio: 200 / 760; filter: var(--scene) var(--contact) var(--cast); --cast: drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
 .plan-clock img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-clock .plan-clock-hands { position: absolute; inset: 0; filter: drop-shadow(.12cqh .22cqh .12cqh rgb(58 38 20 / .38)); }
 .plan-clock .plan-clock-hand { left: 45%; width: 10%; }
 .plan-clock .plan-clock-hand.is-hour { top: 11.316%; height: 7.632%; transform-origin: 50% 82.759%; }
 .plan-clock .plan-clock-hand.is-minute { top: 8.684%; height: 10.263%; transform-origin: 50% 87.179%; }
