@@ -3,6 +3,7 @@
 
 /* 찜한 옷 · 수거함을 펼치면 옷장 화면 전체를 종이 면으로 덮는다(진열 벽의 벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
 .building-layout:has(.hold-shelf){background:var(--paper)}
+.building-tools[data-off]{visibility:hidden}
 .hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
 .hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
 .hold-head h2{margin:4px 0 6px;font:30px 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink)}
@@ -26,16 +27,9 @@
 /* 수거함 (BinShelf.tsx): 옷장의 보기 방식을 따른다. 바둑판은 찜한 옷 카드와 같은 폭의 카드, 표는 사진 · 이름 · 분류 · 이유 · 맞지 않는 곳 · 메모 · 상태 줄. 이유는 수거함 색 딱지 */
 .bin-row h3 small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
 .bin-lead{margin:2px 0 10px;font-size:11.5px;color:var(--muted)}
-.bin-photo{height:180px;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.bin-photo{display:flex;align-items:center;justify-content:center;overflow:hidden}
 .bin-photo img{max-width:100%;max-height:100%;object-fit:contain}
-.hold-row .bin-cards li{padding:10px;border:1px solid var(--line);background:var(--white);font-size:12px}
-.bin-cards .bin-name{line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.bin-cards small{font-size:11px;color:var(--muted);line-height:1.5}
-.bin-cards .bin-note{color:var(--ink)}
-.bin-reasons{display:flex;flex-wrap:wrap;gap:4px}
-.bin-reasons b{padding:1px 7px;border:1px solid color-mix(in srgb,var(--misfit) 45%,transparent);background:color-mix(in srgb,var(--misfit) 8%,transparent);font-weight:400;font-size:11px;color:var(--misfit)}
 .bin-actions{display:flex;gap:14px}
-.bin-cards .bin-actions{margin-top:auto;padding-top:4px;justify-content:center}
 .bin-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
 /* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 다섯 칸 · 맞지 않는 곳 · 메모 · 상태 · 할 일 */
 .bin-table .c-photo{width:76px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
