@@ -5,6 +5,7 @@
 // 장면 전체의 날씨(흐린 하늘 · 비 · 눈)와 하늘빛(새벽 · 노을 · 밤, entrance-light.ts)은 WeatherScene이 입구에 달아 CSS로 바꾼다.
 // 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각과 상관없이 날씨와 때를 바꿔 볼 수 있게 한다.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
 import { lightAt, previewNow, PREVIEW_TIMES, type PreviewTime } from './entrance-light';
@@ -212,7 +213,7 @@ function nearestTime(now: number, rise: number | null, set: number | null): Prev
   return TIMES.reduce((a, b) => (gap(b) < gap(a) ? b : a));
 }
 
-/** 주인 전용 날씨 미리보기: 오른쪽 아래 버튼을 누르면 날씨와 때(새벽 · 낮 · 노을 · 저녁 · 밤)를 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
+/** 주인 전용 도구: 오른쪽 아래에 컨시어지 리허설로 가는 버튼과 날씨 미리보기를 둔다. 날씨 미리보기 버튼을 누르면 날씨와 때(새벽 · 낮 · 노을 · 저녁 · 밤)를 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
 export function WeatherPreview() {
   const p = usePreview(), real = useRealWeather(), now = useNow();
   const [open, setOpen] = useState(false);
@@ -232,6 +233,13 @@ export function WeatherPreview() {
           <button key={time} type="button" className="plan-preview-chip" aria-pressed={!!p && p.time === time} onClick={() => setPreview({ ...base, time })}>{time}</button>
         ))}
       </div>}
+      <div className="plan-preview-row">
+      <Link className="plan-preview-toggle" href="/ai/rehearsal">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
+          <path d="M4 17h16M5.5 17a6.5 6.5 0 0 1 13 0M12 10.5V8.5M10.5 8.5h3M3 20h18" />
+        </svg>
+        컨시어지 리허설
+      </Link>
       <button type="button" className="plan-preview-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>
           <circle cx="9" cy="9" r="3.2" /><path d="M9 2.5v1.4M9 14.1v1.4M2.5 9h1.4M14.1 9h1.4M4.4 4.4l1 1M12.6 12.6l1 1M4.4 13.6l1-1M12.6 5.4l1-1" />
@@ -239,6 +247,7 @@ export function WeatherPreview() {
         </svg>
         날씨 미리보기
       </button>
+      </div>
     </div>
   );
 }
