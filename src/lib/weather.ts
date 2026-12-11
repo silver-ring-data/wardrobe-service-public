@@ -62,19 +62,22 @@ export async function dayWeather(date: string, place: string): Promise<DayWeathe
   }
 }
 
-export type NowWeather = { place: string; sky: string; temp: number; day: boolean };
+/** rise · set은 오늘 해 뜨는 · 지는 시각(밀리초 시각). 받지 못하면 null */
+export type NowWeather = { place: string; sky: string; temp: number; day: boolean; rise: number | null; set: number | null };
 
-/** 지금 날씨 (입구의 날씨 안내판 · 시계탑). 15분마다 새로 받는다. 찾지 못하면 null */
+/** 지금 날씨 (입구의 날씨 안내판 · 공원 시계 · 하늘빛). 15분마다 새로 받는다. 찾지 못하면 null */
 export async function nowWeather(place: string): Promise<NowWeather | null> {
   if (!place.trim()) return null;
   try {
     const at = await geocode(place.trim().slice(0, 40));
     if (!at) return null;
-    const r = await getJson(`${FORECAST}?latitude=${at.lat}&longitude=${at.lon}&current=temperature_2m,weather_code,is_day&timezone=auto`, 900) as
-      { current?: { temperature_2m?: number; weather_code?: number; is_day?: number } };
+    const r = await getJson(`${FORECAST}?latitude=${at.lat}&longitude=${at.lon}&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset&forecast_days=1&timezone=auto`, 900) as
+      { current?: { temperature_2m?: number; weather_code?: number; is_day?: number }; utc_offset_seconds?: number; daily?: { sunrise?: string[]; sunset?: string[] } };
     const c = r.current;
     if (typeof c?.temperature_2m !== 'number') return null;
-    return { place: at.name, sky: skyOf(c.weather_code ?? 0), temp: Math.round(c.temperature_2m), day: c.is_day !== 0 };
+    // 해 뜨고 지는 시각은 그 지역 시각 글자(「2026-12-12T07:43」)로 오므로, 지역 시차를 빼 밀리초 시각으로 바꾼다
+    const at0 = (t?: string) => { const ms = t ? Date.parse(`${t}Z`) - (r.utc_offset_seconds ?? 0) * 1000 : NaN; return Number.isFinite(ms) ? ms : null; };
+    return { place: at.name, sky: skyOf(c.weather_code ?? 0), temp: Math.round(c.temperature_2m), day: c.is_day !== 0, rise: at0(r.daily?.sunrise?.[0]), set: at0(r.daily?.sunset?.[0]) };
   } catch (e) {
     console.error('[weather]', e);
     return null;
