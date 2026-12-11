@@ -173,6 +173,18 @@ export function Insights({ data }: { data: Data }) {
           <Chips items={data.unused.slice(0, 12).map(item => ({ item, note: item.bought_at ? `${item.bought_at.slice(0, 7).replace('-', '.')} 구매` : undefined }))} onOpen={peek.open} note="진열한 옷을 모두 코디에 쓰셨어요." />
         </section>
       </div>
+
+      {/* 안 입게 된 이유: 옷장 수거함 · 폐기 · 반품 기록 (이슈 #180) */}
+      <div className="ins-grid is-two">
+        <section className="ins-card">
+          <h2>안 입게 된 이유 <small>쉬는 옷 {data.retired.resting} · 폐기 {data.retired.discarded} · 반품 {data.retired.returned}</small></h2>
+          <Bars bars={data.retired.reasons} total={data.retired.records} empty="수거함에 맡긴 옷이 아직 없어요." />
+        </section>
+        <section className="ins-card">
+          <h2>사이즈가 맞지 않았던 곳</h2>
+          <Bars bars={data.retired.fit} total={data.retired.records} empty="맞지 않았던 곳을 적은 기록이 없어요." />
+        </section>
+      </div>
       {peek.dialog}
     </main>
   );
