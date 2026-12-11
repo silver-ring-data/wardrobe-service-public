@@ -518,23 +518,23 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 서랍 위 칸: 진열 벽 대신 진열 자리에 띄우는 옷장 공용 화면 셋. 찜한 옷(찜한 옷 표), 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180),
           옷장 기록(가진 옷의 스타일 · 계절별 수 같은 통계, /insights 주소로도 열린다. 컨시어지 고객 카드에는 싣지 않고 여기서 본다).
-          층과 상관없는 옷장 공용 화면이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 두고, 세 칸을 나란히 세운다.
-          칸마다 아이콘 · 이름 · 수(옷장 기록은 가진 옷 수)만 둔다. 서랍을 닫아도 남는다 */}
+          층과 상관없는 옷장 공용 화면이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 두고, 세 버튼을 나란히 둔다.
+          버튼마다 아이콘 · 이름 · 수(옷장 기록은 가진 옷 수)만 둔다. 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
           <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => togglePane('held')}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19.5s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
-            <span className="intake-name">찜</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 19.5s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
+            찜
             <b className="intake-count">{held.length}</b>
           </button>
           <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => togglePane('bin')}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 8h16l-1.5 11.5h-13zM3 8l2.5-3.5h13L21 8M9.5 12h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span className="intake-name">수거함</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 8h16l-1.5 11.5h-13zM3 8l2.5-3.5h13L21 8M9.5 12h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            수거함
             <b className="intake-count">{misfitIds.size}</b>
           </button>
           <button type="button" className="intake-button" data-kind="stats" aria-pressed={statsOpen} aria-label={`옷장 기록 (가진 옷 ${visible.length}벌)`} onClick={() => togglePane('stats')}>
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            <span className="intake-name">옷장 기록</span>
+            <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            옷장 기록
             <b className="intake-count">{visible.length}</b>
           </button>
         </div>
