@@ -2741,7 +2741,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       <time>{m.sentAt ?? m.at}</time>
                     </div>
                   </div>}
-                  {/* 준비 중: 시스템 줄 대신 그 작업실 직원이 일하는 그림과 하는 일 한 줄 (맡긴 직후에는 같은 그림을 흐리게) */}
+                  {/* 준비 중: 시스템 줄 대신 그 작업실 직원이 일하는 그림과 하는 일 한 줄 (작업 중에는 두 자세를 번갈아 보여 움직이게, 맡긴 직후에는 첫 자세를 흐리게) */}
                   {/* 결과 없이 실패한 의뢰: 까닭과 다시 맡기기 */}
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
@@ -2750,7 +2750,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
-                    <img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />
+                    <span className="working-pose"><img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />{m.state === 'working' && <img className="pose-b" src={`/interiors/consult-working-${m.dept}-b-v1.webp`} alt="" />}</span>
                     <p><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
                       <small>{m.state === 'working' ? `${m.startAt ?? m.at}부터 · ${speak('보통 몇 분 걸려요')}` : '곧 시작해요'}</small></p>
                   </div>}

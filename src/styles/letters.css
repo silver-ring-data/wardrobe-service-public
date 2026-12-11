@@ -604,8 +604,13 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .card-rows s { color: var(--muted); }
 /* 부서가 준비하는 동안: 작업실 그림 + 하는 일 한 줄 */
 .working-card { margin-left: 42px; display: flex; align-items: center; gap: 14px; }
-.working-card img { width: 120px; height: 90px; object-fit: contain; }
+.working-card .working-pose { position: relative; flex: none; width: 120px; height: 90px; }
+.working-card img { width: 120px; height: 90px; object-fit: contain; display: block; }
 .working-card[data-state=sent] img { opacity: .6; }
+/* 작업 중: 같은 자리의 두 번째 자세(팔 · 도구만 다름)를 0.6초마다 켜고 꺼서 일하는 동작으로 보인다 */
+.working-card .pose-b { position: absolute; inset: 0; opacity: 0; animation: working-pose 1.2s steps(1, end) infinite; }
+@keyframes working-pose { 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .working-card .pose-b { animation: none; } }
 .working-card p { margin: 0; display: grid; gap: 2px; }
 .working-card b { font-weight: 400; font-size: 13px; color: var(--ink); }
 .working-card small { font-size: 11px; color: var(--muted); }
