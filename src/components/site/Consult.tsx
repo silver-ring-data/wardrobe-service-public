@@ -386,7 +386,16 @@ const ANCHOR_GAP = 24;
 const PEN_EDGE = 16;
 /** 작업 목차 탭의 표식과 이름 (프레싱 룸은 상품컷 · 수선으로 나눈다) */
 const TAB_ICON: Record<Dept, TaskTab['icon']> = { pressing: 'pressing', atelier: 'outfit', studio: 'look_image', private: 'purchase' };
-const TAB_LABEL: Record<Dept, string> = { pressing: '상품컷', atelier: '코디', studio: '착샷', private: '상담' };
+/** 작업 목차 탭의 상담 종류 (기능 메뉴의 이름) */
+const tabKind = (m: Extract<Msg, { by: 'dept' }>) => m.letter ? FLOWS[m.letter].label : m.dept === 'pressing' ? FLOWS[m.repair ? 'repair' : 'pressing'].label : FLOWS[m.dept].label;
+/** 상담 종류마다 탭 제목으로 먼저 쓸 조건 행 (없으면 첫 조건) */
+const TAB_ROWS = ['점검 목적', '코디', '행사', '장소', '메모', '판정할 옷', '후보', '맡길 옷', '요청 사항', '요청'];
+/** 작업 목차 탭의 제목: 나중에 찾기 쉽게 결과 이름(코디 · 착샷 · 옷 이름)을, 결과 전에는 맡긴 조건에서 짓는다. 「고른 갈래 → 답」은 답만 */
+const tabTitle = (m: Extract<Msg, { by: 'dept' }>) => {
+  if (m.result) return m.result.type === 'look' ? m.result.looks[0].title : resultTitle(m.result);
+  const row = TAB_ROWS.map(k => m.ask.find(([n, v]) => n === k && v)).find(Boolean) ?? m.ask.find(([, v]) => v);
+  return row ? row[1].split(' → ').at(-1)! : DEPTS[m.dept].ko;
+};
 /** 깃털 세 토막(펜촉 쪽 → 끝)이 마디에서 꺾이는 정도. 마디마다 더해지므로 끝으로 갈수록 많이 휜다 */
 const QUILL_BEND = [.5, .8, 1.1];
 /** 깃털펜이 움직일 때 깃대는 그대로 두고 깃털이 휘청였다가 잦아든다. 끝 토막일수록 많이, 조금씩 늦게 흔들린다.
@@ -2460,11 +2469,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   // 편지로 답하는 일(내 코디 평가 · 옷장 점검)은 의뢰서가 끝나도 담당의 편지가 올 때까지 준비 중이다
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
-      at: i, key: `d${i}`, icon: TAB_ICON[m.dept], label: m.letter ? (m.letter === 'checkup' ? '점검' : '평가') : m.dept === 'pressing' ? (m.repair ? '수선' : '상품컷') : TAB_LABEL[m.dept],
+      at: i, key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
       state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
-      title: m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko,
+      title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
     }]),
-    ...(talk.draft ? [{ at: null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: '작성 중', state: 'work' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
+    ...(talk.draft ? [{ at: null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'work' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
       // 단계 지도: 단계마다 그 단계를 마지막으로 물은 말풍선으로 간다 (아직 묻지 않은 단계는 누를 수 없다)
       steps: talk.draft.flow === 'details' ? undefined : stageStates(talk.draft, lastMsg?.by === 'stylist' ? lastMsg.step : undefined).map(st => ({
         label: st.label, state: st.state, at: (k => (k >= 0 ? k : null))(talk.msgs.findLastIndex(x => x.by === 'stylist' && !!x.step && (st.label === '확인' ? x.step === 'confirm' || CONFIRM_STEPS.includes(x.step as StepKind) : st.steps.includes(x.step as StepKind)))),
