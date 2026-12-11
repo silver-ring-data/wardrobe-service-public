@@ -197,7 +197,7 @@ PC 작업자는 착샷·상품컷을 **한 번만** 만들어 검수한다([adr/
 | 그림 | 파일 | 쓰는 법 |
 |---|---|---|
 | 작업실 장면 (예전 방 네 칸 `/ai/classic`) | `concierge-room-{pressing,atelier,studio,private}-{idle,work-back,work-b}-v1` | 320×240 → 160×120. `work-b`는 `work-back`에서 손 · 도구만 바꾼 두 번째 자세 |
-| 상담의 준비 중 그림 | `consult-working-{pressing,atelier,studio,private}-v1` · 두 번째 자세 `-b-v1` | 240×180 → 120×90. 무대의 실사 직원이 다림질 · 옷 고르기 · 촬영 · 돋보기로 살피는 모습. 작업 중에는 같은 원점의 두 자세(팔 · 도구만 다름)를 0.6초마다 번갈아 보인다. 맡긴 직후(곧 시작해요)는 첫 자세를 흐리게. 아틀리에 한 장을 코디 추천 · 코디 평가 · 옷장 점검에 같이 쓴다 (2026-12-12) |
+| 상담의 준비 중 그림 | `consult-working-{pressing,atelier,studio,private}-v1` · 두 번째 자세 `-b-v1` | 240×180 → 180×135 (2026-12-12 1.5배로 키움). 무대의 실사 직원이 다림질 · 옷 고르기 · 촬영 · 돋보기로 살피는 모습. 작업 중에는 같은 원점의 두 자세(팔 · 도구만 다름)를 0.6초마다 번갈아 보인다. 맡긴 직후(곧 시작해요)는 첫 자세를 흐리게. 아틀리에 한 장을 코디 추천 · 코디 평가 · 옷장 점검에 같이 쓴다 (2026-12-12) |
 | 작업실 직원 얼굴 | `consult-staff-face-{squirrel,fox,raccoon,owl}-v1` | 96×96 → 지름 34px, 작업실 결과 말풍선 왼쪽 동그라미(스타일리스트 얼굴과 같은 크기 · 자리) (2026-12-12) |
 | 리본에 거는 물건 | `concierge-mount-{press-hanger,atelier-order,atelier-bag,studio-polaroid,studio-print,private-card}-v1` | 260×332. 매다는 점은 `MOUNT_HOOK`, 사진 창 위치는 `MOUNT_WIN`(`AiDesk.tsx`) |
 | 판정 도장 · 우편 소인 | `concierge-verdict-mask-v1` · `concierge-postmark-mask-v1` | 테두리만 `mask`로 쓰고 색은 상태 색, 글자는 코드 |
