@@ -201,15 +201,14 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 
 /* 옷장 메뉴 두 줄: 위는 중분류 탭(상단 메뉴에 매달린 종이 탭), 그 아래 가운데에 옷 검색 · 필터 · 정렬 · 보기 전환.
    도구는 옷장 진열에만 듣기 때문에 진열을 따라 탭 아래에 둔다(2026-12-11, 예전에는 오른쪽 끝) */
-body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
-/* 진열 벽 · 표 보기에서는 탭 아래에 도구 줄이 한 줄 더 붙는다. 표 보기는 탭이 없어도 탭 자리를 비워 두어,
-   보기를 바꿔도 도구 줄이 같은 자리에 머문다(찜한 옷 · 수거함은 도구를 감춘다) */
-body[data-page=wardrobe]:has(.building-layout):not(:has(.hold-shelf)) { --building-menu: 88px; }
-body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
+/* 탭이 없는 화면(표 보기 · 찜한 옷 · 수거함 · 옷장 기록)도 탭 자리를 비워 두고, 도구 줄은 감춰도 자리를 남겨
+   화면을 바꿔도 메뉴 높이와 아래 내용의 시작 높이가 같게 둔다 */
+body[data-page=wardrobe]:has(.building-layout) { --building-menu: 88px; }
+body[data-page=wardrobe] .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
 .building-layout .boutique-controls { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 /* 서랍 위 칸: 서랍과 같은 폭 · 흰 면 · 그림자. 서랍 윗변(층 줄 + 192px)과 14px 띄운다 */
 .building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 14px); width: var(--room-w); height: 164px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 0 22px 0 26px; border-radius: 28px 0 0 28px; background: var(--white); box-shadow: -6px 4px 14px rgb(60 40 20 / .18); }
-/* 찜 · 수거함 줄: 왼쪽은 도구 줄의 옷장 기록과 같은 둥근 버튼(아이콘은 액자 물들임 색 --held · --misfit), 오른쪽은 최근 옷 사진 넷 */
+/* 찜 · 수거함 줄: 왼쪽은 도구 줄의 옷장 기록과 같은 둥근 버튼(아이콘은 액자 물들임 색 --held · --misfit), 오른쪽은 단계 · 이유별 수 */
 .intake-button { --tone: var(--held); display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 8px 6px 0; border: 0; border-radius: 14px; background: none; text-align: left; cursor: pointer; transition: background .2s; }
 .intake-button[data-kind=misfit] { --tone: var(--misfit); }
 .intake-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; width: 112px; height: 34px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); color: var(--ink); font: 12px/1 'Noto Sans KR', sans-serif; white-space: nowrap; }
@@ -217,10 +216,8 @@ body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empt
 .intake-pill b { margin-left: auto; font: 500 12px/1 'Noto Sans KR', sans-serif; color: var(--tone); }
 .intake-button:hover .intake-pill, .intake-button:focus-visible .intake-pill { border-color: var(--wood-light); }
 .intake-button[aria-pressed=true] .intake-pill { border-color: var(--tone); background: color-mix(in srgb, var(--tone) 12%, var(--paper)); }
-.intake-thumbs { display: flex; gap: 6px; min-width: 0; }
-.intake-thumbs i { width: 36px; height: 44px; border-radius: 6px; background: var(--paper); overflow: hidden; }
-.intake-thumbs img { width: 100%; height: 100%; object-fit: contain; padding: 3px; box-sizing: border-box; }
-.intake-thumbs small { color: var(--muted); font-size: 11px; }
+.intake-tally { display: flex; flex-wrap: wrap; gap: 4px 12px; min-width: 0; color: var(--muted); font: 11px/1.4 'Noto Sans KR', sans-serif; }
+.intake-tally b { font-weight: 500; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .intake-button { transition: none; } }
 .building-layout .building-tools {
   order: 1; position: relative; z-index: 2;
@@ -308,6 +305,7 @@ html { scrollbar-gutter: stable; }
 .building-tools .tool-pill { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 15px 0 12px; margin: 0 6px; border: 1px solid var(--line); border-radius: 17px; background: var(--paper); color: var(--ink); font: 12px/1 'Noto Sans KR', sans-serif; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .building-tools .tool-pill svg { flex: none; color: var(--wood); }
 .building-tools .tool-pill:hover, .building-tools .tool-pill:focus-visible { border-color: var(--wood-light); }
+.building-tools .tool-pill[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
 @media (max-width: 999px) { .boutique-controls[data-filter-open=true] .building-search { display: none; } }
 body.is-showwindow .building-layout .building-search { visibility: hidden; }
 /* 상단 메뉴가 모든 페이지에서 같도록 옷장에서도 오른쪽 글자를 보인다 (옷 검색은 층 줄로 옮겼다) */

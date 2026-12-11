@@ -202,7 +202,8 @@ body[data-floor="5"] .wall-check { top: 16cqw; right: 6cqw; }
 .interior-room .catalog-list:has(> .wall-store) { padding: 0; background: none; }
 /* 서랍을 열면 매장은 화면 끝까지 그대로 두고(서랍 위로도 상판 · 벽이 이어진다), 액자 열만 서랍 폭만큼 비켜 놓는다 */
 main[data-styling-open=true] :is(.wall-cols, .wall-empty) { margin-right: calc(var(--room-w, 340px) + 8px); }
-body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store) { padding-bottom: 0; }
+/* 진열 벽과 찜한 옷 · 수거함 · 옷장 기록은 제 칸 안에서만 스크롤하므로 아래 여백을 두지 않는다(페이지가 스크롤하지 않게) */
+body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-store, .hold-shelf) { padding-bottom: 0; }
 .wall-tabs { display: flex; gap: 32px; align-items: baseline; }
 .wall-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .wall-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }

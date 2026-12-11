@@ -3,9 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { buyHeldItem, releaseHeldItem } from '@/app/ai-job-actions';
-import { holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
+import { HOLD_STAGES, holdOf, isCandidate, jobOfCandidate, type HoldInfo, type HoldStage } from '@/lib/candidate';
 import { binItem, discardBinned, removeMisfitRecord, rejudgeHeldItem, reportMisfitHeld, reportMisfitItem, updateHeldItem } from '@/app/hold-actions';
-import { binOf, inBin, type MisfitView } from '@/lib/misfit-options';
+import { BIN_REASONS, binOf, inBin, type MisfitView } from '@/lib/misfit-options';
 import { HoldShelf } from './HoldShelf';
 import { BinShelf } from './BinShelf';
 import { BinDialog, HoldNoteDialog, MisfitDialog, type BinReport, type MisfitReport } from './HoldDialogs';
@@ -24,6 +24,9 @@ import { askConfirm } from '@/components/site/ConfirmDialog';
 import { peekParked } from '@/lib/consult-return';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
 import { SortMenu } from './SortMenu';
+import { Insights } from '@/components/site/Insights';
+import { computeInsights } from '@/lib/insights';
+import { insightLookIds } from '@/app/insights-actions';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListViewKind } from './types';
 
 /** 구독할 것이 없는 외부 값(useSyncExternalStore)에 넘긴다 */
@@ -39,21 +42,37 @@ const WIDE = '(min-width: 1000px)';
 const onWide = (cb: () => void) => { const m = matchMedia(WIDE); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); };
 const useWide = () => useSyncExternalStore(onWide, () => matchMedia(WIDE).matches, () => false);
 
+/** 진열 자리에 보일 화면 */
+type Pane = 'wall' | 'held' | 'bin' | 'stats';
+/** 화면을 바꿀 때 지금 화면을 흐리게 지우는 시간(ms). building.css의 .wardrobe-main[data-leaving]과 맞춘다 */
+const PANE_OUT = 180;
+
 export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const [items, setItems] = useState(initialItems);
   // 찜한 옷: 살까 고민하는 옷. Styling room 손잡이 아래 「찜」 손잡이를 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
   const [serverHeld, setServerHeld] = useState(initialHeld);
   if (initialHeld !== serverHeld) { setServerHeld(initialHeld); setHeld(initialHeld); }
-  const [holdOpen, setHoldOpen] = useState(false);
   // 받아 보니 맞지 않았던 옷의 기록 (이슈 #160, 찜한 옷 맨 아래)
   const [misfits, setMisfits] = useState(initialMisfits);
   const [serverMisfits, setServerMisfits] = useState(initialMisfits);
   if (initialMisfits !== serverMisfits) { setServerMisfits(initialMisfits); setMisfits(initialMisfits); }
   // 열린 창: 찜한 옷 메모 · 다시 판정(note), 맞지 않았어요(misfit, 찜한 옷), 수거함에 넣기(bin) · 폐기 이유 고치기(discard, 옷장 옷)
   const [holdDialog, setHoldDialog] = useState<{ kind: 'note' | 'misfit' | 'bin' | 'discard'; it: Item; m?: MisfitView } | null>(null);
-  // 진열 자리에 보일 것: 진열 벽 · 찜한 옷 · 수거함 (holdOpen과 binOpen은 함께 열리지 않는다)
-  const [binOpen, setBinOpen] = useState(false);
+  // 진열 자리에 보일 것: 진열 벽 · 찜한 옷 · 수거함 · 옷장 기록. 상단 메뉴와 오른쪽 칸 · 서랍은 그대로 두고 이 자리만 바꾼다.
+  // 바꿀 때는 지금 화면을 흐리게 지운 뒤(PANE_OUT) 새 화면을 띄운다. drawn이 지금 그리고 있는 화면이다
+  const [pane, setPane] = useState<Pane>('wall');
+  const [drawn, setDrawn] = useState<Pane>('wall');
+  const holdOpen = pane === 'held', binOpen = pane === 'bin', statsOpen = pane === 'stats';
+  const togglePane = (p: Pane) => setPane(now => (now === p ? 'wall' : p));
+  useEffect(() => {
+    if (pane === drawn) return;
+    const t = setTimeout(() => { setDrawn(pane); window.scrollTo({ top: 0, behavior: 'instant' }); }, PANE_OUT);
+    return () => clearTimeout(t);
+  }, [pane, drawn]);
+  // 옷장 기록: 룩북 룩의 옷 묶음은 처음 열 때 한 번 받고, 통계는 지금 옷 목록으로 계산한다
+  const [lookIds, setLookIds] = useState<number[][] | null>(null);
+  useEffect(() => { if (statsOpen && !lookIds) insightLookIds().then(setLookIds, () => setLookIds([])); }, [statsOpen, lookIds]);
   // 옷장 화면은 다른 화면에 갔다 와도 지워지지 않고 보존된다(Cache Components). 처음 받은 목록을 들고 있으면
   // 컨시어지에서 진열한 옷이 대기 중 모습으로 남으므로, 서버에서 새 목록이 오면 바꾸고 다시 보일 때 새로 받는다
   const router = useRouter();
@@ -151,7 +170,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     setFloor(startFloor);
     floorRef.current = startFloor;
     // 컨시어지의 「찜한 옷 보기」는 /wardrobe#hold로 온다
-    if (location.hash === '#hold') { setHoldOpen(true); history.replaceState(null, '', location.pathname + location.search); }
+    if (location.hash === '#hold') { setPane('held'); history.replaceState(null, '', location.pathname + location.search); }
     setStylingOpen(window.matchMedia('(min-width: 1000px)').matches);
     // 필터·검색어: 같은 탭에서는 화면을 옮기거나 새로고침해도 이어 쓴다. 지금 형식에 있는 칸만 받는다
     const saved = readSS<{ list?: Record<string, unknown>; query?: unknown; sort?: unknown }>(SESSION_KEYS.filters, {});
@@ -205,8 +224,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const changeFloor = useCallback((f: number) => {
     if (f !== floorRef.current) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
     floorRef.current = f;
-    setHoldOpen(false);
-    setBinOpen(false);
+    setPane('wall');
     setFloor(f);
     setListFilterState(x => ({ ...x, floor: [String(f)], seg: [], subtype: [] }));
     setFaceState('');
@@ -220,7 +238,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     return () => window.removeEventListener('hashchange', onHash);
   }, [changeFloor]);
   // 지금 층을 상단 메뉴에 알린다 (층 선택은 상단 메뉴가 맡는다. 찜을 보는 동안은 층 없음)
-  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: holdOpen || binOpen ? 0 : floor })); }, [floor, holdOpen, binOpen]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(FLOOR_NOW_EVENT, { detail: pane === 'wall' ? floor : 0 })); }, [floor, pane]);
   // 상단 메뉴의 로고 · 옷장 링크는 옷장 안에서 층 이동이 된다
   useEffect(() => {
     const go = (e: Event) => changeFloor(Number((e as CustomEvent<number>).detail));
@@ -456,8 +474,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
         <div className="list-tabs" id="list-tabs" />
         {/* 오른쪽: 옷 검색 · 필터(왼쪽으로 펼쳐진다) · 정렬 · 보기 전환 */}
-        {/* 찜한 옷 · 수거함에는 검색 · 필터 · 정렬 · 보기 전환이 듣지 않으므로 감춘다 */}
-        <div className="interior-toolbar building-tools" inert={isWindow || holdOpen || binOpen} aria-hidden={isWindow || holdOpen || binOpen} data-off={holdOpen || binOpen || undefined}>
+        {/* 찜한 옷 · 수거함 · 옷장 기록에는 검색 · 필터 · 정렬 · 보기 전환이 듣지 않으므로 흐리게 감춘다(자리는 남겨 화면이 출렁이지 않는다). 옷 추가 · 옷장 기록은 남긴다 */}
+        <div className="interior-toolbar building-tools" inert={isWindow} aria-hidden={isWindow} data-off={pane !== 'wall' || undefined}>
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
           {/* 옷 추가(분석 · 등록): 검색 왼쪽. 구경용에는 두지 않는다 */}
@@ -482,17 +500,19 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 5h16v14H4zM4 10h16M4 14.5h16M9 5v14" fill="none" stroke="currentColor" strokeWidth="1.3" /></svg>
             </button>
           </div>
-          {/* 옷장 기록(/insights): 가진 옷의 스타일 · 계절별 수 같은 통계. 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
-          <a className="tool-pill" href="/insights">
+          {/* 옷장 기록: 가진 옷의 스타일 · 계절별 수 같은 통계. 진열 자리에 띄운다(/insights 주소로도 열린다). 컨시어지 고객 카드에는 싣지 않고 여기서 본다 */}
+          <button type="button" className="tool-pill" aria-pressed={statsOpen} onClick={() => togglePane('stats')}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 4h10l2 2v14H6zM9 17v-3M12 17V10M15 17v-5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             옷장 기록
-          </a>
+          </button>
         </div>
       </section>
-      <section className="wardrobe-main interior-room" aria-label="옷 목록">
+      <section key={drawn} className="wardrobe-main interior-room" aria-label="옷 목록" data-pane={drawn} data-leaving={pane !== drawn || undefined}>
         <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        {holdOpen ? <HoldShelf api={api} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }) }} />
-          : binOpen ? <BinShelf api={api} misfits={misfits} on={{ onWear: wearAgain, onDiscard: discard, onForget: forgetMisfit }} /> : <ListView api={api} />}
+        {drawn === 'held' ? <HoldShelf api={api} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }) }} />
+          : drawn === 'bin' ? <BinShelf api={api} misfits={misfits} on={{ onWear: wearAgain, onDiscard: discard, onForget: forgetMisfit }} />
+          : drawn === 'stats' ? <div className="hold-shelf stats-shelf">{lookIds ? <Insights data={computeInsights(items, lookIds, misfits)} embedded /> : <p className="route-loading" role="status">옷장 기록을 정리하는 중…</p>}</div>
+          : <ListView api={api} />}
         <p id="display-count" className="sr-only" aria-live="polite">
           {isWindow ? '1F 쇼윈도' : '목록 보기'}
         </p>
@@ -501,22 +521,22 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       {!isWindow && <button type="button" className="styling-toggle" aria-controls="styling-panel" aria-expanded={stylingOpen} onClick={toggleStyling}>Styling room</button>}
       {/* 서랍 위 칸: 찜한 옷(누르면 진열 벽 자리에 찜한 옷 표가 보인다)과 수거함(지금 입지 않는 옷과 폐기 · 반품 기록, 이슈 #180).
           층과 상관없는 옷장 공용 목록이라 진열 벽과 이어지지 않게 서랍 폭의 흰 칸에 따로 둔다. 줄마다 도구 줄과 같은 둥근 버튼에
-          최근 옷 넷을 작게 곁들여 무엇이 들어 있는지 보인다. 서랍을 닫아도 남는다 */}
+          찜은 진행 단계별, 수거함은 수거 이유별 수를 곁들인다(옷이 늘어도 길이가 같다). 서랍을 닫아도 남는다 */}
       {!isWindow && (
         <div className="building-intake">
-          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => { setHoldOpen(o => !o); setBinOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
+          <button type="button" className="intake-button" data-kind="held" aria-pressed={holdOpen} aria-label={`찜한 옷 ${held.length}벌`} onClick={() => togglePane('held')}>
             <span className="intake-pill">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 19.5s-7.5-4.6-7.5-10A4.1 4.1 0 0 1 12 7.2a4.1 4.1 0 0 1 7.5 2.3c0 5.4-7.5 10-7.5 10Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
               찜<b>{held.length}</b>
             </span>
-            <IntakeThumbs srcs={held.map(x => x.src)} />
+            <IntakeTally parts={HOLD_STAGES.map(([k]) => [STAGE_SHORT[k], held.filter(x => (holdOf(x)?.stage ?? 'thinking') === k).length])} />
           </button>
-          <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => { setBinOpen(o => !o); setHoldOpen(false); window.scrollTo({ top: 0, behavior: 'instant' }); }}>
+          <button type="button" className="intake-button" data-kind="misfit" aria-pressed={binOpen} aria-label={`수거함 ${misfitIds.size}벌`} onClick={() => togglePane('bin')}>
             <span className="intake-pill">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 8h16l-1.5 11.5h-13zM3 8l2.5-3.5h13L21 8M9.5 12h5" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
               수거함<b>{misfitIds.size}</b>
             </span>
-            <IntakeThumbs srcs={misfits.filter(inBin).map(m => m.src)} />
+            <IntakeTally parts={BIN_REASONS.map(r => [r, misfits.filter(m => inBin(m) && binOf(m).includes(r)).length])} />
           </button>
         </div>
       )}
@@ -542,12 +562,15 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   </>;
 }
 
-/** 서랍 위 칸의 줄마다 곁들이는 최근 옷 사진 넷. 비어 있으면 안내 한 줄을 둔다 */
-function IntakeThumbs({ srcs }: { srcs: (string | undefined)[] }) {
-  if (!srcs.length) return <span className="intake-thumbs" aria-hidden="true"><small>아직 비어 있어요</small></span>;
+/** 서랍 위 칸에 쓰는 진행 단계의 짧은 이름 (표의 진행 칸은 긴 이름을 쓴다) */
+const STAGE_SHORT: Record<HoldStage, string> = { thinking: '고민 중', asking: '답 기다림', ordered: '주문함' };
+
+/** 서랍 위 칸의 줄마다 곁들이는 단계 · 이유별 수. 0인 것은 빼고, 모두 0이면 안내 한 줄을 둔다 */
+function IntakeTally({ parts }: { parts: [string, number][] }) {
+  const shown = parts.filter(([, n]) => n > 0);
   return (
-    <span className="intake-thumbs" aria-hidden="true">
-      {srcs.slice(-4).reverse().map((src, i) => <i key={i}>{src && <img src={src} alt="" />}</i>)}
+    <span className="intake-tally" aria-hidden="true">
+      {shown.length ? shown.map(([l, n]) => <span key={l}>{l} <b>{n}</b></span>) : <small>아직 비어 있어요</small>}
     </span>
   );
 }
