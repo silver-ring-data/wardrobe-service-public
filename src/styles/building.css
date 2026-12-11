@@ -201,9 +201,11 @@ body[data-page=wardrobe]:not(.is-showwindow) main.building-layout > section.styl
 
 /* 옷장 메뉴 두 줄: 위는 중분류 탭(상단 메뉴에 매달린 종이 탭), 그 아래 가운데에 옷 검색 · 필터 · 정렬 · 보기 전환.
    도구는 옷장 진열에만 듣기 때문에 진열을 따라 탭 아래에 둔다(2026-12-11, 예전에는 오른쪽 끝) */
-body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; --building-tabs: 56px; }
-/* 진열 벽에서는 탭 아래에 도구 줄이 한 줄 더 붙는다 */
-body[data-page=wardrobe]:has(.wall-store) { --building-menu: 104px; }
+body[data-page=wardrobe]:has(.building-layout) { --building-menu: 56px; }
+/* 진열 벽 · 표 보기에서는 탭 아래에 도구 줄이 한 줄 더 붙는다. 표 보기는 탭이 없어도 탭 자리를 비워 두어,
+   보기를 바꿔도 도구 줄이 같은 자리에 머문다(찜한 옷 · 수거함은 도구를 감춘다) */
+body[data-page=wardrobe]:has(.building-layout):not(:has(.hold-shelf)) { --building-menu: 88px; }
+body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empty { display: block; flex: none; height: 30px; margin-top: -6px; }
 .building-layout .boutique-controls { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; min-height: var(--building-menu); padding-block: 6px; box-sizing: border-box; }
 /* 서랍 위 빈자리(필터 줄 아래): 옷 추가 · 찜 · 수거함 · 옷장 기록. 서랍 폭에 맞추고, 서랍을 닫아도 자리에 남는다 */
 .building-layout .building-intake { position: fixed; z-index: 60; right: 0; top: calc(var(--building-header) + 124px); width: var(--room-w); box-sizing: border-box; padding: 0 18px 0 24px; display: flex; gap: 6px; }
