@@ -463,6 +463,8 @@ function readPicks(row: HTMLElement, target: EventTarget): Picks | null {
 /** 부서가 준비하는 동안 하는 일 */
 /** 내 코디 평가 · 옷장 점검을 아틀리에에 맡긴 의뢰서 (확인 전표가 곧 의뢰서다) */
 const letterSent = (letter: Letter, at: string, ask: AskRow[]): Msg => ({ by: 'dept', at, sentAt: at, viaSlip: true, dept: 'atelier', state: 'sent', ask, letter });
+/** 작업실 직원 얼굴 그림 이름 (결과 말풍선 왼쪽 동그라미) */
+const STAFF_FACE: Record<Dept, string> = { pressing: 'squirrel', atelier: 'fox', studio: 'raccoon', private: 'owl' };
 /** 편지로 답하는 일의 준비 중 한 줄 */
 const LETTER_DOING: Record<Letter, string> = { critique: '코디를 살펴보고 있어요', checkup: '옷장을 살펴보고 있어요' };
 const DOING: Record<Dept, string> = { atelier: '코디를 고르고 있어요', studio: '착샷을 찍고 있어요', private: '꼼꼼히 살펴보고 있어요', pressing: '상품컷을 만들고 있어요' };
@@ -2739,7 +2741,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       <time>{m.sentAt ?? m.at}</time>
                     </div>
                   </div>}
-                  {/* 준비 중: 시스템 줄 대신 작업실 그림과 하는 일 한 줄 (그림은 임시로 예전 별관 작업 그림을 쓴다) */}
+                  {/* 준비 중: 시스템 줄 대신 그 작업실 직원이 일하는 그림과 하는 일 한 줄 (맡긴 직후에는 같은 그림을 흐리게) */}
                   {/* 결과 없이 실패한 의뢰: 까닭과 다시 맡기기 */}
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
@@ -2748,7 +2750,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
-                    <img src={`/interiors/concierge-room-${m.dept}-${m.state === 'working' ? 'work-b' : 'idle'}-v1.webp`} alt="" />
+                    <img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />
                     <p><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
                       <small>{m.state === 'working' ? `${m.startAt ?? m.at}부터 · ${speak('보통 몇 분 걸려요')}` : '곧 시작해요'}</small></p>
                   </div>}
@@ -2757,7 +2759,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     {
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone) || undefined}>
                         {/* 말한 이: 스타일리스트의 M 동그라미와 같은 자리에 부서 직원 그림 */}
-                        <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/concierge-room-${m.dept}-idle-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
+                        <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/consult-staff-face-${STAFF_FACE[m.dept]}-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
                         <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}에서 보냈어요</p>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={nextCard(m, i)} /></div>

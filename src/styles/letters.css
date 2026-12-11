@@ -963,8 +963,8 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 
 /* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
 /* 부서 답장의 말한 이: M 동그라미와 같은 크기 · 자리 */
-.dept-avatar { position: absolute; left: -42px; top: 4px; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--wood-light); background: var(--white); overflow: hidden; }
-.dept-avatar img { width: 100%; height: 100%; object-fit: cover; object-position: 28% 22%; transform: scale(1.9); transform-origin: 28% 22%; }
+.dept-avatar { position: absolute; left: -46px; top: 0; width: 34px; height: 34px; box-sizing: border-box; border-radius: 50%; background: var(--white); box-shadow: 0 1px 3px rgb(60 40 20 / .25); overflow: hidden; filter: var(--scene); }
+.dept-avatar img { width: 100%; height: 100%; object-fit: cover; }
 /* 작업실에서 온 답장의 머리: 어느 작업실에서 보냈는지 작게 */
 .consult-final .bubble .from-room { margin: 0 0 6px; font-size: 11px !important; line-height: 1.5; letter-spacing: .02em; color: var(--muted); }
 /* 맡김 말: 세부 조건은 한 단계 아래 작은 줄 */
