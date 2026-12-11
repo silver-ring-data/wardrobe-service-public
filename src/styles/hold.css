@@ -32,7 +32,7 @@
 .bin-photo img{max-width:100%;max-height:100%;object-fit:contain}
 .bin-actions{display:flex;gap:14px}
 .bin-table{width:100%;table-layout:fixed;border-collapse:collapse;background:var(--white);font-size:12px}
-/* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 다섯 칸 · 메모 · 상태 · 할 일 */
+/* 두 표(수거된 옷 · 지난 기록)의 칸이 위아래로 맞도록 폭을 정해 둔다: 사진 · 이름 · 분류 · 수거 이유 네 칸 · 메모 · 상태 · 할 일 */
 .bin-table .c-photo{width:76px}.bin-table .c-name{width:17%}.bin-table .c-kind{width:9%}.bin-table .c-reason{width:68px}
 .bin-table .c-date{width:120px}.bin-table .c-act{width:130px}
 .bin-table th.bin-group{padding-bottom:4px;border-bottom:0;text-align:center;letter-spacing:.08em}

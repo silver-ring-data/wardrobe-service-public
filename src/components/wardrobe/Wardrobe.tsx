@@ -201,11 +201,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     b.classList.remove('is-showwindow', 'detail-open');
   }, []);
 
-  // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷을 보고 있었으면 닫는다
+  // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷 · 수거함을 보고 있었으면 닫는다
   const changeFloor = useCallback((f: number) => {
     if (f !== floorRef.current) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
     floorRef.current = f;
     setHoldOpen(false);
+    setBinOpen(false);
     setFloor(f);
     setListFilterState(x => ({ ...x, floor: [String(f)], seg: [], subtype: [] }));
     setFaceState('');
