@@ -22,11 +22,16 @@ const usePreview = () => useSyncExternalStore(subscribe, () => preview, () => nu
 /** 미리보기 날씨마다 보일 예시 기온 */
 const SAMPLE_TEMP: Record<string, number> = { 맑음: 18, 구름: 14, 비: 11, 눈: -2 };
 
+/** 실제 지금 날씨(미리보기와 상관없이). 받기 전 · 받지 못했으면 null */
+function useRealWeather() {
+  const [w, setW] = useState<NowWeather | null>(null);
+  useEffect(() => { let on = true; void askWeather().then(x => { if (on) setW(x); }); return () => { on = false; }; }, []);
+  return w;
+}
 /** 지금 날씨. 받기 전 · 받지 못했으면 null. 미리보기 중이면 그 날씨로 바꿔 돌려준다 */
 function useWeather() {
-  const [w, setW] = useState<NowWeather | null>(null);
+  const w = useRealWeather();
   const p = usePreview();
-  useEffect(() => { let on = true; void askWeather().then(x => { if (on) setW(x); }); return () => { on = false; }; }, []);
   if (!p) return w;
   return { place: w?.place ?? '서울', sky: p.sky, temp: SAMPLE_TEMP[p.sky] ?? w?.temp ?? 0, day: !p.night };
 }
@@ -64,6 +69,58 @@ export function ParkClock() {
   );
 }
 
+/**
+ * 내리는 눈: 캔버스에 크기 · 빠르기 · 투명도가 다른 눈송이를 그려, 좌우로 살랑이며 천천히 떨어뜨린다.
+ * 가까운(큰) 눈송이일수록 빠르고 진하다. 화면 밖으로 나가면 위에서 다시 내린다. 움직임 줄이기 설정이면 멈춘 채로 둔다
+ */
+function SnowFall() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current, ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    type Flake = { x: number; y: number; r: number; v: number; a: number; phase: number; sway: number };
+    let w = 0, h = 0, flakes: Flake[] = [], raf = 0;
+    const make = (y?: number): Flake => {
+      const depth = Math.random();
+      return { x: Math.random() * w, y: y ?? Math.random() * h, r: 1.4 + depth * 3.4, v: 0.4 + depth * 1, a: 0.6 + depth * 0.4, phase: Math.random() * Math.PI * 2, sway: 0.3 + Math.random() * 0.7 };
+    };
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = w * dpr; cv.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      flakes = Array.from({ length: Math.round((w * h) / 5500) }, () => make());
+    };
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const f of flakes) {
+        ctx.globalAlpha = f.a;
+        ctx.shadowColor = 'rgb(110 120 135 / .55)';
+        ctx.shadowBlur = f.r * 1.6;
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+      }
+    };
+    const step = () => {
+      for (const f of flakes) {
+        f.phase += 0.012;
+        f.y += f.v;
+        f.x += Math.sin(f.phase) * f.sway * 0.5 + 0.15;
+        if (f.y - f.r > h) Object.assign(f, make(-f.r * 2));
+        if (f.x > w + 5) f.x = -5; else if (f.x < -5) f.x = w + 5;
+      }
+      draw();
+      raf = requestAnimationFrame(step);
+    };
+    const ro = new ResizeObserver(() => { size(); if (still) draw(); });
+    ro.observe(cv);
+    size();
+    if (still) draw(); else raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, []);
+  return <canvas ref={ref} className="plan-fall is-snow" />;
+}
+
 /** 장면 전체의 날씨: 입구(부모)에 data-sky(clear · cloudy · rain · snow) · data-night를 달고, 비 · 눈 내리는 층, 젖은 건물 덧그림, 밤의 가로등 불빛을 그린다 */
 export function WeatherScene() {
   const w = useWeather(), now = useNow();
@@ -82,7 +139,7 @@ export function WeatherScene() {
         <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
         <span className="plan-fall is-rain" />
       </>}
-      {sky === 'snow' && <span className="plan-fall is-snow" />}
+      {sky === 'snow' && <SnowFall />}
       {night && <><span className="plan-glow is-left" /><span className="plan-glow is-right" /></>}
     </span>
   );
@@ -107,10 +164,12 @@ const SKIES = ['맑음', '구름', '비', '눈'] as const;
 
 /** 주인 전용 날씨 미리보기: 오른쪽 아래 버튼을 누르면 날씨 · 밤을 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
 export function WeatherPreview() {
-  const p = usePreview();
+  const p = usePreview(), real = useRealWeather(), now = useNow();
   const [open, setOpen] = useState(false);
   useEffect(() => () => setPreview(null), []);
-  const pick = (sky: string) => setPreview({ sky, night: p?.night ?? false });
+  // 처음 고를 때는 실제 낮 · 밤과 하늘을 이어받아, 밤에 「비」를 고르면 비 오는 밤이 된다
+  const base = p ?? { sky: real?.sky ?? '맑음', night: isNight(real, now) };
+  const pick = (sky: string) => setPreview({ ...base, sky });
   return (
     <div className="plan-preview" data-open={open || undefined}>
       {open && <div className="plan-preview-panel" role="group" aria-label="날씨 미리보기">
@@ -118,8 +177,8 @@ export function WeatherPreview() {
         {SKIES.map(sky => (
           <button key={sky} type="button" className="plan-preview-chip" aria-pressed={p?.sky === sky} onClick={() => pick(sky)}>{sky}</button>
         ))}
-        <button type="button" className="plan-preview-chip" aria-pressed={!!p?.night} disabled={!p}
-          onClick={() => p && setPreview({ ...p, night: !p.night })}>밤</button>
+        <button type="button" className="plan-preview-chip" aria-pressed={base.night}
+          onClick={() => setPreview({ ...base, night: !base.night })}>밤</button>
       </div>}
       <button type="button" className="plan-preview-toggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden>

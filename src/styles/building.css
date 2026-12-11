@@ -318,8 +318,11 @@ html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
    흐린 날에는 해 그림자를 옅게 한다. 테마(누아르 · 화이트)는 --scene을 따로 정하므로 아직 날씨를 따르지 않는다 */
 .entrance-plan[data-sky=cloudy] { --sky: saturate(.8) brightness(.97); --sky-tint: rgb(140 146 152 / .14); --sun-shadow: rgb(58 38 20 / .14); }
 .entrance-plan[data-sky=rain] { --sky: saturate(.7) brightness(.9); --sky-tint: rgb(100 108 120 / .26); --sun-shadow: rgb(40 40 45 / .1); }
-.entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.98); --sky-tint: rgb(150 160 175 / .22); --sun-shadow: rgb(40 40 45 / .1); }
-.entrance-plan[data-night] { --dark: brightness(.5) saturate(.7) hue-rotate(-8deg); --dark-tint: rgb(20 24 46 / .66); --sun-shadow: rgb(0 0 0 / .2); }
+.entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.96); --sky-tint: rgb(140 150 168 / .3); --sun-shadow: rgb(40 40 45 / .1); }
+.entrance-plan[data-night] { --dark: brightness(.74) saturate(.8); --dark-tint: rgb(30 36 66 / .42); --sun-shadow: rgb(0 0 0 / .16); }
+/* 밤에도 서비스 안내인 건물은 덜 어둡게 두고, 빗줄기는 어두운 하늘에서 보이도록 밝은 색으로 칠한다 */
+.entrance-plan[data-night] .plan-building > img { filter: var(--sky) brightness(.93); }
+.entrance-plan[data-night] .plan-fall.is-rain { background: rgb(205 212 226 / .75); }
 /* 밤의 가로등 불빛: 가로등 머리(그림 위 약 12%) 둘레에 따뜻한 빛을 번지게 한다. 유리 안 불(entrance-lamp-v1-lit)은 그림이 오면 겹친다 */
 .plan-glow { position: absolute; bottom: calc(var(--base) + 20.5cqh); width: 22cqh; height: 22cqh; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 170 / .55), rgb(255 214 150 / .18) 45%, transparent); mix-blend-mode: screen; pointer-events: none; }
 .plan-glow.is-left { left: calc(50% - 31.5cqh + 2.55cqh); }
@@ -329,12 +332,11 @@ html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
 .plan-weather { display: contents; }
 /* 젖은 건물 덧그림(entrance-boutique-v2-wet, 655×1000): 건물 그림과 같은 자리 · 같은 크기로 겹친다 */
 .plan-wet { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); aspect-ratio: 655 / 1000; translate: -50% 0; filter: var(--scene); pointer-events: none; }
-/* 내리는 비 · 눈: 장면 전체를 덮는 층. 비는 빗줄기 타일(entrance-rain-tile-v1, 512)을 가림막으로 써 회청색 줄기로 칠하고, 눈은 눈송이 타일(요청서 2-2의 entrance-snow-tile-v1)이 오기 전까지 크기가 다른 둥근 점 세 겹으로 대신한다 */
+/* 내리는 비 · 눈: 장면 전체를 덮는 층. 비는 빗줄기 타일(entrance-rain-tile-v1, 512)을 가림막으로 써 회청색 줄기로 칠하고, 눈은 캔버스에 그린다(SnowFall) */
 .plan-fall { position: absolute; inset: 0; pointer-events: none; }
 .plan-fall.is-rain { background: rgb(64 74 92 / .95); mask: url(/interiors/entrance-rain-tile-v1.webp) 0 0 / 42cqh 42cqh repeat; animation: plan-rain .5s linear infinite; }
 @keyframes plan-rain { to { mask-position: 0 42cqh; } }
-.plan-fall.is-snow { --f: rgb(255 255 255 / .95); background-image: radial-gradient(circle, var(--f) 0 .4cqh, transparent .52cqh), radial-gradient(circle, var(--f) 0 .26cqh, transparent .36cqh), radial-gradient(circle, var(--f) 0 .32cqh, transparent .44cqh); background-size: 13cqh 17cqh, 7cqh 9.5cqh, 19cqh 23cqh; background-position: 0 0, 3cqh 5cqh, 9cqh 11cqh; filter: drop-shadow(0 0 .12cqh rgb(110 120 135 / .6)); animation: plan-snow 9s linear infinite; }
-@keyframes plan-snow { to { background-position: 0 17cqh, 3cqh 24cqh, 9cqh 34cqh; } }
+.plan-fall.is-snow { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .plan-fall { animation: none; } }
 html[data-theme=noir] .entrance-plan { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); --sun-shadow: rgb(0 0 0 / .45); }
 html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
@@ -412,7 +414,6 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-preview-toggle, .plan-preview-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .82); color: var(--ink); font-size: 12px; cursor: pointer; transition: background .2s, border-color .2s; }
 .plan-preview-toggle:hover, .plan-preview-chip:hover:not(:disabled) { background: var(--white); border-color: var(--wood-light); }
 .plan-preview[data-open] .plan-preview-toggle, .plan-preview-chip[aria-pressed=true] { background: var(--white); border-color: var(--wood); }
-.plan-preview-chip:disabled { color: var(--muted); opacity: .6; cursor: default; }
 .plan-preview-panel { display: flex; gap: 6px; padding: 8px; border-radius: 999px; background: rgb(255 255 255 / .6); box-shadow: 0 6px 18px rgb(58 38 20 / .12); animation: pane-in .2s ease backwards; }
 /* 건물의 층마다 누르는 자리. 그 층 안내에 마우스를 올려도 같이 밝아진다 */
 .plan-spot { position: absolute; left: 13%; right: 13%; transition: background .2s; }
