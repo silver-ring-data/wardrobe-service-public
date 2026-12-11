@@ -32,7 +32,7 @@ export function demoMisfits(items: Item[]): MisfitView[] {
     b && { id: 'demo-b', name: b.name, seg: b.seg, subtype: String(b.attrs.subtype ?? ''), image: b.image ?? null, src: b.src, reasons: ['품'] as MisfitView['reasons'],
       note: '', returned: false, at: '2026-11-20T10:00:00.000Z', clothes_id: b.id, bin: ['사이즈'] },
     c && { id: 'demo-c', name: c.name, seg: c.seg, subtype: String(c.attrs.subtype ?? ''), image: c.image ?? null, src: c.src, reasons: [],
-      note: '살이 빠지면 다시 입을 수 있어요', returned: false, at: '2026-12-02T10:00:00.000Z', clothes_id: c.id, from: 'closet', bin: ['사이즈', '손이 안 감'] },
+      note: '살이 빠지면 다시 입을 수 있어요', returned: false, at: '2026-12-02T10:00:00.000Z', clothes_id: c.id, from: 'closet', bin: ['사이즈', '취향 변화'] },
     d && { id: 'demo-d', name: d.name, seg: d.seg, subtype: String(d.attrs.subtype ?? ''), image: d.image ?? null, src: d.src, reasons: [],
       note: '보풀이 심해요', returned: false, at: '2026-10-11T10:00:00.000Z', clothes_id: d.id, from: 'closet', bin: ['손상'], discarded_at: '2026-12-08T10:00:00.000Z' },
   ];
