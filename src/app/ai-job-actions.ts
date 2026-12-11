@@ -3,7 +3,7 @@
 import { archiveMessage } from '@/lib/archive-error';
 import { getRole, isOwner } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
-import { getItems, imgUrl } from '@/lib/data';
+import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { adminClient } from '@/lib/supabase/admin';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
@@ -218,8 +218,9 @@ export async function askConcierge(parentId: number | null, question: string, co
       if (!consultOf(consult).consult) return { ok: false, error: '상담을 찾지 못했어요.' };
       if (mode && 'checkup' in mode) {
         const season = checkupSeason(mode.checkup === 'next' ? 'next' : 'now');
-        const [{ items }, looks] = await Promise.all([getItems(), listLooks()]);
-        const summary = checkupSummary(computeInsights(items, (looks ?? []).map(l => l.item_ids ?? [])), season);
+        // 수거함에 둔 옷은 쉬는 옷으로 권하지 않도록 함께 넘긴다
+        const [{ items }, looks, misfits] = await Promise.all([getItems(), listLooks(), getMisfits()]);
+        const summary = checkupSummary(computeInsights(items, (looks ?? []).map(l => l.item_ids ?? []), misfits), season, misfits);
         return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, mode: 'checkup', season, summary }) };
       }
       const extras = cleanExtras(mode?.extras);

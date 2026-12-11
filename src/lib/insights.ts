@@ -145,18 +145,21 @@ export function checkupSeason(which: 'now' | 'next', today = new Date()): string
 
 /**
  * 옷장 점검 의뢰에 함께 넘기는 옷장 기록 요약 (ai_jobs.input.summary). 작업자가 이 숫자와 옷장 목록을 함께 본다.
- * 옷은 id로만 적는다 (이름 · 분류는 작업자가 옷장 목록에서 찾는다)
+ * 옷은 id로만 적는다 (이름 · 분류는 작업자가 옷장 목록에서 찾는다).
+ * 수거함에 둔 옷은 unused에서 빠지고(computeInsights에 records를 넘긴다), resting에 안 입는 까닭과 함께 따로 적어 점검에서 권하지 않게 한다
  */
 export type CheckupSummary = {
   season: string; looks: number; used_rate: number;
   favorites: { id: number; count: number }[]; unused: number[];
   outfits_by_season: Insights['outfitsBySeason']; categories: { label: string; count: number }[]; colors: { label: string; count: number }[];
+  resting: { id: number; why: string[] }[];
 };
-export function checkupSummary(d: Insights, season: string): CheckupSummary {
+export function checkupSummary(d: Insights, season: string, records: Misfit[] = []): CheckupSummary {
   const bars = (xs: Bar[], n: number) => xs.slice(0, n).map(({ label, count }) => ({ label, count }));
   return {
     season, looks: d.looks, used_rate: Math.round(d.usedRate * 100) / 100,
     favorites: d.favorites.map(f => ({ id: f.item.id, count: f.count })), unused: d.unused.slice(0, 20).map(it => it.id),
     outfits_by_season: d.outfitsBySeason, categories: bars(d.categories, 10), colors: bars(d.colors, 8),
+    resting: records.filter(inBin).slice(0, 30).map(m => ({ id: m.clothes_id as number, why: binOf(m) })),
   };
 }
