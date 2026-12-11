@@ -426,8 +426,11 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .task-tabs button[data-state=stop] { opacity: .55; }
 .task-tabs button[data-state=stop] span { text-decoration: line-through; }
 /* 「작성 중」 아래의 단계 지도: 세로 선에 단계마다 점. 지나온 단계는 채운 점, 지금 단계는 진한 점, 남은 단계는 빈 점 */
-.task-tabs .tab-steps { position: relative; list-style: none; margin: 6px 0 4px 4px; padding: 0; }
-.task-tabs .tab-steps::before { content: ''; position: absolute; left: 3px; top: 10px; bottom: 10px; border-left: 1px solid var(--wood-light); }
+/* 단계 지도: 「작성 중」 탭 아래로 이어지는 같은 종이 카드(탭과 같은 면 · 그림자)에 적어 벽지 위에서도 읽히게 한다. 점은 탭 아이콘 줄에 맞춘다 */
+.task-tabs .tab-steps { position: relative; list-style: none; margin: -2px 0 6px; padding: 8px 12px 8px 14px; width: 150px; box-sizing: border-box; border-radius: 0 0 0 6px; background: var(--paper); box-shadow: -1px 1px 2px rgb(58 38 20 / .22); }
+/* 다른 일의 탭을 보고 있으면 「작성 중」 탭처럼 카드도 한 칸 들어가고 한 톤 어둡게 */
+.task-tabs li:has(> button:not([aria-current])) > .tab-steps { transform: translateX(8px); background: color-mix(in srgb, var(--paper) 82%, var(--wood-light)); }
+.task-tabs .tab-steps::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; border-left: 1px solid var(--wood-light); }
 .task-tabs .tab-steps li { position: relative; padding-left: 13px; }
 .task-tabs .tab-steps li::before { content: ''; position: absolute; left: 0; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; box-sizing: border-box; border: 1px solid var(--wood-light); border-radius: 50%; background: var(--paper); }
 .task-tabs .tab-steps li[data-state=done]::before { background: var(--wood-light); }
