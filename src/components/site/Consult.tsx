@@ -273,6 +273,8 @@ const filled = (d: Draft, k: StepKind) =>
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
 const eul = (w: string) => (batchim(w) ? '을' : '를');
+const eun = (w: string) => (batchim(w) ? '은' : '는');
+const gwa = (w: string) => (batchim(w) ? '과' : '와');
 /** 버튼에 보일 짧은 옷 이름 (전체 이름은 마우스를 올리면 보인다) */
 const short = (name: string) => (name.length > 16 ? name.slice(0, 15) + '…' : name);
 /** 착샷에 입힐 옷이 두 벌보다 적으면 나머지를 채울 방식을 꼭 묻는다 */
@@ -1871,8 +1873,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       }
       if (m.by === 'typing') {
         simDone.current.add(key);
-        timers.push(setTimeout(() => setMsg(t.id, i, () => ({ by: 'stylist', at: now(), answer: true, ...(t.msgs.slice(0, i).findLast(x => x.by === 'me')?.text === '이 코디를 봐 주세요.' ? { sections: [['잘된 점', ['(리허설) 어울리는 점이 여기에 와요.']], ['개선할 점', ['(리허설) 바꾸면 좋을 점이 여기에 와요.']], ['그 외', ['(리허설) 입기 좋은 자리 같은 말이 와요.']]] as [string, string[]][] } : {}),
-          ...(t.msgs.slice(0, i).findLast(x => x.by === 'me')?.text === CHECKUP_SAID ? { sections: [['잘 입으신 옷', ['(리허설) 룩북에 자주 쓰신 옷이 여기에 와요.']], ['쉬고 있는 옷', ['(리허설) 한동안 쓰지 않은 옷과 살릴 방법이 와요.']], ['비어 있는 자리', ['베이지 미디 플리츠스커트: (리허설) 출근 × 봄에 맞출 하의가 모자라요.']]] as [string, string[]][], wants: ['베이지 미디 플리츠스커트'] } : {}), text: '(리허설 답장) 실제로는 담당 스타일리스트가 지금까지의 대화와 받은 결과를 보고 답해 드려요. 「그렇게 맡겨 주세요」처럼 말씀하시면 바로 맡기기도 해요.' })), 1500));
+        const asked = t.msgs.slice(0, i).findLast(x => x.by === 'me');
+        timers.push(setTimeout(() => setMsg(t.id, i, () => ({ by: 'stylist', at: now(), answer: true, ...sampleAnswer(asked?.by === 'me' ? asked : undefined, t.msgs.slice(0, i)) })), 1500));
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fakeResult는 그릴 때마다 새로 만들어지는 예시 결과 함수라 대화가 바뀔 때만 돈다
@@ -1881,6 +1883,44 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const pickSeg = (segs: string[], skip: number[] = []) => wardrobe.find(w => segs.includes(w.seg) && !skip.includes(w.id) && !isCandidate(w) && items[w.id]?.img)?.id;
   const anyPic = (id?: number) => (id != null ? items[id]?.img : undefined) ?? Object.values(items)[0]?.img ?? '';
   /** 맡긴 일에 맞는 예시 결과. 실제 결과와 같은 카드로 보여 다음에 할 일을 이어 누를 수 있다 */
+  /**
+   * 예시 답장: 리허설에서도 실제 답장과 같은 모양이 보이도록 내 옷장 옷 이름으로 채운다.
+   * 내 코디 평가는 붙인 코디의 옷으로, 옷장 점검은 분류별로 앞에 있는 옷으로 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리를 만든다
+   */
+  const sampleAnswer = (asked?: Extract<Msg, { by: 'me' }>, before: Msg[] = []): Partial<Extract<Msg, { by: 'stylist' }>> & { text: string } => {
+    // 옷장 점검이면 고른 계절(「이번 계절(겨울) 옷장을 봐 주세요.」)의 옷만 본다. 계절 칸이 비었거나 사계절인 옷도 넣는다
+    const season = before.map(x => (x.by === 'me' ? /\((봄|여름|가을|겨울)\) 옷장을/.exec(x.text)?.[1] : undefined)).findLast(Boolean);
+    const fits = (it: Item) => { const v = String(it.attrs.season ?? ''); return !season || !v || v.includes(season) || v.includes('사계절'); };
+    const owned = wardrobe.filter(it => it.prepared && !it.hidden && (asked?.text !== CHECKUP_SAID || fits(it)));
+    const pick = (segs: string[], skip: number[] = []) => owned.find(it => segs.includes(it.seg) && !skip.includes(it.id));
+    const name = (it?: Item) => it?.name ?? '가지신 옷';
+    const nameEun = (it?: Item) => name(it) + eun(name(it)), nameGwa = (it?: Item) => name(it) + gwa(name(it));
+    if (asked?.text === '이 코디를 봐 주세요.') {
+      const ids = asked.attach?.find(a => a.kind === 'look')?.ids ?? [];
+      const [a, b] = ids.map(id => wardrobe.find(w => w.id === id));
+      return {
+        text: '코디 잘 봤어요. 전체적으로 색이 차분하게 이어져서 균형이 좋아요.', items: ids.slice(0, 4),
+        sections: [['잘된 점', [`${nameGwa(a)} ${name(b)}의 색이 부드럽게 이어져 단정해 보여요.`]], ['개선할 점', ['신발을 한 톤 밝은 색으로 바꾸면 아래쪽이 덜 무거워 보여요.']], ['그 외', ['출근이나 가벼운 저녁 약속에 입기 좋은 코디예요.']]],
+      };
+    }
+    if (asked?.text === CHECKUP_SAID) {
+      const top = pick(['top', 'outer']), bottom = pick(['bottom', 'dress']), idle = pick(['top', 'outer', 'dress', 'bottom'], [top?.id ?? 0, bottom?.id ?? 0]), shoe = pick(['heels', 'casual']);
+      const want = '베이지 미디 플리츠스커트';
+      return {
+        text: `${season ?? '이번 계절'} 옷장을 돌아봤어요. 룩북에 한 번도 쓰이지 않은 옷이 ${Math.max(3, Math.round(owned.length / 5))}벌이에요. 잘 입으신 옷부터 정리해 드릴게요.`,
+        items: [top, bottom, idle].filter((x): x is Item => !!x).map(it => it.id),
+        sections: [
+          ['잘 입으신 옷', [`${nameEun(top)} 룩북에 네 번 쓰셨어요. 어느 하의와도 잘 맞는 색이라 손이 자주 가요.`, `${nameEun(bottom)} 출근 코디의 기본이 되어 주고 있어요.`]],
+          ['쉬고 있는 옷', [`${nameEun(idle)} 아직 코디에 쓰지 않으셨어요. ${nameGwa(shoe)} 맞추면 주말에 가볍게 입기 좋아요.`]],
+          ['비어 있는 자리', [`${want}: 출근 × ${season ?? '이번 계절'}에 맞출 하의가 모자라요. ${nameGwa(top)} 잘 어울려요.`]],
+        ],
+        wants: [want],
+      };
+    }
+    const any = pick(['top', 'outer', 'dress', 'bottom']);
+    return { text: `말씀하신 내용 잘 들었어요. 가지신 옷 가운데 ${name(any)}${eul(name(any))} 중심으로 맞춰 보면 좋겠어요. 원하시면 코디 추천으로 바로 맡겨 드릴게요.`, items: any ? [any.id] : [] };
+  };
+
   const fakeResult = (dept: Dept, m: Extract<Msg, { by: 'dept' }>, d?: Draft): Result => {
     const base = d ? baseIds(d) : [];
     if (dept === 'atelier') {
