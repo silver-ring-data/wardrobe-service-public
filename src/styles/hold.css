@@ -1,9 +1,10 @@
 /* 옷장의 찜한 옷: 살까 고민하는 옷 (src/components/wardrobe/HoldShelf.tsx). 진열 자리에 세 줄(의류 · 슈즈·백 · 소품·주얼리)로 둔다.
    카드 아래: 진행(고르기) · 판정 한 줄 → 메모 · 다시 판정 → 샀어요 · 안 살래요(주문했으면 맞지 않았어요). 맨 아래 줄은 맞지 않았던 옷의 기록 (이슈 #160) */
 
-/* 찜한 옷 · 수거함을 펼치면 옷장 화면 전체를 종이 면으로 덮는다(진열 벽의 벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
-.building-layout:has(.hold-shelf){background:var(--paper)}
-.building-tools[data-off]{visibility:hidden}
+/* 진열 벽이 아닌 화면(찜한 옷 · 수거함 · 표 보기)은 옷장 화면 전체를 종이 면으로 덮는다(벽지가 서랍 위 버튼 자리에만 덧댄 듯 남지 않게) */
+.building-layout:not(:has(.wall-store)){background:var(--paper)}
+/* 찜한 옷 · 수거함에는 옷장 도구가 듣지 않아 감춘다 */
+.building-tools[data-off]{display:none}
 .hold-shelf{min-height:calc(100dvh - 190px);padding:26px 4% 40px;display:flex;flex-direction:column;gap:22px}
 .hold-head .eyebrow{font-size:10px;letter-spacing:.14em;color:var(--wood)}
 .hold-head h2{margin:4px 0 6px;font:30px 'Cormorant Garamond','Noto Serif KR',serif;color:var(--ink)}

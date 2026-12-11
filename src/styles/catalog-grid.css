@@ -75,7 +75,7 @@ html[data-theme=noir] .building-layout { --held: #9dbb99; --misfit: #dc7b68; }
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; }
 /* 면 탭 묶음만 상단 메뉴와 같은 종이색으로 칠해, 상단 메뉴 아래에 딸린 탭으로 읽히게 한다.
    메뉴 아래 경계선은 끊지 않고(2026-12-09 주인 결정), 지금 층은 메뉴의 밑줄로 가리킨다 */
-main:has(.wall-store) .list-tabs { align-self: stretch; margin-block: -6px; }
+main:has(.wall-store) .list-tabs { flex: none; height: var(--building-tabs); margin-top: -6px; }
 /* 툴바 줄과 진열 벽은 따로 칠하지 않아 body의 기본 벽지가 한 장으로 이어진다(상단 메뉴는 종이색 그대로).
    진열 벽은 툴바 줄 뒤까지 올라가, 스크롤한 액자가 툴바 줄 위가 아니라 상단 메뉴 경계선에서 가려진다.
    툴바 줄은 검색 · 면 탭 · 도구만 눌리고 나머지는 벽으로 통과시킨다 */
