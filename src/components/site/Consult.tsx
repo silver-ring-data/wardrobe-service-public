@@ -212,7 +212,7 @@ const QUESTION: Record<StepKind, string> = {
   info: '옷 정보를 넣을까요? 넣지 않으시면 프레싱 룸이 사진을 보고 채워 드려요.',
   mine: '어떤 옷을 손봐 드릴까요?',
   note: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.',
-  focus: '어떤 목적으로 점검할까요? 계절 옷 정리, 쓰임별 점검, 옷장 전체 가운데 골라 주세요.',
+  focus: '어떤 목적으로 점검할까요?',
 };
 /** 더할 것의 이름 (「무엇을 추가할까요?」 · 이미 적은 것은 「무엇을 변경할까요?」에도 나온다) */
 const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리', base: '꼭 넣을 옷', shot: '촬영 조건', cand: '후보', product: '추가 정보', ref: '참고 링크', info: '텍스트 정보', more: '사진' };
@@ -260,7 +260,7 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · place · sceneMemo · weather: 입을 날 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use' };
 const filled = (d: Draft, k: StepKind) =>
   k === 'buy' ? !!d.buy : k === 'bkind' ? !needsKind(d.buy) || !!d.buy?.kind
   : k === 'bshape' ? !needsKind(d.buy) || !shapeOf(d.buy?.kind ?? '') || !!d.buy?.shapeDone
@@ -1080,6 +1080,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (k === 'bscene' && d.buy?.why === 'like') return '어디에 입을 생각이세요? 정해 둔 자리가 없으면 「아직 없어요」를 눌러 주세요.';
     if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}${batchim(n) ? '은' : '는'} 어떤 모양이면 좋겠어요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}의 모양을 골라 주세요. 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
+    if (k === 'focus' && d.focusBy) return d.focusBy === 'season' ? '어느 계절 옷장을 볼까요?' : '어떤 자리에 입을 옷을 볼까요?';
     if (k === 'look' && d.lookVia === 'book') return '갤러리에서 코디를 골라 주세요.';
     if (k === 'look' && d.lookVia === 'make') return '코디를 어떻게 만들까요? 직접 맞추시거나 스타일리스트에게 추천받으실 수 있어요.';
     if ((k === 'source' || k === 'cand') && d.heldPick) return '찜한 옷에서 고를 옷을 눌러 주세요.';
@@ -1536,7 +1537,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (k === 'fill') return { ...x, fill: undefined };
     if (k === 'shot') return { ...x, shot: undefined, shotOpt: undefined };
     if (k === 'etc') return { ...x, etcDone: false, fillNote: undefined };
-    if (k === 'focus') return { ...x, focus: undefined };
+    if (k === 'focus') return { ...x, focus: undefined, focusBy: undefined };
     if (k === 'info') return { ...x, info: undefined, infoOpt: undefined, infoSkip: false, infoNew: false };
     // 이전 단계로 돌아갈 때만 쓰는 칸: 갈래 물음은 그 답만, 여러 개 받는 칸(후보 · 사진 · 참고 링크)은 마지막 하나만 지운다
     if (k === 'bkind') return { ...x, buy: x.buy && { ...x.buy, kind: undefined, length: undefined, fit: undefined, shapeDone: undefined } };
@@ -2285,9 +2286,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       </>;
       // 옷장 점검: 볼 계절
       // 옷장 점검: 점검 목적 (계절 · 쓰임 · 옷장 전체)
-      case 'focus': return <>
-        {CHECKUP_FOCUS.map(f => <button key={f} type="button" onClick={() => answer(checkupFocusSaid(f), x => ({ ...x, focus: f }))}>{checkupFocusLabel(f)}</button>)}
-      </>;
+      // 계절 · 쓰임을 고르면 그 안의 선택지를 한 번 더 묻는다 (한 물음의 답은 세 개 안팎으로)
+      case 'focus': {
+        const pick = (f: CheckupFocus) => <button key={f} type="button" onClick={() => answer(checkupFocusSaid(f), x => ({ ...x, focus: f }))}>{checkupFocusLabel(f)}</button>;
+        if (d.focusBy) return <>
+          {(d.focusBy === 'season' ? (['now', 'next'] as const) : (['work', 'weekend', 'event'] as const)).map(pick)}
+          <button type="button" onClick={() => answer('다른 목적으로 볼게요.', x => ({ ...x, focusBy: undefined }))}>다른 목적으로</button>
+        </>;
+        return <>
+          <button type="button" onClick={() => answer('계절 옷을 정리하고 싶어요.', x => ({ ...x, focusBy: 'season' }))}>계절 옷 정리</button>
+          <button type="button" onClick={() => answer('입는 자리별로 보고 싶어요.', x => ({ ...x, focusBy: 'use' }))}>쓰임별 점검</button>
+          {pick('all')}
+        </>;
+      }
       case 'etc': if (d.flow === 'critique') {
         const on = d.concerns ?? [];
         return <>
