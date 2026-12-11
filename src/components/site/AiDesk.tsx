@@ -94,10 +94,10 @@ function PressFacts({ r }: { r: PressingResult }) {
     ...attrLabels(r.seg, r.subtype).map(([key, label]): [string, string, string] => [key, label, attrs[key] ?? '']),
   ].filter(([, , v]) => v) as [string, string, string][];
   return <div className="press-facts">
-    {owned && <p className="press-legend"><span data-by="ai">AI</span> 표시는 프레싱 룸에서 사진을 보고 채워 둔 값이에요. 다른 부분이 있으면 「정보 고치기」로 바로잡은 뒤 진열해 주세요.</p>}
+    {owned && <p className="press-legend"><span data-by="ai">프레싱 룸</span> 표시는 프레싱 룸에서 사진을 보고 채워 둔 값이에요. 다른 부분이 있으면 「정보 고치기」로 바로잡은 뒤 진열해 주세요.</p>}
     <dl>{rows.map(([key, label, value]) => {
       const by = owned ? (owned.has(key) ? 'owner' : 'ai') : undefined;
-      return <div key={key} data-by={by}><dt>{label}</dt><dd>{value}</dd>{by && <span className="press-by" data-by={by}>{by === 'owner' ? '직접' : 'AI'}</span>}</div>;
+      return <div key={key} data-by={by}><dt>{label}</dt><dd>{value}</dd>{by && <span className="press-by" data-by={by}>{by === 'owner' ? '직접' : '프레싱 룸'}</span>}</div>;
     })}</dl>
   </div>;
 }

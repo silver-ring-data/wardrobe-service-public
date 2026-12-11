@@ -93,7 +93,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 AI가 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
   : r.redone ? ['검수 기준에 조금 못 미쳐 다시 맡기신 사진이에요.'] : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -447,7 +447,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
           {r.before && <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>}
           <figure className="vc">{r.before && <figcaption>수선한 사진</figcaption>}<img src={r.src} alt={r.before ? '수선한 상품컷' : '상품컷'} /></figure>
           <figure className="vc vc-info">
-            <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? 'AI가 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
+            <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
 
           </figure>
         </div>

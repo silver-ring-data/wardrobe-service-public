@@ -2588,6 +2588,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               )}
               {m.by === 'stylist' && (
                 <div className={'bubble' + (m.sentAt ? ' order' : m.step === 'confirm' ? ' slip' : '')} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
+                  {/* 아틀리에가 살펴본 일(코디 평가 · 옷장 점검)의 편지: 어느 작업실에서 온 내용인지 먼저 밝힌다 */}
+                  {m.answer && (x => x?.by === 'dept' && x.letter && <p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}에서 살펴본 내용을 전해 드려요</p>)(talk.msgs[i - 1])}
                   <Lines text={speak(m.sentAt ? sentLine(talk.msgs, i) : m.text)} />
                   {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
                   {m.sections?.map(([k, xs]) => <section key={k} className="answer-part"><b>{k}</b><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}
@@ -2756,6 +2758,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone) || undefined}>
                         {/* 말한 이: 스타일리스트의 M 동그라미와 같은 자리에 부서 직원 그림 */}
                         <span className="dept-avatar" title={`${DEPTS[m.dept].staff} · ${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}`}><img src={`/interiors/concierge-room-${m.dept}-idle-v1.webp`} alt={DEPTS[m.dept].staff} /></span>
+                        <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}에서 보냈어요</p>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={nextCard(m, i)} /></div>
                         {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, `${openId}:${i}`]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
