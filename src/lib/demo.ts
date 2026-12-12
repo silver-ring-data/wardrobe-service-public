@@ -89,10 +89,12 @@ const RESULT: Partial<Record<AiJob['kind'], (r: Obj) => Obj>> = {
 };
 
 const MESSAGE = ['points', 'rows', 'step', 'sentAt', 'fromJob', 'intent', 'menu', 'picks', 'stages'] as const;
+/** 확인 전표의 「일정」은 관리자의 달력에서 온 글이라 이름 대신 수만 보낸다 */
+const rowsOf = (v: unknown) => (Array.isArray(v) ? v : []).filter(Array.isArray).map(([k, t]) => [k, k === '일정' ? `달력 일정 ${String(t).split(' / ').length}개` : t]);
 const messageOf = (m: ConsultMessageRow): ConsultMessageRow => ({
   id: m.id, consult_id: m.consult_id, by: m.by, text: m.text, job_id: m.job_id, created_at: m.created_at,
   // 첨부의 주소(상품 링크 · 쇼핑몰 사진)는 빼고 종류와 이름만 남긴다. 올린 사진은 의뢰의 사진으로 다시 채워진다
-  data: { ...pick(m.data, MESSAGE), ...(m.data?.attach ? { attach: list(m.data.attach).map(a => ({ ...pick(a, ['kind', 'label', 'ids', 'id', 'pic']), ...(a.extras ? { extras: cleanExtras(a.extras) } : {}) })) } : {}) },
+  data: { ...pick(m.data, MESSAGE), ...(m.data?.rows ? { rows: rowsOf(m.data.rows) } : {}), ...(m.data?.attach ? { attach: list(m.data.attach).map(a => ({ ...pick(a, ['kind', 'label', 'ids', 'id', 'pic']), ...(a.extras ? { extras: cleanExtras(a.extras) } : {}) })) } : {}) },
 });
 
 /** 공개한 상담의 대화와 끝난 의뢰. 치수가 적히는 고객 카드 말은 뺀다 */
