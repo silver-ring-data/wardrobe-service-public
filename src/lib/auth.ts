@@ -13,12 +13,9 @@ export function lockEnabled() {
   return false;
 }
 
-/**
- * 계정 종류 → 권한. 데이터마다 주인을 확인하는 일이 끝날 때까지 개인 사용자에게는 아무것도 열지 않는다.
- * 지금 열면 관리자의 옷장이 보인다 (이슈 #14)
- */
+/** 계정 종류 → 권한. 누구의 데이터인지는 권한과 따로 본다: 관리자도 개인 사용자도 자기 것만 읽고 고친다 (src/lib/supabase/owned.ts) */
 export function roleOf(kind: AccountKind | null): Role | null {
-  if (kind === 'admin') return 'owner';
+  if (kind === 'admin' || kind === 'personal') return 'owner';
   if (kind === 'demo') return 'guest';
   return null;
 }

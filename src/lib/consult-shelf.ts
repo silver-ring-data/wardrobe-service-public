@@ -1,12 +1,13 @@
 import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 컨시어지 상담 보관 · 그룹 · 삭제 (이슈 #155).
-// 표시는 app_state의 'concierge_shelf'에 { archived: 상담 번호[], groups: { id, name, ids: 상담 번호[] }[] }로 둔다 (DB 칸을 늘리지 않는다).
+// 표시는 account_state의 'concierge_shelf'에 { archived: 상담 번호[], groups: { id, name, ids: 상담 번호[] }[] }로 둔다 (DB 칸을 늘리지 않는다).
 // 그룹은 주인이 만드는 폴더다. 상담 하나는 그룹 하나에만 든다. groups가 없는 예전 값은 그룹이 없는 것으로 읽는다.
 // 예전의 결과 보관(kept)은 2026-12-06에 지웠다. 저장된 값에 남아 있어도 읽지 않고, 다음에 저장할 때 빠진다.
 // 상담 삭제는 그 상담의 대화와 의뢰를 지운다. 진열한 옷 · 룩북에 실은 착샷 · 찜한 옷은 남는다(deleteJob이 지우지 않는다).
 // 아직 끝나지 않은 의뢰(맡김 · 준비 중 · 진열 전 확인 대기)가 있으면 지우지 않는다: 새 옷 맡김을 지우면 대기 중인 옷이 숨겨지기 때문이다.
-import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { awaitingReview, deleteJob, JobError, type AiJob } from '@/lib/ai-jobs';
 
 const KEY = 'concierge_shelf';
@@ -20,8 +21,7 @@ const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(Number).
 
 export async function readShelf(): Promise<Shelf> {
   if (!supabaseEnabled()) return EMPTY;
-  const { data } = await adminClient().from('app_state').select('value').eq('key', KEY).maybeSingle();
-  const v = (data?.value ?? {}) as { archived?: unknown; groups?: unknown };
+    const v = await readState<{ archived: unknown; groups: unknown }>(KEY);
   return { archived: ids(v.archived), groups: groupsOf(v.groups) };
 }
 
@@ -46,7 +46,7 @@ function cleanName(name: unknown): string {
 }
 
 async function write(s: Shelf) {
-  const { error } = await adminClient().from('app_state').upsert({ key: KEY, value: s, updated_at: new Date().toISOString() });
+  const { error } = await writeState(KEY, s);
   if (error) throw new JobError(archiveMessage('save', '보관 표시', error));
 }
 
@@ -95,7 +95,7 @@ export async function moveToGroup(consult: number, group: string | null) {
 
 /** 이 상담에 든 의뢰: input.consult가 이 번호이거나, 상담 번호가 없는 예전 의뢰 중 첫 의뢰 번호가 이 번호인 것 */
 async function consultJobs(id: number): Promise<AiJob[]> {
-  const db = adminClient();
+  const db = await ownedDb();
   const [{ data: a, error }, { data: b }] = await Promise.all([
     db.from('ai_jobs').select('*').eq('input->>consult', String(id)),
     db.from('ai_jobs').select('*').eq('id', id).is('input->>consult', null),
@@ -117,7 +117,7 @@ export async function deleteConsult(id: number) {
   for (const j of jobs.sort((x, y) => (x.kind === 'question' ? 1 : 0) - (y.kind === 'question' ? 1 : 0))) {
     try { await deleteJob(j.id); } catch (e) { if (!(e instanceof JobError) || !/찾지 못/.test(e.message)) throw e; }
   }
-  const { error } = await adminClient().from('consults').delete().eq('id', id);
+  const { error } = await (await ownedDb()).from('consults').delete().eq('id', id);
   if (error) throw new JobError(archiveMessage('remove', '상담', error));
   const s = await readShelf();
   await write({ archived: s.archived.filter(x => x !== id), groups: s.groups.map(g => ({ ...g, ids: g.ids.filter(x => x !== id) })) });

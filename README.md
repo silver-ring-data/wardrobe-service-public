@@ -16,10 +16,10 @@
 |---|---|
 | 앱 | Next.js 16 (App Router, Cache Components) · React 19 · TypeScript |
 | 데이터 | Supabase Postgres (`clothes`, `outfits`, `profile`) |
-| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 하루 캐시 |
+| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 30일 캐시 |
 | 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
 
-서버에서만 secret 키로 DB에 접근해. 배포본은 이메일 로그인(Supabase Auth)으로 잠근다. 관리자 계정은 고칠 수 있고 시연용 계정은 보기만 한다 (`src/proxy.ts` + 서버 액션마다 확인, `docs/adr/0023`). 설정 화면의 `로그아웃`으로 이 기기의 로그인을 지운다.
+서버에서만 secret 키로 DB에 접근해. 배포본은 이메일 로그인(Supabase Auth)으로 잠근다. 관리자와 개인 사용자는 자기 것만 보고 고치며 시연용 계정은 보기만 한다 (`src/proxy.ts` + 서버 액션마다 확인, `docs/adr/0023`). 설정 화면의 `로그아웃`으로 이 기기의 로그인을 지운다.
 
 ### ChatGPT 연결 (MCP)
 

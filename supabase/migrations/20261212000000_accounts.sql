@@ -24,7 +24,8 @@ alter table public.clothes add column in_demo boolean not null default false;
 alter table public.outfits add column in_demo boolean not null default false;
 alter table public.consults add column in_demo boolean not null default false;
 
--- 사람마다 다른 상태(찜 · 수거함 · 책꽂이 권 · 표지 · 상담 보관 · 모델 얼굴). 서비스 전체의 것(ai 스위치)은 app_state에 남긴다
+-- 사람마다 다른 상태(찜 · 수거함 · 책꽂이 권 · 표지 · 상담 보관 · 모델 얼굴 · 작업실 스위치). app_state를 대신한다.
+-- 작업실 스위치도 사람마다 둔다: 작업자는 각자의 PC에서 돈다
 create table public.account_state (
   owner uuid not null references public.accounts (id) on delete cascade,
   key text not null,
@@ -33,6 +34,14 @@ create table public.account_state (
   primary key (owner, key)
 );
 
+-- 관리자가 아닌 사람의 PC 작업자 토큰 (관리자의 것은 환경 변수 INBOX_TOKEN). 토큰은 적지 않고 SHA-256 해시만 둔다
+create table public.worker_keys (
+  token_hash text primary key,
+  owner uuid not null references public.accounts (id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table public.worker_keys enable row level security;
 alter table public.accounts enable row level security;
 alter table public.account_state enable row level security;
 
@@ -50,7 +59,7 @@ create policy consult_messages_read_own on public.consult_messages for select to
 
 -- Supabase는 새 표의 권한을 기본으로 넓게 열어 둘 수 있어, 모두 거둔 뒤 읽기만 준다
 revoke all on public.accounts, public.clothes, public.outfits, public.profile, public.ai_jobs,
-  public.consults, public.consult_messages, public.account_state, public.app_state, public.login_attempts from anon, authenticated;
+  public.consults, public.consult_messages, public.account_state, public.worker_keys, public.app_state, public.login_attempts from anon, authenticated;
 grant select on public.accounts, public.clothes, public.outfits, public.profile, public.ai_jobs,
   public.consults, public.consult_messages, public.account_state to authenticated;
-grant all on public.accounts, public.account_state to service_role;
+grant all on public.accounts, public.account_state, public.worker_keys to service_role;

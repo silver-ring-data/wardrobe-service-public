@@ -15,6 +15,23 @@ export const KEYS = {
   listView: 'maison-list-view-v1',
 } as const;
 
+const ACCOUNT_KEY = 'maison-account-v1';
+/**
+ * 로그인할 때 앞 사람이 이 브라우저에 남긴 값을 지운다. 남겨 두면 내 정보 화면에 앞 사람의 치수가 채워지고, 그대로 저장하면 새 계정에 적힌다.
+ * 같은 사람이 다시 들어오면 열어 본 알림 같은 값은 그대로 둔다. 내 정보는 서버에서 다시 받으므로 늘 지운다
+ */
+export function claimBrowser(account: string) {
+  try {
+    const last = localStorage.getItem(ACCOUNT_KEY);
+    localStorage.removeItem(KEYS.profile);
+    if (last && last !== account) {
+      Object.values(KEYS).forEach(k => localStorage.removeItem(k));
+      sessionStorage.clear();
+    }
+    localStorage.setItem(ACCOUNT_KEY, account);
+  } catch { /* 저장소를 못 쓰면 남은 값도 없다 */ }
+}
+
 export function readLS<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(key);

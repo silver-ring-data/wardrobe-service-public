@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { SettingsView } from '@/components/site/SettingsView';
 import { lockEnabled } from '@/lib/auth';
-import { logout } from '@/app/login/actions';
+import { LogoutButton } from '@/app/login/LogoutButton';
 import { getAiStatus, getModelFaceView } from '@/app/ai-job-actions';
 import { ModelDesk } from '@/components/site/ModelDesk';
 import { AiConnection } from '@/components/site/AiConnection';
@@ -18,7 +18,7 @@ async function Account() {
   return (
     <section className="form-section profile-account">
       <h2>계정</h2><p>이 기기에서 옷장을 닫으려면 로그아웃하세요. 다시 열 때 이메일과 비밀번호가 필요해요.</p>
-      <form action={logout}><button type="submit" className="button">로그아웃</button></form>
+      <LogoutButton />
     </section>
   );
 }

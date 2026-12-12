@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { inboxOriginal, stageInbox } from '@/lib/inbox';
 import { stagePressing } from '@/lib/ai-jobs';
-import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
+import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 
 // 대기 중인 옷 하나 (자동 등록 스크립트 전용)
 // GET: 원본 사진 · POST: 만든 상품컷과 분석 결과를 저장하고, 손질 중인 맡김 작업에 확인 대기로 담는다(진열은 주인이 확인한 뒤)
@@ -11,18 +11,16 @@ const idOf = async (ctx: RouteContext<'/api/inbox/[id]'>) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-export async function GET(req: Request, ctx: RouteContext<'/api/inbox/[id]'>) {
-  if (!inboxAuthorized(req)) return unauthorized();
+export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/inbox/[id]'>) => {
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
     const blob = await inboxOriginal(id);
     return new NextResponse(blob.stream(), { headers: { 'Content-Type': blob.type || 'application/octet-stream', 'Cache-Control': 'no-store' } });
   } catch (e) { return inboxFailure(e); }
-}
+});
 
-export async function POST(req: Request, ctx: RouteContext<'/api/inbox/[id]'>) {
-  if (!inboxAuthorized(req)) return unauthorized();
+export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/inbox/[id]'>) => {
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
@@ -42,4 +40,4 @@ export async function POST(req: Request, ctx: RouteContext<'/api/inbox/[id]'>) {
     if (e instanceof SyntaxError) return NextResponse.json({ error: 'meta JSON 형식이 올바르지 않습니다.' }, { status: 400 });
     return inboxFailure(e);
   }
-}
+});

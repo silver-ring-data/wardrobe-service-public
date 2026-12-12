@@ -2,7 +2,7 @@
 // 찜한 뒤의 흐름의 서버 액션 (이슈 #160): 진행 · 메모 고치기, 판정 다시 맡기기, 새 옷 맡김을 찜한 옷으로, 맞지 않은 옷 기록.
 // 모두 쓰기 액션이라 주인만 쓴다. 처리 함수는 src/lib/holding.ts · src/lib/misfits.ts.
 import { isOwner } from '@/lib/auth-server';
-import { adminClient } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { HoldError, holdFromPressing, rejudgeHeld, updateHeld } from '@/lib/holding';
 import { discardMisfit, MisfitError, misfitFromClothes, misfitFromHeld, removeMisfit } from '@/lib/misfits';
@@ -52,7 +52,7 @@ export async function reportMisfitHeld(jobId: number, report: Report): Promise<R
   try {
     const { misfit, clothesId } = await misfitFromHeld(id(jobId), report);
     if (!clothesId) return { ok: true, misfit };
-    const { data } = await adminClient().from('clothes').select('*').eq('id', clothesId).single();
+    const { data } = await (await ownedDb()).from('clothes').select('*').eq('id', clothesId).single();
     const it = data as Item;
     return { ok: true, misfit, item: { ...it, src: it.image ? imgUrl(it.image) : undefined } };
   } catch (e) { return fail(e); }

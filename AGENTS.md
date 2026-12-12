@@ -26,9 +26,10 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 규칙 | 이유 |
 |---|---|
 | `main`에 바로 push하지 않기. 브랜치에서 작업 → 로컬 모드로 확인 → PR로 합치기 | `main` push = 실제 사이트 배포 |
-| Vercel 미리보기 배포는 웬만하면 열지 않기. 화면은 로컬 모드로 보고, 운영 데이터로만 볼 수 있는 것만 주인과 정해 연다 | 새 배포는 상품컷 캐시가 비어 있어, 처음 열면 옷장 사진 전체(약 20MB)를 Supabase에서 다시 받는다. 2026-12-09 하루 895MB (월 5GB 한도) |
+| Vercel 미리보기 배포는 웬만하면 열지 않기. 화면은 로컬 모드로 보고, 운영 데이터로만 볼 수 있는 것만 주인과 정해 연다 | 미리보기는 주소가 달라 브라우저에 남은 사진을 쓰지 못해, 처음 열면 옷장 사진 전체(약 20MB)를 Supabase에서 다시 받는다. 2026-12-09 하루 895MB (월 5GB 한도) |
 | secret 키·비밀번호를 코드·커밋·채팅에 넣지 않기 | `SUPABASE_SERVICE_ROLE_KEY` 하나로 DB·사진 전부 읽고 지울 수 있음 |
 | Supabase 키는 서버(서버 액션·route)에서만 | 브라우저로 나가면 안 됨 |
+| 옷·룩북·상담·의뢰·내 정보·사진은 `ownedDb()`(`src/lib/supabase/owned.ts`)로만 읽고 쓰기 | 서버 키에는 RLS가 걸리지 않아, 바로 부르면 다른 사람의 데이터가 섞인다 (`docs/adr/0023`) |
 | 쓰기 서버 액션은 `isOwner()` 확인 유지 | 시연용 계정은 보기만 (`docs/adr/0023`) |
 | 지우는 동작(삭제·취소·기록 지우기·숨기기)은 버튼을 누른 뒤 `askConfirm()`(`src/components/site/ConfirmDialog.tsx`) 확인 창을 거치기. 문구에 무엇이 지워지는지, 되돌릴 수 있는지 적기 | 사진·결과는 되돌릴 수 없다. 새로 만드는 삭제도 같은 창을 쓴다 |
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
@@ -75,8 +76,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 옷 속성 선택지·필터 | `src/lib/attr-options.ts`, `src/lib/item-filter.ts`, `src/lib/styling-fields.ts` | `docs/screens/wardrobe.md` |
 | 상품컷 대기열 | `src/lib/inbox.ts`, `src/app/api/inbox/` | `docs/contracts.md` |
 | PC 작업자와 그 API | `scripts/auto-register/`, `src/app/api/worker/`, `src/lib/image-rules.ts`(↔ `design/product-image-rules.md`) | `docs/contracts.md` |
-| 상품컷 고정 주소 | `src/app/img/[...path]/route.ts` (브라우저 30일, CDN 1년 캐시) | |
-| 로그인 · 계정 권한 | `src/proxy.ts`, `src/lib/auth*.ts`, `src/lib/supabase/session.ts`, `src/app/login/`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
+| 상품컷 고정 주소 | `src/app/img/[...path]/route.ts` (자기 사진만, 브라우저 30일 캐시) | |
+| 로그인 · 계정 권한 | `src/proxy.ts`, `src/lib/auth*.ts`, `src/lib/supabase/session.ts`·`owned.ts`(데이터의 주인), `src/app/login/`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
 | ChatGPT 연결 (MCP·OAuth) | `src/app/mcp/`, `src/lib/mcp/`, `src/app/oauth/`, `src/app/.well-known/` | `docs/contracts.md` |
 | 예전 CSS의 색을 테마 변수로 덮기 | `src/styles/theme-bind.css` (가장 나중에 불러온다) | |
 | 화면 확인 도구 | `scripts/screens/` | `docs/workflow.md` |

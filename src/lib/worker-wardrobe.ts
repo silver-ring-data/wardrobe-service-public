@@ -1,6 +1,6 @@
 import 'server-only';
 // PC 작업자에게 넘기는 옷장 요약. 사진 경로·구매 정보는 넣지 않는다.
-import { adminClient } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { brief } from '@/lib/ai/rules';
 import type { Item } from '@/lib/wardrobe';
 import { listHeld } from '@/lib/holding';
@@ -13,7 +13,7 @@ export const restingIds = async () => new Set((await restingReasons()).keys());
 
 /** 숨기지 않은 옷 전체 (상품컷 대기 중인 옷 포함) */
 export async function getAllItems(): Promise<Item[]> {
-  const { data, error } = await adminClient().from('clothes').select('*').eq('hidden', false).order('id');
+  const { data, error } = await (await ownedDb()).from('clothes').select('*').eq('hidden', false).order('id');
   if (error) throw new Error('옷 목록을 불러오지 못했습니다: ' + error.message);
   return data as Item[];
 }
@@ -43,7 +43,7 @@ export async function wardrobeBriefs() {
  * 사이즈 숫자와 고객 카드의 적은 날은 넣지 않는다(오래전 취향도 지금과 같을 수 있다). 고객 카드 칸은 card-profile.ts의 cardOf로 다듬어 넣는다
  */
 export async function styleProfile(): Promise<Record<string, unknown>> {
-  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const { data } = await (await ownedDb()).from('profile').select('data').limit(1).maybeSingle();
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
   const card = cardOf(p);
   const all = { style_note: p.style_note, interest: card.interest, moods: card.moods, avoid: card.avoid, personal_color: p.personal_color, body_note: p.body_note, memos: card.memos.slice(-MEMO_PROMPT).map(m => m.text) };
@@ -55,7 +55,7 @@ export async function styleProfile(): Promise<Record<string, unknown>> {
  * 코디 추천에는 넘기지 않는다(styleProfile은 사이즈 숫자를 넣지 않는다)
  */
 export async function fitProfile(): Promise<Record<string, unknown>> {
-  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const { data } = await (await ownedDb()).from('profile').select('data').limit(1).maybeSingle();
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
   const base = Object.entries({ height: p.height, top_size: p.top_size, waist_inch: p.waist, shoe: p.shoe, body_note: p.body_note }).filter(([, v]) => v !== undefined && v !== '');
   const cm = BODY_KEYS.map(k => [k.replace(/^body_/, '') + '_cm', Number(cleanCm(p[k]))] as const).filter(([, v]) => v);
@@ -64,7 +64,7 @@ export async function fitProfile(): Promise<Record<string, unknown>> {
 
 /** 착샷 모델 체형에 쓰는 내 정보 (키·상의 사이즈·허리·신발·체형 메모) */
 export async function bodyProfile(): Promise<Record<string, unknown>> {
-  const { data } = await adminClient().from('profile').select('data').is('owner', null).limit(1).maybeSingle();
+  const { data } = await (await ownedDb()).from('profile').select('data').limit(1).maybeSingle();
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};
   return Object.fromEntries(['height', 'top_size', 'waist', 'shoe', 'body_note'].map(k => [k, p[k]]).filter(([, v]) => v !== undefined && v !== ''));
 }

@@ -723,7 +723,7 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
 /** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
 /** 상담 그룹: 주인이 만드는 폴더. 상담 하나는 그룹 하나에만 든다 */
 export type ConsultGroup = { id: string; name: string; ids: number[] };
-/** 보관한 상담과 상담 그룹 (이슈 #155, app_state의 concierge_shelf) */
+/** 보관한 상담과 상담 그룹 (이슈 #155, account_state의 concierge_shelf) */
 export type ConsultShelf = { archived: number[]; groups: ConsultGroup[] };
 /** 그룹 이름 길이 한도 (src/lib/consult-shelf.ts의 GROUP_NAME_MAX와 같다) */
 const GROUP_NAME_MAX = 20;

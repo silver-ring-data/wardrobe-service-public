@@ -5,7 +5,7 @@ import { isFill } from '@/lib/example-items';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
-import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
+import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { getAllItems, getAllItemsWithHeld, restingIds } from '@/lib/worker-wardrobe';
 
 // AI 작업 하나 (PC 작업자 전용)
@@ -19,18 +19,16 @@ const idOf = async (ctx: RouteContext<'/api/worker/jobs/[id]'>) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 
-export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]'>) {
-  if (!inboxAuthorized(req)) return unauthorized();
+export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]'>) => {
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
     const blob = await jobImage(id);
     return new NextResponse(blob.stream(), { headers: { 'Content-Type': blob.type || 'application/octet-stream', 'Cache-Control': 'no-store' } });
   } catch (e) { return inboxFailure(e); }
-}
+});
 
-export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]'>) {
-  if (!inboxAuthorized(req)) return unauthorized();
+export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]'>) => {
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
@@ -107,7 +105,7 @@ export async function POST(req: Request, ctx: RouteContext<'/api/worker/jobs/[id
     if (e instanceof SyntaxError) return NextResponse.json({ error: 'JSON 형식이 올바르지 않습니다.' }, { status: 400 });
     return inboxFailure(e);
   }
-}
+});
 
 /** 답과 함께 온 치수 · 취향(profile_changes)을 고객 카드로 붙인다 (src/lib/customer-card.ts). 카드를 만들지 못해도 답은 저장한다 */
 async function withCard<T extends object>(result: T, raw: unknown): Promise<T & { card?: CardState }> {
