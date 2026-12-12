@@ -10,7 +10,8 @@ import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
-import { listLooks, saveLook, registerItem, updateItem, type Look } from '@/app/actions';
+import { getLookDays, listLooks, saveLook, registerItem, setLookDay, updateItem, type Look } from '@/app/actions';
+import { isDate, todayKst } from '@/lib/look-days';
 import { readLink } from '@/app/ai-actions';
 import { previewPlans, previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
@@ -228,6 +229,10 @@ const EVENTS = ['출근', '데이트', '하객', '모임', '여행', '면접'];
 const isoDay = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
 /** 이번 주말(토요일, 오늘이 토 · 일이면 오늘) */
 const weekendDay = () => { const g = new Date().getDay(); return isoDay(g === 0 ? 0 : 6 - g); };
+/** 착샷을 걸 날: 상담 전표에서 읽은 입을 날, 옷을 맞춘 일정의 시작 시각, 메모 */
+type WearDay = { date: string; plan?: string; memo?: string };
+/** 버튼에 적는 짧은 날짜: 12월 19일 */
+const shortDay = (iso: string) => `${Number(iso.slice(5, 7))}월 ${Number(iso.slice(8))}일`;
 /** 11월 29일 (토) */
 const dayLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short' });
 type Scene = { events: string[]; date: string; place: string; memo: string; plans: string[] };
@@ -1777,18 +1782,28 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」을 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착샷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
         } },
       ] : [];
-      case 'photo': return [
+      case 'photo': {
+        const day = wearDay(m);
+        // 저장하면 이 착샷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
+        const finish = (mine: string, answer: string) => {
+          const at = m ? talk.msgs.indexOf(m) : -1;
+          setClosedRes(xs => [...xs, `${openId}:${at}`]);
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: mine }, { by: 'stylist', at: now(), text: answer }] }));
+        };
+        return [
+        ...(day ? [{ label: `${shortDay(day.date)} 달력에 걸기`, run: async () => {
+          if (live && job && !(await hangShot(job, day))) return;
+          finish(`${shortDay(day.date)} 달력에 걸어 주세요.`, `갤러리에 담고 ${shortDay(day.date)} 달력에 걸어 두었어요. 갤러리 벽의 달력에서 보실 수 있어요.`);
+        } }] : []),
         r.saved ? { label: '갤러리에 실었어요', run: () => {}, disabled: true }
           : { label: '갤러리에 저장', run: async () => {
             if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
-            // 저장하면 이 착샷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
-            const at = m ? talk.msgs.indexOf(m) : -1;
-            setClosedRes(xs => [...xs, `${openId}:${at}`]);
-            patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.' }] }));
+            finish('갤러리에 담아 주세요.', '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.');
           } },
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras) }] : []),
         { label: '다른 조건으로 변경', run: () => begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }) },
-      ];
+        ];
+      }
       case 'verdict': {
         // 링크가 없으면 판정에 쓴 사진으로 다시 맡긴다 (photoFile)
         const canRelink = !live || !!r.url || !!r.src;
@@ -1901,6 +1916,32 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const keep: Partial<Draft> = sample ? { purpose: 'sample' } : { purpose: 'real', scene: rows.get('행사')?.split(' · ').filter(Boolean) ?? [], place: rows.get('장소'), sceneMemo: memo || undefined, weather: rows.get('날씨'), plans: rows.get('일정')?.split(PLAN_SEP), ...(!rows.get('행사') && !memo ? { sceneSkip: true } : {}) };
     const fillLabel2 = rows.get('채우기') ?? rows.get('나머지');
     return { keep, fill: ATELIER_FILLS.find(([, l]) => l === fillLabel2)?.[0], note: rows.get('요청 사항') ?? rows.get('원하는 옷') };
+  };
+  /** 이 결과에 앞서 코디를 맡긴 전표의 입을 날과, 달력에서 고른 일정 하나(여럿이면 달력에 맡긴다). 전표의 날짜에는 해가 없어 오늘과 가장 가까운 해로 읽는다 */
+  const wearDay = (m?: Msg): WearDay | undefined => {
+    const at = m ? talk.msgs.indexOf(m) : -1;
+    const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '용도' || k === '보기'));
+    const rows = new Map(slip?.by === 'stylist' ? slip.rows ?? [] : []);
+    const md = /^(\d{1,2})월 (\d{1,2})일/.exec(rows.get('날짜') ?? ''), today = todayKst();
+    if (!md) return undefined;
+    const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(today));
+    const date = [-1, 0, 1].map(n => `${Number(today.slice(0, 4)) + n}-${md[1].padStart(2, '0')}-${md[2].padStart(2, '0')}`).filter(isDate).sort((a, b) => gap(a) - gap(b))[0];
+    const plans = rows.get('일정')?.split(PLAN_SEP) ?? [];
+    return date ? { date, plan: plans.length === 1 ? plans[0].split(' ')[0] : undefined, memo: rows.get('메모') } : undefined;
+  };
+  /** 착샷을 갤러리에 싣고 입을 날의 벽 달력에 건다. 그날 다른 룩이 걸려 있으면 바꿀지 먼저 묻는다 */
+  const hangShot = async (job: number, { date, plan, memo }: WearDay): Promise<boolean> => {
+    const days = await getLookDays().catch(() => null);
+    if (!days) { setNotice('달력을 읽지 못했어요. 잠시 뒤에 다시 부탁드려요.'); return false; }
+    const was = days[date];
+    // 달력에서 이유를 들고 온 상담이면(전표 메모에 그대로 있다) 그 이유는 새 룩에도 이어진다
+    const keepWhy = !!was?.why && !!memo?.includes(was.why);
+    const own = (liveJobs?.find(j => j.id === job)?.result as { look_id?: string } | null)?.look_id;
+    if (was?.look && was.look !== own && !(await askConfirm({ title: `${dayLabel(date)}의 룩을 바꿀까요?`, body: '이날 달력에 이미 걸린 룩이 있어요. 그 룩은 달력에서만 내려가고 갤러리에는 그대로 있어요.' + (was.why && !keepWhy ? ' 적어 두신 고른 이유는 지워지고 되돌릴 수 없어요.' : ''), confirm: '이 착샷으로 바꾸기' }))) return false;
+    let id: string | undefined;
+    const saved = await call(saveShotToLookbook(job).then((x): Res => { id = x.id; return { ok: x.ok, error: 'error' in x ? x.error : undefined }; }));
+    if (!saved.ok || !id) return false;
+    return (await call(plainRes(setLookDay(date, { ...(was?.look === id || keepWhy ? was : {}), look: id, plan: plan ?? was?.plan })))).ok;
   };
   const lookBase = (look: { title: string; ids: number[] }): Attach => ({ kind: 'item', label: look.ids.map(nm).filter(Boolean).join(' · ') || look.title, ids: look.ids, src: items[look.ids[0]]?.img });
   /** 결정 전인 결과의 작업 그만두기: 맡김 · 수선을 취소한다 (실제는 확인 창을 거쳐 지운다) */

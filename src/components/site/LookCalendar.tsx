@@ -154,7 +154,7 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
           <h3>{dayLabel(date)}</h3>
           <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button>
         </header>
-        {sky && <p className="diary-weather">
+        {sky && <p className="diary-weather"><b>날씨</b>
           {ICON[sky.sky] && <img src={`/interiors/entrance-weather-icon-${ICON[sky.sky]}-v1.webp`} alt="" width={24} height={24} />}
           <span>{sky.kind === 'usual' ? '예년 이맘때' : sky.sky} {sky.min}~{sky.max}°</span><small>{sky.place.split(' ')[0]}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small>
         </p>}
@@ -166,8 +166,8 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
         </> : <>
           {current?.state === 'error' ? <p className="diary-note">달력을 읽지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
             : main && <div className="diary-plans">
-              {list.length > 1 ? <button type="button" className="diary-line" aria-expanded={choosing} title={`일정 ${list.length}개 중에서 고르기`} onClick={() => setChoosing(!choosing)}>{planRow(main)}{glyph('M4 6l4 4 4-4')}</button>
-                : <div className="diary-line">{planRow(main)}</div>}
+              {list.length > 1 ? <button type="button" className="diary-line" aria-expanded={choosing} title={`일정 ${list.length}개 중에서 고르기`} onClick={() => setChoosing(!choosing)}><em>일정</em>{planRow(main)}{glyph('M4 6l4 4 4-4')}</button>
+                : <div className="diary-line"><em>일정</em>{planRow(main)}</div>}
               {choosing && <ul>{list.map((p, i) => <li key={i}>
                 <button type="button" disabled={busy || readOnly} aria-pressed={p === main} onClick={() => void put(date, { ...days[date], plan: planKeys(list)[i] })}>{planRow(p)}</button>
               </li>)}</ul>}
