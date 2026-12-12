@@ -16,7 +16,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
-import { AVOID_RULE, checkLook, DAY_RULE, FRESH_PICK_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
+import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
@@ -487,7 +487,7 @@ type Job = {
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
     stylist?: Stylist; consult?: number;
-    /** 나머지 자리 채우기(none · wardrobe · example · mixed)와 예시 옷 (src/lib/example-items.ts) */
+    /** 나머지 자리 채우기(none · wardrobe · fresh · example · mixed)와 예시 옷 (src/lib/example-items.ts) */
     fill?: string; extras?: Extra[];
     /** 코디 추천: 입을 날짜 · 장소와 앱이 찾은 그날 날씨 한 줄 (src/lib/weather.ts) */
     date?: string; place?: string; weather?: string; plans?: string[];
@@ -612,7 +612,7 @@ function appealLines(job: Job, wardrobe: Brief[]): string[] {
 /** 후보 옷을 넣은 코디를 만드는 규칙 (살까 말까·비교 공통) */
 const CANDIDATE_LOOK_RULES = [
   '- looks: 후보 옷에 내 옷을 더해 서로 다른 코디 2~3개. item_ids에는 더할 내 옷 id만 쓴다 (후보 옷은 모든 코디에 자동으로 들어간다). 구성과 계절은 후보 옷까지 합쳐서 본다',
-  USABLE_RULE, PARTS_RULE, SEASON_RULE, FRESH_PICK_RULE,
+  USABLE_RULE, PARTS_RULE, SEASON_RULE,
   '- title: 짧은 한국어 코디 이름. reason: 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
 ];
 
@@ -757,7 +757,7 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
     '- item_ids: 개선할 점에서 바꿔 넣자고 한 내 옷 id (없으면 빈 배열)',
     '- 바꿔 넣자고 권하는 옷은 남는 옷과 함께 입을 수 있어야 한다. 주인이 정한 코디에 이미 든 옷은 아래 규칙으로 탓하지 않되, 계절이 맞지 않으면 개선할 점에서 말한다',
-    USABLE_RULE, SEASON_RULE, AVOID_RULE, FRESH_PICK_RULE,
+    USABLE_RULE, SEASON_RULE, AVOID_RULE,
     CARD_RULE,
     '',
     ...styleLines(style),
@@ -851,7 +851,7 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '- 옷을 새로 권하거나 바꿔 넣자고 할 때, 맡길 옷(handoff)을 고를 때는 아래 규칙을 따른다. 주인이 직접 말한 옷은 그대로 쓰되 계절이 맞지 않으면 answer에서 알린다',
-    USABLE_RULE, SEASON_RULE, AVOID_RULE, FRESH_PICK_RULE,
+    USABLE_RULE, SEASON_RULE, AVOID_RULE,
     HANDOFF_RULE,
     CARD_RULE,
     '',
@@ -898,7 +898,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     STYLE_ORDER_RULE,
     `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
-    ...(job.input.fill === 'example' ? [] : [FRESH_RULE]),
+    ...(job.input.fill === 'fresh' ? [FRESH_RULE] : []),
     ...fillRule(job.input.fill),
     EXTRA_RULE,
     CARD_RULE,
@@ -929,7 +929,7 @@ function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 세 코디는 바꾸는 곳이 서로 달라야 한다 (예: 하나는 신발, 하나는 아우터, 하나는 소품)',
     '- 주인의 질문이 있으면 그 질문에 먼저 답하는 코디를 첫 번째로 둔다',
     '- 원래 코디에 있는 옷은 주인이 직접 고른 옷으로 본다. 새로 넣는 옷은 아래 규칙을 따른다',
-    USABLE_RULE, PARTS_RULE, SEASON_RULE, STYLE_ORDER_RULE, FRESH_PICK_RULE,
+    USABLE_RULE, PARTS_RULE, SEASON_RULE, STYLE_ORDER_RULE,
     `- title: 무엇을 바꿨는지 짧게 (예: 「신발을 로퍼로」). reason: 무엇을 왜 바꿨는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '',
     ...styleLines(style),
@@ -1096,7 +1096,7 @@ function fillPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>)
     '',
     '[규칙]',
     '- 꼭 넣을 옷과 이미 정한 예시 옷은 그대로 두고, 빈 자리만 채운다. item_ids와 extras에는 새로 더할 것만 적는다',
-    PARTS_RULE, SEASON_RULE, USABLE_RULE, AVOID_RULE, FRESH_PICK_RULE,
+    PARTS_RULE, SEASON_RULE, USABLE_RULE, AVOID_RULE,
     '- 꼭 넣을 옷이 있으면 그 옷의 계절에 맞춘다',
     ...fillRule(job.input.fill),
     EXTRA_RULE,

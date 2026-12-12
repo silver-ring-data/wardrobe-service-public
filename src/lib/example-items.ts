@@ -5,12 +5,12 @@
 export type Extra = { slot: string; name: string };
 
 /**
- * 나머지는: none 고른 옷으로만 · wardrobe 옷장에서 채우기 · example 예시 옷으로 채우기 · mixed 옷장 + 예시 섞어서
+ * 나머지는: none 고른 옷으로만 · wardrobe 옷장에서 채우기 · fresh 옷장에서, 안 쓰던 옷부터(코디 추천에만) · example 예시 옷으로 채우기 · mixed 옷장 + 예시 섞어서
  * 코디 추천의 기본은 wardrobe, 착샷의 기본은 none
  */
-export type Fill = 'none' | 'wardrobe' | 'example' | 'mixed';
+export type Fill = 'none' | 'wardrobe' | 'fresh' | 'example' | 'mixed';
 export const FILLS: [Fill, string][] = [
-  ['none', '고른 옷으로만'], ['wardrobe', '옷장에서 채우기'], ['example', '예시 옷으로 채우기'], ['mixed', '옷장 + 예시 섞어서'],
+  ['none', '고른 옷으로만'], ['wardrobe', '옷장에서 채우기'], ['fresh', '안 쓰던 옷 살리기'], ['example', '예시 옷으로 채우기'], ['mixed', '옷장 + 예시 섞어서'],
 ];
 export const fillLabel = (f?: string) => FILLS.find(([k]) => k === f)?.[1] ?? '';
 export const isFill = (v: unknown): v is Fill => FILLS.some(([k]) => k === v);

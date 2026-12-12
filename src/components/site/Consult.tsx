@@ -114,7 +114,7 @@ function FlowMenu({ pick, ask, card, chosen }: { pick: (k: FlowKey) => void; ask
 const COMBO = new Set<StepKind>(['base', 'fill', 'etc']);
 /** 내 코디 평가의 고민 묶음 (여러 개 고른다) */
 const CONCERNS = ['전체 조화', '색 조합', '핏 · 비율', '자리에 맞는지', '계절 · 날씨', '포인트 · 소품'];
-const ATELIER_FILLS: [Fill, string][] = [['wardrobe', '내 옷으로만'], ['mixed', '새 옷도 제안'], ['none', '넣을 옷만']];
+const ATELIER_FILLS: [Fill, string][] = [['wardrobe', '내 옷으로만'], ['fresh', '안 쓰던 옷 살리기'], ['mixed', '새 옷도 제안'], ['none', '넣을 옷만']];
 /**
  * 구매 상담의 구매 목적. 목적마다 이어 묻는 것이 다르다:
  * 없는 옷 · 바꾸기 → 어떤 옷(종류) → 기장 · 핏, 입을 자리 → 행사, 마음에 들어서 → 마음에 든 점
@@ -1103,7 +1103,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const nextAsk = (d: Draft, at: string): Msg => {
     if (d.asking) return { by: 'stylist', at, text: askText(d, d.asking) ?? QUESTION[d.asking], step: d.asking };
     const miss = FLOWS[d.flow].need.find(k => !filled(d, k));
-    if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? (d.flow === 'atelier' && miss === 'fill' ? '넣을 옷 말고 나머지는 무엇으로 채울까요? 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.' : QUESTION[miss]), step: miss };
+    if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? (d.flow === 'atelier' && miss === 'fill' ? '넣을 옷 말고 나머지는 무엇으로 채울까요? 「안 쓰던 옷 살리기」는 룩북에도 최근 추천에도 없던 옷부터 골라 드려요. 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.' : QUESTION[miss]), step: miss };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
     if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 } };
     if (d.flow === 'studio' && !d.fill && lookCount(d) < 2) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지는 어떻게 채울까요? 옷장에 없는 옷은 예시 옷으로 그려 드려요.', step: 'fill' };
@@ -1200,9 +1200,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const base = d.pick.base ? d.pick.base.ids ?? (d.pick.base.id ? [d.pick.base.id] : []) : [];
         // 결과 버튼이 만든 말(「…」으로 코디 추천해 주세요)은 기준 옷이 대신 전하므로 빼고, 기준 옷을 바꿨을 때 엇갈리지 않게 한다
         const said = /^「.+」으로 코디 추천해 주세요\.$/.test(d.said ?? '') ? '' : d.said;
-        const request = [said, d.purpose === 'sample' ? '구경용 샘플 (입을 날 · 자리 없이 어울리는 조합)' : '', d.extras?.length ? `꼭 넣을 없는 옷(예시 옷으로): ${d.extras.map(e => `${e.slot} ${e.name}`).join(', ')}` : '', d.extras?.length && (d.fill ?? defaultFill(d)) === 'wardrobe' ? '나머지 자리는 내 옷장에서만' : '', d.fill === 'none' ? '넣을 옷 외에는 더하지 않기 (고른 옷만으로 코디)' : '', d.fillNote?.trim() ? `요청 사항: ${d.fillNote.trim()}` : '', d.scene.length ? `행사: ${d.scene.join(', ')}` : '', d.sceneMemo ? `메모: ${d.sceneMemo}` : ''].filter(Boolean).join(' / ') || '어울리는 코디를 추천해 주세요.';
+        const request = [said, d.purpose === 'sample' ? '구경용 샘플 (입을 날 · 자리 없이 어울리는 조합)' : '', d.extras?.length ? `꼭 넣을 없는 옷(예시 옷으로): ${d.extras.map(e => `${e.slot} ${e.name}`).join(', ')}` : '', d.extras?.length && (d.fill ?? defaultFill(d)) === 'wardrobe' ? '나머지 자리는 내 옷장에서만' : '', d.extras?.length && d.fill === 'fresh' ? '나머지 자리는 내 옷장의 안 쓰던 옷으로' : '', d.fill === 'none' ? '넣을 옷 외에는 더하지 않기 (고른 옷만으로 코디)' : '', d.fillNote?.trim() ? `요청 사항: ${d.fillNote.trim()}` : '', d.scene.length ? `행사: ${d.scene.join(', ')}` : '', d.sceneMemo ? `메모: ${d.sceneMemo}` : ''].filter(Boolean).join(' / ') || '어울리는 코디를 추천해 주세요.';
         const fillNow = d.fill ?? defaultFill(d);
-        return requestOutfit(request, base, consult, d.extras?.length && fillNow === 'wardrobe' ? 'mixed' : fillNow, { date: d.date, place: d.place, weather: d.weather, plans: d.plans });
+        return requestOutfit(request, base, consult, d.extras?.length && (fillNow === 'wardrobe' || fillNow === 'fresh') ? 'mixed' : fillNow, { date: d.date, place: d.place, weather: d.weather, plans: d.plans });
       }
       case 'studio': {
         const look = d.pick.look;
@@ -2401,9 +2401,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         </div>
       );
       // 나머지는: 코디 추천에는 「고른 옷으로만」이 없다 (추천할 자리가 없다)
-      // 나머지 자리: 코디 추천은 내 옷장에서만 · 없는 옷도 제안받기 둘만, 착샷은 고른 옷으로만도 있다
+      // 나머지 자리: 코디 추천은 ATELIER_FILLS, 착샷은 고른 옷으로만도 있다
       case 'fill': return <>
-        {(d.flow === 'atelier' ? ATELIER_FILLS.filter(([k]) => k !== 'none' || baseIds(d).length + (d.extras?.length ?? 0) > 0) : FILLS.filter(([k]) => !(k === 'none' && lookCount(d) < 2))).map(([k, l]) => <button key={k} type="button" onClick={() => answer(l, x => ({ ...x, fill: k }))}>{l}</button>)}
+        {(d.flow === 'atelier' ? ATELIER_FILLS.filter(([k]) => k !== 'none' || baseIds(d).length + (d.extras?.length ?? 0) > 0) : FILLS.filter(([k]) => k !== 'fresh' && !(k === 'none' && lookCount(d) < 2))).map(([k, l]) => <button key={k} type="button" onClick={() => answer(l, x => ({ ...x, fill: k }))}>{l}</button>)}
       </>;
       // ③ 다른 요청: 없으면 넘어가고, 있으면 「다른 요청」으로 적는다
       // 구매 상담 정보 더하기: 고르면 그 칸을 묻고, 답하면 다시 이 물음으로 돌아온다
