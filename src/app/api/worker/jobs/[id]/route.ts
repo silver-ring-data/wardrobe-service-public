@@ -11,6 +11,9 @@ import { getAllItems, getAllItemsWithHeld, restingIds } from '@/lib/worker-wardr
 // AI 작업 하나 (PC 작업자 전용)
 // GET: 입력 사진 · POST: { action: 'start' | 'done' | 'fail', result?, error? }
 
+/** 입을 달 (날짜가 없으면 오늘, 한국 시각) */
+const wearMonth = (date: unknown) => Number((/^\d{4}-\d{2}/.test(String(date)) ? String(date) : new Date(Date.now() + 9 * 3600_000).toISOString()).slice(5, 7));
+
 /** 수거함에 둔 옷을 뺀 내 옷 (구매 판단의 겹치는 옷) */
 const activeItems = async () => { const [all, resting] = await Promise.all([getAllItems(), restingIds()]); return all.filter(it => !resting.has(it.id)); };
 
@@ -32,8 +35,8 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
-    const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string };
-    if (body.action === 'start') return NextResponse.json({ ok: await startJob(id) });
+    const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string; ver?: string; again?: boolean; retried?: boolean };
+    if (body.action === 'start') return NextResponse.json({ ok: await startJob(id, String(body.ver ?? '')) });
     // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
     if (body.action === 'fail') { await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
     // 찜 준비(purchase, input.mode = 'hold'): 후보 상품컷만 만들어 오면 결과로 남기고 이어서 찜한 옷에 담는다
@@ -47,8 +50,9 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
     }
     if (body.action === 'done' && body.kind === 'purchase') {
       // 수거함에 둔 옷은 겹치는 옷으로 세지 않는다 (작업자가 reason에서 따로 짚는다)
-      const result = cleanPurchase(body.result, await activeItems());
-      await finishJob(id, result);
+      const broken: string[] = [];
+      const result = cleanPurchase(body.result, await activeItems(), broken);
+      await finishJob(id, result, 'done', broken);
       // 찜한 옷에서 다시 맡긴 판정이면 그 찜한 옷에 판정을 남긴다 (src/lib/holding.ts의 rejudgeHeld)
       const from = Number((await getJob(id)).input.held_from);
       if (Number.isInteger(from) && from > 0) await setHeldVerdict(from, id, result).catch(e => console.error('[holding]', e));
@@ -57,7 +61,9 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
     if (body.action === 'done' && body.kind === 'compare') {
       const job = await getJob(id);
       const count = Array.isArray(job.input.candidates) ? job.input.candidates.length : 0;
-      await finishJob(id, cleanCompare(body.result, await activeItems(), count));
+      const broken: string[] = [];
+      const result = cleanCompare(body.result, await activeItems(), count, broken);
+      await finishJob(id, result, 'done', broken);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
@@ -74,9 +80,20 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
       // 찜한 옷(아직 사지 않은 옷) · 수거함에 둔 옷은 기준 옷으로 고른 때만 코디에 넣는다
       const [all, resting] = await Promise.all([getAllItemsWithHeld(), restingIds()]);
       const fill = isFill(job.input.fill) ? job.input.fill : 'wardrobe';
-      const result = cleanOutfit(body.result, all.filter(it => (!isCandidateId(it.id) && !resting.has(it.id)) || base.includes(it.id)), base, fill);
-      if (!result.looks.length) { await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.'); return NextResponse.json({ ok: true }); }
-      await finishJob(id, await withCard(result, body.result));
+      // 룩북 코디 상담은 원래 코디의 계절을 따르므로 입을 달을 보지 않는다
+      const original = job.input.mode === 'review' && Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : undefined;
+      const picked = original ?? base;
+      const usable = all.filter(it => (!isCandidateId(it.id) && !resting.has(it.id)) || picked.includes(it.id));
+      const { result, broken, why } = cleanOutfit(body.result, usable, { base, fill, original, ...(original ? {} : { month: wearMonth(job.input.date) }) });
+      // 한 번 다시 고른 결과면 처음 답이 통째로 어긋났다는 것을 함께 남긴다
+      if (body.retried) broken.unshift('retried');
+      if (!result.looks.length) {
+        // 규칙에 어긋나 남은 코디가 없으면 까닭을 돌려주고 한 번만 다시 고르게 한다. 다시 고를 수 있는 작업자만 again을 보낸다
+        if (body.again && why.length) return NextResponse.json({ ok: true, again: why });
+        await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.', undefined, broken);
+        return NextResponse.json({ ok: true });
+      }
+      await finishJob(id, await withCard(result, body.result), 'done', broken);
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'look_image') {
