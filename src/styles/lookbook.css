@@ -246,24 +246,29 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .diary-day{position:relative;display:block;width:100%;height:min(112px,calc((90vh - 180px) / 6));padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
 .diary-day:hover{border-color:var(--wood-light)}
 .diary-day[aria-pressed=true]{outline:2px solid var(--wood);outline-offset:-1px}
-.diary-day img{position:absolute;top:0;right:0;width:calc(100% - 26px);height:100%;object-fit:cover;object-position:50% 0}
-.diary-no{position:absolute;top:5px;left:3px;display:grid;place-items:center;width:20px;height:20px;font-size:12px}
-.diary-day[data-today] .diary-no{border-radius:50%;background:var(--wood);color:var(--white)}
+.diary-day img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.diary-no{position:absolute;top:5px;left:5px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px}
+/* 사진 위의 날짜는 흰 동그라미에 올려 읽히게 한다 */
+.diary-day img + .diary-no{background:color-mix(in srgb,var(--white) 88%,transparent)}
+.diary-day[data-today] .diary-no{background:var(--wood);color:var(--white)}
 .diary-plan{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:4px 7px;background:color-mix(in srgb,var(--soft) 92%,transparent);font-size:11px;white-space:nowrap;overflow:hidden}
 .diary-plan b{margin-left:auto;font-weight:400;color:var(--muted)}
-.diary-side{display:flex;flex-direction:column;gap:14px;min-height:0;padding:28px;background:var(--paper)}
-.diary-weather{display:flex;align-items:center;gap:10px;margin:0;font-size:14px}
-.diary-weather small{margin-left:8px;font-size:11px;color:var(--muted)}
+.diary-side{display:flex;flex-direction:column;gap:12px;min-height:0;padding:24px;background:var(--paper)}
+.diary-weather{display:flex;align-items:center;gap:8px;margin:0;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);font-size:13px}
+.diary-weather small{margin-left:auto;font-size:11px;color:var(--muted)}
 .diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
 .diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
 .diary-plans{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:13px}
 .diary-plans li{display:flex;gap:12px}
 .diary-plans b{flex:none;width:52px;font-weight:400;color:var(--wood)}
 .diary-plans small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
-.diary-look{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;padding:0;border:0;background:none;color:var(--ink);font-size:13px;text-align:left;cursor:pointer}
-.diary-look img{width:100%;aspect-ratio:3/4;object-fit:contain;object-position:50% 100%;background:var(--white)}
+.diary-look{position:relative;flex:1;min-height:360px;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
+/* 이름은 사진 아래에 두어 신발을 가리지 않는다 */
+.diary-look img{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 36px);object-fit:cover;object-position:50% 0}
+.diary-look span{position:absolute;left:0;right:0;bottom:0;height:36px;padding:0 12px;line-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .diary-picks{flex:1 1 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;min-height:240px;margin:0;padding:3px;overflow-y:auto;list-style:none}
 .diary-picks button{display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--white);cursor:pointer}
 .diary-picks button[aria-pressed=true]{outline:2px solid var(--wood)}
 .diary-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 0}
-.diary-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
+.diary-actions{display:flex;gap:8px;margin-top:auto}
+.diary-actions .button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}

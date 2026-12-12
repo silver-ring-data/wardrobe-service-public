@@ -114,8 +114,8 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
           <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button>
         </header>
         {sky && <p className="diary-weather">
-          {ICON[sky.sky] && <img src={`/interiors/entrance-weather-icon-${ICON[sky.sky]}-v1.webp`} alt="" width={28} height={28} />}
-          <span>{sky.sky} {sky.min}~{sky.max}°<small>{sky.place}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small></span>
+          {ICON[sky.sky] && <img src={`/interiors/entrance-weather-icon-${ICON[sky.sky]}-v1.webp`} alt="" width={24} height={24} />}
+          <span>{sky.sky} {sky.min}~{sky.max}°</span><small>{sky.place}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small>
         </p>}
         {picking ? <>
           <ul className="diary-picks">{looks.map(l => <li key={l.id}><button type="button" disabled={busy} aria-pressed={l.id === days[date]} onClick={() => put(date, l.id)} title={l.title} aria-label={l.title}><img src={l.src} alt="" loading="lazy" /></button></li>)}</ul>
