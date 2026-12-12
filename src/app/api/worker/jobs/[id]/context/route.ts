@@ -6,7 +6,7 @@ import { bodyProfile, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
 // 작업에 필요한 정보 (PC 작업자 전용)
-// - 착샷: 코디 옷(상품컷 경로 포함), 내 체형, 매장 모델 얼굴
+// - 착샷: 코디 옷(상품컷 경로 · 기장 · 핏 · 부츠 높이 포함), 내 체형, 매장 모델 얼굴
 // - 이어서 묻기: 원래 요청과 앞선 질문·답, 상담의 최근 대화와 그 상담에서 맡긴 일 (원래 요청 없이 상담에 바로 물은 질문은 parent가 null)
 export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) => {
   const id = Number((await ctx.params).id);
@@ -45,7 +45,7 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
     // 찜해 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
     const all = await getAllItemsWithHeld();
     const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)
-      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, image: it!.image }));
+      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, image: it!.image }));
     // 요청 때 고른 얼굴이 있으면 그 얼굴, 없으면 기본 얼굴
     const chosen = job.input.face as { image?: unknown; style?: unknown } | undefined;
     const [body, face] = await Promise.all([bodyProfile(),

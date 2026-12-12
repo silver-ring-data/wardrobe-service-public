@@ -17,7 +17,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
-import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
+import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
@@ -202,13 +202,13 @@ async function codexJson<T>(prompt: string, images: string[], schema: object, cw
 }
 
 // ── 분석 ─────────────────────────────────────────────
-type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; review_reason: string };
+type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; unseen: string[]; review_reason: string };
 
 const ALL_SUBTYPES = [...new Set(Object.values(SUBTYPES).flat())];
 const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, ...MEASURE_KEYS, 'notes'];
 const ANALYSIS_SCHEMA = {
   type: 'object', additionalProperties: false,
-  required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'review_reason'],
+  required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'unseen', 'review_reason'],
   properties: {
     seg: { type: 'string', enum: CATS.map(c => c[0]) },
     subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
@@ -219,6 +219,7 @@ const ANALYSIS_SCHEMA = {
       properties: Object.fromEntries(ATTR_KEYS.map(k => [k, { type: 'string' }])),
     },
     details: { type: 'array', items: { type: 'string' } },
+    unseen: { type: 'array', items: { type: 'string' } },
     review_reason: { type: 'string' },
   },
 };
@@ -247,7 +248,8 @@ function analysisPrompt(p: AnalysisInput): string {
     '[나머지 항목]',
     '- name: 이미 있는 상품명이 짧은 이름이면 그대로 쓴다. 쇼핑몰 제목처럼 검색어·홍보 문구·색상 수(7color 등)·판매자 이름이 나열돼 있으면, 상품 고유 이름과 핵심 특징·종류만 남겨 30자 안팎의 짧은 한국어 이름으로 정리한다. 상품명이 없으면 「색 + 특징 + 종류」로 만든다.',
     '- option: 이미 있는 구매 옵션이 있으면 그대로, 없으면 「색 / 사이즈」(사이즈를 모르면 색만).',
-    '- details: 상품컷을 만들 때 꼭 보존해야 할 이 상품만의 디자인 디테일 (단추 수, 버클 모양, 끈의 유무와 위치, 스티치 등). 짧은 한국어 문장 2~6개. 사진 속 상태(옷걸이에 걸려 처짐, 끈이 풀려 늘어짐, 접힘, 구김)는 디자인이 아니므로 적지 않는다.',
+    '- details: 상품컷에서 꼭 지켜야 할 이 상품만의 디자인 디테일. 상품컷은 첫 번째 첨부 사진으로 만들므로 그 사진에서 직접 보이는 것만 적는다 (단추 수, 버클 모양, 끈의 유무와 위치, 스티치 등). 짧은 한국어 문장 2~6개. 사진 속 상태(옷걸이에 걸려 처짐, 끈이 풀려 늘어짐, 접힘, 구김)는 디자인이 아니므로 적지 않는다. 단추 · 장식의 수는 사진에서 센 만큼만 적는다. 목걸이 · 초커는 앞에 보이는 펜던트 · 장식과 줄의 종류만 적고 뒤쪽 잠금장치 · 연장 체인은 적지 않는다.',
+    '- unseen: 상품명 · 메모 · 상품 페이지 · 다른 첨부 사진으로만 알고 첫 번째 사진에는 보이지 않는 것 (안감 누빔, 뒷면 장식, 가려진 단추 등). 짧은 한국어 문장 0~3개. 주인이 메모로 바꿔 달라고 한 것은 여기가 아니라 details에 적는다.',
     '- review_reason: 사진만으로 대상 상품을 정할 수 없을 때(여러 상품이 섞여 무엇을 등록할지 모름, 상품이 대부분 가려짐 등)만 이유를 적는다. 그 밖에는 빈 문자열.',
     '',
     '[지금 알고 있는 정보]',
@@ -265,6 +267,55 @@ function analysisPrompt(p: AnalysisInput): string {
 }
 
 // ── 상품컷 ───────────────────────────────────────────
+/** 투명하지 않은 부분(상품)이 차지하는 자리. touches: 캔버스 가장자리에 닿았다, top: 위쪽에만 닿았다 */
+async function contentBox(file: string) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const W = info.width, H = info.height;
+  let minX = W, maxX = -1, minY = H, maxY = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 20) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  return { W, H, minX, maxX, minY, maxY, touches: minX <= 1 || minY <= 1 || maxX >= W - 2 || maxY >= H - 2, top: minY <= 1 && minX > 1 && maxX < W - 2 && maxY < H - 2 };
+}
+
+/** 여백이 좁기만 하고 잘리지는 않은 상품컷은 투명 여백을 덧대 정사각형 가운데로 옮긴다. 이것 때문에 다시 만들지 않는다 */
+async function padCut(file: string, openTop = false) {
+  const b = await contentBox(file);
+  // 목걸이는 줄이 위로 잘려 나가는 구도라 위쪽에 닿은 것은 잘림으로 보지 않는다
+  if (b.maxX < 0 || (b.touches && !(openTop && b.top))) return;
+  const w = b.maxX - b.minX + 1, h = b.maxY - b.minY + 1, long = Math.max(w, h);
+  const edge = Math.min(b.minX, b.minY, b.W - 1 - b.maxX, b.H - 1 - b.maxY) / Math.min(b.W, b.H);
+  if (edge >= 0.04 && long <= Math.max(b.W, b.H) * 0.88) return;
+  const side = Math.round(long / 0.84), left = Math.floor((side - w) / 2), top = Math.floor((side - h) / 2);
+  const out = await sharp(file).ensureAlpha().extract({ left: b.minX, top: b.minY, width: w, height: h })
+    .extend({ left, top, right: side - w - left, bottom: side - h - top, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  writeFileSync(file, out);
+}
+
+/** 목걸이 줄의 위 끝이 뚝 잘려 보이지 않게, 상품 높이의 위쪽 18%를 서서히 투명하게 한다 */
+async function fadeTop(file: string) {
+  const b = await contentBox(file);
+  if (b.maxX < 0) return;
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const end = b.minY + (b.maxY - b.minY) * 0.18;
+  for (let y = 0; y < end; y++) {
+    const t = Math.max(0, (y - b.minY) / (end - b.minY)), k = t * t * (3 - 2 * t);
+    for (let x = 0; x < info.width; x++) { const i = (y * info.width + x) * 4 + 3; data[i] = Math.round(data[i] * k); }
+  }
+  const out = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
+  writeFileSync(file, out);
+}
+
+/**
+ * 투명 배경 사진을 회색 바탕에 얹어 검수에 준다. 검수 모델은 투명도를 읽지 못해, 완전히 투명한 픽셀에 남은 빨강 · 노랑을
+ * 상품 테두리로 보고 떨어뜨렸다. 투명하지 않은 사진은 그대로 쓴다
+ */
+async function onGray(file: string): Promise<string> {
+  const { hasAlpha } = await sharp(file).metadata();
+  if (!hasAlpha) return file;
+  const out = file.replace(/\.\w+$/, '-gray.png');
+  await sharp(file).flatten({ background: '#d4d4d4' }).png().toFile(out);
+  return out;
+}
+
 /** 투명 배경과 여백을 직접 확인한다. 문제가 있으면 고칠 점을 돌려준다 */
 async function localCheck(file: string): Promise<string[]> {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
@@ -274,7 +325,7 @@ async function localCheck(file: string): Promise<string[]> {
   let minX = W, maxX = 0, minY = H, maxY = 0;
   for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) if (alpha(x, y) > 20) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
   const edge = Math.min(minX, minY, W - 1 - maxX, H - 1 - maxY) / Math.min(W, H);
-  if (edge < 0.02) problems.push('상품이 캔버스 가장자리에 닿아 잘렸다. 여백 약 10%를 둔다.');
+  if (edge < 0.02) problems.push('상품이 캔버스 가장자리에 닿아 잘렸다. 상품의 긴 변이 캔버스의 80%를 넘지 않게 작게 그린다.');
   return problems;
 }
 
@@ -297,9 +348,11 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
     await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work, 'workspace-write', '상품컷 생성');
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
     saved++;
+    await padCut(out, isOpenNecklace(piece));
     const local = await localCheck(out);
+    if (!local.length && isOpenNecklace(piece)) await fadeTop(out);
     const review = local.length ? { pass: false, problems: local }
-      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [original, out], {
+      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [await onGray(original), await onGray(out)], {
         type: 'object', additionalProperties: false, required: ['pass', 'problems'],
         properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
       }, work, `review-${attempt}`);
@@ -360,7 +413,7 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   const previous = feedback?.previous ? await download(feedback.previous.image, path.join(work, 'previous')) : '';
   // 지난 상품컷에는 앞의 고칠 점이 이미 반영돼 있으므로 이번 고칠 점만, 원본에서 만들면 모든 고칠 점을 따른다
   const repair = (previous ? [feedback!.fix, '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'] : fixes).filter(Boolean).join(' ');
-  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
+  const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
   const { cut, problems, attempts } = await makeCut(piece, previous || original, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
 
@@ -973,7 +1026,7 @@ async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models
  */
 async function candidateCut(jobId: number, a: Analysis, photo: string, memo: string | undefined, work: string) {
   try {
-    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo };
+    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo };
     const { cut, problems } = await makeCut(piece, photo, work);
     if (!cut) { log(`  후보 옷 상품컷을 만들지 못해 원본 사진으로 둡니다: ${problems.join(' / ')}`); return null; }
     const { path: image, bounds } = await uploadFile(jobId, cut, 'candidates');
@@ -998,10 +1051,15 @@ async function imagegen(prompt: string, refs: string[], out: string, work: strin
   if (!existsSync(out)) throw new Error('이미지를 지정한 경로에 저장하지 않았습니다.');
 }
 
-/** 착샷을 룩북 지면 비율(세로 3:4)로 가운데에서 자른다. 세로가 남으면 위아래를, 가로가 남으면 양옆을 같은 만큼 덜어 낸다 */
-async function cropToLookbook(file: string): Promise<string> {
+/**
+ * 착샷을 갤러리 지면 비율(세로 3:4)에 맞춘다. 처음부터 3:4로 만들게 하므로 몇 픽셀 어긋난 것만 가운데에서 다듬는다.
+ * 모델이 더 긴 사진(2:3)을 주면 자르지 않고 그대로 쓴다: 위아래를 6%씩 자르면 머리나 신발이 잘렸고,
+ * 화면은 긴 착샷도 전신을 다 넣어 보여 준다(남는 양옆은 흰 여백)
+ */
+async function fitToGallery(file: string): Promise<string> {
   const { width = 0, height = 0 } = await sharp(file).metadata();
-  const h = Math.min(height, Math.round(width * 4 / 3)), w = Math.min(width, Math.round(h * 3 / 4));
+  const h = Math.min(height, Math.round(width * 4 / 3)), w = Math.min(width, Math.round(height * 3 / 4));
+  if (h < height * 0.98 || w < width * 0.94) return file;
   const out = file.replace(/\.png$/, '-34.png');
   await sharp(file).extract({ left: Math.floor((width - w) / 2), top: Math.floor((height - h) / 2), width: w, height: h }).png().toFile(out);
   return out;
@@ -1029,11 +1087,55 @@ async function processModelSamples(job: Job, work: string) {
 }
 
 type ShotContext = {
-  items: { id: number; name: string; role: string; subtype: string; color?: string; image: string }[];
+  items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; image: string }[];
   body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
-function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, fix: string[], hasBase = false): string {
+/** 입힐 상품 한 줄. 기장 · 핏 · 부츠 높이는 상품컷만 보고는 몸의 어디까지 오는지 알 수 없어 글로 함께 알려 준다 */
+const shotItem = (it: ShotContext['items'][number]) => {
+  const size = [it.length && `기장 ${it.length}`, it.fit && `${it.fit} 핏`, it.boot_height && `부츠 높이 ${it.boot_height}`].filter(Boolean).join(', ');
+  return `「${it.name}」 (${[it.subtype || it.role, size].filter(Boolean).join(', ')})`;
+};
+
+/** 구도. 갤러리 지면과 같은 3:4로 바로 만들어 뒤에서 자르지 않는다 (fitToGallery) */
+function framing(job: Job): string {
+  const size = '세로 3:4 비율. 2:3처럼 더 길게 만들지 않는다. 만든 사진을 늘리거나 줄이지 말고 그대로 저장한다';
+  if (job.input.model === 'faceless') return `${size}. 코 바로 아래부터 신발까지 담는다. 화면 맨 위가 코 바로 아래이고, 신발 아래에는 바닥이 보이게 한다`;
+  const [who, foot] = job.input.model === 'mannequin' ? ['마네킹', '받침대'] : ['인물', '신발'];
+  return `${size}. 전신 사진. 머리 꼭대기(모자 · 헤어 소품 포함) 위와 ${foot} 아래에 화면 높이의 5% 넘게 여백을 둔다. ${job.input.pose === 'sit' ? `앉은 ${who}과 의자가` : `${who}이`} 화면에 다 들어오게 카메라를 충분히 멀리 두고 좌우 가운데에 둔다`;
+}
+
+/** 배경 · 시간대 · 자세. 만들 때와 검수할 때 같은 문구를 쓴다 */
+const shotScene = (job: Job) => `배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자세: ${posePrompt(job.input.pose)}.`;
+
+/** 이미지 도구가 한 번에 받는 참고 사진 수. 넘기면 Codex가 일부만 골라 써서 액세서리 장식 · 옷 색이 빠지거나 달라졌다 */
+const MAX_REFS = 5;
+type Sheet = { file: string; items: ShotContext['items'] };
+const CELLS = [[''], ['왼쪽', '오른쪽'], ['왼쪽 위', '오른쪽 위', '왼쪽 아래', '오른쪽 아래']];
+const cellsOf = (n: number) => CELLS[n === 1 ? 0 : n === 2 ? 1 : 2];
+
+/**
+ * 상품컷을 참고 사진 자리(slots)에 맞춰 판으로 모은다. 자리가 넉넉하면 한 장에 하나씩, 모자라면 한 판에 두 벌에서 네 벌까지 놓는다.
+ * 옷 · 신발처럼 큰 것부터 나눠 담아 한 판에 몰리지 않게 한다
+ */
+async function itemSheets(items: ShotContext['items'], files: string[], slots: number, work: string): Promise<Sheet[]> {
+  const big = (it: ShotContext['items'][number]) => ['top', 'bottom', 'dress', 'outer', 'shoes'].includes(it.role);
+  const order = items.map((it, i) => ({ it, file: files[i] })).sort((a, b) => Number(big(b.it)) - Number(big(a.it)));
+  const groups: (typeof order)[] = Array.from({ length: Math.min(slots, items.length) }, () => []);
+  order.forEach((x, i) => groups[i % groups.length].push(x));
+  const size = 900, pad = 50;
+  return Promise.all(groups.map(async (g, n) => {
+    const cols = g.length === 1 ? 1 : 2, rows = Math.ceil(g.length / 2), file = path.join(work, `items-${n + 1}.png`);
+    const cells = await Promise.all(g.map(async (x, i) => ({
+      input: await sharp(x.file).resize(size - pad * 2, size - pad * 2, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(),
+      left: (i % cols) * size + pad, top: Math.floor(i / cols) * size + pad,
+    })));
+    await sharp({ create: { width: cols * size, height: rows * size, channels: 3, background: '#d4d4d4' } }).composite(cells).png().toFile(file);
+    return { file, items: g.map(x => x.it) };
+  }));
+}
+
+function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
   const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
@@ -1044,23 +1146,28 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, hasFace: boolean, f
     : [
       job.input.model === 'faceless'
         ? '얼굴이 보이지 않는 AI 모델. 코 아래부터만 화면에 들어오게 자른다. 헤어 소품이 있으면 소품이 보이도록 머리를 살짝 돌린 옆모습으로 한다.'
-        : `마지막 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
+        : `${sheets.length + 1}번 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
       body ? `체형은 ${body}에 맞춘 자연스러운 비율.` : '자연스러운 표준 체형.',
       hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
     ].join(' ');
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
     '', '[참고 이미지]',
-    ...ctx.items.map((it, i) => `${i + 1}번: 입힐 상품 「${it.name}」 (${it.subtype || it.role})`),
-    ...(hasFace ? [`${ctx.items.length + 1}번: 매장 모델 얼굴`] : []),
-    ...(hasBase ? [`${ctx.items.length + (hasFace ? 2 : 1)}번: 지난 착샷. 주인이 이 사진을 기준으로 골랐다. 구도·자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다`] : []),
-    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. 전신이 다 보이는 세로 2:3 사진. 나중에 위아래를 6%씩 잘라 3:4로 쓰므로, 머리부터 신발까지 위아래 6%를 뺀 가운데 영역 안에 다 들어오게 하고 신발 아래에 여백을 둔다. 배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} ${posePrompt(job.input.pose)}. 사진처럼 사실적으로.`,
+    `모두 ${sheets.length + Number(hasFace) + Number(hasBase)}장이다. 빠뜨리지 말고 전부 이미지 도구의 참고 이미지로 넘긴다.`,
+    ...sheets.map((sh, i) => `${i + 1}번: 입힐 상품 ${sh.items.map((it, j) => [cellsOf(sh.items.length)[j], shotItem(it)].filter(Boolean).join(' ')).join(' / ')}`),
+    ...(hasFace ? [`${sheets.length + 1}번: 매장 모델 얼굴`] : []),
+    ...(hasBase ? [`${sheets.length + (hasFace ? 2 : 1)}번: 지난 착샷. 주인이 이 사진을 기준으로 골랐다. 자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다. 머리나 신발이 잘렸거나 가장자리에 붙어 있으면 아래 구도에 맞춘다`] : []),
+    '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. ${shotScene(job)} 사진처럼 사실적으로.`,
+    '', '[구도]', `${framing(job)}.`,
     ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
-    '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일·길이 비율을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
+    '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
+    '- 기장과 부츠 높이는 상품컷의 비율과 위에 적은 값을 따른다. 자세나 다른 옷에 맞춰 늘리거나 줄이지 않는다.',
+    '- 여밈(단추 · 지퍼 · 벨트)은 상품컷과 같은 상태로 둔다. 잠긴 옷을 열어 입히지 않는다. 주인 메모에 다르게 적혀 있으면 메모를 따른다.',
+    '- 모자 · 주얼리 · 벨트 · 가방의 장식은 모양과 개수를 그대로 그리고, 머리카락이나 옷에 완전히 가려지지 않게 한다.',
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
-    // 가방 상품컷은 선반 진열용으로 끈을 접어 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
-    ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 접어 두었다)]', ...bagWear(ctx.items)] : []),
+    // 가방 상품컷은 선반 진열용으로 끈을 정돈해 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
+    ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 세우거나 뒤로 넘겨 두었다)]', ...bagWear(ctx.items)] : []),
     ...(extras.length ? ['', '[예시 옷 (상품컷 없음, 설명대로 자연스럽게 그린다)]', ...extras.map(e => `- ${e.slot}: ${e.name}`)] : []),
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
@@ -1073,10 +1180,10 @@ const FILL_SCHEMA = {
 };
 
 const BAG_WEAR: Record<string, string> = {
-  '크로스백': '접힌 긴 끈을 펴서 한쪽 어깨에 세로로 멘다. 몸을 가로질러 대각선으로 메지 않는다',
+  '크로스백': '뒤로 넘겨 둔 긴 끈을 펴서 한쪽 어깨에 세로로 멘다. 몸을 가로질러 대각선으로 메지 않는다',
   '숄더백': '끈을 한쪽 어깨에 건다',
   '토트백': '손잡이를 손에 들거나 팔꿈치 안쪽에 건다',
-  '미니백': '감아 둔 체인 · 끈을 펴서 어깨에 멘다. 끈이 없으면 손에 든다',
+  '미니백': '뒤로 넘겨 둔 체인 · 끈을 펴서 어깨에 멘다. 끈이 없으면 손에 든다',
   '클러치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
   '파우치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
   '백팩': '양 어깨에 멘다',
@@ -1148,28 +1255,42 @@ async function processLookImage(job: Job, work: string) {
   let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
   // 「이 사진으로 이어서」: 주인이 고른 지난 착샷을 마지막 참고 사진으로 넣고, 고칠 점만 반영하게 한다
   const base = job.input.base ? await download(job.input.base, path.join(work, 'base')) : '';
+  const sheets = await itemSheets(ctx.items, refs, MAX_REFS - Number(hasFace) - Number(!!base), work);
+  // 검수에는 투명 배경을 회색 바탕에 얹은 상품컷을 준다
+  const seen: string[] = [];
+  for (const r of base ? [...refs, base] : refs) seen.push(await onGray(r));
   const attempts: Attempt[] = [];
   let comment = '';
   for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
-    await imagegen(lookPrompt(job, ctx, out, hasFace, fix, !!base), base ? [...refs, base] : refs, out, work);
-    // 룩북 지면과 같은 3:4로 자른다. 검수도 자른 사진으로 해서 신발이 잘렸으면 다시 만든다
-    const shot = await cropToLookbook(out);
+    await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : [])], out, work);
+    // 검수도 주인이 받을 사진 그대로 한다
+    const shot = await fitToGallery(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
-      `앞의 ${refs.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 마지막은 매장 모델 얼굴' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
-      '- 상품컷의 상품이 모두 착샷에 있고 색·형태가 같다',
+      `앞의 ${seen.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 그다음은 매장 모델 얼굴' : ''}${base ? ', 그다음은 지난 착샷' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
+      ...(job.input.memo ? ['', `[주인 메모] ${job.input.memo}`, '메모에 따라 상품컷과 달라진 점은 문제로 보지 않는다.'] : []),
+      '', `[요청한 장면] ${shotScene(job)} 이 장면에 있는 가구 · 소품은 추가한 것으로 보지 않는다.`,
+      ...(base ? ['지난 착샷은 주인이 이어서 고치려고 고른 사진이다. 상품 확인은 상품컷으로 한다.'] : []),
+      '', '[상품]', ...ctx.items.map((it, i) => `${i + 1}번: ${shotItem(it)}`),
+      '상품컷의 회색 바탕은 검수하기 쉽게 깐 것이다. 상품컷은 진열용으로 정돈한 것이라 가방 끈의 모양은 착샷과 달라도 된다.',
+      ...bagWear(ctx.items),
+      '', '[기준]',
+      '- 상품컷의 상품이 모두 착샷에 있고 색·무늬·형태가 같다. 자세나 다른 옷에 자연스럽게 가려진 부분은 문제로 보지 않는다',
+      '- 기장과 부츠 높이가 상품컷 · 적힌 값과 눈에 띄게 다르지 않다. 앉거나 걸어서 달라 보이는 것은 문제로 보지 않는다',
+      '- 상품컷에서 잠긴 앞여밈을 열어 입히지 않았다 (메모에 있으면 괜찮다)',
       ...(extras.length
         ? ['- 아래 예시 옷이 설명에 맞게 있다 (상품컷이 없는 옷이라 모양은 설명만 맞으면 된다)', ...extras.map(e => `  - ${e.slot}: ${e.name}`), '- 상품컷과 예시 옷 밖의 옷·신발·가방·소품을 추가하지 않았다']
         : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
-      '- 전신이 잘리지 않고 보인다. 손·발·자세가 심하게 어색하지 않다',
+      job.input.model === 'faceless' ? '- 코 아래부터 신발까지 보이고 신발이 잘리지 않았다. 코 위가 화면 밖인 것은 요청한 구도다' : '- 머리 꼭대기부터 신발까지 잘리지 않고 보인다',
+      '- 손·발·자세가 심하게 어색하지 않다',
       ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
       // 한마디는 이 의뢰를 맡은 담당의 말투로 쓴다 (기본 담당은 존댓말, 반말 담당은 반말)
       'comment에는 담당 스타일리스트로서 이 코디의 포인트를 건네는 한마디를 1~2문장으로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지). 말투는 아래를 따른다.',
       toneOf(job),
-    ].join('\n'), [...refs, shot], {
+    ].join('\n'), [...seen, shot], {
       type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
       properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
     }, work, `shot-review-${attempt}`);
@@ -1288,7 +1409,7 @@ async function runJob(job: Job) {
       const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
         [photo], ANALYSIS_SCHEMA, work, 'analysis');
       if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷인지 정하지 못했어요(${a.review_reason}).`);
-      const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, memo: job.input.memo };
+      const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo: job.input.memo };
       const { cut, attempts } = await makeCut(piece, photo, work);
       const file = cut || attempts.at(-1)?.file;
       if (!file) throw new Error('상품컷을 만들지 못했어요.');
