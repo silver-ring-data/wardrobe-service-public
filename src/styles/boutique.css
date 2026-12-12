@@ -328,7 +328,8 @@ body[data-page=wardrobe]:not(.is-showwindow) .boutique-controls {
 html { --wall-tint: transparent; }
 html[data-theme=noir] { --wall-tint: rgb(26 19 14 / .62); }
 html[data-theme=gallery] { --wall-tint: rgb(250 250 248 / .45); }
-body:has(.profile-page) { background: var(--paper); }
+/* 옷장 등으로 옮긴 뒤 숨어 남은 설정 · 내 정보에는 걸지 않는다(building.css의 cacheComponents 주석) */
+body:has(.profile-page:not(:where([style*="display: none"], [style*="display: none"] *))) { background: var(--paper); }
 .wardrobe-layout { --styling-width: 340px; --scene: brightness(1); --wall-tint: transparent; }
 html[data-theme=noir] .wardrobe-layout { --scene: brightness(.52) saturate(.85) contrast(1.05); --wall-tint: rgb(26 19 14 / .62); }
 html[data-theme=gallery] .wardrobe-layout { --scene: saturate(.55) brightness(1.05); --wall-tint: rgb(250 250 248 / .45); }
