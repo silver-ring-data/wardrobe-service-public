@@ -51,15 +51,17 @@ export async function demoLooks(): Promise<DemoLook[]> {
   });
 }
 
-/** 관리자의 책꽂이 권과 표지. 공개한 룩만 남기고, 남는 룩이 없는 권은 이름도 보내지 않는다 */
-export async function demoShelf(): Promise<{ showcase: unknown; volumes: unknown }> {
+/** 관리자의 책꽂이 권 · 표지 · 날마다의 룩. 공개한 룩만 남기고, 남는 룩이 없는 권은 이름도 보내지 않는다 */
+export async function demoShelf(): Promise<{ showcase: unknown; volumes: unknown; days: unknown }> {
   const admin = await adminAccount();
-  if (!admin) return { showcase: [], volumes: [] };
-  const [{ data }, looks] = await Promise.all([adminClient().from('account_state').select('key,value').eq('owner', admin.id).in('key', ['showcase', 'volumes']), demoLooks()]);
+  if (!admin) return { showcase: [], volumes: [], days: {} };
+  const [{ data }, looks] = await Promise.all([adminClient().from('account_state').select('key,value').eq('owner', admin.id).in('key', ['showcase', 'volumes', 'look_days']), demoLooks()]);
   const visible = new Set(looks.map(l => l.id)), of = (key: string) => ((data ?? []).find(r => r.key === key)?.value ?? {}) as Obj;
   return {
     showcase: strings(of('showcase').ids).filter(id => visible.has(id)),
     volumes: list(of('volumes').volumes).map(v => ({ ...pick(v, ['id', 'title']), look_ids: strings(v.look_ids).filter(id => visible.has(id)) })).filter(v => v.look_ids.length),
+    // 고른 이유와 고른 일정은 주인이 자기 일정을 보고 정한 것이라 보내지 않는다
+    days: Object.fromEntries(Object.entries((of('look_days').days ?? {}) as Record<string, Obj>).filter(([, d]) => visible.has(d?.look as string)).map(([date, d]) => [date, pick(d, ['look'])])),
   };
 }
 

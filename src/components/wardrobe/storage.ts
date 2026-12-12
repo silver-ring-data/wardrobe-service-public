@@ -6,6 +6,7 @@ export const KEYS = {
   hidden: 'maison-hidden-v1',
   looks: 'maison-looks-v2',
   volumes: 'maison-volumes-v1',
+  lookDays: 'maison-look-days-v1',
   userItems: 'maison-items-v2',
   profile: 'maison-profile-v2',
   theme: 'boutique-theme',

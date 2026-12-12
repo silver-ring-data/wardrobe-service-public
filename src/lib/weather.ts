@@ -62,6 +62,44 @@ export async function dayWeather(date: string, place: string): Promise<DayWeathe
   }
 }
 
+/** 벽 달력의 날씨. day: 그날의 예보나 지나간 날씨, usual: 예보가 아직 없는 먼 날이라 지난 세 해 같은 무렵의 평균 */
+export type DiaryWeather = { kind: 'day' | 'usual'; place: string; sky: string; min: number; max: number; rain: number };
+type Daily = { temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[]; weather_code?: (number | null)[]; precipitation_sum?: (number | null)[] };
+const ARCHIVE = 'https://archive-api.open-meteo.com/v1/archive';
+const mean = (xs: number[]) => Math.round(xs.reduce((a, b) => a + b, 0) / xs.length);
+
+/** 벽 달력에서 고른 날의 날씨. 앞으로 보름은 예보, 지난 날은 기록, 그보다 먼 날은 예년 평균을 찾는다 */
+export async function diaryWeather(date: string, place: string): Promise<DiaryWeather | null> {
+  const near = await dayWeather(date, place);
+  if (near) return { kind: 'day', place: near.place, sky: near.sky, min: near.min, max: near.max, rain: near.rain };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !place.trim()) return null;
+  const DAY = 86_400_000, iso = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const ago = (Date.parse(new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })) - Date.parse(date)) / DAY;
+  try {
+    const at = await geocode(place.trim().slice(0, 40));
+    if (!at) return null;
+    const daily = async (api: string, start: string, end: string) => ((await getJson(`${api}?latitude=${at.lat}&longitude=${at.lon}&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum&timezone=auto&start_date=${start}&end_date=${end}`, 86_400)) as { daily?: Daily }).daily ?? {};
+    const daysOf = (d: Daily) => (d.temperature_2m_max ?? []).flatMap((max, i) => {
+      const min = d.temperature_2m_min?.[i];
+      return max == null || min == null ? [] : [{ max, min, code: d.weather_code?.[i] ?? 0, wet: (d.precipitation_sum?.[i] ?? 0) >= 1 }];
+    });
+    if (ago > 0) {
+      // 예보 서비스는 지난 석 달까지 들고 있고, 그 전은 기록 서비스에 있다
+      const [d] = daysOf(await daily(ago > 60 ? ARCHIVE : FORECAST, date, date));
+      return d ? { kind: 'day', place: at.name, sky: skyOf(d.code), min: Math.round(d.min), max: Math.round(d.max), rain: 0 } : null;
+    }
+    // 지난 세 해의 같은 날 앞뒤 사흘(21일). 기록이 아직 없는 날은 빼도록 이미 지난 해부터 센다
+    const [y, m, dd] = date.split('-').map(Number), thisYear = new Date().getUTCFullYear();
+    const found = (await Promise.all([1, 2, 3].map(n => { const t = Date.UTC(Math.min(y, thisYear) - n, m - 1, dd); return daily(ARCHIVE, iso(t - 3 * DAY), iso(t + 3 * DAY)); }))).flatMap(daysOf);
+    if (!found.length) return null;
+    const skies = found.map(d => skyOf(d.code)), count = (s: string) => skies.filter(x => x === s).length;
+    return { kind: 'usual', place: at.name, sky: [...new Set(skies)].sort((a, b) => count(b) - count(a))[0], min: mean(found.map(d => d.min)), max: mean(found.map(d => d.max)), rain: Math.round(found.filter(d => d.wet).length / found.length * 100) };
+  } catch (e) {
+    console.error('[weather]', e);
+    return null;
+  }
+}
+
 /** rise · set은 오늘 해 뜨는 · 지는 시각(밀리초 시각). 받지 못하면 null */
 export type NowWeather = { place: string; sky: string; temp: number; day: boolean; rise: number | null; set: number | null };
 

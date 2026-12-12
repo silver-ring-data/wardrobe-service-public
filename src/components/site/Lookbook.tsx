@@ -10,6 +10,8 @@ import { useLookShot } from './LookShot';
 import { requestLookReview } from '@/app/ai-job-actions';
 import { announceJobs } from './ConciergeBell';
 import { askConfirm } from './ConfirmDialog';
+import { LookCalendar } from './LookCalendar';
+import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
@@ -33,6 +35,7 @@ const SHELF_SIZE = 6;
 // 기본값을 렌더마다 새 배열로 만들면 아래 동기화 effect가 매번 다시 돌므로 고정 값을 쓴다
 const NO_IDS: string[] = [];
 const NO_VOLUMES: Volume[] = [];
+const NO_DAYS: LookDays = {};
 
 /** 시즌 표기: 8월~1월은 Autumn–Winter, 2월~7월은 Spring–Summer */
 function season(now = new Date()) {
@@ -41,7 +44,7 @@ function season(now = new Date()) {
   return `${aw ? 'Autumn–Winter' : 'Spring–Summer'} ${m === 1 ? now.getFullYear() - 1 : now.getFullYear()}`;
 }
 
-export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, openLook, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, initialDays = NO_DAYS, openLook, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; initialDays?: LookDays; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
   const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
@@ -134,6 +137,9 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  /** 벽 달력에서 룩을 누르면 All Looks에서 그 룩의 쪽을 펼친다 */
+  const openAt = (id: string) => { setQuery(''); setBookId(ALL); setSpread(CONTENTS + indexSpreads(shown.length) + shown.findIndex(l => l.id === id)); setTurn(null); };
 
   const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push('/wardrobe'); };
   const toggleWindow = async (l: StoredLook) => {
@@ -349,6 +355,9 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             onChange={e => { setQuery(e.target.value); setSpread(CONTENTS); setTurn(null); }}
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
         </label>}
+        {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
+        <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
+          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => shot.open({ look_id: l.id, title: l.title, item_ids: itemsOf(l).map(it => it.id) })} />
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">

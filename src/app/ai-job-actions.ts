@@ -15,8 +15,8 @@ import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } fr
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
-import { dayWeather } from '@/lib/weather';
-import { dayPlans, type DayPlans } from '@/lib/calendar';
+import { dayWeather, diaryWeather, type DiaryWeather } from '@/lib/weather';
+import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
@@ -258,6 +258,20 @@ export async function previewWeather(date: string, place: string): Promise<{ tex
 /** 입을 날의 달력 일정. 보기라서 시연용도 부르지만, 시연용 달력의 일정만 받는다 (src/lib/calendar.ts) */
 export async function previewPlans(date: string): Promise<DayPlans> {
   return (await getRole()) ? dayPlans(String(date)) : { state: 'off' };
+}
+
+/** 벽 달력에서 고른 날의 날씨. 일정의 지역에서 찾고, 없거나 찾지 못하면 사는 곳(시연용은 서울)에서 찾는다 */
+export async function previewDiaryWeather(date: string, region: string): Promise<DiaryWeather | null> {
+  const role = await getRole();
+  if (!role) return null;
+  const found = region.trim() ? await diaryWeather(String(date), String(region)) : null;
+  if (found) return found;
+  return diaryWeather(String(date), role === 'owner' && supabaseEnabled() ? await homeRegion().catch(() => '서울') || '서울' : '서울');
+}
+
+/** 한 달(YYYY-MM)의 달력 일정. 갤러리의 벽 달력이 부른다 */
+export async function previewMonth(month: string): Promise<MonthPlans> {
+  return (await getRole()) ? monthPlans(String(month)) : { state: 'off' };
 }
 
 /**

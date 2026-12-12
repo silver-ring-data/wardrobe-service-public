@@ -220,3 +220,89 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .volume-pick-title{display:block;padding:7px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px}
 .volume-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .volume-editor-actions .quiet{margin-right:auto}
+
+/* 벽 달력: 책 오른쪽 위 빈 벽에 이번 달 한 장이 걸려 있다. 룩을 건 날은 점, 오늘은 동그라미 (LookCalendar.tsx).
+   종이와 걸개는 자리를 정할 때까지 CSS 면이다. 숫자는 달마다 바뀌므로 그림에 넣지 않는다 */
+.wall-calendar{position:absolute;top:128px;right:28px;z-index:2;width:240px;height:340px;padding:92px 18px 0;border:0;background:none;color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
+/* 그림 한 장(못 · 끈 · 오크 막대 · 종이)이고 종이 면은 위에서 75px부터다. 벽에 붙어 있어 그림자를 책상 위 물건보다 짧게 둔다 */
+.wall-calendar::before{content:'';position:absolute;inset:0;z-index:-1;background:url('/interiors/salon-calendar-v1.webp') 0 0 / 100% 100% no-repeat;filter:var(--scene) var(--contact) drop-shadow(calc(var(--sun-x) / 4) calc(var(--sun-y) / 2) var(--sun-blur) var(--sun-shadow))}
+.wall-calendar:hover,.wall-calendar:focus-visible{translate:0 -4px}
+.wall-month{display:block;margin-bottom:12px;font:400 24px/1 'Cormorant Garamond',serif}
+.wall-calendar ol{display:grid;grid-template-columns:repeat(7,1fr);margin:0;padding:0;list-style:none;font-size:10px}
+.wall-calendar li{position:relative;display:grid;place-items:center;height:25px}
+.wall-calendar .is-week{height:20px;font-size:9px;color:var(--muted)}
+.wall-calendar [data-today]::before{content:'';position:absolute;inset:2px;margin:auto;width:21px;height:21px;border:1px solid var(--wood);border-radius:50%}
+.wall-calendar [data-look]::after{content:'';position:absolute;bottom:1px;left:calc(50% - 1.5px);width:3px;height:3px;border-radius:50%;background:var(--wood)}
+
+/* 펼친 달력: 왼쪽 한 달, 오른쪽 고른 날 */
+.diary{max-width:min(1230px,94vw);max-height:96vh;margin-top:2vh;padding:0;background:var(--white)}
+.diary[open]{display:grid;grid-template-columns:minmax(0,1fr) 400px;min-height:min(940px,96vh)}
+.diary-month{display:flex;flex-direction:column;padding:14px 28px 20px}
+.diary header{display:flex;align-items:center;gap:4px}
+.diary h2,.diary h3{flex:1;margin:0}
+.diary h2{font-size:22px;line-height:1}
+.diary h2 small{font-size:14px;color:var(--muted)}
+.diary h3{font-size:16px;font-weight:500}
+.diary-month header button{width:32px;height:32px;border:0;background:none;color:var(--ink);font-size:22px;cursor:pointer}
+/* 칸은 남는 높이를 주 수대로 나눠 가진다. 4~6주짜리 달이 모두 같은 창 높이에 들어간다 */
+.diary-grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(84px,1fr);gap:5px;margin:4px 0 0;padding:0;list-style:none}
+.diary-grid .is-week{padding:0;text-align:center;font-size:11px;color:var(--muted)}
+/* 날짜와 일정은 위 줄에, 룩은 그 아래에 둔다. 글이 착샷을 가리지 않고, 착샷은 머리부터 발까지 자르지 않는다 */
+.diary-day{display:flex;flex-direction:column;width:100%;height:100%;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
+.diary-cap{flex:none;display:flex;align-items:center;gap:5px;width:100%;height:24px;padding:0 7px 0 3px}
+.diary-day:hover{border-color:var(--wood-light)}
+.diary-day[aria-pressed=true]{outline:2px solid var(--wood);outline-offset:-1px}
+.diary-day img{display:block;flex:1 1 0;width:100%;height:0;min-height:0;object-fit:contain}
+.diary-no{flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px}
+.diary-day[data-today] .diary-no{background:var(--wood);color:var(--white)}
+.diary-plan{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:var(--wood)}
+.diary-side{position:relative;display:flex;flex-direction:column;gap:10px;min-height:0;padding:20px 32px 24px;background:var(--paper)}
+.diary-weather{display:flex;align-items:center;gap:8px;margin:0;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);font-size:13px}
+.diary-weather b,.diary-line > em{flex:none;width:28px;font-weight:400;font-style:normal;font-size:11px;color:var(--muted)}
+.diary-weather small{margin-left:auto;font-size:11px;color:var(--muted)}
+.diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
+.diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
+/* 옷을 맞출 일정 하나를 날씨와 같은 테두리에 보인다. 여럿이면 누를 때 목록이 그 아래로 겹쳐 뜬다 */
+.diary-plans{position:relative;flex:none;font-size:13px}
+.diary-line,.diary-plans li button{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);color:var(--ink);font:inherit;text-align:left}
+button.diary-line{cursor:pointer}
+button.diary-line:hover,.diary-line[aria-expanded=true]{border-color:var(--wood)}
+.diary-line svg{flex:none;margin:0 -4px 0 -2px;color:var(--wood);transition:rotate .15s}
+.diary-line[aria-expanded=true] svg{rotate:180deg}
+.diary-plans ul{position:absolute;z-index:2;top:calc(100% + 6px);left:0;right:0;max-height:200px;margin:0;padding:6px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--wood-light) transparent;border:1px solid var(--line);border-radius:20px;background:var(--white);box-shadow:0 10px 26px rgb(58 38 20 / .16);list-style:none}
+.diary-plans li button{padding:5px 10px;border-color:transparent;background:none}
+.diary-plans li button:enabled{cursor:pointer}
+.diary-plans li button:enabled:hover,.diary-plans li button[aria-pressed=true]{background:var(--soft)}
+.diary-plans b{flex:none;font-weight:400;color:var(--wood)}
+.diary-plans small{flex:none;max-width:45%;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
+/* 고른 날의 룩: 착샷(자르지 않고 발까지 다 보이게)과 룩을 바꾸고 내리는 버튼, 그 아래에 이유와 컨시어지에 맡길 일 */
+.diary-wear{flex:1;display:flex;flex-direction:column;gap:8px}
+.diary-look{position:relative;margin:0;overflow:hidden;border:1px solid var(--line);background:var(--white);font-size:12px}
+.diary-shot{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
+.diary-shot img{display:block;width:auto;max-width:100%;max-height:500px;margin:0 auto}
+.diary-look figcaption{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px 0 14px}
+.diary-look figcaption span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.diary-look figcaption button{flex:none;padding:5px 12px;border:1px solid var(--line);border-radius:999px;background:none;color:var(--ink);font-size:11px;cursor:pointer}
+.diary-look figcaption button:hover{border-color:var(--wood)}
+.diary-off{position:absolute;top:10px;right:10px;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--white) 88%,transparent);color:var(--ink);cursor:pointer}
+.diary-off:hover{background:var(--white)}
+.diary-picks{flex:1 1 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;min-height:240px;margin:0;padding:3px;overflow-y:auto;list-style:none}
+.diary-picks button{display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--white);cursor:pointer}
+.diary-picks button[aria-pressed=true]{outline:2px solid var(--wood)}
+.diary-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 0}
+.diary-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
+.diary-why{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px}
+/* 이유를 적는 칸은 착샷 아래쪽에 겹쳐 떠서 창 높이가 바뀌지 않는다 */
+form.diary-why{position:absolute;z-index:1;left:0;right:0;bottom:0;gap:10px;padding:18px 32px 24px;border-top:1px solid var(--line);background:var(--paper);box-shadow:0 -10px 26px rgb(58 38 20 / .12)}
+.diary-why > span,.diary-why label{font-size:11px;color:var(--muted)}
+.diary-why > span{display:flex;align-items:center;justify-content:space-between;width:100%}
+.diary-why > span button{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:none;color:var(--wood);cursor:pointer}
+.diary-why > span button:hover{background:var(--soft)}
+.diary-why > p:not(.diary-acts){width:100%;max-height:64px;margin:0;padding:10px 14px;overflow-y:auto;scrollbar-width:thin;border:1px solid var(--line);background:var(--white);line-height:1.6;word-break:keep-all}
+.diary-why > div:not(.diary-acts){display:flex;flex-wrap:wrap;gap:6px}
+.diary-why > div:not(.diary-acts) button{padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:var(--ink);font-size:11px;cursor:pointer}
+.diary-why > div button[aria-pressed=true]{border-color:var(--wood);background:var(--wood);color:var(--white)}
+.diary-why textarea{width:100%;padding:10px 12px;border:1px solid var(--line);background:var(--white);color:var(--ink);font:inherit;font-size:12px;line-height:1.6;resize:none}
+.diary-why .diary-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:auto;padding-top:8px}
+.diary-acts .button{min-height:40px;padding:0 6px;font-size:12px}
+.diary-acts small{grid-column:1/-1;font-size:11px;line-height:1.6;color:var(--muted);word-break:keep-all}

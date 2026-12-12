@@ -5,11 +5,14 @@ import 'server-only';
 import ICAL from 'ical.js';
 import { getAccount } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
+import { datesIn, isMonth } from '@/lib/look-days';
 
 /** time은 「14:00」, 하루 종일이면 「종일」, 밤을 넘겨 이어진 일정이면 「전날부터」 */
 export type Plan = { time: string; title: string; place: string };
 /** off: 이 계정에 연결한 달력이 없다. error: 연결했는데 읽지 못했다 */
 export type DayPlans = { state: 'ok'; plans: Plan[] } | { state: 'off' } | { state: 'error' };
+/** days는 일정이 있는 날만 담는다 */
+export type MonthPlans = { state: 'ok'; days: Record<string, Plan[]> } | { state: 'off' } | { state: 'error' };
 
 const DAY = 86_400_000, KST = 9 * 3_600_000;
 const MAX_PLANS = 12, KEEP_MS = 5 * 60_000;
@@ -43,16 +46,15 @@ const ms = (t: ICAL.Time) => t.toUnixTime() * 1000 - (t.isDate || t.zone === ICA
 /** 다른 사람이 보낸 초대의 글도 들어온다. 줄바꿈을 없애고 길이를 자른다 */
 const line = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** 달력에서 그날(한국 날짜, YYYY-MM-DD)에 걸친 일정. 반복 일정을 펼치고, 옮기거나 지운 회차를 반영한다 */
-export function plansOn(calendar: ICAL.Component, date: string): Plan[] {
-  const from = Date.parse(date) - KST, to = from + DAY;
-  const found: { at: number; plan: Plan }[] = [];
+type Found = { at: number; until: number; allDay: boolean; title: string; place: string };
+/** from~to(밀리초)에 걸친 일정. 반복 일정을 펼치고, 옮기거나 지운 회차를 반영한다 */
+function between(calendar: ICAL.Component, from: number, to: number): Found[] {
+  const found: Found[] = [];
   const add = (item: ICAL.Event, start: ICAL.Time, end: ICAL.Time) => {
     const at = ms(start), until = ms(end);
     // 길이가 0인 일정도 시작한 날에는 보인다
     if (at >= to || (until <= from && at < from) || String(item.component.getFirstPropertyValue('status') ?? '') === 'CANCELLED') return;
-    const time = start.isDate ? '종일' : at < from ? '전날부터' : new Date(at + KST).toISOString().slice(11, 16);
-    found.push({ at: start.isDate ? 0 : at, plan: { time, title: line(item.summary, 60) || '제목 없는 일정', place: line(item.location, 60) } });
+    found.push({ at, until, allDay: start.isDate, title: line(item.summary, 60) || '제목 없는 일정', place: line(item.location, 60) });
   };
   const parts = calendar.getAllSubcomponents('vevent');
   // 회차 하나만 고친 일정(RECURRENCE-ID)은 따로 보고, 반복을 펼칠 때 원래 자리를 건너뛴다
@@ -73,21 +75,56 @@ export function plansOn(calendar: ICAL.Component, date: string): Plan[] {
       if (ms(end) >= from) add(event, t, end);
     }
   }
-  return found.sort((a, b) => a.at - b.at).slice(0, MAX_PLANS).map(f => f.plan);
+  return found;
+}
+/** 찾아 둔 일정 가운데 그날(한국 날짜, YYYY-MM-DD)의 것을 시간 순서로. 하루 종일인 일정이 먼저다 */
+function dayOf(found: Found[], date: string): Plan[] {
+  const from = Date.parse(date) - KST, to = from + DAY;
+  return found.filter(f => f.at < to && (f.until > from || f.at >= from)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.at - b.at).slice(0, MAX_PLANS)
+    .map(f => ({ time: f.allDay ? '종일' : f.at < from ? '전날부터' : new Date(f.at + KST).toISOString().slice(11, 16), title: f.title, place: f.place }));
+}
+export const plansOn = (calendar: ICAL.Component, date: string): Plan[] => dayOf(between(calendar, Date.parse(date) - KST, Date.parse(date) - KST + DAY), date);
+/** 한 달(YYYY-MM)의 일정. 일정이 있는 날만 담는다 */
+export function plansIn(calendar: ICAL.Component, month: string): Record<string, Plan[]> {
+  const dates = datesIn(month), from = Date.parse(dates[0]) - KST;
+  const found = between(calendar, from, from + dates.length * DAY);
+  return Object.fromEntries(dates.map(d => [d, dayOf(found, d)] as const).filter(([, plans]) => plans.length));
 }
 
-/** 로컬 모드(키 없음)에서 화면을 볼 예시 */
-const EXAMPLES: Plan[] = [{ time: '11:00', title: '전시 관람', place: '서울 종로구' }, { time: '18:30', title: '저녁 모임', place: '' }];
+/** 로컬 모드(키 없음)에서 화면을 볼 예시: 수요일마다의 수업과 달마다 며칠의 특별한 날 */
+const examplesOn = (date: string): Plan[] => [
+  ...(({
+    5: [{ time: '12:30', title: '지은 결혼식', place: '서울 강남구' }],
+    12: [{ time: '13:00', title: '지은 생일 파티', place: '서울 마포구' }, { time: '18:30', title: '친구들 약속', place: '서울 성동구' }],
+    19: [{ time: '14:00', title: '전시 데이트', place: '서울 종로구' }],
+    22: [{ time: '10:00', title: '면접', place: '서울 중구' }],
+  } as Record<number, Plan[]>)[Number(date.slice(8))] ?? []),
+  ...(new Date(date).getUTCDay() === 3 ? [{ time: '19:30', title: '요가 수업', place: '' }] : []),
+];
 
 /** 지금 로그인한 계정의 그날 일정 */
 export async function dayPlans(date: string): Promise<DayPlans> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { state: 'error' };
-  if (!supabaseEnabled()) return { state: 'ok', plans: EXAMPLES };
+  if (!supabaseEnabled()) return { state: 'ok', plans: examplesOn(date) };
+  const read = await fromMine(calendar => plansOn(calendar, date));
+  return 'value' in read ? { state: 'ok', plans: read.value } : read;
+}
+
+/** 지금 로그인한 계정의 한 달(YYYY-MM) 일정 */
+export async function monthPlans(month: string): Promise<MonthPlans> {
+  if (!isMonth(month)) return { state: 'error' };
+  if (!supabaseEnabled()) return { state: 'ok', days: Object.fromEntries(datesIn(month).map(d => [d, examplesOn(d)] as const).filter(([, plans]) => plans.length)) };
+  const read = await fromMine(calendar => plansIn(calendar, month));
+  return 'value' in read ? { state: 'ok', days: read.value } : read;
+}
+
+/** 이 계정에 연결한 달력을 읽는다. 실패한 까닭은 주소와 일정 없이 남긴다 */
+async function fromMine<T>(pick: (calendar: ICAL.Component) => T): Promise<{ value: T } | { state: 'off' } | { state: 'error' }> {
   const account = await getAccount();
   const url = account ? addressOf(account.kind) : '';
   if (!url) return { state: 'off' };
   try {
-    return { state: 'ok', plans: plansOn(await load(url), date) };
+    return { value: pick(await load(url)) };
   } catch (e) {
     console.error('[calendar] 달력을 읽지 못했습니다:', e instanceof Error ? e.name : '', e instanceof Error && /^(구글 달력의|달력 응답)/.test(e.message) ? e.message : '');
     return { state: 'error' };
