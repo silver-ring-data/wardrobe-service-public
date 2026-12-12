@@ -2,7 +2,8 @@ import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 상품컷 대기열. 새 옷은 어디서 들어오든(앱 등록 창·ChatGPT·PC 감시 폴더) 원본만 올려 대기열에 넣고,
 // PC의 자동 등록 스크립트가 규칙대로 상품컷을 만들면 stageInbox로 저장만 하고(확인 대기), 주인이 컨시어지에서 확인하면 applyStaged로 진열한다.
-import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { createJob } from '@/lib/ai-jobs';
 import { cleanAttrs } from '@/lib/clean-attrs';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
@@ -19,9 +20,9 @@ export class InboxError extends Error {}
 export const isSeg = (s: string): s is Seg => CATS.some(c => c[0] === s);
 export const isPending = isPendingCut;
 
-function db() {
+async function db() {
   if (!supabaseEnabled()) throw new InboxError('아카이브에 연결되지 않아 새 옷을 받을 수 없어요.');
-  return adminClient();
+  return ownedDb();
 }
 
 export type NewPiece = {
@@ -57,12 +58,12 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   const memo = (p.memo || '').trim().slice(0, 300);
   if (memo) attrs.notes = memo;
 
-  const client = db();
+  const client = await db();
   // 원본은 저장하기 전에 줄인다 (전송량). 읽을 수 없는 사진이면 여기서 알린다
   let small: Awaited<ReturnType<typeof shrinkOriginal>>;
   try { small = await shrinkOriginal(p.image.buf); } catch { throw new InboxError('사진을 읽지 못했어요. 다른 사진으로 넣어 주세요.'); }
-  const path = `${INBOX_PREFIX}${Date.now()}.webp`;
-  const up = await client.storage.from(BUCKET).upload(path, small.buf, { contentType: small.type });
+  const path = client.path(INBOX_PREFIX, `${Date.now()}.webp`);
+  const up = await client.files.upload(path, small.buf, { contentType: small.type });
   if (up.error) throw new InboxError(archiveMessage('save', '사진', up.error));
   const sourceUrl = /^https:\/\//.test(p.source_url || '') ? p.source_url!.slice(0, 1000) : '';
   const { data, error } = await client.from('clothes').insert({
@@ -80,8 +81,8 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
     if (!IMAGE_TYPE.test(ph.type)) continue;
     try {
       const s = await shrinkOriginal(ph.buf);
-      const at = `products/jobs/${Date.now()}-p${i + 1}.webp`;
-      if (!(await client.storage.from(BUCKET).upload(at, s.buf, { contentType: s.type })).error) photos.push(at);
+      const at = client.path('products/jobs/', `${Date.now()}-p${i + 1}.webp`);
+      if (!(await client.files.upload(at, s.buf, { contentType: s.type })).error) photos.push(at);
     } catch { /* 다음 사진 */ }
   }
   let job: number;
@@ -96,14 +97,14 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
 
 /** 상품컷을 기다리는 옷 (오래된 순) */
 export async function listInbox(): Promise<Item[]> {
-  const { data, error } = await db().from('clothes').select('*')
+  const { data, error } = await (await db()).from('clothes').select('*')
     .eq('prepared', false).eq('hidden', false).like('image', `${INBOX_PREFIX}%`).order('id');
   if (error) throw new InboxError(archiveMessage('read', '들어올 옷', error));
   return data as Item[];
 }
 
 async function pendingOne(id: number): Promise<Item> {
-  const { data, error } = await db().from('clothes').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await (await db()).from('clothes').select('*').eq('id', id).maybeSingle();
   if (error) throw new InboxError(archiveMessage('read', '옷 정보', error));
   if (!data || !isPending(data as Item)) throw new InboxError(`id ${id}는 이미 상품컷이 준비된 옷이에요. 화면을 새로 고쳐 주세요.`);
   return data as Item;
@@ -112,7 +113,7 @@ async function pendingOne(id: number): Promise<Item> {
 /** 대기 중인 옷의 원본 사진 */
 export async function inboxOriginal(id: number): Promise<Blob> {
   const it = await pendingOne(id);
-  const { data, error } = await db().storage.from(BUCKET).download(it.image!);
+  const { data, error } = await (await db()).files.download(it.image!);
   if (error || !data) throw new InboxError('아카이브에서 원본 사진을 꺼내 오지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   return data;
 }
@@ -136,8 +137,8 @@ export async function stageInbox(id: number, c: Completion): Promise<{ staged: S
   if (!name) throw new InboxError('상품명을 적어 주세요.');
 
   const { webp, bounds } = await normalizeCut(c.cut);
-  const path = `products/user/${id}-${Date.now()}.webp`;
-  const up = await db().storage.from(BUCKET).upload(path, webp, { contentType: 'image/webp' });
+  const path = (await db()).path('products/user/', `${id}-${Date.now()}.webp`);
+  const up = await (await db()).files.upload(path, webp, { contentType: 'image/webp' });
   if (up.error) throw new InboxError(archiveMessage('save', '상품컷', up.error));
   return stagedFrom(it, path, bounds, c);
 }
@@ -155,7 +156,7 @@ export function fitToCategory(attrs: Record<string, string>, seg: Seg, subtype: 
 export async function setOwnerValues(id: number, p: { name?: string; seg?: Seg; subtype?: string; option?: string; attrs: Record<string, string> }) {
   const it = await pendingOne(id);
   const attrs = { ...it.attrs, ...p.attrs, ...(p.seg ? { subtype: p.subtype ?? '' } : {}) };
-  const { error } = await db().from('clothes').update({
+  const { error } = await (await db()).from('clothes').update({
     ...(p.name ? { name: p.name } : {}), ...(p.seg ? { seg: p.seg } : {}), ...(p.option !== undefined ? { option: p.option } : {}), attrs,
   }).eq('id', id);
   if (error) throw new InboxError(archiveMessage('save', '고친 정보', error));
@@ -193,7 +194,7 @@ export async function inboxItem(id: number): Promise<Item> { return pendingOne(i
 /** 확인한 상품컷을 진열한다: 새 옷이면 대기열 원본을 original로 남기고 진열 상태로 바꾼다 */
 export async function applyStaged(id: number, s: Staged) {
   const it = await pendingOne(id);
-  const { error } = await db().from('clothes').update({
+  const { error } = await (await db()).from('clothes').update({
     seg: s.seg, name: s.name, option: s.option, image: s.image, original: it.image, prepared: true, bounds: s.bounds,
     attrs: { ...s.attrs, ...(it.attrs?.notes ? { notes: it.attrs.notes } : {}) }, updated_at: new Date().toISOString(),
   }).eq('id', id);
@@ -203,5 +204,5 @@ export async function applyStaged(id: number, s: Staged) {
 /** 확인 전에 버린 상품컷 파일을 지운다 (진열에 걸지 않은 새 경로만) */
 export async function dropStaged(path: string) {
   if (!path.startsWith('products/user/')) return;
-  await db().storage.from(BUCKET).remove([path]);
+  await (await db()).files.remove([path]);
 }

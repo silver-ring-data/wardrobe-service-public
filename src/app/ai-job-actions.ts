@@ -2,10 +2,11 @@
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { archiveMessage } from '@/lib/archive-error';
 import { getRole, isOwner } from '@/lib/auth-server';
+import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
-import { adminClient } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
@@ -81,10 +82,11 @@ function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary 
   return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), applied: j.result && 'applied' in j.result ? String(j.result.applied) : null, try0: j.status === 'failed' ? s((j.result as { attempts?: { image?: string }[] } | null)?.attempts?.[0]?.image) : null, thumb };
 }
 
-/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */
+/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다. 시연용에는 공개한 상담의 끝난 의뢰만 */
 export async function listAiJobs(): Promise<JobView[]> {
-  if (!(await isOwner()) || !supabaseEnabled()) return [];
-  return (await listJobs()).map(j => ({
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  return (role === 'guest' ? (await demoConsults()).jobs : await listJobs()).map(j => ({
     ...j, src: j.image ? imgUrl(j.image) : undefined,
     ...(Array.isArray(j.input.images) ? { srcs: (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) } : {}),
   }));
@@ -278,7 +280,7 @@ export async function requestLookReview(lookId: string, request: string): Promis
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '룩을 찾지 못했어요.' };
   try {
-    const { data: look } = await adminClient().from('outfits').select('id,title,item_ids').eq('id', lookId).maybeSingle();
+    const { data: look } = await (await ownedDb()).from('outfits').select('id,title,item_ids').eq('id', lookId).maybeSingle();
     if (!look) return { ok: false, error: '룩을 찾지 못했어요.' };
     const item_ids = await wardrobeOrHeldIds(look.item_ids ?? [], 10);
     if (item_ids.length < 2) return { ok: false, error: '옷장에 있는 옷이 두 벌 이상 담긴 룩만 상담해 드릴 수 있어요.' };
@@ -334,7 +336,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     if (r.look_id) return { ok: true, id: r.look_id };
     const input = job.input as { title?: string; item_ids?: number[]; look_id?: string };
     if (input.look_id) {
-      const { data: look } = await adminClient().from('outfits').select('id').eq('id', input.look_id).maybeSingle();
+      const { data: look } = await (await ownedDb()).from('outfits').select('id').eq('id', input.look_id).maybeSingle();
       if (look) {
         await attachLookImage(look.id, r.image);
         await setJobResult(jobId, { ...r, look_id: look.id });
@@ -345,7 +347,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     // 실제로 입힌 옷(작업자가 채웠으면 결과의 것)과 예시 옷을 싣는다. 예시 옷이 있으면 룩북에 「예시 옷 포함」 딱지가 붙는다
     const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
-    const { data, error } = await adminClient().from('outfits')
+    const { data, error } = await (await ownedDb()).from('outfits')
       .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
     if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착샷', error) };
     await attachLookImage(data.id, r.image);
@@ -365,11 +367,11 @@ export async function renameShotJob(id: number, title: string): Promise<Result> 
   try {
     const job = await getJob(id);
     if (job.kind !== 'look_image') return { ok: false, error: '착샷 요청이 아니에요.' };
-    const { error } = await adminClient().from('ai_jobs').update({ input: { ...job.input, title: t } }).eq('id', id);
+    const { error } = await (await ownedDb()).from('ai_jobs').update({ input: { ...job.input, title: t } }).eq('id', id);
     if (error) return { ok: false, error: archiveMessage('save', '착샷 이름', error) };
     const lookId = (job.result as LookImageResult | null)?.look_id ?? (job.input as { look_id?: string }).look_id;
     if (lookId) {
-      const r = await adminClient().from('outfits').update({ title: t }).eq('id', lookId);
+      const r = await (await ownedDb()).from('outfits').update({ title: t }).eq('id', lookId);
       if (r.error) return { ok: false, error: r.error.message };
     }
     return { ok: true };
@@ -479,7 +481,7 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try {
     const id = await buyHeld(Number(jobId));
-    const { data } = await adminClient().from('clothes').select('*').eq('id', id).single();
+    const { data } = await (await ownedDb()).from('clothes').select('*').eq('id', id).single();
     const it = data as Item;
     return { ok: true, item: { ...it, src: it.image ? imgUrl(it.image) : undefined } };
   } catch (e) { return holdFailure(e); }
@@ -489,10 +491,11 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
 const NOT_READY = '이 상담을 아카이브에 남길 준비가 아직 안 됐어요. 잠시 뒤에 다시 부탁드려요.';
 const consultFailure = (e: unknown): { ok: false; error: string } => e instanceof ConsultStoreMissing ? { ok: false, error: NOT_READY } : failure(e);
 
-/** 최근 상담과 대화. 주인만, Supabase가 없거나 표가 없으면 빈 목록 */
+/** 최근 상담과 대화. 시연용에는 공개한 상담만. Supabase가 없거나 표가 없으면 빈 목록 */
 export async function listConsultViews(): Promise<ConsultView[]> {
-  if (!(await isOwner()) || !supabaseEnabled()) return [];
-  try { return await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  try { return role === 'guest' ? (await demoConsults()).consults : await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
 }
 
 /**

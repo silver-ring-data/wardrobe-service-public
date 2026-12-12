@@ -1,7 +1,8 @@
 'use server';
 // 내 정보·테마·스타일링 룸 메모 표시·컨시어지 접수·준비 표시를 profile 테이블 한 행(data jsonb)에 저장해 기기끼리 맞춘다.
 import { archiveMessage } from '@/lib/archive-error';
-import { adminClient, supabaseEnabled } from '@/lib/supabase/admin';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { getRole } from '@/lib/auth-server';
 import type { Role } from '@/lib/auth';
 import { cardOf, today, type CardProfile } from '@/lib/card-profile';
@@ -11,7 +12,7 @@ export type Settings = { profile?: Record<string, unknown>; theme?: string; note
 export type LoadedSettings = { role: Role; sync: boolean; data: Settings };
 
 async function readRow() {
-  const { data } = await adminClient().from('profile').select('id,data').is('owner', null).limit(1).maybeSingle();
+  const { data } = await (await ownedDb()).from('profile').select('id,data').limit(1).maybeSingle();
   return data as { id: string; data: Settings } | null;
 }
 
@@ -29,7 +30,7 @@ export async function saveSettings(patch: Settings): Promise<{ ok: boolean; erro
   if ((await getRole()) !== 'owner') return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const keys = ['profile', 'theme', 'notes', 'desk'] as const;
   const clean = Object.fromEntries(keys.filter(k => k in patch).map(k => [k, patch[k]]));
-  const db = adminClient(), row = await readRow();
+  const db = await ownedDb(), row = await readRow();
   // 내 정보는 칸끼리 합친다: 내 정보 화면에 없는 칸(고객 카드의 요즘 관심 · 상담 메모)을 지우지 않는다
   if (clean.profile) clean.profile = { ...(row?.data?.profile ?? {}), ...(clean.profile as Record<string, unknown>) };
   const data = { ...(row?.data ?? {}), ...clean }, updated_at = new Date().toISOString();
@@ -50,7 +51,7 @@ export async function loadCard(): Promise<{ sync: boolean; card: CardProfile } |
 export async function saveCard(next: CardProfile): Promise<{ ok: boolean; card?: CardProfile; error?: string }> {
   if (!supabaseEnabled()) return { ok: false };
   if ((await getRole()) !== 'owner') return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  const db = adminClient(), row = await readRow();
+  const db = await ownedDb(), row = await readRow();
   const profile = { ...(row?.data?.profile ?? {}) };
   const card = cardOf(next as unknown as Record<string, unknown>);
   if (card.interest.join('\n') !== cardOf(profile).interest.join('\n')) card.interest_at = card.interest.length ? today() : '';

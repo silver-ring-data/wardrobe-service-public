@@ -2,7 +2,7 @@ import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
 // 컨시어지 상담과 그 대화 (docs/adr/0017). 의뢰(ai_jobs)는 input.consult로 상담을 가리킨다.
 // 표가 아직 없으면(마이그레이션 20261127000000_consults 전) 읽기는 빈 목록, 쓰기는 ConsultStoreMissing을 던진다.
-import { adminClient } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 
 export type ConsultRow = { id: number; title: string; stylist: unknown; created_at: string; updated_at: string };
 export type ConsultMessageRow = { id: number; consult_id: number; by: 'me' | 'stylist' | 'card'; text: string; data: Record<string, unknown>; job_id: number | null; created_at: string };
@@ -19,12 +19,12 @@ const missing = (e: { code?: string; message?: string } | null) => !!e && (e.cod
 
 /** 최근 상담과 그 말. 표가 없으면 빈 목록 */
 export async function listConsults(limit = 60): Promise<ConsultView[]> {
-  const db = adminClient();
+  const db = await ownedDb();
   const { data, error } = await db.from('consults').select('*').order('updated_at', { ascending: false }).limit(limit);
   if (error) { if (missing(error)) return []; throw new Error(archiveMessage('read', '상담', error)); }
   const rows = (data ?? []) as ConsultRow[];
   if (!rows.length) return [];
-  const { data: msgs, error: e2 } = await db.from('consult_messages').select('*').in('consult_id', rows.map(r => r.id)).order('id');
+  const { data: msgs, error: e2 } = await db.messages('*', rows.map(r => r.id)).order('id');
   if (e2) throw new Error(archiveMessage('read', '상담', e2));
   const by = new Map<number, ConsultMessageRow[]>();
   for (const m of (msgs ?? []) as ConsultMessageRow[]) by.set(m.consult_id, [...(by.get(m.consult_id) ?? []), m]);
@@ -33,7 +33,7 @@ export async function listConsults(limit = 60): Promise<ConsultView[]> {
 
 /** 새 상담을 만든다 */
 export async function createConsult(): Promise<number> {
-  const { data, error } = await adminClient().from('consults').insert({}).select('id').single();
+  const { data, error } = await (await ownedDb()).from('consults').insert({}).select('id').single();
   if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '새 상담', error)); }
   return data.id as number;
 }
@@ -41,7 +41,7 @@ export async function createConsult(): Promise<number> {
 /** 있는 상담이면 그 번호, 없으면 새 상담 번호 */
 export async function ensureConsult(id?: number): Promise<number> {
   if (id && Number.isInteger(id) && id > 0) {
-    const { data, error } = await adminClient().from('consults').select('id').eq('id', id).maybeSingle();
+    const { data, error } = await (await ownedDb()).from('consults').select('id').eq('id', id).maybeSingle();
     if (error && missing(error)) throw new ConsultStoreMissing();
     if (data) { await touchConsult(id); return id; }
   }
@@ -50,7 +50,7 @@ export async function ensureConsult(id?: number): Promise<number> {
 
 /** 상담이 움직인 시각을 남긴다 (목록 순서) */
 export async function touchConsult(id: number) {
-  await adminClient().from('consults').update({ updated_at: new Date().toISOString() }).eq('id', id);
+  await (await ownedDb()).from('consults').update({ updated_at: new Date().toISOString() }).eq('id', id);
 }
 
 /** 말을 더한다. jobId가 있으면 그 의뢰와 함께 맡긴 말로 묶는다. 마지막 말의 번호를 돌려준다 */
@@ -58,12 +58,12 @@ export async function addMessages(consultId: number, msgs: NewMessage[], jobId?:
   const rows = msgs.slice(0, 40).map(m => {
     const data = m.data ?? {};
     return {
-      consult_id: consultId, by: (['me', 'stylist', 'card'] as const).includes(m.by) ? m.by : 'me',
+      by: (['me', 'stylist', 'card'] as const).includes(m.by) ? m.by : 'me',
       text: String(m.text ?? '').slice(0, MAX_TEXT), data: JSON.stringify(data).length > MAX_DATA ? {} : data, job_id: jobId ?? null,
     };
   });
   if (!rows.length) return 0;
-  const { data, error } = await adminClient().from('consult_messages').insert(rows).select('id');
+  const { data, error } = await (await ownedDb()).addMessages(consultId, rows);
   if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '대화', error)); }
   await touchConsult(consultId);
   return Math.max(...(data ?? []).map(r => r.id as number));
@@ -71,21 +71,21 @@ export async function addMessages(consultId: number, msgs: NewMessage[], jobId?:
 
 /** 이 상담의 담당 스타일리스트를 바꾼다 (null이면 내 정보의 기본 담당) */
 export async function setConsultStylist(id: number, stylist: unknown) {
-  const { error } = await adminClient().from('consults').update({ stylist: stylist ?? null }).eq('id', id);
+  const { error } = await (await ownedDb()).from('consults').update({ stylist: stylist ?? null }).eq('id', id);
   if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '바꾼 담당', error)); }
 }
 
 /** 상담에서 바꾼 담당 (없으면 null) */
 export async function consultStylist(id: number): Promise<unknown> {
-  const { data } = await adminClient().from('consults').select('stylist').eq('id', id).maybeSingle();
+  const { data } = await (await ownedDb()).from('consults').select('stylist').eq('id', id).maybeSingle();
   return (data as { stylist?: unknown } | null)?.stylist ?? null;
 }
 
 /** 이어 묻기 문맥 (작업자용): 상담의 최근 말과, 그 상담에서 이 질문 전에 맡긴 의뢰 · 앞선 질문 */
 export async function consultContext(id: number, beforeJob: number) {
-  const db = adminClient();
+  const db = await ownedDb();
   const [{ data: msgs }, { data: jobs }] = await Promise.all([
-    db.from('consult_messages').select('by,text').eq('consult_id', id).order('id', { ascending: false }).limit(30),
+    db.messages('by,text', [id]).order('id', { ascending: false }).limit(30),
     db.from('ai_jobs').select('id,kind,status,input,result').eq('input->>consult', String(id)).lt('id', beforeJob).order('id', { ascending: false }).limit(12),
   ]);
   type J = { id: number; kind: string; status: string; input: Record<string, unknown>; result: Record<string, unknown> | null };

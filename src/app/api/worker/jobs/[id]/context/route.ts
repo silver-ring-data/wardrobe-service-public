@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getJob, getModelFace, listQuestions } from '@/lib/ai-jobs';
 import { consultContext } from '@/lib/consults';
-import { inboxAuthorized, inboxFailure, unauthorized } from '@/lib/inbox-auth';
+import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { bodyProfile, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
 // 작업에 필요한 정보 (PC 작업자 전용)
 // - 착샷: 코디 옷(상품컷 경로 포함), 내 체형, 매장 모델 얼굴
 // - 이어서 묻기: 원래 요청과 앞선 질문·답, 상담의 최근 대화와 그 상담에서 맡긴 일 (원래 요청 없이 상담에 바로 물은 질문은 parent가 null)
-export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) {
-  if (!inboxAuthorized(req)) return unauthorized();
+export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) => {
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
@@ -53,4 +52,4 @@ export async function GET(req: Request, ctx: RouteContext<'/api/worker/jobs/[id]
       chosen && typeof chosen.image === 'string' && typeof chosen.style === 'string' ? { image: chosen.image, style: chosen.style } : getModelFace()]);
     return NextResponse.json({ items, body, face });
   } catch (e) { return inboxFailure(e); }
-}
+});

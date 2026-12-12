@@ -4,6 +4,8 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { json, originOf, resourceOf } from '@/lib/mcp/oauth';
 import { mcpEnabled, verify } from '@/lib/mcp/token';
 import { buildServer } from '@/lib/mcp/tools';
+import { adminAccount } from '@/lib/auth-server';
+import { runAs } from '@/lib/supabase/owned';
 
 export const maxDuration = 60;
 
@@ -19,11 +21,14 @@ export async function POST(req: Request) {
   const token = req.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1];
   const access = await verify<{ aud: string; exp: number }>('access', token);
   if (!access || access.aud !== resourceOf(originOf(req))) return unauthorized(req);
+  // 연결은 관리자 계정만 허용한다 (src/app/oauth/authorize/actions.ts). 도구는 그 계정의 옷장만 읽고 쓴다
+  const account = await adminAccount();
+  if (!account) return unauthorized(req);
 
   const server = buildServer();
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
   await server.connect(transport);
-  return transport.handleRequest(req, { authInfo: { token: token!, clientId: 'chatgpt', scopes: ['wardrobe'], expiresAt: access.exp } });
+  return runAs(account, () => transport.handleRequest(req, { authInfo: { token: token!, clientId: 'chatgpt', scopes: ['wardrobe'], expiresAt: access.exp } }));
 }
 
 // 세션을 쓰지 않으므로 알림 스트림(GET)과 세션 종료(DELETE)는 지원하지 않는다.

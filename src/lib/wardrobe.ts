@@ -24,7 +24,7 @@ export type Item = {
   option: string;
   shop: string;
   bought_at: string | null;
-  source: 'ably' | 'photo' | 'link';
+  source: 'ably' | 'photo' | 'link' | 'shown'; // shown: 시연용에 공개한 옷 (들어온 길을 알리지 않는다)
   source_url: string | null;
   prepared: boolean;
   image: string | null;     // Storage 경로 (products/...)

@@ -3,8 +3,10 @@
 import { archiveMessage } from '@/lib/archive-error';
 import { cleanExtras, type Extra } from '@/lib/example-items';
 import { isCandidateId } from '@/lib/candidate';
-import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
-import { isAuthed, isOwner } from '@/lib/auth-server';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
+import { getRole, isOwner } from '@/lib/auth-server';
+import { demoLooks, demoShelf } from '@/lib/demo';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
 import { addToInbox, InboxError } from '@/lib/inbox';
 import { imgUrl } from '@/lib/data';
@@ -19,7 +21,7 @@ export async function updateItem(id: number, patch: { name: string; seg: string;
   if (!patch.name.trim() || !isSeg(patch.seg)) return { ok: false, error: '이름과 중분류를 확인해 주세요.' };
   const attrs = Object.fromEntries(Object.entries({ ...patch.attrs, subtype: validSubtype(patch.seg, patch.attrs.subtype || '') }).filter(([, v]) => v));
   // bought_at은 빈 문자열이 기본값인 not null 텍스트 열이다. 구매일을 비운 수정(직접 등록한 옷 등)은 null이 아니라 ''로 저장한다
-  const { error } = await adminClient().from('clothes')
+  const { error } = await (await ownedDb()).from('clothes')
     .update({ name: patch.name.trim(), seg: patch.seg, option: patch.option.trim(), shop: patch.shop, bought_at: patch.bought_at || '', attrs, updated_at: new Date().toISOString() })
     .eq('id', id);
   return error ? { ok: false, error: archiveMessage('save', '옷 정보', error) } : { ok: true };
@@ -28,7 +30,7 @@ export async function updateItem(id: number, patch: { name: string; seg: string;
 export async function setHidden(ids: number[], hidden: boolean): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  const { error } = await adminClient().from('clothes').update({ hidden, updated_at: new Date().toISOString() }).in('id', ids);
+  const { error } = await (await ownedDb()).from('clothes').update({ hidden, updated_at: new Date().toISOString() }).in('id', ids);
   return error ? { ok: false, error: archiveMessage('save', '옷 정보', error) } : { ok: true };
 }
 
@@ -72,9 +74,11 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
 export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string; extras?: Extra[] | null };
 
 export async function listLooks(): Promise<Look[] | null> {
-  if (!supabaseEnabled() || !(await isAuthed())) return null;
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return null;
+  if (role === 'guest') return demoLooks();
   // 칸을 이름으로 고르지 않는다: 예시 옷 칸(extras, 마이그레이션 20261127010000)이 없는 DB에서도 그대로 읽힌다
-  const { data } = await adminClient().from('outfits').select('*').order('created_at', { ascending: false });
+  const { data } = await (await ownedDb()).from('outfits').select('*').order('created_at', { ascending: false });
   return ((data as Look[]) ?? []).map(l => ({ ...l, src: l.image ? imgUrl(l.image) : undefined }));
 }
 
@@ -85,7 +89,7 @@ export async function saveLook(look: { title: string; item_ids: number[]; reason
   if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 갤러리에 담을 수 없어요. 찜한 옷에서 「샀어요」를 누르신 뒤 담아 주세요.' };
   // 예시 옷이 있을 때만 extras 칸을 쓴다 (룩북에 「예시 옷 포함」 딱지가 붙는다)
   const extras = cleanExtras(look.extras);
-  const { data, error } = await adminClient().from('outfits')
+  const { data, error } = await (await ownedDb()).from('outfits')
     .insert({ title: look.title, item_ids: look.item_ids, reason: look.reason, mood: look.mood, mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
   return error ? { ok: false, error: archiveMessage('save', '룩', error) } : { ok: true, id: data.id };
 }
@@ -96,30 +100,30 @@ export async function renameLook(id: string, title: string): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const t = title.trim().slice(0, 60);
   if (!t) return { ok: false, error: '이름을 입력해 주세요.' };
-  const { error } = await adminClient().from('outfits').update({ title: t }).eq('id', id);
+  const { error } = await (await ownedDb()).from('outfits').update({ title: t }).eq('id', id);
   return error ? { ok: false, error: archiveMessage('save', '룩 이름', error) } : { ok: true };
 }
 
 export async function deleteLook(id: string): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  const { data: look } = await adminClient().from('outfits').select('image').eq('id', id).maybeSingle();
-  const { error } = await adminClient().from('outfits').delete().eq('id', id);
+  const { data: look } = await (await ownedDb()).from('outfits').select('image').eq('id', id).maybeSingle();
+  const { error } = await (await ownedDb()).from('outfits').delete().eq('id', id);
   if (error) return { ok: false, error: archiveMessage('remove', '룩', error) };
   // 착샷 파일도 지운다. 컨시어지 착샷 요청이 같은 파일을 가리키면(결과 기록) 남긴다
   const image = (look as { image?: string | null } | null)?.image;
   if (image?.startsWith('products/looks/')) {
-    const { count } = await adminClient().from('ai_jobs').select('id', { count: 'exact', head: true }).eq('result->>image', image);
-    if (!count) await adminClient().storage.from(BUCKET).remove([image]);
+    const { count } = await (await ownedDb()).from('ai_jobs').select('id', { count: 'exact', head: true }).eq('result->>image', image);
+    if (!count) await (await ownedDb()).files.remove([image]);
   }
   return { ok: true };
 }
 
-/** 룩북 표지로 쓰는 룩 (하나, app_state key 'showcase'). 예전 쇼윈도 값이 두 개면 나중에 건 것을 쓴다 */
+/** 룩북 표지로 쓰는 룩 (하나, account_state key 'showcase'). 예전 쇼윈도 값이 두 개면 나중에 건 것을 쓴다 */
 export async function getShowcase(): Promise<string[]> {
-  if (!supabaseEnabled() || !(await isAuthed())) return [];
-  const { data } = await adminClient().from('app_state').select('value').eq('key', 'showcase').maybeSingle();
-  const ids = (data?.value as { ids?: unknown } | null)?.ids;
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  const ids = role === 'guest' ? (await demoShelf()).showcase : (await readState<{ ids: unknown }>('showcase')).ids;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(-1) : [];
 }
 
@@ -130,7 +134,7 @@ export async function setShowcase(lookId: string, on: boolean): Promise<Result &
   if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '고를 수 없는 코디예요.' };
   const now = (await getShowcase()).filter(id => id !== lookId);
   const ids = on ? [lookId] : now;
-  const { error } = await adminClient().from('app_state').upsert({ key: 'showcase', value: { ids }, updated_at: new Date().toISOString() });
+  const { error } = await writeState('showcase', { ids });
   return error ? { ok: false, error: archiveMessage('save', '표지', error) } : { ok: true, ids };
 }
 
@@ -149,11 +153,12 @@ function cleanVolumes(value: unknown): Volume[] {
   }).slice(0, VOLUME_MAX);
 }
 
-/** 책꽂이의 권 목록 (app_state key 'volumes') */
+/** 책꽂이의 권 목록 (account_state key 'volumes') */
 export async function getVolumes(): Promise<Volume[]> {
-  if (!supabaseEnabled() || !(await isAuthed())) return [];
-  const { data } = await adminClient().from('app_state').select('value').eq('key', 'volumes').maybeSingle();
-  return cleanVolumes((data?.value as { volumes?: unknown } | null)?.volumes);
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  if (role === 'guest') return cleanVolumes((await demoShelf()).volumes);
+  return cleanVolumes((await readState<{ volumes: unknown }>('volumes')).volumes);
 }
 
 /** 권 목록을 통째로 저장한다 (엮기·고치기·빼기) */
@@ -161,6 +166,6 @@ export async function setVolumes(volumes: Volume[]): Promise<Result & { volumes?
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
   const clean = cleanVolumes(volumes);
-  const { error } = await adminClient().from('app_state').upsert({ key: 'volumes', value: { volumes: clean }, updated_at: new Date().toISOString() });
+  const { error } = await writeState('volumes', { volumes: clean });
   return error ? { ok: false, error: archiveMessage('save', '갤러리의 권', error) } : { ok: true, volumes: clean };
 }

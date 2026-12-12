@@ -1,11 +1,12 @@
 import { archiveMessage } from '@/lib/archive-error';
 import 'server-only';
-// 안 입는 옷의 기록: 수거함(이슈 #180)과 받아 보니 맞지 않은 옷(이슈 #160). app_state의 'misfits'에 { items: Misfit[] }로 둔다.
+// 안 입는 옷의 기록: 수거함(이슈 #180)과 받아 보니 맞지 않은 옷(이슈 #160). account_state의 'misfits'에 { items: Misfit[] }로 둔다.
 // 옷장 옷에서 남기면 그 옷의 상품컷을 가리키고, 반품했으면 진열에서 숨긴다(지우지 않는다). 가지고 있으면 수거함에 들어간다.
 // 찜한 옷에서 남기면 상품컷을 기록용 경로로 복사한 뒤 찜한 옷에서 빼고, 가지고 있기로 했으면 옷장에 들인다(수거함에 들어간다).
 // 수거함의 옷을 폐기하면 옷을 목록에서 숨기고 기록은 남긴다(안 입게 된 이유 통계).
 // 기록은 PC 작업자의 스타일 정보(/api/worker/wardrobe의 style.misfits)로 넘어가 다음 구매 상담의 근거가 된다.
-import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { binOf, cleanBin, cleanReasons, inBin, MISFIT_NOTE_MAX, stateOf, type Misfit, type MisfitView } from '@/lib/misfit-options';
 import { buyHeld, HoldError, listHeld, releaseHeld } from '@/lib/holding';
@@ -14,21 +15,18 @@ const KEY = 'misfits';
 /** 오래된 기록부터 넘친다 */
 const MAX = 60;
 /** 찜한 옷에서 복사해 둔 사진만 기록과 함께 지운다 (옷장 옷의 상품컷은 옷의 것이다) */
-const OWN_PREFIX = 'products/user/misfit-';
+const OWN_COPY = /^products\/user\/([0-9a-f-]{36}\/)?misfit-/;
 
 export class MisfitError extends Error {}
 
-const db = () => adminClient();
-
 async function read(): Promise<Misfit[]> {
   if (!supabaseEnabled()) return [];
-  const { data } = await db().from('app_state').select('value').eq('key', KEY).maybeSingle();
-  const list = ((data?.value ?? {}) as { items?: Misfit[] }).items ?? [];
+  const list = (await readState<{ items: Misfit[] }>(KEY)).items ?? [];
   return list.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string');
 }
 
 async function write(items: Misfit[]) {
-  const { error } = await db().from('app_state').upsert({ key: KEY, value: { items: items.slice(0, MAX) }, updated_at: new Date().toISOString() });
+  const { error } = await writeState(KEY, { items: items.slice(0, MAX) });
   if (error) throw new MisfitError(archiveMessage('save', '기록', error));
 }
 
@@ -67,7 +65,7 @@ export async function misfitFromClothes(clothesId: number, report: Report, from:
   const r = cleanReport(from === 'closet' ? { ...report, returned: false } : report);
   const list = await read();
   if (list.some(m => m.clothes_id === clothesId && stateOf(m) === 'bin')) throw new MisfitError('이미 수거함에 있는 옷이에요.');
-  const { data: it, error } = await db().from('clothes').select('id,seg,name,image,attrs,source_url,prepared,hidden').eq('id', clothesId).maybeSingle();
+  const { data: it, error } = await (await ownedDb()).from('clothes').select('id,seg,name,image,attrs,source_url,prepared,hidden').eq('id', clothesId).maybeSingle();
   if (error || !it) throw new MisfitError('옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
   const attrs = (it.attrs ?? {}) as Record<string, string>;
   const m: Misfit = {
@@ -76,7 +74,7 @@ export async function misfitFromClothes(clothesId: number, report: Report, from:
   };
   await write([m, ...list]);
   if (r.returned && !it.hidden) {
-    const { error: e2 } = await db().from('clothes').update({ hidden: true, updated_at: new Date().toISOString() }).eq('id', clothesId);
+    const { error: e2 } = await (await ownedDb()).from('clothes').update({ hidden: true, updated_at: new Date().toISOString() }).eq('id', clothesId);
     if (e2) throw new MisfitError((console.error('[archive] save 진열 내리기:', e2.message), '기록은 아카이브에 남겼지만 진열에서 내리지 못했어요. 잠시 뒤에 다시 부탁드려요.'));
   }
   return m;
@@ -90,15 +88,15 @@ export async function misfitFromHeld(jobId: number, report: Report): Promise<{ m
   const r = cleanReport(report);
   const h = (await listHeld()).find(x => -x.id - 1_000_000_000 === jobId);
   if (!h?.image) throw new MisfitError('찜한 옷에 없는 옷입니다.');
-  const path = `${OWN_PREFIX}${jobId}-${Date.now()}.webp`;
-  const cp = await db().storage.from(BUCKET).copy(h.image, path);
+  const path = (await ownedDb()).path('products/user/', `misfit-${jobId}-${Date.now()}.webp`);
+  const cp = await (await ownedDb()).files.copy(h.image, path);
   if (cp.error) throw new MisfitError(archiveMessage('save', '기록의 상품컷', cp.error));
   let clothesId: number | undefined;
   try {
     if (r.returned) await releaseHeld(jobId);
     else clothesId = await buyHeld(jobId);
   } catch (e) {
-    await db().storage.from(BUCKET).remove([path]);
+    await (await ownedDb()).files.remove([path]);
     throw e instanceof HoldError ? new MisfitError(e.message) : e;
   }
   const m: Misfit = {
@@ -120,7 +118,7 @@ export async function discardMisfit(id: string, report: { bin: unknown; reasons:
   const r = cleanReport({ ...report, returned: false });
   const next: Misfit = { ...m, bin: r.bin, reasons: r.reasons, note: r.note, discarded_at: new Date().toISOString() };
   await write(list.map(x => (x.id === id ? next : x)));
-  const { error } = await db().from('clothes').update({ hidden: true, updated_at: new Date().toISOString() }).eq('id', m.clothes_id);
+  const { error } = await (await ownedDb()).from('clothes').update({ hidden: true, updated_at: new Date().toISOString() }).eq('id', m.clothes_id);
   if (error) throw new MisfitError((console.error('[archive] save 폐기:', error.message), '기록은 남겼지만 옷을 목록에서 빼지 못했어요. 잠시 뒤에 다시 부탁드려요.'));
   return next;
 }
@@ -131,5 +129,5 @@ export async function removeMisfit(id: string) {
   const m = list.find(x => x.id === id);
   if (!m) return;
   await write(list.filter(x => x.id !== id));
-  if (m.image?.startsWith(OWN_PREFIX)) await db().storage.from(BUCKET).remove([m.image]);
+  if (m.image && OWN_COPY.test(m.image)) await (await ownedDb()).files.remove([m.image]);
 }

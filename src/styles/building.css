@@ -28,12 +28,13 @@ body[data-page=wardrobe] .building-layout .styling-panel .fitting-room { width: 
 }
 @media (prefers-reduced-motion: reduce) { body[data-page=wardrobe] .building-layout > .styling-panel { transition: none; } }
 
-/* 페이지 자체가 스크롤 주체가 되어 휠·터치·스크롤바를 함께 지원한다. */
-html:has(.building-layout) { overflow-y: auto; scrollbar-gutter: stable; }
-/* 진열 벽 · 찜한 옷 · 수거함 · 옷장 기록은 제 칸 안에서만 스크롤하므로 페이지 스크롤바 자리를 비우지 않는다(비우면 오른쪽이 15px 끊기고, 화면을 바꿀 때 도구 줄이 옆으로 밀린다) */
-html:has(.wall-store, .hold-shelf) { overflow: hidden; scrollbar-gutter: auto; }
+/* 페이지 자체가 스크롤 주체가 되어 휠·키보드·터치를 함께 지원한다. */
+/* 화면을 옮겨도 앞 화면은 display: none으로 숨긴 채 남는다(cacheComponents). html · body에 거는 규칙은 숨은 화면을 빼고 걸어, 다음 화면의 스크롤을 막지 않게 한다 */
+html:has(.building-layout:not(:where([style*="display: none"], [style*="display: none"] *))) { overflow-y: auto; }
+/* 진열 벽 · 찜한 옷 · 수거함 · 옷장 기록은 제 칸 안에서만 스크롤하므로 페이지는 스크롤하지 않는다 */
+html:has(:is(.wall-store, .hold-shelf):not(:where([style*="display: none"], [style*="display: none"] *))) { overflow: hidden; }
 body[data-page=wardrobe]:has(.building-layout) { display: block; height: auto; min-height: 100dvh; overflow: visible; --building-header: 70px; }
-body:has(.building-layout) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box }
+body:has(.building-layout:not(:where([style*="display: none"], [style*="display: none"] *))) #site-header { position: sticky; top: 0; z-index: 60; height: var(--building-header); box-sizing: border-box }
 body[data-page=wardrobe] .building-layout .boutique-controls { top: var(--building-header); z-index: 40; }
 body[data-page=wardrobe] .building-layout > .styling-panel { top: calc(var(--building-header) + var(--building-menu)); max-height: calc(100dvh - var(--building-header) - var(--building-menu) - 16px); }
 @media(max-width:999px) { body[data-page=wardrobe]:has(.building-layout) { --building-header: 100px; } }
@@ -44,7 +45,7 @@ body[data-page=wardrobe] .building-layout > .interior-room { overflow: clip; }
 body[data-page=wardrobe]:not(.is-showwindow) .wardrobe-layout.building-layout { max-width: none; padding-left: 0; column-gap: 12px; }
 
 /* 층 사이 간격을 줄이고, 스크롤은 층 단위로 멈추며, 화면 아래 끝은 종이색으로 흐려 다음 층을 은은하게 비춘다. */
-html:has(.building-layout) { scroll-snap-type: y mandatory; }
+html:has(.building-layout:not(:where([style*="display: none"], [style*="display: none"] *))) { scroll-snap-type: y mandatory; }
 body[data-page=wardrobe]:has(.building-layout) { --snap-gap: 40px; }
 /* 위쪽 페이드는 메뉴 줄 바로 아래에 붙여 메뉴 높이가 바뀌어도 틈이 생기지 않게 한다. */
 body[data-page=wardrobe] .building-layout .boutique-controls::after {
@@ -294,8 +295,8 @@ body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bot
     top: calc(var(--building-header) + 192px); height: auto;
   }
 }
-/* 스크롤바가 있는 페이지와 없는 페이지에서 헤더 폭이 달라지지 않게 자리를 늘 비워 둔다 */
-html { scrollbar-gutter: stable; }
+/* 페이지 스크롤바는 그리지 않는다(휠 · 키보드 · 터치로는 스크롤된다). 스크롤바가 생기고 없어질 때 헤더와 Styling room이 옆으로 밀리지 않는다(2026-12-12 주인 결정) */
+html { scrollbar-width: none; }
 /* 옷 검색: 도구 아이콘 앞. 탭 아래 가운데 줄에 넉넉히 둔다. 좁은 화면에서는 필터를 펼치면 그 자리를 필터에 내준다(PC는 필터가 아래 줄에 뜬다) */
 .building-layout .building-search { width: 380px; height: 34px; margin-right: 8px; }
 /* 도구 줄(검색 · 필터 · 정렬 · 보기 전환)은 벽 위에 뜨므로 모두 상단 메뉴와 같은 종이색 면과 얇은 선을 둔다(흰 면은 벽 위에서 너무 밝다) */
@@ -311,8 +312,8 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 @media (min-width: 1000px) { body[data-page=wardrobe]:has(.building-layout) .topbar .account { display: inline; } }
 /* 칸 넘기기: 옷이 넘긴 방향에서 옷봉을 따라 미끄러져 들어온다 (진열장 안에서만 보이게 자른다) */
 @keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
-/* 입구는 한 화면이라 페이지를 스크롤하지 않고, 오른쪽 스크롤바 자리도 비우지 않는다 */
-html:has(.entrance-plan) { overflow: hidden; scrollbar-gutter: auto; }
+/* 입구는 한 화면이라 페이지를 스크롤하지 않는다 */
+html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: none"] *))) { overflow: hidden; }
 .entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --sky: brightness(1); --dark: brightness(1); --dark-soft: brightness(1); --scene: var(--sky) var(--dark); --scene-soft: var(--sky) var(--dark-soft); --wall-tint: transparent; --sky-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; transition: --tint-top 1.2s ease, --tint-bottom 1.2s ease; background: linear-gradient(var(--tint-top), var(--tint-bottom)), linear-gradient(var(--sky-tint), var(--sky-tint)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 하늘빛(시각): EntranceWeather.tsx의 WeatherScene이 entrance-light.ts로 계산한 새벽 · 노을 · 밤의 빛을 --tint-top · --tint-bottom(벽의 위 · 아래 색 면),
    --dark(그림), --dark-soft(건물 · 층 명패, 덜 어둡게)로 입구에 단다. 두 색은 등록해 두어 미리보기로 바꿀 때 부드럽게 넘어간다 */

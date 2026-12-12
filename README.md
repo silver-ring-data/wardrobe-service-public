@@ -16,18 +16,18 @@
 |---|---|
 | 앱 | Next.js 16 (App Router, Cache Components) · React 19 · TypeScript |
 | 데이터 | Supabase Postgres (`clothes`, `outfits`, `profile`) |
-| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 하루 캐시 |
+| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 30일 캐시 |
 | 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
 
-서버에서만 secret 키로 DB에 접근해. 배포본은 비밀번호로 잠가: `APP_PASSWORD`는 주인(수정 가능), `GUEST_PASSWORD`는 구경만 (`src/proxy.ts` + 서버 액션마다 확인). 내 정보 화면 아래 `로그아웃`으로 쿠키를 지운다.
+서버에서만 secret 키로 DB에 접근해. 배포본은 이메일 로그인(Supabase Auth)으로 잠근다. 관리자와 개인 사용자는 자기 것만 보고 고치며 시연용 계정은 보기만 한다 (`src/proxy.ts` + 서버 액션마다 확인, `docs/adr/0023`). 설정 화면의 `로그아웃`으로 이 기기의 로그인을 지운다.
 
 ### ChatGPT 연결 (MCP)
 
 ChatGPT에서 옷장을 조회하고 옷·코디를 등록할 수 있도록 `/mcp`에 MCP 서버를 둔다.
 
 - 연결: ChatGPT → 플러그인 → `+` → 사용자 지정 MCP 서버 추가. 서버 URL은 `https://<배포 주소>/mcp`, 인증은 OAuth.
-- 연결할 때 사이트의 연결 허용 화면에서 주인 비밀번호(`APP_PASSWORD`)를 확인한다. 구경 비밀번호로는 연결할 수 없다.
-- 토큰은 DB에 저장하지 않는 서명 토큰이다. `APP_PASSWORD`를 바꾸면 발급된 토큰이 모두 무효가 되어 다시 연결해야 한다.
+- 연결할 때 사이트의 연결 허용 화면에서 관리자 계정의 이메일과 비밀번호를 확인한다. 다른 계정으로는 연결할 수 없다.
+- 토큰은 DB에 저장하지 않는 서명 토큰이다. 서명 키인 `APP_PASSWORD`를 바꾸면 발급된 토큰이 모두 무효가 되어 다시 연결해야 한다.
 - 도구: 읽기(`get_wardrobe_schema`, `search_items`, `get_item`, `list_looks`, `read_product_link`), 쓰기(`register_item`, `update_item`, `save_look`). 삭제 도구는 두지 않는다.
 
 ## 실행
