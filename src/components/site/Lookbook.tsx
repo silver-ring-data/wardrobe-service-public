@@ -201,7 +201,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
-  // 착샷은 지면과 같은 3:4로 만든다(PC 작업자가 자른다). 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
+  // 착샷은 지면과 같은 3:4로 만든다. 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
   const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
     <img src={src} alt={alt} />
   </span>;
