@@ -17,7 +17,7 @@ import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
-import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
+import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
@@ -267,25 +267,40 @@ function analysisPrompt(p: AnalysisInput): string {
 }
 
 // ── 상품컷 ───────────────────────────────────────────
-/** 투명하지 않은 부분(상품)이 차지하는 자리. touches: 캔버스 가장자리에 닿았다 */
+/** 투명하지 않은 부분(상품)이 차지하는 자리. touches: 캔버스 가장자리에 닿았다, top: 위쪽에만 닿았다 */
 async function contentBox(file: string) {
   const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
   const W = info.width, H = info.height;
   let minX = W, maxX = -1, minY = H, maxY = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 20) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
-  return { W, H, minX, maxX, minY, maxY, touches: minX <= 1 || minY <= 1 || maxX >= W - 2 || maxY >= H - 2 };
+  return { W, H, minX, maxX, minY, maxY, touches: minX <= 1 || minY <= 1 || maxX >= W - 2 || maxY >= H - 2, top: minY <= 1 && minX > 1 && maxX < W - 2 && maxY < H - 2 };
 }
 
 /** 여백이 좁기만 하고 잘리지는 않은 상품컷은 투명 여백을 덧대 정사각형 가운데로 옮긴다. 이것 때문에 다시 만들지 않는다 */
-async function padCut(file: string) {
+async function padCut(file: string, openTop = false) {
   const b = await contentBox(file);
-  if (b.maxX < 0 || b.touches) return;
+  // 목걸이는 줄이 위로 잘려 나가는 구도라 위쪽에 닿은 것은 잘림으로 보지 않는다
+  if (b.maxX < 0 || (b.touches && !(openTop && b.top))) return;
   const w = b.maxX - b.minX + 1, h = b.maxY - b.minY + 1, long = Math.max(w, h);
   const edge = Math.min(b.minX, b.minY, b.W - 1 - b.maxX, b.H - 1 - b.maxY) / Math.min(b.W, b.H);
   if (edge >= 0.04 && long <= Math.max(b.W, b.H) * 0.88) return;
   const side = Math.round(long / 0.84), left = Math.floor((side - w) / 2), top = Math.floor((side - h) / 2);
   const out = await sharp(file).ensureAlpha().extract({ left: b.minX, top: b.minY, width: w, height: h })
     .extend({ left, top, right: side - w - left, bottom: side - h - top, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer();
+  writeFileSync(file, out);
+}
+
+/** 목걸이 줄의 위 끝이 뚝 잘려 보이지 않게, 상품 높이의 위쪽 18%를 서서히 투명하게 한다 */
+async function fadeTop(file: string) {
+  const b = await contentBox(file);
+  if (b.maxX < 0) return;
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const end = b.minY + (b.maxY - b.minY) * 0.18;
+  for (let y = 0; y < end; y++) {
+    const t = Math.max(0, (y - b.minY) / (end - b.minY)), k = t * t * (3 - 2 * t);
+    for (let x = 0; x < info.width; x++) { const i = (y * info.width + x) * 4 + 3; data[i] = Math.round(data[i] * k); }
+  }
+  const out = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } }).png().toBuffer();
   writeFileSync(file, out);
 }
 
@@ -333,8 +348,9 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
     await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work, 'workspace-write', '상품컷 생성');
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
     saved++;
-    await padCut(out);
+    await padCut(out, isOpenNecklace(piece));
     const local = await localCheck(out);
+    if (!local.length && isOpenNecklace(piece)) await fadeTop(out);
     const review = local.length ? { pass: false, problems: local }
       : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [await onGray(original), await onGray(out)], {
         type: 'object', additionalProperties: false, required: ['pass', 'problems'],
