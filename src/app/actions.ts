@@ -5,7 +5,8 @@ import { cleanExtras, type Extra } from '@/lib/example-items';
 import { isCandidateId } from '@/lib/candidate';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
-import { isAuthed, isOwner } from '@/lib/auth-server';
+import { getRole, isOwner } from '@/lib/auth-server';
+import { demoLooks, demoShelf } from '@/lib/demo';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
 import { addToInbox, InboxError } from '@/lib/inbox';
 import { imgUrl } from '@/lib/data';
@@ -73,7 +74,9 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
 export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string; extras?: Extra[] | null };
 
 export async function listLooks(): Promise<Look[] | null> {
-  if (!supabaseEnabled() || !(await isAuthed())) return null;
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return null;
+  if (role === 'guest') return demoLooks();
   // 칸을 이름으로 고르지 않는다: 예시 옷 칸(extras, 마이그레이션 20261127010000)이 없는 DB에서도 그대로 읽힌다
   const { data } = await (await ownedDb()).from('outfits').select('*').order('created_at', { ascending: false });
   return ((data as Look[]) ?? []).map(l => ({ ...l, src: l.image ? imgUrl(l.image) : undefined }));
@@ -118,8 +121,9 @@ export async function deleteLook(id: string): Promise<Result> {
 
 /** 룩북 표지로 쓰는 룩 (하나, account_state key 'showcase'). 예전 쇼윈도 값이 두 개면 나중에 건 것을 쓴다 */
 export async function getShowcase(): Promise<string[]> {
-  if (!supabaseEnabled() || !(await isAuthed())) return [];
-    const { ids } = await readState<{ ids: unknown }>('showcase');
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  const ids = role === 'guest' ? (await demoShelf()).showcase : (await readState<{ ids: unknown }>('showcase')).ids;
   return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(-1) : [];
 }
 
@@ -151,8 +155,10 @@ function cleanVolumes(value: unknown): Volume[] {
 
 /** 책꽂이의 권 목록 (account_state key 'volumes') */
 export async function getVolumes(): Promise<Volume[]> {
-  if (!supabaseEnabled() || !(await isAuthed())) return [];
-    return cleanVolumes((await readState<{ volumes: unknown }>('volumes')).volumes);
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  if (role === 'guest') return cleanVolumes((await demoShelf()).volumes);
+  return cleanVolumes((await readState<{ volumes: unknown }>('volumes')).volumes);
 }
 
 /** 권 목록을 통째로 저장한다 (엮기·고치기·빼기) */

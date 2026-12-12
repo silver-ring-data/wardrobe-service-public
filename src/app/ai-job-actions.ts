@@ -2,6 +2,7 @@
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { archiveMessage } from '@/lib/archive-error';
 import { getRole, isOwner } from '@/lib/auth-server';
+import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
@@ -81,10 +82,11 @@ function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary 
   return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), applied: j.result && 'applied' in j.result ? String(j.result.applied) : null, try0: j.status === 'failed' ? s((j.result as { attempts?: { image?: string }[] } | null)?.attempts?.[0]?.image) : null, thumb };
 }
 
-/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다 */
+/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다. 시연용에는 공개한 상담의 끝난 의뢰만 */
 export async function listAiJobs(): Promise<JobView[]> {
-  if (!(await isOwner()) || !supabaseEnabled()) return [];
-  return (await listJobs()).map(j => ({
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  return (role === 'guest' ? (await demoConsults()).jobs : await listJobs()).map(j => ({
     ...j, src: j.image ? imgUrl(j.image) : undefined,
     ...(Array.isArray(j.input.images) ? { srcs: (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) } : {}),
   }));
@@ -489,10 +491,11 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
 const NOT_READY = '이 상담을 아카이브에 남길 준비가 아직 안 됐어요. 잠시 뒤에 다시 부탁드려요.';
 const consultFailure = (e: unknown): { ok: false; error: string } => e instanceof ConsultStoreMissing ? { ok: false, error: NOT_READY } : failure(e);
 
-/** 최근 상담과 대화. 주인만, Supabase가 없거나 표가 없으면 빈 목록 */
+/** 최근 상담과 대화. 시연용에는 공개한 상담만. Supabase가 없거나 표가 없으면 빈 목록 */
 export async function listConsultViews(): Promise<ConsultView[]> {
-  if (!(await isOwner()) || !supabaseEnabled()) return [];
-  try { return await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
+  const role = supabaseEnabled() ? await getRole() : null;
+  if (!role) return [];
+  try { return role === 'guest' ? (await demoConsults()).consults : await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
 }
 
 /**

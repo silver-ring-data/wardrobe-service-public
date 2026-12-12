@@ -13,6 +13,9 @@ export function lockEnabled() {
   return false;
 }
 
+/** 관리자가 「시연용으로 보기」를 켠 표시 (브라우저 쿠키). 관리자의 권한을 시연용으로 낮추기만 하므로 값을 믿지 않아도 된다 */
+export const PREVIEW_COOKIE = 'maison-preview';
+
 /** 계정 종류 → 권한. 누구의 데이터인지는 권한과 따로 본다: 관리자도 개인 사용자도 자기 것만 읽고 고친다 (src/lib/supabase/owned.ts) */
 export function roleOf(kind: AccountKind | null): Role | null {
   if (kind === 'admin' || kind === 'personal') return 'owner';

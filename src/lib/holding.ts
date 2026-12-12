@@ -28,7 +28,7 @@ export class HoldError extends Error {}
 
 async function read(): Promise<Held[]> {
   if (!supabaseEnabled()) return [];
-    const list = (await readState<{ items: Held[] }>(KEY)).items ?? [];
+  const list = (await readState<{ items: Held[] }>(KEY)).items ?? [];
   return list.filter(h => Number.isInteger(h.job_id) && h.image?.startsWith(CANDIDATE_PREFIX) && isSeg(h.seg));
 }
 

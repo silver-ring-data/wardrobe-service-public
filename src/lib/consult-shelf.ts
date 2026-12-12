@@ -21,7 +21,7 @@ const ids = (v: unknown) => [...new Set((Array.isArray(v) ? v : []).map(Number).
 
 export async function readShelf(): Promise<Shelf> {
   if (!supabaseEnabled()) return EMPTY;
-    const v = await readState<{ archived: unknown; groups: unknown }>(KEY);
+  const v = await readState<{ archived: unknown; groups: unknown }>(KEY);
   return { archived: ids(v.archived), groups: groupsOf(v.groups) };
 }
 

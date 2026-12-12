@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { lockEnabled, roleOf, type AccountKind } from './auth';
+import { lockEnabled, PREVIEW_COOKIE, roleOf, type AccountKind } from './auth';
 import { adminClient } from './supabase/admin';
 import { sessionClient } from './supabase/session';
 
@@ -39,12 +39,16 @@ export const accountOf = (id: string) => findAccount('id', id);
 /** 관리자 계정 (한 사람, accounts_one_admin). 관리자의 PC 작업자와 ChatGPT 연결이 이 계정으로 일한다 */
 export const adminAccount = () => findAccount('kind', 'admin');
 
+// 관리자가 시연용으로 보는 동안의 계정. 자기 데이터가 없는 시연용 계정과 같아, 실제 시연용과 같은 길로 읽고 아무것도 고치지 못한다
+const PREVIEW: Account = { id: '00000000-0000-0000-0000-000000000000', kind: 'demo' };
+
 /** 지금 로그인한 계정. 토큰 서명을 확인한 뒤 계정 종류를 읽는다. 로컬 모드에서는 null이다 */
 export const getAccount = cache(async (): Promise<Account | null> => {
   if (!lockEnabled()) return null;
   const { data } = await (await requestSession()).auth.getClaims();
   const id = data?.claims.sub;
-  return id ? accountOf(id) : null;
+  const account = id ? await accountOf(id) : null;
+  return account?.kind === 'admin' && (await cookies()).get(PREVIEW_COOKIE)?.value === '1' ? PREVIEW : account;
 });
 
 /** 이메일 · 비밀번호만 확인한다. 이 기기에 로그인을 남기지 않는다 (ChatGPT 연결 허용) */
@@ -58,6 +62,8 @@ export async function checkPassword(email: string, password: string): Promise<Ac
 }
 
 export const getRole = async () => (lockEnabled() ? roleOf((await getAccount())?.kind ?? null) : 'owner');
+/** 관리자만 하는 일 (시연용 공개). 시연용으로 보는 동안과 로컬 모드에서는 아니다 */
+export const isAdmin = async () => (await getAccount())?.kind === 'admin';
 /** 읽기: 볼 권한이 있는 계정 */
 export const isAuthed = async () => (await getRole()) != null;
 /** 쓰기: 고칠 권한이 있는 계정 (proxy만 믿지 않고 서버 액션마다 확인) */

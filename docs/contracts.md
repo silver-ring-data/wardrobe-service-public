@@ -70,6 +70,7 @@
 | 예시 옷 id | `src/data/seed-items.json` | `src/data/demo-jobs.ts`(컨시어지 예시가 옷 id를 가리킨다) | 예시 옷을 다시 만들면 예시 요청의 id가 맞는지 본다 |
 | 데이터의 주인 | `src/lib/supabase/owned.ts`의 `ownedDb()` · `readState` · `writeState`. 로그인한 계정, 작업자 토큰의 주인, ChatGPT 연결은 관리자 (`runAs`) | 옷 · 룩북 · 상담 · 의뢰 · 내 정보 · 상태 · 사진을 읽고 쓰는 모든 코드 | `adminClient`를 바로 부르면 주인 조건이 빠진다(ESLint가 막는다). 사람마다 있는 표를 더하면 `owner` 칸을 두고 `OwnedTable`에 더한다 |
 | 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 시연용 계정(`src/lib/auth.ts`의 `roleOf`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
+| 시연용 공개 | `clothes` · `outfits` · `consults`의 `in_demo`. 켜고 끄는 곳은 `/settings/showing`(관리자만, `src/app/demo-actions.ts`의 `setShown`), 내보내는 곳은 `src/lib/demo.ts` 하나. 관리자의 「시연용으로 보기」는 쿠키 `maison-preview`(`src/lib/auth.ts`)로 같은 길을 탄다 | 시연용 계정이 보는 옷 · 룩북 · 상담 · 사진(`data.ts`, `actions.ts`, `ai-job-actions.ts`, `/img`) | `demo.ts`는 내보낼 칸을 하나씩 적어 둔다. 표나 의뢰 결과에 칸을 더해도 시연용에는 저절로 나가지 않으므로, 보여 줄 칸만 목록에 더한다. 구매처 · 구매일 · 메모 · 치수는 더하지 않는다. 새 옷 · 룩 · 상담은 비공개로 시작한다 |
 
 ## 마이그레이션 적용 기록
 
@@ -85,6 +86,6 @@
 | `20261127000000_consults.sql` | 컨시어지 상담 `consults` · 대화 `consult_messages`, 예전 의뢰에 `input.consult` 채우기 | 적용 (2026-11-27 주인이 적용, 상담 42 · 의뢰 50건 모두 상담에 붙음을 조회로 확인) |
 | `20261127010000_outfit_extras.sql` | 룩북 코디 `outfits.extras`(예시 옷) | 적용 (2026-11-27 주인이 적용, 칸 조회로 확인) |
 | `20261212000000_accounts.sql` | 계정 종류 `accounts` · 사람마다의 상태 `account_state` · 작업자 토큰 `worker_keys`, 의뢰 · 상담의 `owner`, 시연 공개 `in_demo`, 자기 것 읽기 정책 (`docs/adr/0023`) | **아직** |
-| `20261212010000_owner_backfill.sql` | 예전 데이터를 관리자 것으로 적고 주인을 필수로, `app_state` → `account_state`. 관리자 계정을 만들고 새 코드를 배포한 직후에 적용한다 | **아직** |
+| `20261212010000_owner_backfill.sql` | 예전 데이터를 관리자 것으로 적고 주인을 필수로, `app_state` → `account_state`. 숨기지 않은 옷과 룩은 시연용에 공개로, 상담은 비공개로 시작한다. 관리자 계정을 만들고 새 코드를 배포한 직후에 적용한다 | **아직** |
 
 앞의 다섯 개는 그 기능이 운영에서 돌고 있어 적용된 것으로 적었다. 새 마이그레이션을 만들면 이 표에 줄을 더하고, 적용한 날을 적는다.

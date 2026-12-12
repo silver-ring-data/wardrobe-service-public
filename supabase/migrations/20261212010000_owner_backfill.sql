@@ -8,8 +8,9 @@ begin
   select id into admin from public.accounts where kind = 'admin';
   if admin is null then raise exception '관리자 계정이 없습니다. accounts에 admin을 먼저 넣어 주세요.'; end if;
 
-  update public.clothes set owner = admin where owner is null;
-  update public.outfits set owner = admin where owner is null;
+  -- 지금 있는 옷과 룩북은 시연용에 공개한 채로 시작한다. 숨긴 옷과 상담은 공개하지 않는다 (설정의 「시연용 공개」에서 고친다)
+  update public.clothes set owner = admin, in_demo = not hidden where owner is null;
+  update public.outfits set owner = admin, in_demo = true where owner is null;
   update public.ai_jobs set owner = admin where owner is null;
   update public.consults set owner = admin where owner is null;
   -- 배포와 적용 사이에 화면 설정이 새로 저장됐으면 예전 행을 쓰고 새 행은 버린다 (한 사람에 한 행)

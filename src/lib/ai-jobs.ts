@@ -59,7 +59,7 @@ async function db() {
 
 // ── AI 연결 상태 ─────────────────────────────────────
 export async function getAiState(): Promise<AiState> {
-    const v = await readState<AiState>('ai');
+  const v = await readState<AiState>('ai');
   return { enabled: v.enabled !== false, worker_seen_at: v.worker_seen_at ?? null };
 }
 
@@ -773,7 +773,7 @@ export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[
 
 /** 지금 정해 둔 매장 모델 얼굴 (account_state key 'model') */
 export async function getModelFace(): Promise<ModelFace> {
-    const v = await readState<{ image: string; style: string }>('model');
+  const v = await readState<{ image: string; style: string }>('model');
   return v.image?.startsWith('products/models/') && FACE_STYLES.some(f => f.key === v.style) ? { image: v.image, style: v.style as FaceStyle } : null;
 }
 
@@ -826,7 +826,7 @@ export function cleanModelSamples(raw: unknown): ModelSamplesResult {
 
 /** 얼굴 보관함 (account_state key 'model_library'). 샘플을 만들 때마다 쌓여, 요청을 지워도 다시 고를 수 있다 */
 export async function getModelLibrary(): Promise<{ style: FaceStyle; image: string }[]> {
-    const faces = (await readState<{ faces: { style: FaceStyle; image: string }[] }>('model_library')).faces ?? [];
+  const faces = (await readState<{ faces: { style: FaceStyle; image: string }[] }>('model_library')).faces ?? [];
   return faces.filter(f => f.image?.startsWith('products/models/') && FACE_STYLES.some(s => s.key === f.style));
 }
 

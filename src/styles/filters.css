@@ -68,3 +68,6 @@ body[data-mode=list] .building-layout .list-sticky { position: static; }
 /* 설정의 「옷장에 담기」 버튼: 북마크 바로 끌어다 놓는다 */
 .clip-bookmarklet { cursor: grab; border-color: var(--wood); color: var(--wood); }
 .clip-steps { margin: 14px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.8; color: var(--muted); }
+
+/* 관리자가 시연용으로 보는 동안 화면 아래 가운데에 띄우는 띠 (PreviewBar) */
+.preview-bar { position: fixed; z-index: 300; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 16px; padding: 8px 10px 8px 20px; border: 1px solid var(--line); background: var(--white); color: var(--ink); font-size: 13px; box-shadow: 0 6px 20px rgb(60 40 20 / .18); }

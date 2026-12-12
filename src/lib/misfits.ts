@@ -21,7 +21,7 @@ export class MisfitError extends Error {}
 
 async function read(): Promise<Misfit[]> {
   if (!supabaseEnabled()) return [];
-    const list = (await readState<{ items: Misfit[] }>(KEY)).items ?? [];
+  const list = (await readState<{ items: Misfit[] }>(KEY)).items ?? [];
   return list.filter(m => m && typeof m.id === 'string' && typeof m.name === 'string');
 }
 

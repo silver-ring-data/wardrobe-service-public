@@ -2,12 +2,14 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { SettingsView } from '@/components/site/SettingsView';
+import Link from 'next/link';
 import { lockEnabled } from '@/lib/auth';
+import { isAdmin } from '@/lib/auth-server';
 import { LogoutButton } from '@/app/login/LogoutButton';
 import { getAiStatus, getModelFaceView } from '@/app/ai-job-actions';
 import { ModelDesk } from '@/components/site/ModelDesk';
 import { AiConnection } from '@/components/site/AiConnection';
-import { PageFade } from '@/components/site/PageFade';
+import { NAV, PageFade } from '@/components/site/PageFade';
 
 export const metadata: Metadata = { title: '설정' };
 
@@ -49,6 +51,18 @@ async function Model() {
   );
 }
 
+/** 시연용 공개: 관리자에게만 보인다. 로컬 모드 개발 서버에서는 화면 배치를 확인할 수 있게 연다 */
+async function GuestView() {
+  await connection();
+  if (lockEnabled() ? !(await isAdmin()) : process.env.NODE_ENV !== 'development') return null;
+  return (
+    <section className="form-section">
+      <h2>시연용 공개</h2><p>구경하러 오신 분(시연용 계정)에게 보여 줄 옷, 룩북, 상담을 골라요. 공개하지 않은 것은 보이지 않아요.</p>
+      <Link transitionTypes={NAV} className="button" href="/settings/showing">공개할 것 고르기</Link>
+    </section>
+  );
+}
+
 export default function SettingsPage() {
-  return <PageFade><SettingsView ai={<Suspense><Ai /><Model /></Suspense>} account={<Suspense><Account /></Suspense>} /></PageFade>;
+  return <PageFade><SettingsView ai={<Suspense><Ai /><Model /><GuestView /></Suspense>} account={<Suspense><Account /></Suspense>} /></PageFade>;
 }

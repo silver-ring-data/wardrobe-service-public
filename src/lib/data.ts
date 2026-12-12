@@ -5,7 +5,7 @@ import seed from '@/data/seed-items.json';
 import type { Item } from './wardrobe';
 import { supabaseEnabled } from './supabase/admin';
 import { ownedDb } from './supabase/owned';
-import { isAuthed } from './auth-server';
+import { getRole, isAuthed } from './auth-server';
 
 export type DataMode = 'supabase' | 'local';
 
@@ -46,7 +46,9 @@ export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
     const items = (seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) }));
     return { items, mode: 'local' };
   }
-  if (!(await isAuthed())) return { items: [], mode: 'supabase' };
+  const role = await getRole();
+  if (!role) return { items: [], mode: 'supabase' };
+  if (role === 'guest') return { items: await (await import('./demo')).demoItems(), mode: 'supabase' };
   const db = await ownedDb();
   const { data, error } = await db.from('clothes').select('*').order('id');
   if (error) throw new Error(archiveMessage('read', '옷장의 옷', error));
