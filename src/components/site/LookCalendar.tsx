@@ -122,7 +122,7 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
           <div className="diary-actions"><button type="button" className="button" onClick={() => setPicking(false)}>돌아가기</button></div>
         </> : <>
           {current?.state === 'error' ? <p className="diary-note">달력을 읽지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
-            : list.length > 0 && <ul className="diary-plans">{list.map((p, i) => <li key={i}><b>{p.time}</b><span>{p.title}{p.place && <small>{p.place}</small>}</span></li>)}</ul>}
+            : list.length > 0 && <ul className="diary-plans">{list.map((p, i) => <li key={i}><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</li>)}</ul>}
           {look ? <button type="button" className="diary-look" onClick={() => { ref.current?.close(); onOpenLook(look.id); }} aria-label={`「${look.title}」 룩북에서 펼치기`}><img src={look.src} alt="" /><span>{look.title}</span></button>
             : <p className="diary-empty">{readOnly ? '걸어 둔 룩이 없어요.' : past ? '이날 입으신 룩을 남겨 둘까요?' : '이날 입을 룩을 골라 둘까요?'}</p>}
           {!readOnly && <div className="diary-actions">

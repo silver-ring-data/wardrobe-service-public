@@ -259,9 +259,9 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
 .diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
 .diary-plans{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:13px}
-.diary-plans li{display:flex;gap:12px}
-.diary-plans b{flex:none;width:52px;font-weight:400;color:var(--wood)}
-.diary-plans small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.diary-plans li{display:flex;align-items:baseline;gap:10px;padding:0 16px}
+.diary-plans b{flex:none;font-weight:400;color:var(--wood)}
+.diary-plans small{flex:none;max-width:45%;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
 .diary-look{position:relative;flex:1;min-height:360px;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
 /* 이름은 사진 아래에 두어 신발을 가리지 않는다 */
 .diary-look img{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 36px);object-fit:cover;object-position:50% 0}

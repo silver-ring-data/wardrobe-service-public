@@ -26,6 +26,8 @@ export const demoVolumes = (): Volume[] => [
   { id: 'demo-weekend', title: '주말 나들이', look_ids: ['demo-duffle', 'demo-ribbon'] },
 ];
 
-// 벽 달력에 걸어 둘 예시: 지난 며칠과 앞으로의 룩
-const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
-export const demoDays = (): Record<string, string> => ({ [day(-8)]: 'demo-ribbon', [day(-5)]: 'demo-duffle', [day(-1)]: 'demo-mustang', [day(1)]: 'demo-ivory', [day(6)]: 'demo-duffle' });
+// 벽 달력에 걸어 둘 예시: 이번 달의 일정이 있는 날(src/lib/calendar.ts의 examplesOn)에만, 그 자리에 어울리는 룩을 건다
+export const demoDays = (): Record<string, string> => {
+  const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7);
+  return { [month + '-05']: 'demo-ribbon', [month + '-12']: 'demo-duffle', [month + '-19']: 'demo-ivory', [month + '-22']: 'demo-ribbon' };
+};
