@@ -182,13 +182,12 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
             {why !== null ? <form className="diary-why" onSubmit={e => { e.preventDefault(); void put(date, { ...days[date], why: why.trim() || undefined }); }}>
               <label htmlFor="diary-why">이 룩을 고른 이유</label>
               <div>{WHYS.map(w => { const on = parts.includes(w); return <button key={w} type="button" aria-pressed={on} onClick={() => setWhy((on ? parts.filter(x => x !== w) : [...parts, w]).join(WHY_SEP))}>{w}</button>; })}</div>
-              <textarea id="diary-why" value={why} rows={3} maxLength={WHY_MAX} placeholder="예: 많이 걸어서 굽 낮은 신발로" onChange={e => setWhy(e.target.value)} />
+              <textarea id="diary-why" value={why} rows={2} maxLength={WHY_MAX} placeholder="예: 많이 걸어서 굽 낮은 신발로" onChange={e => setWhy(e.target.value)} />
               <p className="diary-acts"><button type="submit" className="button primary" disabled={busy}>저장</button><button type="button" className="button" onClick={() => setWhy(null)}>취소</button></p>
             </form> : <div className="diary-why">
               {(reason || !readOnly) && <span>이 룩을 고른 이유{!readOnly && <button type="button" title="이유 고치기" aria-label="이유 고치기" onClick={() => setWhy(days[date]?.why ?? '')}>{glyph('M3 13l.7-2.8 7-7a1.4 1.4 0 0 1 2 2l-7 7L3 13z')}</button>}</span>}
               {reason && <p>{reason}</p>}
               {!readOnly && <div className="diary-acts">
-                {worn.length > 0 && <span>컨시어지에 맡기기</span>}
                 {!worn.length && <small>착샷만 있는 룩이라 옷을 바꾸거나 다시 찍을 수 없어요.</small>}
                 {worn.length > 0 && !past && <button type="button" className="button" onClick={() => ask(look)}>옷 바꾸기</button>}
                 {worn.length > 0 && <button type="button" className="button" onClick={() => { ref.current?.close(); onShot(look); }}>착샷 다시 만들기</button>}
