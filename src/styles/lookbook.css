@@ -252,7 +252,9 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .diary-plan{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:4px 7px;background:color-mix(in srgb,var(--soft) 92%,transparent);font-size:11px;white-space:nowrap;overflow:hidden}
 .diary-plan b{margin-left:auto;font-weight:400;color:var(--muted)}
 .diary-side{display:flex;flex-direction:column;gap:14px;min-height:0;padding:28px;background:var(--paper)}
-.diary-weather,.diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
+.diary-weather{display:flex;align-items:center;gap:10px;margin:0;font-size:14px}
+.diary-weather small{margin-left:8px;font-size:11px;color:var(--muted)}
+.diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
 .diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
 .diary-plans{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:13px}
 .diary-plans li{display:flex;gap:12px}

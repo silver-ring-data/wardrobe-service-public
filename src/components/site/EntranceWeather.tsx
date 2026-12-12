@@ -53,8 +53,8 @@ function useNow() {
   return now;
 }
 
-/** 날씨 말을 안내판 그림 이름으로 */
-const ICON: Record<string, string> = { 맑음: 'clear', 구름: 'cloudy', 안개: 'cloudy', 비: 'rain', 뇌우: 'rain', 눈: 'snow' };
+/** 날씨 말을 안내판 그림 이름으로 (갤러리 달력도 쓴다) */
+export const ICON: Record<string, string> = { 맑음: 'clear', 구름: 'cloudy', 안개: 'cloudy', 비: 'rain', 뇌우: 'rain', 눈: 'snow' };
 
 export function ParkClock() {
   const { w, at, light } = useScene();

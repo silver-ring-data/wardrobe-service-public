@@ -4,10 +4,12 @@ import { startTransition, useEffect, useRef, useState } from 'react';
 import { setLookDay } from '@/app/actions';
 import { previewMonth, previewWeather } from '@/app/ai-job-actions';
 import type { MonthPlans } from '@/lib/calendar';
+import type { DayWeather } from '@/lib/weather';
 import { askWearDay } from '@/lib/consult-return';
-import { cleanLookDays, datesIn, monthAfter, todayKst, weekdayOf, type LookDays } from '@/lib/look-days';
+import { cleanLookDays, datesIn, isSpecial, monthAfter, todayKst, weekdayOf, type LookDays } from '@/lib/look-days';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { askConfirm } from './ConfirmDialog';
+import { ICON } from './EntranceWeather';
 import { NAV } from './PageFade';
 
 // 갤러리 벽 달력 (docs/screens/lookbook.md). 벽에는 이번 달 한 장이 걸려 있고, 누르면 한 달의 일정과 그날 입을(입은) 룩을 펼친다.
@@ -27,7 +29,7 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState<Record<string, MonthPlans>>({});
-  const [weather, setWeather] = useState<Record<string, string>>({});
+  const [weather, setWeather] = useState<Record<string, DayWeather>>({});
   // 다시 들어오면 서버가 준 값으로 맞춘다. 로컬 모드는 브라우저에 남긴 값을 예시 위에 얹는다
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버 값(과 브라우저 저장값)으로 다시 맞춘다
@@ -47,7 +49,7 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
   const loadWeather = (d: string) => {
     const ahead = (Date.parse(d) - Date.parse(today)) / 86_400_000;
     if (readOnly || d in weather || ahead < 0 || ahead > 14) return;
-    void previewWeather(d, '').catch(() => null).then(w => w && setWeather(x => ({ ...x, [d]: w.text.replace(/^\d+월 \d+일 /, '') })));
+    void previewWeather(d, '').catch(() => null).then(w => w && setWeather(x => ({ ...x, [d]: w })));
   };
   const pick = (d: string) => { setDate(d); setPicking(false); loadWeather(d); };
   const turn = (m: string) => { setMonth(m); loadMonth(m); pick(today.startsWith(m) ? today : m + '-01'); };
@@ -69,6 +71,7 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
   };
   const ask = () => { askWearDay(date); ref.current?.close(); startTransition(() => router.push('/ai', { transitionTypes: NAV })); };
 
+  const sky = weather[date];
   const look = lookOn(date), past = date < today, list = planned(date);
   const wall = today.slice(0, 7);
   const blanks = (m: string) => Array.from({ length: weekdayOf(m + '-01') }, (_, i) => <li key={'b' + i} aria-hidden="true" />);
@@ -94,7 +97,7 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
           {WEEK.map(w => <li key={w} className="is-week">{w}</li>)}
           {blanks(month)}
           {datesIn(month).map(d => {
-            const l = lookOn(d), p = planned(d);
+            const l = lookOn(d), p = planned(d).filter(x => isSpecial(x.title));
             return <li key={d}><button type="button" className="diary-day" aria-pressed={d === date} data-today={d === today || undefined} onClick={() => pick(d)}
               aria-label={[dayLabel(d), l && `룩 ${l.title}`, p.length && `일정 ${p.length}개`].filter(Boolean).join(', ')}>
               {l && <img src={l.src} alt="" loading="lazy" />}
@@ -110,7 +113,10 @@ export function LookCalendar({ looks, initialDays, dataMode, readOnly, onOpenLoo
           <h3>{dayLabel(date)}</h3>
           <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button>
         </header>
-        {weather[date] && <p className="diary-weather">{weather[date]}</p>}
+        {sky && <p className="diary-weather">
+          {ICON[sky.sky] && <img src={`/interiors/entrance-weather-icon-${ICON[sky.sky]}-v1.webp`} alt="" width={28} height={28} />}
+          <span>{sky.sky} {sky.min}~{sky.max}°<small>{sky.place}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small></span>
+        </p>}
         {picking ? <>
           <ul className="diary-picks">{looks.map(l => <li key={l.id}><button type="button" disabled={busy} aria-pressed={l.id === days[date]} onClick={() => put(date, l.id)} title={l.title} aria-label={l.title}><img src={l.src} alt="" loading="lazy" /></button></li>)}</ul>
           <div className="diary-actions"><button type="button" className="button" onClick={() => setPicking(false)}>돌아가기</button></div>

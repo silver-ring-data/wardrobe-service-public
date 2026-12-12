@@ -91,12 +91,16 @@ export function plansIn(calendar: ICAL.Component, month: string): Record<string,
   return Object.fromEntries(dates.map(d => [d, dayOf(found, d)] as const).filter(([, plans]) => plans.length));
 }
 
-/** 로컬 모드(키 없음)에서 화면을 볼 예시: 수 · 금 · 토요일에만 일정이 있다 */
-const examplesOn = (date: string): Plan[] => ({
-  3: [{ time: '19:30', title: '요가 수업', place: '' }],
-  5: [{ time: '10:00', title: '팀 회의', place: '' }, { time: '18:30', title: '저녁 모임', place: '서울 성동구' }],
-  6: [{ time: '11:00', title: '전시 관람', place: '서울 종로구' }],
-} as Record<number, Plan[]>)[new Date(date).getUTCDay()] ?? [];
+/** 로컬 모드(키 없음)에서 화면을 볼 예시: 수요일마다의 수업과 달마다 며칠의 특별한 날 */
+const examplesOn = (date: string): Plan[] => [
+  ...(({
+    5: [{ time: '12:30', title: '지은 결혼식', place: '서울 강남구' }],
+    12: [{ time: '18:30', title: '친구들 약속', place: '서울 성동구' }],
+    19: [{ time: '14:00', title: '전시 데이트', place: '서울 종로구' }],
+    22: [{ time: '10:00', title: '면접', place: '서울 중구' }],
+  } as Record<number, Plan[]>)[Number(date.slice(8))] ?? []),
+  ...(new Date(date).getUTCDay() === 3 ? [{ time: '19:30', title: '요가 수업', place: '' }] : []),
+];
 
 /** 지금 로그인한 계정의 그날 일정 */
 export async function dayPlans(date: string): Promise<DayPlans> {

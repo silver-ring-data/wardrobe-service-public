@@ -15,7 +15,7 @@ import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } fr
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
-import { dayWeather } from '@/lib/weather';
+import { dayWeather, type DayWeather } from '@/lib/weather';
 import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { listLooks } from '@/app/actions';
@@ -248,11 +248,10 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 /** 그날 날씨 미리 보기 (확인 전표의 한 줄). place가 비면 내 정보의 기본 지역. 찾지 못하면 null */
-export async function previewWeather(date: string, place: string): Promise<{ text: string; place: string } | null> {
+export async function previewWeather(date: string, place: string): Promise<DayWeather | null> {
   if (!(await isOwner())) return null;
   const at = place.trim() || (supabaseEnabled() ? await homeRegion().catch(() => '서울') : '서울');
-  const w = await dayWeather(date, at);
-  return w ? { text: w.text, place: w.place } : null;
+  return dayWeather(date, at);
 }
 
 /** 입을 날의 달력 일정. 보기라서 시연용도 부르지만, 시연용 달력의 일정만 받는다 (src/lib/calendar.ts) */

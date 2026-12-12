@@ -20,6 +20,10 @@ export const monthAfter = (month: string, n: number) => {
 /** 일요일이 0 */
 export const weekdayOf = (date: string) => new Date(date + 'T00:00:00Z').getUTCDay();
 
+/** 벽 달력의 칸에 적을 특별한 날: 결혼식 · 데이트 · 면접 · 친구들 약속. 앱에서 AI를 부르지 않으므로 일정 제목의 낱말로 가린다 */
+const SPECIAL = /결혼|웨딩|예식|데이트|기념일|면접|인터뷰|약속|모임|친구|동창|생일|파티|송년회|신년회|집들이/;
+export const isSpecial = (title: string) => SPECIAL.test(title);
+
 /** 저장된 값을 거른다. 오래된 날부터 버리고, 지운 룩은 화면이 읽을 때 걸러 낸다 */
 export function cleanLookDays(value: unknown): LookDays {
   if (!value || typeof value !== 'object') return {};
