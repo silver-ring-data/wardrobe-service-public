@@ -11,3 +11,8 @@ export const parkConsult = (p: ParkedConsult) => { parked = p; };
 /** 맡긴 상태를 본다(지우지 않는다). 상담 화면은 처음 그릴 때 이것으로 시작하고, 그린 뒤 clearParked로 지운다 */
 export const peekParked = () => parked;
 export const clearParked = () => { parked = null; };
+
+// 갤러리 달력에서 코디를 부탁한 날. 주소에 두면 새로 고칠 때마다 상담이 다시 시작되므로 같은 탭 안에서 한 번만 건넨다
+let wearDay: string | null = null;
+export const askWearDay = (date: string) => { wearDay = date; };
+export const takeWearDay = () => { const day = wearDay; wearDay = null; return day; };

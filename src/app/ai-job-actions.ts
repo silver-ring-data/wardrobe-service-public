@@ -16,7 +16,7 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
-import { dayPlans, type DayPlans } from '@/lib/calendar';
+import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
@@ -258,6 +258,11 @@ export async function previewWeather(date: string, place: string): Promise<{ tex
 /** 입을 날의 달력 일정. 보기라서 시연용도 부르지만, 시연용 달력의 일정만 받는다 (src/lib/calendar.ts) */
 export async function previewPlans(date: string): Promise<DayPlans> {
   return (await getRole()) ? dayPlans(String(date)) : { state: 'off' };
+}
+
+/** 한 달(YYYY-MM)의 달력 일정. 갤러리의 벽 달력이 부른다 */
+export async function previewMonth(month: string): Promise<MonthPlans> {
+  return (await getRole()) ? monthPlans(String(month)) : { state: 'off' };
 }
 
 /**

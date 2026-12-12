@@ -25,3 +25,7 @@ export const demoVolumes = (): Volume[] => [
   { id: 'demo-office', title: '단정한 출근', look_ids: ['demo-ribbon'] },
   { id: 'demo-weekend', title: '주말 나들이', look_ids: ['demo-duffle', 'demo-ribbon'] },
 ];
+
+// 벽 달력에 걸어 둘 예시: 지난 며칠과 앞으로의 룩
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' });
+export const demoDays = (): Record<string, string> => ({ [day(-8)]: 'demo-ribbon', [day(-5)]: 'demo-duffle', [day(-1)]: 'demo-mustang', [day(1)]: 'demo-ivory', [day(6)]: 'demo-duffle' });

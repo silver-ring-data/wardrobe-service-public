@@ -220,3 +220,48 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .volume-pick-title{display:block;padding:7px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px}
 .volume-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .volume-editor-actions .quiet{margin-right:auto}
+
+/* 벽 달력: 책 오른쪽 위 빈 벽에 이번 달 한 장이 걸려 있다. 룩을 건 날은 점, 오늘은 동그라미 (LookCalendar.tsx).
+   종이와 걸개는 자리를 정할 때까지 CSS 면이다. 숫자는 달마다 바뀌므로 그림에 넣지 않는다 */
+.wall-calendar{position:absolute;top:190px;right:42px;z-index:2;width:212px;padding:26px 16px 16px;border:0;border-top:8px solid var(--wood-light);background:var(--white);box-shadow:var(--sun-x) var(--sun-y) calc(var(--sun-blur) * 2) var(--sun-shadow),0 1px 2px var(--sun-shadow);color:var(--ink);cursor:pointer;transition:translate .2s ease-out}
+.wall-calendar:hover,.wall-calendar:focus-visible{translate:0 -4px}
+.wall-month{display:block;margin-bottom:14px;font:400 26px/1 'Cormorant Garamond',serif}
+.wall-calendar ol{display:grid;grid-template-columns:repeat(7,1fr);margin:0;padding:0;list-style:none;font-size:10px}
+.wall-calendar li{position:relative;display:grid;place-items:center;height:25px}
+.wall-calendar .is-week{height:20px;font-size:9px;color:var(--muted)}
+.wall-calendar [data-today]::before{content:'';position:absolute;inset:2px;margin:auto;width:21px;height:21px;border:1px solid var(--wood);border-radius:50%}
+.wall-calendar [data-look]::after{content:'';position:absolute;bottom:1px;left:calc(50% - 1.5px);width:3px;height:3px;border-radius:50%;background:var(--wood)}
+
+/* 펼친 달력: 왼쪽 한 달, 오른쪽 고른 날 */
+.diary{max-width:min(1180px,94vw);margin-top:9vh;padding:0;background:var(--white)}
+.diary[open]{display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.diary-month{padding:28px 32px 32px}
+.diary header{display:flex;align-items:center;gap:4px}
+.diary h2,.diary h3{flex:1;margin:0}
+.diary h2 small{font-size:18px;color:var(--muted)}
+.diary h3{font-size:16px;font-weight:500}
+.diary-month header button{width:36px;height:36px;border:0;background:none;color:var(--ink);font-size:22px;cursor:pointer}
+.diary-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0 0;padding:0;list-style:none}
+.diary-grid .is-week{padding:4px 0;text-align:center;font-size:11px;color:var(--muted)}
+.diary-day{position:relative;display:block;width:100%;height:min(112px,calc((90vh - 180px) / 6));padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
+.diary-day:hover{border-color:var(--wood-light)}
+.diary-day[aria-pressed=true]{outline:2px solid var(--wood);outline-offset:-1px}
+.diary-day img{position:absolute;top:0;right:0;width:calc(100% - 26px);height:100%;object-fit:cover;object-position:50% 0}
+.diary-no{position:absolute;top:5px;left:3px;display:grid;place-items:center;width:20px;height:20px;font-size:12px}
+.diary-day[data-today] .diary-no{border-radius:50%;background:var(--wood);color:var(--white)}
+.diary-plan{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:4px 7px;background:color-mix(in srgb,var(--soft) 92%,transparent);font-size:11px;white-space:nowrap;overflow:hidden}
+.diary-plan b{margin-left:auto;font-weight:400;color:var(--muted)}
+.diary-side{display:flex;flex-direction:column;gap:14px;min-height:0;padding:28px;background:var(--paper)}
+.diary-weather,.diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
+.diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
+.diary-plans{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:13px}
+.diary-plans li{display:flex;gap:12px}
+.diary-plans b{flex:none;width:52px;font-weight:400;color:var(--wood)}
+.diary-plans small{display:block;margin-top:2px;font-size:11px;color:var(--muted)}
+.diary-look{flex:1;display:flex;flex-direction:column;gap:8px;min-height:0;padding:0;border:0;background:none;color:var(--ink);font-size:13px;text-align:left;cursor:pointer}
+.diary-look img{width:100%;aspect-ratio:3/4;object-fit:contain;object-position:50% 100%;background:var(--white)}
+.diary-picks{flex:1 1 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;min-height:240px;margin:0;padding:3px;overflow-y:auto;list-style:none}
+.diary-picks button{display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--white);cursor:pointer}
+.diary-picks button[aria-pressed=true]{outline:2px solid var(--wood)}
+.diary-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 0}
+.diary-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}

@@ -16,7 +16,7 @@ import { previewPlans, previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
-import { clearParked, parkConsult, peekParked } from '@/lib/consult-return';
+import { clearParked, parkConsult, peekParked, takeWearDay } from '@/lib/consult-return';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
@@ -238,7 +238,7 @@ const regionOf = (place: string) => place.match(/(서울|부산|대구|인천|�
 const PLAN_SEP = ' / ';
 
 /** 입을 날 · 달력 일정 · 행사 · 장소 · 메모. 날씨는 맡기기 전에 앱이 찾아 확인 전표에 보인다 */
-function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
+function SceneForm({ day: asked, onDone }: { day?: string; onDone: (s: Scene) => void }) {
   const [s, setS] = useState<Scene>({ events: [], date: '', place: '', memo: '', plans: [] });
   // 고른 날의 달력 일정. 달력을 연결하지 않은 계정에는 줄을 보이지 않는다. 다른 날의 답이 늦게 와도 지금 날짜의 것만 보인다
   const [found, setFound] = useState<{ date: string; day: DayPlans } | null>(null);
@@ -246,6 +246,9 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
     setS(x => ({ ...x, date, plans: [] }));
     if (date) void previewPlans(date).catch((): DayPlans => ({ state: 'error' })).then(day => setFound({ date, day }));
   };
+  // 갤러리 달력에서 날을 정해 왔으면 그 날짜를 눌러 둔다
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- 처음 열 때 한 번만 누른다
+  useEffect(() => { if (asked) pickDay(asked); }, []);
   const day = found?.date === s.date ? found.day : null;
   const pickPlan = (p: Plan) => setS(x => {
     const v = planLine(p), on = x.plans.includes(v);
@@ -279,8 +282,9 @@ function SceneForm({ onDone }: { onDone: (s: Scene) => void }) {
  */
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착샷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · plans · place · sceneMemo · weather: 입을 날 · 고른 달력 일정 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
+/** askDay: 갤러리 달력에서 정해 온 날. 「자리」 물음에 날짜를 미리 눌러 둔다 */
 /** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use' };
+type Draft = { flow: FlowKey; scene: string[]; date?: string; askDay?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use' };
 const filled = (d: Draft, k: StepKind) =>
   k === 'buy' ? !!d.buy : k === 'bkind' ? !needsKind(d.buy) || !!d.buy?.kind
   : k === 'bshape' ? !needsKind(d.buy) || !shapeOf(d.buy?.kind ?? '') || !!d.buy?.shapeDone
@@ -2162,6 +2166,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   // 따로 된 첫 화면은 두지 않는다: 열린 상담이 없으면(처음 들어올 때 · 보던 상담을 지우거나 보관했을 때) 빈 새 상담을 연다
   // eslint-disable-next-line react-hooks/exhaustive-deps -- 열린 상담이 바뀔 때만 본다 (newTalk는 그때의 목록을 쓴다)
   useEffect(() => { if (openId === HOME) newTalk(); else madeBlank.current = null; }, [openId]);
+  // 갤러리 달력의 「이날 코디 부탁하기」로 왔으면 빈 새 상담을 열고 그 날짜로 코디 추천을 시작한다
+  const [wearDay, setWearDay] = useState<string | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면에 들어올 때마다 맡겨 둔 날짜가 있는지 한 번 본다
+  useEffect(() => { const day = takeWearDay(); if (day) { setWearDay(day); newTalk(); } }, []);
+  useEffect(() => {
+    if (!wearDay || openId === HOME || talk.msgs.length || talk.draft) return;
+    setWearDay(null);
+    begin('atelier', `${dayLabel(wearDay)}에 입을 코디를 추천해 주세요.`, [], { purpose: 'real', askDay: wearDay, date: undefined });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 날짜를 받았거나 열린 상담이 바뀔 때만 본다
+  }, [wearDay, openId]);
 
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.
@@ -2217,7 +2231,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
-      case 'scene': return <SceneForm onDone={s => {
+      case 'scene': return <SceneForm day={d.askDay} onDone={s => {
         // 일정 이름은 대화 글에 적지 않고 수만 적는다. 이름은 확인 전표의 「일정」 칸에만 두어, 상담을 시연용에 공개해도 나가지 않게 한다 (src/lib/demo.ts)
         const said = [s.date && dayLabel(s.date), s.plans.length ? `달력 일정 ${s.plans.length}개` : '', s.events.join(' · '), s.place.trim(), s.memo.trim()].filter(Boolean).join(' · ');
         const next = { date: s.date || undefined, plans: s.plans.length ? s.plans : undefined, place: s.place.trim() || undefined, sceneMemo: s.memo.trim() || undefined };
