@@ -262,7 +262,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .diary-plans li{display:flex;align-items:baseline;gap:10px;padding:0 16px}
 .diary-plans b{flex:none;font-weight:400;color:var(--wood)}
 .diary-plans small{flex:none;max-width:45%;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
-.diary-look{position:relative;flex:1;min-height:360px;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
+.diary-look{position:relative;flex:1;min-height:220px;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:12px;text-align:left;cursor:pointer}
 /* 이름은 사진 아래에 두어 신발을 가리지 않는다 */
 .diary-look img{position:absolute;inset:0 0 auto;width:100%;height:calc(100% - 36px);object-fit:cover;object-position:50% 0}
 .diary-look span{position:absolute;left:0;right:0;bottom:0;height:36px;padding:0 12px;line-height:36px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -270,5 +270,16 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .diary-picks button{display:block;width:100%;padding:0;border:1px solid var(--line);background:var(--white);cursor:pointer}
 .diary-picks button[aria-pressed=true]{outline:2px solid var(--wood)}
 .diary-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 0}
-.diary-actions{display:flex;gap:8px;margin-top:auto}
-.diary-actions .button{flex:1;padding-left:6px;padding-right:6px;white-space:nowrap}
+.diary-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
+.diary-actions small{grid-column:1/-1;font-size:11px;color:var(--muted)}
+.diary-actions .button{min-height:38px;padding:0 6px;font-size:12px;white-space:nowrap}
+.diary-why{font-size:12px}
+.diary-why > span,.diary-why label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}
+.diary-why > span button{padding:0;border:0;background:none;color:var(--wood);font-size:11px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.diary-why > p{margin:5px 0 0;line-height:1.55}
+.diary-why > div{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+.diary-why > div button{padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--white);color:var(--ink);font-size:11px;cursor:pointer}
+.diary-why > div button[aria-pressed=true]{border-color:var(--wood);background:var(--wood);color:var(--white)}
+.diary-why input{width:100%;padding:9px 12px;border:1px solid var(--line);background:var(--white);color:var(--ink);font-size:12px}
+.diary-why p:has(.button){display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.diary-why .button{min-height:38px;padding:0 6px;font-size:12px}

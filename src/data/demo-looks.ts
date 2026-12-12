@@ -2,6 +2,7 @@
 // 옷 id는 src/data/seed-items.json을 따르고, 착샷은 public/local-assets/demo/(git 제외)에 둔다.
 // 착샷만 있고 옷이 없는 룩(item_ids가 빈 것)은 옷장에 없는 옷을 입은 참고 사진이다.
 import type { Look, Volume } from '@/app/actions';
+import type { LookDays } from '@/lib/look-days';
 
 const ago = (day: number) => new Date(Date.now() - day * 86_400_000).toISOString();
 const shot = (name: string) => '/local-assets/demo/' + name;
@@ -27,7 +28,10 @@ export const demoVolumes = (): Volume[] => [
 ];
 
 // 벽 달력에 걸어 둘 예시: 이번 달의 일정이 있는 날(src/lib/calendar.ts의 examplesOn)에만, 그 자리에 어울리는 룩을 건다
-export const demoDays = (): Record<string, string> => {
+export const demoDays = (): LookDays => {
   const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7);
-  return { [month + '-05']: 'demo-ribbon', [month + '-12']: 'demo-duffle', [month + '-19']: 'demo-ivory', [month + '-22']: 'demo-ribbon' };
+  return {
+    [month + '-05']: { look: 'demo-ribbon', why: '격식 있는 자리예요' }, [month + '-12']: { look: 'demo-duffle', why: '많이 걸어요 · 추워요' },
+    [month + '-19']: { look: 'demo-ivory', why: '사진을 찍어요' }, [month + '-22']: { look: 'demo-ribbon' },
+  };
 };

@@ -356,7 +356,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
         </label>}
         {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
-        <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt} say={setMsg} />
+        <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
+          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => shot.open({ look_id: l.id, title: l.title, item_ids: itemsOf(l).map(it => it.id) })} />
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">

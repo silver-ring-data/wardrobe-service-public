@@ -7,7 +7,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { getRole, isOwner } from '@/lib/auth-server';
 import { demoLooks, demoShelf } from '@/lib/demo';
-import { cleanLookDays, isDate, type LookDays } from '@/lib/look-days';
+import { cleanLookDays, isDate, type DayPick, type LookDays } from '@/lib/look-days';
 import { CATS, validSubtype, type Attrs, type Seg } from '@/lib/wardrobe';
 import { addToInbox, InboxError } from '@/lib/inbox';
 import { imgUrl } from '@/lib/data';
@@ -178,13 +178,13 @@ export async function getLookDays(): Promise<LookDays> {
   return cleanLookDays(role === 'guest' ? (await demoShelf()).days : (await readState<{ days: unknown }>('look_days')).days);
 }
 
-/** 그날의 룩을 정한다. lookId가 null이면 비운다 */
-export async function setLookDay(date: string, lookId: string | null): Promise<Result & { days?: LookDays }> {
+/** 그날의 룩과 고른 이유를 정한다. null이면 비운다 */
+export async function setLookDay(date: string, pick: DayPick | null): Promise<Result & { days?: LookDays }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  if (!isDate(date) || (lookId !== null && !/^[0-9a-f-]{36}$/.test(lookId))) return { ok: false, error: '고를 수 없는 날짜나 코디예요.' };
+  if (!isDate(date) || (pick !== null && !/^[0-9a-f-]{36}$/.test(pick.look))) return { ok: false, error: '고를 수 없는 날짜나 코디예요.' };
   const days = await getLookDays();
-  if (lookId) days[date] = lookId; else delete days[date];
+  if (pick) days[date] = pick; else delete days[date];
   const clean = cleanLookDays(days);
   const { error } = await writeState('look_days', { days: clean });
   return error ? { ok: false, error: archiveMessage('save', '달력', error) } : { ok: true, days: clean };

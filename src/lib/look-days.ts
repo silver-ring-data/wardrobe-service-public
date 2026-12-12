@@ -1,8 +1,10 @@
 // 갤러리 벽 달력의 날짜 계산과 저장 값 (account_state key 'look_days'). 서버와 화면이 함께 쓴다. 날짜는 한국 날짜 YYYY-MM-DD다
 
-/** 날짜 → 그날 입을(입은) 룩 번호 */
-export type LookDays = Record<string, string>;
+/** look: 그날 입을(입은) 룩 번호, why: 그 룩을 고른 이유 (주인이 적는다) */
+export type DayPick = { look: string; why?: string };
+export type LookDays = Record<string, DayPick>;
 const MAX_DAYS = 1500;
+export const WHY_MAX = 120;
 
 export const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toJSON()?.slice(0, 10) === v;
 export const isMonth = (v: string) => /^\d{4}-\d{2}$/.test(v) && isDate(v + '-01');
@@ -27,6 +29,9 @@ export const isSpecial = (title: string) => SPECIAL.test(title);
 /** 저장된 값을 거른다. 오래된 날부터 버리고, 지운 룩은 화면이 읽을 때 걸러 낸다 */
 export function cleanLookDays(value: unknown): LookDays {
   if (!value || typeof value !== 'object') return {};
-  return Object.fromEntries(Object.entries(value).filter((e): e is [string, string] => isDate(e[0]) && typeof e[1] === 'string' && /^[0-9a-z-]{1,40}$/.test(e[1]))
+  return Object.fromEntries(Object.entries(value).flatMap(([date, v]): [string, DayPick][] => {
+    const o = (v ?? {}) as Partial<DayPick>, why = typeof o.why === 'string' ? o.why.replace(/\s+/g, ' ').trim().slice(0, WHY_MAX) : '';
+    return isDate(date) && typeof o.look === 'string' && /^[0-9a-z-]{1,40}$/.test(o.look) ? [[date, { look: o.look, ...(why ? { why } : {}) }]] : [];
+  })
     .sort(([a], [b]) => a.localeCompare(b)).slice(-MAX_DAYS));
 }
