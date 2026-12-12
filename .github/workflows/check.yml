@@ -1,4 +1,4 @@
-# PR마다 타입 검사와 린트를 돌린다. 빌드는 Vercel 미리보기 배포가 맡으므로 넣지 않는다.
+# PR마다 타입 검사 · 린트 · 코디 규칙 테스트를 돌린다. 빌드는 Vercel 미리보기 배포가 맡으므로 넣지 않는다.
 name: check
 
 on:
@@ -31,3 +31,4 @@ jobs:
       - run: npx tsc --noEmit
       # 경고도 실패로 본다. 일부러 두는 경우는 그 줄에 이유를 적어 끈다
       - run: npx eslint src scripts --max-warnings 0
+      - run: npm test

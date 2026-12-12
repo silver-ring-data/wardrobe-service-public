@@ -1,0 +1,59 @@
+// 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkLook, dropSentences, type Piece } from './outfit-rules';
+
+const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
+const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
+
+test('온전한 한 벌은 그대로 둔다', () => {
+  assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS], { month: 12 }), { ids: [1, 2, 3], dropped: [], missing: [] });
+});
+
+test('계절이 부딪히는 옷은 나중에 적힌 쪽을 빼고, 빈 자리를 알린다', () => {
+  const c = checkLook([KNIT, SKIRT, SANDALS]);
+  assert.deepEqual([c.ids, c.dropped, c.missing], [[1, 2], [{ id: 4, rule: 'season' }], ['신발']]);
+});
+
+test('주인이 고른 옷은 빼지 않고 부딪히는 다른 옷을 뺀다', () => {
+  const c = checkLook([KNIT, SKIRT, BOOTS, SANDALS], { keep: [4], month: 12 });
+  assert.ok(c.ids.includes(4));
+  assert.deepEqual(c.dropped.map(d => d.id), [1, 2, 3]);
+});
+
+test('입을 달에 맞지 않는 옷을 뺀다. 주인이 고른 옷이 이미 철이 아니면 그 계절을 따른다', () => {
+  const summer = [TEE, p(6, 'bottom', '여름'), SANDALS];
+  assert.deepEqual(checkLook(summer, { month: 1 }).dropped.map(d => d.rule), ['day', 'day', 'day']);
+  assert.deepEqual(checkLook(summer, { month: 1, keep: [6] }).dropped, []);
+  assert.deepEqual(checkLook(summer, { month: 10 }).dropped, []);
+});
+
+test('계절을 모르는 옷은 통과한다', () => {
+  assert.deepEqual(checkLook([p(1, 'top'), SKIRT, SANDALS, p(7, 'bag')].slice(0, 2).concat(p(8, 'shoes')), { month: 12 }).dropped, []);
+});
+
+test('하의 · 신발 · 가방은 하나씩, 상의는 겹쳐 입을 수 있다', () => {
+  const c = checkLook([KNIT, p(10, 'top', '겨울'), SKIRT, p(11, 'bottom', '겨울'), BOOTS, p(12, 'shoes', '겨울')]);
+  assert.deepEqual([c.ids, c.dropped.map(d => d.id), c.missing], [[1, 10, 2, 3], [11, 12], []]);
+});
+
+test('원피스는 상의 · 하의를 채우고, 하의와 함께면 겹친 것으로 본다', () => {
+  const dress = p(20, 'dress', '가을·겨울');
+  assert.deepEqual(checkLook([dress, BOOTS]).missing, []);
+  assert.deepEqual(checkLook([dress, SKIRT, BOOTS]).dropped, [{ id: 2, rule: 'double' }]);
+});
+
+test('룩북 코디 상담: 새 신발을 더하고 원래 신발을 빼지 않았으면 원래 신발을 뺀다', () => {
+  const c = checkLook([KNIT, SKIRT, BOOTS, p(30, 'shoes', '사계절')], { original: [1, 2, 3] });
+  assert.deepEqual(c.ids, [1, 2, 30]);
+});
+
+test('예시 옷과 사려는 옷도 자리를 채운다', () => {
+  assert.deepEqual(checkLook([SKIRT], { extras: [{ slot: '상의', name: '크림 니트' }, { slot: '신발', name: '갈색 롱부츠' }, { slot: '스타킹', name: '기모 타이츠' }] }).missing, []);
+  const c = checkLook([KNIT, BOOTS, SANDALS], { worn: [p(0, 'bottom', '겨울')] });
+  assert.deepEqual([c.ids, c.missing], [[1, 3], []]);
+});
+
+test('뺀 옷을 말하는 문장만 설명에서 지운다', () => {
+  assert.equal(dropSentences('{{1}}로 단정해요. {{4}}를 더해 가벼워요. 저녁에도 좋아요.', [4]), '{{1}}로 단정해요. 저녁에도 좋아요.');
+});

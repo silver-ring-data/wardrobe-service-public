@@ -1,5 +1,5 @@
 // 옷 비교·조합 규칙. AI 없이도 돌고, AI는 이 규칙이 거른 후보 안에서만 고른다.
-import { SEASONS, SUBTYPES, colorOf, itemSubtype, role, type Item, type Role } from '@/lib/wardrobe';
+import { SEASONS, SUBTYPES, colorOf, itemSubtype, role, type Item, type Role } from '../wardrobe';
 
 /** 계절 문자열 → 집합. 비어 있으면 모름(null) */
 export function seasonSet(season: string | undefined): Set<string> | null {
@@ -16,15 +16,18 @@ const only = (s: Set<string> | null, v: string) => !!s && s.size === 1 && s.has(
 const coldSide = (s: Set<string> | null) => !!s && s.has('겨울') && !s.has('봄') && !s.has('여름');
 const warmSide = (s: Set<string> | null) => !!s && s.has('여름') && !s.has('가을') && !s.has('겨울');
 
-/** 한여름 전용 옷과 추운 쪽 옷, 한겨울 전용 옷과 더운 쪽 옷은 함께 입을 수 없다 */
-export function seasonClash(a: Item, b: Item) {
-  const x = seasonSet(a.attrs.season), y = seasonSet(b.attrs.season);
+/** 한여름 전용 옷과 추운 쪽 옷, 한겨울 전용 옷과 더운 쪽 옷은 함께 입을 수 없다. 계절을 모르면 부딪히지 않는 것으로 본다 */
+export function seasonClash(a: string | undefined, b: string | undefined) {
+  const x = seasonSet(a), y = seasonSet(b);
   return (only(x, '여름') && coldSide(y)) || (only(y, '여름') && coldSide(x))
     || (only(x, '겨울') && warmSide(y)) || (only(y, '겨울') && warmSide(x));
 }
 
-/** 함께 입을 수 있는지: 한여름·한겨울이 부딪히지 않으면 된다 */
-export const compatible = (a: Item, b: Item) => !seasonClash(a, b);
+/** 그 달에 입을 수 없는 옷: 한겨울(12~2월)의 여름 전용 옷, 한여름(7~8월)의 겨울 전용 옷 */
+export function outOfMonth(season: string | undefined, month: number) {
+  const s = seasonSet(season);
+  return (only(s, '여름') && [12, 1, 2].includes(month)) || (only(s, '겨울') && [7, 8].includes(month));
+}
 
 // 소분류가 비어 있는 옷(구매내역 import 등)은 상품명으로 추정한다. 앞의 규칙이 우선한다
 const NAME_SUBTYPES: [RegExp, string][] = [

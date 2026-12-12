@@ -8,14 +8,14 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
-import { compatible } from '@/lib/ai/rules';
-import { CANDIDATE_PREFIX, candidateItem, type Candidate, type CandidateLook } from '@/lib/candidate';
+import { checkLook, dropSentences, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
+import { CANDIDATE_PREFIX, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
 import { consultStylist, ConsultStoreMissing, ensureConsult } from '@/lib/consults';
 import { defaultStylist } from '@/lib/customer-card';
-import { CATS, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
+import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -36,18 +36,19 @@ export class JobError extends Error {}
  * 컨시어지 쪽지 칸에 안내 메시지로 보인다. 글은 화면이 일(ev)과 작업 종류로 정하고, note에는 고칠 점 같은 덧붙일 말만 둔다
  */
 export type JobEvent = 'received' | 'start' | 'done' | 'failed' | 'retry' | 'continue' | 'accept' | 'applied' | 'held';
-export type JobLog = { at: string; ev: JobEvent; note?: string };
+/** ver: 시작할 때 작업자가 알린 프롬프트 버전(커밋). rules: 끝낼 때 결과 검사에서 어긋난 코디 규칙 (이슈 #242) */
+export type JobLog = { at: string; ev: JobEvent; note?: string; ver?: string; rules?: string[] };
 const LOG_MAX = 40;
 /** input에 기록 하나를 더한 새 input */
-export const withLog = (input: Record<string, unknown>, ev: JobEvent, note?: string): Record<string, unknown> => {
+export const withLog = (input: Record<string, unknown>, ev: JobEvent, note?: string, more: Pick<JobLog, 'ver' | 'rules'> = {}): Record<string, unknown> => {
   const log = Array.isArray(input.log) ? (input.log as JobLog[]) : [];
-  return { ...input, log: [...log, { at: new Date().toISOString(), ev, ...(note?.trim() ? { note: note.trim().slice(0, 300) } : {}) }].slice(-LOG_MAX) };
+  return { ...input, log: [...log, { at: new Date().toISOString(), ev, ...(note?.trim() ? { note: note.trim().slice(0, 300) } : {}), ...more }].slice(-LOG_MAX) };
 };
 /** 저장된 요청에 기록 하나를 더한다. 기록은 안내용이라 저장하지 못해도 하던 일을 멈추지 않는다 */
-export async function appendLog(id: number, ev: JobEvent, note?: string) {
+export async function appendLog(id: number, ev: JobEvent, note?: string, more?: Pick<JobLog, 'ver' | 'rules'>) {
   const { data } = await (await db()).from('ai_jobs').select('input').eq('id', id).maybeSingle();
   if (!data) return;
-  await (await db()).from('ai_jobs').update({ input: withLog((data.input ?? {}) as Record<string, unknown>, ev, note) }).eq('id', id);
+  await (await db()).from('ai_jobs').update({ input: withLog((data.input ?? {}) as Record<string, unknown>, ev, note, more) }).eq('id', id);
 }
 const JOB_IMAGE_PREFIX = 'products/jobs/';
 const IMAGE_TYPE = /^image\/(png|jpeg|webp)$/;
@@ -210,20 +211,20 @@ export async function jobImage(id: number): Promise<Blob> {
   return data;
 }
 
-/** 대기 → 처리 중. 이미 다른 곳에서 가져갔으면 false */
-export async function startJob(id: number): Promise<boolean> {
+/** 대기 → 처리 중. 이미 다른 곳에서 가져갔으면 false. ver: 작업자의 프롬프트 버전 */
+export async function startJob(id: number, ver = ''): Promise<boolean> {
   const { data, error } = await (await db()).from('ai_jobs').update({ status: 'running', updated_at: new Date().toISOString() })
     .eq('id', id).eq('status', 'pending').select('id');
   if (error) throw new JobError(archiveMessage('save', '의뢰 결과', error));
-  if (data?.length) await appendLog(id, 'start');
+  if (data?.length) await appendLog(id, 'start', undefined, /^[0-9a-f]{7,12}\+?$/.test(ver) ? { ver } : {});
   return !!data?.length;
 }
 
-/** ev: 기록에 남길 일 (보통 도착, 주인이 사진을 골라 끝내면 accept) */
-export async function finishJob(id: number, result: Record<string, unknown>, ev: JobEvent = 'done') {
+/** ev: 기록에 남길 일 (보통 도착, 주인이 사진을 골라 끝내면 accept). rules: 결과 검사에서 어긋난 코디 규칙 */
+export async function finishJob(id: number, result: Record<string, unknown>, ev: JobEvent = 'done', rules: string[] = []) {
   const { error } = await (await db()).from('ai_jobs').update({ status: 'done', result, error: '', updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '의뢰 결과', error));
-  await appendLog(id, ev);
+  await appendLog(id, ev, undefined, rules.length ? { rules: rules.slice(0, 12) } : {});
 }
 
 /** 끝난 작업의 결과만 고친다 (도착 시각은 그대로) */
@@ -233,11 +234,11 @@ export async function setJobResult(id: number, result: Record<string, unknown>) 
 }
 
 /** 실패로 끝낸다. 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다 */
-export async function failJob(id: number, message: string, result?: ReviewFailedResult) {
+export async function failJob(id: number, message: string, result?: ReviewFailedResult, rules: string[] = []) {
   const { error } = await (await db()).from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '의뢰 결과', error));
   // 검수 불통과면 마지막 사진의 검수 의견을, 아니면 실패 까닭을 남긴다
-  await appendLog(id, 'failed', result?.attempts.at(-1)?.problems.join(' / ') || message);
+  await appendLog(id, 'failed', result?.attempts.at(-1)?.problems.join(' / ') || message, rules.length ? { rules: rules.slice(0, 12) } : {});
 }
 
 // ── 검수 불통과: 시도한 사진을 주인이 보고 고르거나, 고칠 점을 다듬어 다시 만든다 ──
@@ -481,33 +482,42 @@ export function cleanCandidate(raw: unknown): Candidate | undefined {
   return { name: str(o.name, 100) || '후보 옷', seg: o.seg as Seg, subtype: str(o.subtype, 20), image: o.image, bounds, attrs };
 }
 
+const pieceOf = (it: Item): Piece => ({ id: it.id, role: role(it), season: it.attrs.season });
+/** 검사에서 어긋난 것을 기록에 남길 글자로 (「season:62」 「missing:신발」) */
+const brokenOf = (c: LookCheck) => [...c.dropped.map(d => `${d.rule}:${d.id}`), ...c.missing.map(m => `missing:${m}`)];
+
 /**
- * 후보 옷을 넣은 코디에서 진열 중인 내 옷 id만 남긴다. 후보 옷과 한여름·한겨울이 부딪히는 옷은 빼고,
- * 같은 조합은 하나만 둔다. 후보 옷 상품컷이 없으면 계절 확인 없이 id만 거른다.
+ * 후보 옷을 넣은 코디에서 진열 중인 내 옷 id만 남긴다. 코디 규칙(outfit-rules.ts)에 어긋난 옷은 빼고, 빼고 나서 한 벌이 되지 않는 코디와
+ * 되풀이되는 조합은 버린다. 후보 옷 상품컷이 없으면 분류(seg)만으로 본다. 어긋난 규칙은 broken에 더한다
  */
-export function cleanCandidateLooks(raw: unknown, owned: Item[], candidate?: Candidate): CandidateLook[] {
+export function cleanCandidateLooks(raw: unknown, owned: Item[], candidate: Candidate | undefined, seg: string, broken: string[] = []): CandidateLook[] {
   const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
-  const cand = candidate && candidateItem(candidate, 0, '');
+  const at = candidate?.seg ?? CATS.find(c => c[0] === seg)?.[0];
+  const worn = at ? [{ id: 0, role: role({ seg: at }), season: candidate?.attrs.season }] : [];
   const seen = new Set<string>();
   const looks: CandidateLook[] = [];
   for (const l of Array.isArray(raw) ? raw : []) {
     const o = (l ?? {}) as Record<string, unknown>;
-    const item_ids = [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number))]
-      .filter(id => byId.has(id) && (!cand || compatible(cand, byId.get(id)!))).slice(0, 7);
+    const picked = [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number))].filter(id => byId.has(id)).slice(0, 7);
+    const check = checkLook(picked.map(id => pieceOf(byId.get(id)!)), { worn });
+    broken.push(...brokenOf(check));
+    // 후보의 분류를 모르면 무엇이 빠졌는지 알 수 없어 구성은 보지 않는다
+    if (at && check.missing.length) continue;
+    const item_ids = check.ids;
     const key = [...item_ids].sort((a, b) => a - b).join(',');
     if (!item_ids.length || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), new Set(byId.keys())), item_ids });
+    looks.push({ title: str(o.title, 40) || '추천 코디', reason: check.dropped.length ? '' : keepMarks(str(o.reason, 400), new Set(byId.keys())), item_ids });
   }
   return looks.slice(0, 3);
 }
 
 /** PC 작업자가 보낸 살까 말까 결과에서 형식과 옷 id를 확인한다 (없는 옷 id는 버린다) */
-export function cleanPurchase(raw: unknown, owned: Item[]): PurchaseResult {
+export function cleanPurchase(raw: unknown, owned: Item[], broken: string[] = []): PurchaseResult {
   const o = (raw ?? {}) as Record<string, unknown>;
   const ids = new Set(owned.map(it => it.id));
   const candidate = cleanCandidate(o.candidate);
-  const looks = cleanCandidateLooks(o.looks, owned, candidate);
+  const looks = cleanCandidateLooks(o.looks, owned, candidate, str(o.seg, 20), broken);
   const pair_ids = [...new Set([...(Array.isArray(o.pair_ids) ? o.pair_ids : []).map(Number), ...looks.flatMap(l => l.item_ids)])]
     .filter(id => ids.has(id)).slice(0, 12);
   return {
@@ -522,7 +532,7 @@ export function cleanPurchase(raw: unknown, owned: Item[]): PurchaseResult {
 export type CompareOption = { name: string; seg: string; subtype: string; verdict: Verdict; why: string; duplicates: Duplicate[] };
 export type CompareResult = { pick: number; headline: string; reason: string; options: CompareOption[]; candidate?: Candidate; looks?: CandidateLook[]; checks?: string[] };
 
-export function cleanCompare(raw: unknown, owned: Item[], count: number): CompareResult {
+export function cleanCompare(raw: unknown, owned: Item[], count: number, broken: string[] = []): CompareResult {
   const o = (raw ?? {}) as Record<string, unknown>;
   const ids = new Set(owned.map(it => it.id));
   const list = Array.isArray(o.options) ? o.options : [];
@@ -534,7 +544,7 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number): Compar
   const pick = Number(o.pick);
   if (!Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('고른 후보를 찾지 못했어요. 화면을 새로 고쳐 주세요.');
   const candidate = cleanCandidate(o.candidate);
-  const looks = cleanCandidateLooks(o.looks, owned, candidate);
+  const looks = cleanCandidateLooks(o.looks, owned, candidate, options[pick].seg, broken);
   return { pick, headline: str(o.headline, 60), reason: str(o.reason, 600), options, ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks) };
 }
 
@@ -577,30 +587,52 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
 export type OutfitLook = { title: string; reason: string; item_ids: number[]; extras?: Extra[] };
 export type OutfitResult = { looks: OutfitLook[] };
 
+/** 코디 추천 검사에 쓰는 요청 쪽 조건 */
+export type OutfitAsk = {
+  base: number[]; fill?: Fill;
+  /** 룩북 코디 상담(mode 'review')의 원래 코디 */
+  original?: number[];
+  /** 입을 달 (1~12) */
+  month?: number;
+};
+
 /**
  * 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다.
- * 기준 옷과 한여름·한겨울이 부딪히는 옷은 뺀다 (간절기 옷은 유연하게 둔다).
+ * 코디 규칙(outfit-rules.ts)에 어긋난 옷은 빼되 기준 옷은 빼지 않고, 빼고 나서 한 벌이 되지 않는 코디는 버린다.
+ * broken: 기록에 남길 어긋난 규칙. why: 다시 고르게 할 때 작업자에게 건네는 까닭
  */
-export function cleanOutfit(raw: unknown, owned: Item[], baseIds: number[], fill: Fill = 'wardrobe'): OutfitResult {
-  const allowExtras = fill === 'example' || fill === 'mixed';
+export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { result: OutfitResult; broken: string[]; why: string[] } {
+  const fill = ask.fill ?? 'wardrobe', allowExtras = fill === 'example' || fill === 'mixed';
   const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
   const ids = new Set(byId.keys());
-  const base = baseIds.filter(id => ids.has(id));
-  const fits = (id: number) => base.every(b => compatible(byId.get(b)!, byId.get(id)!));
-  const seen = new Set<string>();
-  const looks: OutfitLook[] = [];
+  const base = ask.base.filter(id => ids.has(id));
+  const pieces = (list: number[]) => list.map(id => pieceOf(byId.get(id)!));
+  const original = ask.original?.filter(id => ids.has(id));
+  // 원래 코디에 없던 자리(신발을 담지 않은 룩 등)는 빠졌다고 보지 않는다
+  const lacking = original ? checkLook(pieces(original), { keep: original }).missing : [];
+  const keyOf = (item_ids: number[], extras: Extra[] = []) => [...item_ids].sort((a, b) => a - b).join(',') + '|' + extras.map(e => e.name).join(',');
+  const seen = new Set<string>(original ? [keyOf(original)] : []);
+  const looks: OutfitLook[] = [], broken: string[] = [], why: string[] = [];
   for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
     const o = (l ?? {}) as Record<string, unknown>;
-    const picked = (Array.isArray(o.item_ids) ? o.item_ids : []).map(Number).filter(id => ids.has(id) && fits(id));
+    const title = str(o.title, 40) || '추천 코디';
+    const asked = [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number))];
+    broken.push(...asked.filter(id => !ids.has(id)).map(id => `unusable:${id}`));
     // 예시 옷만 채우라고 했으면 기준 옷 밖의 내 옷은 넣지 않는다
-    const item_ids = [...new Set([...base, ...(fill === 'example' ? [] : picked)])].slice(0, 8);
+    const picked = [...new Set([...base, ...(fill === 'example' ? [] : asked.filter(id => ids.has(id)))])].slice(0, 10);
     const extras = allowExtras ? cleanExtras(o.extras) : [];
-    const key = [...item_ids].sort((a, b) => a - b).join(',') + '|' + extras.map(e => e.name).join(',');
-    if (item_ids.length + extras.length < 2 || seen.has(key)) continue;
+    const full = checkLook(pieces(picked), { keep: base, original, extras, month: ask.month });
+    const check = { ...full, missing: full.missing.filter(m => !lacking.includes(m)) };
+    const bad = brokenOf(check);
+    broken.push(...bad);
+    if (bad.length) why.push(whyBroken(title, check));
+    const key = keyOf(check.ids, extras);
+    if (check.missing.length || check.ids.length + extras.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    looks.push({ title: str(o.title, 40) || '추천 코디', reason: keepMarks(str(o.reason, 400), ids), item_ids, ...(extras.length ? { extras } : {}) });
+    const reason = keepMarks(dropSentences(str(o.reason, 400), check.dropped.map(d => d.id)), ids);
+    looks.push({ title, reason, item_ids: check.ids, ...(extras.length ? { extras } : {}) });
   }
-  return { looks: looks.slice(0, 3) };
+  return { result: { looks: looks.slice(0, 3) }, broken, why };
 }
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────

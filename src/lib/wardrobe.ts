@@ -70,7 +70,7 @@ export const isAttached = (it: Item) => it.source !== 'ably';
 export const isPendingCut = (it: Pick<Item, 'prepared' | 'image'>) => !it.prepared && !!it.image?.startsWith('products/inbox/');
 
 export type Role = 'outer' | 'dress' | 'top' | 'bottom' | 'shoes' | 'bag' | 'acc';
-export const role = (it: Item): Role => ({
+export const role = (it: Pick<Item, 'seg'>): Role => ({
   outer: 'outer', dress: 'dress', top: 'top', bottom: 'bottom', heels: 'shoes', casual: 'shoes',
   bigbag: 'bag', minibag: 'bag', jewel: 'acc', eyewatch: 'acc', belthat: 'acc', scarfleg: 'acc',
 } as const)[it.seg];

@@ -16,9 +16,10 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
+import { AVOID_RULE, checkLook, DAY_RULE, FRESH_PICK_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
-import { CATS, SUBTYPES, type Seg } from '../../src/lib/wardrobe';
+import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -91,6 +92,16 @@ function pruneOld() {
   if (n) log(`${KEEP_DAYS}일이 지난 실패·작업 기록 ${n}개를 지웠습니다.`);
 }
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+/**
+ * 프롬프트 버전: 프롬프트가 든 파일을 마지막으로 고친 커밋. 작업을 시작할 때 서버에 알려 기록(input.log의 ver)에 남긴다.
+ * 커밋하지 않은 수정이 있으면 뒤에 +를 붙인다. git을 쓸 수 없으면 비운다
+ */
+const PROMPT_FILES = ['scripts/auto-register/index.ts', 'src/lib/ai', 'src/lib/image-rules.ts', 'src/lib/look-options.ts'].join(' ');
+const PROMPT_VER = (() => {
+  const git = (cmd: string) => execSync(`git ${cmd} -- ${PROMPT_FILES}`, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try { return git('log -1 --format=%h') + (git('status --porcelain') ? '+' : ''); } catch { return ''; }
+})();
 
 // ── 서버 ─────────────────────────────────────────────
 async function api(pathname: string, init: RequestInit = {}) {
@@ -490,7 +501,7 @@ type Job = {
     season?: string; use?: string; now_season?: string; summary?: Record<string, unknown>;
   };
 };
-type Brief = Record<string, unknown> & { id: number; held?: boolean; resting?: string };
+type Brief = Record<string, unknown> & { id: number; held?: boolean; resting?: string; use?: 'unused' | 'often' };
 /** 옷장 요약을 받는다. held: true는 찜해 둔 아직 사지 않은 옷이다. 구매 판단(겹치는 옷)에는 내 옷만 넘긴다 */
 async function wardrobe(owned = false) {
   // body: 구매 판단에만 쓰는 체형 · 치수 (이슈 #152). 옷 요약의 measures는 실측(cm), fit_ref는 잘 맞는 기준 옷이다
@@ -501,14 +512,17 @@ async function wardrobe(owned = false) {
 // ── 프롬프트 재료 ────────────────────────────────────
 // 프롬프트 순서는 「역할 · 규칙 → 스타일 · 옷장(거의 같음) → 이번 요청」이다. 앞부분이 같으면 캐시를 타고, 요청이 끝에 있어 놓치지 않는다
 const BRIEF_COLS = ['subtype', 'color', 'season', 'tpo', 'mood', 'length', 'fit', 'material'] as const;
+/** 옷장 요약의 자리 이름(rules.ts의 ROLE_LABEL) → 코디 규칙의 자리 */
+const ROLE_OF: Record<string, Role> = { 아우터: 'outer', 원피스: 'dress', 상의: 'top', 하의: 'bottom', 신발: 'shoes', 가방: 'bag', 소품: 'acc' };
+const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? '') }] : []);
 const cell = (v: unknown) => String(v ?? '').replace(/[|\n]/g, '/').trim();
 /** 옷장 목록: 옷마다 키 이름을 되풀이하지 않고 자리(role)로 묶어 한 줄씩 적는다. measures면 실측 · 기준 옷 표시를 붙인다 */
 function wardrobeLines(items: Brief[], measures = false): string[] {
   const roles = [...new Set(items.map(i => cell(i.role)))];
-  return ['[내 옷장 목록] 한 줄: id|이름|소분류|색|계절|자리·용도|분위기|길이|핏|소재 (빈 칸은 모름, 「held」는 아직 사지 않은 옷, 「resting(까닭)」은 주인이 지금 입지 않아 수거함에 둔 옷이다. resting인 옷은 주인이 직접 고른 옷이 아니면 코디 · 착샷 · 추천에 쓰지 않는다)', ...roles.flatMap(r => [`# ${r}`, ...items.filter(i => cell(i.role) === r).map(i => {
+  return [`[내 옷장 목록] 한 줄: id|이름|소분류|색|계절|자리·용도|분위기|길이|핏|소재 (빈 칸은 모름, 「held」는 아직 사지 않은 옷, 「resting(까닭)」은 주인이 지금 입지 않아 수거함에 둔 옷이다. ${USE_NOTE})`, ...roles.flatMap(r => [`# ${r}`, ...items.filter(i => cell(i.role) === r).map(i => {
     const row = [i.id, cell(i.name), ...BRIEF_COLS.map(k => cell(i[k]))].join('|').replace(/\|+$/, '');
     const m = measures && i.measures ? Object.entries(i.measures as Record<string, unknown>).map(([k, v]) => `${k}=${v}`).join(',') : '';
-    return row + (i.held ? ' held' : '') + (i.resting ? ` resting(${cell(i.resting)})` : '') + (m ? ` measures(cm):${m}` : '') + (measures && i.fit_ref ? ' fit_ref' : '');
+    return row + (i.held ? ' held' : '') + (i.use ? ` ${i.use}` : '') + (i.resting ? ` resting(${cell(i.resting)})` : '') + (m ? ` measures(cm):${m}` : '') + (measures && i.fit_ref ? ' fit_ref' : '');
   })])];
 }
 /** 주인의 스타일 정보. 맞지 않은 옷 기록(misfits)은 구매 판단에만 넘긴다 */
@@ -597,9 +611,8 @@ function appealLines(job: Job, wardrobe: Brief[]): string[] {
 
 /** 후보 옷을 넣은 코디를 만드는 규칙 (살까 말까·비교 공통) */
 const CANDIDATE_LOOK_RULES = [
-  '- looks: 후보 옷에 내 옷을 더해 서로 다른 코디 2~3개. item_ids에는 더할 내 옷 id만 쓴다 (후보 옷은 모든 코디에 자동으로 들어간다). 목록에 있는 id만 쓴다',
-  '- 한 코디는 후보 옷과 합쳐 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
-  '- 후보 옷과 계절이 맞는 옷만 쓴다. 한여름 전용 옷과 한겨울 옷은 함께 넣지 않는다',
+  '- looks: 후보 옷에 내 옷을 더해 서로 다른 코디 2~3개. item_ids에는 더할 내 옷 id만 쓴다 (후보 옷은 모든 코디에 자동으로 들어간다). 구성과 계절은 후보 옷까지 합쳐서 본다',
+  USABLE_RULE, PARTS_RULE, SEASON_RULE, FRESH_PICK_RULE,
   '- title: 짧은 한국어 코디 이름. reason: 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
 ];
 
@@ -742,7 +755,9 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
     '- review.good: 잘된 점 1~3개. review.improve: 개선할 점 1~3개(고칠 것이 없으면 빈 배열). 무엇이 왜 아쉬운지와 바꾸는 방법을 함께 말한다. review.etc: 그 외(입기 좋은 자리 · 계절 · 관리 · 대안) 0~2개',
     '- 항목마다 한 문장(50자 안팎). 셋에 같은 말을 되풀이하지 않는다. 주인이 궁금한 점을 적었으면 그것부터 다룬다',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
-    '- item_ids: 개선할 점에서 바꿔 넣자고 한 내 옷 id (없으면 빈 배열, held인 옷은 넣지 않는다)',
+    '- item_ids: 개선할 점에서 바꿔 넣자고 한 내 옷 id (없으면 빈 배열)',
+    '- 바꿔 넣자고 권하는 옷은 남는 옷과 함께 입을 수 있어야 한다. 주인이 정한 코디에 이미 든 옷은 아래 규칙으로 탓하지 않되, 계절이 맞지 않으면 개선할 점에서 말한다',
+    USABLE_RULE, SEASON_RULE, AVOID_RULE, FRESH_PICK_RULE,
     CARD_RULE,
     '',
     ...styleLines(style),
@@ -789,7 +804,8 @@ function checkupPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     scope,
     '- answer: 총평 1~2문장 (해요체). 숫자를 하나 넣어 근거를 보인다(예: 「룩북에 한 번도 안 쓰인 옷이 12벌이에요」)',
     '- checkup.worn: 잘 입으신 옷 1~3개. 룩북에 자주 쓰인 옷(summary.favorites)을 중심으로 왜 잘 맞는지 한 문장씩',
-    '- checkup.idle: 쉬고 있는 옷 0~3개. 룩북에 쓰이지 않은 옷(summary.unused) 가운데 점검 범위에 드는 옷을 골라, 함께 입을 내 옷을 붙여 살리는 방법을 한 문장씩. 버리라고 하지 않는다',
+    '- checkup.idle: 쉬고 있는 옷 0~3개. 룩북에 쓰이지 않은 옷(summary.unused) 가운데 점검 범위에 드는 옷을 골라, 함께 입을 내 옷을 붙여 살리는 방법을 한 문장씩. 버리라고 하지 않는다. 붙이는 옷은 그 옷과 계절이 맞아야 한다',
+    SEASON_RULE, AVOID_RULE,
     '- checkup.gaps: 비어 있는 자리 0~3개. 입을 자리 × 계절로 보아 코디가 잘 완성되지 않는 곳(summary.outfits_by_season · 분류 수). want는 있으면 좋을 옷의 모습(색 · 길이 · 종류, 20자 이내 명사구, 예: 「베이지 미디 플리츠스커트」), why는 어느 자리 · 계절에 왜 필요한지와 같이 입을 내 옷 한두 벌. 옷장에 이미 비슷한 옷이 있으면 넣지 않는다',
     '- 항목마다 한 문장(60자 안팎). 같은 옷을 여러 칸에 되풀이하지 않는다. 주인이 바라는 점을 적었으면 그것부터 다룬다',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다. held인 옷은 아직 사지 않은 옷이라 잘 입은 옷 · 쉬는 옷에 넣지 않는다`,
@@ -834,7 +850,8 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
-    '- 「held」인 옷은 아직 사지 않고 고민 중인 옷이다. 원래 제안에 들어 있거나 주인이 물을 때만 말한다',
+    '- 옷을 새로 권하거나 바꿔 넣자고 할 때, 맡길 옷(handoff)을 고를 때는 아래 규칙을 따른다. 주인이 직접 말한 옷은 그대로 쓰되 계절이 맞지 않으면 answer에서 알린다',
+    USABLE_RULE, SEASON_RULE, AVOID_RULE, FRESH_PICK_RULE,
     HANDOFF_RULE,
     CARD_RULE,
     '',
@@ -874,15 +891,14 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     toneOf(job),
     '',
     '[규칙]',
-    '- item_ids에는 목록에 있는 id만 쓴다. 기준 옷이 있으면 모든 코디에 넣는다',
-    '- 「held」인 옷은 아직 사지 않고 고민 중인 옷이다. 기준 옷일 때만 쓰고, 기준 옷이면 reason에 「사시면 이렇게 입으실 수 있어요」처럼 아직 없는 옷이라는 것을 살린다',
-    '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나는 꼭 넣는다. 아우터·가방·소품은 어울릴 때만 (소품은 2개까지)',
-    '- 계절(season): 간절기(봄·가을) 옷은 유연하게 섞어도 된다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음)은 한 코디에 함께 넣지 않고, 겨울 전용 옷과 여름 옷(여름이 있고 가을·겨울이 없음)도 함께 넣지 않는다',
-    '- 입을 날이 따로 있으면 그날 기준으로, 없으면 오늘 기준으로 한겨울(12~2월)에는 여름 전용 옷을, 한여름(7~8월)에는 겨울 전용 옷을 쓰지 않는다. 그 밖의 달은 유연하게 고른다',
+    '- 기준 옷이 있으면 모든 코디에 넣는다. 기준 옷이 held면 reason에 「사시면 이렇게 입으실 수 있어요」처럼 아직 없는 옷이라는 것을 살린다',
+    USABLE_RULE,
+    PARTS_RULE, SEASON_RULE, DAY_RULE,
     '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
     STYLE_ORDER_RULE,
     `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
+    ...(job.input.fill === 'example' ? [] : [FRESH_RULE]),
     ...fillRule(job.input.fill),
     EXTRA_RULE,
     CARD_RULE,
@@ -912,9 +928,9 @@ function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 세 코디 모두 원래 코디에서 1~2벌만 바꾼다. 바꾸지 않은 옷은 그대로 item_ids에 넣는다',
     '- 세 코디는 바꾸는 곳이 서로 달라야 한다 (예: 하나는 신발, 하나는 아우터, 하나는 소품)',
     '- 주인의 질문이 있으면 그 질문에 먼저 답하는 코디를 첫 번째로 둔다',
-    '- 「held」인 옷(아직 사지 않은 옷)은 원래 코디에 들어 있을 때만 쓴다',
+    '- 원래 코디에 있는 옷은 주인이 직접 고른 옷으로 본다. 새로 넣는 옷은 아래 규칙을 따른다',
+    USABLE_RULE, PARTS_RULE, SEASON_RULE, STYLE_ORDER_RULE, FRESH_PICK_RULE,
     `- title: 무엇을 바꿨는지 짧게 (예: 「신발을 로퍼로」). reason: 무엇을 왜 바꿨는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
-    '- item_ids에는 목록에 있는 id만 쓴다',
     '',
     ...styleLines(style),
     '',
@@ -1069,6 +1085,9 @@ function bagWear(items: { name: string; subtype: string }[]): string[] {
   return items.filter(it => BAG_WEAR[it.subtype]).map(it => `- 「${it.name}」(${it.subtype}): ${BAG_WEAR[it.subtype]}.`);
 }
 
+/** 코디 규칙에 어긋난 까닭을 붙여 다시 고르게 한다 */
+const againLines = (why: string[]) => ['', '', '[앞선 답에서 어긋난 점] 아래를 고쳐 처음부터 다시 고른다', ...why.map(w => `- ${w}`)].join('\n');
+
 /** 착샷의 나머지 자리 채우기 (input.fill): 꼭 넣을 옷과 예시 옷에 더해 한 벌을 완성한다 */
 function fillPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
   const base = pickLines(job.input.item_ids, wardrobe);
@@ -1077,11 +1096,10 @@ function fillPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>)
     '',
     '[규칙]',
     '- 꼭 넣을 옷과 이미 정한 예시 옷은 그대로 두고, 빈 자리만 채운다. item_ids와 extras에는 새로 더할 것만 적는다',
-    '- 한 코디에 상의+하의 또는 원피스·셋업 하나, 신발 하나가 있어야 한다. 아우터·가방·소품은 어울릴 때만',
+    PARTS_RULE, SEASON_RULE, USABLE_RULE, AVOID_RULE, FRESH_PICK_RULE,
+    '- 꼭 넣을 옷이 있으면 그 옷의 계절에 맞춘다',
     ...fillRule(job.input.fill),
     EXTRA_RULE,
-    '- item_ids에는 내 옷장 목록에 있는 id만 쓴다. 「held」인 옷은 꼭 넣을 옷일 때만 쓴다',
-    '- 주인의 스타일 정보에서 피하는 것은 쓰지 않는다',
     toneOf(job).split('\n').filter(l => l.startsWith('- ') || l === '[담당 기준]').join('\n'),
     '', ...styleLines(style),
     '', ...wardrobeLines(wardrobe),
@@ -1099,10 +1117,20 @@ async function processLookImage(job: Job, work: string) {
   if (job.input.fill && job.input.fill !== 'none') {
     log(`  착샷 코디 채우기 (${job.input.fill})`);
     const { items, style } = await wardrobe();
-    picked = await codexJson<{ item_ids: number[]; extras: Extra[] }>(fillPrompt(job, items, style), [], FILL_SCHEMA, work, 'fill');
     const owned = new Set(items.filter(w => (!w.held && !w.resting) || (job.input.item_ids ?? []).includes(w.id)).map(w => w.id));
-    const ids = [...new Set([...(job.input.item_ids ?? []), ...(job.input.fill === 'example' ? [] : picked.item_ids.filter(id => owned.has(id)))])].slice(0, 10);
-    const extras = [...(job.input.extras ?? []), ...(job.input.fill === 'wardrobe' ? [] : picked.extras)].slice(0, 4);
+    const choose = async (prompt: string, name: string) => {
+      const got = await codexJson<{ item_ids: number[]; extras: Extra[] }>(prompt, [], FILL_SCHEMA, work, name);
+      const ids = [...new Set([...(job.input.item_ids ?? []), ...(job.input.fill === 'example' ? [] : got.item_ids.filter(id => owned.has(id)))])].slice(0, 10);
+      const extras = [...(job.input.extras ?? []), ...(job.input.fill === 'wardrobe' ? [] : got.extras)].slice(0, 4);
+      const check = checkLook(ids.flatMap(id => pieceOf(items.find(i => i.id === id))), { keep: job.input.item_ids, extras });
+      return { ids: check.ids, extras, why: check.dropped.length || check.missing.length ? whyBroken(job.input.title || '착샷 코디', check) : '', missing: check.missing };
+    };
+    // 어긋난 옷은 빼고 찍는다. 빼고 나서 한 벌이 되지 않으면 한 번만 다시 고르고, 그래도 빠진 자리가 있으면 고른 대로 찍는다
+    const prompt = fillPrompt(job, items, style);
+    let got = await choose(prompt, 'fill');
+    if (got.why) log(`  코디 규칙에 어긋남: ${got.why}`);
+    if (got.missing.length) got = await choose(prompt + againLines([got.why]), 'fill-again');
+    const { ids, extras } = got;
     picked = { item_ids: ids, extras };
     job = { ...job, input: { ...job.input, item_ids: ids, extras } };
   }
@@ -1155,7 +1183,7 @@ async function processLookImage(job: Job, work: string) {
 }
 
 async function processJob(job: Job) {
-  const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start' }) })).json() as { ok: boolean };
+  const { ok } = await (await api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'start', ver: PROMPT_VER }) })).json() as { ok: boolean };
   if (!ok) return;
   // 작업 하나가 몇 분 걸리므로 처리하는 동안에도 1분마다 확인 시각을 남긴다.
   // 앱은 마지막 확인에서 2분이 지나면 「자리 비움」으로 보이므로, 작업과 작업 사이에만 남기면 작업 중에 자리 비움이 뜬다
@@ -1208,8 +1236,15 @@ async function runJob(job: Job) {
     if (job.kind === 'outfit') {
       log(`작업 #${job.id} 코디 추천 시작`);
       const { items, style } = await wardrobe();
-      const result = await codexJson<{ looks: { title: string }[] }>(outfitPrompt(job, items, style), [], OUTFIT_SCHEMA, work, 'outfit');
-      await post({ action: 'done', kind: 'outfit', result });
+      const prompt = outfitPrompt(job, items, style);
+      let result = await codexJson<{ looks: { title: string }[] }>(prompt, [], OUTFIT_SCHEMA, work, 'outfit');
+      // 서버 검사에서 남은 코디가 없으면 까닭(again)이 온다. 그 까닭을 붙여 한 번만 다시 고른다
+      const { again } = await (await post({ action: 'done', kind: 'outfit', result, again: true })).json() as { again?: string[] };
+      if (again?.length) {
+        log(`  코디 규칙에 어긋나 다시 고릅니다: ${again.join(' | ')}`);
+        result = await codexJson<{ looks: { title: string }[] }>(prompt + againLines(again), [], OUTFIT_SCHEMA, work, 'outfit-again');
+        await post({ action: 'done', kind: 'outfit', result, retried: true });
+      }
       log(`작업 #${job.id} 완료: ${result.looks.map(l => l.title).join(' / ')}`);
       return;
     }
@@ -1337,7 +1372,7 @@ async function processAll() {
 }
 
 async function main() {
-  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''}`);
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''} · 프롬프트 ${PROMPT_VER || '버전 모름'}`);
   pruneOld();
   // 이전 실행에서 남은 작업 폴더는 지운다
   // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.

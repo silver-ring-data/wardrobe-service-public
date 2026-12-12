@@ -22,6 +22,7 @@
 | 무엇 | 명령 |
 |---|---|
 | 타입 | `npx tsc --noEmit` (새로 받은 폴더에서는 `npx next typegen` 먼저: 라우트 타입이 생성 파일이다) |
+| 코디 규칙 테스트 | `npm test` (`src/lib/ai/outfit-rules.test.ts`) |
 | 린트 | `npx eslint src scripts` (CI는 경고도 실패로 본다. 일부러 두는 경고는 그 줄에 `eslint-disable-next-line 규칙 -- 이유`로 끈다) |
 | 빌드 | `npx next build` |
 | 화면 | 아래 「화면 확인 도구」 |
