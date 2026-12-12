@@ -15,7 +15,7 @@ import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } fr
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
-import { dayWeather, type DayWeather } from '@/lib/weather';
+import { dayWeather, diaryWeather, type DiaryWeather } from '@/lib/weather';
 import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { listLooks } from '@/app/actions';
@@ -248,15 +248,25 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 /** 그날 날씨 미리 보기 (확인 전표의 한 줄). place가 비면 내 정보의 기본 지역. 찾지 못하면 null */
-export async function previewWeather(date: string, place: string): Promise<DayWeather | null> {
+export async function previewWeather(date: string, place: string): Promise<{ text: string; place: string } | null> {
   if (!(await isOwner())) return null;
   const at = place.trim() || (supabaseEnabled() ? await homeRegion().catch(() => '서울') : '서울');
-  return dayWeather(date, at);
+  const w = await dayWeather(date, at);
+  return w ? { text: w.text, place: w.place } : null;
 }
 
 /** 입을 날의 달력 일정. 보기라서 시연용도 부르지만, 시연용 달력의 일정만 받는다 (src/lib/calendar.ts) */
 export async function previewPlans(date: string): Promise<DayPlans> {
   return (await getRole()) ? dayPlans(String(date)) : { state: 'off' };
+}
+
+/** 벽 달력에서 고른 날의 날씨. 일정의 지역에서 찾고, 없거나 찾지 못하면 사는 곳(시연용은 서울)에서 찾는다 */
+export async function previewDiaryWeather(date: string, region: string): Promise<DiaryWeather | null> {
+  const role = await getRole();
+  if (!role) return null;
+  const found = region.trim() ? await diaryWeather(String(date), String(region)) : null;
+  if (found) return found;
+  return diaryWeather(String(date), role === 'owner' && supabaseEnabled() ? await homeRegion().catch(() => '서울') || '서울' : '서울');
 }
 
 /** 한 달(YYYY-MM)의 달력 일정. 갤러리의 벽 달력이 부른다 */

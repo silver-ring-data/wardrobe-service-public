@@ -2,9 +2,10 @@
 import { useRouter } from 'next/navigation';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { setLookDay } from '@/app/actions';
-import { previewMonth, previewWeather } from '@/app/ai-job-actions';
+import { previewDiaryWeather, previewMonth } from '@/app/ai-job-actions';
 import type { MonthPlans } from '@/lib/calendar';
-import type { DayWeather } from '@/lib/weather';
+import type { DiaryWeather } from '@/lib/weather';
+import { regionOf } from '@/lib/region';
 import { askForDay } from '@/lib/consult-return';
 import { cleanLookDays, datesIn, isSpecial, monthAfter, todayKst, weekdayOf, WHY_MAX, type DayPick, type LookDays } from '@/lib/look-days';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
@@ -38,7 +39,7 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState(false);
   const [plans, setPlans] = useState<Record<string, MonthPlans>>({});
-  const [weather, setWeather] = useState<Record<string, DayWeather>>({});
+  const [weather, setWeather] = useState<Record<string, DiaryWeather | null>>({});
   // 다시 들어오면 서버가 준 값으로 맞춘다. 로컬 모드는 브라우저에 남긴 값을 예시 위에 얹는다
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 서버 값(과 브라우저 저장값)으로 다시 맞춘다
@@ -54,13 +55,14 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
     if (plans[m]?.state === 'ok') return;
     void previewMonth(m).catch((): MonthPlans => ({ state: 'error' })).then(r => setPlans(p => ({ ...p, [m]: r })));
   };
-  // 예보는 오늘부터 보름 안에만 있다
-  const loadWeather = (d: string) => {
-    const ahead = (Date.parse(d) - Date.parse(today)) / 86_400_000;
-    if (readOnly || d in weather || ahead < 0 || ahead > 14) return;
-    void previewWeather(d, '').catch(() => null).then(w => w && setWeather(x => ({ ...x, [d]: w })));
-  };
-  const pick = (d: string) => { setDate(d); setPicking(false); setWhy(null); setFailed(''); loadWeather(d); };
+  // 일정이 있는 날은 늘, 없는 날은 예보가 있는 보름 안에만 날씨를 찾는다. 달력을 펼쳐 그달 일정을 받은 뒤에 묻는다
+  const ahead = (Date.parse(date) - Date.parse(today)) / 86_400_000;
+  const wants = !!current && !(date in weather) && (planned(date).length > 0 || (ahead >= 0 && ahead < 15));
+  const region = planned(date).map(p => regionOf(p.place)).find(Boolean) ?? '';
+  useEffect(() => {
+    if (wants) void previewDiaryWeather(date, region).catch(() => null).then(w => setWeather(x => ({ ...x, [date]: w })));
+  }, [wants, date, region]);
+  const pick = (d: string) => { setDate(d); setPicking(false); setWhy(null); setFailed(''); };
   const turn = (m: string) => { setMonth(m); loadMonth(m); pick(today.startsWith(m) ? today : m + '-01'); };
   const open = () => { turn(today.slice(0, 7)); ref.current?.showModal(); };
 
@@ -141,8 +143,9 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
         </header>
         {sky && <p className="diary-weather">
           {ICON[sky.sky] && <img src={`/interiors/entrance-weather-icon-${ICON[sky.sky]}-v1.webp`} alt="" width={24} height={24} />}
-          <span>{sky.sky} {sky.min}~{sky.max}°</span><small>{sky.place}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small>
+          <span>{sky.kind === 'usual' ? '예년 이맘때' : sky.sky} {sky.min}~{sky.max}°</span><small>{sky.place.split(' ')[0]}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small>
         </p>}
+        {sky === null && list.length > 0 && <p className="diary-note">날씨를 가져오지 못했어요.</p>}
         {failed && <p className="diary-note" role="alert">{failed}</p>}
         {picking ? <>
           <ul className="diary-picks">{looks.map(l => <li key={l.id}><button type="button" disabled={busy} aria-pressed={l.id === days[date]?.look} onClick={() => hang(l.id)} title={l.title} aria-label={l.title}><img src={l.src} alt="" loading="lazy" /></button></li>)}</ul>

@@ -16,6 +16,7 @@ import { previewPlans, previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
+import { regionOf } from '@/lib/region';
 import { clearParked, parkConsult, peekParked, takeDayAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
@@ -232,8 +233,6 @@ const dayLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString
 type Scene = { events: string[]; date: string; place: string; memo: string; plans: string[] };
 /** 달력 일정 한 줄: 「14:00 결혼식 · 서울 강남구」 */
 const planLine = (p: Plan) => [`${p.time} ${p.title}`, p.place].filter(Boolean).join(' · ');
-/** 일정 장소가 시 · 도로 시작하면 그날 날씨를 찾을 지역으로 쓴다 (건물 이름으로는 날씨를 찾지 못한다) */
-const regionOf = (place: string) => place.match(/(서울|부산|대구|인천|광주|대전|울산|세종|경기|강원|충북|충남|전북|전남|경북|경남|제주)\S*(?:\s+\S+[시군구](?=\s|$))?/)?.[0] ?? '';
 /** 확인 전표의 「일정」 한 칸에 여러 일정을 잇는 글자 */
 const PLAN_SEP = ' / ';
 
