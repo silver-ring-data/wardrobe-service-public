@@ -16,6 +16,7 @@ import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather } from '@/lib/weather';
+import { dayPlans, type DayPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
@@ -254,11 +255,16 @@ export async function previewWeather(date: string, place: string): Promise<{ tex
   return w ? { text: w.text, place: w.place } : null;
 }
 
+/** 입을 날의 달력 일정. 보기라서 시연용도 부르지만, 시연용 달력의 일정만 받는다 (src/lib/calendar.ts) */
+export async function previewPlans(date: string): Promise<DayPlans> {
+  return (await getRole()) ? dayPlans(String(date)) : { state: 'off' };
+}
+
 /**
  * fill: 꼭 넣을 옷(base_ids) 밖의 자리를 무엇으로 채울지 (src/lib/example-items.ts, 기본 옷장에서).
- * when: 입을 날짜 · 장소와 그날 날씨 한 줄(previewWeather). 작업자가 기온 · 비에 맞춰 고른다
+ * when: 입을 날짜 · 장소와 그날 날씨 한 줄(previewWeather), 고른 달력 일정(previewPlans). 작업자가 기온 · 비와 일정의 자리에 맞춰 고른다
  */
-export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string } = {}): Promise<Result & { id?: number }> {
+export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string; plans?: string[] } = {}): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
   const base_ids = await wardrobeOrHeldIds(baseIds, 6);
@@ -266,8 +272,9 @@ export async function requestOutfit(request: string, baseIds: number[], consult?
   const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(when.date ?? '') ? when.date : undefined;
   const place = (when.place ?? '').trim().slice(0, 40), weather = (when.weather ?? '').trim().slice(0, 120);
+  const plans = (Array.isArray(when.plans) ? when.plans : []).map(p => String(p).replace(/\s+/g, ' ').trim().slice(0, 140)).filter(Boolean).slice(0, 5);
   try {
-    return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}), ...(date ? { date } : {}), ...(place ? { place } : {}), ...(weather ? { weather } : {}) }) };
+    return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}), ...(date ? { date } : {}), ...(place ? { place } : {}), ...(weather ? { weather } : {}), ...(plans.length ? { plans } : {}) }) };
   } catch (e) { return failure(e); }
 }
 
