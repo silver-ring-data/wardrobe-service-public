@@ -95,7 +95,7 @@ export function plansIn(calendar: ICAL.Component, month: string): Record<string,
 const examplesOn = (date: string): Plan[] => [
   ...(({
     5: [{ time: '12:30', title: '지은 결혼식', place: '서울 강남구' }],
-    12: [{ time: '18:30', title: '친구들 약속', place: '서울 성동구' }],
+    12: [{ time: '13:00', title: '지은 생일 파티', place: '서울 마포구' }, { time: '18:30', title: '친구들 약속', place: '서울 성동구' }],
     19: [{ time: '14:00', title: '전시 데이트', place: '서울 종로구' }],
     22: [{ time: '10:00', title: '면접', place: '서울 중구' }],
   } as Record<number, Plan[]>)[Number(date.slice(8))] ?? []),

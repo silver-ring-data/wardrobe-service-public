@@ -251,17 +251,21 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 사진 위의 날짜는 흰 동그라미에 올려 읽히게 한다 */
 .diary-day img + .diary-no{background:color-mix(in srgb,var(--white) 88%,transparent)}
 .diary-day[data-today] .diary-no{background:var(--wood);color:var(--white)}
-.diary-plan{position:absolute;left:0;right:0;bottom:0;display:flex;gap:4px;padding:4px 7px;background:color-mix(in srgb,var(--soft) 92%,transparent);font-size:11px;white-space:nowrap;overflow:hidden}
-.diary-plan b{margin-left:auto;font-weight:400;color:var(--muted)}
+.diary-plan{position:absolute;left:0;right:0;bottom:0;padding:4px 7px;background:color-mix(in srgb,var(--soft) 92%,transparent);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .diary-side{display:flex;flex-direction:column;gap:16px;min-height:0;padding:28px 32px 32px;background:var(--paper)}
 .diary-weather{display:flex;align-items:center;gap:8px;margin:0;padding:5px 16px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);font-size:13px}
 .diary-weather small{margin-left:auto;font-size:11px;color:var(--muted)}
 .diary-note,.diary-empty{margin:0;font-size:12px;color:var(--muted)}
 .diary-empty{flex:1;display:grid;place-items:center;min-height:160px;border:1px dashed var(--line)}
-/* 일정이 많은 날도 룩이 밀려나지 않게 세 줄 반만 보이고(더 있음이 드러나게) 나머지는 굴려 본다 */
-.diary-plans{flex:none;display:grid;gap:8px;max-height:94px;margin:0;padding:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--wood-light) transparent;list-style:none;font-size:13px}
-.diary-plans li{display:flex;align-items:baseline;gap:10px;padding:0 16px}
+/* 옷을 맞출 일정 하나만 보인다. 고를 때 펼치는 목록은 세 줄 반까지만 보이고 나머지는 굴려 본다 */
+.diary-plans{flex:none;display:grid;justify-items:start;gap:6px;font-size:13px}
+.diary-plans ul{width:100%;max-height:112px;margin:0;padding:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--wood-light) transparent;list-style:none}
+.diary-plans div,.diary-plans li button{display:flex;align-items:baseline;gap:10px;width:100%;padding:5px 16px}
+.diary-plans li button{border:1px solid transparent;border-radius:999px;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.diary-plans li button:hover{background:var(--white)}
+.diary-plans li button[aria-pressed=true]{border-color:var(--wood);background:var(--white)}
 .diary-plans b{flex:none;font-weight:400;color:var(--wood)}
+.diary-plans .diary-link{margin-left:16px}
 .diary-plans small{flex:none;max-width:45%;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
 /* 고른 날의 룩: 왼쪽에 착샷(3:4, 발까지 다 보이게), 오른쪽에 이유와 할 일 */
 .diary-wear{display:grid;grid-template-columns:330px minmax(0,1fr);gap:24px}

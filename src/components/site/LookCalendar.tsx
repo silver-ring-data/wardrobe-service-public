@@ -3,11 +3,11 @@ import { useRouter } from 'next/navigation';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { setLookDay } from '@/app/actions';
 import { previewDiaryWeather, previewMonth } from '@/app/ai-job-actions';
-import type { MonthPlans } from '@/lib/calendar';
+import type { MonthPlans, Plan } from '@/lib/calendar';
 import type { DiaryWeather } from '@/lib/weather';
 import { regionOf } from '@/lib/region';
 import { askForDay } from '@/lib/consult-return';
-import { cleanLookDays, datesIn, isSpecial, monthAfter, todayKst, weekdayOf, WHY_MAX, type DayPick, type LookDays } from '@/lib/look-days';
+import { cleanLookDays, datesIn, isSpecial, monthAfter, planKeys, todayKst, weekdayOf, WHY_MAX, type DayPick, type LookDays } from '@/lib/look-days';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import type { Extra } from '@/lib/example-items';
 import { askConfirm } from './ConfirmDialog';
@@ -24,6 +24,9 @@ const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const monthName = (month: string) => new Date(month + '-01T00:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 const dayLabel = (date: string) => new Date(date + 'T00:00:00Z').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' });
 
+/** 일정 한 줄: 시각 · 이름, 오른쪽 끝에 장소 */
+const planRow = (p: Plan) => <><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</>;
+
 /** itemIds: 그 룩에 입은 내 옷, onShot: 착샷 다시 만들기 창을 연다 */
 export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
   const router = useRouter();
@@ -33,6 +36,8 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   const [month, setMonth] = useState(today.slice(0, 7));
   const [date, setDate] = useState(today);
   const [picking, setPicking] = useState(false);
+  /** 일정 고르는 목록을 펼쳤는지 */
+  const [choosing, setChoosing] = useState(false);
   /** 고치는 중인 이유. null이면 보기만 한다 */
   const [why, setWhy] = useState<string | null>(null);
   /** 저장하지 못한 까닭. 화면의 알림 띠는 펼친 창에 가리므로 창 안에 보인다 */
@@ -47,9 +52,15 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   }, [dataMode, initialDays]);
 
   const byId = new Map(looks.map(l => [l.id, l]));
-  const lookOn = (d: string) => byId.get(days[d]?.look);
+  const lookOn = (d: string) => byId.get(days[d]?.look ?? '');
   const current = plans[month];
   const planned = (d: string) => (current?.state === 'ok' ? current.days[d] ?? [] : []);
+
+  /** 그날 옷을 맞출 일정 하나: 주인이 고른 것, 없으면 첫 특별한 날. 옷은 하루에 한 번 입으므로 칸에는 이것만 적는다 */
+  const mainOf = (d: string) => {
+    const list = planned(d), picked = planKeys(list).indexOf(days[d]?.plan ?? '');
+    return list[picked] ?? list.find(p => isSpecial(p.title));
+  };
 
   const loadMonth = (m: string) => {
     if (plans[m]?.state === 'ok') return;
@@ -57,12 +68,13 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   };
   // 일정이 있는 날은 늘, 없는 날은 예보가 있는 보름 안에만 날씨를 찾는다. 달력을 펼쳐 그달 일정을 받은 뒤에 묻는다
   const ahead = (Date.parse(date) - Date.parse(today)) / 86_400_000;
-  const wants = !!current && !(date in weather) && (planned(date).length > 0 || (ahead >= 0 && ahead < 15));
-  const region = planned(date).map(p => regionOf(p.place)).find(Boolean) ?? '';
+  const main = mainOf(date) ?? planned(date)[0];
+  const region = regionOf(main?.place ?? ''), wkey = `${date} ${region}`;
+  const wants = !!current && !(wkey in weather) && (planned(date).length > 0 || (ahead >= 0 && ahead < 15));
   useEffect(() => {
-    if (wants) void previewDiaryWeather(date, region).catch(() => null).then(w => setWeather(x => ({ ...x, [date]: w })));
-  }, [wants, date, region]);
-  const pick = (d: string) => { setDate(d); setPicking(false); setWhy(null); setFailed(''); };
+    if (wants) void previewDiaryWeather(date, region).catch(() => null).then(w => setWeather(x => ({ ...x, [wkey]: w })));
+  }, [wants, date, region, wkey]);
+  const pick = (d: string) => { setDate(d); setPicking(false); setChoosing(false); setWhy(null); setFailed(''); };
   const turn = (m: string) => { setMonth(m); loadMonth(m); pick(today.startsWith(m) ? today : m + '-01'); };
   const open = () => { turn(today.slice(0, 7)); ref.current?.showModal(); };
 
@@ -75,13 +87,13 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
       const r = await setLookDay(d, pick).catch(() => ({ ok: false as const, error: '연결이 끊겼어요.' }));
       if (!r.ok) { setBusy(false); setFailed('달력에 걸지 못했어요: ' + (('error' in r && r.error) || '')); return false; }
     }
-    setDays(next); setBusy(false); setPicking(false); setWhy(null);
+    setDays(next); setBusy(false); setPicking(false); setChoosing(false); setWhy(null);
     return true;
   };
   /** 룩을 걸면 이어서 이유를 적을 수 있게 칸을 연다 */
-  const hang = async (id: string) => { if (await put(date, { look: id })) setWhy(''); };
+  const hang = async (id: string) => { if (await put(date, { look: id, plan: days[date]?.plan })) setWhy(''); };
   const clear = async (d: string, look: L) => {
-    if (await askConfirm({ title: `${dayLabel(d)}의 룩을 내릴까요?`, body: `「${look.title}」을 이날에서만 내려요. 룩은 갤러리에 그대로 있어요.`, confirm: '내리기' })) await put(d, null);
+    if (await askConfirm({ title: `${dayLabel(d)}의 룩을 내릴까요?`, body: `「${look.title}」을 이날에서만 내려요. 룩은 갤러리에 그대로 있어요.`, confirm: '내리기' })) await put(d, days[d]?.plan ? { plan: days[d].plan } : null);
   };
   /** 컨시어지에 부탁한다. 옷을 바꿀 룩이면 그 옷을 Styling room에 담아 가서, 바꿀 옷만 빼면 되게 한다 */
   const ask = async (l?: L) => {
@@ -91,12 +103,12 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
       if (lost && !(await askConfirm({ title: 'Styling room을 이 룩으로 바꿀까요?', body: `지금 Styling room에 담긴 옷 중 ${lost}벌이 빠져요. 빠진 옷은 옷장에서 다시 담으실 수 있어요.`, confirm: '바꾸고 가기' }))) return;
       writeLS(KEYS.selection, ids);
     }
-    askForDay({ date, ...(l ? { look: { title: l.title, ids, extras: l.extras ?? undefined }, why: days[date]?.why } : {}) });
+    askForDay({ date, plan: main, ...(l ? { look: { title: l.title, ids, extras: l.extras ?? undefined }, why: days[date]?.why } : {}) });
     ref.current?.close();
     startTransition(() => router.push('/ai', { transitionTypes: NAV }));
   };
 
-  const sky = weather[date];
+  const sky = weather[wkey];
   const look = lookOn(date), past = date < today, list = planned(date);
   // 주인이 적은 이유가 없으면 스타일리스트가 코디를 고르며 적은 이유를 보인다
   const reason = days[date]?.why || look?.reason?.trim(), worn = look ? itemIds(look.id) : [];
@@ -125,12 +137,12 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
           {WEEK.map(w => <li key={w} className="is-week">{w}</li>)}
           {blanks(month)}
           {datesIn(month).map(d => {
-            const l = lookOn(d), p = planned(d).filter(x => isSpecial(x.title));
+            const l = lookOn(d), p = mainOf(d);
             return <li key={d}><button type="button" className="diary-day" aria-pressed={d === date} data-today={d === today || undefined} onClick={() => pick(d)}
-              aria-label={[dayLabel(d), l && `룩 ${l.title}`, p.length && `일정 ${p.length}개`].filter(Boolean).join(', ')}>
+              aria-label={[dayLabel(d), l && `룩 ${l.title}`, p && `일정 ${p.title}`].filter(Boolean).join(', ')}>
               {l && <img src={l.src} alt="" loading="lazy" />}
               <span className="diary-no">{Number(d.slice(8))}</span>
-              {p.length > 0 && <span className="diary-plan">{p[0].title}{p.length > 1 && <b>+{p.length - 1}</b>}</span>}
+              {p && <span className="diary-plan">{p.title}</span>}
             </button></li>;
           })}
         </ol>
@@ -152,10 +164,14 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
           <div className="diary-actions"><button type="button" className="button" onClick={() => setPicking(false)}>돌아가기</button></div>
         </> : <>
           {current?.state === 'error' ? <p className="diary-note">달력을 읽지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
-            : list.length > 0 && <ul className="diary-plans">{list.map((p, i) => <li key={i}><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</li>)}</ul>}
+            : main && <div className="diary-plans">
+              {choosing || readOnly ? <ul>{list.map((p, i) => <li key={i}>{readOnly ? <div>{planRow(p)}</div>
+                : <button type="button" disabled={busy} aria-pressed={p === main} onClick={() => void put(date, { ...days[date], plan: planKeys(list)[i] })}>{planRow(p)}</button>}</li>)}</ul> : <div>{planRow(main)}</div>}
+              {!readOnly && list.length > 1 && <button type="button" className="diary-link" onClick={() => setChoosing(!choosing)}>{choosing ? '닫기' : `일정 ${list.length}개 중에서 고르기`}</button>}
+            </div>}
           {look ? <div className="diary-wear">
             <button type="button" className="diary-look" onClick={() => { ref.current?.close(); onOpenLook(look.id); }} aria-label={`「${look.title}」 룩북에서 펼치기`}><img src={look.src} alt="" /><span>{look.title}</span></button>
-            {why !== null ? <form className="diary-why" onSubmit={e => { e.preventDefault(); void put(date, { look: look.id, why: why.trim() || undefined }); }}>
+            {why !== null ? <form className="diary-why" onSubmit={e => { e.preventDefault(); void put(date, { ...days[date], why: why.trim() || undefined }); }}>
               <label htmlFor="diary-why">이 룩을 고른 이유</label>
               <div>{WHYS.map(w => { const on = parts.includes(w); return <button key={w} type="button" aria-pressed={on} onClick={() => setWhy((on ? parts.filter(x => x !== w) : [...parts, w]).join(WHY_SEP))}>{w}</button>; })}</div>
               <textarea id="diary-why" value={why} rows={3} maxLength={WHY_MAX} placeholder="예: 많이 걸어서 굽 낮은 신발로" onChange={e => setWhy(e.target.value)} />

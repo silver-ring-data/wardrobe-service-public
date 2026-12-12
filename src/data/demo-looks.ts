@@ -31,7 +31,7 @@ export const demoVolumes = (): Volume[] => [
 export const demoDays = (): LookDays => {
   const month = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).slice(0, 7);
   return {
-    [month + '-05']: { look: 'demo-ribbon', why: '격식 있는 자리예요' }, [month + '-12']: { look: 'demo-duffle', why: '많이 걸어요 · 추워요' },
+    [month + '-05']: { look: 'demo-ribbon', why: '격식 있는 자리예요' }, [month + '-12']: { look: 'demo-duffle', why: '많이 걸어요 · 추워요', plan: '18:30' },
     [month + '-19']: { look: 'demo-ivory', why: '사진을 찍어요' }, [month + '-22']: { look: 'demo-ribbon' },
   };
 };

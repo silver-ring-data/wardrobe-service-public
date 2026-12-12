@@ -60,7 +60,7 @@ export async function demoShelf(): Promise<{ showcase: unknown; volumes: unknown
   return {
     showcase: strings(of('showcase').ids).filter(id => visible.has(id)),
     volumes: list(of('volumes').volumes).map(v => ({ ...pick(v, ['id', 'title']), look_ids: strings(v.look_ids).filter(id => visible.has(id)) })).filter(v => v.look_ids.length),
-    // 고른 이유는 주인이 자기 일정을 떠올리며 적은 글이라 보내지 않는다
+    // 고른 이유와 고른 일정은 주인이 자기 일정을 보고 정한 것이라 보내지 않는다
     days: Object.fromEntries(Object.entries((of('look_days').days ?? {}) as Record<string, Obj>).filter(([, d]) => visible.has(d?.look as string)).map(([date, d]) => [date, pick(d, ['look'])])),
   };
 }

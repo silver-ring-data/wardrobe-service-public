@@ -178,11 +178,11 @@ export async function getLookDays(): Promise<LookDays> {
   return cleanLookDays(role === 'guest' ? (await demoShelf()).days : (await readState<{ days: unknown }>('look_days')).days);
 }
 
-/** 그날의 룩과 고른 이유를 정한다. null이면 비운다 */
+/** 그날의 룩 · 고른 이유 · 옷을 맞출 일정을 정한다. null이면 비운다 */
 export async function setLookDay(date: string, pick: DayPick | null): Promise<Result & { days?: LookDays }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  if (!isDate(date) || (pick !== null && !/^[0-9a-f-]{36}$/.test(pick.look))) return { ok: false, error: '고를 수 없는 날짜나 코디예요.' };
+  if (!isDate(date) || (pick?.look !== undefined && !/^[0-9a-f-]{36}$/.test(pick.look))) return { ok: false, error: '고를 수 없는 날짜나 코디예요.' };
   const days = await getLookDays();
   if (pick) days[date] = pick; else delete days[date];
   const clean = cleanLookDays(days);
