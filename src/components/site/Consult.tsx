@@ -57,6 +57,8 @@ type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'sho
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 /** 대화에서 결과 말풍선이 이만큼 보이면 열어 본 것으로 친다 (ms) */
 const SEEN_MS = 2500;
+/** 문 앞 상자로 보일 새 결과의 기한 (일). 확인 표시는 브라우저마다 따로라, 기한이 없으면 다른 브라우저에서 예전 결과가 모두 새것으로 쌓인다 */
+const FRESH_DAYS = 7;
 const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt: StepKind[]; ex: string }> = {
   // 먼저 구경용 샘플인지 실제로 입을 코디인지 묻는다. 샘플이면 입을 자리를 묻지 않는다.
   // 꼭 넣을 옷(여러 벌)과 나머지 자리 채우기는 한 물음에서 함께 정한다
@@ -2496,13 +2498,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (t) open(t.id);
   };
   /**
-   * 받은 결과: 아직 열어 보지 않은 결과는 무대의 작업실 문 앞에 선물 상자로 쌓이고, 수첩의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
+   * 받은 결과: 이레 안에 끝난 결과 중 아직 열어 보지 않은 것은 무대의 작업실 문 앞에 선물 상자로 쌓이고, 수첩의 「받은 결과」 칸에는 모든 결과가 액자로 놓인다.
    * 열어 보았는지는 알림 벨과 같은 확인 표시(KEYS.seen, 작업 번호)를 쓴다. 작업 번호가 없는 예시 · 리허설 결과는 이 화면에서만 기억하고,
    * 그 결과 뒤로 내가 말했으면 열어 본 것으로 친다
    */
   const [seenJobs, setSeenJobs] = useState<number[] | null>(null);
+  /** 이 시각 뒤에 끝난 결과만 새것으로 본다 */
+  const [freshFrom, setFreshFrom] = useState(0);
   useEffect(() => {
-    const read = () => setSeenJobs(readLS<number[] | null>(KEYS.seen, null));
+    const read = () => { setSeenJobs(readLS<number[] | null>(KEYS.seen, null)); setFreshFrom(Date.now() - FRESH_DAYS * 86_400_000); };
     read();
     window.addEventListener(SEEN_EVENT, read); window.addEventListener('storage', read);
     return () => { window.removeEventListener(SEEN_EVENT, read); window.removeEventListener('storage', read); };
@@ -2512,15 +2516,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const isFresh = (t: Talk, i: number) => {
     const m = t.msgs[i];
     if (m.by !== 'dept') return false;
-    if (m.job) return !!seenJobs && !seenJobs.includes(m.job);
+    if (m.job) return !!seenJobs && !seenJobs.includes(m.job) && Date.parse(liveJobs?.find(j => j.id === m.job)?.updated_at ?? '') >= freshFrom;
     return !openedLocal.includes(`${t.id}:${i}`) && t.msgs.findLastIndex(x => x.by === 'me') < i;
   };
   const markOpened = (t: Talk, i: number) => {
     const m = t.msgs[i];
     if (m.by === 'dept' && m.job) {
-      const base = readLS<number[]>(KEYS.seen, []);
-      if (base.includes(m.job)) return;
-      const next = [...base, m.job];
+      // 알림 벨이 처음 확인 표시를 남기기 전이면, 벨과 같이 지금 끝나 있는 결과를 모두 본 것으로 두고 시작한다
+      const base = readLS<number[] | null>(KEYS.seen, null) ?? (liveJobs ?? []).filter(j => j.status === 'done' || j.status === 'failed').map(j => j.id);
+      if (base.includes(m.job) && seenJobs) return;
+      const next = [...new Set([...base, m.job])];
       writeLS(KEYS.seen, next); setSeenJobs(next); window.dispatchEvent(new Event(SEEN_EVENT));
     } else setOpenedLocal(xs => [...xs, `${t.id}:${i}`]);
   };
