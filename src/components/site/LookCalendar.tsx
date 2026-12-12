@@ -142,9 +142,8 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
             const l = lookOn(d), p = mainOf(d);
             return <li key={d}><button type="button" className="diary-day" aria-pressed={d === date} data-today={d === today || undefined} onClick={() => pick(d)}
               aria-label={[dayLabel(d), l && `룩 ${l.title}`, p && `일정 ${p.title}`].filter(Boolean).join(', ')}>
+              <span className="diary-cap"><span className="diary-no">{Number(d.slice(8))}</span>{p && <span className="diary-plan" title={p.title}>{p.title}</span>}</span>
               {l && <img src={l.src} alt="" loading="lazy" />}
-              <span className="diary-no">{Number(d.slice(8))}</span>
-              {p && <span className="diary-plan">{p.title}</span>}
             </button></li>;
           })}
         </ol>
