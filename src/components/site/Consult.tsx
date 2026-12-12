@@ -1103,7 +1103,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const nextAsk = (d: Draft, at: string): Msg => {
     if (d.asking) return { by: 'stylist', at, text: askText(d, d.asking) ?? QUESTION[d.asking], step: d.asking };
     const miss = FLOWS[d.flow].need.find(k => !filled(d, k));
-    if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? (d.flow === 'atelier' && miss === 'fill' ? '넣을 옷 말고 나머지는 무엇으로 채울까요? 「안 쓰던 옷 살리기」는 룩북에도 최근 추천에도 없던 옷부터 골라 드려요. 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.' : QUESTION[miss]), step: miss };
+    if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? (d.flow === 'atelier' && miss === 'fill' ? '넣을 옷 말고 나머지는 무엇으로 채울까요? 「안 쓰던 옷 살리기」는 갤러리에도 최근 추천에도 없던 옷부터 골라 드려요. 옷장에 없는 옷은 예시 옷으로 글자만 보여 드려요.' : QUESTION[miss]), step: miss };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
     if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 } };
     if (d.flow === 'studio' && !d.fill && lookCount(d) < 2) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지는 어떻게 채울까요? 옷장에 없는 옷은 예시 옷으로 그려 드려요.', step: 'fill' };
