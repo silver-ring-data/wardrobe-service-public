@@ -3,7 +3,7 @@ import 'server-only';
 // 고객 카드 (docs/adr/0017): 상담에서 알게 된 치수 · 취향을 내 정보(profile 데이터의 profile)에 적는다.
 // 작업자가 답과 함께 profile_changes를 보내면, 내 정보의 consult_memory에 따라 물어볼 상태로 두거나(ask) 바로 적거나(auto) 버린다(off).
 // 결과(result.card)에 상태를 남겨 상담 화면이 「적어 둘까요?」 · 「되돌리기」를 보인다.
-import { adminClient } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { readMemory } from '@/lib/stylist';
 import { MEMO_KEEP, MEMO_MAX, memosOf, today } from '@/lib/card-profile';
 
@@ -39,14 +39,14 @@ export function cleanProfileChanges(raw: unknown): CardChange[] {
 }
 
 async function readProfile() {
-  const { data } = await adminClient().from('profile').select('id,data').is('owner', null).limit(1).maybeSingle();
+  const { data } = await (await ownedDb()).from('profile').select('id,data').limit(1).maybeSingle();
   const row = data as { id: string; data: Record<string, unknown> } | null;
   return { row, profile: ((row?.data?.profile ?? {}) as Record<string, unknown>) };
 }
 
 async function writeProfile(row: { id: string; data: Record<string, unknown> } | null, profile: Record<string, unknown>) {
   const data = { ...(row?.data ?? {}), profile }, updated_at = new Date().toISOString();
-  const db = adminClient();
+  const db = await ownedDb();
   const { error } = row ? await db.from('profile').update({ data, updated_at }).eq('id', row.id) : await db.from('profile').insert({ data, updated_at });
   if (error) throw new Error(archiveMessage('save', '내 정보', error));
 }

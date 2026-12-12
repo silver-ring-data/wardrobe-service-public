@@ -4,7 +4,8 @@ import 'server-only';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { adminClient, BUCKET, supabaseEnabled } from '@/lib/supabase/admin';
+import { supabaseEnabled } from '@/lib/supabase/admin';
+import { ownedDb } from '@/lib/supabase/owned';
 import { ATTR_OPTIONS, isMulti } from '@/lib/attr-options';
 import { cleanAttrs, OPTION_KEYS } from '@/lib/clean-attrs';
 import { addToInbox } from '@/lib/inbox';
@@ -31,9 +32,9 @@ const REASONS = [...MISFIT_REASONS] as [string, ...string[]];
 const text = (data: unknown): CallToolResult => ({ content: [{ type: 'text', text: typeof data === 'string' ? data : JSON.stringify(data) }] });
 const fail = (message: string): CallToolResult => ({ isError: true, content: [{ type: 'text', text: message }] });
 
-function db() {
+async function db() {
   if (!supabaseEnabled()) throw new Error('Supabase가 설정되지 않아 옷장 데이터를 사용할 수 없습니다.');
-  return adminClient();
+  return ownedDb();
 }
 
 /** 도구 오류를 ChatGPT가 읽을 수 있는 결과로 바꾼다 */
@@ -63,13 +64,13 @@ function brief(it: Item) {
 }
 
 async function allItems(): Promise<Item[]> {
-  const { data, error } = await db().from('clothes').select('*').order('id');
+  const { data, error } = await (await db()).from('clothes').select('*').order('id');
   if (error) throw new Error('옷 목록을 불러오지 못했습니다: ' + error.message);
   return data as Item[];
 }
 
 async function getOne(id: number): Promise<Item> {
-  const { data, error } = await db().from('clothes').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await (await db()).from('clothes').select('*').eq('id', id).maybeSingle();
   if (error) throw new Error('옷 정보를 불러오지 못했습니다: ' + error.message);
   if (!data) throw new Error(`id ${id} 옷이 없습니다.`);
   return data as Item;
@@ -147,7 +148,7 @@ export function buildServer() {
     };
     const result = text(info);
     if (it.image) {
-      const { data } = await db().storage.from(BUCKET).download(it.image);
+      const { data } = await (await db()).files.download(it.image);
       if (data && data.size <= MAX_IMAGE) {
         result.content.push({ type: 'image', data: Buffer.from(await data.arrayBuffer()).toString('base64'), mimeType: data.type || 'image/png' });
       }
@@ -161,14 +162,14 @@ export function buildServer() {
     inputSchema: { limit: z.number().int().min(1).max(100).optional().describe('최대 개수 (기본 30)') },
     annotations: { readOnlyHint: true, openWorldHint: false },
   }, safe(async ({ limit }) => {
-    const { data, error } = await db().from('outfits').select('id,title,item_ids,reason,mood,created_at')
+    const { data, error } = await (await db()).from('outfits').select('id,title,item_ids,reason,mood,created_at')
       .order('created_at', { ascending: false }).limit(limit ?? 30);
     if (error) throw new Error('코디를 불러오지 못했습니다: ' + error.message);
     const looks = data as { id: string; title: string; item_ids: number[]; reason: string; mood: string; created_at: string }[];
     const ids = [...new Set(looks.flatMap(l => l.item_ids))];
     const names = new Map<number, string>();
     if (ids.length) {
-      const { data: rows } = await db().from('clothes').select('id,name').in('id', ids);
+      const { data: rows } = await (await db()).from('clothes').select('id,name').in('id', ids);
       for (const r of (rows ?? []) as { id: number; name: string }[]) names.set(r.id, r.name);
     }
     return text(looks.map(l => ({ ...l, items: l.item_ids.map(id => ({ id, name: names.get(id) ?? '(없는 옷)' })) })));
@@ -235,7 +236,7 @@ export function buildServer() {
     const { attrs, dropped } = cleanAttrs(p.attrs ?? {}, { seg, name, attrs: merged as Attrs });
     Object.assign(merged, attrs);
     merged.subtype = validSubtype(seg, merged.subtype || '');
-    const { error } = await db().from('clothes').update({
+    const { error } = await (await db()).from('clothes').update({
       name, seg, option: p.option?.trim() ?? it.option, shop: p.shop?.trim() ?? it.shop,
       attrs: Object.fromEntries(Object.entries(merged).filter(([, v]) => v)), updated_at: new Date().toISOString(),
     }).eq('id', p.id);
@@ -255,12 +256,12 @@ export function buildServer() {
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, safe(async (p) => {
     const ids = [...new Set(p.item_ids)];
-    const { data: rows, error: readError } = await db().from('clothes').select('id').in('id', ids).eq('hidden', false);
+    const { data: rows, error: readError } = await (await db()).from('clothes').select('id').in('id', ids).eq('hidden', false);
     if (readError) throw new Error('옷을 확인하지 못했습니다: ' + readError.message);
     const found = new Set((rows as { id: number }[]).map(r => r.id));
     const missing = ids.filter(id => !found.has(id));
     if (missing.length) return fail(`옷장에 없는 id가 있습니다: ${missing.join(', ')}`);
-    const { data, error } = await db().from('outfits')
+    const { data, error } = await (await db()).from('outfits')
       .insert({ title: p.title.trim(), item_ids: ids, reason: (p.reason || '').trim(), mood: (p.mood || '').trim(), mode: 'look' }).select('id').single();
     if (error) throw new Error('코디를 저장하지 못했습니다: ' + error.message);
     return text({ ok: true, id: data.id });
