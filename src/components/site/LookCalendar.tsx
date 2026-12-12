@@ -150,29 +150,33 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
         </> : <>
           {current?.state === 'error' ? <p className="diary-note">달력을 읽지 못했어요. 잠시 뒤에 다시 열어 주세요.</p>
             : list.length > 0 && <ul className="diary-plans">{list.map((p, i) => <li key={i}><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</li>)}</ul>}
-          {look ? <button type="button" className="diary-look" onClick={() => { ref.current?.close(); onOpenLook(look.id); }} aria-label={`「${look.title}」 룩북에서 펼치기`}><img src={look.src} alt="" /><span>{look.title}</span></button>
-            : <p className="diary-empty">{readOnly ? '걸어 둔 룩이 없어요.' : past ? '이날 입으신 룩을 남겨 둘까요?' : '이날 입을 룩을 골라 둘까요?'}</p>}
-          {look && (why !== null ? <form className="diary-why" onSubmit={e => { e.preventDefault(); void put(date, { look: look.id, why: why.trim() || undefined }); }}>
-            <label htmlFor="diary-why">이 룩을 고른 이유</label>
-            <div>{WHYS.map(w => { const on = parts.includes(w); return <button key={w} type="button" aria-pressed={on} onClick={() => setWhy((on ? parts.filter(x => x !== w) : [...parts, w]).join(WHY_SEP))}>{w}</button>; })}</div>
-            <input id="diary-why" value={why} maxLength={WHY_MAX} placeholder="예: 많이 걸어서 굽 낮은 신발로" onChange={e => setWhy(e.target.value)} />
-            <p><button type="submit" className="button primary" disabled={busy}>저장</button><button type="button" className="button" onClick={() => setWhy(null)}>닫기</button></p>
-          </form> : (reason || !readOnly) && <div className="diary-why">
-            <span>이 룩을 고른 이유{!readOnly && <button type="button" onClick={() => setWhy(days[date]?.why ?? '')}>{days[date]?.why ? '고치기' : '적기'}</button>}</span>
-            {reason && <p>{reason}</p>}
-          </div>)}
-          {!readOnly && why === null && <div className="diary-actions">
-            {look ? <>
-              {!past && <button type="button" className="button" onClick={() => ask(look)} disabled={!worn.length}>옷 바꾸기</button>}
-              <button type="button" className="button" onClick={() => { ref.current?.close(); onShot(look); }} disabled={!worn.length}>착샷 다시 만들기</button>
-              <button type="button" className="button" onClick={() => setPicking(true)}>다른 룩으로</button>
-              <button type="button" className="button" disabled={busy} onClick={() => clear(date, look)}>내리기</button>
-              {!worn.length && <small>착샷만 있는 룩이라 옷을 바꾸거나 다시 찍을 수 없어요.</small>}
-            </> : <>
+          {look ? <div className="diary-wear">
+            <button type="button" className="diary-look" onClick={() => { ref.current?.close(); onOpenLook(look.id); }} aria-label={`「${look.title}」 룩북에서 펼치기`}><img src={look.src} alt="" /><span>{look.title}</span></button>
+            {why !== null ? <form className="diary-why" onSubmit={e => { e.preventDefault(); void put(date, { look: look.id, why: why.trim() || undefined }); }}>
+              <label htmlFor="diary-why">이 룩을 고른 이유</label>
+              <div>{WHYS.map(w => { const on = parts.includes(w); return <button key={w} type="button" aria-pressed={on} onClick={() => setWhy((on ? parts.filter(x => x !== w) : [...parts, w]).join(WHY_SEP))}>{w}</button>; })}</div>
+              <textarea id="diary-why" value={why} rows={3} maxLength={WHY_MAX} placeholder="예: 많이 걸어서 굽 낮은 신발로" onChange={e => setWhy(e.target.value)} />
+              <p className="diary-acts"><button type="submit" className="button primary" disabled={busy}>저장</button><button type="button" className="diary-link" onClick={() => setWhy(null)}>닫기</button></p>
+            </form> : <div className="diary-why">
+              {(reason || !readOnly) && <span>이 룩을 고른 이유</span>}
+              {reason && <p>{reason}</p>}
+              {!readOnly && <>
+                <button type="button" className="diary-link" onClick={() => setWhy(days[date]?.why ?? '')}>{days[date]?.why ? '고치기' : '직접 적기'}</button>
+                <div className="diary-acts">
+                  {!worn.length && <small>착샷만 있는 룩이라 옷을 바꾸거나 다시 찍을 수 없어요.</small>}
+                  {worn.length > 0 && !past && <button type="button" className="button" onClick={() => ask(look)}>옷 바꾸기</button>}
+                  {worn.length > 0 && <button type="button" className="button" onClick={() => { ref.current?.close(); onShot(look); }}>착샷 다시 만들기</button>}
+                  <span><button type="button" className="diary-link" onClick={() => setPicking(true)}>다른 룩으로</button><button type="button" className="diary-link" disabled={busy} onClick={() => clear(date, look)}>내리기</button></span>
+                </div>
+              </>}
+            </div>}
+          </div> : <>
+            <p className="diary-empty">{readOnly ? '걸어 둔 룩이 없어요.' : past ? '이날 입으신 룩을 남겨 둘까요?' : '이날 입을 룩을 골라 둘까요?'}</p>
+            {!readOnly && <div className="diary-actions">
               {!past && <button type="button" className="button primary" onClick={() => ask()}>이날 코디 부탁하기</button>}
               {looks.length > 0 && <button type="button" className="button" onClick={() => setPicking(true)}>갤러리에서 고르기</button>}
-            </>}
-          </div>}
+            </div>}
+          </>}
         </>}
       </section>
     </dialog>
