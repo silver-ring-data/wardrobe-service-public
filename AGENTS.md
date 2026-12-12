@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Maison Eun · 옷장 서비스 (작업 안내)
 
 내 옷을 명품 매장처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
-배포: https://wardrobe-service.vercel.app (비밀번호로 잠김). 실행 방법·스크립트는 `README.md`.
+배포: https://wardrobe-service.vercel.app (계정 로그인으로 잠김). 실행 방법·스크립트는 `README.md`.
 
 이 파일은 매 세션 읽힌다. 규칙과 길잡이만 두고, 자세한 내용은 `docs/`에 둔다.
 
@@ -29,7 +29,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | Vercel 미리보기 배포는 웬만하면 열지 않기. 화면은 로컬 모드로 보고, 운영 데이터로만 볼 수 있는 것만 주인과 정해 연다 | 새 배포는 상품컷 캐시가 비어 있어, 처음 열면 옷장 사진 전체(약 20MB)를 Supabase에서 다시 받는다. 2026-12-09 하루 895MB (월 5GB 한도) |
 | secret 키·비밀번호를 코드·커밋·채팅에 넣지 않기 | `SUPABASE_SERVICE_ROLE_KEY` 하나로 DB·사진 전부 읽고 지울 수 있음 |
 | Supabase 키는 서버(서버 액션·route)에서만 | 브라우저로 나가면 안 됨 |
-| 쓰기 서버 액션은 `isOwner()` 확인 유지 | 구경용(`GUEST_PASSWORD`)은 보기만 |
+| 쓰기 서버 액션은 `isOwner()` 확인 유지 | 시연용 계정은 보기만 (`docs/adr/0023`) |
 | 지우는 동작(삭제·취소·기록 지우기·숨기기)은 버튼을 누른 뒤 `askConfirm()`(`src/components/site/ConfirmDialog.tsx`) 확인 창을 거치기. 문구에 무엇이 지워지는지, 되돌릴 수 있는지 적기 | 사진·결과는 되돌릴 수 없다. 새로 만드는 삭제도 같은 창을 쓴다 |
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
 | 계약을 바꾸기 전에 `docs/contracts.md`와 `grep`으로 참조처를 찾고 영향 표를 보여 주기 | DB·PC 작업자·ChatGPT 연결처럼 앱 밖에서 도는 것이 같이 바뀌어야 한다 |
@@ -76,7 +76,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 상품컷 대기열 | `src/lib/inbox.ts`, `src/app/api/inbox/` | `docs/contracts.md` |
 | PC 작업자와 그 API | `scripts/auto-register/`, `src/app/api/worker/`, `src/lib/image-rules.ts`(↔ `design/product-image-rules.md`) | `docs/contracts.md` |
 | 상품컷 고정 주소 | `src/app/img/[...path]/route.ts` (브라우저 30일, CDN 1년 캐시) | |
-| 잠금 (주인/구경) | `src/proxy.ts`, `src/lib/auth*.ts`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
+| 로그인 · 계정 권한 | `src/proxy.ts`, `src/lib/auth*.ts`, `src/lib/supabase/session.ts`, `src/app/login/`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
 | ChatGPT 연결 (MCP·OAuth) | `src/app/mcp/`, `src/lib/mcp/`, `src/app/oauth/`, `src/app/.well-known/` | `docs/contracts.md` |
 | 예전 CSS의 색을 테마 변수로 덮기 | `src/styles/theme-bind.css` (가장 나중에 불러온다) | |
 | 화면 확인 도구 | `scripts/screens/` | `docs/workflow.md` |

@@ -17,7 +17,7 @@ async function Account() {
   if (!lockEnabled()) return null;
   return (
     <section className="form-section profile-account">
-      <h2>계정</h2><p>이 기기에서 옷장을 닫으려면 로그아웃하세요. 다시 열 때 비밀번호가 필요해요.</p>
+      <h2>계정</h2><p>이 기기에서 옷장을 닫으려면 로그아웃하세요. 다시 열 때 이메일과 비밀번호가 필요해요.</p>
       <form action={logout}><button type="submit" className="button">로그아웃</button></form>
     </section>
   );

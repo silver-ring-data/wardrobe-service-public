@@ -50,7 +50,7 @@
 | `pressing` 작업 결과 (`ai_jobs.result`) | `src/lib/ai-jobs.ts`의 `PressingResult`·`stagePressing`·`applyPressing` | 컨시어지(`AiDesk.tsx`), 알림 벨(`ConciergeBell.tsx`, 요약의 `applied:result->>applied`) | `applied: false` = 확인 대기(만든 상품컷·분류를 담음), `true` = 진열 완료 또는 찜한 옷으로 옮김(`held: true`, 이때 `clothes_id`의 옷은 숨겨져 있다). `applied`가 없는 예전 결과는 진열 완료. `owner_keys`(선택) = 주인이 등록할 때 넣은 값이 남은 칸(속성 키·`name`·`option`·`category`). 확인 화면은 나머지를 「AI」로 표시하고, 없는 예전 결과는 구분하지 않는다 |
 | `INBOX_TOKEN` | `.env.local` (PC) · Vercel 환경 변수 | 위 두 API의 확인 | 값을 바꾸면 양쪽을 같이 바꾼다 |
 | MCP 도구 (이름·인자) | `src/lib/mcp/tools.ts`: `get_wardrobe_schema` `search_items` `get_item` `list_looks` `read_product_link` `register_item` `update_item` `save_look`, 구매 고민(이슈 #161) `list_hold` `get_fit_profile` `hold_item` `update_hold` `rejudge_hold` `record_misfit`. `hold_id`는 찜한 옷의 요청 번호(`jobOfCandidate`). `update_item`의 `attrs`는 실측 `m_*` · `fit_ref`도 받는다. `hold_item`은 상담 없이 찜 준비를 넣고 `input.hold_stage` · `hold_notes`를 담을 때 남긴다. `update_hold`의 판정은 `verdict.job = 0`(대화에서 낸 판정) | ChatGPT 연결 | 이름·인자를 바꾸면 ChatGPT 쪽에서 연결을 새로 고쳐야 할 수 있다 |
-| `APP_PASSWORD` | 환경 변수 | 잠금, MCP 연결(OAuth) | 바꾸면 ChatGPT 연결을 다시 해야 한다 |
+| `APP_PASSWORD` | 환경 변수 | MCP 연결(OAuth) 토큰의 서명 키. 로그인에는 쓰지 않는다 | 바꾸면 ChatGPT 연결을 다시 해야 한다 |
 | Storage 경로 | `products/inbox/` `products/candidates/` `products/jobs/` `products/models/` `products/looks/` `products/user/` | DB에 저장된 경로, `/img` 캐시(브라우저 30일, CDN 1년) | 이미 쓴 경로에 덮어쓰지 않는다. 경로 규칙을 바꾸면 저장된 값도 옮겨야 한다 |
 | 상품컷 생성 규칙 | `design/product-image-rules.md` ↔ `src/lib/image-rules.ts` | PC 작업자가 만드는 상품컷 | 둘을 같이 고친다 |
 | 「옷장에 담기」 버튼 형식 | `src/lib/clip.ts`: 앱 주소 `/wardrobe#clip=` 뒤에 JSON(`type: maison-clip`, `v: 1`, `t` 누른 시각, 상품명·사이트·링크·사진 후보). `t`는 같은 상품을 다시 눌러도 주소가 달라지게 하는 값이라 앱은 읽지 않는다(없는 예전 버튼도 받는다). 받은 탭은 링크를 기다리는 상담이 있으면 그 상담에 건넨다(`src/lib/clip-relay.ts`, BroadcastChannel `maison-clip`). 2026-11-30부터 설치한 버튼은 지금 주소를 다시 읽어 앞 상품 정보가 섞이지 않는다(형식은 그대로라 예전 버튼도 받지만 섞일 수 있다) | 주인 브라우저 북마크 바에 설치된 버튼. 설치할 때의 코드가 그대로 남는다 | 형식을 바꾸면 `v`를 올리고 이전 버전도 한동안 받는다. 주인에게 설정에서 버튼을 다시 끌어다 놓게 안내한다 |
@@ -68,7 +68,7 @@
 | 확인 표시 이벤트 | `maison:seen` (`ConciergeBell.tsx`의 `SEEN_EVENT`, 브라우저 저장 `maison-seen-v1`이 바뀌었을 때) | 상단바 알림 벨 ↔ 컨시어지(`AiDesk.tsx`, 상담 화면 결과 선반 `Consult.tsx`) | 이름을 바꾸면 양쪽을 같이 바꾼다 |
 | 요청 바뀜 이벤트 | `maison:jobs` (`ConciergeBell.tsx`의 `JOBS_EVENT`, 부르는 함수 `announceJobs`) | 보냄: 컨시어지(`AiDesk.tsx`)·요청 창(`ConciergeRequest.tsx`)·착샷 창(`LookShot.tsx`)·새 옷 넣기(`AnalyzeDialog.tsx`)·수선(`RepairDialog.tsx`). 받음: 알림 벨 | 이름을 바꾸면 보내는 곳을 같이 바꾼다 |
 | 예시 옷 id | `src/data/seed-items.json` | `src/data/demo-jobs.ts`(컨시어지 예시가 옷 id를 가리킨다) | 예시 옷을 다시 만들면 예시 요청의 id가 맞는지 본다 |
-| 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 구경 모드(`GUEST_PASSWORD`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
+| 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 시연용 계정(`src/lib/auth.ts`의 `roleOf`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
 
 ## 마이그레이션 적용 기록
 

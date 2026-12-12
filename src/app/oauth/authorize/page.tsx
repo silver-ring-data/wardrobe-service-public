@@ -1,4 +1,4 @@
-// MCP 연결 허용 화면. ChatGPT가 옷장에 연결할 때 주인 비밀번호를 한 번 확인한다.
+// MCP 연결 허용 화면. ChatGPT가 옷장에 연결할 때 관리자 계정을 한 번 확인한다.
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { checkAuthorize } from '@/lib/mcp/oauth';
@@ -19,7 +19,7 @@ async function Connect({ searchParams }: { searchParams: Params }) {
     <>
       <p className="oauth-note">
         <strong>{client.n}</strong>({new URL(p.redirect_uri!).host})에서 옷장을 조회하고 옷·코디를 등록하려고 합니다.<br />
-        허용하려면 주인 비밀번호를 입력해 주세요.
+        허용하려면 관리자 계정으로 확인해 주세요.
       </p>
       <ApproveForm params={Object.fromEntries(Object.entries(p).filter((e): e is [string, string] => !!e[1]))} />
     </>

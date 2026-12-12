@@ -1,8 +1,23 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { COOKIE, roleOf } from '@/lib/auth';
+import { lockEnabled } from '@/lib/auth';
+import { sessionClient } from '@/lib/supabase/session';
 
+// 로그인했는지만 본다. 무엇을 볼 수 있는지는 페이지 · 서버 액션 · route가 각자 다시 확인한다 (src/lib/auth-server.ts).
 export async function proxy(req: NextRequest) {
-  if (await roleOf(req.cookies.get(COOKIE)?.value)) return NextResponse.next();
+  if (!lockEnabled()) return NextResponse.next();
+  let res = NextResponse.next({ request: req });
+  const session = sessionClient({
+    getAll: () => req.cookies.getAll(),
+    // 만료된 토큰을 새로 받으면 이번 요청과 브라우저 쿠키에 함께 적는다
+    setAll: (list, headers) => {
+      for (const c of list) req.cookies.set(c.name, c.value);
+      res = NextResponse.next({ request: req });
+      for (const c of list) res.cookies.set(c.name, c.value, c.options);
+      for (const [k, v] of Object.entries(headers ?? {})) res.headers.set(k, v);
+    },
+  });
+  const { data } = await session.auth.getClaims();
+  if (data?.claims.sub) return res;
   const url = new URL('/login', req.url);
   url.searchParams.set('next', req.nextUrl.pathname);
   return NextResponse.redirect(url);
