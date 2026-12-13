@@ -2562,9 +2562,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   // 편지로 답하는 일(내 코디 평가 · 옷장 점검)은 의뢰서가 끝나도 담당의 편지가 올 때까지 준비 중이다
   // 「작성 중」의 자리는 그 일을 꺼낸 내 말이다. 물음에 버튼으로만 답하면 쓰는 칸이 없어, 쓰는 칸으로 찾으면 앞의 일이 계속 앞에 나온다
   const draftAt = !talk.draft ? -1 : (said => said >= 0 ? said : talk.msgs.findIndex((m, i) => m.by === 'me' && i > talk.msgs.findLastIndex(x => x.by === 'dept')))(talk.msgs.findLastIndex(m => m.by === 'me' && m.text === talk.draft?.said));
+  /** 맡긴 일(i)을 꺼낸 내 말: 앞의 일 뒤에서 처음 나온 물음의 바로 앞 말. 물음 없이 맡긴 일은 없다 */
+  const askedFrom = (i: number) => {
+    const prev = talk.msgs.findLastIndex((m, j) => j < i && m.by === 'dept');
+    const ask = talk.msgs.findIndex((m, j) => j > prev && j < i && m.by === 'stylist' && (!!m.step || !!m.stages));
+    return ask < 0 ? undefined : (said => (said > prev ? said : ask))(talk.msgs.findLastIndex((m, j) => j < ask && m.by === 'me'));
+  };
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
-      at: i, key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
+      at: i, from: askedFrom(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
       state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
       title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
     }]),
