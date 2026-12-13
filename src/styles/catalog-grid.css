@@ -144,15 +144,17 @@ body[data-floor="3"] .wall-col li[data-kind] { --tint: color-mix(in srgb, var(--
 body[data-floor="3"] .wall-col li[data-kind]::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-top-v3-blush.webp) 0 0 / 100% 100% no-repeat; }
 body[data-floor="3"] .wall-col li[data-kind] .wall-frame::before { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-tile-v3-blush.webp) 0 0 / 100% auto repeat-y; }
 body[data-floor="3"] .wall-col li[data-kind] .wall-frame::after { background: linear-gradient(var(--tint), var(--tint)), url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; background-blend-mode: multiply; mask: url(/interiors/wardrobe-arch-shelf-v4-blush.webp) 0 0 / 100% 100% no-repeat; }
-body[data-floor="4"] .wall-col li[data-kind] .wall-frame { background: color-mix(in srgb, var(--kind) 14%, transparent); }
+body[data-floor="4"] .wall-col li[data-kind] .wall-frame { --fill: color-mix(in srgb, var(--kind) 14%, transparent); }
 .wall-col li[data-kind=misfit] .wall-photo { opacity: .5; filter: grayscale(.6) drop-shadow(4px 4px 3px var(--wall-ink)); }
 /* 4층 웨인스코팅(2026-12-09 주인 결정): 벽과 같은 색 몰딩 패널(wardrobe-panel-wainscot-v2, 원본 380 · 9분할 모서리 84)을 칸마다 하나 둔다.
    모서리 장식은 열 폭에 비례하게(원본 84/380) 두고, 안쪽은 투명해 벽이 그대로 보인다. 상품컷은 안쪽 여백 12%(FrameWall의 PANEL_PAD) */
 body[data-floor="4"] .wall-col { container-type: inline-size; }
-body[data-floor="4"] .wall-frame { position: relative; border: 0; padding: 12%; background: none; box-shadow: none; }
+/* 바탕색(--fill: 마우스를 올림 · 찜 · 수거함)은 칸 전체가 아니라 몰딩 선의 가운데까지만 칠한다. 선은 그림(380px)의 가장자리에서 위 · 양옆 26, 아래 21 안쪽에 있다 */
+body[data-floor="4"] .wall-col .wall-frame { --fill: transparent; --m: calc(100cqw / 380); position: relative; border: 0; padding: 12%; box-shadow: none;
+  background: linear-gradient(var(--fill), var(--fill)) calc(26 * var(--m)) calc(26 * var(--m)) / calc(100% - 52 * var(--m)) calc(100% - 47 * var(--m)) no-repeat; }
 body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inset: 0; border: calc(100cqw * 84 / 380) solid transparent; border-image: url(/interiors/wardrobe-panel-wainscot-v2-bold.webp) 84 stretch; filter: drop-shadow(1px 2px 2px rgb(58 38 20 / .14)); pointer-events: none; }
 body[data-floor="4"] .wall-photo { position: relative; }
-body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(240 229 214 / .35); }
+body[data-floor="4"] .wall-col .wall-frame:is(:hover, :focus-visible) { --fill: rgb(240 229 214 / .35); }
 /* 5층 주얼리(2026-12-11 주인 결정): 상품마다 스티치를 두른 크림 가죽 받침(wardrobe-border-jewel-v3-sand: GPT v3에서 Claude가 색만 벽지와 3층 아치 판 사이의 모래빛 크림으로 옮긴 판, 380×380, 9분할 사방 44 · 가운데까지 채움)에 올린다.
    높이는 2층 액자처럼 상품 모양으로 정한다(FrameWall의 JEWEL_PAD). 찜 · 수거함 옷은 가죽 받침 전체를 그 색으로 곱해 물들인다 */
 .wall-frame[data-frame=jewel] { --bw: 22px; border-width: 22px; border-image: url(/interiors/wardrobe-border-jewel-v3-sand.webp) 44 fill / 22px round; padding: 8%; background: none; box-shadow: 4px 7px 12px rgb(58 38 20 / .18), 1px 2px 2px rgb(58 38 20 / .16); border-radius: 11px; }
@@ -161,7 +163,9 @@ body[data-floor="4"] .wall-frame:is(:hover, :focus-visible) { background: rgb(24
 .wall-photo { display: block; width: 100%; height: 100%; object-fit: contain; overflow: visible; filter: drop-shadow(4px 4px 3px var(--wall-ink)); transition: translate .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-frame:hover, .wall-frame:focus-visible { background: rgb(240 229 214 / .6); outline: none; }
 /* 마우스를 올리면 상품컷이 액자 안에서 위로 천천히 미끄러진다. 상세 판에 열어 둔 옷은 올라간 채로 둔다 */
-.wall-frame:is(:hover, :focus-visible, [data-current]) .wall-photo { translate: 0 -6px; }
+.wall-frame:is(:hover, :focus-visible, [data-current]) .wall-photo { translate: 0 var(--lift, -6px); }
+/* 4층은 상품과 몰딩 선 사이가 5px뿐이라 덜 띄운다 */
+body[data-floor="4"] .wall-frame { --lift: -3px; }
 /* 상세 판에 열어 둔 옷: 아래 상세 판이 이미 가리키므로 따로 두르지 않고, 액자 틀의 명암(빛이 오는 왼쪽 위는 밝게, 오른쪽 아래는 짙게)만 조금 강조한다(::after).
    틀이 없는 3 · 4층은 칸 전체(판 · 선반 · 패널)를 감싸지 않고 상품컷 그림자만 깊게 한다 */
 body:not([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-frame[data-current]::after { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(135deg, color-mix(in srgb, var(--white) 75%, transparent), transparent 55%, color-mix(in srgb, var(--wood) 28%, transparent)) 1; pointer-events: none; }
