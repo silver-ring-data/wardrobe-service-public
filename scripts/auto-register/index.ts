@@ -91,6 +91,17 @@ function pruneOld() {
   }
   if (n) log(`${KEEP_DAYS}일이 지난 실패·작업 기록 ${n}개를 지웠습니다.`);
 }
+// sharp는 읽은 파일을 캐시로 열어 둔다. Windows에서는 열린 파일을 지울 수 없어 작업 폴더가 남으므로 캐시를 끈다
+sharp.cache(false);
+/** 끝난 작업의 폴더를 지우지 못했을 때 남기는 표시. 다시 켤 때 멈춘 작업으로 보고 실패로 바꾸지 않게 한다 */
+const ENDED = '끝난-작업.txt';
+/** 작업 폴더를 지운다. 지우지 못해도 이미 끝난 작업과 다음 작업에는 영향을 주지 않는다 */
+function clearWork(dir: string) {
+  try { rmSync(dir, { recursive: true, force: true }); } catch (e) {
+    log(`  작업 폴더를 지우지 못했습니다: ${e instanceof Error ? e.message : e}`);
+    try { writeFileSync(path.join(dir, ENDED), '이미 끝난 작업의 폴더입니다. 지워도 됩니다.'); } catch { /* 표시도 못 남기면 다음에 켤 때 확인한다 */ }
+  }
+}
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 /**
@@ -1322,10 +1333,11 @@ async function processJob(job: Job) {
 
 async function runJob(job: Job) {
   const work = path.join(WORK, `job-${job.id}`);
-  rmSync(work, { recursive: true, force: true });
-  mkdirSync(work, { recursive: true });
   const post = (body: object) => api(`/api/worker/jobs/${job.id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   try {
+    // 폴더 준비에서 막혀도 아래에서 실패로 알린다 (밖에 두면 작업이 「준비 중」에 멈춘다)
+    rmSync(work, { recursive: true, force: true });
+    mkdirSync(work, { recursive: true });
     if (job.kind === 'pressing' && job.input.mode === 'repair') {
       const clothesId = Number(job.input.clothes_id);
       log(`작업 #${job.id} 옷 수선 (옷 #${clothesId}) 시작`);
@@ -1456,7 +1468,7 @@ async function runJob(job: Job) {
     }
     await post({ action: 'fail', error: message, ...(result ? { result } : {}) }).catch(() => {});
   } finally {
-    rmSync(work, { recursive: true, force: true });
+    clearWork(work);
   }
 }
 
@@ -1500,10 +1512,10 @@ async function main() {
   // 보류로 돌려 컨시어지에 사유를 보이고, 주인이 「다시 요청·다시 맡기기」로 다시 시작하게 한다
   for (const d of readdirSync(WORK)) {
     const id = Number(d.match(/^job-(\d+)$/)?.[1]);
-    if (id) await api(`/api/worker/jobs/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    if (id && !existsSync(path.join(WORK, d, ENDED))) await api(`/api/worker/jobs/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'fail', error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }) })
       .then(() => log(`이전 실행에서 멈춘 작업 #${id}을 보류로 돌렸습니다.`)).catch(e => log(`멈춘 작업 #${id}을 보류로 돌리지 못했습니다:`, e instanceof Error ? e.message : e));
-    rmSync(path.join(WORK, d), { recursive: true, force: true });
+    clearWork(path.join(WORK, d));
   }
   let wasEnabled: boolean | null = null;
   for (;;) {
