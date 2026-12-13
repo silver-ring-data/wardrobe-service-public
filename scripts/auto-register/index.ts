@@ -21,6 +21,7 @@ import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
+import { shiftTone } from './tone';
 
 // ── 설정 ─────────────────────────────────────────────
 function loadEnv() {
@@ -108,7 +109,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
  * 프롬프트 버전: 프롬프트가 든 파일을 마지막으로 고친 커밋. 작업을 시작할 때 서버에 알려 기록(input.log의 ver)에 남긴다.
  * 커밋하지 않은 수정이 있으면 뒤에 +를 붙인다. git을 쓸 수 없으면 비운다
  */
-const PROMPT_FILES = ['scripts/auto-register/index.ts', 'src/lib/ai', 'src/lib/image-rules.ts', 'src/lib/look-options.ts'].join(' ');
+const PROMPT_FILES = ['scripts/auto-register/index.ts', 'scripts/auto-register/tone.ts', 'src/lib/ai', 'src/lib/image-rules.ts', 'src/lib/look-options.ts'].join(' ');
 const PROMPT_VER = (() => {
   const git = (cmd: string) => execSync(`git ${cmd} -- ${PROMPT_FILES}`, { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   try { return git('log -1 --format=%h') + (git('status --porcelain') ? '+' : ''); } catch { return ''; }
@@ -199,7 +200,7 @@ function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string,
 }
 
 /** codexJson의 name → 기록에 보일 단계 이름 */
-const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수' };
+const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수', route: '고칠 점 판단', pick: '색 고르기' };
 
 /** 정해진 JSON 형식으로 답을 받는다 */
 async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
@@ -375,6 +376,11 @@ async function makeCut(piece: PieceForImage, original: string, work: string): Pr
   return { cut: '', problems: fix, attempts };
 }
 
+/** 색만 옮기기 (tone.ts). 색만으로 되지 않는 요청이면 빈 값 */
+const toneCut = (current: string, original: string, fix: string, work: string) => shiftTone(current, original, fix, work, {
+  ask: (prompt, images, schema, name) => codexJson(prompt, images, schema, work, name), onGray, log,
+});
+
 /** 검수에서 모두 떨어졌을 때 던진다. 시도한 사진과 의견을 올려 주인이 컨시어지에서 보고 고르게 한다. extra는 고를 때 필요한 값(분석 결과·한마디) */
 class ReviewFailed extends Error {
   constructor(message: string, readonly attempts: Attempt[], readonly extra: Record<string, unknown> = {}) { super(message); }
@@ -411,6 +417,12 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   const original = path.join(work, 'original' + ext);
   writeFileSync(original, Buffer.from(await res.arrayBuffer()));
 
+  // 다시 손질: 색감만 고치는 요청이면 지난 상품컷의 색만 옮기고 분류·이름도 지난 결과를 그대로 쓴다
+  const before = feedback?.previous;
+  const previous = before ? await download(before.image, path.join(work, 'previous')) : '';
+  const toned = before && feedback.fix ? await toneCut(previous, original, feedback.fix, work) : '';
+  if (before && toned) return sendCut(p.id, toned, before);
+
   // 분석에는 앞서 적은 고칠 점까지 모두 넘긴다 (원본 사진에서 다시 분석하므로 앞의 고칠 점이 되돌아가지 않게)
   const fixes = feedback ? [...(feedback.earlier ?? []), feedback.fix].filter(Boolean) : [];
   log(fixes.length ? `  다시 손질 (고칠 점: ${fixes.join(' / ')})` : '  분석');
@@ -421,18 +433,22 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 손질할지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
-  const previous = feedback?.previous ? await download(feedback.previous.image, path.join(work, 'previous')) : '';
   // 지난 상품컷에는 앞의 고칠 점이 이미 반영돼 있으므로 이번 고칠 점만, 원본에서 만들면 모든 고칠 점을 따른다
   const repair = (previous ? [feedback!.fix, '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'] : fixes).filter(Boolean).join(' ');
   const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
   const { cut, problems, attempts } = await makeCut(piece, previous || original, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
 
+  await sendCut(p.id, cut, a);
+}
+
+/** 새 옷의 상품컷과 분류를 서버에 보내 확인 대기로 담는다 */
+async function sendCut(id: number, cut: string, a: { seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> }) {
   const form = new FormData();
   form.set('cut', new Blob([readFileSync(cut)], { type: 'image/png' }), 'cut.png');
   form.set('meta', JSON.stringify({ seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs }));
-  const saved = await (await api(`/api/inbox/${p.id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
-  log(`  옷 #${p.id} 상품컷 완성(확인 대기): ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
+  const saved = await (await api(`/api/inbox/${id}`, { method: 'POST', body: form })).json() as { dropped?: string[] };
+  log(`  옷 #${id} 상품컷 완성(확인 대기): ${a.name} (${a.seg}/${a.subtype || '-'})${saved.dropped?.length ? ` · 빠진 값 ${saved.dropped.join(', ')}` : ''}`);
 }
 
 /**
@@ -454,6 +470,14 @@ async function repairOne(job: Job, work: string) {
     : [i.memo, ...earlier, fb?.fix, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.']
   ).filter(Boolean).join(' ');
   if (fb) log(`  다시 손질 (고칠 점: ${[...earlier, fb.fix].filter(Boolean).join(' / ')})`);
+  // 색감만 고치는 요청이면 지금 상품컷의 색만 옮긴다. 새 사진을 받은 첫 수선은 그 사진으로 다시 만들어야 하므로 제외한다
+  const ask = fb ? (fb.previous ? fb.fix : '') : job.has_image ? '' : i.memo;
+  const toned = ask ? await toneCut(ref, fb?.previous && job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo')) : '', ask, work) : '';
+  if (toned) {
+    await uploadFile(job.id, toned, 'repair');
+    log(`  옷 #${i.clothes_id} 수선 상품컷 완성(확인 대기)`);
+    return;
+  }
   const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
   const { cut, problems, attempts } = await makeCut(piece, ref, work);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts);
