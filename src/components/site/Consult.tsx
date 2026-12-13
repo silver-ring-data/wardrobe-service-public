@@ -345,11 +345,12 @@ const askRows = (d: Draft): AskRow[] => {
   const rank = (k: string) => { const i = order.indexOf(ROW_STEP[k]); return i < 0 ? order.length : i; };
   return rawRows(d).map((row, i) => ({ row, i })).sort((a, b) => rank(a.row[0]) - rank(b.row[0]) || a.i - b.i).map(x => x.row);
 };
+/** 새 옷 맡기기에서 프레싱 룸에 전할 말: 사진 · 링크와 함께 적은 글과 옷 정보의 「전할 말」을 잇는다 (서버가 300자까지 받는다) */
+const pressMemo = (d: Draft) => [...new Set([...d.cands.map(c => c.note), d.infoOpt?.memo].filter(Boolean))].join(' / ').slice(0, 300);
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
 function infoRows(d: Draft): AskRow[] {
-  const v = d.infoOpt;
-  if (!v) return [['옷 정보', d.info ?? '']];
-  return [...v.rows, ['전할 말', v.memo]];
+  const memo: AskRow = ['전할 말', d.flow === 'pressing' ? pressMemo(d) : d.infoOpt?.memo ?? ''];
+  return d.infoOpt ? [...d.infoOpt.rows, memo] : [['옷 정보', d.info ?? ''], memo];
 }
 /**
  * 상담의 단계: 물음(StepKind)을 사람이 보는 단계로 묶는다. 맡기기 전에 안내 말풍선으로 미리 알리고,
@@ -1270,9 +1271,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         if (v) {
           if (v.name) f.set('name', v.name);
           if (v.seg) { f.set('seg', v.seg); f.set('subtype', v.subtype); }
-          f.set('option', v.option); f.set('shop', v.shop); f.set('bought_at', v.bought); f.set('memo', v.memo);
+          f.set('option', v.option); f.set('shop', v.shop); f.set('bought_at', v.bought);
           f.set('attrs', JSON.stringify(v.attrs));
         }
+        f.set('memo', pressMemo(d));
         // 더한 사진(사이즈표 · 다른 각도)은 photo_1 … photo_4
         for (const [i, x] of d.cands.slice(1, 5).entries()) if (x.file) f.set(`photo_${i + 1}`, await shrink(x.file));
         if (consult) f.set('consult', String(consult));
@@ -1421,7 +1423,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }));
     if (step === 'ref' && att.some(a => a.url)) return answer(said || '이 글도 함께 봐 주세요.', d => ({ ...d, refs: [...(d.refs ?? []), ...att.filter(a => a.url)] }), att);
     // 사진 · 링크와 함께 적은 말은 그 옷의 메모로 받는다 (구매 상담은 후보마다 따로 보낸다)
-    if ((step === 'source' || step === 'cand') && att.length) return answer(said || '이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att.map(a => (said ? { ...a, note: said.slice(0, 100) } : a))] }), att);
+    if ((step === 'source' || step === 'cand') && att.length) return answer(said || '이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att.map(a => (said ? { ...a, note: said.slice(0, d.flow === 'pressing' ? 300 : 100) } : a))] }), att);
     // 「더 넣으실 정보가 있으세요?」에 글로 답하면 추가 정보로 받고 다시 묻는다
     if (step === 'pinfo' && said && !att.length) return answer(said, d => ({ ...d, product: [d.product, said].filter(Boolean).join(' · ') }));
     // 고객 카드 자동 기록은 2단계(작업자가 답장과 함께 찾는다)라 실제 연결에서는 하지 않는다
@@ -1438,7 +1440,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     // 결과를 다시 꺼내 놓고 하는 말은 낱말 규칙으로 새 일을 고르지 않고 그 결과에 이어 묻는다
     if (live && said && !att.length && lastMsg?.by === 'stylist' && (lastMsg.act?.kind === 'resume' || lastMsg.act?.kind === 'more') && !lastMsg.act.done) return void freeTalk(said);
     const flow = guessFlow(said, att);
-    if (flow) return begin(flow, said || '이 옷이에요.', att, undefined, memo);
+    // 처음부터 사진 · 링크와 함께 글로 맡기면 그 글도 프레싱 룸에 전한다
+    const noted = flow === 'pressing' && said ? att.filter(a => a.kind === 'photo' || a.kind === 'link').map(a => ({ ...a, note: said.slice(0, 300) })) : [];
+    if (flow) return begin(flow, said || '이 옷이에요.', att, noted.length ? { cands: noted } : undefined, memo);
     if (live) return void freeTalk(said, att);
     const at = now();
     patch(t => ({ ...t, updated: '방금', title: titled(t, said), draft: undefined, started: since(t), msgs: [...greet(t, at), ...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, { by: 'typing', at }] }));
