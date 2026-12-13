@@ -18,9 +18,13 @@ const DAY = 86_400_000, KST = 9 * 3_600_000;
 const MAX_PLANS = 12, KEEP_MS = 5 * 60_000;
 const GOOGLE = /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^/\s]+\/[^/\s]+\/[\w-]+\.ics$/;
 
-/** 관리자는 자기 달력, 시연용은 시연용으로 따로 만든 달력. 시연용 주소가 없을 때 관리자의 달력으로 대신하지 않는다 */
-function addressOf(kind: string): string {
-  return (kind === 'admin' ? process.env.CALENDAR_ICAL_URL : kind === 'demo' ? process.env.DEMO_CALENDAR_ICAL_URL : '')?.trim() ?? '';
+/**
+ * 관리자는 자기 달력, 시연용은 시연용으로 따로 만든 달력. 시연용 주소가 없을 때 관리자의 달력으로 대신하지 않는다.
+ * 달력을 종류별로 나눠 쓰면 읽을 달력의 주소를 쉼표나 줄바꿈으로 이어 적는다
+ */
+function addressesOf(kind: string): string[] {
+  const value = (kind === 'admin' ? process.env.CALENDAR_ICAL_URL : kind === 'demo' ? process.env.DEMO_CALENDAR_ICAL_URL : '') ?? '';
+  return [...new Set(value.split(/[\s,]+/).filter(Boolean))];
 }
 
 // 날짜를 바꿔 누를 때마다 달력 전체를 다시 받지 않게 잠깐 기억한다. 일정이 파일로 남지 않게 Next의 저장 캐시는 쓰지 않는다
@@ -83,11 +87,11 @@ function dayOf(found: Found[], date: string): Plan[] {
   return found.filter(f => f.at < to && (f.until > from || f.at >= from)).sort((a, b) => Number(b.allDay) - Number(a.allDay) || a.at - b.at).slice(0, MAX_PLANS)
     .map(f => ({ time: f.allDay ? '종일' : f.at < from ? '전날부터' : new Date(f.at + KST).toISOString().slice(11, 16), title: f.title, place: f.place }));
 }
-export const plansOn = (calendar: ICAL.Component, date: string): Plan[] => dayOf(between(calendar, Date.parse(date) - KST, Date.parse(date) - KST + DAY), date);
+export const plansOn = (calendars: ICAL.Component[], date: string): Plan[] => dayOf(calendars.flatMap(c => between(c, Date.parse(date) - KST, Date.parse(date) - KST + DAY)), date);
 /** 한 달(YYYY-MM)의 일정. 일정이 있는 날만 담는다 */
-export function plansIn(calendar: ICAL.Component, month: string): Record<string, Plan[]> {
+export function plansIn(calendars: ICAL.Component[], month: string): Record<string, Plan[]> {
   const dates = datesIn(month), from = Date.parse(dates[0]) - KST;
-  const found = between(calendar, from, from + dates.length * DAY);
+  const found = calendars.flatMap(c => between(c, from, from + dates.length * DAY));
   return Object.fromEntries(dates.map(d => [d, dayOf(found, d)] as const).filter(([, plans]) => plans.length));
 }
 
@@ -106,7 +110,7 @@ const examplesOn = (date: string): Plan[] => [
 export async function dayPlans(date: string): Promise<DayPlans> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { state: 'error' };
   if (!supabaseEnabled()) return { state: 'ok', plans: examplesOn(date) };
-  const read = await fromMine(calendar => plansOn(calendar, date));
+  const read = await fromMine(calendars => plansOn(calendars, date));
   return 'value' in read ? { state: 'ok', plans: read.value } : read;
 }
 
@@ -114,17 +118,17 @@ export async function dayPlans(date: string): Promise<DayPlans> {
 export async function monthPlans(month: string): Promise<MonthPlans> {
   if (!isMonth(month)) return { state: 'error' };
   if (!supabaseEnabled()) return { state: 'ok', days: Object.fromEntries(datesIn(month).map(d => [d, examplesOn(d)] as const).filter(([, plans]) => plans.length)) };
-  const read = await fromMine(calendar => plansIn(calendar, month));
+  const read = await fromMine(calendars => plansIn(calendars, month));
   return 'value' in read ? { state: 'ok', days: read.value } : read;
 }
 
-/** 이 계정에 연결한 달력을 읽는다. 실패한 까닭은 주소와 일정 없이 남긴다 */
-async function fromMine<T>(pick: (calendar: ICAL.Component) => T): Promise<{ value: T } | { state: 'off' } | { state: 'error' }> {
+/** 이 계정에 연결한 달력을 모두 읽는다. 하나라도 읽지 못하면 일정이 빠진 채 보이지 않게 error로 답한다. 실패한 까닭은 주소와 일정 없이 남긴다 */
+async function fromMine<T>(pick: (calendars: ICAL.Component[]) => T): Promise<{ value: T } | { state: 'off' } | { state: 'error' }> {
   const account = await getAccount();
-  const url = account ? addressOf(account.kind) : '';
-  if (!url) return { state: 'off' };
+  const urls = account ? addressesOf(account.kind) : [];
+  if (!urls.length) return { state: 'off' };
   try {
-    return { value: pick(await load(url)) };
+    return { value: pick(await Promise.all(urls.map(load))) };
   } catch (e) {
     console.error('[calendar] 달력을 읽지 못했습니다:', e instanceof Error ? e.name : '', e instanceof Error && /^(구글 달력의|달력 응답)/.test(e.message) ? e.message : '');
     return { state: 'error' };

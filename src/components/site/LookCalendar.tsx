@@ -58,10 +58,10 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   const current = plans[month];
   const planned = (d: string) => (current?.state === 'ok' ? current.days[d] ?? [] : []);
 
-  /** 그날 옷을 맞출 일정 하나: 주인이 고른 것, 없으면 첫 특별한 날. 옷은 하루에 한 번 입으므로 칸에는 이것만 적는다 */
+  /** 그날 옷을 맞출 일정 하나: 주인이 고른 것, 없으면 첫 특별한 날, 그것도 없으면 첫 일정. 옷은 하루에 한 번 입으므로 칸에는 이것만 적는다 */
   const mainOf = (d: string) => {
     const list = planned(d), picked = planKeys(list).indexOf(days[d]?.plan ?? '');
-    return list[picked] ?? list.find(p => isSpecial(p.title));
+    return list[picked] ?? list.find(p => isSpecial(p.title)) ?? list[0];
   };
 
   const loadMonth = (m: string) => {
@@ -70,7 +70,7 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   };
   // 일정이 있는 날은 늘, 없는 날은 예보가 있는 보름 안에만 날씨를 찾는다. 달력을 펼쳐 그달 일정을 받은 뒤에 묻는다
   const ahead = (Date.parse(date) - Date.parse(today)) / 86_400_000;
-  const main = mainOf(date) ?? planned(date)[0];
+  const main = mainOf(date);
   const region = regionOf(main?.place ?? ''), wkey = `${date} ${region}`;
   const wants = !!current && !(wkey in weather) && (planned(date).length > 0 || (ahead >= 0 && ahead < 15));
   useEffect(() => {
