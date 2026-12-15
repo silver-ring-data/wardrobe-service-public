@@ -360,6 +360,50 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   } catch (e) { return failure(e); }
 }
 
+/** 착샷 수정에서 지난 착샷의 의뢰로부터 이어 쓰는 값 (촬영 조건 · 옷 · 메모) */
+const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'hair', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather', 'memo'] as const;
+
+/**
+ * 착샷 수정 (상담 첫 메뉴의 「착샷 수정」): 고른 착샷을 기준(input.base)으로 고칠 점(input.fix)만 반영하는 새 착샷 의뢰를 넣는다.
+ * job: 상담에서 받은 착샷 의뢰, look_id: 갤러리 코디. 촬영 조건 · 옷은 그 착샷의 의뢰에서 이어 쓴다(갤러리 코디는 그 착샷을 만든 의뢰를 찾고, 없으면 기본 조건).
+ * 기준 사진은 복사해 쓴다: 의뢰를 지우거나 다시 맡길 때 기준 사진을 지우므로(dropBase) 원래 착샷 · 갤러리 사진이 지워지지 않게 한다.
+ * 갤러리 코디이거나 이미 갤러리에 실린 착샷이면 look_id를 남겨, 새 착샷을 저장할 때 그 코디의 착샷을 바꾼다
+ */
+export async function requestShotFix(p: { job?: number; look_id?: string; fix: string; consult?: number }): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const fix = String(p.fix ?? '').trim().slice(0, 600);
+  if (!fix) return { ok: false, error: '고칠 점을 적어 주세요.' };
+  try {
+    const db = await ownedDb();
+    let image: string | undefined, lookId: string | undefined, src: AiJob | undefined;
+    let look: { title?: string; item_ids?: number[]; extras?: unknown } | undefined;
+    if (p.job) {
+      const j = await getJob(p.job);
+      const r = j.result as LookImageResult | null;
+      if (j.kind !== 'look_image' || j.status !== 'done' || !r?.image) return { ok: false, error: '고칠 수 있는 착샷이 아니에요.' };
+      src = j; image = r.image; lookId = r.look_id ?? (typeof j.input.look_id === 'string' ? j.input.look_id : undefined);
+    } else if (p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id)) {
+      const { data } = await db.from('outfits').select('id,title,item_ids,extras,image').eq('id', p.look_id).maybeSingle();
+      if (!data?.image) return { ok: false, error: '착샷이 있는 코디를 골라 주세요.' };
+      image = data.image; lookId = data.id; look = data;
+      src = (await listJobs(80)).find(j => j.kind === 'look_image' && ((j.result as LookImageResult | null)?.look_id === data.id || j.input.look_id === data.id));
+    } else return { ok: false, error: '고칠 착샷을 골라 주세요.' };
+    if (!image) return { ok: false, error: '고칠 착샷을 골라 주세요.' };
+    const base = db.path('products/looks/', `fix-${Date.now()}.webp`);
+    const cp = await db.files.copy(image, base);
+    if (cp.error) return { ok: false, error: '기준으로 삼을 착샷 사진을 찾지 못했어요.' };
+    const kept = src ? Object.fromEntries(SHOT_KEEP.filter(k => src.input[k] != null && src.input[k] !== '').map(k => [k, src.input[k]])) : {};
+    let shot: Record<string, unknown> = kept;
+    if (!src) {
+      const face = await getModelFace();
+      const extras = cleanExtras(look?.extras);
+      shot = { title: look?.title || '갤러리 코디', item_ids: look?.item_ids ?? [], ...(extras.length ? { extras } : {}), model: face ? 'face' : 'faceless', hair: 'auto', background: 'studio', ...(face ? { face } : {}) };
+    }
+    const id = await createJob('look_image', { ...shot, ...consultOf(p.consult), base, fix, ...(lookId ? { look_id: lookId } : {}) });
+    return { ok: true, id };
+  } catch (e) { return failure(e); }
+}
+
 /**
  * 완성된 착샷을 룩북에 싣는다. 착샷은 저절로 실리지 않고, 주인이 보고 이 버튼을 눌러야 실린다.
  * 룩북 코디에서 시작한 착샷(input.look_id)이면 그 코디의 착샷을 바꾸고, 아니면 새 코디(옷·착샷·스타일리스트 한마디)로 싣는다.
