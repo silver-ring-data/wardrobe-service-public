@@ -6,6 +6,14 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-16 날씨 안내판 등 (브랜치 `feat/entrance-glow`)
+
+지우기 직전 커밋: `1415e93`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `public/interiors/entrance-weather-board-v1-lit.webp` | 입구 날씨 안내판 | 안내판 위 등과 빛줄기 | 아이보리 종이 면이 빛나는 것으로 바꿨다(`.plan-board-light`) |
+
 ## 2026-12-16 입구 그림 정리 (브랜치 `feat/entrance-night`)
 
 지우기 직전 커밋: `bb919ed`.

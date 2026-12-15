@@ -286,14 +286,16 @@ export function WeatherBoard() {
     <span className="plan-board" role="img" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도` : '날씨 안내판'}>
       <img src={`${ART}entrance-weather-board-v1.webp`} alt="" draggable={false} />
       {w?.sky === '눈' && <img src={`${ART}entrance-weather-board-v1-snow.webp`} alt="" draggable={false} />}
-      {w && <span className="plan-board-text" aria-hidden>
+    </span>
+    {/* 종이 면: 안에서 불이 켜지는 아이보리 면으로 본다. 장면의 어둡기를 받지 않도록 안내판 밖에 같은 자리로 겹치고, 불 켜는 때에만 면이 빛난다 */}
+    <span className="plan-board plan-board-face" aria-hidden>
+      <span className="plan-board-light" />
+      {w && <span className="plan-board-text">
         <small>{w.place}</small>
         <span><img src={`${ART}entrance-weather-icon-${ICON[w.sky] ?? 'cloudy'}-v1.webp`} alt="" draggable={false} />{w.sky}</span>
         <b>{w.temp}°</b>
       </span>}
     </span>
-    {/* 안내판 등 불빛: 장면의 어둡기를 받지 않도록 안내판 밖에 같은 자리로 겹친다 (불 켜는 때에만 CSS로 보인다) */}
-    <img className="plan-board plan-lit" src={`${ART}entrance-weather-board-v1-lit.webp`} alt="" aria-hidden loading="lazy" draggable={false} />
   </>);
 }
 
