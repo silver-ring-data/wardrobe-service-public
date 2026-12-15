@@ -113,6 +113,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const inBook = book ? book.look_ids.map(id => lookById.get(id)).filter((l): l is StoredLook => !!l) : shown;
   const bookTitle = book?.title ?? 'All Looks';
   const cover = book ? inBook[0] : shown.find(inWindow) ?? shown[0];
+  // 벽 액자: 표지와 겹치지 않는 룩 하나. 진열창에 고른 룩을 먼저, 없으면 가장 최근 룩
+  const framed = shown.filter(inWindow).find(l => l.id !== cover?.id) ?? shown.find(l => l.id !== cover?.id);
   const indexCount = indexSpreads(inBook.length);
   const firstLook = CONTENTS + indexCount;
   const lastSpread = Math.max(CONTENTS, firstLook + inBook.length - 1);
@@ -359,6 +361,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
           itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => shot.open({ look_id: l.id, title: l.title, item_ids: itemsOf(l).map(it => it.id) })} />
         {shown.length ? <div className="mag-stage">
+          {/* 오브제 위 벽에 건 액자. 누르면 그 룩을 펼친다 */}
+          {framed && <button type="button" className="salon-frame" onClick={() => openAt(framed.id)} aria-label={`벽에 건 룩 ${framed.title} 펼치기`} title={framed.title}>
+            <img src={framed.src!} alt="" />
+          </button>}
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
             <img className="salon-vase" src="/interiors/salon-objet-vase-v2.webp" alt="" width={420} height={1120} />

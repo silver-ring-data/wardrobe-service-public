@@ -38,6 +38,11 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .lectern{position:absolute;z-index:1;bottom:0;left:var(--lectern-x);isolation:isolate;width:calc(2 * var(--page-w));padding-bottom:calc(var(--base) + var(--ledge) - 4px)}
 /* 실사 오브제: 화병이 뒤, 디퓨저가 앞 오른쪽에 조금 겹친다. 높이는 잡지 쪽 높이의 .6배·.3배이며 원본 재질을 유지한다. */
 .salon-objet{position:absolute;bottom:0;left:calc(var(--lectern-x) - var(--objet-gap) - var(--objet-w));width:var(--objet-w);height:calc(var(--page-h) * .6);pointer-events:none}
+/* 벽 액자: 오브제 위 빈 벽. 그림 salon-frame-v1(400×520)의 착샷 창은 x38 y44 폭324 높이432로 투명하다 */
+.salon-frame{position:absolute;bottom:calc(var(--page-h) * .9);left:calc(var(--lectern-x) - var(--objet-gap) - var(--objet-w) - 12px);width:calc(var(--page-h) * .26);aspect-ratio:400/520;padding:0;border:0;background:none;cursor:pointer;filter:var(--scene) drop-shadow(4px 8px 8px rgb(58 38 20 / .22))}
+.salon-frame::after{content:'';position:absolute;inset:0;background:url('/interiors/salon-frame-v1.webp') 0 0 / 100% 100% no-repeat}
+.salon-frame img{position:absolute;left:9.5%;top:8.46%;width:81%;height:83.08%;object-fit:cover;object-position:50% 20%}
+.salon-frame:focus-visible{outline:1px solid var(--wood);outline-offset:4px}
 /* 그림은 배치 폭(--objet-w)보다 크게 두어 왼쪽 여백과 독서대 쪽으로 조금 넘친다(잡지를 더 줄이지 않는다) */
 .salon-objet img{position:absolute;bottom:0;display:block;width:auto;filter:var(--scene) var(--contact) var(--cast)}
 .salon-vase{left:-28px;height:calc(var(--page-h) * .84)}
