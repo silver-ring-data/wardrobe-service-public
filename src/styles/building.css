@@ -334,10 +334,46 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud { opacity: .85; }
 .entrance-plan[data-sky=rain] .plan-ground { background-image: url(/interiors/entrance-paving-wet-tile-v1.webp); }
 .plan-weather { display: contents; }
-/* 쌓인 눈: 눈 오는 날에만 덧그림(.plan-snow)을 보이고, 돌바닥 · 화단 · 울타리는 눈 덮인 타일을 겹치며, 나무는 잎을 빼고 겨울 줄기로 바꾼다 */
-.plan-snow, .plan-tree img.is-winter { display: none; }
-.entrance-plan[data-sky=snow] .plan-snow, .entrance-plan[data-sky=snow] .plan-tree img.is-winter { display: block; }
-.entrance-plan[data-sky=snow] .plan-tree img:not(.is-winter) { display: none; }
+/* 쌓인 눈: 눈 오는 날에만 덧그림(.plan-snow)을 보이고, 돌바닥 · 화단 · 울타리는 눈 덮인 타일을 겹친다 */
+.plan-snow { display: none; }
+.entrance-plan[data-sky=snow] .plan-snow { display: block; }
+/* 계절 나무(data-s): 계절은 화면이 열린 뒤에 정해지므로(data-season) 그 전에는 줄기만 보인다. 봄 · 여름 · 가을은 그 계절 잎, 겨울과 눈 오는 날은 잎 없는 겨울 줄기(눈 오는 날은 눈을 얹는다) */
+.entrance-plan:not([data-season]) .plan-tree img[data-s=summer] { display: none; }
+.plan-tree img:is([data-s=spring], [data-s=autumn], [data-s=winter], [data-s=snow]) { display: none; }
+.entrance-plan[data-season=spring] .plan-tree img[data-s=summer], .entrance-plan[data-season=autumn] .plan-tree img[data-s=summer] { display: none; }
+.entrance-plan[data-season=spring] .plan-tree img[data-s=spring], .entrance-plan[data-season=autumn] .plan-tree img[data-s=autumn] { display: block; }
+.entrance-plan:is([data-season=winter], [data-sky=snow]) .plan-tree img:is([data-s=trunk], [data-s=summer], [data-s=spring], [data-s=autumn]) { display: none; }
+.entrance-plan:is([data-season=winter], [data-sky=snow]) .plan-tree img[data-s=winter], .entrance-plan[data-sky=snow] .plan-tree img[data-s=snow] { display: block; }
+/* 가을 돌바닥의 낙엽 (비 오는 날은 젖은 바닥 위에) */
+.entrance-plan[data-season=autumn] .plan-ground { background-image: url(/interiors/entrance-paving-leaves-tile-v1.webp), url(/interiors/entrance-paving-tile-v1.webp); }
+.entrance-plan[data-season=autumn][data-sky=rain] .plan-ground { background-image: url(/interiors/entrance-paving-leaves-tile-v1.webp), url(/interiors/entrance-paving-wet-tile-v1.webp); }
+/* 밤 불빛(.plan-lit): 불 켜는 때(data-lamps)에만 보이고, 장면의 어둡기를 받지 않고 둘레로 은은하게 번진다 */
+.plan-lit { display: none; }
+.entrance-plan[data-lamps] .plan-lit { display: block; }
+.plan-building > img.plan-lit { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 .7cqh rgb(255 228 176 / .55)); }
+.plan-prop.plan-lit { filter: drop-shadow(0 0 1cqh rgb(255 226 170 / .8)); }
+.plan-board.plan-lit { width: auto; filter: drop-shadow(0 0 .8cqh rgb(255 228 176 / .7)); pointer-events: none; }
+.plan-clock.plan-clock-lit { width: auto; filter: drop-shadow(0 0 1.2cqh rgb(255 232 186 / .85)); }
+/* 비 오는 날 단단한 면에 튀는 빗방울: 세 장을 차례로 잠깐 보이고 쉰다 */
+.plan-splash { position: absolute; width: 5cqh; aspect-ratio: 2 / 1; translate: -50% 0; pointer-events: none; filter: contrast(1.5) brightness(1.15) drop-shadow(0 .12cqh .1cqh rgb(50 60 80 / .45)); }
+.plan-splash img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: 1.6s linear infinite; }
+.plan-splash img.is-a { animation-name: plan-splash-a; }
+.plan-splash img.is-b { animation-name: plan-splash-b; }
+.plan-splash img.is-c { animation-name: plan-splash-c; }
+@keyframes plan-splash-a { 0%, 9% { opacity: 1; } 10%, 100% { opacity: 0; } }
+@keyframes plan-splash-b { 0%, 9% { opacity: 0; } 10%, 19% { opacity: 1; } 20%, 100% { opacity: 0; } }
+@keyframes plan-splash-c { 0%, 19% { opacity: 0; } 20%, 31% { opacity: .85; } 32%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .plan-splash { display: none; } }
+/* 작업자 넷의 집: 건물 뒤 뒷줄, 아래쪽은 울타리 · 화단에 가린다 */
+.plan-house { position: absolute; bottom: calc(var(--base) + 4cqh); height: 13cqh; width: auto; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--cast); pointer-events: none; }
+.plan-house.plan-lit { filter: brightness(1.25) drop-shadow(0 0 .6cqh rgb(255 222 160 / .75)); }
+/* 작업실이 닫혔을 때 입구를 오가는 작업자: 걷는 두 장 · 선 자세 중 하나만 보이고, 왼쪽으로 갈 때는 뒤집는다 */
+.plan-staff { position: absolute; height: 7cqh; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
+.plan-staff[data-left] { scale: -1 1; }
+.plan-staff img { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.plan-staff[data-pose=a] img.is-walk-a, .plan-staff[data-pose=b] img.is-walk-b, .plan-staff[data-pose=stand] img.is-stand { display: block; }
+/* 비 · 눈 오는 날의 무거운 회색 구름 (큰 구름 자리를 바꾼다) */
+.entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud.is-b { --w: 500; --h: 200; background: url(/interiors/entrance-cloud-grey-v1.webp) center / contain no-repeat; opacity: .62; }
 .plan-prop.plan-snow { filter: var(--scene); }
 .plan-building > img.plan-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
 .entrance-plan[data-sky=snow] .plan-ground { background-image: url(/interiors/entrance-paving-snow-tile-v1.webp); }
