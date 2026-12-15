@@ -5,7 +5,7 @@
 // 장면 전체의 날씨(흐린 하늘 · 비 · 눈)와 하늘빛(새벽 · 노을 · 밤, entrance-light.ts)은 WeatherScene이 입구에 달아 CSS로 바꾼다.
 // 계절(봄 · 여름 · 가을 · 겨울)은 브라우저 날짜의 달로 정하고, 나무 잎과 가을 낙엽을 바꾼다.
 // 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각 · 계절 · 작업실 상태와 상관없이 장면을 바꿔 볼 수 있게 한다.
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
@@ -49,6 +49,11 @@ function useScene() {
   const season = e.season ?? (now ? seasonOf(now) : null);
   return { w, at, season, light: at == null ? null : lightAt(at, rise, set) };
 }
+/** 불 켜는 때(해 지기 10분 전 ~ 해 뜬 뒤 10분)인지. 화면이 열리기 전에는 null (작업자가 낮 · 밤에 따라 나온다) */
+export function useLamps(): boolean | null {
+  const { light } = useScene();
+  return light ? light.lamps : null;
+}
 /** 지금 시각. 화면이 열리기 전에는 null */
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);
@@ -73,13 +78,14 @@ export function ParkClock() {
     <span className="plan-clock" aria-hidden>
       <img src={`${ART}entrance-parkclock-v1.webp`} alt="" draggable={false} />
       {w?.sky === '눈' && <img src={`${ART}entrance-parkclock-v1-snow.webp`} alt="" draggable={false} />}
-      {now && <span className="plan-clock-hands">
-        <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
-        <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
-      </span>}
     </span>
     {/* 문자판 불빛은 장면의 어둡기를 받지 않도록 시계 밖에 같은 자리로 겹친다 */}
     {light?.lamps && <img className="plan-clock plan-clock-lit" src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" aria-hidden draggable={false} />}
+    {/* 바늘은 불빛 위에 둔다 (밤에도 보이게) */}
+    {now && <span className="plan-clock plan-clock-top" aria-hidden><span className="plan-clock-hands">
+      <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
+      <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
+    </span></span>}
   </>);
 }
 
@@ -169,26 +175,75 @@ function Puddles() {
 }
 
 /**
- * 빗방울이 튀는 자리 (장면 가운데에서 가로 x, 건물 밑변에서 위로 y, 모두 cqh). 건물 차양 윗면 · 처마 돌림띠 · 창 꽃 상자,
- * 가로등 머리, 벤치 등받이, 날씨 안내판 · 시계 머리에 흩어 둔다. 세 장(닿음 → 왕관 → 잦아듦)을 자리마다 엇갈려 돌린다
+ * 빗방울이 튀는 자리: 단단한 면의 윗가장자리 [가로 가운데, 폭, 높이] (장면 가운데에서 가로 x, 건물 밑변에서 위로 y, 모두 cqh).
+ * 건물 차양 윗면 · 처마 돌림띠 · 창 꽃 상자, 가로등 머리, 벤치 등받이, 날씨 안내판 · 시계 머리
  */
-const SPLASHES: [number, number][] = [
-  // 차양 윗면 (건물 아래에서 18.1cqh)
-  [-18, 18.1], [-11, 18.1], [-4, 18.1], [3, 18.1], [10, 18.1], [17, 18.1],
-  // 2 · 3 · 4층 창 꽃 상자
-  [-10.4, 22], [0.5, 22], [11.2, 22], [-10.4, 33.4], [11.2, 33.4], [0.5, 44.8], [-10.4, 56], [11.2, 56],
-  // 처마 돌림띠 (옥상 난간 아래)
-  [-23.5, 66.8], [-8, 66.8], [8, 66.8], [23.5, 66.8],
-  // 가로등 머리 · 벤치 등받이 · 안내판 · 시계
-  [-28.9, 23.2], [29.1, 23.2], [-44.5, 7.6], [-36.5, 7.6], [36.5, 7.6], [44.5, 7.6], [-54.8, 10.2], [-67, 32.6],
+const EDGES: [number, number, number][] = [
+  [0, 36, 18.1],
+  [-10.4, 6, 22], [0.5, 6, 22], [11.2, 6, 22], [-10.4, 6, 33.4], [0.5, 6, 33.4], [11.2, 6, 33.4], [-10.4, 6, 44.8], [0.5, 6, 44.8], [11.2, 6, 44.8], [-10.4, 6, 56], [0.5, 6, 56], [11.2, 6, 56],
+  [0, 50, 66.8],
+  [-28.9, 3, 23.2], [29.1, 3, 23.2], [-40.5, 11, 7.6], [40.5, 11, 7.6], [-54.8, 9, 10.2], [-67, 4, 32.6],
 ];
+/** 건물 밑변의 높이(장면 아래에서, cqh). building.css의 --base와 같다 */
+const BASE = 12;
 
-function Splashes() {
-  return SPLASHES.map(([x, y], i) => (
-    <span key={i} className="plan-splash" style={{ left: `calc(50% + ${x}cqh)`, bottom: `calc(var(--base) + ${y}cqh)`, animationDelay: `${-((i * 0.37) % 1.6).toFixed(2)}s` } as CSSProperties}>
-      {(['a', 'b', 'c'] as const).map(k => <img key={k} className={`is-${k}`} src={`${ART}entrance-rain-splash-${k}-v1.webp`} alt="" draggable={false} style={{ animationDelay: `${-((i * 0.37) % 1.6).toFixed(2)}s` }} />)}
-    </span>
-  ));
+/**
+ * 튀는 빗방울: 빗방울이 가장자리에 닿으면 작은 물방울 두세 개가 거꾸로(위로) 조금 튀어 올랐다가 떨어진다.
+ * 그림을 쓰지 않고 캔버스에 짧은 선으로 그린다. 폭이 넓은 면일수록 자주 튄다. 움직임 줄이기 설정이면 그리지 않는다
+ */
+function RainSplash({ dark }: { dark: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current, ctx = cv?.getContext('2d');
+    if (!cv || !ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    type Drop = { x: number; y: number; vx: number; vy: number; life: number; max: number };
+    let w = 0, h = 0, raf = 0, last = performance.now(), drops: Drop[] = [];
+    const total = EDGES.reduce((n, e) => n + e[1], 0);
+    const size = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = cv.clientWidth; h = cv.clientHeight;
+      cv.width = w * dpr; cv.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    const step = (now: number) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const u = h / 100;
+      // 1초에 가장자리 폭 1cqh마다 약 1.2번 닿는다
+      const hits = total * 1.2 * dt;
+      for (let n = Math.floor(hits) + Number(Math.random() < hits % 1); n > 0; n--) {
+        let r = Math.random() * total, e = EDGES[0];
+        for (const x of EDGES) { if ((r -= x[1]) <= 0) { e = x; break; } }
+        const x = w / 2 + (e[0] + (Math.random() - 0.5) * e[1]) * u, y = h - (BASE + e[2]) * u;
+        for (let k = 2 + Math.floor(Math.random() * 2); k > 0; k--) {
+          const max = 0.25 + Math.random() * 0.2;
+          drops.push({ x, y, vx: (Math.random() - 0.5) * 14 * u, vy: -(10 + Math.random() * 10) * u, life: 0, max });
+        }
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = dark ? 'rgb(225 232 244 / .9)' : 'rgb(78 92 116 / .85)';
+      ctx.lineWidth = Math.max(1.2, u * 0.16);
+      drops = drops.filter(d => {
+        d.life += dt;
+        if (d.life >= d.max) return false;
+        d.vy += 120 * u * dt;
+        const px = d.x, py = d.y;
+        d.x += d.vx * dt; d.y += d.vy * dt;
+        ctx.globalAlpha = 1 - (d.life / d.max) ** 2;
+        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(d.x + (d.x - px) * 2, d.y + (d.y - py) * 2); ctx.stroke();
+        return true;
+      });
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(step);
+    };
+    const ro = new ResizeObserver(size);
+    ro.observe(cv);
+    size();
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [dark]);
+  return <canvas ref={ref} className="plan-splashes" />;
 }
 
 /**
@@ -216,7 +271,7 @@ export function WeatherScene() {
       {sky === 'rain' && <>
         <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
         <Puddles />
-        <Splashes />
+        <RainSplash dark={lamps} />
         <span className="plan-fall is-rain" />
       </>}
       {sky === 'snow' && <SnowFall />}
