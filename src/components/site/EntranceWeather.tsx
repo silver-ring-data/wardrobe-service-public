@@ -3,12 +3,13 @@
 // 시계 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
 // 해 질 녘부터 해 뜬 직후까지는 시계 문자판 · 가로등에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
 // 장면 전체의 날씨(흐린 하늘 · 비 · 눈)와 하늘빛(새벽 · 노을 · 밤, entrance-light.ts)은 WeatherScene이 입구에 달아 CSS로 바꾼다.
-// 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각과 상관없이 날씨와 때를 바꿔 볼 수 있게 한다.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+// 계절(봄 · 여름 · 가을 · 겨울)은 브라우저 날짜의 달로 정하고, 나무 잎과 가을 낙엽을 바꾼다.
+// 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각 · 계절 · 작업실 상태와 상관없이 장면을 바꿔 볼 수 있게 한다.
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { entranceWeather } from '@/app/entrance-actions';
 import type { NowWeather } from '@/lib/weather';
-import { lightAt, previewNow, PREVIEW_TIMES, type PreviewTime } from './entrance-light';
+import { lightAt, previewNow, PREVIEW_TIMES, seasonOf, type PreviewTime, type Season } from './entrance-light';
 
 const ART = '/interiors/';
 let asked: Promise<NowWeather | null> | null = null;
@@ -21,6 +22,12 @@ const listeners = new Set<() => void>();
 const setPreview = (p: Preview) => { preview = p; listeners.forEach(f => f()); };
 const subscribe = (f: () => void) => { listeners.add(f); return () => { listeners.delete(f); }; };
 const usePreview = () => useSyncExternalStore(subscribe, () => preview, () => null);
+/** 미리보기에서 바꾸는 계절 · 작업실 상태. null이면 실제 값을 따른다. 날씨 미리보기와 같은 구독을 쓴다 */
+type Extra = { season: Season | null; closed: boolean | null };
+let extra: Extra = { season: null, closed: null };
+const setExtra = (e: Partial<Extra>) => { extra = { ...extra, ...e }; listeners.forEach(f => f()); };
+const NO_EXTRA: Extra = { season: null, closed: null };
+export const useExtraPreview = () => useSyncExternalStore(subscribe, () => extra, () => NO_EXTRA);
 /** 미리보기 날씨마다 보일 예시 기온 */
 const SAMPLE_TEMP: Record<string, number> = { 맑음: 18, 구름: 14, 비: 11, 눈: -2 };
 
@@ -35,11 +42,12 @@ function useRealWeather() {
  * w는 받기 전 · 받지 못했으면 null, at · light는 화면이 열리기 전에는 null
  */
 function useScene() {
-  const real = useRealWeather(), p = usePreview(), now = useNow();
+  const real = useRealWeather(), p = usePreview(), now = useNow(), e = useExtraPreview();
   const rise = real?.rise ?? null, set = real?.set ?? null;
   const w: NowWeather | null = p ? { place: real?.place ?? '서울', sky: p.sky, temp: SAMPLE_TEMP[p.sky] ?? real?.temp ?? 0, day: true, rise, set } : real;
   const at = now ? (p ? previewNow(p.time, now.getTime(), rise, set) : now.getTime()) : null;
-  return { w, at, light: at == null ? null : lightAt(at, rise, set) };
+  const season = e.season ?? (now ? seasonOf(now) : null);
+  return { w, at, season, light: at == null ? null : lightAt(at, rise, set) };
 }
 /** 지금 시각. 화면이 열리기 전에는 null */
 function useNow() {
@@ -61,17 +69,18 @@ export function ParkClock() {
   const now = at == null ? null : new Date(at);
   const hour = now ? ((now.getHours() % 12) + now.getMinutes() / 60) * 30 : 0;
   const minute = now ? (now.getMinutes() + now.getSeconds() / 60) * 6 : 0;
-  return (
+  return (<>
     <span className="plan-clock" aria-hidden>
       <img src={`${ART}entrance-parkclock-v1.webp`} alt="" draggable={false} />
-      {light?.lamps && <img src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" draggable={false} />}
       {w?.sky === '눈' && <img src={`${ART}entrance-parkclock-v1-snow.webp`} alt="" draggable={false} />}
       {now && <span className="plan-clock-hands">
         <img className="plan-clock-hand is-hour" src={`${ART}entrance-parkclock-hand-hour-v1.webp`} alt="" draggable={false} style={{ rotate: `${hour}deg` }} />
         <img className="plan-clock-hand is-minute" src={`${ART}entrance-parkclock-hand-minute-v1.webp`} alt="" draggable={false} style={{ rotate: `${minute}deg` }} />
       </span>}
     </span>
-  );
+    {/* 문자판 불빛은 장면의 어둡기를 받지 않도록 시계 밖에 같은 자리로 겹친다 */}
+    {light?.lamps && <img className="plan-clock plan-clock-lit" src={`${ART}entrance-parkclock-v1-lit.webp`} alt="" aria-hidden draggable={false} />}
+  </>);
 }
 
 /**
@@ -160,11 +169,35 @@ function Puddles() {
 }
 
 /**
- * 장면 전체의 날씨 · 하늘빛: 입구(부모)에 data-sky(clear · cloudy · rain · snow), 어두울 때 data-night, 하늘빛 변수(--tint-top 등)를 달고,
+ * 빗방울이 튀는 자리 (장면 가운데에서 가로 x, 건물 밑변에서 위로 y, 모두 cqh). 건물 차양 윗면 · 처마 돌림띠 · 창 꽃 상자,
+ * 가로등 머리, 벤치 등받이, 날씨 안내판 · 시계 머리에 흩어 둔다. 세 장(닿음 → 왕관 → 잦아듦)을 자리마다 엇갈려 돌린다
+ */
+const SPLASHES: [number, number][] = [
+  // 차양 윗면 (건물 아래에서 18.1cqh)
+  [-18, 18.1], [-11, 18.1], [-4, 18.1], [3, 18.1], [10, 18.1], [17, 18.1],
+  // 2 · 3 · 4층 창 꽃 상자
+  [-10.4, 22], [0.5, 22], [11.2, 22], [-10.4, 33.4], [11.2, 33.4], [0.5, 44.8], [-10.4, 56], [11.2, 56],
+  // 처마 돌림띠 (옥상 난간 아래)
+  [-23.5, 66.8], [-8, 66.8], [8, 66.8], [23.5, 66.8],
+  // 가로등 머리 · 벤치 등받이 · 안내판 · 시계
+  [-28.9, 23.2], [29.1, 23.2], [-44.5, 7.6], [-36.5, 7.6], [36.5, 7.6], [44.5, 7.6], [-54.8, 10.2], [-67, 32.6],
+];
+
+function Splashes() {
+  return SPLASHES.map(([x, y], i) => (
+    <span key={i} className="plan-splash" style={{ left: `calc(50% + ${x}cqh)`, bottom: `calc(var(--base) + ${y}cqh)`, animationDelay: `${-((i * 0.37) % 1.6).toFixed(2)}s` } as CSSProperties}>
+      {(['a', 'b', 'c'] as const).map(k => <img key={k} className={`is-${k}`} src={`${ART}entrance-rain-splash-${k}-v1.webp`} alt="" draggable={false} style={{ animationDelay: `${-((i * 0.37) % 1.6).toFixed(2)}s` }} />)}
+    </span>
+  ));
+}
+
+/**
+ * 장면 전체의 날씨 · 하늘빛: 입구(부모)에 data-sky(clear · cloudy · rain · snow), 어두울 때 data-night, 불 켜는 때 data-lamps,
+ * 계절 data-season(spring · summer · autumn · winter), 하늘빛 변수(--tint-top 등)를 달고,
  * 비 · 눈 내리는 층, 젖은 건물 덧그림, 불 켜는 때의 가로등 불빛을 그린다
  */
 export function WeatherScene() {
-  const { w, light } = useScene();
+  const { w, light, season } = useScene();
   const ref = useRef<HTMLSpanElement>(null);
   const sky = w ? ICON[w.sky] ?? 'cloudy' : null;
   const lamps = !!light?.lamps, vars = light?.vars;
@@ -173,14 +206,17 @@ export function WeatherScene() {
     if (!el) return;
     if (sky) el.dataset.sky = sky; else delete el.dataset.sky;
     if (light?.dark) el.dataset.night = ''; else delete el.dataset.night;
+    if (lamps) el.dataset.lamps = ''; else delete el.dataset.lamps;
+    if (season) el.dataset.season = season;
     for (const [k, v] of Object.entries(vars ?? {})) el.style.setProperty(k, v);
-  }, [sky, light?.dark, vars]);
+  }, [sky, light?.dark, lamps, season, vars]);
   const night = lamps;
   return (
     <span ref={ref} className="plan-weather" aria-hidden>
       {sky === 'rain' && <>
         <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
         <Puddles />
+        <Splashes />
         <span className="plan-fall is-rain" />
       </>}
       {sky === 'snow' && <SnowFall />}
@@ -191,7 +227,7 @@ export function WeatherScene() {
 
 export function WeatherBoard() {
   const { w } = useScene();
-  return (
+  return (<>
     <span className="plan-board" role="img" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도` : '날씨 안내판'}>
       <img src={`${ART}entrance-weather-board-v1.webp`} alt="" draggable={false} />
       {w?.sky === '눈' && <img src={`${ART}entrance-weather-board-v1-snow.webp`} alt="" draggable={false} />}
@@ -201,10 +237,13 @@ export function WeatherBoard() {
         <b>{w.temp}°</b>
       </span>}
     </span>
-  );
+    {/* 안내판 등 불빛: 장면의 어둡기를 받지 않도록 안내판 밖에 같은 자리로 겹친다 (불 켜는 때에만 CSS로 보인다) */}
+    <img className="plan-board plan-lit" src={`${ART}entrance-weather-board-v1-lit.webp`} alt="" aria-hidden loading="lazy" draggable={false} />
+  </>);
 }
 
 const SKIES = ['맑음', '구름', '비', '눈'] as const;
+const SEASONS: [Season, string][] = [['spring', '봄'], ['summer', '여름'], ['autumn', '가을'], ['winter', '겨울']];
 const TIMES = Object.keys(PREVIEW_TIMES) as PreviewTime[];
 
 /** 실제 지금이 미리보기의 어느 때에 가장 가까운지 (처음 고를 때 이어받는다) */
@@ -215,16 +254,16 @@ function nearestTime(now: number, rise: number | null, set: number | null): Prev
 
 /** 주인 전용 도구: 오른쪽 아래에 컨시어지 리허설로 가는 버튼과 날씨 미리보기를 둔다. 날씨 미리보기 버튼을 누르면 날씨와 때(새벽 · 낮 · 노을 · 저녁 · 밤)를 골라 장면을 바꿔 본다. 저장하지 않으며 다른 화면으로 가면 풀린다 */
 export function WeatherPreview() {
-  const p = usePreview(), real = useRealWeather(), now = useNow();
+  const p = usePreview(), real = useRealWeather(), now = useNow(), e = useExtraPreview();
   const [open, setOpen] = useState(false);
-  useEffect(() => () => setPreview(null), []);
+  useEffect(() => () => { setPreview(null); setExtra({ season: null, closed: null }); }, []);
   // 처음 고를 때는 실제 하늘과 때를 이어받아, 밤에 「비」를 고르면 비 오는 밤이 된다
   const base = p ?? { sky: real?.sky ?? '맑음', time: now ? nearestTime(now.getTime(), real?.rise ?? null, real?.set ?? null) : '낮' };
   const pick = (sky: string) => setPreview({ ...base, sky });
   return (
     <div className="plan-preview" data-open={open || undefined}>
       {open && <div className="plan-preview-panel" role="group" aria-label="날씨 미리보기">
-        <button type="button" className="plan-preview-chip" aria-pressed={!p} onClick={() => setPreview(null)}>지금 날씨</button>
+        <button type="button" className="plan-preview-chip" aria-pressed={!p && !e.season && e.closed == null} onClick={() => { setPreview(null); setExtra({ season: null, closed: null }); }}>지금 날씨</button>
         {SKIES.map(sky => (
           <button key={sky} type="button" className="plan-preview-chip" aria-pressed={p?.sky === sky} onClick={() => pick(sky)}>{sky}</button>
         ))}
@@ -232,6 +271,12 @@ export function WeatherPreview() {
         {TIMES.map(time => (
           <button key={time} type="button" className="plan-preview-chip" aria-pressed={!!p && p.time === time} onClick={() => setPreview({ ...base, time })}>{time}</button>
         ))}
+        <span className="plan-preview-gap" aria-hidden />
+        {SEASONS.map(([k, label]) => (
+          <button key={k} type="button" className="plan-preview-chip" aria-pressed={e.season === k} onClick={() => setExtra({ season: k })}>{label}</button>
+        ))}
+        <span className="plan-preview-gap" aria-hidden />
+        <button type="button" className="plan-preview-chip" aria-pressed={e.closed === true} onClick={() => setExtra({ closed: e.closed === true ? null : true })}>작업실 CLOSED</button>
       </div>}
       <div className="plan-preview-row">
       <Link className="plan-preview-toggle" href="/ai/rehearsal">
