@@ -729,7 +729,7 @@ function RetryForm({ onRetry }: { onRetry: (memo: string) => Promise<unknown> })
 }
 
 /** 내 옷에서 고르기: 종류 탭과 사진 목록 (Apple Messages의 목록 고르기를 참고) */
-const PICK_TABS: [string, string[]][] = [['상의', ['top']], ['하의', ['bottom']], ['원피스', ['dress']], ['아우터', ['outer']], ['신발', ['heels', 'casual']], ['가방', ['bigbag', 'minibag']], ['소품', ['jewel', 'belthat', 'eyewatch', 'scarfleg']]];
+const PICK_TABS: [string, string[]][] = [['상의', ['top']], ['하의', ['bottom']], ['원피스', ['dress']], ['아우터', ['outer']], ['신발', ['heels', 'casual']], ['가방', ['bigbag']], ['소품', ['jewel', 'belthat', 'eyewatch', 'scarfleg']]];
 function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
   wardrobe: Item[]; items: Record<number, ProtoItem>; onPick: (it: Item) => void; onClose: () => void;
   /** 여러 벌 담기(Styling room): 고른 옷을 표시하고, 다 고르면 담는다 */
@@ -2052,7 +2052,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       const extra = fill === 'example' || fill === 'mixed';
       const look = (title: string, k: number) => {
         const ids = [...base];
-        for (const segs of [['top', 'dress'], ['bottom'], ['heels', 'casual'], ['bigbag', 'minibag']]) {
+        for (const segs of [['top', 'dress'], ['bottom'], ['heels', 'casual'], ['bigbag']]) {
           if (fill === 'example' && !ids.length) break;
           const id = wardrobe.filter(w => segs.includes(w.seg) && !ids.includes(w.id) && !isCandidate(w) && items[w.id]?.img)[k]?.id;
           if (id && !ids.some(x => segs.includes(wardrobe.find(w => w.id === x)?.seg ?? ''))) ids.push(id);
