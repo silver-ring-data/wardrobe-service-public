@@ -124,8 +124,10 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
   useEffect(() => {
     const prev = seen.current;
     seen.current = talk == null ? undefined : { talk, depts: depts!, dept, mine: mine!, done: done!, doneDept, said: said! };
-    if (talk == null || !prev || prev.talk !== talk || still.current || !(done! > prev.done && doneDept)) { if (talk != null) at(0, () => setShown(done!)); }
-    if (talk == null || !prev || prev.talk !== talk || still.current) return;
+    // 새 상담(음수 번호)은 첫 일을 맡기는 순간 저장된 번호로 바뀐다. 이것은 같은 상담으로 본다 (첫 일에 토끼가 걷지 않던 것, 이슈 #290)
+    const same = !!prev && (prev.talk === talk || (prev.talk < 0 && talk! > 0));
+    if (talk == null || !same || still.current || !(done! > prev!.done && doneDept)) { if (talk != null) at(0, () => setShown(done!)); }
+    if (talk == null || !prev || !same || still.current) return;
     if (mine! > prev.mine) { at(0, () => setEar(true)); at(EAR_MS, () => setEar(false)); }
     // 답이 붙으면 쓰고 나서 편지를 내민다. 「작성 중」으로 이미 썼으면 바로 내밀고, 답이 바로 붙었으면 잠깐 쓴 뒤에 내민다.
     // 내 말과 답이 함께 붙으면 귀를 기울인 뒤에 시작한다
