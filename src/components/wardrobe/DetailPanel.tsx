@@ -2,7 +2,7 @@
 import { cleanCm, FIT_REF_KEY, isFitRef, measureFields, measuresOf } from '@/lib/measures';
 import { CategoryFields } from './CategoryFields';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ITEM_FLOORS, cat, categoryGroup, colorOf, itemSubtype } from '@/lib/wardrobe';
+import { ITEM_FLOORS, cat, colorOf, itemGroup, itemSubtype, subtypeLabel } from '@/lib/wardrobe';
 import { stylingAttrs, stylingFields } from '@/lib/styling-fields';
 import { AttrColumns, readAttrColumns } from './AttrFields';
 import { isMulti, splitValues, type OptionKey } from '@/lib/attr-options';
@@ -91,7 +91,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
     close.current?.focus();
   };
   const title = <>
-          <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], categoryGroup(it.seg).label, itemSubtype(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
+          <span className="eyebrow">{[ITEM_FLOORS.find(([floor]) => floor === cat(it.seg)?.[2])?.[1], itemGroup(it).label, subtypeLabel(it) || "미분류"].filter(Boolean).join(' / ')}{it.hidden && ' · 삭제됨'}</span>
           <h2 id="detail-title">{it.name}</h2>
   </>;
   const head = <><figure className="detail-photo"><Photo it={it} /></figure>{title}</>;
@@ -189,7 +189,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
         {editing
           ? <WideDialog className="detail-edit-dialog" eyebrow="EDIT" title={it.name} label={it.name + ' 정보 수정'} onClose={() => api.setEditing(null)}>{form}</WideDialog>
           : api.info && (
-            <WideDialog className="detail-info-dialog" eyebrow={[categoryGroup(it.seg).label, itemSubtype(it)].filter(Boolean).join(' / ')} title={it.name} label={it.name + ' 상세 정보'} onClose={() => api.setInfo(false)}>
+            <WideDialog className="detail-info-dialog" eyebrow={[itemGroup(it).label, subtypeLabel(it)].filter(Boolean).join(' / ')} title={it.name} label={it.name + ' 상세 정보'} onClose={() => api.setInfo(false)}>
               <div className="detail-info">
                 <figure className="detail-photo"><Photo it={it} /></figure>
                 <div>{facts}{manage}</div>

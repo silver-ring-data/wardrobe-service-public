@@ -1,6 +1,6 @@
 // 상품컷 생성 규칙 (design/product-image-rules.md를 코드로 옮긴 것). 문서를 고치면 여기도 같이 고친다.
 // 자동 등록 스크립트가 쓰므로 서버 전용 모듈을 불러오지 않는다.
-import { cat, type Seg } from './wardrobe';
+import { accGroupOf, cat, type Seg } from './wardrobe';
 
 const COMMON = [
   '첨부한 참고 사진의 실제 상품을 Maison Eun 옷장용 표준 상품컷으로 만든다. 대상 상품 하나만 담는다. 원본에 다른 상품이 함께 있어도 대상 상품만 담는다.',
@@ -40,8 +40,9 @@ const SEG_RULE: Partial<Record<Seg, string>> = {
   scarfleg: '무늬와 가장자리가 보이도록 세로로 정돈하고 실제 구성과 길이를 보존한다.',
 };
 
-/** 소분류 규칙. 가방은 종류가 여럿일 수 있어(「토트백, 크로스백」) 종류마다의 규칙을 잇는다 */
-const subRule = (subtype?: string) => [...new Set((subtype ?? '').split(/,\s*/).map(s => SUBTYPE_RULE[s.trim()]).filter(Boolean))].join(' ');
+/** 소분류 규칙. 가방은 소분류가 여럿일 수 있어(「토트백, 크로스백」) 소분류마다의 규칙을 잇는다. 4 · 5층 소분류에 규칙이 없으면 중분류 규칙(「볼캡」 → 「모자」)을 쓴다 */
+const subRule = (subtype?: string) => [...new Set((subtype ?? '').split(/,\s*/).map(s => s.trim())
+  .map(s => SUBTYPE_RULE[s] ?? SUBTYPE_RULE[accGroupOf(s)?.base ?? '']).filter(Boolean))].join(' ');
 const SUBTYPE_RULE: Record<string, string> = {
   '점퍼': '지퍼·단추를 잠그고 밑단 시보리는 펴서 정돈한다.',
   '코트': '앞여밈을 잠근다. 롱코트도 밑단까지 다 보이게 한다.',
@@ -81,6 +82,7 @@ const SUBTYPE_RULE: Record<string, string> = {
   '벨트': '버클을 중심에 두고 벨트 끝까지 보이게 느슨한 원형이나 S자로 정돈한다.',
   '스카프': '접어서 세로로 늘어뜨리고 무늬와 술 장식이 보이게 한다.',
   '머플러': '접어서 세로로 늘어뜨리고 무늬와 술 장식이 보이게 한다.',
+  '숄': '접어서 세로로 늘어뜨리고 무늬와 술 장식이 보이게 한다.',
   '양말': '한 켤레를 나란히 세운다.',
   '레그워머': '한 켤레를 나란히 세운다. 아래가 뚫린 통 모양을 유지한다.',
   '스타킹': '사람 없이 허리부터 발끝까지 한 벌을 펼친다. 비침 정도와 안감 색을 원본대로 둔다.',

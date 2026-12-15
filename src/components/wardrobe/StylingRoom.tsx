@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { role, type Item } from '@/lib/wardrobe';
+import { isGroupOnly, role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
 import { useConciergeRequest } from '@/components/site/ConciergeRequest';
@@ -46,10 +46,11 @@ export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zo
 export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW];
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
-  모자: 'hat', '헤어 소품': 'hair', 안경: 'eyes', 선글라스: 'eyes',
+  모자: 'hat', 볼캡: 'hat', 버킷햇: 'hat', 베레모: 'hat', 비니: 'hat', 페도라: 'hat',
+  '헤어 소품': 'hair', 머리띠: 'hair', 헤어핀: 'hair', 집게핀: 'hair', 리본: 'hair', 스크런치: 'hair', 안경: 'eyes', 선글라스: 'eyes',
   귀걸이: 'ears', 귀찌: 'ears', 이어커프: 'ears',
-  초커: 'choker', 목걸이: 'necklace', 스카프: 'scarf', 머플러: 'scarf',
-  벨트: 'belt', 스타킹: 'legwear', 레그워머: 'warmers', 양말: 'legwear',
+  초커: 'choker', 목걸이: 'necklace', 스카프: 'scarf', 머플러: 'scarf', 숄: 'scarf', '스카프 · 머플러': 'scarf',
+  벨트: 'belt', '가죽 벨트': 'belt', '체인 벨트': 'belt', 스타킹: 'legwear', 레그워머: 'warmers', 양말: 'legwear',
   시계: 'wrist', 팔찌: 'wrist', 반지: 'hand',
 };
 
@@ -76,7 +77,7 @@ export function fittingSlot(item: Item): FittingSlot {
     return 'legwear';
   }
   if (subtypeZones[subtype]) return subtypeZones[subtype]!;
-  if (itemRole === 'acc' && (!subtype || subtype === '기타')) for (const [re, slot] of nameZones) if (re.test(item.name)) return slot;
+  if (itemRole === 'acc' && (!subtype || subtype === '기타' || isGroupOnly(subtype))) for (const [re, slot] of nameZones) if (re.test(item.name)) return slot;
   return itemRole;
 }
 type Result = { items: Item[]; added: number[]; reason: string };

@@ -1,7 +1,7 @@
 'use client';
 import { useRef, useState, type CSSProperties } from 'react';
 import { isCandidate } from '@/lib/candidate';
-import { cat, itemSubtype, type Item } from '@/lib/wardrobe';
+import { itemGroup, subtypeLabel, type Item } from '@/lib/wardrobe';
 import { FitPhoto, Photo } from '@/components/wardrobe/ProductImage';
 import { allZones, fittingSlot, fittingZones, zoneOf, type FittingSlot } from '@/components/wardrobe/StylingRoom';
 
@@ -56,7 +56,7 @@ export function useItemPeek() {
   const open = (it: Item) => { setItem(it); requestAnimationFrame(() => ref.current?.showModal()); };
   const a = item?.attrs ?? {};
   const facts = item ? ([
-    ['분류', [cat(item.seg)?.[1], itemSubtype(item)].filter(Boolean).join(' · ')],
+    ['분류', [itemGroup(item).label, subtypeLabel(item)].filter(Boolean).join(' · ')],
     ['색', [a.color, a.point].filter(Boolean).join(' · ')], ['계절', a.season], ['소재', a.material],
     ['핏 · 기장', [a.fit, a.length].filter(Boolean).join(' · ')], ['분위기', a.mood], ['용도', a.tpo], ['옵션', item.option],
   ] as [string, string | undefined][]).filter(([, v]) => v) : [];

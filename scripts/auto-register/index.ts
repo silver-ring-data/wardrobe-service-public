@@ -19,7 +19,7 @@ import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
-import { CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
+import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
 import { shiftTone } from './tone';
@@ -251,7 +251,10 @@ function analysisPrompt(p: AnalysisInput): string {
     '첨부 사진의 옷(또는 잡화)을 개인 옷장 앱 규칙대로 분류해 JSON으로만 답한다.',
     '',
     '[분류]',
-    ...CATS.filter(([seg]) => SEG_KEYS.includes(seg)).map(([seg, label, floor]) => `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 ${isBagSeg(seg) ? '해당하는 것 모두(쉼표로 구분)' : '하나'}`),
+    ...CATS.filter(([seg]) => SEG_KEYS.includes(seg)).map(([seg, label, floor]) => ACC_SEGS.includes(seg)
+      // 4 · 5층은 중분류(괄호 앞) 아래 소분류를 고른다. 소분류를 가릴 수 없으면 중분류 이름을 그대로 쓴다
+      ? `- seg=${seg} (${floor}F ${label}): subtype은 ${ACC_GROUPS.filter(g => g.segs.includes(seg) && g.subs.length).map(g => `${g.label}(${g.subs.join(' / ')})`).join(' · ')}의 괄호 안 소분류 중 하나. 소분류를 가릴 수 없거나 맞는 것이 없으면 중분류 이름(${ACC_GROUPS.filter(g => g.segs.includes(seg) && !g.subs.includes(g.base)).map(g => g.base).join(' / ')})`
+      : `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 ${isBagSeg(seg) ? '해당하는 것 모두(쉼표로 구분)' : '하나'}`),
     '- 셋업은 같은 원단·디자인으로 맞춘 상하의(조끼와 하의 포함)를 함께 산 경우만이다. 상품명의 「세트」만 보고 셋업으로 정하지 않는다.',
     '- 셔츠와 조끼처럼 겹쳐 입는 구성을 한 상품으로 산 경우는 하나의 상품으로 보고, 겉에 보이는 옷 기준으로 분류한다.',
     '- 옷과 함께 판매된 벨트 등 부속품은 따로 분류하지 않고 본품의 디테일로 본다.',
