@@ -17,7 +17,7 @@
 
 - 건물의 그 층(`.plan-spot`)과 양옆 명패(`.plan-note`)는 같은 곳으로 가고, 어느 쪽에 마우스를 올려도 둘이 함께 밝아진다(`:has()`).
 - 옷장 층 이름은 `ITEM_FLOORS`(`src/lib/wardrobe.ts`)와 같다. `#floor-N`은 옷장 화면이 그 층으로 바로 연다.
-- 명패는 지금 한 줄(층 · 이름 · 설명)이다. 두 줄이 들어가는 명패 그림을 GPT에 다시 요청해 두었다(`../wardrobe-handoff/gpt.md`).
+- 명패는 한 줄(층 · 이름 · 설명)이다. 그림은 컨시어지 담당 명패와 같은 결의 통원목 판 `entrance-floor-plaque-oak-v1`(600×120, 2026-12-15)이다.
 
 ## 장면
 
@@ -43,7 +43,6 @@
 |---|---|---|
 | `entrance-boutique-v2-pump` | `entrance-boutique-v2` | 나무(문 · 창틀 · 온실 틀)는 룩북 독서대의 오크, 돌벽은 룩북 하이힐 북엔드의 크림색 |
 | `entrance-lamp-v1-oak` · `entrance-bench-v1-oak` · `entrance-fence-v1-oak` | 각 `-v1` | 청동 · 황동 금속을 짙은 오크 무광으로(벤치 나무 판은 독서대 오크) |
-| `entrance-concierge-plaque-v1-stone` | `entrance-concierge-plaque-v1` | 금색 테두리를 가로등과 같은 무광 오크(색조 .071, 채도 약 .31), 안쪽 판을 건물 돌벽 크림색(색조 .089, 밝기 ×.94)으로. 투명 여백을 잘라 589×118 |
 | `entrance-tree-leaves-{a,b,c}-v4-hedge` | 각 `-v4` | 잎 초록을 화단(`entrance-hedge-v2`)의 올리브 초록과 명암으로 |
 | `entrance-tree-trunk-summer-v2-oak` | `entrance-tree-trunk-summer-v2` | 회색 베이지 줄기를 오크 계열로 |
 

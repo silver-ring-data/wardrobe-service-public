@@ -214,3 +214,11 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 지운 것 | 하던 일 | 지운 이유 |
 |---|---|---|
 | `entrance-clocktower-v1` · `-lit` · `-snow` · `entrance-clocktower-hand-{hour,minute}-v1` | 왼쪽 나무 뒤 먼 곳의 건물형 시계탑 | 멀리 있어 문자판이 잘 보이지 않아, 가로등과 같은 결의 공원 기둥 시계 `entrance-parkclock-v1`로 바꿈 |
+
+## 2026-12-15 그림 교체 (브랜치 `art/dec15-swap`)
+
+| 지운 것 | 하던 일 | 지운 이유 |
+|---|---|---|
+| `entrance-concierge-plaque-v1-stone` | 입구 층 명패(오크 테두리 + 크림 돌 판) | 주인이 컨시어지 명패처럼 통원목으로 바꾸기로 해 `entrance-floor-plaque-oak-v1`로 바꿈 |
+| `consult-working-{pressing,atelier,studio,private}-b-v1` | 준비 중 그림의 두 번째 자세 | 첫 자세를 국소 변형한 판이라 왜곡이 보여 다시 그린 `-b-v2`로 바꿈 |
+| `salon-lectern-{cap-l,tile,cap-r}-v1` | 살롱 독서대 앞턱 | 원본 높이가 28px이라 표시 24px에서 얇아 보여, 높이 48px로 다시 그린 `-v2`로 바꿈 |
