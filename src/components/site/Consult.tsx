@@ -1073,7 +1073,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const c = await saveConsultMessages(null, []).catch(() => null);
     return c?.ok ? c.consult : undefined;
   };
-  const open = (id: number) => { setOpenId(id); setStylistOpen(false); setPicker(null); setText(''); setAttach([]); setNotice(''); if (!live) setDemoTalks(ts => ts.map(t => t.id === id ? { ...t, unread: false } : t)); };
+  /** 새 상담에서 맡기지 못했으면 방금 만든 빈 상담을 지운다 (목록에 빈 상담이 남지 않게, 이슈 #290) */
+  const dropMade = (consult?: number) => { if (openId <= 0 && consult) void deleteConsultAction(consult).catch(() => null); };
+  // 다른 상담으로 옮기면 쓰던 말풍선 · 메모도 닫는다 (새 상담에 따라오지 않게, 이슈 #290)
+  const open = (id: number) => { setOpenId(id); setStylistOpen(false); setPicker(null); setText(''); setAttach([]); setNotice(''); setChatOpen(false); setMemo({ price: '', note: '' }); if (!live) setDemoTalks(ts => ts.map(t => t.id === id ? { ...t, unread: false } : t)); };
   /** 방금 만든 빈 새 상담. 그 상담이 열리기 전에 한 번 더 불려도 하나만 만든다 (열리면 비운다) */
   const madeBlank = useRef<number | null>(null);
   const newTalk = () => {
@@ -1315,7 +1318,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     }
     setSending(false);
     // 맡기지 못했으면 까닭을 말하고 확인 전표를 다시 내민다
-    if (!r.ok) return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] }));
+    if (!r.ok) { dropMade(consult); return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] })); }
     if (r.id == null) {
       // 요청 번호를 돌려받지 못한 경우: 맡김만 알린다 (진행은 목록을 다시 읽으면 보인다)
       patch(t => { const s = markSent(t, at, d, false); return { ...s, msgs: [...s.msgs, { by: 'stylist', at, text: `${DEPTS[FLOWS[d.flow].dept].no} ${DEPTS[FLOWS[d.flow].dept].ko}에 맡겼어요.` }] }; });
@@ -1354,7 +1357,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     // 상담 표가 없고 이어 물을 결과도 없으면 아직 받을 곳이 없다
     if (!consult && !parent) return patch(t => ({ ...t, msgs: [...t.msgs.filter(m => m.by !== 'typing' && m !== wait), { by: 'stylist', at, text: NO_FREE }] }));
     const r = await call(askConcierge(parent, question, consult, critique));
-    if (!r.ok || !r.id) return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing' && m !== wait) }));
+    if (!r.ok || !r.id) { dropMade(consult ?? undefined); return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing' && m !== wait) })); }
     // 묻기 전까지의 대화를 그 질문과 함께 저장한다 (새로고침해도 남는다)
     const s = consult ? await saveConsultMessages(consult, toStore(before), r.id).catch(() => null) : null;
     settle(consult ?? (openId > 0 ? openId : r.id), { job: r.id, saved: s?.ok ? s.last : undefined });
