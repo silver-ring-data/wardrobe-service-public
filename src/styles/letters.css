@@ -259,6 +259,11 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .attach-card .attach-name { font-size: 10px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .attach-card small { font-size: 9px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attach-card .x { position: absolute; top: 2px; right: 2px; border: 0; background: var(--white); color: var(--muted); padding: 0 4px; }
+/* 첨부 종류 딱지: 사진은 네모 테두리, 상품컷은 옅은 면의 둥근 딱지, 링크는 나무색 면, 코디는 나무색 테두리의 둥근 딱지로 모양을 달리한다 */
+.attach-kind { position: absolute; top: 6px; left: 6px; z-index: 1; padding: 1px 6px; font: 500 9px/1.5 'Noto Sans KR', sans-serif; font-style: normal; letter-spacing: .04em; color: var(--ink); background: var(--white); border: 1px solid var(--line); pointer-events: none; }
+.attach-card[data-kind=item] .attach-kind { background: var(--soft); border-color: transparent; border-radius: 999px; }
+.attach-card[data-kind=link] .attach-kind { background: var(--wood); border-color: var(--wood); color: var(--white); }
+.look-attach .attach-kind { border-color: var(--wood); color: var(--wood); border-radius: 999px; }
 
 /* 결과물 카드: 차수 넘기기 · 옷마다 피드백 */
 .item-feedback { margin-top: 10px; padding: 10px 12px; background: var(--white); border: 1px solid var(--wood-light); display: grid; gap: 8px; }
@@ -463,7 +468,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .consult-final .chat-feed, .consult-final .welcome { flex: 1; min-height: 0; }
 /* 대화 끝의 빈 자리: 내용이 짧아도 이번 차례의 시작(내 마지막 말)을 대화 칸 위쪽까지 올릴 수 있게 한다 */
 .consult-final .chat-feed::after { content: ""; flex: none; height: 45vh; }
-.look-attach { display: inline-grid; grid-template-columns: 180px; gap: 4px; background: var(--white); border: 1px solid var(--line); padding: 4px; vertical-align: top; }
+.look-attach { position: relative; display: inline-grid; grid-template-columns: 180px; gap: 4px; background: var(--white); border: 1px solid var(--line); padding: 4px; vertical-align: top; }
 .look-attach-board { height: 225px; display: grid; place-items: center; }
 .look-attach-board .look-board.is-full { height: 100%; border: 0; }
 .look-attach small { font-size: 10px; color: var(--ink); text-align: left; }

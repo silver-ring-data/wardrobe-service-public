@@ -705,13 +705,16 @@ const SOURCES: Attach[] = [
   { kind: 'photo', label: '카키 코튼 필드 재킷', src: JACKETS.cotton },
 ];
 
+/** 첨부 종류 딱지 (이슈 #294): 올린 사진 · 상품 링크 · 옷장의 상품컷 · 코디를 대화에서 구분해 보인다 */
+const ATTACH_KIND: Record<Attach['kind'], string> = { photo: '사진', link: '링크', item: '상품컷', look: '코디' };
+
 function AttachView({ a, onRemove, wardrobe }: { a: Attach; onRemove?: () => void; wardrobe?: Item[] }) {
   const x = onRemove && <button type="button" className="x" aria-label="첨부 빼기" onClick={onRemove}>×</button>;
   // Styling room에서 맞춰 보낸 코디: 말풍선 안에 작은 배치로 보인다
   const look = a.kind === 'look' && a.ids && wardrobe ? a.ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w) : [];
-  if (look.length) return <span className="look-attach"><span className="look-attach-board"><LookBoard items={look} onOpen={() => undefined} full /></span><small>{a.label}</small>{a.extras?.map((e, k) => <ExtraChip key={k} e={e} />)}{x}</span>;
+  if (look.length) return <span className="look-attach"><em className="attach-kind">{ATTACH_KIND.look}</em><span className="look-attach-board"><LookBoard items={look} onOpen={() => undefined} full /></span><small>{a.label}</small>{a.extras?.map((e, k) => <ExtraChip key={k} e={e} />)}{x}</span>;
   // 사진이 있는 첨부(사진 · 내 옷 · 상품 링크)는 사진을 크게, 이름은 그 아래 작게
-  if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><img src={a.src} alt="" referrerPolicy="no-referrer" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
+  if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><em className="attach-kind">{ATTACH_KIND[a.kind]}</em><img src={a.src} alt="" referrerPolicy="no-referrer" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
   if (a.kind === 'link') return <span className="rich-link"><span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
   return <span className={`tag tag-${a.kind}`}>{a.src && <img src={a.src} alt="" />}{a.label}{x}</span>;
 }
