@@ -334,8 +334,12 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       face = p.face ? (await getModelLibrary()).find(f => f.image === p.face) ?? null : await getModelFace();
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
+    // 스튜디오 밖 배경은 맡긴 날의 계절과 사는 곳의 그날 날씨를 담아, 작업자가 배경을 맞춘다 (이슈 #294). 날씨를 못 찾으면 계절만
+    const date = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+    const weather = background === 'studio' ? null : await dayWeather(date, await homeRegion().catch(() => '서울')).catch(() => null);
     const id = await createJob('look_image', {
       ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background,
+      ...(background !== 'studio' ? { date, ...(weather ? { weather: weather.text } : {}) } : {}),
       ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(pose ? { pose } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });

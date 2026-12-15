@@ -1141,7 +1141,17 @@ function framing(job: Job): string {
 }
 
 /** 배경 · 시간대 · 자세. 만들 때와 검수할 때 같은 문구를 쓴다 */
-const shotScene = (job: Job) => `배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자세: ${posePrompt(job.input.pose)}.`;
+const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'];
+/**
+ * 착샷 배경의 계절 · 날씨 (이슈 #294). 스튜디오 밖 배경이면 맡긴 날(input.date)의 계절과 그날 날씨(input.weather)에 맞춘다.
+ * 옷은 바꾸지 않고 배경의 나무 · 하늘 · 빛만 맞춘다. 예전 의뢰(date 없음)는 오늘의 계절을 쓴다
+ */
+const shotSeason = (job: Job) => {
+  if (!job.input.background || job.input.background === 'studio') return '';
+  const month = Number(String(job.input.date ?? new Date(Date.now() + 9 * 3600_000).toISOString()).slice(5, 7));
+  return ` 계절: ${SEASON_OF_MONTH[month - 1] ?? ''}${job.input.weather ? `, 그날 날씨 ${job.input.weather}` : ''}. 배경의 나무 · 하늘 · 빛과 지나가는 사람의 차림을 이 계절과 날씨에 맞춘다(모델이 입은 옷은 바꾸지 않는다).`;
+};
+const shotScene = (job: Job) => `배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${shotSeason(job)}${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자세: ${posePrompt(job.input.pose)}.`;
 
 /** 이미지 도구가 한 번에 받는 참고 사진 수. 넘기면 Codex가 일부만 골라 써서 액세서리 장식 · 옷 색이 빠지거나 달라졌다 */
 const MAX_REFS = 5;
