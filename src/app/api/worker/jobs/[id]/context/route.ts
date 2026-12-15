@@ -45,7 +45,7 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
     // 찜해 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
     const all = await getAllItemsWithHeld();
     const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)
-      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, image: it!.image }));
+      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, bag_strap: it!.attrs.bag_strap, image: it!.image }));
     // 요청 때 고른 얼굴이 있으면 그 얼굴, 없으면 기본 얼굴
     const chosen = job.input.face as { image?: unknown; style?: unknown } | undefined;
     const [body, face] = await Promise.all([bodyProfile(),

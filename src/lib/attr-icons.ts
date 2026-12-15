@@ -126,15 +126,14 @@ const boot = (top: number) => `M6 ${G} C4 ${G - 7} 10 ${G - 10} 20 ${G - 11} L30
 const BOOT: Record<string, IconDef> = Object.fromEntries(([['앵클', 36], ['미들', 26], ['롱', 16], ['니하이', 9], ['사이하이', 3]] as const)
   .map(([k, top]) => [k, { d: `${sole(8)} M44 ${G - 8} L45 ${G} H52 L52 ${G - 8}`, a: boot(top) + ` M32 ${top} H50` }]));
 
-// ── 가방 (앞모습)
+// ── 가방 종류(소분류, 앞모습). 새 옷 넣기 · 고치기 창의 가방 종류 체크에 쓴다
 const BAG: Record<string, IconDef> = {
-  숄더: { d: 'M14 30 H50 L47 56 H17 Z', a: 'M22 30 C22 8 42 8 42 30' },
-  토트: { d: 'M12 26 H52 L50 56 H14 Z', a: 'M22 26 C22 14 30 14 30 26 M34 26 C34 14 42 14 42 26' },
-  크로스: { d: 'M18 36 H46 V56 H18 Z', a: 'M18 38 L8 4 M46 38 L56 4' },
+  숄더백: { d: 'M14 30 H50 L47 56 H17 Z', a: 'M22 30 C22 8 42 8 42 30' },
+  토트백: { d: 'M12 26 H52 L50 56 H14 Z', a: 'M22 26 C22 14 30 14 30 26 M34 26 C34 14 42 14 42 26' },
+  크로스백: { d: 'M18 36 H46 V56 H18 Z', a: 'M18 38 L8 4 M46 38 L56 4' },
   백팩: { d: 'M16 20 C16 12 48 12 48 20 V56 H16 Z M22 40 H42 V52 H22 Z', a: 'M16 24 C24 30 40 30 48 24 M28 12 C28 7 36 7 36 12' },
   클러치: { d: 'M8 24 H56 V48 H8 Z', a: 'M8 24 L32 38 L56 24' },
-  벨트백: { d: 'M14 28 H50 V48 H14 Z M18 34 H46', a: 'M2 36 H14 M50 36 H62' },
-  손목: { d: 'M20 34 H46 V56 H20 Z', a: 'M24 34 C18 18 30 10 34 20 L30 34' },
+  파우치: { d: 'M20 34 H46 V56 H20 Z', a: 'M24 34 C18 18 30 10 34 20 L30 34' },
 };
 
 // ── 무늬: 원단 조각 안에 무늬
@@ -228,7 +227,7 @@ const FIT_BY_KIND: Record<string, Record<string, IconDef>> = { top: TOP_FIT, out
 const LENGTH_BY_KIND: Record<string, Record<string, IconDef>> = { top: TOP_LENGTH, outer: OUTER_LENGTH, dress: DRESS_LENGTH, skirt: SKIRT_LENGTH, pants: PANTS_LENGTH, shorts: SHORTS_LENGTH };
 
 /** 아이콘이 있는 속성 */
-export const ICON_KEYS: OptionKey[] = ['pattern', 'length', 'fit', 'neckline', 'sleeve', 'heel_shape', 'toe_shape', 'boot_height', 'bag_shape'];
+export const ICON_KEYS: OptionKey[] = ['pattern', 'length', 'fit', 'neckline', 'sleeve', 'heel_shape', 'toe_shape', 'boot_height'];
 
 /** 속성 값 → 아이콘. 기장·핏은 옷 종류(상의·스커트 등)에 따라 다르게 그린다 */
 export function iconFor(key: string, value: string | undefined, it?: Pick<Item, 'seg' | 'name' | 'attrs'>): IconDef | null {
@@ -236,7 +235,7 @@ export function iconFor(key: string, value: string | undefined, it?: Pick<Item, 
   const kind = it ? kindOf(it) : 'top';
   const table: Record<string, IconDef> | undefined = {
     pattern: PATTERN, length: LENGTH_BY_KIND[kind], fit: FIT_BY_KIND[kind], neckline: NECK, sleeve: SLEEVE,
-    heel_shape: HEEL, toe_shape: TOE, boot_height: BOOT, bag_shape: BAG,
+    heel_shape: HEEL, toe_shape: TOE, boot_height: BOOT, subtype: BAG,
   }[key];
   return table?.[value] ?? null;
 }

@@ -19,7 +19,7 @@ import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
-import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
+import { CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
 import { shiftTone } from './tone';
@@ -222,14 +222,13 @@ async function codexJson<T>(prompt: string, images: string[], schema: object, cw
 // ── 분석 ─────────────────────────────────────────────
 type Analysis = { seg: Seg; subtype: string; name: string; option: string; attrs: Record<string, string>; details: string[]; unseen: string[]; review_reason: string };
 
-const ALL_SUBTYPES = [...new Set(Object.values(SUBTYPES).flat())];
 const ATTR_KEYS = [...OPTION_KEYS, ...FREE_KEYS, ...MEASURE_KEYS, 'notes'];
 const ANALYSIS_SCHEMA = {
   type: 'object', additionalProperties: false,
   required: ['seg', 'subtype', 'name', 'option', 'attrs', 'details', 'unseen', 'review_reason'],
   properties: {
-    seg: { type: 'string', enum: CATS.map(c => c[0]) },
-    subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+    seg: { type: 'string', enum: SEG_KEYS },
+    subtype: { type: 'string' },
     name: { type: 'string' },
     option: { type: 'string' },
     attrs: {
@@ -252,13 +251,14 @@ function analysisPrompt(p: AnalysisInput): string {
     '첨부 사진의 옷(또는 잡화)을 개인 옷장 앱 규칙대로 분류해 JSON으로만 답한다.',
     '',
     '[분류]',
-    ...CATS.map(([seg, label, floor]) => `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 하나`),
+    ...CATS.filter(([seg]) => SEG_KEYS.includes(seg)).map(([seg, label, floor]) => `- seg=${seg} (${floor}F ${label}): subtype은 ${SUBTYPES[seg].join(' / ')} 중 ${isBagSeg(seg) ? '해당하는 것 모두(쉼표로 구분)' : '하나'}`),
     '- 셋업은 같은 원단·디자인으로 맞춘 상하의(조끼와 하의 포함)를 함께 산 경우만이다. 상품명의 「세트」만 보고 셋업으로 정하지 않는다.',
     '- 셔츠와 조끼처럼 겹쳐 입는 구성을 한 상품으로 산 경우는 하나의 상품으로 보고, 겉에 보이는 옷 기준으로 분류한다.',
     '- 옷과 함께 판매된 벨트 등 부속품은 따로 분류하지 않고 본품의 디테일로 본다.',
     '',
     '[속성] 아래 선택지 안의 값만 쓴다. 판단할 수 없으면 빈 문자열. 여러 개는 쉼표로 구분한다. 선택지에 없는 내용은 notes에 짧게 적는다.',
     '- season은 비우지 않는다. 사진만으로 확실하지 않아도 소재·두께·소매·비침으로 입을 계절을 추정한다 (코디 추천이 계절로 옷을 고르기 때문이다).',
+    '- 가방의 subtype은 달린 손잡이 · 끈으로 멜 수 있는 종류를 모두 쉼표로 적는다 (손잡이와 긴 끈이 함께 있으면 예: 토트백, 크로스백). 크기(미니 등)는 bag_size에 적는다. bag_strap은 긴 끈의 생김새다: 평범한 끈은 기본 끈, 체인은 체인, 스카프 · 비즈 · 패턴처럼 장식인 끈은 장식 끈, 떼어 낼 수 있는 끈은 탈착형. 긴 끈이 없으면 빈 문자열.',
     ...OPTION_KEYS.map(k => `- ${k} (${ATTR_OPTIONS[k].label}${isMulti(k) ? ', 여러 개' : ''}): ${ATTR_OPTIONS[k].values.join(', ')}`),
     '- heel_height: 굽 높이(예: 7cm), set_pieces: 셋업 구성(예: 조끼, 스커트), purchase_size: 구매 사이즈. 모르면 빈 문자열',
     '- m_length(총장) · m_chest(가슴 단면) · m_shoulder(어깨) · m_sleeve(소매) · m_waist(허리 단면) · m_thigh(허벅지 단면) · m_rise(밑위): 구매 사이즈의 실측 cm 숫자만 (예: 53). 사이즈표 · 상품 설명에 적혀 있을 때만 쓰고, 사진으로 어림하지 않는다. 모르면 빈 문자열',
@@ -792,8 +792,8 @@ const COMPARE_SCHEMA = {
         type: 'object', additionalProperties: false, required: ['name', 'seg', 'subtype', 'verdict', 'why', 'duplicates'],
         properties: {
           name: { type: 'string' },
-          seg: { type: 'string', enum: CATS.map(c => c[0]) },
-          subtype: { type: 'string', enum: [...ALL_SUBTYPES, ''] },
+          seg: { type: 'string', enum: SEG_KEYS },
+          subtype: { type: 'string' },
           verdict: { type: 'string', enum: ['buy', 'think', 'skip'] },
           why: { type: 'string' },
           duplicates: DUPLICATES_SCHEMA,
@@ -1168,7 +1168,7 @@ async function processModelSamples(job: Job, work: string) {
 }
 
 type ShotContext = {
-  items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; image: string }[];
+  items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; bag_strap?: string; image: string }[];
   body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
@@ -1275,6 +1275,7 @@ const FILL_SCHEMA = {
   properties: { item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA },
 };
 
+/** 가방 종류(소분류)마다의 메는 법. 한 가방에 종류가 여럿이면 장면에 맞는 하나를 고르게 한다 (이슈 #298) */
 const BAG_WEAR: Record<string, string> = {
   '크로스백': '뒤로 넘겨 둔 긴 끈을 펴서 한쪽 어깨에 세로로 멘다. 몸을 가로질러 대각선으로 메지 않는다',
   '숄더백': '끈을 한쪽 어깨에 건다',
@@ -1284,8 +1285,15 @@ const BAG_WEAR: Record<string, string> = {
   '파우치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
   '백팩': '양 어깨에 멘다',
 };
-function bagWear(items: { name: string; subtype: string }[]): string[] {
-  return items.filter(it => BAG_WEAR[it.subtype]).map(it => `- 「${it.name}」(${it.subtype}): ${BAG_WEAR[it.subtype]}.`);
+const STRAP_WEAR: Record<string, string> = { '체인': '체인 끈의 모양을 그대로 보이게 한다', '장식 끈': '장식 끈의 무늬 · 장식이 보이게 한다', '탈착형': '긴 끈은 떼어 둔 것으로 보고 손잡이만 쓴다' };
+function bagWear(items: { name: string; subtype: string; bag_strap?: string }[]): string[] {
+  return items.flatMap(it => {
+    const ways = (it.subtype ?? '').split(/,\s*/).filter(w => BAG_WEAR[w]);
+    const strap = it.bag_strap && STRAP_WEAR[it.bag_strap] ? ` ${STRAP_WEAR[it.bag_strap]}.` : '';
+    if (ways.length > 1) return [`- 「${it.name}」: ${ways.map(w => `${w}(${BAG_WEAR[w]})`).join(' 또는 ')} 중 코디와 장면에 어울리는 하나로 멘다.${strap}`];
+    if (ways.length === 1) return [`- 「${it.name}」(${ways[0]}): ${BAG_WEAR[ways[0]]}.${strap}`];
+    return [];
+  });
 }
 
 /** 코디 규칙에 어긋난 까닭을 붙여 다시 고르게 한다 */
