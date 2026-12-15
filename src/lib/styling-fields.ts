@@ -1,4 +1,4 @@
-import { categoryGroup, itemSubtype, type Attrs, type Item } from './wardrobe';
+import { categoryGroup, hasLongStrap, itemSubtype, type Attrs, type Item } from './wardrobe';
 
 export const STYLING_LABELS = {
   "length": "기장",
@@ -36,7 +36,7 @@ export function stylingFields(item: Item): [Field, string][] {
     keys.push('heel_height', 'toe_shape', 'heel_shape');
     if (subtype === '부츠') keys.push('boot_height');
   }
-  if (group === 'bags') keys.push('bag_size', 'bag_strap', 'detail');
+  if (group === 'bags') keys.push('bag_size', ...(hasLongStrap(subtype) ? ['bag_strap' as const] : []), 'detail');
   if (subtype === '벨트') keys.push('belt_width');
   if (subtype === '양말' || subtype === '레그워머') keys.push('wear_height');
   if (subtype === '스타킹') keys.push('sheerness');
