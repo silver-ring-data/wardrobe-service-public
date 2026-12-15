@@ -994,6 +994,15 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 내 코디 평가의 항목 (잘된 점 · 개선할 점 · 그 외) */
 .answer-part { margin-top: 10px; }
 .answer-part b { font-weight: 500; font-size: 13px; color: var(--wood); }
+/* 새 옷 제안 카드 (이슈 #293): 예시 옷처럼 점선 테두리의 흰 면. 한 줄에 둘까지 놓는다 */
+.suggest-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; list-style: none; margin: 12px 0 0; padding: 0; }
+.suggest-cards li { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px dashed var(--wood-light); background: var(--white); }
+.suggest-cards .suggest-head { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.suggest-head em { font-style: normal; font-size: 10px; letter-spacing: .04em; color: var(--wood); }
+.suggest-head small { font-size: 10px; color: var(--muted); }
+.suggest-cards b { font-weight: 500; font-size: 13px; color: var(--ink); }
+.suggest-cards .suggest-why { margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.suggest-cards .quick { margin-top: 6px; }
 .answer-part ul { margin-top: 2px; }
 /* 이어 말하기: 다시 꺼낸 결과 카드 */
 .consult-final .resume-card.reply-say { margin: 8px 0 0; padding: 0; max-width: 100%; background: none; }

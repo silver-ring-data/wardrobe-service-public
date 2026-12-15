@@ -587,7 +587,12 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number, broken:
  * 이어서 묻기의 답. answer는 한두 문장 결론, points는 짧은 항목(예전 답에는 없다).
  * 글 속 `{{옷 id}}`는 화면이 옷 칩으로 바꾼다(item-marks.ts). item_ids는 답에서 추천한 내 옷이다 (Styling room에 바로 담을 수 있다)
  */
-export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; checkup?: CheckupReview };
+/**
+ * suggest: 답에서 새로 사기를 권한 옷(옷장에 없는 옷, 최대 3, 이슈 #293). slot은 자리, name은 색 · 소재 · 모양을 담은 짧은 이름, why는 권한 까닭.
+ * 상담 화면이 답 아래에 제안 카드로 보이고, 구매 상담 · 예시 옷으로 착샷 · 코디 추천으로 잇는다
+ */
+export type Suggest = { slot: string; name: string; why: string };
+export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; checkup?: CheckupReview; suggest?: Suggest[] };
 /** 내 코디 평가(input.mode = 'critique')의 잘된 점 · 개선할 점 · 그 외. 이때 points는 없다 */
 export type CritiqueReview = { good: string[]; improve: string[]; etc: string[] };
 /**
@@ -615,7 +620,9 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const item_ids = [...new Set([...(Array.isArray(o.item_ids) ? o.item_ids : []).map(Number), ...[answer, ...points, ...said].flatMap(markedIds)].filter(id => ids.has(id)))].slice(0, 8);
   const hasReview = review.good.length + review.improve.length + review.etc.length > 0;
   const hasCheckup = checkup.worn.length + checkup.idle.length + checkup.gaps.length > 0;
-  return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(hasCheckup ? { checkup } : {}) };
+  const suggest = (Array.isArray(o.suggest) ? o.suggest : []).map(g => (g ?? {}) as Record<string, unknown>)
+    .map(g => ({ slot: str(g.slot, 12) || '소품', name: str(g.name, 40), why: keepMarks(str(g.why, 160), ids) })).filter(g => g.name).slice(0, 3);
+  return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(hasCheckup ? { checkup } : {}), ...(suggest.length ? { suggest } : {}) };
 }
 
 /** extras: 예시 옷 (input.fill이 example · mixed일 때만) */

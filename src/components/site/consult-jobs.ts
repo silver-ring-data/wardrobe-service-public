@@ -254,7 +254,9 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
       const sections = parts?.filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
       const wants = ck?.gaps.map(g => g.want);
       const of = Number(j.input.parent_id) || undefined;
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(wants?.length ? { wants } : {}), ...(of ? { of } : {}) };
+      // suggest: 새로 사기를 권한 옷 (답 아래 제안 카드, 이슈 #293)
+      const suggest = r.suggest?.map(g => ({ ...g, why: plainMarks(g.why, nameOf) }));
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(wants?.length ? { wants } : {}), ...(suggest?.length ? { suggest } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, ...order, answer, ...fail];

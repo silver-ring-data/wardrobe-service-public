@@ -847,9 +847,11 @@ const MARK_RULE = '처음 가리킬 때 이름 대신 {{옷 id}}를 쓴다(예: 
 
 // ── 컨시어지: 이어서 묻기 ────────────────────────────
 const QUESTION_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids', 'profile_changes', 'handoff'],
+  type: 'object', additionalProperties: false, required: ['answer', 'points', 'item_ids', 'profile_changes', 'handoff', 'suggest'],
   properties: {
     answer: { type: 'string' }, points: { type: 'array', items: { type: 'string' } }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA,
+    // 새로 사기를 권한 옷: 상담 화면이 답 아래에 제안 카드로 보인다 (이슈 #293)
+    suggest: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['slot', 'name', 'why'], properties: { slot: { type: 'string' }, name: { type: 'string' }, why: { type: 'string' } } } },
     // 대화 중 맡기기: flow가 none이 아니면 앱이 같은 상담에 바로 맡긴다 (src/lib/handoff.ts)
     handoff: {
       type: 'object', additionalProperties: false, required: ['flow', 'request', 'item_ids', 'title', 'fill', 'extras'],
@@ -986,6 +988,7 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- points: 결론을 뒷받침하는 짧은 항목 0~4개. 한 항목은 한 문장(40자 안팎)으로, 줄글로 길게 쓰지 않는다. 결론만으로 충분하면 빈 배열',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
     '- item_ids: 답에서 새로 권하거나 바꿔 넣자고 한 내 옷 id (없으면 빈 배열). 목록에 있는 id만 쓴다',
+    '- suggest: 옷장에 없는 옷을 새로 사라고 권할 때만 0~3개. slot은 자리(상의 · 하의 · 아우터 · 신발 · 가방 · 소품 등), name은 색 · 소재 · 모양을 담은 20자 이내 명사구(예: 「브라운 스웨이드 숄더백」), why는 왜 권하는지와 같이 입을 내 옷을 한 문장으로. 화면이 답 아래에 제안 카드로 따로 보이므로 answer · points에서 같은 옷을 길게 다시 늘어놓지 않는다. 사라고 권하지 않으면 빈 배열',
     '- 질문이 옷장·코디와 상관없으면 짧게 답하고 item_ids는 비운다',
     '- 옷을 새로 권하거나 바꿔 넣자고 할 때, 맡길 옷(handoff)을 고를 때는 아래 규칙을 따른다. 주인이 직접 말한 옷은 그대로 쓰되 계절이 맞지 않으면 answer에서 알린다',
     USABLE_RULE, SEASON_RULE, AVOID_RULE,
