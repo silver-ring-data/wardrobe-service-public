@@ -13,7 +13,6 @@ export const STYLING_LABELS = {
   "toe_shape": "앞코 형태",
   "boot_height": "부츠 높이",
   "bag_size": "가방 크기",
-  "bag_shape": "가방 형태",
   "bag_strap": "끈",
   "belt_width": "벨트 폭",
   "wear_height": "착용 높이",
@@ -37,7 +36,7 @@ export function stylingFields(item: Item): [Field, string][] {
     keys.push('heel_height', 'toe_shape', 'heel_shape');
     if (subtype === '부츠') keys.push('boot_height');
   }
-  if (group === 'bags') keys.push('bag_size', 'bag_shape', 'bag_strap', 'detail');
+  if (group === 'bags') keys.push('bag_size', 'bag_strap', 'detail');
   if (subtype === '벨트') keys.push('belt_width');
   if (subtype === '양말' || subtype === '레그워머') keys.push('wear_height');
   if (subtype === '스타킹') keys.push('sheerness');

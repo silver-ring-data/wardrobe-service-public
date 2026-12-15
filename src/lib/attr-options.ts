@@ -44,8 +44,6 @@ export const ATTR_OPTIONS = {
   toe_shape: { label: '앞코 형태', values: ['라운드', '스퀘어', '포인티드', '오픈토'] },
   boot_height: { label: '부츠 높이', values: ['앵클', '미들', '롱', '니하이', '사이하이'] },
   bag_size: { label: '가방 크기', values: ['미니', '스몰', '미디엄', '라지'] },
-  // 손잡이로 들고 긴 끈으로도 메는 2way 가방이 많아 여러 개 고른다 (이슈 #298)
-  bag_shape: { label: '메는 방식', values: ['숄더', '크로스', '토트', '백팩', '클러치', '벨트백', '손목'], multi: true },
   // 긴 끈의 생김새: 기본 끈 · 분리형은 상품컷에서 몸체 뒤로 숨기고, 체인 · 장식 끈은 디자인이라 보이게 둔다 (image-rules.ts)
   bag_strap: { label: '끈', values: ['기본 끈', '체인', '장식 끈', '분리형'] },
   belt_width: { label: '벨트 폭', values: ['얇음', '보통', '넓음'] },

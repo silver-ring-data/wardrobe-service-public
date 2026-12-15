@@ -4,7 +4,7 @@ import { ATTR_OPTIONS, isMulti, splitValues, type OptionKey } from '@/lib/attr-o
 import type { Item } from '@/lib/wardrobe';
 import { AttrIcon } from './AttrIcon';
 
-/** 그림 버튼으로 고르기 (폼 값은 name). 여러 개 고르는 속성(메는 방식)은 체크, 나머지는 하나만. 목록에 없는 기존 값은 글자 버튼으로 남긴다 */
+/** 그림 버튼으로 고르기 (폼 값은 name). 여러 개 고르는 속성은 체크, 나머지는 하나만. 목록에 없는 기존 값은 글자 버튼으로 남긴다 */
 export function IconPicker({ name, it, current, values }: { name: OptionKey; it: Pick<Item, 'seg' | 'name' | 'attrs'>; current?: string; values: readonly string[] }) {
   if (isMulti(name)) return <MultiIconPicker name={name} it={it} current={current} values={values} />;
   return <SingleIconPicker name={name} it={it} current={current} values={values} />;
