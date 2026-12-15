@@ -44,7 +44,7 @@ export type Result =
   | { type: 'look'; looks: Look[] }
   /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
   /** saved: 이미 룩북에 실은 착샷 */
-  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean }
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt }
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */

@@ -1581,7 +1581,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   };
   const actFor = (job?: number, m?: Msg): CardActions => !live ? act : {
     ...act,
-    reshoot: ids => reshootWith(ids, undefined, job),
+    reshoot: ids => reshootWith(ids, undefined, job, m?.by === 'dept' && m.result?.type === 'photo' ? m.result.opt : undefined),
     discard: discardOf(m),
     feedback: async (id, how, why) => {
       const said = `「${nm(id)}」 ${how === 'swap' ? '다른 걸로 바꿔 주세요' : '빼 주세요'}${why ? ` (${why}이 아쉬워요)` : ''}`;
@@ -1812,8 +1812,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             finish('갤러리에 담아 주세요.', '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.');
           } },
         ...(r.saved ? [] : [{ label: '고쳐서 다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: m ? talk.msgs.indexOf(m) : -1 }, '어떻게 다시 찍을까요? 이 착샷에서 고칠 점만 고치거나, 같은 곳에서 처음부터 다시 찍을 수 있어요.', '착샷을 고쳐 주세요.') }]),
-        ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras, job) }] : []),
-        { label: '다른 조건으로 변경', run: () => begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }) },
+        ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras, job, r.opt) }] : []),
+        { label: '다른 조건으로 변경', run: () => { keepShot(r.opt); begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }); } },
         ];
       }
       case 'verdict': {
@@ -2250,9 +2250,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   })();
   /** 착샷을 옷 바꿔 다시 찍기: 지난 촬영 조건 그대로, 입힐 코디를 보드에서 고친다 */
   /** 옷 바꿔 다시 찍기. sceneJob은 배경 · 장소를 이어 쓸 지난 착샷 의뢰 (배경 조건이 같을 때만 서버가 쓴다) */
-  const reshootWith = (ids: number[], extras?: Extra[], sceneJob?: number) => begin('studio', '옷을 바꿔서 다시 찍어 주세요.', [], {
-    ...(sceneJob ? { sceneJob } : {}), pick: { look: { kind: 'look', label: ids.map(nm).filter(Boolean).slice(0, 3).join(' · ') || '고른 코디', ids, extras } }, shot: lastShot.sum, shotOpt: lastShot.opt, asking: 'look',
-  });
+  /** 그 착샷의 촬영 조건을 「지난 조건」으로 둔다 (새로 고친 뒤에도 처음 조건으로 돌아가지 않게). 바꾼 조건을 돌려준다 */
+  const keepShot = (opt?: ShotOpt) => {
+    const o = opt ? { sum: shotSum(opt), opt } : lastShot;
+    if (opt) setLastShot(o);
+    return o;
+  };
+  const reshootWith = (ids: number[], extras?: Extra[], sceneJob?: number, opt?: ShotOpt) => { const o = keepShot(opt); begin('studio', '옷을 바꿔서 다시 찍어 주세요.', [], {
+    ...(sceneJob ? { sceneJob } : {}), pick: { look: { kind: 'look', label: ids.map(nm).filter(Boolean).slice(0, 3).join(' · ') || '고른 코디', ids, extras } }, shot: o.sum, shotOpt: o.opt, asking: 'look',
+  }); };
   /** 물음 아래 바로 답하기 버튼 (카카오톡 채널의 바로연결 버튼을 참고) */
   const quick = () => {
     if (!step || !talk.draft) return null;
