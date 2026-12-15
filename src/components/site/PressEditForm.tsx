@@ -26,7 +26,7 @@ export function PressEditForm({ r, toast, onSave, onCancel }: { r: PressingResul
     }}>
       <div className="edit-col">
         <label className="field">이름<input name="name" defaultValue={r.name} required maxLength={100} /></label>
-        <div className="detail-edit-categories"><CategoryFields initialSeg={r.seg as Seg} initialSubtype={r.subtype ?? ''} onChange={(seg, subtype) => setCategory({ seg, subtype })} /></div>
+        <div className="detail-edit-categories"><CategoryFields initialSeg={r.seg as Seg} initialSubtype={r.subtype ?? ''} initialStrap={a.bag_strap} onChange={(seg, subtype) => setCategory({ seg, subtype })} /></div>
         <div className="edit-purchase">
           <label className="field">옵션<input name="option" defaultValue={r.option ?? ''} maxLength={100} /></label>
           <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size ?? ''} maxLength={60} /></label>

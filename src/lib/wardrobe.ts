@@ -146,6 +146,9 @@ export function validSubtype(seg: Seg, value: string) {
   return SUBTYPES[seg].includes(value) ? value : '';
 }
 
+/** 긴 끈으로 메는 가방인지(숄더백 · 크로스백). 「끈」 속성은 이런 가방에만 둔다 */
+export const hasLongStrap = (subtype: string) => /숄더백|크로스백/.test(subtype);
+
 /** 저장된 소분류를 하나씩 (가방은 여러 개일 수 있다) */
 export const subtypesOf = (it: Pick<Item, 'seg' | 'attrs'>) => (it.attrs.subtype ?? '').split(/,\s*/).map(s => s.trim()).filter(Boolean);
 

@@ -100,7 +100,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
               {/* 1열: 기본 · 구매 정보 */}
               <div className="edit-col">
                 <label className="field">상품명<input name="name" defaultValue={it.name} required maxLength={100} /></label>
-                <div className="detail-edit-grid detail-edit-categories"><CategoryFields initialSeg={it.seg} initialSubtype={itemSubtype(it)} /></div>
+                <div className="detail-edit-grid detail-edit-categories"><CategoryFields initialSeg={it.seg} initialSubtype={itemSubtype(it)} initialStrap={it.attrs.bag_strap} /></div>
                 <div className="edit-purchase">
                   <label className="field">구매 옵션<input name="option" defaultValue={it.option} maxLength={100} /></label>
                   <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size || ''} maxLength={60} /></label>

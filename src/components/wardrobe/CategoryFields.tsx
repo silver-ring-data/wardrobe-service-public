@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { CATS, ITEM_FLOORS, SUBTYPES, SEG_KEYS, accGroupOf, cat, categoryGroup, groupsOfFloor, isBagSeg, isGroupOnly, validSubtype, type Seg } from '@/lib/wardrobe';
+import { ATTR_OPTIONS } from '@/lib/attr-options';
+import { CATS, ITEM_FLOORS, SUBTYPES, SEG_KEYS, accGroupOf, cat, categoryGroup, groupsOfFloor, hasLongStrap, isBagSeg, isGroupOnly, validSubtype, type Seg } from '@/lib/wardrobe';
 import { AttrIcon } from './AttrIcon';
 
 /**
@@ -9,11 +10,12 @@ import { AttrIcon } from './AttrIcon';
  * 가방은 소분류를 여러 개 고른다(손잡이로 들고 긴 끈으로도 메는 가방은 토트백 + 크로스백). 폼 값은 seg · subtype(쉼표로 묶음)이다.
  * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 새 옷 넣기 창)
  */
-export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; onChange?: (seg: Seg, subtype: string) => void }) {
+export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', initialStrap = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; initialStrap?: string; onChange?: (seg: Seg, subtype: string) => void }) {
   // 예전 미니백 분류(minibag)는 고칠 때 가방 하나(bigbag)로 옮긴다
   const startSeg: Seg = isBagSeg(initialSeg) ? 'bigbag' : initialSeg;
   const [seg, setSeg] = useState<Seg>(startSeg);
   const [subtype, setSubtype] = useState(validSubtype(startSeg, initialSubtype));
+  const [strap, setStrap] = useState(initialStrap);
   useEffect(() => { onChange?.(seg, subtype); }, [seg, subtype]); // eslint-disable-line react-hooks/exhaustive-deps
   const floor = cat(seg)![2];
   const groups = groupsOfFloor(floor);
@@ -62,6 +64,15 @@ export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', onCh
         }}>
           <option value="">미분류</option>
           {group.values.filter(v => !isGroupOnly(v, seg)).map(name => <option key={name}>{name}</option>)}
+        </select>
+      </label>
+    )}
+    {isBagSeg(seg) && hasLongStrap(subtype) && (
+      // 끈은 긴 끈으로 메는 가방(숄더백 · 크로스백)에만 있어 소분류 바로 아래에 둔다
+      <label className="field">끈
+        <select name="bag_strap" value={strap} onChange={event => setStrap(event.target.value)}>
+          <option value="">-</option>
+          {ATTR_OPTIONS.bag_strap.values.map(v => <option key={v}>{v}</option>)}
         </select>
       </label>
     )}
