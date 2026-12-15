@@ -44,8 +44,8 @@ export const ATTR_OPTIONS = {
   toe_shape: { label: '앞코 형태', values: ['라운드', '스퀘어', '포인티드', '오픈토'] },
   boot_height: { label: '부츠 높이', values: ['앵클', '미들', '롱', '니하이', '사이하이'] },
   bag_size: { label: '가방 크기', values: ['미니', '스몰', '미디엄', '라지'] },
-  // 긴 끈의 생김새: 기본 끈 · 분리형은 상품컷에서 몸체 뒤로 숨기고, 체인 · 장식 끈은 디자인이라 보이게 둔다 (image-rules.ts)
-  bag_strap: { label: '끈', values: ['기본 끈', '체인', '장식 끈', '분리형'] },
+  // 긴 끈의 생김새: 기본 끈 · 탈착형은 상품컷에서 몸체 뒤로 숨기고, 체인 · 장식 끈은 디자인이라 보이게 둔다 (image-rules.ts)
+  bag_strap: { label: '끈', values: ['기본 끈', '체인', '장식 끈', '탈착형'] },
   belt_width: { label: '벨트 폭', values: ['얇음', '보통', '넓음'] },
   wear_height: { label: '착용 높이', values: ['발목', '종아리', '무릎', '허벅지'] },
   sheerness: { label: '비침', values: ['없음', '약간', '비침'] },
