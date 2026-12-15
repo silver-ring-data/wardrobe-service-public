@@ -19,7 +19,7 @@ import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
 import { regionOf } from '@/lib/region';
 import { clearParked, parkConsult, peekParked, takeDayAsk, type DayAsk } from '@/lib/consult-return';
-import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
+import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
@@ -458,7 +458,7 @@ export type Msg =
    * picks는 지난 물음의 답 버튼(opts)과 그중 고른 것(on): 답한 뒤에도 버튼 줄을 흐리게 남기고 고른 것만 진하게 보인다.
    * stages는 물을 때의 상담 단계 줄: 답한 뒤에도 그 물음 위에 그때의 단계를 남긴다
    */
-  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; picks?: Picks; stages?: StageMark[] }
+  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
   | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
   | { by: 'typing'; at: string }
@@ -2048,6 +2048,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       };
     }
     const any = pick(['top', 'outer', 'dress', 'bottom']);
+    // 무엇을 살지 물으면 새 옷 제안 카드를 함께 보인다 (이슈 #293)
+    if (asked && /뭘 사|무엇을 사|살까|사면 좋|구매/.test(asked.text)) return {
+      text: '가지신 옷을 보면 겨울 하의가 조금 모자라요. 아래 두 가지를 권해 드려요.', items: any ? [any.id] : [],
+      suggest: [
+        { slot: '하의', name: '차콜 울 미디 스커트', why: `${nameGwa(any)} 맞추면 출근에도 주말에도 입기 좋아요.` },
+        { slot: '하의', name: '크림 코듀로이 와이드 팬츠', why: '밝은 하의가 적어 겨울 코디가 무거워 보이지 않게 해 줘요.' },
+      ],
+    };
     return { text: `말씀하신 내용 잘 들었어요. 가지신 옷 가운데 ${name(any)}${eul(name(any))} 중심으로 맞춰 보면 좋겠어요. 원하시면 코디 추천으로 바로 맡겨 드릴게요.`, items: any ? [any.id] : [] };
   };
 
@@ -2711,6 +2719,20 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
                   {m.sections?.map(([k, xs]) => <section key={k} className="answer-part"><b>{k}</b><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
+                  {/* 새로 사기를 권한 옷: 답 글과 따로 제안 카드로 두고, 구매 상담 · 예시 옷으로 착샷 · 코디 추천으로 잇는다 (이슈 #293) */}
+                  {m.suggest && m.suggest.length > 0 && <ul className="suggest-cards">{m.suggest.map(g => {
+                    const ex = [{ slot: g.slot, name: g.name }];
+                    return <li key={g.name}>
+                      <p className="suggest-head"><em>새 옷 제안</em><small>{g.slot}</small></p>
+                      <b>{g.name}</b>
+                      {g.why && <p className="suggest-why">{speak(g.why)}</p>}
+                      <div className="quick">
+                        <button type="button" title="이런 옷을 찾으면 사진이나 링크로 보여 주세요. 찜은 상품을 찾은 뒤에 할 수 있어요" onClick={() => begin('private', `「${g.name}」 같은 옷을 찾고 있어요.`, [])}>구매 상담</button>
+                        <button type="button" onClick={() => begin('studio', `「${g.name}」을 입은 모습이 보고 싶어요.`, [], { pick: { look: { kind: 'look', label: g.name, ids: [], extras: ex } }, fill: 'wardrobe' })}>예시 옷으로 착샷</button>
+                        <button type="button" onClick={() => begin('atelier', `「${g.name}」을 넣어 코디 추천해 주세요.`, [], { extras: ex })}>넣어서 코디 추천</button>
+                      </div>
+                    </li>;
+                  })}</ul>}
                   {m.failed && <p className="failed-why">{m.failed}{live?.status?.owner && m.job && <button type="button" onClick={() => void call(retryAiJob(m.job!), '다시 맡겼어요.')}>다시 맡기기</button>}</p>}
                   {m.pics && m.pics.length > 0 && <div className="slip-pics">{m.pics.map((src, k) => <img key={k} src={src} alt="" />)}</div>}
                   {m.rows && m.rows.length > 0 && <dl className="hand-off-rows" data-numbered={m.step === 'confirm' || undefined}>{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
