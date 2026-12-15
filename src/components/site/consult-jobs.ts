@@ -272,6 +272,8 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     ...(j.kind === 'purchase' && j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}),
     // 결과 없이 실패한 의뢰: 까닭과 다시 맡기기
     failed: j.status === 'failed' && !result ? j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' : undefined,
+    // 수선 요청이 옷 정보와 부딪혀 멈춤: 「옷 정보도 고치고 다시 맡기기」를 함께 둔다
+    ...(j.status === 'failed' && Array.isArray(j.input.conflict) && j.input.conflict.length ? { conflict: true } : {}),
   };
   return [me, dispatch];
 }

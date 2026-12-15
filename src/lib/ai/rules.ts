@@ -57,6 +57,10 @@ export function guessSubtype(it: Item) {
   return SUBTYPES[it.seg].find(v => v !== '기타' && name.includes(v)) || '';
 }
 
+/** 안에 받쳐 입는 옷인지 (이슈 #292): 상품명과 비고(notes)의 낱말로 본다. 주인이 비고에 「이너 필수」라고 적어도 된다 */
+const INNER_WORDS = /뷔스티에|부스티에|bustier|코르셋|받쳐\s?입|이너\s?(필수|필요)|레이어드용/i;
+export const needsInner = (name: string, notes?: string) => INNER_WORDS.test(`${name} ${notes ?? ''}`);
+
 const ROLE_LABEL: Record<Role, string> = { outer: '아우터', dress: '원피스', top: '상의', bottom: '하의', shoes: '신발', bag: '가방', acc: '소품' };
 
 /** AI에 넘길 짧은 옷 설명 (이름·색·종류·계절 등). 사진 경로·구매 정보는 넣지 않는다 */
@@ -65,5 +69,6 @@ export function brief(it: Item) {
   return {
     id: it.id, role: ROLE_LABEL[role(it)], name: it.name, subtype: guessSubtype(it) || undefined, color: colorOf(it) || undefined,
     season: a.season, tpo: a.tpo, mood: a.mood, length: a.length, fit: a.fit, material: a.material,
+    ...(needsInner(it.name, a.notes) ? { inner: true } : {}),
   };
 }

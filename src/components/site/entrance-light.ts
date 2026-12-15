@@ -67,3 +67,7 @@ export function previewNow(time: PreviewTime, now: number, rise: number | null, 
   const p = PREVIEW_TIMES[time];
   return sun[p.from] + p.min * MIN;
 }
+
+/** 계절. 3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울 (나무 잎 · 가을 낙엽을 바꾼다) */
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const seasonOf = (d: Date): Season => (['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter'] as const)[d.getMonth()];

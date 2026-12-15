@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { cardFor, cleanProfileChanges, type CardState } from '@/lib/customer-card';
 import { cleanHandoff, runHandoff } from '@/lib/handoff';
 import { isFill } from '@/lib/example-items';
+import { cleanConflict } from '@/lib/attr-conflict';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
@@ -9,7 +10,7 @@ import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { getAllItems, getAllItemsWithHeld, restingIds } from '@/lib/worker-wardrobe';
 
 // AI 작업 하나 (PC 작업자 전용)
-// GET: 입력 사진 · POST: { action: 'start' | 'done' | 'fail', result?, error? }
+// GET: 입력 사진 · POST: { action: 'start' | 'done' | 'fail', result?, error?, conflict? }
 
 /** 입을 달 (날짜가 없으면 오늘, 한국 시각) */
 const wearMonth = (date: unknown) => Number((/^\d{4}-\d{2}/.test(String(date)) ? String(date) : new Date(Date.now() + 9 * 3600_000).toISOString()).slice(5, 7));
@@ -35,10 +36,15 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
   const id = await idOf(ctx);
   if (!id) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });
   try {
-    const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string; ver?: string; again?: boolean; retried?: boolean };
+    const body = await req.json() as { action?: string; kind?: string; result?: unknown; error?: string; ver?: string; again?: boolean; retried?: boolean; conflict?: unknown };
     if (body.action === 'start') return NextResponse.json({ ok: await startJob(id, String(body.ver ?? '')) });
     // 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다
-    if (body.action === 'fail') { await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result)); return NextResponse.json({ ok: true }); }
+    if (body.action === 'fail') {
+      // 수선 요청과 옷 정보가 부딪힌 항목(conflict)은 맡긴 옷 정보와 견줘 거른다
+      const conflict = body.conflict ? cleanConflict(body.conflict, (await getJob(id)).input.attrs as Record<string, string> | undefined) : [];
+      await failJob(id, String(body.error || '준비를 마치지 못했어요.'), cleanAttempts(body.result), [], conflict);
+      return NextResponse.json({ ok: true });
+    }
     // 찜 준비(purchase, input.mode = 'hold'): 후보 상품컷만 만들어 오면 결과로 남기고 이어서 찜한 옷에 담는다
     if (body.action === 'done' && body.kind === 'purchase' && (await getJob(id)).input.mode === 'hold') {
       const r = (body.result ?? {}) as { candidate?: unknown };

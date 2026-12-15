@@ -21,6 +21,7 @@ import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
+import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
 import { shiftTone } from './tone';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -50,9 +51,14 @@ const STEP_TIMEOUT = 8 * 60_000;
 const SLOW_STEP_MS = 4 * 60_000;
 /**
  * 동시에 처리할 요청 수 (이슈 #102). .env.local의 WORKER_CONCURRENCY로 정하고, 없으면 1(지금처럼 하나씩).
- * 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 늘어난다. 같은 옷의 맡김 · 수선은 늘려도 차례대로 한다
+ * 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 늘어난다. 같은 옷의 맡김 · 수선은 늘려도 차례대로 한다.
+ * `room`이면 작업실마다 하나씩 동시에 처리한다: 작업실 안에서는 접수 순으로 하나씩, 다른 작업실끼리는 함께 돈다
  */
-const CONCURRENCY = Math.min(3, Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 1));
+const ROOM_LANES = process.env.WORKER_CONCURRENCY?.trim() === 'room';
+const CONCURRENCY = ROOM_LANES ? 0 : Math.min(3, Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 1));
+/** 작업이 도는 작업실 (컨시어지 화면의 100~103과 같다). 상담 답장(question)은 작업실이 아니라 따로 돈다 */
+const ROOM_OF: Record<string, string> = { pressing: '100 프레싱 룸', outfit: '101 아틀리에', look_image: '102 포토 스튜디오', model_samples: '102 포토 스튜디오', purchase: '103 상담실', compare: '103 상담실', question: '상담 답장' };
+const ROOMS = [...new Set(Object.values(ROOM_OF))];
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
 const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록');
@@ -200,7 +206,7 @@ function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string,
 }
 
 /** codexJson의 name → 기록에 보일 단계 이름 */
-const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수', route: '고칠 점 판단', pick: '색 고르기' };
+const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수', route: '고칠 점 판단', pick: '색 고르기', conflict: '옷 정보 대조' };
 
 /** 정해진 JSON 형식으로 답을 받는다 */
 async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
@@ -389,6 +395,40 @@ class ReviewFailed extends Error {
   constructor(message: string, readonly attempts: Attempt[], readonly extra: Record<string, unknown> = {}) { super(message); }
 }
 
+/** 수선 요청이 옷 정보와 부딪혀 그림을 만들기 전에 멈출 때 던진다. 서버가 부딪힌 항목을 input.conflict에 남긴다 (이슈 #288) */
+class AttrConflictError extends Error {
+  constructor(readonly conflict: AttrConflict[]) { super(conflictMessage(conflict)); }
+}
+
+const CONFLICT_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['conflicts'],
+  properties: { conflicts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['key', 'asked'], properties: { key: { type: 'string' }, asked: { type: 'string' } } } } },
+};
+
+/**
+ * 수선의 고칠 점이 옷 정보(값을 하나만 고르는 속성)와 다른 값을 요구하는지 본다. 예: 기장이 미디인 옷에 「미니로 바꿔 줘」.
+ * 옷 정보는 상품컷의 필수 기준이 되므로, 부딪힌 채로 만들면 검수가 요청을 되돌린다. 판단하지 못하면 부딪힘 없음으로 보고 계속한다
+ */
+async function attrConflicts(asked: string, attrs: Record<string, string>, work: string): Promise<AttrConflict[]> {
+  const keys = conflictKeys(attrs);
+  if (!asked.trim() || !keys.length) return [];
+  const prompt = [
+    '옷 수선 요청과 그 옷의 등록 정보를 견준다. 요청이 아래 항목 중 하나를 지금 값과 다른 선택지로 바꾸라고 하는지 찾는다.',
+    '- 옷 자체가 다른 값이라고 하는 것(「미니로 바꿔 줘」 「실제로는 블랙이에요」)만 해당한다.',
+    '- 사진이 실제와 달라 보인다는 지적(「색이 어둡게 나왔어요」 「주름 펴 줘」)이나 항목에 없는 디자인 변경은 해당하지 않는다.',
+    '- asked는 그 항목의 선택지 중 하나를 그대로 적는다. 해당이 없으면 conflicts를 빈 배열로 답한다.',
+    '', '[수선 요청]', asked, '', '[옷 정보: 항목 = 지금 값 (선택지)]',
+    ...keys.map(k => `- ${k} = ${attrs[k]} (${(ATTR_OPTIONS as Record<string, { values: readonly string[] }>)[k].values.join(', ')})`),
+  ].join('\n');
+  try {
+    const { conflicts } = await codexJson<{ conflicts: unknown[] }>(prompt, [], CONFLICT_SCHEMA, work, 'conflict');
+    return cleanConflict(conflicts, attrs);
+  } catch (e) {
+    log(`  옷 정보 대조를 건너뜁니다: ${e instanceof Error ? e.message : e}`);
+    return [];
+  }
+}
+
 // ── 대기열 처리 ──────────────────────────────────────
 /** 실패한 옷의 원본·결과·사유를 실패/<옷 id>/ 에 남긴다 (확인용. 다시 시도는 컨시어지에서 한다) */
 /** 폴더를 파일 단위로 복사한다. fs.cpSync는 Windows 한글 경로(예: C:/옷장-대기함)에서 Node가 오류 없이 죽는다 (Node 24에서 확인) */
@@ -473,6 +513,12 @@ async function repairOne(job: Job, work: string) {
     : [i.memo, ...earlier, fb?.fix, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.']
   ).filter(Boolean).join(' ');
   if (fb) log(`  다시 손질 (고칠 점: ${[...earlier, fb.fix].filter(Boolean).join(' / ')})`);
+  // 요청이 옷 정보와 부딪히면 그림을 만들기 전에 멈추고 까닭을 알린다
+  const conflict = await attrConflicts([i.memo, ...earlier, fb?.fix].filter(Boolean).join(' / '), i.attrs ?? {}, work);
+  if (conflict.length) {
+    log(`  옷 정보와 다른 요청: ${conflict.map(c => `${c.key} ${c.now} → ${c.asked}`).join(', ')}`);
+    throw new AttrConflictError(conflict);
+  }
   // 색감만 고치는 요청이면 지금 상품컷의 색만 옮긴다. 새 사진을 받은 첫 수선은 그 사진으로 다시 만들어야 하므로 제외한다
   const ask = fb ? (fb.previous ? fb.fix : '') : job.has_image ? '' : i.memo;
   const toned = ask ? await toneCut(ref, fb?.previous && job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo')) : '', ask, work) : '';
@@ -605,7 +651,7 @@ async function wardrobe(owned = false) {
 const BRIEF_COLS = ['subtype', 'color', 'season', 'tpo', 'mood', 'length', 'fit', 'material'] as const;
 /** 옷장 요약의 자리 이름(rules.ts의 ROLE_LABEL) → 코디 규칙의 자리 */
 const ROLE_OF: Record<string, Role> = { 아우터: 'outer', 원피스: 'dress', 상의: 'top', 하의: 'bottom', 신발: 'shoes', 가방: 'bag', 소품: 'acc' };
-const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? '') }] : []);
+const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? ''), ...(b.inner ? { inner: true } : {}) }] : []);
 const cell = (v: unknown) => String(v ?? '').replace(/[|\n]/g, '/').trim();
 /** 옷장 목록: 옷마다 키 이름을 되풀이하지 않고 자리(role)로 묶어 한 줄씩 적는다. measures면 실측 · 기준 옷 표시를 붙인다 */
 function wardrobeLines(items: Brief[], measures = false): string[] {
@@ -1144,7 +1190,17 @@ function framing(job: Job): string {
 }
 
 /** 배경 · 시간대 · 자세. 만들 때와 검수할 때 같은 문구를 쓴다 */
-const shotScene = (job: Job) => `배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자세: ${posePrompt(job.input.pose)}.`;
+const SEASON_OF_MONTH = ['겨울', '겨울', '봄', '봄', '봄', '여름', '여름', '여름', '가을', '가을', '가을', '겨울'];
+/**
+ * 착샷 배경의 계절 · 날씨 (이슈 #294). 스튜디오 밖 배경이면 맡긴 날(input.date)의 계절과 그날 날씨(input.weather)에 맞춘다.
+ * 옷은 바꾸지 않고 배경의 나무 · 하늘 · 빛만 맞춘다. 예전 의뢰(date 없음)는 오늘의 계절을 쓴다
+ */
+const shotSeason = (job: Job) => {
+  if (!job.input.background || job.input.background === 'studio') return '';
+  const month = Number(String(job.input.date ?? new Date(Date.now() + 9 * 3600_000).toISOString()).slice(5, 7));
+  return ` 계절: ${SEASON_OF_MONTH[month - 1] ?? ''}${job.input.weather ? `, 그날 날씨 ${job.input.weather}` : ''}. 배경의 나무 · 하늘 · 빛과 지나가는 사람의 차림을 이 계절과 날씨에 맞춘다(모델이 입은 옷은 바꾸지 않는다).`;
+};
+const shotScene = (job: Job) => `배경: ${backgroundPrompt(job.input.background, job.input.background_note)}.${shotSeason(job)}${timePrompt(job.input.time) ? ` 시간대와 빛: ${timePrompt(job.input.time)}.` : ''} 자세: ${posePrompt(job.input.pose)}.`;
 
 /** 이미지 도구가 한 번에 받는 참고 사진 수. 넘기면 Codex가 일부만 골라 써서 액세서리 장식 · 옷 색이 빠지거나 달라졌다 */
 const MAX_REFS = 5;
@@ -1172,6 +1228,10 @@ async function itemSheets(items: ShotContext['items'], files: string[], slots: n
     return { file, items: g.map(x => x.it) };
   }));
 }
+
+/** 목걸이 · 초커가 있는 착샷. 상품컷은 펜던트를 확대해 찍은 컷이라 착샷에서 펜던트가 커지기 쉽다 (이슈 #289) */
+const hasPendant = (ctx: ShotContext) => ctx.items.some(it => /목걸이|초커/.test(String(it.subtype ?? '')));
+const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작게 그린다: 폭은 1~2cm로 쇄골 사이 폭의 1/6쯤이다. 상품컷은 펜던트를 확대해 찍은 컷이라 크게 보여도 그 크기를 따르지 않고, 모양과 색만 따른다.';
 
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false): string {
   const extras = job.input.extras ?? [];
@@ -1203,6 +1263,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
     '- 기장과 부츠 높이는 상품컷의 비율과 위에 적은 값을 따른다. 자세나 다른 옷에 맞춰 늘리거나 줄이지 않는다.',
     '- 여밈(단추 · 지퍼 · 벨트)은 상품컷과 같은 상태로 둔다. 잠긴 옷을 열어 입히지 않는다. 주인 메모에 다르게 적혀 있으면 메모를 따른다.',
     '- 모자 · 주얼리 · 벨트 · 가방의 장식은 모양과 개수를 그대로 그리고, 머리카락이나 옷에 완전히 가려지지 않게 한다.',
+    ...(hasPendant(ctx) ? [PENDANT_RULE] : []),
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
     // 가방 상품컷은 선반 진열용으로 끈을 정돈해 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
     ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 세우거나 뒤로 넘겨 두었다)]', ...bagWear(ctx.items)] : []),
@@ -1325,6 +1386,7 @@ async function processLookImage(job: Job, work: string) {
       '- 상품컷의 상품이 모두 착샷에 있고 색·무늬·형태가 같다. 자세나 다른 옷에 자연스럽게 가려진 부분은 문제로 보지 않는다',
       '- 기장과 부츠 높이가 상품컷 · 적힌 값과 눈에 띄게 다르지 않다. 앉거나 걸어서 달라 보이는 것은 문제로 보지 않는다',
       '- 상품컷에서 잠긴 앞여밈을 열어 입히지 않았다 (메모에 있으면 괜찮다)',
+      ...(hasPendant(ctx) ? ['- 목걸이 · 초커의 펜던트가 실제보다 눈에 띄게 크지 않다 (폭 2cm 남짓까지. 상품컷의 확대된 크기와 견주지 않는다)'] : []),
       ...(extras.length
         ? ['- 아래 예시 옷이 설명에 맞게 있다 (상품컷이 없는 옷이라 모양은 설명만 맞으면 된다)', ...extras.map(e => `  - ${e.slot}: ${e.name}`), '- 상품컷과 예시 옷 밖의 옷·신발·가방·소품을 추가하지 않았다']
         : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
@@ -1501,7 +1563,7 @@ async function runJob(job: Job) {
         result = { attempts, ...e.extra };
       } catch (err) { log(`  시도한 사진을 올리지 못했습니다: ${err instanceof Error ? err.message : err}`); }
     }
-    await post({ action: 'fail', error: message, ...(result ? { result } : {}) }).catch(() => {});
+    await post({ action: 'fail', error: message, ...(result ? { result } : {}), ...(e instanceof AttrConflictError ? { conflict: e.conflict } : {}) }).catch(() => {});
   } finally {
     clearWork(work);
   }
@@ -1522,8 +1584,9 @@ async function processAll() {
   const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
   const queue = [...jobs];
   const busyKeys = new Set<string>();
-  /** 차례를 지켜야 하는 묶음: 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
-  const keyOf = (j: Job) => (j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`);
+  /** 차례를 지켜야 하는 묶음: 작업실별이면 그 작업실, 아니면 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
+  const keyOf = (j: Job) => ROOM_LANES ? `room-${ROOM_OF[j.kind] ?? j.kind}`
+    : j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`;
   let stopped = false;
   const lane = async () => {
     while (!stopped) {
@@ -1536,11 +1599,11 @@ async function processAll() {
       if (!stopped && !(await aiEnabled())) { stopped = true; log('AI 연결이 꺼져 처리를 멈춥니다.'); }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, lane));
+  await Promise.all(Array.from({ length: Math.min(ROOM_LANES ? ROOMS.length : CONCURRENCY, queue.length) }, lane));
 }
 
 async function main() {
-  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''} · 프롬프트 ${PROMPT_VER || '버전 모름'}`);
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${ROOM_LANES ? '작업실별' : CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''} · 프롬프트 ${PROMPT_VER || '버전 모름'}`);
   pruneOld();
   // 이전 실행에서 남은 작업 폴더는 지운다
   // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
