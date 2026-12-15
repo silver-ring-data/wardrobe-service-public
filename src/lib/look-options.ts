@@ -1,6 +1,6 @@
 // 착샷 선택지 (모델·얼굴 스타일·헤어·배경·시간대). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
 // 결정 기록: GitHub 이슈 #4
-import type { Item } from './wardrobe';
+import { accGroupOf, type Item } from './wardrobe';
 
 export const LOOK_MODELS = [
   { key: 'face', label: '얼굴 있는 AI 모델', note: '매장 모델 얼굴 + 내 체형' },
@@ -90,8 +90,8 @@ export const SHOT_MEMO_MAX = 120;
 
 /** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
 export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, 'auto'> {
-  const text = items.filter(it => it.attrs.subtype === '헤어 소품' || /헤어|리본|핀|집게|곱창|스크런치|머리끈/.test(it.name))
-    .map(it => it.name).join(' ');
+  const text = items.filter(it => accGroupOf(it.attrs.subtype ?? '')?.key === 'hair' || /헤어|리본|핀|집게|곱창|스크런치|머리끈/.test(it.name))
+    .map(it => `${it.name} ${it.attrs.subtype ?? ''}`).join(' ');
   if (!text) return 'straight';
   if (/헤어\s*밴드|머리띠/.test(text)) return 'straight';
   if (/집게/.test(text)) return 'updo';

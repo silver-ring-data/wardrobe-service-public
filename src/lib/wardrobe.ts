@@ -81,6 +81,42 @@ export const SEG_KEYS: Seg[] = CATS.map(c => c[0]).filter(seg => seg !== 'miniba
 
 export const ITEM_FLOORS = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 
+/**
+ * 4 · 5층의 중분류와 소분류 (2026-12-16 주인). DB의 대분류(seg)는 그대로 두고, 저장된 소분류로 중분류를 정한다.
+ * base: 중분류만 정하고 소분류는 아직 고르지 않은 옷의 저장 값. 예전 값(「모자」 · 「헤어 소품」 · 「벨트」)이 그대로 이 중분류로 읽힌다.
+ * 진열 벽의 4 · 5층 면도 이 중분류다. key는 면 키로도 쓰므로 바꾸지 않는다.
+ */
+export type AccGroup = { key: string; label: string; segs: Seg[]; subs: readonly string[]; base: string };
+export const ACC_GROUPS: AccGroup[] = [
+  { key: 'hat', label: '모자', segs: ['belthat'], subs: ['볼캡', '버킷햇', '베레모', '비니', '페도라'], base: '모자' },
+  { key: 'hair', label: '헤어 소품', segs: ['belthat'], subs: ['머리띠', '헤어핀', '집게핀', '리본', '스크런치'], base: '헤어 소품' },
+  { key: 'belt', label: '벨트', segs: ['belthat'], subs: ['가죽 벨트', '체인 벨트'], base: '벨트' },
+  { key: 'eyewatch', label: '안경 · 시계', segs: ['eyewatch'], subs: ['안경', '선글라스', '시계'], base: '안경 · 시계' },
+  { key: 'scarf', label: '스카프 · 머플러', segs: ['scarfleg'], subs: ['스카프', '머플러', '숄'], base: '스카프 · 머플러' },
+  { key: 'legwear', label: '레그웨어', segs: ['scarfleg'], subs: ['양말', '스타킹', '레그워머'], base: '레그웨어' },
+  { key: 'acc-etc', label: '기타 소품', segs: ['belthat', 'scarfleg', 'eyewatch'], subs: [], base: '기타' },
+  { key: 'neck', label: '목걸이', segs: ['jewel'], subs: ['목걸이', '초커'], base: '목걸이' },
+  { key: 'ear', label: '귀걸이', segs: ['jewel'], subs: ['귀걸이', '귀찌', '이어커프'], base: '귀걸이' },
+  { key: 'bracelet', label: '팔찌', segs: ['jewel'], subs: ['팔찌'], base: '팔찌' },
+  { key: 'ring', label: '반지', segs: ['jewel'], subs: ['반지'], base: '반지' },
+  { key: 'jewel-etc', label: '기타 주얼리', segs: ['jewel'], subs: [], base: '기타' },
+];
+/** 중분류에서 고를 수 있는 저장 값 (중분류만 정한 값 + 소분류) */
+export const accGroupValues = (g: AccGroup) => [...new Set([g.base, ...g.subs])];
+function accValues(seg: Seg) {
+  return [...new Set(ACC_GROUPS.filter(g => g.segs.includes(seg)).flatMap(accGroupValues))];
+}
+/** 저장된 소분류가 속한 4 · 5층 중분류. seg 없이 부르면 소분류 이름만으로 찾는다(「기타」는 찾지 않는다) */
+export function accGroupOf(subtype: string, seg?: Seg): AccGroup | undefined {
+  if (!subtype) return undefined;
+  return ACC_GROUPS.find(g => (seg ? g.segs.includes(seg) : g.base !== '기타') && accGroupValues(g).includes(subtype));
+}
+/** 중분류만 정하고 소분류는 아직인 값인지 (「모자」 · 「레그웨어」 등) */
+export const isGroupOnly = (subtype: string, seg?: Seg) => {
+  const g = accGroupOf(subtype, seg);
+  return !!g && g.base === subtype && !g.subs.includes(subtype);
+};
+
 /** 가방의 소분류 (메는 방식 · 생김새). 크기(미니 등)는 「가방 크기」 속성이 맡는다 */
 const BAG_KINDS = ['숄더백', '토트백', '크로스백', '백팩', '클러치', '파우치', '기타'] as const;
 
@@ -93,11 +129,14 @@ export const SUBTYPES: Record<Seg, readonly string[]> = {
   casual: ['부츠', '스니커즈', '샌들', '슬리퍼', '기타'],
   bigbag: BAG_KINDS,
   minibag: BAG_KINDS,
-  eyewatch: ['안경', '선글라스', '시계', '기타'],
-  belthat: ['모자', '헤어 소품', '벨트', '기타'],
-  scarfleg: ['스카프', '머플러', '양말', '스타킹', '레그워머', '기타'],
-  jewel: ['목걸이', '초커', '귀걸이', '귀찌', '이어커프', '반지', '팔찌', '기타'],
+  eyewatch: accValues('eyewatch'),
+  belthat: accValues('belthat'),
+  scarfleg: accValues('scarfleg'),
+  jewel: accValues('jewel'),
 };
+
+/** 4 · 5층(패션 소품 · 주얼리)의 대분류. 중분류는 소분류로 정한다(`ACC_GROUPS`) */
+export const ACC_SEGS: Seg[] = ['belthat', 'eyewatch', 'scarfleg', 'jewel'];
 
 /** 가방인지. 가방은 소분류를 여러 개 고른다: 손잡이로 들고 긴 끈으로도 메는 가방은 「토트백, 크로스백」 */
 export const isBagSeg = (seg: string) => seg === 'bigbag' || seg === 'minibag';
@@ -115,6 +154,29 @@ export function categoryGroup(seg: Seg) {
   if (seg === 'bigbag' || seg === 'minibag') return { key: 'bags', label: '백' };
   return { key: seg, label: cat(seg)![1] };
 }
+
+/** 옷의 중분류. 4 · 5층은 소분류로 정하고, 소분류가 비어 있으면 대분류 이름을 쓴다 */
+export function itemGroup(it: Pick<Item, 'seg' | 'attrs'>) {
+  const g = ACC_SEGS.includes(it.seg) ? accGroupOf(it.attrs.subtype ?? '', it.seg) : undefined;
+  return g ? { key: g.key, label: g.label } : categoryGroup(it.seg);
+}
+/** 화면에 보일 소분류. 중분류만 정한 값은 비운다(「미분류」로 보인다) */
+export function subtypeLabel(it: Pick<Item, 'seg' | 'attrs'>) {
+  const sub = it.attrs.subtype ?? '';
+  return isGroupOnly(sub, it.seg) ? '' : sub;
+}
+
+/** 층의 중분류 목록. 2 · 3층은 대분류를 묶은 것(categoryGroup), 4 · 5층은 `ACC_GROUPS`. order는 층 안의 순서다 */
+export type FloorGroup = { key: string; label: string; floor: number; segs: Seg[]; values: string[]; acc?: AccGroup };
+export const FLOOR_GROUPS: FloorGroup[] = [
+  ...[...new Map(CATS.filter(([seg]) => SEG_KEYS.includes(seg) && !ACC_SEGS.includes(seg)).map(([seg, , floor]) => [categoryGroup(seg).key, { ...categoryGroup(seg), floor }])).values()]
+    .map(g => {
+      const segs = CATS.filter(([seg]) => SEG_KEYS.includes(seg) && categoryGroup(seg).key === g.key).map(([seg]) => seg);
+      return { ...g, segs, values: [...new Set(segs.flatMap(seg => SUBTYPES[seg]))] };
+    }),
+  ...ACC_GROUPS.map(g => ({ key: g.key, label: g.label, floor: cat(g.segs[0])![2], segs: g.segs, values: accGroupValues(g), acc: g })),
+];
+export const groupsOfFloor = (floor: number) => FLOOR_GROUPS.filter(g => g.floor === floor);
 
 /** 저장된 소분류. 상품명으로 짐작하지 않는다(비어 있으면 미분류) */
 export function itemSubtype(it: Item) {

@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
-import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, subtypesOf, validSubtype, type Item } from '@/lib/wardrobe';
+import { FLOOR_GROUPS, ITEM_FLOORS, MOODS, SEASONS, TPOS, cat, colorOf, floorOf, groupsOfFloor, inSeason, isAttached, isGroupOnly, isPendingCut, itemGroup, subtypeLabel, subtypesOf, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { isCandidate } from '@/lib/candidate';
@@ -36,7 +36,7 @@ export function listItems(api: Api, pool: Item[] = api.items) {
   const arr = pool.filter(it => {
     const a = it.attrs;
     return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
-      && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
+      && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => itemGroup(it).key === v)
       && anyOf(f.subtype, v => (v ? subtypesOf(it).includes(v) : !subtypesOf(it).length))
       && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
       && anyOf(f.mood, v => String(a.mood || '').includes(v)) && anyOf(f.color, v => colorOf(it) === v)
@@ -57,7 +57,7 @@ function listFields(api: Api) {
   const set = (k: Exclude<keyof ListFilter, 'sort'>) => (v: string[]) => {
     const patch: Partial<ListFilter> = { [k]: v };
     // 층을 바꾸면 그 층에 없는 중분류는 빼고, 소분류는 비운다
-    if (k === 'floor') patch.seg = f.seg.filter(g => !v.length || CATS.some(([key, , floor]) => v.includes(String(floor)) && categoryGroup(key).key === g));
+    if (k === 'floor') patch.seg = f.seg.filter(g => !v.length || FLOOR_GROUPS.some(x => v.includes(String(x.floor)) && x.key === g));
     if (k === 'floor' || k === 'seg') patch.subtype = [];
     api.setListFilter(patch);
   };
@@ -79,10 +79,10 @@ function listFields(api: Api) {
   const fields: FilterField[] = [
     field('status', '상태', Object.entries(STATUS).filter(([k]) => k !== 'all')),
     field('floor', '층', ITEM_FLOORS.map(([id, name]) => [String(id), id + 'F ' + name])),
-    field('seg', '중분류', [...new Map(CATS.filter(c => floors(c[2])).map(([key]) => [categoryGroup(key).key, categoryGroup(key).label]))]),
-    field('subtype', '소분류', [['', '미분류'], ...list([...new Set(CATS
-      .filter(([key, , floor]) => floors(floor) && (!f.seg.length || f.seg.includes(categoryGroup(key).key)))
-      .flatMap(([key]) => SUBTYPES[key]))])]),
+    field('seg', '중분류', FLOOR_GROUPS.filter(g => floors(g.floor)).map(g => [g.key, g.label])),
+    field('subtype', '소분류', [['', '미분류'], ...[...new Set(FLOOR_GROUPS
+      .filter(g => floors(g.floor) && (!f.seg.length || f.seg.includes(g.key)))
+      .flatMap(g => g.values))].map((v): [string, string] => [v, isGroupOnly(v) ? `${v} 미분류` : v])]),
     ...attrs,
   ];
   return {
@@ -135,7 +135,7 @@ export function ListView({ api }: { api: Api }) {
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);
-            const notes = [[categoryGroup(it.seg).label, itemSubtype(it) || '미분류'].join(' / '), it.source === 'photo' && '직접 찍은 사진', it.source === 'link' && '링크 등록', isPendingCut(it) ? '상품컷 대기 중' : !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
+            const notes = [[itemGroup(it).label, subtypeLabel(it) || '미분류'].join(' / '), it.source === 'photo' && '직접 찍은 사진', it.source === 'link' && '링크 등록', isPendingCut(it) ? '상품컷 대기 중' : !it.prepared && '상품컷 없음', it.hidden && '삭제됨'].filter(Boolean).join(' · ');
             return (
               <li key={it.id} className={'product-card' + (pk ? ' picked' : '')}>
                 {edit && <label className="pick"><input type="checkbox" data-pick={it.id} checked={pk} aria-label={`${it.name} 선택`} onChange={e => pick(it.id, e.target.checked)} /></label>}
@@ -157,34 +157,20 @@ export function ListView({ api }: { api: Api }) {
 }
 
 /**
- * 진열 벽의 면(탭). 2 · 3층은 중분류(categoryGroup), 4 · 5층은 한 중분류에 모양이 다른 물건이 섞여 있어 저장된 소분류를 묶어 면으로 나눈다.
- * DB의 중분류(seg)는 그대로이고 화면에서만 나눈다. 상품명으로 짐작하지 않는다: 소분류가 비어 있으면 「미분류」 면에 두고, 옷 상세에서 소분류를 고르면 제자리로 간다.
+ * 진열 벽의 면(탭)은 층의 중분류(`groupsOfFloor`)다. 4 · 5층은 저장된 소분류로 중분류를 정한다(`ACC_GROUPS`).
+ * 상품명으로 짐작하지 않는다: 4 · 5층에서 소분류가 비어 있으면 「미분류」 면에 두고, 옷 상세에서 분류를 고르면 제자리로 간다.
  */
-const WALLS: [key: string, label: string, seg: string, subtypes: string[]][] = [
-  ['hat', '모자', 'belthat', ['모자']], ['hair', '헤어 소품', 'belthat', ['헤어 소품']], ['belt', '벨트', 'belthat', ['벨트']],
-  ['eyewatch', '안경 · 시계', 'eyewatch', [...SUBTYPES.eyewatch]],
-  ['scarf', '스카프 · 머플러', 'scarfleg', ['스카프', '머플러']], ['legwear', '레그웨어', 'scarfleg', ['양말', '스타킹', '레그워머']],
-  ['acc-etc', '기타 소품', 'belthat scarfleg', ['기타']],
-  ['neck', '목걸이 · 초커', 'jewel', ['목걸이', '초커']], ['ear', '귀걸이 · 귀찌', 'jewel', ['귀걸이', '귀찌', '이어커프']],
-  ['bracelet', '팔찌', 'jewel', ['팔찌']], ['ring', '반지 · 기타', 'jewel', ['반지', '기타']],
-];
-const SPLIT_SEGS = ['belthat', 'eyewatch', 'scarfleg', 'jewel'];
 function wallOf(it: Item): { key: string; label: string; order: number } {
-  if (!SPLIT_SEGS.includes(it.seg)) return { ...categoryGroup(it.seg), order: CATS.findIndex(c => c[0] === it.seg) * 100 };
-  const sub = validSubtype(it.seg, it.attrs.subtype ?? '');
-  const w = WALLS.findIndex(([, , segs, subs]) => segs.split(' ').includes(it.seg) && subs.includes(sub));
-  if (w < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
-  return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
+  const groups = groupsOfFloor(floorOf(it));
+  const g = itemGroup(it), at = groups.findIndex(x => x.key === g.key);
+  if (at < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
+  return { key: g.key, label: groups[at].label, order: at };
 }
 /** 층의 모든 옷을 한 벽에 거는 면. 층에 들어서면 먼저 보인다 */
 const ALL_FACE = 'all';
 /** 층의 면 전체. 맨 앞은 「전체」. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
 function wallsOfFloor(floor: number): { key: string; label: string; order: number }[] {
-  const all = { key: ALL_FACE, label: '전체', order: -1 };
-  const segs = CATS.filter(c => c[2] === floor).map(c => c[0]);
-  if (segs.some(seg => SPLIT_SEGS.includes(seg)))
-    return [all, ...WALLS.map(([key, label, seg], w) => ({ key, label, order: 10000 + w, segs: seg.split(' ') })).filter(x => x.segs.some(seg => (segs as string[]).includes(seg)))];
-  return [all, ...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
+  return [{ key: ALL_FACE, label: '전체', order: -1 }, ...groupsOfFloor(floor).map(({ key, label }, order) => ({ key, label, order }))];
 }
 
 /** 지금 보고 있는 면의 키 (고른 면이 이 층에 없으면 첫 면) */
@@ -192,12 +178,17 @@ function currentFace(api: Api) {
   const walls = wallsOfFloor(api.floor);
   return walls.some(w => w.key === api.face) || api.face.startsWith('unsorted-') ? api.face : walls[0]?.key ?? '';
 }
-/** 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 소분류 묶음 그대로, 2 · 3층 면은 그 중분류의 소분류에 「미분류」를 더한다. 「전체」 면은 층의 소분류 전부. 「미분류」 면은 없다 */
+/**
+ * 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 그 중분류의 소분류(중분류만 정한 값은 「미분류」), 2 · 3층 면은 소분류에 「미분류」(빈 값)를 더한다.
+ * 「전체」 면은 층의 소분류 전부. 고를 것이 하나뿐이면 두지 않는다. 「미분류」 면은 없다
+ */
 function faceSubtypes(floor: number, key: string): [string, string][] {
-  const wall = WALLS.find(w => w[0] === key);
-  if (wall) return wall[3].length > 1 ? wall[3].map(v => [v, v]) : [];
-  const subs = [...new Set(CATS.filter(c => c[2] === floor && (key === ALL_FACE || categoryGroup(c[0]).key === key)).flatMap(([seg]) => SUBTYPES[seg]))];
-  return subs.length ? [['', '미분류'], ...subs.map((v): [string, string] => [v, v])] : [];
+  const groups = groupsOfFloor(floor).filter(g => key === ALL_FACE || g.key === key);
+  const acc = groups.some(g => g.acc);
+  const options: [string, string][] = acc
+    ? groups.flatMap(g => g.acc!.subs.length ? [...(g.acc!.subs.includes(g.acc!.base) || key === ALL_FACE ? [] : [[g.acc!.base, '미분류'] as [string, string]]), ...g.acc!.subs.map((v): [string, string] => [v, v])] : [])
+    : [['', '미분류'], ...[...new Set(groups.flatMap(g => g.values))].map((v): [string, string] => [v, v])];
+  return options.length > 1 ? options : [];
 }
 
 /** 중분류별 액자 테두리 (GPT 그림, 9분할). 테두리 그림이 아직 없는 중분류는 상의 테두리를 쓴다 */

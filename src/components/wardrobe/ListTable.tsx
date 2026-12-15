@@ -1,5 +1,5 @@
 'use client';
-import { categoryGroup, colorOf, isAttached, isPendingCut, itemSubtype, type Attrs, type Item } from '@/lib/wardrobe';
+import { colorOf, isAttached, isPendingCut, itemGroup, subtypeLabel, type Attrs, type Item } from '@/lib/wardrobe';
 import { ATTR_OPTIONS } from '@/lib/attr-options';
 import { STYLING_LABELS, stylingAttrs, stylingFields } from '@/lib/styling-fields';
 import { Photo } from './ProductImage';
@@ -62,7 +62,7 @@ export function ListTable({ api, items }: { api: Api; items: Item[] }) {
                   <button type="button" className="table-name" onClick={e => (edit ? pick(it.id, !pk) : api.openDetail(it.id, e.currentTarget, { info: true }))}>{it.name}</button>
                   {it.option && <small>{it.option}</small>}
                 </td>
-                <td>{categoryGroup(it.seg).label}<small>{itemSubtype(it) || '미분류'}</small></td>
+                <td>{itemGroup(it).label}<small>{subtypeLabel(it) || '미분류'}</small></td>
                 {COMMON.map(([k]) => cell(k === 'color' ? colorOf(it) : a[k], k))}
                 {specific.map(k => cell(a[k], k, fields.has(k)))}
                 <td>{it.shop || (isAttached(it) ? '' : '에이블리')}</td>
