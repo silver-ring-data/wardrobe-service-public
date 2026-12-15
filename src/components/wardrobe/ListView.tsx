@@ -282,12 +282,8 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
           <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
             {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
             <div className="wall-cols">
-              {columnsOf(g.items).map((col, c, cols) => (
+              {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c} style={{ '--drop': drops[c] } as CSSProperties}>
-                  {/* 4층에서 상품이 한 줄을 못 채운 면은 빈 열 가운데에 접은 스카프를 장식으로 둔다. 누를 수 없다 */}
-                  {api.floor === 4 && g.items.length > 0 && g.items.length < COLS && c === Math.floor((g.items.length + cols.length) / 2) && (
-                    <li className="wall-deco" aria-hidden="true"><img src="/interiors/wardrobe-empty-scarf-v1.webp" alt="" width={380} height={320} /></li>
-                  )}
                   {col.map(it => (
                     <li key={it.id} data-kind={kindOf(it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={api.floor === 5 ? 'jewel' : FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}

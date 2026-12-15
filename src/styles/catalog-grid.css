@@ -134,9 +134,6 @@ body[data-floor="3"] .wall-frame:is(:hover, :focus-visible) { background: none; 
 /* 찜한 옷 · 수거함의 옷: 같은 벽에 걸되 글자 없이 액자 색으로 가른다. 찜은 세이지 초록빛, 수거함은 붉은빛으로 액자 틀을 물들이고(::before)
    안쪽 면도 같은 색을 옅게 섞는다. 틀이 없는 3 · 4층은 안쪽 면만 물들인다. 수거함의 옷은 상품컷을 흐리게 둔다 */
 .wall-col li { position: relative; }
-/* 4층 빈 열의 장식 스카프 (ListView FrameWall) */
-.wall-deco { pointer-events: none; padding-top: 30%; }
-.wall-deco img { display: block; width: 72%; margin-inline: auto; opacity: .88; height: auto; filter: var(--scene, none) drop-shadow(4px 6px 6px rgb(58 38 20 / .14)); }
 .wall-col li[data-kind=held] { --kind: var(--held); }
 .wall-col li[data-kind=misfit] { --kind: var(--misfit); }
 body:not([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-col li[data-kind] .wall-frame:not([data-frame=jewel])::before { content: ""; position: absolute; inset: calc(-1 * var(--bw)); border: var(--bw) solid transparent; border-image: linear-gradient(var(--kind), var(--kind)) 1; mix-blend-mode: multiply; opacity: .36; pointer-events: none; }
