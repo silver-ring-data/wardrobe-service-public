@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
@@ -273,9 +273,13 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   const tabs = (
     <nav className="wall-tabs" aria-label="중분류">
       {groups.map(([key, g], i) => (
-        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => api.setFace(key)}>
-          {g.label}
-        </button>
+        <Fragment key={key}>
+          <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => api.setFace(key)}>
+            {g.label}
+          </button>
+          {/* 「전체」는 왼쪽에 따로 두고 면 탭과 세로선으로 나눈다 */}
+          {key === ALL_FACE && <span className="wall-tabs-rule" aria-hidden="true" />}
+        </Fragment>
       ))}
     </nav>
   );
