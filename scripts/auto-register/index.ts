@@ -602,7 +602,7 @@ async function wardrobe(owned = false) {
 const BRIEF_COLS = ['subtype', 'color', 'season', 'tpo', 'mood', 'length', 'fit', 'material'] as const;
 /** 옷장 요약의 자리 이름(rules.ts의 ROLE_LABEL) → 코디 규칙의 자리 */
 const ROLE_OF: Record<string, Role> = { 아우터: 'outer', 원피스: 'dress', 상의: 'top', 하의: 'bottom', 신발: 'shoes', 가방: 'bag', 소품: 'acc' };
-const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? '') }] : []);
+const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? ''), ...(b.inner ? { inner: true } : {}) }] : []);
 const cell = (v: unknown) => String(v ?? '').replace(/[|\n]/g, '/').trim();
 /** 옷장 목록: 옷마다 키 이름을 되풀이하지 않고 자리(role)로 묶어 한 줄씩 적는다. measures면 실측 · 기준 옷 표시를 붙인다 */
 function wardrobeLines(items: Brief[], measures = false): string[] {

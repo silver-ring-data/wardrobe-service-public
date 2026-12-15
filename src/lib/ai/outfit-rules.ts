@@ -4,10 +4,11 @@
 import type { Extra } from '../example-items';
 import type { Role } from '../wardrobe';
 import { outOfMonth, seasonClash } from './rules';
+export { needsInner } from './rules';
 
 // ── 프롬프트 문장 ────────────────────────────────────
 /** 한 벌의 구성 (코디를 만드는 프롬프트) */
-export const PARTS_RULE = '- 한 코디는 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 하의 · 신발 · 가방은 하나씩만 넣고, 아우터·가방·소품은 어울릴 때만 넣는다 (소품은 2개까지)';
+export const PARTS_RULE = '- 한 코디는 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 하의 · 신발 · 가방은 하나씩만 넣고, 아우터·가방·소품은 어울릴 때만 넣는다 (소품은 2개까지). inner: true인 옷(뷔스티에처럼 안에 받쳐 입는 옷)에는 이너 상의(티셔츠 · 블라우스 · 셔츠 · 얇은 니트)를 한 벌 함께 넣는다';
 /** 계절 (옷을 권하는 모든 프롬프트) */
 export const SEASON_RULE = '- 계절: 간절기(봄·가을) 옷은 유연하게 섞는다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음), 겨울 전용 옷(겨울뿐)과 여름 옷(여름이 있고 가을·겨울이 없음)은 함께 입히지 않는다';
 /** 입을 날 (날짜가 있는 코디 추천) */
@@ -22,10 +23,11 @@ export const FRESH_RULE = '- 주인이 안 쓰던 옷을 살리고 싶어 한다
 export const USE_NOTE = '「unused」는 룩북에도 최근 추천에도 아직 쓰지 않은 옷, 「often」은 최근 추천에 자주 나온 옷이라는 참고 표시다. 주인이 안 쓰던 옷을 활용하고 싶다고 할 때만 고르는 기준으로 쓰고, 그 밖에는 이 표시와 상관없이 가장 잘 어울리는 옷을 고른다';
 
 // ── 결과 검사 ────────────────────────────────────────
-export type Piece = { id: number; role: Role; season?: string };
+/** inner: 안에 받쳐 입어야 하는 옷(뷔스티에 원피스 등). 다른 상의가 한 벌 있어야 한 벌이 된다 (이슈 #292) */
+export type Piece = { id: number; role: Role; season?: string; inner?: boolean };
 /** season 다른 옷과 계절이 부딪힘 · day 입을 날과 계절이 맞지 않음 · double 같은 자리에 두 벌 */
 export type Drop = { id: number; rule: 'season' | 'day' | 'double' };
-export type LookCheck = { ids: number[]; dropped: Drop[]; missing: ('상의' | '하의' | '신발')[] };
+export type LookCheck = { ids: number[]; dropped: Drop[]; missing: ('상의' | '하의' | '신발' | '이너')[] };
 export type LookContext = {
   /** 주인이 직접 고른 옷. 규칙에 어긋나도 빼지 않는다 */
   keep?: number[];
@@ -87,7 +89,11 @@ export function checkLook(pieces: Piece[], ctx: LookContext = {}): LookCheck {
   }
   const gone = new Set(dropped.map(d => d.id));
   left = pieces.filter(p => !gone.has(p.id));
-  return { ids: left.map(p => p.id), dropped, missing: missingParts([...worn, ...left].map(p => p.role).concat((ctx.extras ?? []).map(extraRole))) };
+  const all = [...worn, ...left];
+  const roles = all.map(p => p.role).concat((ctx.extras ?? []).map(extraRole));
+  // 받쳐 입는 옷이 있으면 그 옷 말고 상의가 한 벌 더 있어야 한다 (예시 옷의 상의도 센다)
+  const lacksInner = all.some(p => p.inner && !all.some(q => q !== p && q.role === 'top') && !(ctx.extras ?? []).some(e => extraRole(e) === 'top'));
+  return { ids: left.map(p => p.id), dropped, missing: [...missingParts(roles), ...(lacksInner ? ['이너' as const] : [])] };
 }
 
 const DROP_LABEL: Record<Drop['rule'], string> = { season: '다른 옷과 계절이 맞지 않음', day: '입을 날의 계절과 맞지 않음', double: '같은 자리에 두 벌' };
