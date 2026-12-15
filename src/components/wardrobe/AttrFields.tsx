@@ -67,7 +67,7 @@ export function readAttrColumns(d: FormData, it: Item): Record<string, string> {
   const seasons = d.getAll('season').map(String);
   return {
     ...Object.fromEntries(stylingFields(it).map(([key]) => [key, isOptionKey(key) && isMulti(key) ? d.getAll(key).join(', ') : String(d.get(key) || '').trim()])),
-    // 끈은 분류 칸에서 숄더백 · 크로스백을 고를 때만 있다. 칸이 없으면 지운다
+    // 끈은 분류 칸에서 크로스백을 고를 때만 있다. 칸이 없으면 지운다
     bag_strap: String(d.get('bag_strap') || ''),
     color: String(d.get('color') || '').trim(), point: String(d.get('point') || ''), pattern: String(d.get('pattern') || ''),
     season: seasons.length === 4 ? '사계절' : seasons.join('·'),
