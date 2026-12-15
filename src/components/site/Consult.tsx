@@ -905,6 +905,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       return n;
     });
   }, [liveJobs, serverTalks]);
+  // 다시 맡긴 의뢰(같은 요청 번호)가 목록에서 준비 중으로 보일 때까지는 「다음엔 무엇을 도와드릴까요?」를 띄우지 않는다.
+  // 그 사이에는 앞 결과가 끝난 것으로 남아 있어 메뉴가 잠깐 떴다가 사라졌다. 1분 안에 보이지 않으면 기다리지 않는다
+  const [redoing, setRedoing] = useState<number>();
+  useEffect(() => {
+    if (redoing == null) return;
+    if (liveJobs?.some(j => j.id === redoing && (j.status === 'pending' || j.status === 'running'))) { setRedoing(undefined); return; }
+    const t = setTimeout(() => setRedoing(undefined), 60_000);
+    return () => clearTimeout(t);
+  }, [redoing, liveJobs]);
   // 준비 중인 요청이 있으면 5초마다, 없으면 30초마다 새로 읽는다
   const waiting = !!liveJobs?.some(j => j.status === 'pending' || j.status === 'running') || Object.values(overlay).some(o => o.wait || o.waitSaved);
   const isLive = !!live;
@@ -1518,13 +1527,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
    * 같은 의뢰를 다시 맡긴다. 지난 결과는 서버가 남기고(input.past) 다시 맡긴 것은 새 의뢰서로 아래에 이어진다.
    * 그때까지의 대화가 새 의뢰서보다 앞에 오도록 먼저 저장한다
    */
-  const redoJob = async (run: () => Promise<Res>, said: string) => {
+  const redoJob = async (run: () => Promise<Res>, said: string, job?: number) => {
     const at = now(), me: Msg = { by: 'me', at, text: said };
+    setRedoing(job);
     const base = serverTalks.find(t => t.id === openId);
     const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing'), me];
     patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, me] }));
     const s = openId > 0 ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
-    await call(run());
+    const r = await call(run());
+    if (!r.ok) setRedoing(undefined);
     if (s?.ok) settle(s.consult ?? openId, { saved: s.last });
   };
   /** 판정에 이의를 내 다시 맡긴다. 앞 판정은 그대로 두고 새 판정이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다) */
@@ -1598,7 +1609,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       // 검수에서 떨어진 사진은 마지막 시도, 확인 대기인 착샷은 그 착샷이 기준이다 (서버가 index를 그 착샷으로 읽는다)
       const last = m?.by === 'dept' && m.result?.type === 'review' ? m.result.attempts.length - 1 : 0;
       if (how === 'use') return void call(acceptAttemptJob(job, last), of === 'photo' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.');
-      void redoJob(() => of === 'photo' ? retryWithFixJob(job, fix, how === 'continue' ? last : undefined) : repressAiJob(job, fix || '검수 의견대로 고쳐 주세요', how === 'fresh'), said ?? redoSaid(how, fix));
+      void redoJob(() => of === 'photo' ? retryWithFixJob(job, fix, how === 'continue' ? last : undefined) : repressAiJob(job, fix || '검수 의견대로 고쳐 주세요', how === 'fresh'), said ?? redoSaid(how, fix), job);
     },
   };
   /** 서버 액션의 결과 모양을 맞춘다 (saveLook은 id가 글자다) */
@@ -2889,8 +2900,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
                     <p className="failed-why">{m.failed}{!m.retried && (d => d && <button type="button" onClick={d.run}>{d.label}</button>)(discardOf(m))}</p>
-                    {!m.retried && m.conflict && live?.status?.owner && m.job && <p className="failed-why"><button type="button" onClick={() => void redoJob(() => resolveConflictJob(m.job!), '요청대로 옷 정보도 고쳐서 다시 맡길게요.')}>옷 정보도 고치고 다시 맡기기</button></p>}
-                    {!m.retried && live?.status?.owner && m.job && <RetryForm onRetry={memo => redoJob(() => retryAiJob(m.job!, memo), `다시 맡길게요.${memo ? `\n${memo}` : ''}`)} />}
+                    {!m.retried && m.conflict && live?.status?.owner && m.job && <p className="failed-why"><button type="button" onClick={() => void redoJob(() => resolveConflictJob(m.job!), '요청대로 옷 정보도 고쳐서 다시 맡길게요.', m.job)}>옷 정보도 고치고 다시 맡기기</button></p>}
+                    {!m.retried && live?.status?.owner && m.job && <RetryForm onRetry={memo => redoJob(() => retryAiJob(m.job!, memo), `다시 맡길게요.${memo ? `\n${memo}` : ''}`, m.job)} />}
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
@@ -2945,7 +2956,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             </li>
           ))}
           {/* 일이 끝났으면(묻는 중 · 준비 중 · 답장 쓰는 중이 아니면) 다음에 맡길 일을 버튼으로 띄운다. 준비 중이면 기다린다는 말만 */}
-          {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && !talk.msgs.some((m, j) => j > talk.msgs.findLastIndex(x => x.by === 'me') && openRes(m, j)) && answerIdx < 0 && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
+          {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && redoing == null && !talk.msgs.some((m, j) => j > talk.msgs.findLastIndex(x => x.by === 'me') && openRes(m, j)) && answerIdx < 0 && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
             ? null
             : <li className="msg msg-stylist next-start"><div className="bubble">
               <Lines text={speak(NEXT_ASK)} />
