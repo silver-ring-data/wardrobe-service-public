@@ -352,13 +352,12 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .entrance-plan[data-lamps] .plan-lit { display: block; }
 /* 건물 창은 낮에도 켠다(번지는 빛은 불 켜는 때만). 밤에 작업실이 닫혀 있으면(data-closed) 1층(건물 아래 23.5%)만 끈다 */
 .plan-building > img.plan-lit { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-.entrance-plan[data-lamps] .plan-building > img.plan-lit { filter: drop-shadow(0 0 .7cqh rgb(255 228 176 / .55)); }
+.entrance-plan[data-lamps] .plan-building > img.plan-lit { filter: sepia(.35) saturate(1.6) brightness(1.2) drop-shadow(0 0 .4cqh rgb(255 226 168 / .95)) drop-shadow(0 0 1.8cqh rgb(255 210 140 / .6)); }
 .entrance-plan[data-lamps][data-closed] .plan-building > img.plan-lit { clip-path: inset(0 0 23.5% 0); }
 /* 작업자 집의 창은 작업실이 닫혀 있을 때(작업자가 집에 있을 때)만 켠다 */
 .plan-house.plan-lit { display: none; }
 .entrance-plan[data-closed] .plan-house.plan-lit { display: block; }
 .plan-prop.plan-lit { filter: drop-shadow(0 0 1cqh rgb(255 226 170 / .8)); }
-.plan-board.plan-lit { width: auto; filter: drop-shadow(0 0 .8cqh rgb(255 228 176 / .7)); pointer-events: none; }
 .plan-clock.plan-clock-lit { width: auto; filter: drop-shadow(0 0 1.2cqh rgb(255 232 186 / .85)); }
 /* 비 오는 날 단단한 면의 윗가장자리에서 튀어 오르는 빗방울: 캔버스에 그린다(RainSplash) */
 .plan-splashes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -459,9 +458,13 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-clock .plan-clock-hand { left: 45%; width: 10%; }
 .plan-clock .plan-clock-hand.is-hour { top: 11.316%; height: 7.632%; transform-origin: 50% 82.759%; }
 .plan-clock .plan-clock-hand.is-minute { top: 8.684%; height: 10.263%; transform-origin: 50% 87.179%; }
-/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다 */
+/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다.
+   종이 면 · 글자는 장면의 어둡기를 받지 않는 겹(.plan-board-face)에 두고, 불 켜는 때에는 면이 가로등처럼 빛난다 */
 .plan-board { position: absolute; left: calc(50% - 60cqh); bottom: calc(var(--base) - 2.5cqh); height: 13cqh; aspect-ratio: 4 / 5; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); }
 .plan-board > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plan-board.plan-board-face { filter: none; pointer-events: none; }
+.plan-board-light { display: none; position: absolute; left: 10%; top: 18.3%; width: 80%; height: 53.3%; border-radius: .3cqh; background: radial-gradient(closest-side, rgb(255 248 230 / .55), rgb(255 240 210 / .35)); box-shadow: 0 0 .8cqh .2cqh rgb(255 232 186 / .8), 0 0 3.5cqh 1cqh rgb(255 218 156 / .4); mix-blend-mode: screen; }
+.entrance-plan[data-lamps] .plan-board-light { display: block; }
 .plan-board-text { position: absolute; left: 10%; top: 18.3%; width: 80%; height: 53.3%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3cqh; color: #5a4636; text-align: center; line-height: 1.15; }
 .plan-board-text small { font-size: 1.15cqh; letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .plan-board-text span { display: flex; align-items: center; gap: .4cqh; font-size: 1.25cqh; }
