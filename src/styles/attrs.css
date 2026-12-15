@@ -38,6 +38,7 @@
 .dots{display:inline-flex;gap:3px}
 :is(.coord-edit, .detail-edit-categories) .icon-picker{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:start;gap:8px;border:0;margin:0;padding:0;min-width:0}
 :is(.coord-edit, .detail-edit-categories) .icon-picker legend{float:left;font-size:11px;color:var(--muted);padding:14px 0 0}
+:is(.coord-edit, .detail-edit-categories) .icon-picker legend small{display:block;white-space:nowrap}
 :is(.coord-edit, .detail-edit-categories) .icon-picker>div{display:flex;flex-wrap:wrap;gap:4px;grid-template-columns:none}
 .icon-option{position:relative;cursor:pointer}
 .icon-option input{position:absolute;opacity:0;width:1px;height:1px}

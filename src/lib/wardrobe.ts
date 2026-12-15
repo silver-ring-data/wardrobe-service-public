@@ -42,7 +42,7 @@ export const CATS: [Seg, string, number, string][] = [
   ['outer', '아우터', 2, 'Outerwear'], ['dress', '원피스 · 셋업', 2, 'Dresses & set-ups'],
   ['top', '상의', 2, 'Tops'], ['bottom', '하의', 2, 'Bottoms'],
   ['heels', '힐 · 플랫', 3, 'Heels & flats'], ['casual', '부츠 · 스니커즈', 3, 'Boots & sneakers'],
-  // 가방은 중분류 하나(백)에 종류를 여러 개 고른다(이슈 #298, 2026-12-15 주인). minibag은 예전 「미니 · 클러치」로, 운영 DB를 bigbag으로 옮긴 뒤 지운다
+  // 가방은 중분류 하나(백)에 소분류를 여러 개 고른다(이슈 #298, 2026-12-15 주인). minibag은 예전 「미니 · 클러치」로, 운영 DB를 bigbag으로 옮긴 뒤 지운다
   ['bigbag', '백', 3, 'Bags'], ['minibag', '백', 3, 'Bags'],
   ['jewel', '주얼리', 5, 'Jewelry'], ['eyewatch', '안경 · 시계', 4, 'Eyewear & watches'],
   ['belthat', '모자 · 헤어 소품 · 벨트', 4, 'Hats, hair & belts'], ['scarfleg', '스카프 · 레그웨어', 4, 'Scarves & legwear'],
@@ -81,7 +81,7 @@ export const SEG_KEYS: Seg[] = CATS.map(c => c[0]).filter(seg => seg !== 'miniba
 
 export const ITEM_FLOORS = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
 
-/** 가방의 종류 (메는 방식 · 생김새). 크기(미니 등)는 「가방 크기」 속성이 맡는다 */
+/** 가방의 소분류 (메는 방식 · 생김새). 크기(미니 등)는 「가방 크기」 속성이 맡는다 */
 const BAG_KINDS = ['숄더백', '토트백', '크로스백', '백팩', '클러치', '파우치', '기타'] as const;
 
 export const SUBTYPES: Record<Seg, readonly string[]> = {
@@ -99,7 +99,7 @@ export const SUBTYPES: Record<Seg, readonly string[]> = {
   jewel: ['목걸이', '초커', '귀걸이', '귀찌', '이어커프', '반지', '팔찌', '기타'],
 };
 
-/** 가방인지. 가방은 소분류(종류)를 여러 개 고른다: 손잡이로 들고 긴 끈으로도 메는 가방은 「토트백, 크로스백」 */
+/** 가방인지. 가방은 소분류를 여러 개 고른다: 손잡이로 들고 긴 끈으로도 메는 가방은 「토트백, 크로스백」 */
 export const isBagSeg = (seg: string) => seg === 'bigbag' || seg === 'minibag';
 
 export function validSubtype(seg: Seg, value: string) {
