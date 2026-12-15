@@ -74,7 +74,7 @@ export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', init
       </label>
     )}
     {isBagSeg(seg) && hasLongStrap(subtype) && (
-      // 끈은 긴 끈으로 메는 가방(숄더백 · 크로스백)에만 있어 소분류 바로 아래에 둔다
+      // 끈은 크로스백에만 있어 소분류 바로 아래에 둔다
       <label className="field">끈
         <select name="bag_strap" value={strap} onChange={event => setStrap(event.target.value)}>
           <option value="">-</option>
