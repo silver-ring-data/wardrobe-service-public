@@ -74,11 +74,11 @@ export function Profile() {
           <section className="form-section" role="tabpanel" hidden={tab !== 'size'}>
             <h2>편하게 입는 사이즈</h2><p>알고 있는 정보만 적어도 괜찮아요.</p>
             <div className="form-grid">
-              <label className="field">키 · cm<input name="height" type="number" min={80} max={250} placeholder="예: 163" /></label>
+              <label className="field has-size-art"><img src="/interiors/profile-size-height-v1.webp" alt="" width={160} height={160} />키 · cm<input name="height" type="number" min={80} max={250} placeholder="예: 163" /></label>
               <label className="field">몸무게 · kg<input name="weight" type="number" min={25} max={200} step={0.5} placeholder="예: 52" /></label>
-              <label className="field">상의 사이즈<select name="top_size" defaultValue=""><option value="">선택 안 함</option>{['XS', 'S', 'M', 'L', 'XL'].map(s => <option key={s}>{s}</option>)}</select></label>
-              <label className="field">허리 · inch<input name="waist" type="number" min={15} max={80} step={0.5} placeholder="예: 26" /></label>
-              <label className="field">신발 · mm<input name="shoe" type="number" min={150} max={350} step={5} placeholder="예: 225" /></label>
+              <label className="field has-size-art"><img src="/interiors/profile-size-top-v1.webp" alt="" width={160} height={160} />상의 사이즈<select name="top_size" defaultValue=""><option value="">선택 안 함</option>{['XS', 'S', 'M', 'L', 'XL'].map(s => <option key={s}>{s}</option>)}</select></label>
+              <label className="field has-size-art"><img src="/interiors/profile-size-waist-v1.webp" alt="" width={160} height={160} />허리 · inch<input name="waist" type="number" min={15} max={80} step={0.5} placeholder="예: 26" /></label>
+              <label className="field has-size-art"><img src="/interiors/profile-size-shoe-v1.webp" alt="" width={160} height={160} />신발 · mm<input name="shoe" type="number" min={150} max={350} step={5} placeholder="예: 225" /></label>
             </div>
             <label className="field">입을 때 신경 쓰는 부분<textarea name="body_note" rows={2} placeholder="예: 어깨가 편한 옷, 허리가 맞는 하의를 선호해요." /></label>
             {/* 옷 종류별 신체 치수 (이슈 #152, src/lib/measures.ts). 구매 상담이 후보 실측과 견준다 */}

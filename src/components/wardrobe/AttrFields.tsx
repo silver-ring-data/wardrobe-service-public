@@ -26,7 +26,8 @@ function OptionSelect({ name, current, values }: { name: OptionKey; current?: st
 
 /** 2열(색 · 소재 · 스타일)과 3열(모양). a는 지금 값(새 옷이면 빈 값) */
 export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, string | undefined>; toast: (m: string) => void }) {
-  const fields = stylingFields(it);
+  // 가방의 끈은 분류 칸(CategoryFields)의 소분류 아래에 둔다
+  const fields = stylingFields(it).filter(([key]) => key !== 'bag_strap');
   const chips = (name: string, values: readonly string[], on: (v: string) => boolean) => values.map(v => (
     <label key={v} className="chip"><input type="checkbox" name={name} value={v} defaultChecked={on(v)}
       onChange={e => { if (name === 'mood' && e.target.checked && e.target.form!.querySelectorAll('input[name=mood]:checked').length > 2) { e.target.checked = false; toast('분위기는 최대 2개까지 고를 수 있어요.'); } }} /><span>{v}</span></label>
@@ -46,7 +47,7 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
         <fieldset><legend>계절</legend><div>{chips('season', SEASONS, v => inSeason(a, v))}</div></fieldset>
         <fieldset><legend>용도</legend><div>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</div></fieldset>
         <fieldset><legend>분위기 <small>최대 2개</small></legend><div>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</div></fieldset>
-        {fields.filter(([key]) => isOptionKey(key) && isMulti(key)).map(([key, label]) => (
+        {fields.filter(([key]) => isOptionKey(key) && isMulti(key) && !ICON_KEYS.includes(key)).map(([key, label]) => (
           <fieldset key={key}><legend>{label}</legend><div>{chips(key, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))}</div></fieldset>
         ))}
       </div>
@@ -66,6 +67,8 @@ export function readAttrColumns(d: FormData, it: Item): Record<string, string> {
   const seasons = d.getAll('season').map(String);
   return {
     ...Object.fromEntries(stylingFields(it).map(([key]) => [key, isOptionKey(key) && isMulti(key) ? d.getAll(key).join(', ') : String(d.get(key) || '').trim()])),
+    // 끈은 분류 칸에서 크로스백을 고를 때만 있다. 칸이 없으면 지운다
+    bag_strap: String(d.get('bag_strap') || ''),
     color: String(d.get('color') || '').trim(), point: String(d.get('point') || ''), pattern: String(d.get('pattern') || ''),
     season: seasons.length === 4 ? '사계절' : seasons.join('·'),
     tpo: d.getAll('tpo').join(', '), mood: d.getAll('mood').slice(0, 2).join(', '),

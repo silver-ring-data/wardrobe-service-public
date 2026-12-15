@@ -3,12 +3,13 @@ import 'server-only';
 // 컨시어지(요청)와 AI 연결 상태. 앱이 작업을 넣고, PC 작업자(scripts/auto-register)가 가져가 결과를 채운다.
 import { applyStaged, dropStaged, fitToCategory, inboxItem, isSeg, setOwnerValues, stagedFrom, type Staged } from '@/lib/inbox';
 import { cleanAttrs } from '@/lib/clean-attrs';
+import { cleanConflict, type AttrConflict } from '@/lib/attr-conflict';
 import sharp from 'sharp';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
-import { checkLook, dropSentences, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
+import { checkLook, dropSentences, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
 import { CANDIDATE_PREFIX, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
@@ -234,8 +235,10 @@ export async function setJobResult(id: number, result: Record<string, unknown>) 
 }
 
 /** 실패로 끝낸다. 검수 불통과면 시도한 사진과 의견(result.attempts)을 함께 남긴다 */
-export async function failJob(id: number, message: string, result?: ReviewFailedResult, rules: string[] = []) {
-  const { error } = await (await db()).from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), updated_at: new Date().toISOString() }).eq('id', id);
+export async function failJob(id: number, message: string, result?: ReviewFailedResult, rules: string[] = [], conflict: AttrConflict[] = []) {
+  // 수선 요청과 옷 정보가 부딪혀 멈춘 경우: 부딪힌 항목을 input.conflict에 남겨 「옷 정보도 고치고 다시 맡기기」가 읽는다
+  const input = conflict.length ? { input: { ...(await getJob(id)).input, conflict } } : {};
+  const { error } = await (await db()).from('ai_jobs').update({ status: 'failed', error: message.slice(0, 500), ...(result ? { result } : {}), ...input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '의뢰 결과', error));
   // 검수 불통과면 마지막 사진의 검수 의견을, 아니면 실패 까닭을 남긴다
   await appendLog(id, 'failed', result?.attempts.at(-1)?.problems.join(' / ') || message, rules.length ? { rules: rules.slice(0, 12) } : {});
@@ -375,6 +378,38 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number) 
   await dropBase({ input: { ...job.input, past } }, base);
 }
 
+/**
+ * 수선을 다시 맡길 때 맡긴 옷 정보(seg · subtype · name · option · attrs)를 옷장의 지금 값으로 바꾼다 (이슈 #288).
+ * 맡긴 뒤 옷장에서 고친 정보가 다시 만들기 · 검수에 쓰이게 한다. 부딪힌 항목 기록(conflict)도 지운다. 수선이 아니면 input 그대로
+ */
+async function freshRepairInput(job: Pick<AiJob, 'kind' | 'input'>): Promise<AiJob['input']> {
+  if (!isRepair(job)) return job.input;
+  const { conflict: _c, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { data: it } = await (await db()).from('clothes').select('seg,name,option,attrs').eq('id', Number(job.input.clothes_id)).maybeSingle();
+  if (!it) return rest;
+  const attrs = (it.attrs ?? {}) as Record<string, string>;
+  return { ...rest, seg: it.seg, name: it.name, option: it.option ?? '', subtype: attrs.subtype ?? '', attrs };
+}
+
+/**
+ * 수선 요청이 옷 정보와 부딪혀 멈춘 작업: 옷 정보를 요청한 값으로 고치고 다시 맡긴다.
+ * 옷 정보는 부딪힌 항목만 바꾼다(지금 값이 그 사이 바뀌었으면 그 항목은 그대로 둔다)
+ */
+export async function resolveConflict(id: number) {
+  const job = await getJob(id);
+  if (!isRepair(job) || job.status !== 'failed') throw new JobError('옷 정보를 함께 고칠 수 있는 수선이 아니에요.');
+  const clothesId = Number(job.input.clothes_id);
+  const { data: it, error } = await (await db()).from('clothes').select('attrs').eq('id', clothesId).maybeSingle();
+  if (error || !it) throw new JobError('수선할 옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
+  const attrs = { ...((it.attrs ?? {}) as Record<string, string>) };
+  const conflict = cleanConflict(job.input.conflict, attrs);
+  if (!conflict.length) throw new JobError('고칠 옷 정보가 없어요. 「다시 맡기기」를 눌러 주세요.');
+  for (const c of conflict) attrs[c.key] = c.asked;
+  const up = await (await db()).from('clothes').update({ attrs, updated_at: new Date().toISOString() }).eq('id', clothesId);
+  if (up.error) throw new JobError(archiveMessage('save', '옷 정보', up.error));
+  await retryJob(id);
+}
+
 /** 다시 맡기며 적은 메모를 더할 칸: 작업자가 가장 우선해서 읽는 글이다. 없는 종류(상담에 묻기 · 얼굴 샘플)는 메모를 받지 않는다 */
 const MEMO_KEY: Partial<Record<JobKind, 'memo' | 'request'>> = { purchase: 'memo', compare: 'memo', look_image: 'memo', outfit: 'request' };
 const MEMO_MAX = 600;
@@ -390,7 +425,7 @@ export async function retryJob(id: number, note = '') {
   const key = MEMO_KEY[job.kind];
   const { past, gone } = job.kind === 'question' ? { past: [], gone: [] } : keepRound(job, 'fresh', memo);
   const was = key ? String(job.input[key] ?? '').trim() : '';
-  const input = withLog({ ...job.input, ...(past.length ? { past } : {}), ...(key && memo ? { [key]: [was, memo].filter(Boolean).join(' / ').slice(-MEMO_MAX) } : {}) }, 'retry', memo);
+  const input = withLog({ ...(await freshRepairInput(job)), ...(past.length ? { past } : {}), ...(key && memo ? { [key]: [was, memo].filter(Boolean).join(' / ').slice(-MEMO_MAX) } : {}) }, 'retry', memo);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
@@ -482,7 +517,7 @@ export function cleanCandidate(raw: unknown): Candidate | undefined {
   return { name: str(o.name, 100) || '후보 옷', seg: o.seg as Seg, subtype: str(o.subtype, 20), image: o.image, bounds, attrs };
 }
 
-const pieceOf = (it: Item): Piece => ({ id: it.id, role: role(it), season: it.attrs.season });
+const pieceOf = (it: Item): Piece => ({ id: it.id, role: role(it), season: it.attrs.season, ...(needsInner(it.name, it.attrs.notes) ? { inner: true } : {}) });
 /** 검사에서 어긋난 것을 기록에 남길 글자로 (「season:62」 「missing:신발」) */
 const brokenOf = (c: LookCheck) => [...c.dropped.map(d => `${d.rule}:${d.id}`), ...c.missing.map(m => `missing:${m}`)];
 
@@ -773,7 +808,9 @@ export async function repressJob(id: number, memo: string, fresh = false) {
   const failed = job.status === 'failed' ? job.result as ReviewFailedResult | null : null;
   const last = failed?.attempts.at(-1);
   // 지난 결과의 분류: 새 옷은 결과·분석에서, 수선은 맡길 때 담은 그 옷의 분류에서 가져온다
-  const i = job.input as { seg?: string; subtype?: string; name?: string; option?: string; attrs?: Record<string, string> };
+  // 수선은 맡긴 뒤 옷장에서 고친 옷 정보를 다시 읽어 쓴다
+  const now = await freshRepairInput(job);
+  const i = now as { seg?: string; subtype?: string; name?: string; option?: string; attrs?: Record<string, string> };
   const repairInfo = { seg: String(i.seg || r?.seg || ''), subtype: i.subtype ?? '', name: String(i.name || r?.name || ''), option: i.option ?? '', attrs: i.attrs ?? {} };
   const previous: PressFeedback['previous'] = !note || fresh ? undefined
     : r?.image && r.applied === false ? { image: r.image, ...(isRepair(job) ? repairInfo : { seg: r.seg, subtype: r.subtype ?? '', name: r.name, option: r.option ?? '', attrs: r.attrs ?? {} }) }
@@ -784,7 +821,7 @@ export async function repressJob(id: number, memo: string, fresh = false) {
   const { past, gone } = keepRound(job, fresh ? 'fresh' : 'continue', note);
   const keep = new Set(past.flatMap(roundImages));
   const old = feedbackOf(job)?.previous?.image;
-  const { feedback: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { feedback: _old, ...rest } = now; // eslint-disable-line @typescript-eslint/no-unused-vars
   const was = feedbackOf(job);
   const earlier = [...(was?.earlier ?? []), ...(was?.fix ? [was.fix] : [])].slice(-5);
   const input = withLog(note || earlier.length

@@ -1,7 +1,7 @@
 // 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkLook, dropSentences, type Piece } from './outfit-rules';
+import { checkLook, dropSentences, needsInner, type Piece } from './outfit-rules';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -56,4 +56,14 @@ test('예시 옷과 사려는 옷도 자리를 채운다', () => {
 
 test('뺀 옷을 말하는 문장만 설명에서 지운다', () => {
   assert.equal(dropSentences('{{1}}로 단정해요. {{4}}를 더해 가벼워요. 저녁에도 좋아요.', [4]), '{{1}}로 단정해요. 저녁에도 좋아요.');
+});
+
+test('받쳐 입는 옷은 이너 상의가 있어야 한 벌이다 (#292)', () => {
+  const bustier: Piece = { id: 40, role: 'dress', season: '사계절', inner: true };
+  assert.deepEqual(checkLook([bustier, BOOTS]).missing, ['이너']);
+  assert.deepEqual(checkLook([bustier, KNIT, BOOTS]).missing, []);
+  assert.deepEqual(checkLook([bustier, BOOTS], { extras: [{ slot: '상의', name: '흰 블라우스' }] }).missing, []);
+  assert.equal(needsInner('트위드 뷔스티에 원피스'), true);
+  assert.equal(needsInner('니트 원피스', '이너 필수'), true);
+  assert.equal(needsInner('니트 원피스'), false);
 });

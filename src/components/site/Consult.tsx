@@ -23,7 +23,7 @@ import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
-import { acceptAttemptJob, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
@@ -460,7 +460,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; from?: number; fromJob?: number; letter?: Letter }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -1073,7 +1073,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const c = await saveConsultMessages(null, []).catch(() => null);
     return c?.ok ? c.consult : undefined;
   };
-  const open = (id: number) => { setOpenId(id); setStylistOpen(false); setPicker(null); setText(''); setAttach([]); setNotice(''); if (!live) setDemoTalks(ts => ts.map(t => t.id === id ? { ...t, unread: false } : t)); };
+  /** 새 상담에서 맡기지 못했으면 방금 만든 빈 상담을 지운다 (목록에 빈 상담이 남지 않게, 이슈 #290) */
+  const dropMade = (consult?: number) => { if (openId <= 0 && consult) void deleteConsultAction(consult).catch(() => null); };
+  // 다른 상담으로 옮기면 쓰던 말풍선 · 메모도 닫는다 (새 상담에 따라오지 않게, 이슈 #290)
+  const open = (id: number) => { setOpenId(id); setStylistOpen(false); setPicker(null); setText(''); setAttach([]); setNotice(''); setChatOpen(false); setMemo({ price: '', note: '' }); if (!live) setDemoTalks(ts => ts.map(t => t.id === id ? { ...t, unread: false } : t)); };
   /** 방금 만든 빈 새 상담. 그 상담이 열리기 전에 한 번 더 불려도 하나만 만든다 (열리면 비운다) */
   const madeBlank = useRef<number | null>(null);
   const newTalk = () => {
@@ -1315,7 +1318,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     }
     setSending(false);
     // 맡기지 못했으면 까닭을 말하고 확인 전표를 다시 내민다
-    if (!r.ok) return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] }));
+    if (!r.ok) { dropMade(consult); return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at, text: r.error || '맡기지 못했어요.' }, nextAsk(d, at)] })); }
     if (r.id == null) {
       // 요청 번호를 돌려받지 못한 경우: 맡김만 알린다 (진행은 목록을 다시 읽으면 보인다)
       patch(t => { const s = markSent(t, at, d, false); return { ...s, msgs: [...s.msgs, { by: 'stylist', at, text: `${DEPTS[FLOWS[d.flow].dept].no} ${DEPTS[FLOWS[d.flow].dept].ko}에 맡겼어요.` }] }; });
@@ -1354,7 +1357,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     // 상담 표가 없고 이어 물을 결과도 없으면 아직 받을 곳이 없다
     if (!consult && !parent) return patch(t => ({ ...t, msgs: [...t.msgs.filter(m => m.by !== 'typing' && m !== wait), { by: 'stylist', at, text: NO_FREE }] }));
     const r = await call(askConcierge(parent, question, consult, critique));
-    if (!r.ok || !r.id) return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing' && m !== wait) }));
+    if (!r.ok || !r.id) { dropMade(consult ?? undefined); return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing' && m !== wait) })); }
     // 묻기 전까지의 대화를 그 질문과 함께 저장한다 (새로고침해도 남는다)
     const s = consult ? await saveConsultMessages(consult, toStore(before), r.id).catch(() => null) : null;
     settle(consult ?? (openId > 0 ? openId : r.id), { job: r.id, saved: s?.ok ? s.last : undefined });
@@ -2845,11 +2848,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
                     <p className="failed-why">{m.failed}{!m.retried && (d => d && <button type="button" onClick={d.run}>{d.label}</button>)(discardOf(m))}</p>
+                    {!m.retried && m.conflict && live?.status?.owner && m.job && <p className="failed-why"><button type="button" onClick={() => void redoJob(() => resolveConflictJob(m.job!), '요청대로 옷 정보도 고쳐서 다시 맡길게요.')}>옷 정보도 고치고 다시 맡기기</button></p>}
                     {!m.retried && live?.status?.owner && m.job && <RetryForm onRetry={memo => redoJob(() => retryAiJob(m.job!, memo), `다시 맡길게요.${memo ? `\n${memo}` : ''}`)} />}
                     <time>{m.at}</time>
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
-                    <span className="working-pose"><img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />{m.state === 'working' && <img className="pose-b" src={`/interiors/consult-working-${m.dept}-b-v1.webp`} alt="" />}</span>
+                    <span className="working-pose"><img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />{m.state === 'working' && <img className="pose-b" src={`/interiors/consult-working-${m.dept}-b-v2.webp`} alt="" />}</span>
                     <p><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
                       <small>{m.state === 'working' ? `${m.startAt ?? m.at}부터 · ${speak('보통 몇 분 걸려요')}` : '곧 시작해요'}</small></p>
                   </div>}

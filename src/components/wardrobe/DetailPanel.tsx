@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ITEM_FLOORS, cat, categoryGroup, colorOf, itemSubtype } from '@/lib/wardrobe';
 import { stylingAttrs, stylingFields } from '@/lib/styling-fields';
 import { AttrColumns, readAttrColumns } from './AttrFields';
-import type { OptionKey } from '@/lib/attr-options';
+import { isMulti, splitValues, type OptionKey } from '@/lib/attr-options';
 import { AttrIcon, ColorDot } from './AttrIcon';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
@@ -100,7 +100,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
               {/* 1열: 기본 · 구매 정보 */}
               <div className="edit-col">
                 <label className="field">상품명<input name="name" defaultValue={it.name} required maxLength={100} /></label>
-                <div className="detail-edit-grid detail-edit-categories"><CategoryFields initialSeg={it.seg} initialSubtype={itemSubtype(it)} /></div>
+                <div className="detail-edit-grid detail-edit-categories"><CategoryFields initialSeg={it.seg} initialSubtype={itemSubtype(it)} initialStrap={it.attrs.bag_strap} /></div>
                 <div className="edit-purchase">
                   <label className="field">구매 옵션<input name="option" defaultValue={it.option} maxLength={100} /></label>
                   <label className="field">구매 사이즈<input name="purchase_size" defaultValue={a.purchase_size || ''} maxLength={60} /></label>
@@ -122,7 +122,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   const groups: [title: string, rows: [string, FactValue][], columns: boolean][] = [
     ['스타일', [['계절', a.season], ['용도', a.tpo], ['분위기', a.mood], ['디테일', a.detail]], true],
     ['색 · 소재', [['색상', [<span key="c" className="dots"><ColorDot color={colorOf(it)} /></span>, colorOf(it)]], ['포인트', [<ColorDot key="p" color={a.point} />, a.point]], ['소재', a.material], ['무늬', [<AttrIcon key="pt" k="pattern" v={a.pattern} size={24} />, a.pattern]], ['비침', a.sheerness]], true],
-    ['모양', fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<AttrIcon key={key} k={key} v={a[key]} it={it} size={26} />, a[key]] : a[key]]), true],
+    ['모양', fields.filter(([key]) => !['detail', 'sheerness'].includes(key)).map(([key, label]): [string, FactValue] => [label, ICON_KEYS.includes(key as OptionKey) ? [<span key={key} className="dots">{(isMulti(key as OptionKey) ? splitValues(key as OptionKey, a[key]) : [a[key]]).map(v => <AttrIcon key={v} k={key} v={v} it={it} size={26} />)}</span>, a[key]] : a[key]]), true],
     ['비고', [['메모', a.notes], ['실측', Object.entries(measuresOf(it)).map(([l, v]) => `${l} ${v}`).join(' · ')], ['기준 옷', isFitRef(it) ? '잘 맞는 기준 옷' : ''], ['사이즈', a.purchase_size], ['마켓', it.shop], ['구매일', it.bought_at?.slice(0, 10)]], false],
   ];
   const factList = <>{groups.map(([t, rows, columns]) => <Facts key={t} title={t} columns={columns} rows={rows} />)}</>;

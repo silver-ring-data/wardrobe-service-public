@@ -40,6 +40,8 @@ const SEG_RULE: Partial<Record<Seg, string>> = {
   scarfleg: '무늬와 가장자리가 보이도록 세로로 정돈하고 실제 구성과 길이를 보존한다.',
 };
 
+/** 소분류 규칙. 가방은 종류가 여럿일 수 있어(「토트백, 크로스백」) 종류마다의 규칙을 잇는다 */
+const subRule = (subtype?: string) => [...new Set((subtype ?? '').split(/,\s*/).map(s => SUBTYPE_RULE[s.trim()]).filter(Boolean))].join(' ');
 const SUBTYPE_RULE: Record<string, string> = {
   '점퍼': '지퍼·단추를 잠그고 밑단 시보리는 펴서 정돈한다.',
   '코트': '앞여밈을 잠근다. 롱코트도 밑단까지 다 보이게 한다.',
@@ -108,6 +110,8 @@ function attrPhrases(a: Record<string, string | undefined>): { must: string[]; s
   const shoe = [has('heel_shape') && `${a.heel_shape} 굽`, has('heel_height') && `굽 ${a.heel_height}`, has('toe_shape') && `${a.toe_shape} 앞코`].filter(Boolean);
   if (shoe.length) must.push(`${shoe.join(', ')}. 굽 높이 비율을 바꾸지 않는다.`);
   if (has('boot_height')) must.push(`부츠 목 높이는 ${a.boot_height}.`);
+  // 체인 · 장식 끈은 디자인이라 숨기지 않는다. 중분류 규칙(BAG_RULE)의 「긴 끈은 뒤로 숨긴다」 대신 이것을 따른다 (이슈 #298)
+  if (a.bag_strap === '체인' || a.bag_strap === '장식 끈') must.push(`긴 끈은 ${a.bag_strap}이라 디자인의 일부다: 몸체 뒤로 숨기지 않고, 몸체 위로 낮게 접어 올린 고리로 앞에서 보이게 둔다. 고리 높이는 몸체 높이를 넘지 않고, 끈의 모양 · 색 · 장식은 원본대로 둔다.`);
   const jewel = [has('metal_color') && `${a.metal_color} 금속`, has('motif') && `${a.motif} 모티프`, has('drop_length') && a.drop_length, has('pairing') && a.pairing].filter(Boolean);
   if (jewel.length) must.push(jewel.join(', ') + '.');
   if (has('material')) soft.push(`소재: ${a.material}. 사진에 보이는 질감을 따른다.`);
@@ -130,7 +134,7 @@ export const isOpenNecklace = (p: Pick<PieceForImage, 'seg' | 'subtype'>) => p.s
 /** 전체 공통 → 대분류 → 중분류 → 소분류 → 속성 보존 → 고유 디테일 → 출력 규격 순으로 조립한다 */
 export function buildImagePrompt(p: PieceForImage, outPath: string, fix: string[] = []): string {
   const floor = cat(p.seg)?.[2] ?? 2;
-  const sub = p.subtype && SUBTYPE_RULE[p.subtype];
+  const sub = subRule(p.subtype);
   const { must, soft } = attrPhrases(p.attrs);
   const lines = [
     `$imagegen 스킬로 첨부한 참고 사진을 편집해. 최종 이미지를 반드시 이 절대 경로에 저장해: ${outPath}  저장 후 파일 경로만 답해.`,
@@ -157,7 +161,7 @@ export function buildReviewPrompt(p: PieceForImage): string {
     '첫 번째 이미지는 원본 사진, 두 번째 이미지는 그것으로 만든 상품컷이다. 아래 기준으로 상품컷을 검수해 JSON으로만 답한다.',
     `대상 상품: ${p.name}${p.subtype ? ` (${p.subtype})` : ''}`,
     ...(p.repair ? [`수선 지시: ${p.repair}. 이 지시에 따라 원본과 달라진 색·소재는 문제로 보지 않고, 지시가 반영됐는지 본다.`] : []),
-    `상품컷은 표준 규격으로 정돈한 것이다: ${[floorRule(p.seg), SEG_RULE[p.seg], p.subtype && SUBTYPE_RULE[p.subtype]].filter(Boolean).join(' ')}`,
+    `상품컷은 표준 규격으로 정돈한 것이다: ${[floorRule(p.seg), SEG_RULE[p.seg], subRule(p.subtype)].filter(Boolean).join(' ')}`,
     ...(p.memo ? [`주인 메모: ${p.memo}. 이 메모에 따라 원본과 달라진 점은 문제로 보지 않는다.`] : []),
     // 투명 배경은 코드로 확인하고, 검수에는 회색 바탕에 얹은 사진을 준다 (투명한 픽셀에 남은 색을 테두리로 잘못 보지 않게)
     '상품컷의 단색 회색 바탕은 검수하기 쉽게 깐 것이다. 배경 · 투명도는 따로 확인했으므로 보지 않는다.',

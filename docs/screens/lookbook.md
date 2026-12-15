@@ -83,7 +83,7 @@
 |---|---|---|
 | 벽 | `salon-wall-tile-v1` (패브릭 벽지, 256 반복) | 햇빛·사선 빛줄기·상판 쪽 그늘 |
 | 책상 | `salon-desk-{top,front}-tile-v1` (밝은 나무) | 앞면 아래쪽 그늘 |
-| 독서대 | `salon-lectern-board-v1`, `salon-lectern-{cap-l,tile,cap-r}-v1`(앞턱), `salon-lectern-base-*-v1`(받침) | 뒤판·잡지 그림자 |
+| 독서대 | `salon-lectern-board-v1`, `salon-lectern-{cap-l,tile,cap-r}-v2`(앞턱, 원본 높이 48 → 표시 24), `salon-lectern-base-*-v1`(받침) | 뒤판·잡지 그림자 |
 | 오브제 | `salon-objet-vase-v2`, `salon-objet-diffuser-v1` | 접지·햇빛 그림자 |
 | 북엔드 | `salon-bookend-{l,r}-v1` (하이힐 조각) | 그림자 |
 | 잡지 종이 · 책등 | 없음 | 코팅지 결·접힘 그늘·사선 반사, 책등 유광 반사 |

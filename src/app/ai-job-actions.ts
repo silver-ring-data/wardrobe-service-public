@@ -5,7 +5,7 @@ import { getRole, isOwner } from '@/lib/auth-server';
 import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -334,8 +334,12 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
       face = p.face ? (await getModelLibrary()).find(f => f.image === p.face) ?? null : await getModelFace();
       if (!face) return { ok: false, error: p.face ? '얼굴 보관함에 없는 얼굴이에요.' : '먼저 설정의 매장 모델에서 얼굴을 골라 주세요.' };
     }
+    // 스튜디오 밖 배경은 맡긴 날의 계절과 사는 곳의 그날 날씨를 담아, 작업자가 배경을 맞춘다 (이슈 #294). 날씨를 못 찾으면 계절만
+    const date = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+    const weather = background === 'studio' ? null : await dayWeather(date, await homeRegion().catch(() => '서울')).catch(() => null);
     const id = await createJob('look_image', {
       ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background,
+      ...(background !== 'studio' ? { date, ...(weather ? { weather: weather.text } : {}) } : {}),
       ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(pose ? { pose } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
     });
@@ -427,6 +431,12 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
 export async function retryAiJob(id: number, note = ''): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id, String(note || '')); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 수선 요청이 옷 정보와 부딪혀 멈춘 작업: 옷 정보를 요청한 값으로 고치고 다시 맡긴다 (이슈 #288) */
+export async function resolveConflictJob(id: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await resolveConflict(id); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */

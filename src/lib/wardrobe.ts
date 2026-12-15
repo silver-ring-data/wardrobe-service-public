@@ -6,7 +6,7 @@ export type Seg =
   | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
 
 export type Attrs = Partial<Record<
-  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes'
+  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_strap' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes'
   // 실측(cm)과 기준 옷 표시 (src/lib/measures.ts, 이슈 #152)
   | 'm_length' | 'm_chest' | 'm_shoulder' | 'm_sleeve' | 'm_waist' | 'm_thigh' | 'm_rise' | 'fit_ref',
   string
@@ -42,7 +42,8 @@ export const CATS: [Seg, string, number, string][] = [
   ['outer', '아우터', 2, 'Outerwear'], ['dress', '원피스 · 셋업', 2, 'Dresses & set-ups'],
   ['top', '상의', 2, 'Tops'], ['bottom', '하의', 2, 'Bottoms'],
   ['heels', '힐 · 플랫', 3, 'Heels & flats'], ['casual', '부츠 · 스니커즈', 3, 'Boots & sneakers'],
-  ['bigbag', '숄더 · 토트', 3, 'Shoulder bags'], ['minibag', '미니 · 클러치', 3, 'Small leather goods'],
+  // 가방은 중분류 하나(백)에 소분류를 여러 개 고른다(이슈 #298, 2026-12-15 주인). minibag은 예전 「미니 · 클러치」로, 운영 DB를 bigbag으로 옮긴 뒤 지운다
+  ['bigbag', '백', 3, 'Bags'], ['minibag', '백', 3, 'Bags'],
   ['jewel', '주얼리', 5, 'Jewelry'], ['eyewatch', '안경 · 시계', 4, 'Eyewear & watches'],
   ['belthat', '모자 · 헤어 소품 · 벨트', 4, 'Hats, hair & belts'], ['scarfleg', '스카프 · 레그웨어', 4, 'Scarves & legwear'],
 ];
@@ -75,7 +76,13 @@ export const role = (it: Pick<Item, 'seg'>): Role => ({
   bigbag: 'bag', minibag: 'bag', jewel: 'acc', eyewatch: 'acc', belthat: 'acc', scarfleg: 'acc',
 } as const)[it.seg];
 
+/** 새로 고를 수 있는 대분류 키. 예전 키(minibag)는 저장된 옷을 읽을 때만 쓴다 */
+export const SEG_KEYS: Seg[] = CATS.map(c => c[0]).filter(seg => seg !== 'minibag');
+
 export const ITEM_FLOORS = [[2, '의류'], [3, '슈즈 · 백'], [4, '패션 소품'], [5, '주얼리']] as const;
+
+/** 가방의 소분류 (메는 방식 · 생김새). 크기(미니 등)는 「가방 크기」 속성이 맡는다 */
+const BAG_KINDS = ['숄더백', '토트백', '크로스백', '백팩', '클러치', '파우치', '기타'] as const;
 
 export const SUBTYPES: Record<Seg, readonly string[]> = {
   outer: ['점퍼', '코트', '재킷', '패딩', '가디건', '베스트', '기타'],
@@ -84,17 +91,27 @@ export const SUBTYPES: Record<Seg, readonly string[]> = {
   bottom: ['팬츠', '데님', '스커트', '쇼츠', '기타'],
   heels: ['힐', '플랫', '로퍼', '기타'],
   casual: ['부츠', '스니커즈', '샌들', '슬리퍼', '기타'],
-  bigbag: ['숄더백', '토트백', '크로스백', '백팩', '기타'],
-  minibag: ['미니백', '클러치', '파우치', '기타'],
+  bigbag: BAG_KINDS,
+  minibag: BAG_KINDS,
   eyewatch: ['안경', '선글라스', '시계', '기타'],
   belthat: ['모자', '헤어 소품', '벨트', '기타'],
   scarfleg: ['스카프', '머플러', '양말', '스타킹', '레그워머', '기타'],
   jewel: ['목걸이', '초커', '귀걸이', '귀찌', '이어커프', '반지', '팔찌', '기타'],
 };
 
+/** 가방인지. 가방은 소분류를 여러 개 고른다: 손잡이로 들고 긴 끈으로도 메는 가방은 「토트백, 크로스백」 */
+export const isBagSeg = (seg: string) => seg === 'bigbag' || seg === 'minibag';
+
 export function validSubtype(seg: Seg, value: string) {
+  if (isBagSeg(seg)) return SUBTYPES[seg].filter(v => value.split(/,\s*/).map(s => s.trim()).includes(v)).join(', ');
   return SUBTYPES[seg].includes(value) ? value : '';
 }
+
+/** 긴 끈으로 메는 가방인지(크로스백). 「끈」 속성은 크로스백에만 둔다. 숄더백의 끈은 가방 디자인의 일부라 따로 고르지 않는다(2026-12-16 주인) */
+export const hasLongStrap = (subtype: string) => /크로스백/.test(subtype);
+
+/** 저장된 소분류를 하나씩 (가방은 여러 개일 수 있다) */
+export const subtypesOf = (it: Pick<Item, 'seg' | 'attrs'>) => (it.attrs.subtype ?? '').split(/,\s*/).map(s => s.trim()).filter(Boolean);
 
 export function categoryGroup(seg: Seg) {
   if (seg === 'heels' || seg === 'casual') return { key: 'shoes', label: '슈즈' };

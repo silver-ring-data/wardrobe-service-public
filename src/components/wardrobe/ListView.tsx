@@ -2,7 +2,7 @@
 import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
-import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, validSubtype, type Item } from '@/lib/wardrobe';
+import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, subtypesOf, validSubtype, type Item } from '@/lib/wardrobe';
 import { Photo } from './ProductImage';
 import { EMPTY_LIST_FILTER, type Api, type ListFilter } from './types';
 import { isCandidate } from '@/lib/candidate';
@@ -37,7 +37,7 @@ export function listItems(api: Api, pool: Item[] = api.items) {
     const a = it.attrs;
     return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => categoryGroup(it.seg).key === v)
-      && anyOf(f.subtype, v => itemSubtype(it) === v)
+      && anyOf(f.subtype, v => (v ? subtypesOf(it).includes(v) : !subtypesOf(it).length))
       && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
       && anyOf(f.mood, v => String(a.mood || '').includes(v)) && anyOf(f.color, v => colorOf(it) === v)
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
@@ -213,7 +213,7 @@ const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item, pad = PAD) => 2 * pad + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * pad) / shapeOf(it)));
 /** 4층 웨인스코팅 패널의 안쪽 여백(칸 폭 대비). 모서리 장식을 피한다. catalog-grid.css의 4층 구획과 같은 값 */
-const PANEL_PAD = 0.12;
+const PANEL_PAD = 0.17;
 /**
  * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v3, 판 폭 324는 열 폭의 86%). 판 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
  * 선반은 꽉 찬 폭이 판 폭과 같게(324/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
