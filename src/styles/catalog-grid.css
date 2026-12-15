@@ -194,3 +194,4 @@ body[data-page=wardrobe]:not(.is-showwindow) main.wardrobe-layout:has(.wall-stor
 .wall-tabs { display: flex; gap: 32px; align-items: baseline; }
 .wall-tabs button { display: flex; align-items: baseline; gap: 6px; padding: 4px 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--muted); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .wall-tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--wood-light); }
+.wall-tabs-rule { align-self: center; width: 1px; height: 14px; margin: 0 -8px; background: var(--line); }
