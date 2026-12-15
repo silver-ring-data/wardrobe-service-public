@@ -6,7 +6,7 @@ export type Seg =
   | 'jewel' | 'eyewatch' | 'belthat' | 'scarfleg';
 
 export type Attrs = Partial<Record<
-  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes'
+  'subtype' | 'color' | 'point' | 'season' | 'tpo' | 'mood' | 'formality' | 'pattern' | 'material' | 'length' | 'fit' | 'sleeve' | 'neckline' | 'category_detail' | 'heel_height' | 'sheerness' | 'detail' | 'set_pieces' | 'waist_rise' | 'heel_shape' | 'toe_shape' | 'boot_height' | 'bag_size' | 'bag_shape' | 'bag_strap' | 'belt_width' | 'wear_height' | 'metal_color' | 'motif' | 'drop_length' | 'pairing' | 'purchase_size' | 'notes'
   // 실측(cm)과 기준 옷 표시 (src/lib/measures.ts, 이슈 #152)
   | 'm_length' | 'm_chest' | 'm_shoulder' | 'm_sleeve' | 'm_waist' | 'm_thigh' | 'm_rise' | 'fit_ref',
   string

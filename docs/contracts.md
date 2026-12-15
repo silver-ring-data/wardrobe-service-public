@@ -63,7 +63,7 @@
 
 | 계약 | 정의하는 곳 | 의존하는 곳 | 바꿀 때 |
 |---|---|---|---|
-| 옷 속성 선택지 | `src/lib/attr-options.ts` | 정보 수정 화면, AI 분석(`image-rules.ts`), 필터, 표 목록, DB에 저장된 값 | 선택지를 지우거나 이름을 바꾸면 저장된 옷의 값이 목록 밖이 된다 |
+| 옷 속성 선택지 | `src/lib/attr-options.ts` | 정보 수정 화면, AI 분석(`image-rules.ts`), 필터, 표 목록, DB에 저장된 값 | 선택지를 지우거나 이름을 바꾸면 저장된 옷의 값이 목록 밖이 된다. 가방의 「메는 방식」(`bag_shape`)은 2026-12-15부터 여러 개(「토트, 크로스」)이고, 「끈」(`bag_strap`)이 더해졌다(이슈 #298). 둘 다 착샷 문맥(`/api/worker/jobs/[id]/context`)으로 작업자 `bagWear`에 가고, `bag_strap`이 체인 · 장식 끈이면 상품컷에서 끈을 숨기지 않는다(`image-rules.ts`의 `attrPhrases`). 예전 하나짜리 값은 그대로 읽힌다 |
 | 브라우저 저장 키 | `src/components/wardrobe/storage.ts`의 `KEYS`. 다른 계정으로 로그인하면 지운다(`claimBrowser`, 지금 계정은 `maison-account-v1`) | 주인 브라우저에 남은 값 (룩, 열어 본 제안, 테마 등), `scripts/screens/lib.mjs` | 키 이름이나 형태를 바꾸면 남아 있던 값이 사라진다. 버전(`-v2`)을 올리고 옮기는 코드를 둔다 |
 | 화면 설정 속성 | `html[data-theme]` `[data-notes]` `[data-desk]` (`SiteHeader`가 건다, 값은 `profile.data`) | CSS 전체, `src/app/settings-actions.ts` | 속성 이름·값을 바꾸면 CSS 선택자를 같이 바꾼다 |
 | 테마 변수 | `src/components/site/theme.ts` (`--paper` `--surface` `--wall` `--ink` `--muted` `--line` `--wood` `--wood-light` `--metal` `--soft` `--white` `--accent`) | CSS 전체, `scripts/screens/styles.mjs`(누아르 값 사본) | 변수를 더하면 세 테마에 모두 값을 준다 |

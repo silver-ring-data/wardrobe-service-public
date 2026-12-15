@@ -46,7 +46,7 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
         <fieldset><legend>계절</legend><div>{chips('season', SEASONS, v => inSeason(a, v))}</div></fieldset>
         <fieldset><legend>용도</legend><div>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</div></fieldset>
         <fieldset><legend>분위기 <small>최대 2개</small></legend><div>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</div></fieldset>
-        {fields.filter(([key]) => isOptionKey(key) && isMulti(key)).map(([key, label]) => (
+        {fields.filter(([key]) => isOptionKey(key) && isMulti(key) && !ICON_KEYS.includes(key)).map(([key, label]) => (
           <fieldset key={key}><legend>{label}</legend><div>{chips(key, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))}</div></fieldset>
         ))}
       </div>

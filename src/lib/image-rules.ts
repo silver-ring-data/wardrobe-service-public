@@ -108,6 +108,8 @@ function attrPhrases(a: Record<string, string | undefined>): { must: string[]; s
   const shoe = [has('heel_shape') && `${a.heel_shape} 굽`, has('heel_height') && `굽 ${a.heel_height}`, has('toe_shape') && `${a.toe_shape} 앞코`].filter(Boolean);
   if (shoe.length) must.push(`${shoe.join(', ')}. 굽 높이 비율을 바꾸지 않는다.`);
   if (has('boot_height')) must.push(`부츠 목 높이는 ${a.boot_height}.`);
+  // 체인 · 장식 끈은 디자인이라 숨기지 않는다. 중분류 규칙(BAG_RULE)의 「긴 끈은 뒤로 숨긴다」 대신 이것을 따른다 (이슈 #298)
+  if (a.bag_strap === '체인' || a.bag_strap === '장식 끈') must.push(`긴 끈은 ${a.bag_strap}이라 디자인의 일부다: 몸체 뒤로 숨기지 않고, 몸체 위로 낮게 접어 올린 고리로 앞에서 보이게 둔다. 고리 높이는 몸체 높이를 넘지 않고, 끈의 모양 · 색 · 장식은 원본대로 둔다.`);
   const jewel = [has('metal_color') && `${a.metal_color} 금속`, has('motif') && `${a.motif} 모티프`, has('drop_length') && a.drop_length, has('pairing') && a.pairing].filter(Boolean);
   if (jewel.length) must.push(jewel.join(', ') + '.');
   if (has('material')) soft.push(`소재: ${a.material}. 사진에 보이는 질감을 따른다.`);

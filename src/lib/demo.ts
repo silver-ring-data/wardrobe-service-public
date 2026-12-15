@@ -16,7 +16,7 @@ const list = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(x => x && typeo
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 const ATTRS: (keyof Attrs)[] = ['subtype', 'color', 'point', 'season', 'tpo', 'mood', 'formality', 'pattern', 'material', 'length', 'fit', 'sleeve', 'neckline', 'category_detail', 'heel_height', 'sheerness', 'detail',
-  'set_pieces', 'waist_rise', 'heel_shape', 'toe_shape', 'boot_height', 'bag_size', 'bag_shape', 'belt_width', 'wear_height', 'metal_color', 'motif', 'drop_length', 'pairing'];
+  'set_pieces', 'waist_rise', 'heel_shape', 'toe_shape', 'boot_height', 'bag_size', 'bag_shape', 'bag_strap', 'belt_width', 'wear_height', 'metal_color', 'motif', 'drop_length', 'pairing'];
 
 /** 관리자가 공개한 행만 읽는다. 관리자 계정이 없으면 빈 목록 */
 async function shown(table: 'clothes' | 'outfits' | 'consults', columns: string): Promise<Obj[]> {
