@@ -51,9 +51,14 @@ const STEP_TIMEOUT = 8 * 60_000;
 const SLOW_STEP_MS = 4 * 60_000;
 /**
  * 동시에 처리할 요청 수 (이슈 #102). .env.local의 WORKER_CONCURRENCY로 정하고, 없으면 1(지금처럼 하나씩).
- * 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 늘어난다. 같은 옷의 맡김 · 수선은 늘려도 차례대로 한다
+ * 늘리면 ChatGPT Plus 이미지 한도와 PC 부하가 같이 늘어난다. 같은 옷의 맡김 · 수선은 늘려도 차례대로 한다.
+ * `room`이면 작업실마다 하나씩 동시에 처리한다: 작업실 안에서는 접수 순으로 하나씩, 다른 작업실끼리는 함께 돈다
  */
-const CONCURRENCY = Math.min(3, Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 1));
+const ROOM_LANES = process.env.WORKER_CONCURRENCY?.trim() === 'room';
+const CONCURRENCY = ROOM_LANES ? 0 : Math.min(3, Math.max(1, Number(process.env.WORKER_CONCURRENCY) || 1));
+/** 작업이 도는 작업실 (컨시어지 화면의 100~103과 같다). 상담 답장(question)은 작업실이 아니라 따로 돈다 */
+const ROOM_OF: Record<string, string> = { pressing: '100 프레싱 룸', outfit: '101 아틀리에', look_image: '102 포토 스튜디오', model_samples: '102 포토 스튜디오', purchase: '103 상담실', compare: '103 상담실', question: '상담 답장' };
+const ROOMS = [...new Set(Object.values(ROOM_OF))];
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
 const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록');
@@ -1558,8 +1563,9 @@ async function processAll() {
   const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
   const queue = [...jobs];
   const busyKeys = new Set<string>();
-  /** 차례를 지켜야 하는 묶음: 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
-  const keyOf = (j: Job) => (j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`);
+  /** 차례를 지켜야 하는 묶음: 작업실별이면 그 작업실, 아니면 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
+  const keyOf = (j: Job) => ROOM_LANES ? `room-${ROOM_OF[j.kind] ?? j.kind}`
+    : j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`;
   let stopped = false;
   const lane = async () => {
     while (!stopped) {
@@ -1572,11 +1578,11 @@ async function processAll() {
       if (!stopped && !(await aiEnabled())) { stopped = true; log('AI 연결이 꺼져 처리를 멈춥니다.'); }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, lane));
+  await Promise.all(Array.from({ length: Math.min(ROOM_LANES ? ROOMS.length : CONCURRENCY, queue.length) }, lane));
 }
 
 async function main() {
-  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''} · 프롬프트 ${PROMPT_VER || '버전 모름'}`);
+  log(`AI 작업자 시작 · 감시 폴더 ${DIR} · 서버 ${BASE} · 동시 처리 ${ROOM_LANES ? '작업실별' : CONCURRENCY}${ONCE ? ' · 한 번만 실행' : ''} · 프롬프트 ${PROMPT_VER || '버전 모름'}`);
   pruneOld();
   // 이전 실행에서 남은 작업 폴더는 지운다
   // 이전 실행이 작업 중에 멈췄으면(job-<id> 폴더가 남는다) 그 작업은 「준비 중·손질 중」에 멈춰 있다.
