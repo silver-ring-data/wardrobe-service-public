@@ -113,7 +113,7 @@ function attrPhrases(a: Record<string, string | undefined>): { must: string[]; s
   if (has('boot_height')) must.push(`부츠 목 높이는 ${a.boot_height}.`);
   // 체인 · 장식 끈은 디자인이라 숨기지 않는다. 중분류 규칙(BAG_RULE)의 「긴 끈은 뒤로 숨긴다」 대신 이것을 따른다 (이슈 #298).
   // 「접어 올린 고리」라고만 적었더니 손잡이에 체인을 감아 손잡이 장식처럼 그렸다(2026-12-16). 손잡이와 따로 두고 몸체 크기를 지키게 한다
-  if (a.bag_strap === '체인' || a.bag_strap === '장식 끈') must.push(`긴 끈은 ${a.bag_strap}이라 디자인의 일부다: 몸체 뒤로 숨기지 않는다. 원본에서 끈이 달린 양옆 연결 고리에서 시작해, 몸체 윗면 위로 좌우 대칭인 낮은 아치 하나로 늘어뜨린다(두 겹으로 접어도 된다). 아치 높이는 몸체 높이를 넘지 않는다. 손잡이가 있으면 끈은 손잡이와 따로 둔다: 손잡이에 감거나 엮거나 손잡이 고리에 걸지 않고, 손잡이는 원본 모양 그대로 위로 세운다. 끈의 모양 · 색 · 장식은 원본대로, 몸체의 크기와 비율은 바꾸지 않는다.`);
+  if (a.bag_strap === '체인' || a.bag_strap === '장식 끈') must.push(`긴 끈은 ${a.bag_strap}이라 디자인의 일부다: 몸체 뒤로 숨기지 않는다. 원본에서 끈이 달린 양옆 연결 고리에서 시작해, 몸체 윗면 위로 좌우 대칭인 짧고 낮은 아치 하나로 둔다(두 겹으로 접어도 된다). 아치 높이는 몸체 높이의 1/3쯤이다. 진열용으로 짧게 접은 것이라 실제 끈 길이와 달라도 된다. 손잡이가 있으면 끈은 손잡이와 따로 둔다: 손잡이에 감거나 엮거나 손잡이 고리에 걸지 않고, 손잡이는 원본 모양 그대로 위로 세운다. 끈의 모양 · 색 · 장식은 원본대로, 몸체의 크기와 비율은 바꾸지 않는다.`);
   const jewel = [has('metal_color') && `${a.metal_color} 금속`, has('motif') && `${a.motif} 모티프`, has('drop_length') && a.drop_length, has('pairing') && a.pairing].filter(Boolean);
   if (jewel.length) must.push(jewel.join(', ') + '.');
   if (has('material')) soft.push(`소재: ${a.material}. 사진에 보이는 질감을 따른다.`);
