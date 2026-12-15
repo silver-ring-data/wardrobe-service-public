@@ -33,7 +33,7 @@ export function NormalizedImage({ it, garments, selected, ground = false, plain 
   const f = it.fit && { waistX: it.fit.waistX * W, waistWidth: it.fit.waistWidth * W };
   const bottom = it.seg === 'bottom', tops = it.seg === 'top';
   // 3층 신발은 옆으로 길어 캔버스를 낮게, 가방은 끈까지 세로로 길어 캔버스를 높게 잡아 칸을 꽉 채운다
-  const bag = it.seg === 'bigbag' || it.seg === 'minibag';
+  const bag = it.seg === 'bigbag';
   const cw = 180, chBase = garments ? (tops ? 175 : bottom ? 190 : 300) : ground ? (bag ? 178 : 145) : 170;
   // plain: 옷걸이·그림자 없이 옷만 (Styling room·코디 배치). 옷걸이 자리(위 22)를 빼고 같은 크기 기준으로 그린다
   const ch = plain && garments ? chBase - 22 : chBase;

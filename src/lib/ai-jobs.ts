@@ -360,17 +360,20 @@ export async function acceptAttempt(id: number, index: number) {
 /**
  * 착샷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
  * baseIndex가 있으면 그 시도 사진을 기준(input.base)으로 남겨, 작업자가 그 사진에서 고칠 점만 반영한다(「이 사진으로 이어서」).
- * 없으면 처음부터 새로 만든다
+ * 없으면 처음부터 새로 만든다. 검수를 통과한 착샷도 갤러리에 싣기 전(확인 대기)이면 같은 방법으로 다시 맡긴다(baseIndex는 그 착샷)
  */
 export async function retryWithFix(id: number, fix: string, baseIndex?: number) {
   const job = await getJob(id);
-  if (job.kind !== 'look_image' || job.status !== 'failed') throw new JobError('다시 만들 수 있는 착샷이 아니에요.');
-  const base = baseIndex == null ? undefined : attemptsOf(job)[baseIndex]?.image;
+  const shot = job.status === 'done' ? job.result as LookImageResult | null : null;
+  if (job.kind !== 'look_image' || !(job.status === 'failed' || (shot?.image && !shot.look_id))) throw new JobError('다시 만들 수 있는 착샷이 아니에요. 갤러리에 실은 착샷은 갤러리에서 다시 만들어 주세요.');
+  const base = baseIndex == null ? undefined : shot ? shot.image : attemptsOf(job)[baseIndex]?.image;
   if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없어요.');
   // 지금 결과는 지난 결과로 남기고 사진도 그대로 둔다 (상담에서 앞 말풍선이 사라지지 않게)
   const { past, gone } = keepRound(job, base ? 'continue' : 'fresh', fix.trim().slice(0, 600));
   const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
-  const input = withLog({ ...rest, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}) }, base ? 'continue' : 'retry', fix);
+  // 처음부터 다시 찍어도 배경 · 장소는 지난 착샷을 따른다(input.scene, 이슈 #289). 지난 사진은 past에 남아 있는 동안 지우지 않는다
+  const scene = base ? undefined : shot?.image ?? attemptsOf(job).at(-1)?.image;
+  const input = withLog({ ...rest, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
   // 목록에서 밀려난 사진과, 지난 결과에 없는 예전 기준 사진을 지운다

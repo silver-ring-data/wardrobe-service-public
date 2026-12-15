@@ -884,6 +884,11 @@ export function AiDesk({ status, jobs, items, dataMode = 'supabase', openRequest
         <div className="pane-worn">
           <h4>이 착샷에 입은 옷</h4>
           {board(baseItems)}
+          {/* 갤러리에 싣기 전(확인 대기)이면 고칠 점을 적어 다시 맡길 수 있다 (이슈 #289) */}
+          {status.owner && !shotResult.look_id && <FixForm key={job.updated_at} problems={[]} actions={[
+            { label: '이 착샷에서 이어서', primary: true, run: fix => act(() => retryWithFixJob(job.id, fix, 0), '이 착샷을 바탕으로 말씀하신 점만 고쳐 드릴게요.') },
+            { label: '처음부터 다시', run: fix => act(() => retryWithFixJob(job.id, fix), '같은 곳에서 말씀하신 점을 반영해 처음부터 다시 찍어 드릴게요.') },
+          ]} />}
         </div>
       </div>;
     } else if (outfit) {

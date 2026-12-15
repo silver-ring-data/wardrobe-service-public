@@ -11,10 +11,8 @@ import { AttrIcon } from './AttrIcon';
  * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 새 옷 넣기 창)
  */
 export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', initialStrap = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; initialStrap?: string; onChange?: (seg: Seg, subtype: string) => void }) {
-  // 예전 미니백 분류(minibag)는 고칠 때 가방 하나(bigbag)로 옮긴다
-  const startSeg: Seg = isBagSeg(initialSeg) ? 'bigbag' : initialSeg;
-  const [seg, setSeg] = useState<Seg>(startSeg);
-  const [subtype, setSubtype] = useState(validSubtype(startSeg, initialSubtype));
+  const [seg, setSeg] = useState<Seg>(initialSeg);
+  const [subtype, setSubtype] = useState(validSubtype(initialSeg, initialSubtype));
   const [strap, setStrap] = useState(initialStrap);
   useEffect(() => { onChange?.(seg, subtype); }, [seg, subtype]); // eslint-disable-line react-hooks/exhaustive-deps
   const floor = cat(seg)![2];

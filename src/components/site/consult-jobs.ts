@@ -13,7 +13,7 @@ import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
-import type { Dept, Result } from './ConsultParts';
+import type { Dept, Result, ShotOpt } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');
@@ -162,7 +162,11 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const r = j.result as LookImageResult;
       // 작업자가 나머지를 채웠으면 결과의 옷 · 예시 옷, 아니면 맡긴 그대로
       const extras = cleanExtras(r.extras ?? i.extras);
-      return r.image ? { type: 'photo', title: `${str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(extras.length ? { extras } : {}) } : undefined;
+      // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착샷에만 쓴 말이라 넘기지 않는다
+      const face = i.face as { image?: string; style?: string } | undefined;
+      const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
+        ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
+      return r.image ? { type: 'photo', opt, title: `${str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {
       const r = j.result as PurchaseResult;
@@ -294,7 +298,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
     const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
       if (m.by !== 'dept') return m;
-      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product') ? { ...m.result, redone: true } : m.result;
+      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product' || m.result.type === 'photo') ? { ...m.result, redone: true } : m.result;
       // 다시 맡긴 실패에는 다시 맡기기 버튼을 두지 않는다
       const retried = !last && m.failed ? { retried: true } : {};
       return k === 0 ? { ...m, result, ...retried } : { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };

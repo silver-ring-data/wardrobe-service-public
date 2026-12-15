@@ -147,10 +147,10 @@ body[data-floor="3"] .wall-col li[data-kind] .wall-frame::after { background: li
 body[data-floor="4"] .wall-col li[data-kind] .wall-frame { --fill: color-mix(in srgb, var(--kind) 14%, transparent); }
 .wall-col li[data-kind=misfit] .wall-photo { opacity: .5; filter: grayscale(.6) drop-shadow(4px 4px 3px var(--wall-ink)); }
 /* 4층 웨인스코팅(2026-12-09 주인 결정): 벽과 같은 색 몰딩 패널(wardrobe-panel-wainscot-v2, 원본 380 · 9분할 모서리 84)을 칸마다 하나 둔다.
-   모서리 장식은 열 폭에 비례하게(원본 84/380) 두고, 안쪽은 투명해 벽이 그대로 보인다. 상품컷은 안쪽 여백 12%(FrameWall의 PANEL_PAD) */
+   모서리 장식은 열 폭에 비례하게(원본 84/380) 두고, 안쪽은 투명해 벽이 그대로 보인다. 상품컷은 안쪽 여백 22%(FrameWall의 PANEL_PAD) */
 body[data-floor="4"] .wall-col { container-type: inline-size; }
 /* 바탕색(--fill: 마우스를 올림 · 찜 · 수거함)은 칸 전체가 아니라 몰딩 선의 가운데까지만 칠한다. 선은 그림(380px)의 가장자리에서 위 · 양옆 26, 아래 21 안쪽에 있다 */
-body[data-floor="4"] .wall-col .wall-frame { --fill: transparent; --m: calc(100cqw / 380); position: relative; border: 0; padding: 17%; box-shadow: none;
+body[data-floor="4"] .wall-col .wall-frame { --fill: transparent; --m: calc(100cqw / 380); position: relative; border: 0; padding: 22%; box-shadow: none;
   background: linear-gradient(var(--fill), var(--fill)) calc(26 * var(--m)) calc(26 * var(--m)) / calc(100% - 52 * var(--m)) calc(100% - 47 * var(--m)) no-repeat; }
 body[data-floor="4"] .wall-frame::before { content: ""; position: absolute; inset: 0; border: calc(100cqw * 84 / 380) solid transparent; border-image: url(/interiors/wardrobe-panel-wainscot-v2-bold.webp) 84 stretch; filter: drop-shadow(1px 2px 2px rgb(58 38 20 / .14)); pointer-events: none; }
 body[data-floor="4"] .wall-photo { position: relative; }
