@@ -346,7 +346,7 @@ export async function acceptAttempt(id: number, index: number) {
     if (isRepair(job)) {
       const { data: it, error } = await (await db()).from('clothes').select('seg,name,image').eq('id', clothesId).maybeSingle();
       if (error || !it) throw new JobError('수선할 옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
-      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: it.image, applied: false }, 'accept');
+      await finishJob(id, { clothes_id: clothesId, mode: 'repair', image: att.image, bounds: att.bounds, seg: it.seg, name: it.name, before: repairBase(job, it.image), applied: false }, 'accept');
     } else {
       if (!r.analysis) throw new JobError('분류 정보가 없어 이 사진을 쓸 수 없어요. 다시 맡겨 주세요.');
       const { staged } = stagedFrom(await inboxItem(clothesId), att.image, att.bounds, { ...r.analysis, attrs: r.analysis.attrs ?? {} });
@@ -730,6 +730,12 @@ export async function createRepair(clothesId: number, memo: string, photo?: JobP
 }
 
 /** 작업자가 만든 수선 상품컷을 새 경로에 저장하고 확인 대기로 담는다 */
+/**
+ * 수선 결과의 「원본」(result.before): 이번에 기준으로 삼은 사진. 지난 수선 상품컷에서 이어서 고쳤으면 그 사진,
+ * 처음 맡겼거나 처음부터 다시면 지금 진열된 상품컷이다 (2026-12-16 주인 결정: 원본은 맡길 때의 기준 사진)
+ */
+const repairBase = (job: Pick<AiJob, 'input'>, current: string | null) => feedbackOf(job)?.previous?.image ?? current;
+
 export async function stageRepair(id: number, buf: Buffer): Promise<{ path: string }> {
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !isRepair(job) || job.status !== 'running') throw new JobError('이미 수선이 끝난 의뢰예요. 화면을 새로 고쳐 주세요.');
@@ -740,10 +746,8 @@ export async function stageRepair(id: number, buf: Buffer): Promise<{ path: stri
   const path = (await db()).path('products/user/', `${clothesId}-${Date.now()}.webp`);
   const up = await (await db()).files.upload(path, webp, { contentType: 'image/webp' });
   if (up.error) throw new JobError(archiveMessage('save', '상품컷', up.error));
-  await setJobResult(id, { clothes_id: clothesId, mode: 'repair', image: path, bounds, seg: it.seg, name: it.name, before: it.image, applied: false });
-  // 다시 손질에서 참고로 쓴 지난 수선 상품컷은 새 상품컷이 들어왔으니 지운다
-  const old = feedbackOf(job)?.previous?.image;
-  if (old && old !== path && !pastImages(job).has(old)) await dropStaged(old);
+  await setJobResult(id, { clothes_id: clothesId, mode: 'repair', image: path, bounds, seg: it.seg, name: it.name, before: repairBase(job, it.image), applied: false });
+  // 다시 손질에서 참고로 쓴 지난 수선 상품컷은 이번 결과의 「원본」(before)으로 보이므로 지우지 않는다
   return { path };
 }
 

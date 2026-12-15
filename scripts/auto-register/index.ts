@@ -1597,28 +1597,43 @@ async function aiEnabled(): Promise<boolean> {
 /**
  * 컨시어지 작업을 접수 순으로 처리한다 (옷 맡기기도 작업이다). 동시에 CONCURRENCY개까지 처리하고(기본 1),
  * 같은 옷을 가리키는 맡김 · 수선은 앞의 것이 끝난 뒤에 시작한다. 하나 끝날 때마다 AI 연결을 다시 확인한다.
+ * 처리하는 동안에도 POLL_MS마다 대기열을 다시 읽어 새로 맡긴 요청을 받는다. 예전에는 시작할 때 읽은 요청만 처리해,
+ * 작업실별로 나눠 두어도 처리 중에 들어온 다른 작업실의 요청이 앞의 것이 끝날 때까지 기다렸다(2026-12-16).
  * 같은 작업을 두 번 처리하지 않는 것은 서버의 startJob(대기 → 처리 중을 한 번만 바꾼다)이 보장한다
  */
 async function processAll() {
-  const { jobs } = await (await api('/api/worker/jobs')).json() as { jobs: Job[] };
-  const queue = [...jobs];
+  const fetchJobs = async () => ((await (await api('/api/worker/jobs')).json()) as { jobs: Job[] }).jobs;
+  const queue = await fetchJobs();
+  if (!queue.length) return;
+  /** 대기열에 올렸거나 처리 중인 요청 번호. 처리를 마치면 빼서, 같은 요청을 다시 맡기면 다시 받는다 */
+  const seen = new Set(queue.map(j => j.id));
   const busyKeys = new Set<string>();
+  let lastFetch = Date.now();
+  const refill = async () => {
+    if (Date.now() - lastFetch < POLL_MS) return;
+    lastFetch = Date.now();
+    try {
+      for (const j of await fetchJobs()) if (!seen.has(j.id)) { seen.add(j.id); queue.push(j); }
+    } catch (e) { log('대기열 다시 읽기 실패:', e instanceof Error ? e.message : e); }
+  };
   /** 차례를 지켜야 하는 묶음: 작업실별이면 그 작업실, 아니면 같은 옷의 맡김 · 수선. 나머지는 요청마다 따로 */
   const keyOf = (j: Job) => ROOM_LANES ? `room-${ROOM_OF[j.kind] ?? j.kind}`
     : j.kind === 'pressing' && j.input.clothes_id ? `clothes-${j.input.clothes_id}` : `job-${j.id}`;
   let stopped = false;
   const lane = async () => {
     while (!stopped) {
+      await refill();
       const i = queue.findIndex(j => !busyKeys.has(keyOf(j)));
-      if (i < 0) { if (!queue.length) return; await sleep(2000); continue; }
+      // 할 일이 없고 처리 중인 것도 없으면 끝낸다. 다른 줄이 처리 중이면 기다리며 새 요청을 받는다
+      if (i < 0) { if (!queue.length && !busyKeys.size) return; await sleep(2000); continue; }
       const [job] = queue.splice(i, 1);
       const key = keyOf(job);
       busyKeys.add(key);
-      try { await processJob(job); } finally { busyKeys.delete(key); }
+      try { await processJob(job); } finally { busyKeys.delete(key); seen.delete(job.id); }
       if (!stopped && !(await aiEnabled())) { stopped = true; log('AI 연결이 꺼져 처리를 멈춥니다.'); }
     }
   };
-  await Promise.all(Array.from({ length: Math.min(ROOM_LANES ? ROOMS.length : CONCURRENCY, queue.length) }, lane));
+  await Promise.all(Array.from({ length: ROOM_LANES ? ROOMS.length : CONCURRENCY }, lane));
 }
 
 async function main() {
