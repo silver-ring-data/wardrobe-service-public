@@ -204,7 +204,7 @@ const COLS = 7;
 /** 칸 폭을 1로 볼 때 액자 높이 */
 const frameHeight = (it: Item, pad = PAD) => 2 * pad + Math.min(TALLEST, Math.max(SHORTEST, (1 - 2 * pad) / shapeOf(it)));
 /** 4층 웨인스코팅 패널의 안쪽 여백(칸 폭 대비). 모서리 장식을 피한다. catalog-grid.css의 4층 구획과 같은 값 */
-const PANEL_PAD = 0.17;
+const PANEL_PAD = 0.22;
 /**
  * 3층 아치 판 + 반원 선반(wardrobe-arch-*-v3, 판 폭 324는 열 폭의 86%). 판 폭을 1로 볼 때 아치 머리 높이, 선반 높이, 선반 아래에서 상품이 닿는 높이.
  * 선반은 꽉 찬 폭이 판 폭과 같게(324/373) 둔다. 상품컷은 좌우 10% 여백 안에 두고, 아치 머리가 상품 위로 드러나게 한다. catalog-grid.css의 3층 구획과 같은 값을 쓴다.
