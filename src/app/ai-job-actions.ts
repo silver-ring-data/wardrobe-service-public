@@ -5,7 +5,7 @@ import { getRole, isOwner } from '@/lib/auth-server';
 import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isHair, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -427,6 +427,12 @@ export async function getModelFaceView(): Promise<ModelFaceView> {
 export async function retryAiJob(id: number, note = ''): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryJob(id, String(note || '')); return { ok: true }; } catch (e) { return failure(e); }
+}
+
+/** 수선 요청이 옷 정보와 부딪혀 멈춘 작업: 옷 정보를 요청한 값으로 고치고 다시 맡긴다 (이슈 #288) */
+export async function resolveConflictJob(id: number): Promise<Result> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try { await resolveConflict(id); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 옷 수선 맡기기: 새 사진(photo) 또는 상품 링크(link)와 고칠 점(memo). 둘 다 없으면 고칠 점만으로 지금 상품컷을 고친다 */

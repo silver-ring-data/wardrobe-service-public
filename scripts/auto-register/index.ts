@@ -21,6 +21,7 @@ import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { CATS, SUBTYPES, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
+import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
 import { shiftTone } from './tone';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -200,7 +201,7 @@ function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string,
 }
 
 /** codexJson의 name → 기록에 보일 단계 이름 */
-const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수', route: '고칠 점 판단', pick: '색 고르기' };
+const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착샷 검수', route: '고칠 점 판단', pick: '색 고르기', conflict: '옷 정보 대조' };
 
 /** 정해진 JSON 형식으로 답을 받는다 */
 async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
@@ -386,6 +387,40 @@ class ReviewFailed extends Error {
   constructor(message: string, readonly attempts: Attempt[], readonly extra: Record<string, unknown> = {}) { super(message); }
 }
 
+/** 수선 요청이 옷 정보와 부딪혀 그림을 만들기 전에 멈출 때 던진다. 서버가 부딪힌 항목을 input.conflict에 남긴다 (이슈 #288) */
+class AttrConflictError extends Error {
+  constructor(readonly conflict: AttrConflict[]) { super(conflictMessage(conflict)); }
+}
+
+const CONFLICT_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['conflicts'],
+  properties: { conflicts: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['key', 'asked'], properties: { key: { type: 'string' }, asked: { type: 'string' } } } } },
+};
+
+/**
+ * 수선의 고칠 점이 옷 정보(값을 하나만 고르는 속성)와 다른 값을 요구하는지 본다. 예: 기장이 미디인 옷에 「미니로 바꿔 줘」.
+ * 옷 정보는 상품컷의 필수 기준이 되므로, 부딪힌 채로 만들면 검수가 요청을 되돌린다. 판단하지 못하면 부딪힘 없음으로 보고 계속한다
+ */
+async function attrConflicts(asked: string, attrs: Record<string, string>, work: string): Promise<AttrConflict[]> {
+  const keys = conflictKeys(attrs);
+  if (!asked.trim() || !keys.length) return [];
+  const prompt = [
+    '옷 수선 요청과 그 옷의 등록 정보를 견준다. 요청이 아래 항목 중 하나를 지금 값과 다른 선택지로 바꾸라고 하는지 찾는다.',
+    '- 옷 자체가 다른 값이라고 하는 것(「미니로 바꿔 줘」 「실제로는 블랙이에요」)만 해당한다.',
+    '- 사진이 실제와 달라 보인다는 지적(「색이 어둡게 나왔어요」 「주름 펴 줘」)이나 항목에 없는 디자인 변경은 해당하지 않는다.',
+    '- asked는 그 항목의 선택지 중 하나를 그대로 적는다. 해당이 없으면 conflicts를 빈 배열로 답한다.',
+    '', '[수선 요청]', asked, '', '[옷 정보: 항목 = 지금 값 (선택지)]',
+    ...keys.map(k => `- ${k} = ${attrs[k]} (${(ATTR_OPTIONS as Record<string, { values: readonly string[] }>)[k].values.join(', ')})`),
+  ].join('\n');
+  try {
+    const { conflicts } = await codexJson<{ conflicts: unknown[] }>(prompt, [], CONFLICT_SCHEMA, work, 'conflict');
+    return cleanConflict(conflicts, attrs);
+  } catch (e) {
+    log(`  옷 정보 대조를 건너뜁니다: ${e instanceof Error ? e.message : e}`);
+    return [];
+  }
+}
+
 // ── 대기열 처리 ──────────────────────────────────────
 /** 실패한 옷의 원본·결과·사유를 실패/<옷 id>/ 에 남긴다 (확인용. 다시 시도는 컨시어지에서 한다) */
 /** 폴더를 파일 단위로 복사한다. fs.cpSync는 Windows 한글 경로(예: C:/옷장-대기함)에서 Node가 오류 없이 죽는다 (Node 24에서 확인) */
@@ -470,6 +505,12 @@ async function repairOne(job: Job, work: string) {
     : [i.memo, ...earlier, fb?.fix, job.has_image ? '참고 사진은 새로 받은 사진이다.' : '참고 사진은 지금 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.']
   ).filter(Boolean).join(' ');
   if (fb) log(`  다시 손질 (고칠 점: ${[...earlier, fb.fix].filter(Boolean).join(' / ')})`);
+  // 요청이 옷 정보와 부딪히면 그림을 만들기 전에 멈추고 까닭을 알린다
+  const conflict = await attrConflicts([i.memo, ...earlier, fb?.fix].filter(Boolean).join(' / '), i.attrs ?? {}, work);
+  if (conflict.length) {
+    log(`  옷 정보와 다른 요청: ${conflict.map(c => `${c.key} ${c.now} → ${c.asked}`).join(', ')}`);
+    throw new AttrConflictError(conflict);
+  }
   // 색감만 고치는 요청이면 지금 상품컷의 색만 옮긴다. 새 사진을 받은 첫 수선은 그 사진으로 다시 만들어야 하므로 제외한다
   const ask = fb ? (fb.previous ? fb.fix : '') : job.has_image ? '' : i.memo;
   const toned = ask ? await toneCut(ref, fb?.previous && job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo')) : '', ask, work) : '';
@@ -1490,7 +1531,7 @@ async function runJob(job: Job) {
         result = { attempts, ...e.extra };
       } catch (err) { log(`  시도한 사진을 올리지 못했습니다: ${err instanceof Error ? err.message : err}`); }
     }
-    await post({ action: 'fail', error: message, ...(result ? { result } : {}) }).catch(() => {});
+    await post({ action: 'fail', error: message, ...(result ? { result } : {}), ...(e instanceof AttrConflictError ? { conflict: e.conflict } : {}) }).catch(() => {});
   } finally {
     clearWork(work);
   }
