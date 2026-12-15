@@ -312,6 +312,7 @@ const lookCount = (d: Draft) => (d.pick.look?.ids?.length ?? 0) + (d.pick.look?.
 /** 맡긴 조건 한 줄: [항목, 대답] */
 export type AskRow = [string, string];
 /** 확인 전표를 맡긴 뒤의 글: 바로 다음 부서 메시지의 작업실 이름으로 (편지로 답하는 일은 내 말 뒤에 의뢰서가 온다) */
+const sentLine = (msgs: Msg[], i: number) => { const rest = msgs.slice(i + 1), end = rest.findIndex((x, k) => x.by === 'me' && rest[k + 1]?.by !== 'dept'); const d = rest.slice(0, end < 0 ? undefined : end).find(x => x.by === 'dept'); return d?.by === 'dept' ? `${DEPTS[d.dept].no} ${DEPTS[d.dept].ko}에 맡겼어요.` : '스타일리스트에게 전했어요.'; };
 const PICK_LABEL: Record<string, string> = { look: '코디', base: '넣을 옷', mine: '맡길 옷' };
 /** 초안에서 모은 행 (순서는 askRows가 정한다) */
 const rawRows = (d: Draft): AskRow[] => ([
@@ -2725,8 +2726,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                 <div className={'bubble' + (m.sentAt ? ' order' : m.step === 'confirm' ? ' slip' : '')} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
                   {/* 아틀리에가 살펴본 일(코디 평가 · 옷장 점검)의 편지: 어느 작업실에서 온 내용인지 먼저 밝힌다 */}
                   {m.answer && (x => x?.by === 'dept' && x.letter && <p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}에서 살펴본 내용을 전해 드려요</p>)(talk.msgs[i - 1])}
-                  {/* 맡긴 확인 전표도 묻던 말을 그대로 남긴다(「~에 맡겼어요」로 바꾸지 않는다). 맡긴 것은 고른 답 버튼과 아래 작업실 카드로 보인다 */}
-                  <Lines text={speak(m.text)} />
+                  <Lines text={speak(m.sentAt ? sentLine(talk.msgs, i) : m.text)} />
                   {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
                   {m.sections?.map(([k, xs]) => <section key={k} className="answer-part"><b>{k}</b><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
@@ -2874,7 +2874,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   })(m.act)}
                   {i === answerIdx && !chatOpen && answerNext(m, i)}
                   {/* 답한 물음: 버튼 줄을 흐리게 남기고 고른 버튼만 진하게 (누를 수 없다) */}
-                  {m.picks && !(i === lastStylistIdx && i === talk.msgs.length - 1 && step) && <div className="quick" data-past>
+                  {m.picks && !m.sentAt && !(i === lastStylistIdx && i === talk.msgs.length - 1 && step) && <div className="quick" data-past>
                     {m.picks.opts.map((o, k) => <button key={k} type="button" disabled aria-pressed={m.picks!.on.includes(o)}>{o}</button>)}
                   </div>}
                   {i === lastStylistIdx && i === talk.msgs.length - 1 && step && <>
