@@ -1211,6 +1211,10 @@ async function itemSheets(items: ShotContext['items'], files: string[], slots: n
   }));
 }
 
+/** 목걸이 · 초커가 있는 착샷. 상품컷은 펜던트를 확대해 찍은 컷이라 착샷에서 펜던트가 커지기 쉽다 (이슈 #289) */
+const hasPendant = (ctx: ShotContext) => ctx.items.some(it => /목걸이|초커/.test(String(it.subtype ?? '')));
+const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작게 그린다: 폭은 1~2cm로 쇄골 사이 폭의 1/6쯤이다. 상품컷은 펜던트를 확대해 찍은 컷이라 크게 보여도 그 크기를 따르지 않고, 모양과 색만 따른다.';
+
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
@@ -1241,6 +1245,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
     '- 기장과 부츠 높이는 상품컷의 비율과 위에 적은 값을 따른다. 자세나 다른 옷에 맞춰 늘리거나 줄이지 않는다.',
     '- 여밈(단추 · 지퍼 · 벨트)은 상품컷과 같은 상태로 둔다. 잠긴 옷을 열어 입히지 않는다. 주인 메모에 다르게 적혀 있으면 메모를 따른다.',
     '- 모자 · 주얼리 · 벨트 · 가방의 장식은 모양과 개수를 그대로 그리고, 머리카락이나 옷에 완전히 가려지지 않게 한다.',
+    ...(hasPendant(ctx) ? [PENDANT_RULE] : []),
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
     // 가방 상품컷은 선반 진열용으로 끈을 정돈해 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
     ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 세우거나 뒤로 넘겨 두었다)]', ...bagWear(ctx.items)] : []),
@@ -1355,6 +1360,7 @@ async function processLookImage(job: Job, work: string) {
       '- 상품컷의 상품이 모두 착샷에 있고 색·무늬·형태가 같다. 자세나 다른 옷에 자연스럽게 가려진 부분은 문제로 보지 않는다',
       '- 기장과 부츠 높이가 상품컷 · 적힌 값과 눈에 띄게 다르지 않다. 앉거나 걸어서 달라 보이는 것은 문제로 보지 않는다',
       '- 상품컷에서 잠긴 앞여밈을 열어 입히지 않았다 (메모에 있으면 괜찮다)',
+      ...(hasPendant(ctx) ? ['- 목걸이 · 초커의 펜던트가 실제보다 눈에 띄게 크지 않다 (폭 2cm 남짓까지. 상품컷의 확대된 크기와 견주지 않는다)'] : []),
       ...(extras.length
         ? ['- 아래 예시 옷이 설명에 맞게 있다 (상품컷이 없는 옷이라 모양은 설명만 맞으면 된다)', ...extras.map(e => `  - ${e.slot}: ${e.name}`), '- 상품컷과 예시 옷 밖의 옷·신발·가방·소품을 추가하지 않았다']
         : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
