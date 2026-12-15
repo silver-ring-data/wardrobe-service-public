@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { sortItems } from '@/lib/item-sort';
 import { CATS, ITEM_FLOORS, SUBTYPES, MOODS, SEASONS, TPOS, cat, categoryGroup, colorOf, floorOf, inSeason, isAttached, isPendingCut, itemSubtype, subtypesOf, validSubtype, type Item } from '@/lib/wardrobe';
@@ -176,12 +176,15 @@ function wallOf(it: Item): { key: string; label: string; order: number } {
   if (w < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
   return { key: WALLS[w][0], label: WALLS[w][1], order: 10000 + w };
 }
-/** 층의 면 전체. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
-function wallsOfFloor(floor: number) {
+/** 층의 모든 옷을 한 벽에 거는 면. 층에 들어서면 먼저 보인다 */
+const ALL_FACE = 'all';
+/** 층의 면 전체. 맨 앞은 「전체」. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
+function wallsOfFloor(floor: number): { key: string; label: string; order: number }[] {
+  const all = { key: ALL_FACE, label: '전체', order: -1 };
   const segs = CATS.filter(c => c[2] === floor).map(c => c[0]);
   if (segs.some(seg => SPLIT_SEGS.includes(seg)))
-    return WALLS.map(([key, label, seg], w) => ({ key, label, order: 10000 + w, segs: seg.split(' ') })).filter(x => x.segs.some(seg => (segs as string[]).includes(seg)));
-  return [...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
+    return [all, ...WALLS.map(([key, label, seg], w) => ({ key, label, order: 10000 + w, segs: seg.split(' ') })).filter(x => x.segs.some(seg => (segs as string[]).includes(seg)))];
+  return [all, ...new Map(segs.map(seg => [categoryGroup(seg).key, { ...categoryGroup(seg), order: CATS.findIndex(c => c[0] === seg) * 100 }])).values()];
 }
 
 /** 지금 보고 있는 면의 키 (고른 면이 이 층에 없으면 첫 면) */
@@ -189,11 +192,11 @@ function currentFace(api: Api) {
   const walls = wallsOfFloor(api.floor);
   return walls.some(w => w.key === api.face) || api.face.startsWith('unsorted-') ? api.face : walls[0]?.key ?? '';
 }
-/** 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 소분류 묶음 그대로, 2 · 3층 면은 그 중분류의 소분류에 「미분류」를 더한다. 「미분류」 면은 없다 */
+/** 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 소분류 묶음 그대로, 2 · 3층 면은 그 중분류의 소분류에 「미분류」를 더한다. 「전체」 면은 층의 소분류 전부. 「미분류」 면은 없다 */
 function faceSubtypes(floor: number, key: string): [string, string][] {
   const wall = WALLS.find(w => w[0] === key);
   if (wall) return wall[3].length > 1 ? wall[3].map(v => [v, v]) : [];
-  const subs = [...new Set(CATS.filter(c => c[2] === floor && categoryGroup(c[0]).key === key).flatMap(([seg]) => SUBTYPES[seg]))];
+  const subs = [...new Set(CATS.filter(c => c[2] === floor && (key === ALL_FACE || categoryGroup(c[0]).key === key)).flatMap(([seg]) => SUBTYPES[seg]))];
   return subs.length ? [['', '미분류'], ...subs.map((v): [string, string] => [v, v])] : [];
 }
 
@@ -243,7 +246,9 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
   // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
   const owned = new Set(api.visible.filter(it => floorOf(it) === api.floor).map(it => wallOf(it).key));
+  if (owned.size) owned.add(ALL_FACE);
   for (const it of items) {
+    map.get(ALL_FACE)!.items.push(it);
     const g = wallOf(it);
     if (!map.has(g.key)) map.set(g.key, { label: g.label, order: g.order, items: [] });
     map.get(g.key)!.items.push(it);
@@ -268,9 +273,13 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   const tabs = (
     <nav className="wall-tabs" aria-label="중분류">
       {groups.map(([key, g], i) => (
-        <button type="button" key={key} aria-current={i === at ? 'true' : undefined} onClick={() => api.setFace(key)}>
-          {g.label}
-        </button>
+        <Fragment key={key}>
+          <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => api.setFace(key)}>
+            {g.label}
+          </button>
+          {/* 「전체」는 왼쪽에 따로 두고 면 탭과 세로선으로 나눈다 */}
+          {key === ALL_FACE && <span className="wall-tabs-rule" aria-hidden="true" />}
+        </Fragment>
       ))}
     </nav>
   );
