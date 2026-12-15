@@ -1279,7 +1279,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
     ...(hasPendant(ctx) ? [PENDANT_RULE] : []),
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
     // 가방 상품컷은 선반 진열용으로 끈을 정돈해 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
-    ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 세우거나 뒤로 넘겨 두었다)]', ...bagWear(ctx.items)] : []),
+    ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 끈을 세우거나 뒤로 넘기거나 짧게 접어 두었다. 끈 길이는 상품컷을 따르지 않는다)]', ...bagWear(ctx.items)] : []),
     ...(extras.length ? ['', '[예시 옷 (상품컷 없음, 설명대로 자연스럽게 그린다)]', ...extras.map(e => `- ${e.slot}: ${e.name}`)] : []),
     '', '[금지]', '글자·로고·워터마크, 여러 장을 붙인 콜라주, 과한 노출.',
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(f => `- ${f}`)] : []),
@@ -1301,7 +1301,8 @@ const BAG_WEAR: Record<string, string> = {
   '파우치': '손에 든다. 손목 스트랩이 있으면 손목에 건다',
   '백팩': '양 어깨에 멘다',
 };
-const STRAP_WEAR: Record<string, string> = { '체인': '체인 끈의 모양을 그대로 보이게 한다', '장식 끈': '장식 끈의 무늬 · 장식이 보이게 한다', '탈착형': '긴 끈은 떼어 둔 것으로 보고 손잡이만 쓴다' };
+// 체인 · 장식 끈은 상품컷에 짧은 아치로 접어 두었으므로(src/lib/image-rules.ts) 착샷에서는 원래 길이로 편다
+const STRAP_WEAR: Record<string, string> = { '체인': '상품컷에서 짧게 접어 둔 체인 끈을 원래 길이로 길게 펴서 멘다(어깨에 멨을 때 가방이 허리 ~ 골반 높이에 온다). 손잡이에 감지 않고 체인 모양 · 색을 그대로 보이게 한다', '장식 끈': '상품컷에서 짧게 접어 둔 장식 끈을 원래 길이로 길게 펴서 멘다(어깨에 멨을 때 가방이 허리 ~ 골반 높이에 온다). 무늬 · 장식이 보이게 한다', '탈착형': '긴 끈은 떼어 둔 것으로 보고 손잡이만 쓴다' };
 function bagWear(items: { name: string; subtype: string; bag_strap?: string }[]): string[] {
   return items.flatMap(it => {
     const ways = (it.subtype ?? '').split(/,\s*/).filter(w => BAG_WEAR[w]);
