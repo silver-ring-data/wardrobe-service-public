@@ -310,10 +310,20 @@ export async function requestLookReview(lookId: string, request: string): Promis
   } catch (e) { return failure(e); }
 }
 
+/** 배경을 이어 쓸 지난 착샷의 사진 경로. 그 착샷과 배경 조건이 다르거나 사진이 없으면 undefined */
+async function sceneOf(jobId: number, background: string, note: string): Promise<string | undefined> {
+  try {
+    const job = await getJob(jobId);
+    const image = job.kind === 'look_image' && job.status === 'done' ? (job.result as LookImageResult | null)?.image : undefined;
+    const i = job.input as { background?: string; background_note?: string };
+    return image && (i.background || 'studio') === background && (i.background_note ?? '') === note ? image : undefined;
+  } catch { return undefined; }
+}
+
 /** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
 /** fill · extras: 나머지 자리를 채울 방식과 예시 옷 (고른 옷으로만이면 옷이 두 벌 이상이어야 한다) */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string; scene_job?: number }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
@@ -337,7 +347,10 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
     // 스튜디오 밖 배경은 맡긴 날의 계절과 사는 곳의 그날 날씨를 담아, 작업자가 배경을 맞춘다 (이슈 #294). 날씨를 못 찾으면 계절만
     const date = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
     const weather = background === 'studio' ? null : await dayWeather(date, await homeRegion().catch(() => '서울')).catch(() => null);
+    // 옷만 바꿔 다시 찍기: 배경 조건이 같으면 그 착샷의 배경 · 장소를 그대로 쓰게 한다(input.scene, 이슈 #289)
+    const scene = p.scene_job ? await sceneOf(p.scene_job, background, background_note) : undefined;
     const id = await createJob('look_image', {
+      ...(scene ? { scene } : {}),
       ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, hair: p.hair, background,
       ...(background !== 'studio' ? { date, ...(weather ? { weather: weather.text } : {}) } : {}),
       ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(pose ? { pose } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
