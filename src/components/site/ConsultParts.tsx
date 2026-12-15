@@ -44,7 +44,7 @@ export type Result =
   | { type: 'look'; looks: Look[] }
   /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
   /** saved: 이미 룩북에 실은 착샷 */
-  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[] }
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean }
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
@@ -420,8 +420,9 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
     case 'review': return <ReviewCard r={r} act={act} />;
     case 'shots': return <ShotsCard r={r} next={next} />;
     // 착샷: [착샷] 옆에 스타일링 아틀리에의 코디 열을 그대로 품는다 (입힌 옷의 배치 · 이름 · 옷 목록). 누르면 Styling room에서 바꿔 다시 찍는다
+    // 갤러리에 싣기 전이면 확인 대기: 주인이 보고 저장하거나, 고칠 점을 적어 다시 맡긴다 (이슈 #289)
     case 'photo': return (
-      <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
+      <Tiles title={<><b>{r.title}</b>{r.redone ? <em className="review-mark">다시 맡김</em> : !r.saved && <em className="review-mark">확인 대기</em>}</>} next={r.redone ? undefined : <NextRow next={next()} />}>
         <ol className="cand-rows cand-cols photo-look">
           <li className="shot-col"><img src={r.src} alt="" /></li>
           {r.ids?.length || r.extras?.length ? <LookRow look={{ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], reason: '', extras: r.extras }} index={-1} picked={false} items={items} wardrobe={wardrobe}

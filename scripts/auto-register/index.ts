@@ -619,7 +619,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착샷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
@@ -1085,6 +1085,15 @@ function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
 const EXT: Record<string, string> = { 'image/png': '.png', 'image/webp': '.webp', 'image/jpeg': '.jpg' };
 
 /** Storage 파일을 참고 이미지로 받아 둔다 */
+/** 있으면 받아 오는 사진 (지운 착샷처럼 없을 수 있는 것). 없으면 빈 문자열 */
+async function downloadIfAny(storagePath: string, dest: string): Promise<string> {
+  const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath));
+  if (!res.ok) return '';
+  const file = dest + (EXT[res.headers.get('content-type') || ''] || '.png');
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
+}
+
 async function download(storagePath: string, dest: string): Promise<string> {
   const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath));
   const file = dest + (EXT[res.headers.get('content-type') || ''] || '.png');
@@ -1172,7 +1181,7 @@ async function processModelSamples(job: Job, work: string) {
 
 type ShotContext = {
   items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; bag_strap?: string; image: string }[];
-  body: Record<string, unknown>; face: { image: string; style: string } | null;
+  missing?: { id: number; name: string }[]; body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
 /** 입힐 상품 한 줄. 기장 · 핏 · 부츠 높이는 상품컷만 보고는 몸의 어디까지 오는지 알 수 없어 글로 함께 알려 준다 */
@@ -1233,7 +1242,7 @@ async function itemSheets(items: ShotContext['items'], files: string[], slots: n
 const hasPendant = (ctx: ShotContext) => ctx.items.some(it => /목걸이|초커/.test(String(it.subtype ?? '')));
 const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작게 그린다: 폭은 1~2cm로 쇄골 사이 폭의 1/6쯤이다. 상품컷은 펜던트를 확대해 찍은 컷이라 크게 보여도 그 크기를 따르지 않고, 모양과 색만 따른다.';
 
-function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false): string {
+function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
   const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
@@ -1251,10 +1260,11 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
     '', '[참고 이미지]',
-    `모두 ${sheets.length + Number(hasFace) + Number(hasBase)}장이다. 빠뜨리지 말고 전부 이미지 도구의 참고 이미지로 넘긴다.`,
+    `모두 ${sheets.length + Number(hasFace) + Number(hasBase) + Number(hasScene)}장이다. 빠뜨리지 말고 전부 이미지 도구의 참고 이미지로 넘긴다.`,
     ...sheets.map((sh, i) => `${i + 1}번: 입힐 상품 ${sh.items.map((it, j) => [cellsOf(sh.items.length)[j], shotItem(it)].filter(Boolean).join(' ')).join(' / ')}`),
     ...(hasFace ? [`${sheets.length + 1}번: 매장 모델 얼굴`] : []),
     ...(hasBase ? [`${sheets.length + (hasFace ? 2 : 1)}번: 지난 착샷. 주인이 이 사진을 기준으로 골랐다. 자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다. 머리나 신발이 잘렸거나 가장자리에 붙어 있으면 아래 구도에 맞춘다`] : []),
+    ...(hasScene ? [`${sheets.length + Number(hasFace) + 1}번: 지난 착샷. 배경 · 장소 · 빛만 이 사진과 같게 한다(같은 곳에서 다시 찍은 사진). 모델 · 옷 · 자세는 따르지 않는다`] : []),
     '', '[만들 사진]', `Maison Eun 룩북 착샷 「${job.input.title || '코디'}」. ${shotScene(job)} 사진처럼 사실적으로.`,
     '', '[구도]', `${framing(job)}.`,
     ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
@@ -1350,6 +1360,8 @@ async function processLookImage(job: Job, work: string) {
   }
   const extras = job.input.extras ?? [];
   const ctx = await (await api(`/api/worker/jobs/${job.id}/context${picked ? `?ids=${picked.item_ids.join(',')}` : ''}`)).json() as ShotContext;
+  // 맡긴 옷이 빠진 채로 찍지 않는다 (찜한 옷을 정리했거나 상품컷이 아직 없는 옷, 이슈 #289)
+  if (ctx.missing?.length) throw new Error(`${ctx.missing.map(m => m.name ? `「${m.name}」` : '맡기신 옷 하나').join(', ')}을 입힐 수 없어 착샷을 찍지 않았어요. 찜을 정리했거나 상품컷이 아직 없는 옷이에요. 그 옷을 빼거나 바꿔서 다시 맡겨 주세요.`);
   if (ctx.items.length + extras.length < 2) throw new Error('착샷에는 옷이 두 벌 이상 필요해요. 나머지를 옷장이나 예시 옷으로 채우게 해 주세요.');
   if (!ctx.items.length) throw new Error('착샷에는 상품컷이 있는 내 옷이 한 벌 이상 필요해요.');
   const refs: string[] = [];
@@ -1362,7 +1374,10 @@ async function processLookImage(job: Job, work: string) {
   let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
   // 「이 사진으로 이어서」: 주인이 고른 지난 착샷을 마지막 참고 사진으로 넣고, 고칠 점만 반영하게 한다
   const base = job.input.base ? await download(job.input.base, path.join(work, 'base')) : '';
-  const sheets = await itemSheets(ctx.items, refs, MAX_REFS - Number(hasFace) - Number(!!base), work);
+  // 처음부터 다시 · 옷만 바꿔 다시 찍기: 지난 착샷의 배경 · 장소를 이어 쓴다 (이슈 #289). 사진이 지워졌으면 장면 설명만 쓴다
+  const scene = !base && job.input.scene ? await downloadIfAny(job.input.scene, path.join(work, 'scene')) : '';
+  if (job.input.scene && !base && !scene) log('  배경을 이어 쓸 지난 착샷을 찾지 못해 장면 설명으로 찍습니다');
+  const sheets = await itemSheets(ctx.items, refs, MAX_REFS - Number(hasFace) - Number(!!base) - Number(!!scene), work);
   // 검수에는 투명 배경을 회색 바탕에 얹은 상품컷을 준다
   const seen: string[] = [];
   for (const r of base ? [...refs, base] : refs) seen.push(await onGray(r));
@@ -1371,7 +1386,7 @@ async function processLookImage(job: Job, work: string) {
   for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
-    await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : [])], out, work);
+    await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base, !!scene), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : []), ...(scene ? [scene] : [])], out, work);
     // 검수도 주인이 받을 사진 그대로 한다
     const shot = await fitToGallery(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([

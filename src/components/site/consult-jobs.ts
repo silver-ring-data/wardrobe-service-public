@@ -292,7 +292,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
     const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
       if (m.by !== 'dept') return m;
-      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product') ? { ...m.result, redone: true } : m.result;
+      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product' || m.result.type === 'photo') ? { ...m.result, redone: true } : m.result;
       // 다시 맡긴 실패에는 다시 맡기기 버튼을 두지 않는다
       const retried = !last && m.failed ? { retried: true } : {};
       return k === 0 ? { ...m, result, ...retried } : { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };

@@ -44,12 +44,15 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
       : Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : [];
     // 찜해 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
     const all = await getAllItemsWithHeld();
-    const items = ids.map(i => all.find(it => it.id === i)).filter(it => it?.prepared && it.image)
+    const usable = (it?: (typeof all)[number]) => !!it?.prepared && !!it.image;
+    // 맡긴 옷 가운데 입힐 수 없는 옷(지웠거나, 찜을 정리했거나, 상품컷이 아직 없는 옷). 작업자는 빠진 채로 찍지 않고 알린다 (이슈 #289)
+    const missing = ids.filter(i => !usable(all.find(it => it.id === i))).map(i => ({ id: i, name: all.find(it => it.id === i)?.name ?? '' }));
+    const items = ids.map(i => all.find(it => it.id === i)).filter(usable)
       .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, bag_strap: it!.attrs.bag_strap, image: it!.image }));
     // 요청 때 고른 얼굴이 있으면 그 얼굴, 없으면 기본 얼굴
     const chosen = job.input.face as { image?: unknown; style?: unknown } | undefined;
     const [body, face] = await Promise.all([bodyProfile(),
       chosen && typeof chosen.image === 'string' && typeof chosen.style === 'string' ? { image: chosen.image, style: chosen.style } : getModelFace()]);
-    return NextResponse.json({ items, body, face });
+    return NextResponse.json({ items, missing, body, face });
   } catch (e) { return inboxFailure(e); }
 });
