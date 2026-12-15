@@ -2,18 +2,19 @@
 // 입구의 작업자 넷 (이슈 #297). 작업실이 닫혀 있으면(설정 「작업실 OPEN · CLOSED」) 프레싱 룸 다람쥐 · 아틀리에 여우 ·
 // 스튜디오 너구리 · 상담실 부엉이가 입구 돌바닥에 나와 자기 길을 오가며 걷다가 잠깐씩 서서 쉰다.
 // 걷는 두 장(walk-a · walk-b)을 번갈아 보이고, 왼쪽으로 갈 때는 좌우를 뒤집는다. 서 있을 때는 정면 그림(stand)이다.
+// 다람쥐는 낮에, 여우 · 너구리 · 부엉이는 밤(불 켜는 때)에 나오고, 그 밖의 때에는 집에 있다(집 창에 불이 켜진다, building.css의 data-closed).
 // 처음에는 길의 시작점에 선 모습으로 그리고, 화면이 열린 뒤에 자리를 흩어 걷기 시작한다(서버에서 그린 화면과 어긋나지 않게). 움직임 줄이기 설정이면 제자리에 서 있기만 한다.
 import { useEffect, useRef } from 'react';
-import { useExtraPreview } from './EntranceWeather';
+import { useExtraPreview, useLamps } from './EntranceWeather';
 
 const ART = '/interiors/';
 
 /** 작업자마다 오가는 길: 장면 가운데에서 가로 from ~ to(cqh), 건물 밑변에서 아래로 depth(cqh, 클수록 앞), 걷는 빠르기(cqh/초). 뒤(depth가 작은) 쪽부터 그린다 */
 const STAFF = [
-  { key: 'fox', from: -52, to: -12, depth: 5, speed: 5.4 },
-  { key: 'raccoon', from: 14, to: 54, depth: 6.2, speed: 4.6 },
-  { key: 'squirrel', from: -84, to: -40, depth: 8, speed: 4.2 },
-  { key: 'owl', from: 44, to: 84, depth: 8.6, speed: 3.6 },
+  { key: 'fox', from: -52, to: -12, depth: 5, speed: 5.4, night: true },
+  { key: 'raccoon', from: 14, to: 54, depth: 6.2, speed: 4.6, night: true },
+  { key: 'squirrel', from: -84, to: -40, depth: 8, speed: 4.2, night: false },
+  { key: 'owl', from: 44, to: 84, depth: 8.6, speed: 3.6, night: true },
 ] as const;
 
 /** 한 걸음 그림을 바꾸는 간격(초) · 서서 쉬는 시간(초) */
@@ -24,10 +25,21 @@ const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
 
 export function StaffWalk({ closed }: { closed: boolean }) {
   const e = useExtraPreview();
-  const show = e.closed ?? closed;
+  const show = e.closed ?? closed, lamps = useLamps();
+  // 낮 동물은 낮에, 밤 동물은 밤에 나온다. 낮 · 밤을 알기 전(화면이 열리기 전)에는 아무도 나오지 않는다
+  const out = show && lamps != null ? STAFF.filter(s => s.night === lamps) : [];
+  const keys = out.map(s => s.key).join();
   const refs = useRef<(HTMLSpanElement | null)[]>([]);
+  const anchor = useRef<HTMLSpanElement>(null);
+  // 작업실이 닫혀 있으면 입구에 data-closed를 달아 작업자 집 창에 불을 켜고, 밤이면 1층 불을 끈다
   useEffect(() => {
-    if (!show) return;
+    const el = anchor.current?.parentElement;
+    if (!el) return;
+    if (show) el.dataset.closed = ''; else delete el.dataset.closed;
+  }, [show]);
+  useEffect(() => {
+    const STAFF = out;
+    if (!STAFF.length) return;
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const walkers: Walker[] = STAFF.map(s => {
       const x = s.from + Math.random() * (s.to - s.from);
@@ -68,12 +80,11 @@ export function StaffWalk({ closed }: { closed: boolean }) {
     paint();
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [show]);
-  if (!show) return null;
-  return STAFF.map((s, i) => (
+  }, [keys]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <><span ref={anchor} hidden />{out.map((s, i) => (
     <span key={s.key} ref={el => { refs.current[i] = el; }} className="plan-staff" data-pose="stand" aria-hidden
       style={{ left: `calc(50% + ${s.from}cqh)`, bottom: `calc(var(--base) - ${s.depth}cqh)` }}>
       {(['walk-a', 'walk-b', 'stand'] as const).map(k => <img key={k} className={`is-${k}`} src={`${ART}entrance-staff-${s.key}-${k}-v2.webp`} alt="" draggable={false} />)}
     </span>
-  ));
+  ))}</>;
 }

@@ -350,20 +350,19 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 /* 밤 불빛(.plan-lit): 불 켜는 때(data-lamps)에만 보이고, 장면의 어둡기를 받지 않고 둘레로 은은하게 번진다 */
 .plan-lit { display: none; }
 .entrance-plan[data-lamps] .plan-lit { display: block; }
-.plan-building > img.plan-lit { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 0 .7cqh rgb(255 228 176 / .55)); }
+/* 건물 창은 낮에도 켠다(번지는 빛은 불 켜는 때만). 밤에 작업실이 닫혀 있으면(data-closed) 1층(건물 아래 23.5%)만 끈다 */
+.plan-building > img.plan-lit { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.entrance-plan[data-lamps] .plan-building > img.plan-lit { filter: drop-shadow(0 0 .7cqh rgb(255 228 176 / .55)); }
+.entrance-plan[data-lamps][data-closed] .plan-building > img.plan-lit { clip-path: inset(0 0 23.5% 0); }
+/* 작업자 집의 창은 작업실이 닫혀 있을 때(작업자가 집에 있을 때)만 켠다 */
+.plan-house.plan-lit { display: none; }
+.entrance-plan[data-closed] .plan-house.plan-lit { display: block; }
 .plan-prop.plan-lit { filter: drop-shadow(0 0 1cqh rgb(255 226 170 / .8)); }
 .plan-board.plan-lit { width: auto; filter: drop-shadow(0 0 .8cqh rgb(255 228 176 / .7)); pointer-events: none; }
 .plan-clock.plan-clock-lit { width: auto; filter: drop-shadow(0 0 1.2cqh rgb(255 232 186 / .85)); }
-/* 비 오는 날 단단한 면에 튀는 빗방울: 세 장을 차례로 잠깐 보이고 쉰다 */
-.plan-splash { position: absolute; width: 5cqh; aspect-ratio: 2 / 1; translate: -50% 0; pointer-events: none; filter: contrast(1.5) brightness(1.15) drop-shadow(0 .12cqh .1cqh rgb(50 60 80 / .45)); }
-.plan-splash img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: 1.6s linear infinite; }
-.plan-splash img.is-a { animation-name: plan-splash-a; }
-.plan-splash img.is-b { animation-name: plan-splash-b; }
-.plan-splash img.is-c { animation-name: plan-splash-c; }
-@keyframes plan-splash-a { 0%, 9% { opacity: 1; } 10%, 100% { opacity: 0; } }
-@keyframes plan-splash-b { 0%, 9% { opacity: 0; } 10%, 19% { opacity: 1; } 20%, 100% { opacity: 0; } }
-@keyframes plan-splash-c { 0%, 19% { opacity: 0; } 20%, 31% { opacity: .85; } 32%, 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .plan-splash { display: none; } }
+/* 비 오는 날 단단한 면의 윗가장자리에서 튀어 오르는 빗방울: 캔버스에 그린다(RainSplash) */
+.plan-splashes { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .plan-splashes { display: none; } }
 /* 작업자 넷의 집: 건물 뒤 뒷줄, 아래쪽은 울타리 · 화단에 가린다 */
 .plan-house { position: absolute; bottom: calc(var(--base) + 4cqh); height: 13cqh; width: auto; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--cast); pointer-events: none; }
 .plan-house.plan-lit { filter: brightness(1.25) drop-shadow(0 0 .6cqh rgb(255 222 160 / .75)); }
@@ -372,8 +371,6 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .plan-staff[data-left] { scale: -1 1; }
 .plan-staff img { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 .plan-staff[data-pose=a] img.is-walk-a, .plan-staff[data-pose=b] img.is-walk-b, .plan-staff[data-pose=stand] img.is-stand { display: block; }
-/* 비 · 눈 오는 날의 무거운 회색 구름 (큰 구름 자리를 바꾼다) */
-.entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud.is-b { --w: 500; --h: 200; background: url(/interiors/entrance-cloud-grey-v1.webp) center / contain no-repeat; opacity: .62; }
 .plan-prop.plan-snow { filter: var(--scene); }
 .plan-building > img.plan-snow { position: absolute; inset: 0; width: 100%; height: 100%; }
 .entrance-plan[data-sky=snow] .plan-ground { background-image: url(/interiors/entrance-paving-snow-tile-v1.webp); }
@@ -428,9 +425,12 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-tree img.is-a { transform-origin: 37% 50%; animation: plan-leaf 3.1s ease-in-out infinite alternate; }
 .plan-tree img.is-b { transform-origin: 48% 43%; animation: plan-leaf 3.7s ease-in-out -1.2s infinite alternate; }
 .plan-tree img.is-c { transform-origin: 60% 48%; animation: plan-leaf 2.8s ease-in-out -.6s infinite alternate-reverse; }
+.plan-tree img:is([data-s=winter], [data-s=snow]) { transform-origin: 50% 100%; animation: plan-branch 4.4s ease-in-out infinite alternate; }
 .plan-tree.is-left { left: calc(50% - 98cqh); }
 .plan-tree.is-right { left: calc(50% + 60cqh); scale: -1 1; animation-delay: -3s; --cast: drop-shadow(-1.2cqh -.8cqh .4cqh var(--sun-shadow)); }  /* 좌우를 뒤집었으므로 그림자의 가로 방향도 뒤집어야 화면에서 오른쪽으로 진다 */
 @keyframes plan-tree-sway { from { rotate: -.4deg; } to { rotate: .6deg; } }
+/* 겨울 줄기: 잎이 없어 나무 전체의 기울기만으로는 움직임이 보이지 않으므로, 가지째 조금 더 흔든다 */
+@keyframes plan-branch { from { rotate: -.8deg; } to { rotate: 1deg; } }
 @keyframes plan-leaf { from { rotate: -1.2deg; } to { rotate: 1.4deg; } }
 /* 차양 밑 그늘: 차양 띠 바로 아래 쇼윈도 · 문 윗부분이 어둡다 (차양 띠 483×26 → 건물 높이의 2.6%) */
 .plan-awning-shade { position: absolute; left: 14.35%; width: 73.74%; top: 83%; height: 5%; background: linear-gradient(rgb(40 25 15 / .34), rgb(40 25 15 / .12) 45%, transparent); pointer-events: none; }
@@ -453,6 +453,8 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
    덧그림(밤 불빛 · 눈)은 같은 자리에 겹친다. 바늘은 문자판 중심을 축으로 돈다: 시침 20×58(축 10 · 48, 좌상단 90 · 86), 분침 20×78(축 10 · 68, 좌상단 90 · 66) */
 .plan-clock { position: absolute; left: calc(50% - 67cqh); translate: -50% 0; bottom: calc(var(--base) - 1cqh); height: 34cqh; aspect-ratio: 200 / 760; filter: var(--scene) var(--contact) var(--cast); --cast: drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
 .plan-clock img { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 바늘 층: 밤의 문자판 불빛 위에 같은 자리로 겹친다. 그림자는 바늘에만 둔다 */
+.plan-clock.plan-clock-top { filter: none; }
 .plan-clock .plan-clock-hands { position: absolute; inset: 0; filter: drop-shadow(.12cqh .22cqh .12cqh rgb(58 38 20 / .38)); }
 .plan-clock .plan-clock-hand { left: 45%; width: 10%; }
 .plan-clock .plan-clock-hand.is-hour { top: 11.316%; height: 7.632%; transform-origin: 50% 82.759%; }
@@ -490,10 +492,10 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-note.is-left { right: calc(50% + var(--b-half) - 6cqh); }
 .plan-note.is-right { left: calc(50% + var(--b-half) - 6cqh); flex-direction: row-reverse; }
 /* 층 안내: 1층 명패 모양(양끝이 오목하게 둥근 판, 589×118)의 테두리를 오크 무광으로 바꾼 그림에 한 줄로 얹는다. 층 번호 · 이름 · 하는 일 순서다 */
-.plan-note-text { display: flex; align-items: center; justify-content: center; gap: 1cqh; width: 28cqh; aspect-ratio: 5 / 1; flex: none; padding: 0 2.6cqh; box-sizing: border-box; text-align: center; background: url(/interiors/entrance-floor-plaque-oak-v1.webp) center / 100% 100% no-repeat; filter: var(--scene-soft) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); color: #3a2a1a; text-shadow: 0 1px 0 rgb(255 240 200 / .35); }
+.plan-note-text { display: flex; align-items: center; justify-content: center; gap: 1cqh; width: 28cqh; aspect-ratio: 589 / 118; flex: none; padding: 0 2.6cqh; box-sizing: border-box; text-align: center; background: url(/interiors/entrance-concierge-plaque-v1-stone.webp) center / 100% 100% no-repeat; filter: var(--scene-soft) drop-shadow(.3cqh .5cqh .5cqh rgb(40 30 10 / .25)); color: #4a3720; text-shadow: 0 1px 0 rgb(255 240 200 / .5); }
 .plan-note b { display: flex; align-items: baseline; gap: .7em; font: 600 1.5cqh/1 'Cormorant Garamond', serif; letter-spacing: .1em; white-space: nowrap; }
-.plan-note i { font: 600 .82em/1 'Cormorant Garamond', serif; font-style: normal; font-variant-numeric: lining-nums; letter-spacing: .12em; color: #5c4229; }
-.plan-note small { font: 500 1.25cqh/1 'Noto Sans KR', sans-serif; color: #4a3720; }
+.plan-note i { font: 600 .82em/1 'Cormorant Garamond', serif; font-style: normal; font-variant-numeric: lining-nums; letter-spacing: .12em; color: #8a6a3c; }
+.plan-note small { font: 500 1.25cqh/1 'Noto Sans KR', sans-serif; color: #6a5030; }
 .plan-note-line { flex: 1; height: 1px; background: color-mix(in srgb, var(--muted) 65%, transparent); position: relative; transition: background .2s; }
 .plan-note-line::after { content: ""; position: absolute; top: 50%; width: .8cqh; height: .8cqh; border-radius: 50%; background: var(--wood); translate: 0 -50%; }
 .plan-note.is-left .plan-note-line::after { right: 0; }

@@ -6,6 +6,16 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-16 입구 그림 정리 (브랜치 `feat/entrance-night`)
+
+지우기 직전 커밋: `bb919ed`.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `public/interiors/entrance-floor-plaque-oak-v1.webp` | 입구 층 명패 | 통원목 명패 판 | 주인 요청으로 예전 명패(`entrance-concierge-plaque-v1-stone`)로 되돌렸다 |
+| `public/interiors/entrance-cloud-grey-v1.webp` | 입구 비 · 눈 오는 날 | 큰 구름을 회색 구름으로 바꿈 | 장면과 어울리지 않아 흰 구름만 쓴다 |
+| `public/interiors/entrance-rain-splash-{a,b,c}-v1.webp` | 입구 비 오는 날 | 튀는 빗방울 세 장 | 보이지 않아 캔버스로 직접 그린다(`RainSplash`) |
+
 ## 2026-12-10 코디 보드와 지난 상담 시안 (브랜치 `chore/remove-old-prototypes`)
 
 지우기 직전 커밋: `dcbbea3`.
