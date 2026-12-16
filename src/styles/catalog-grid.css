@@ -176,8 +176,10 @@ body:is([data-floor="3"], [data-floor="4"], [data-floor="5"]) .wall-frame[data-c
 .wall-check svg { width: 11px; height: 11px; }
 /* 4층은 조각 패널 모서리 장식을 피해 패널 안쪽에 둔다 */
 body[data-floor="4"] .wall-check { top: 14%; right: 9%; }
-/* 5층은 가죽 받침의 스티치 안쪽에 둔다 */
-body[data-floor="5"] .wall-check { top: 26px; right: 26px; }
+/* 3층은 액자가 없어, 아치 판 머리가 곧게 내려오는 자리의 안쪽에 둔다(위 모서리에 두면 판 밖 벽에 뜬다) */
+body[data-floor="3"] .wall-check { top: calc(150 * var(--u)); right: calc(50% - 135 * var(--u)); }
+/* 5층은 가죽 받침의 스티치 바깥 가장자리에 둔다(안쪽에 두면 꽉 찬 상품컷에 겹친다) */
+body[data-floor="5"] .wall-check { top: 9px; right: 9px; }
 /* 중분류 탭: 옷장 층 줄 가운데(#list-tabs). 한글 이름만 둔다 */
 .list-tabs { flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; overflow-x: auto; scrollbar-width: none; }
 .list-tabs:empty { display: none; }

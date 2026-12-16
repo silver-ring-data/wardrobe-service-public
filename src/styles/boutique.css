@@ -253,6 +253,10 @@ body[data-floor="2"] .interior-room .integrated-hanger {
   left: calc(var(--item-index) * min(38%, var(--zone-space, 38%)) / max(1, var(--item-count) - 1));
   width: 100%;
 }
+/* 작은 소품 자리에 두 개 이상이면 겹치면 아래 것이 가려지므로, 오른쪽 여유가 닿는 데까지 한 칸씩 옆으로 놓는다 */
+.fitting-slot:is([data-slot=hat], [data-slot=hair], [data-slot=eyes], [data-slot=ears], [data-slot=choker], [data-slot=wrist], [data-slot=hand], [data-slot=acc]) li {
+  left: calc(var(--item-index) * min(100%, var(--zone-space, 100%)) / max(1, var(--item-count) - 1));
+}
 
 .fitting-slot button.selected-open {
   display: grid;

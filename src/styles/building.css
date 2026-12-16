@@ -314,7 +314,7 @@ body.is-showwindow .building-layout .building-search { visibility: hidden; }
 @keyframes rack-slide { from { translate: var(--from) 0; opacity: 0; } 40% { opacity: 1; } to { translate: 0 0; opacity: 1; } }
 /* 입구는 한 화면이라 페이지를 스크롤하지 않는다 */
 html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: none"] *))) { overflow: hidden; }
-.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --sky: brightness(1); --dark: brightness(1); --dark-soft: brightness(1); --scene: var(--sky) var(--dark); --scene-soft: var(--sky) var(--dark-soft); --wall-tint: transparent; --sky-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; transition: --tint-top 1.2s ease, --tint-bottom 1.2s ease; background: linear-gradient(var(--tint-top), var(--tint-bottom)), linear-gradient(var(--sky-tint), var(--sky-tint)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
+.entrance-plan { --b-top: 8cqh; --b-h: 80cqh; --b-half: 26.2cqh; --base: calc(100cqh - var(--b-top) - var(--b-h)); --sky: brightness(1); --dark: brightness(1); --dark-soft: brightness(1); --scene: var(--sky) var(--dark); --scene-soft: var(--sky) var(--dark-soft); --wall-tint: transparent; --sky-tint: transparent; --sun-x: 1.2cqh; --sun-y: -.8cqh; --sun-shadow: rgb(58 38 20 / .32); --rain: rgb(64 74 92 / .95); --cast: drop-shadow(var(--sun-x) var(--sun-y) .4cqh var(--sun-shadow)); --contact: drop-shadow(.2cqh .2cqh .2cqh rgb(58 38 20 / .3)); position: relative; height: calc(100dvh - 70px); min-height: 620px; overflow: hidden; container-type: size; transition: --tint-top 1.2s ease, --tint-bottom 1.2s ease; background: linear-gradient(var(--tint-top), var(--tint-bottom)), linear-gradient(var(--sky-tint), var(--sky-tint)), linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/salon-wall-tile-v1.webp) 0 0 / 256px 256px repeat, var(--paper); }
 /* 하늘빛(시각): EntranceWeather.tsx의 WeatherScene이 entrance-light.ts로 계산한 새벽 · 노을 · 밤의 빛을 --tint-top · --tint-bottom(벽의 위 · 아래 색 면),
    --dark(그림), --dark-soft(건물 · 층 명패, 덜 어둡게)로 입구에 단다. 두 색은 등록해 두어 미리보기로 바꿀 때 부드럽게 넘어간다 */
 @property --tint-top { syntax: '<color>'; inherits: true; initial-value: transparent; }
@@ -325,8 +325,8 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .entrance-plan[data-sky=rain] { --sky: saturate(.7) brightness(.9); --sky-tint: rgb(100 108 120 / .26); --sun-shadow: rgb(40 40 45 / .1); }
 .entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.96); --sky-tint: rgb(140 150 168 / .3); --sun-shadow: rgb(40 40 45 / .1); }
 .entrance-plan[data-night] { --sun-shadow: rgb(0 0 0 / .16); }
-/* 어두울 때는 빗줄기가 하늘에 묻히지 않도록 밝은 색으로 칠한다 */
-.entrance-plan[data-night] .plan-fall.is-rain { background: rgb(205 212 226 / .75); }
+/* 빗줄기 색(--rain): 내리는 비와 튀는 빗방울(RainSplash가 읽는다)이 같은 색을 쓴다. 어두울 때는 하늘에 묻히지 않도록 밝은 색으로 칠한다 */
+.entrance-plan[data-night] { --rain: rgb(205 212 226 / .75); }
 /* 밤의 가로등 불빛: 가로등 머리(그림 위 약 12%) 둘레에 따뜻한 빛을 번지게 한다. 유리 안 불(entrance-lamp-v1-lit)은 그림이 오면 겹친다 */
 .plan-glow { position: absolute; bottom: calc(var(--base) + 20.5cqh); width: 22cqh; height: 22cqh; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 170 / .55), rgb(255 214 150 / .18) 45%, transparent); mix-blend-mode: screen; pointer-events: none; }
 .plan-glow.is-left { left: calc(50% - 31.5cqh + 2.55cqh); }
@@ -386,7 +386,7 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .plan-wet { position: absolute; left: 50%; top: var(--b-top); height: var(--b-h); aspect-ratio: 655 / 1000; translate: -50% 0; filter: var(--scene); pointer-events: none; }
 /* 내리는 비 · 눈: 장면 전체를 덮는 층. 비는 빗줄기 타일(entrance-rain-tile-v1, 512)을 가림막으로 써 회청색 줄기로 칠하고, 눈은 캔버스에 그린다(SnowFall) */
 .plan-fall { position: absolute; inset: 0; pointer-events: none; }
-.plan-fall.is-rain { background: rgb(64 74 92 / .95); mask: url(/interiors/entrance-rain-tile-v1.webp) 0 0 / 42cqh 42cqh repeat; animation: plan-rain .5s linear infinite; }
+.plan-fall.is-rain { background: var(--rain); mask: url(/interiors/entrance-rain-tile-v1.webp) 0 0 / 42cqh 42cqh repeat; animation: plan-rain .5s linear infinite; }
 @keyframes plan-rain { to { mask-position: 0 42cqh; } }
 .plan-fall.is-snow { width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) { .plan-fall { animation: none; } }
