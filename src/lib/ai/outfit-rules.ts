@@ -9,7 +9,7 @@ export { needsInner } from './rules';
 
 // ── 프롬프트 문장 ────────────────────────────────────
 /** 한 벌의 구성 (코디를 만드는 프롬프트) */
-export const PARTS_RULE = '- 한 코디는 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 하의 · 신발 · 가방은 하나씩만 넣고, 아우터·가방·소품은 어울릴 때만 넣는다 (소품은 2개까지). inner: true인 옷(뷔스티에처럼 안에 받쳐 입는 옷)에는 이너 상의(티셔츠 · 블라우스 · 셔츠 · 얇은 니트)를 한 벌 함께 넣는다';
+export const PARTS_RULE = '- 한 코디는 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 하의 · 신발 · 가방은 하나씩만 넣고, 아우터·가방·소품은 어울릴 때만 넣는다 (소품은 2개까지). inner: true인 옷(뷔스티에처럼 안에 받쳐 입는 옷)에는 이너 상의(티셔츠 · 블라우스 · 셔츠 · 얇은 니트)를 한 벌 함께 넣는다. 모자와 머리띠 · 헤어밴드처럼 머리 위를 덮는 소품은 함께 넣지 않는다(헤어핀 · 리본 · 집게핀은 모자와 함께 써도 된다)';
 /**
  * 분위기 (코디를 만드는 모든 프롬프트, 이슈 #292). 12-16 주인: 테일러드 코트에 하트 크롭 니트 · 자수 데님백처럼 격식과 캐주얼이 섞인 코디가 가장 별로였다.
  * 같은 공식(블라우스 · 스타킹 · 롱부츠)의 반복과 색 섞임은 막지 않는다
@@ -30,9 +30,18 @@ export const USE_NOTE = '「unused」는 룩북에도 최근 추천에도 아직
 
 // ── 결과 검사 ────────────────────────────────────────
 /** inner: 안에 받쳐 입어야 하는 옷(뷔스티에 원피스 등). 다른 상의가 한 벌 있어야 한 벌이 된다 (이슈 #292) */
-export type Piece = { id: number; role: Role; season?: string; inner?: boolean };
-/** season 다른 옷과 계절이 부딪힘 · day 입을 날과 계절이 맞지 않음 · double 같은 자리에 두 벌 */
-export type Drop = { id: number; rule: 'season' | 'day' | 'double' };
+export type Piece = { id: number; role: Role; season?: string; inner?: boolean; head?: Head };
+/** 머리 위를 덮는 것: hat 모자 · band 머리띠 · 헤어밴드. 둘은 함께 쓰지 않는다 (2026-12-16 주인) */
+export type Head = 'hat' | 'band';
+const HAT = /모자|베레모|비니|버킷햇|볼캡|페도라|\bcap\b|\bhat\b|\bberet\b/i;
+const BAND = /머리띠|헤어\s?밴드|헤드\s?밴드|headband/i;
+/** 소분류 · 이름으로 머리 위를 덮는 소품인지 본다 */
+export const headOf = (name: string, subtype?: string): Head | undefined => {
+  const t = `${subtype ?? ''} ${name}`;
+  return BAND.test(t) ? 'band' : HAT.test(t) ? 'hat' : undefined;
+};
+/** season 다른 옷과 계절이 부딪힘 · day 입을 날과 계절이 맞지 않음 · double 같은 자리에 두 벌 · head 모자와 머리띠를 함께 씀 */
+export type Drop = { id: number; rule: 'season' | 'day' | 'double' | 'head' };
 export type LookCheck = { ids: number[]; dropped: Drop[]; missing: ('상의' | '하의' | '신발' | '이너')[] };
 export type LookContext = {
   /** 주인이 직접 고른 옷. 규칙에 어긋나도 빼지 않는다 */
@@ -93,6 +102,12 @@ export function checkLook(pieces: Piece[], ctx: LookContext = {}): LookCheck {
     if (taken.has(slotOf(p))) dropped.push({ id: p.id, rule: 'double' });
     else taken.add(slotOf(p));
   }
+  // 모자와 머리띠 · 헤어밴드: 주인이 고른 쪽(없으면 먼저 적힌 쪽)을 남기고 다른 쪽을 뺀다
+  const heads = new Set(fixed.map(p => p.head).filter(Boolean));
+  for (const p of bySeason.filter(p => p.head && !keep.has(p.id) && !dropped.some(d => d.id === p.id))) {
+    if ([...heads].some(h => h !== p.head)) dropped.push({ id: p.id, rule: 'head' });
+    else heads.add(p.head);
+  }
   const gone = new Set(dropped.map(d => d.id));
   left = pieces.filter(p => !gone.has(p.id));
   const all = [...worn, ...left];
@@ -120,7 +135,7 @@ export const moodMix = (items: Pick<Item, 'name' | 'seg' | 'attrs'>[]) => {
   return sides.has('formal') && sides.has('casual');
 };
 
-const DROP_LABEL: Record<Drop['rule'], string> = { season: '다른 옷과 계절이 맞지 않음', day: '입을 날의 계절과 맞지 않음', double: '같은 자리에 두 벌' };
+const DROP_LABEL: Record<Drop['rule'], string> = { season: '다른 옷과 계절이 맞지 않음', day: '입을 날의 계절과 맞지 않음', double: '같은 자리에 두 벌', head: '모자와 머리띠를 함께 씀' };
 /** 다시 고르게 할 때 작업자에게 건네는 까닭 한 줄 */
 export const whyBroken = (title: string, c: LookCheck) => [
   `「${title}」`, ...c.dropped.map(d => `옷 ${d.id}: ${DROP_LABEL[d.rule]}`), ...(c.missing.length ? [`빠진 자리: ${c.missing.join(' · ')}`] : []),
