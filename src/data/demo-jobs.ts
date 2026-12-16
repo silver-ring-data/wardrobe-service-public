@@ -113,7 +113,7 @@ export function demoJobs(scene?: string): JobView[] {
         { image: local('products/scarfleg-00000000-38-v1.png'), problems: ['색이 원본보다 어두워요. 흰색이 섞인 차콜로 고쳐 주세요.'] },
       ], analysis: { seg: 'scarfleg', subtype: '레그워머', name: '도톰 부클 레그워머', option: '차콜' } } }),
     // 확인 대기: 상품컷을 만들었지만 아직 진열에 걸지 않았다 (applied: false)
-    job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', current: local('products/scarfleg-00000000-37-v1.png') },
+    job({ id: 56, kind: 'pressing', status: 'done', created_at: ago(30), updated_at: ago(8), input: { clothes_id: 37, mode: 'repair', name: '도톰 따뜻 부클 레그워머', title: '도톰 따뜻 부클 레그워머 수선', memo: '색은 차콜, 소재는 부클', seg: 'scarfleg', subtype: '레그워머', option: '아이보리 / FREE', attrs: { subtype: '레그워머', color: '아이보리', material: '울', pattern: '무지', season: '가을·겨울', mood: '캐주얼' }, current: local('products/scarfleg-00000000-37-v1.png') },
       result: { clothes_id: 37, mode: 'repair', seg: 'scarfleg', name: '도톰 따뜻 부클 레그워머', image: local('products/scarfleg-00000000-38-v1.png'), before: local('products/scarfleg-00000000-37-v1.png'), applied: false } }),
     job({ id: 55, kind: 'pressing', status: 'done', created_at: ago(40), updated_at: ago(12), src: local('originals/legwarmer-ivory-support.webp'),
       // 등록 메모와 다시 손질하며 적은 고칠 점 (요청 조건에 함께 보인다)

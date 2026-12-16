@@ -9,10 +9,16 @@ export const COLORS = [
   '핑크', '레드', '버건디', '라벤더', '퍼플', '옐로', '민트', '그린', '실버', '골드', '로즈골드', '멀티',
 ] as const;
 
+/** 데님 색: 팔레트에서는 블루 계열과 떼어 끝에 따로 둔다 (정렬 순서는 COLORS 그대로) */
+export const DENIM: readonly string[] = ['연청', '중청', '진청', '흑청'];
+/** 데님 견본: 능직(사선) 결 위에 물 빠진 듯한 밝은 가운데 */
+const denim = (light: string, dark: string, line: string) => `repeating-linear-gradient(135deg,${line} 0 1px,transparent 1px 3px),radial-gradient(circle at 38% 32%,${light},${dark} 75%)`;
+
 /** 팔레트 견본 색 (CSS background 값) */
 export const COLOR_SWATCH: Record<(typeof COLORS)[number], string> = {
   블랙: '#1d1c1b', 차콜: '#4a494b', 그레이: '#9c9b98', 화이트: '#fbfaf7', 아이보리: '#f1e9d6', 베이지: '#d8c3a2', 브라운: '#7b5337', 카키: '#77714b',
-  네이비: '#1f2b45', 블루: '#2f5eae', 스카이블루: '#a5c8e8', 연청: '#a9bfd8', 중청: '#5f81aa', 진청: '#2e4468', 흑청: '#2c3038',
+  네이비: '#1f2b45', 블루: '#2f5eae', 스카이블루: '#a5c8e8', 연청: denim('#d3deea', '#8fa9c6', '#ffffff40'), 중청: denim('#8ba6c6', '#4d6d97', '#ffffff30'),
+  진청: denim('#4b6390', '#1f3257', '#ffffff24'), 흑청: denim('#5a606b', '#23262d', '#ffffff1f'),
   핑크: '#eaa8b9', 레드: '#bf2a2f', 버건디: '#6b1b2b', 라벤더: '#c4b3df', 퍼플: '#8c6db2', 옐로: '#e8cd4c', 민트: '#a9dcc9', 그린: '#5d8a5b',
   실버: 'linear-gradient(135deg,#eceef0,#a9adb2 55%,#e3e5e8)', 골드: 'linear-gradient(135deg,#f0dc9a,#b98f35 55%,#e9d08a)',
   로즈골드: 'linear-gradient(135deg,#f3d3c4,#c08a76 55%,#ecc7b6)',

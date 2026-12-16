@@ -24,10 +24,16 @@ function OptionSelect({ name, current, values }: { name: OptionKey; current?: st
   );
 }
 
-/** 2열(색 · 소재 · 스타일)과 3열(모양). a는 지금 값(새 옷이면 빈 값) */
+/**
+ * 2열(색 · 소재 · 스타일)과 3열(모양). a는 지금 값(새 옷이면 빈 값).
+ * 디테일은 생김새라 모양 열에 둔다.
+ */
 export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, string | undefined>; toast: (m: string) => void }) {
   // 가방의 끈은 분류 칸(CategoryFields)의 소분류 아래에 둔다
   const fields = stylingFields(it).filter(([key]) => key !== 'bag_strap');
+  const chipSet = (key: string, label: React.ReactNode, values: readonly string[], on: (v: string) => boolean) => (
+    <fieldset key={key}><legend>{label}</legend><div>{chips(key, values, on)}</div></fieldset>
+  );
   const chips = (name: string, values: readonly string[], on: (v: string) => boolean) => values.map(v => (
     <label key={v} className="chip"><input type="checkbox" name={name} value={v} defaultChecked={on(v)}
       onChange={e => { if (name === 'mood' && e.target.checked && e.target.form!.querySelectorAll('input[name=mood]:checked').length > 2) { e.target.checked = false; toast('분위기는 최대 2개까지 고를 수 있어요.'); } }} /><span>{v}</span></label>
@@ -44,11 +50,11 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
           : <label className="coord-row" key={key}>{label}<input name={key} defaultValue={a[key] || ''} maxLength={60} /></label>)}
       </div>
       <div className="coord-chips">
-        <fieldset><legend>계절</legend><div>{chips('season', SEASONS, v => inSeason(a, v))}</div></fieldset>
-        <fieldset><legend>용도</legend><div>{chips('tpo', TPOS, v => String(a.tpo || '').includes(v))}</div></fieldset>
-        <fieldset><legend>분위기 <small>최대 2개</small></legend><div>{chips('mood', MOODS, v => String(a.mood || '').includes(v))}</div></fieldset>
-        {fields.filter(([key]) => isOptionKey(key) && isMulti(key) && !ICON_KEYS.includes(key)).map(([key, label]) => (
-          <fieldset key={key}><legend>{label}</legend><div>{chips(key, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))}</div></fieldset>
+        {chipSet('season', '계절', SEASONS, v => inSeason(a, v))}
+        {chipSet('tpo', '용도', TPOS, v => String(a.tpo || '').includes(v))}
+        {chipSet('mood', <>분위기 <small>최대 2개</small></>, MOODS, v => String(a.mood || '').includes(v))}
+        {fields.filter(([key]) => isOptionKey(key) && isMulti(key) && !ICON_KEYS.includes(key) && key !== 'detail').map(([key, label]) => (
+          chipSet(key, label, [...optionValues(key as OptionKey, it)], v => splitValues(key as OptionKey, a[key]).includes(v))
         ))}
       </div>
     </div>
@@ -58,6 +64,9 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
       {fields.filter(([key]) => isOptionKey(key) && ICON_KEYS.includes(key)).map(([key]) => (
         <IconPicker key={key} name={key as OptionKey} it={it} current={a[key]} values={optionValues(key as OptionKey, it)} />
       ))}
+      {fields.some(([key]) => key === 'detail') && <div className="coord-chips">
+        {chipSet('detail', ATTR_OPTIONS.detail.label, [...optionValues('detail', it)], v => splitValues('detail', a.detail).includes(v))}
+      </div>}
     </div>
   </>;
 }

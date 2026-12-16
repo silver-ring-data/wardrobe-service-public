@@ -130,7 +130,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       }
-      case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['전할 말', str(i.memo)]];
+      case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
         : i.mode === 'critique' ? [['코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question)]] : [];
@@ -199,7 +199,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const shelf = cat(r.seg)?.[1] ?? '';
       const fix = str((i.feedback as { fix?: unknown } | undefined)?.fix);
       // 맡길 때 적은 말: 새 옷은 옷 정보 아래에 덧붙이고, 수선은 바뀐 것(고친 점)을 강조해 보인다
-      const notes = ([[i.mode === 'repair' ? '고친 점' : '전할 말', str(i.memo)], ['다시 작업', fix]] as [string, string][]).filter(([, v]) => v);
+      const notes = ([[i.mode === 'repair' ? '고친 점' : '요청 사항', str(i.memo)], ['다시 작업', fix]] as [string, string][]).filter(([, v]) => v);
       const floor = cat(r.seg)?.[2];
       const it = { seg: r.seg as Seg, attrs: { subtype } };
       return {
@@ -213,6 +213,11 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
           ...attrLabels(r.seg, subtype).map(([k, l]): [string, string, 'ai' | 'me'] => [l, attrs[k] ?? '', by(k)]),
         ] as [string, string, 'ai' | 'me'][]).filter(([, v]) => v),
         ...(notes.length ? { notes } : {}),
+        // 옷 정보는 맡길 때와 같은 옷 정보 서식으로 보인다 (ProductCard)
+        ...(r.seg ? { form: {
+          name: r.name, seg: r.seg, subtype, option, attrs: Object.fromEntries(Object.entries(attrs).map(([k, v]) => [k, String(v ?? '')])),
+          ai: owner ? ['category', 'option', ...Object.keys(attrs)].filter(k => !owner.has(k)) : [],
+        } } : {}),
       };
     }
   }

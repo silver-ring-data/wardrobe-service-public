@@ -11,7 +11,9 @@ import { LookBoard } from './LookBoard';
 import type { Extra } from '@/lib/example-items';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, AttrTabBar, readAttrColumns, type AttrTab } from '@/components/wardrobe/AttrFields';
-import { attrLabels } from '@/lib/styling-fields';
+import { attrLabels, stylingFields } from '@/lib/styling-fields';
+import { ATTR_OPTIONS, type OptionKey } from '@/lib/attr-options';
+import { ICON_KEYS } from '@/lib/attr-icons';
 import { cat, type Seg } from '@/lib/wardrobe';
 
 export type ProtoItem = { name: string; img: string };
@@ -51,7 +53,7 @@ export type Result =
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
-  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
@@ -444,17 +446,61 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
   }
 }
 
+/** 결과의 옷 정보 값 (InfoSummary). ai: AI가 채운 칸의 키(category · option · 속성 키) */
+export type ProductForm = { name: string; seg: string; subtype: string; option: string; attrs: Record<string, string>; ai: string[] };
+
 /**
- * 상품컷 결과. 새 옷은 [사진] 옆에 [옷 정보], 수선은 첫 줄에 원본 · 수선한 사진을 나란히 두고 둘째 줄에 바뀐 것을 둔다.
- * 새 옷의 옷 정보는 대분류 · 중분류 · 소분류 · 옵션 · 속성 뒤에 맡길 때 적은 말(전할 말 · 다시 작업)을 잇는다.
- * 수선은 옷 정보가 바뀌지 않으므로 바뀐 것(고친 점 · 다시 작업)만 강조해 보인다. AI가 채운 값만 글자 바탕을 달리한다
+ * 결과의 옷 정보 요약: 옷 정보 서식의 세 탭(정보 / 색 · 소재 · 스타일 / 모양)을 세 열로 나란히 두고 채워진 값만 글자로 적는다.
+ * 서식(탭 · 입력 칸)을 그대로 보이면 읽기 어려워 글자로 줄였다(2026-12-17 주인). AI가 채운 값은 글자 바탕을 달리한다
+ */
+function InfoSummary({ f, category, notes, repair }: { f: ProductForm; category: [string, string][]; notes: [string, string][]; repair?: boolean }) {
+  const ai = new Set(f.ai), a = f.attrs;
+  const it = { id: 0, seg: f.seg, name: f.name, option: f.option, attrs: { ...a, subtype: f.subtype } } as unknown as Item;
+  const fields = stylingFields(it).filter(([k]) => k !== 'bag_strap');
+  const isOpt = (k: string): k is OptionKey => k in ATTR_OPTIONS;
+  const icon = (k: string) => isOpt(k) && ICON_KEYS.includes(k);
+  type Row = [string, string, string];
+  const groups: [string, Row[]][] = [
+    ['정보', [...category.map(([k, v]): Row => [k, v, 'category']), ['옵션', f.option, 'option'], ['구매 사이즈', a.purchase_size ?? '', 'purchase_size']]],
+    ['색 · 소재 · 스타일', [
+      ['색상', a.color ?? '', 'color'], ['포인트', a.point ?? '', 'point'], ['소재', a.material ?? '', 'material'],
+      ...fields.filter(([k]) => !icon(k) && k !== 'detail').map(([k, l]): Row => [l, a[k] ?? '', k]),
+      ['계절', a.season ?? '', 'season'], ['용도', a.tpo ?? '', 'tpo'], ['분위기', a.mood ?? '', 'mood'],
+    ]],
+    ['모양', [['무늬', a.pattern ?? '', 'pattern'], ...fields.filter(([k]) => icon(k) || k === 'detail').map(([k, l]): Row => [l, a[k] ?? '', k])]],
+  ];
+  return (
+    <div className="info-sum">
+      {groups.map(([title, rows]) => (xs => xs.length > 0 && <section key={title}>
+        <h4>{title}</h4>
+        <dl>{xs.map(([k, v, key]) => <div key={k}><dt>{k}</dt><dd><span data-by={ai.has(key) ? 'ai' : undefined} title={ai.has(key) ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
+      </section>)(rows.filter(([, v]) => v)))}
+      {/* 맡길 때 적은 말: 한 줄씩 넓게. 수선은 바뀐 것이라 굵게 */}
+      {notes.length > 0 && <section data-wide>
+        <h4>{repair ? '바뀐 것' : '맡길 때 적은 말'}</h4>
+        <dl>{notes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><span data-by={repair ? 'change' : undefined}>{v}</span></dd></div>)}</dl>
+      </section>}
+    </div>
+  );
+}
+
+/**
+ * 상품컷 결과. 첫 줄에 사진(수선은 원본 · 수선한 사진을 나란히), 둘째 줄에 옷 정보 요약(InfoSummary)과 맡길 때 적은 말(수선은 바뀐 것)을 둔다.
+ * 수선의 바뀐 것(고친 점 · 다시 작업)은 굵게 쓴다. 옷 정보 값(form)이 없는 예전 결과는 새 옷이면 [사진] 옆에 행으로, 수선이면 칸 모양(info-view)으로 보인다.
+ * AI(프레싱 룸)가 채운 값은 글자 바탕을 달리한다
  */
 function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; next: (sel?: Chosen) => Next[] }) {
   const notes = r.notes ?? [];
   type Row = [string, string, 'ai' | 'me' | 'change'];
-  const rows: Row[] = r.repair && notes.length ? notes.map(([k, v]): Row => [k, v, 'change']) : [...r.attrs, ...notes.map(([k, v]): Row => [k, v, 'me'])];
-  const info = (
-    <div className={r.before ? 'vc vc-info vc-wide' : 'vc vc-info'}>
+  const noteRows = notes.map(([k, v]): Row => [k, v, r.repair ? 'change' : 'me']);
+  const rows: Row[] = [...r.attrs, ...noteRows];
+  const view = (xs: Row[]) => <div className="info-view">{xs.map(([k, v, by]) => <div key={k} data-wide={by !== 'ai' && noteRows.some(([n]) => n === k) || undefined}>{k}<span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></div>)}</div>;
+  const info = r.form ? (
+    <div className="vc vc-info vc-wide"><InfoSummary f={r.form} category={['대분류', '중분류', '소분류'].map((k): [string, string] => [k, r.attrs.find(([l]) => l === k)?.[1] ?? ''])} notes={notes} repair={r.repair} /></div>
+  ) : r.before ? (
+    <div className="vc vc-info vc-wide">{view(rows)}</div>
+  ) : (
+    <div className="vc vc-info">
       <dl className="hand-off-rows">{rows.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
     </div>
   );
@@ -464,6 +510,11 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
         <div className="verdict-rows">
           <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>
           <figure className="vc"><figcaption>수선한 사진</figcaption><img src={r.src} alt="수선한 상품컷" /></figure>
+          {info}
+        </div>
+      ) : r.form ? (
+        <div className="verdict-rows" data-single>
+          <figure className="vc"><img src={r.src} alt="상품컷" /></figure>
           {info}
         </div>
       ) : (
@@ -492,7 +543,7 @@ export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).
 
 /**
  * 착샷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
- * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
+ * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델 종류 · 모델 정보 탭으로 나눈다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
  */
 export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>(init?.model ?? 'face');
@@ -509,15 +560,29 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const faceStyle = library.find(f => f.image === face)?.style;
   const opt = (): ShotOpt => ({ model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
+  const [tab, setTab] = useState<'bg' | 'model' | 'look'>('bg');
   return (
     <div className="opt-form shot-opt">
-      <div className="shot-models">
+      {/* 촬영 배경 · 모델 종류 · 모델 정보를 글자 탭으로 나눈다. 세 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
+      <div className="attr-tabs" role="tablist" aria-label="촬영 조건 나누기">
+        {([['bg', '촬영 배경'], ['model', '모델 종류'], ['look', '모델 정보']] as const).map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
+        ))}
+      </div>
+      <div className="shot-panes" data-tab={tab}>
+      <div className="shot-pane shot-how-grid" data-pane="bg">
+        <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
+        <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+        {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+      </div>
+      <div className="shot-pane shot-models" data-pane="model">
         {LOOK_MODELS.map(m => (
           <button key={m.key} type="button" aria-pressed={model === m.key} disabled={'disabled' in m} onClick={() => setModel(m.key)}>
             <b>{m.label}</b><small>{'disabled' in m ? '준비 중' : m.note}</small>
           </button>
         ))}
       </div>
+      <div className="shot-pane" data-pane="look">
       {model === 'face' && (library.length ? <div className="shot-faces-row">{library.map(f => (
         <button key={f.image} type="button" aria-pressed={face === f.image} title={FACE_STYLES.find(x => x.key === f.style)?.label} onClick={() => setFace(f.image)}>
           <img src={f.src} alt="" loading="lazy" /><small>{FACE_STYLES.find(x => x.key === f.style)?.label}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
@@ -525,10 +590,9 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
       ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
       <div className="shot-how-grid">
         <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
-        <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
         <label>포즈<select value={pose} onChange={e => setPose(e.target.value)}>{POSES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
-        <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
-        {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+      </div>
+      </div>
       </div>
       <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
     </div>

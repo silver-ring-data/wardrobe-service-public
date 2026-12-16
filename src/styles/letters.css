@@ -518,6 +518,13 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-how-grid > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
 .shot-how-grid > label.wide { grid-column: 1 / -1; }
 .opt-form.shot-opt .strong { align-self: flex-end; }
+/* 촬영 조건 탭: 세 칸을 한 칸에 겹쳐(grid-area) 가장 큰 칸의 높이를 쓰고, 고르지 않은 칸은 감춘다 */
+.shot-panes { display: grid; }
+.shot-panes > .shot-pane { grid-area: 1 / 1; align-self: start; display: grid; gap: 8px; }
+.shot-panes > .shot-pane.shot-models { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+[data-pane=look] > .shot-how-grid { grid-template-columns: repeat(2, minmax(0, 240px)); }
+.shot-panes:not([data-tab=bg]) > [data-pane=bg], .shot-panes:not([data-tab=model]) > [data-pane=model], .shot-panes:not([data-tab=look]) > [data-pane=look] { visibility: hidden; }
+.consult-final .quick .shot-opt .attr-tabs button { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
 /* 지난 촬영 조건 목록 (촬영 조건 물음) */
 .quick .shot-last { flex: 1 1 100%; margin: 0 0 4px; }
 .shot-last .shot-last-head dt { color: var(--ink); font-weight: 500; }
@@ -547,10 +554,30 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .attr-tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--wood-light); }
 .press-edit > .attr-body { border: 1px solid var(--line); background: var(--white); padding: 14px; }
 @media (prefers-reduced-motion: reduce) { .attr-tabs button { transition: none; } }
+/* 세 칸은 한 자리에 겹쳐 두고 고른 탭만 보인다. 서식 높이는 가장 긴 칸에 맞춰져 탭을 바꿔도 그대로다 */
+.attr-tabbed .info-more { display: contents; }
+.attr-tabbed .attr-body > .tab-info, .attr-tabbed :is(.attr-color, .attr-shape) { grid-area: 1 / 1 / 2 / -1; align-self: start; }
 .attr-tabbed[data-tab=info] :is(.attr-color, .attr-shape),
 .attr-tabbed[data-tab=color] :is(.tab-info, .attr-shape),
-.attr-tabbed[data-tab=shape] :is(.tab-info, .attr-color),
+.attr-tabbed[data-tab=shape] :is(.tab-info, .attr-color) { visibility: hidden; }
 .attr-tabbed .coord-edit > .facts-title { display: none; }
+/* 상담 서식은 폭이 넓어 이름표 칸을 넓히고, 고른 색 · 「최대 2개」 같은 덧말을 줄 바꿈 없이 이름 옆 괄호로 쓴다 */
+.attr-tabbed .coord-edit :is(.color-palette, .coord-chips fieldset, .icon-picker, .coord-row) { grid-template-columns: 124px minmax(0, 1fr); }
+.attr-tabbed .coord-edit :is(.color-palette, .coord-chips, .icon-picker) legend { white-space: nowrap; }
+.attr-tabbed .coord-edit :is(.color-palette legend b, .coord-chips legend small, .icon-picker legend small) { display: inline; margin: 0 0 0 3px; font-size: 10px; font-weight: 400; color: var(--muted); }
+.attr-tabbed .coord-edit :is(.color-palette legend b, .coord-chips legend small, .icon-picker legend small)::before { content: '('; }
+.attr-tabbed .coord-edit :is(.color-palette legend b, .coord-chips legend small, .icon-picker legend small)::after { content: ')'; }
+.attr-tabbed .coord-edit .color-palette legend b { color: var(--ink); }
+/* 결과의 옷 정보 요약 (InfoSummary): 서식의 세 탭을 세 열로 나란히(열마다 작은 제목과 한 줄에 하나씩), 맡길 때 적은 말은 아래 한 줄 전체. AI가 채운 값은 글자 바탕을 옅게 칠한다 */
+.info-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
+.info-sum section[data-wide] { grid-column: 1 / -1; }
+.info-sum h4 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
+.info-sum dl { margin: 0; display: grid; gap: 6px; }
+.info-sum dl > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.info-sum dt { color: var(--muted); }
+.info-sum dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.info-sum span[data-by=change] { font-weight: 600; }
+.info-sum span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
 .info-block .tab-info { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
 .press-edit .tab-info { grid-template-columns: minmax(0, 1fr); }
 .info-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 4px; font-size: 11px; color: var(--muted); }
@@ -600,13 +627,14 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 
 /* 다음에 할 일: 첫 버튼이 추천 */
 
-/* 다음에 할 일: 카드 아래 점선 버튼. 추천은 나무색 글자와 표시 */
-.next-row { margin: 8px 0 0 42px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 다음에 할 일: 카드 아래 버튼을 답 버튼과 같이 세로로 늘어놓고 ①②로 번호를 단다. 추천은 나무색 글자와 표시 */
+.next-row { margin: 8px 0 0 42px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; counter-reset: answer; }
+.next-chip::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
 .next-chip { border: 1px dashed var(--line); background: none; padding: 5px 13px; font-size: 12px; border-radius: 16px; color: var(--muted); }
 .next-chip:hover { color: var(--ink); border-style: solid; border-color: var(--wood-light); }
 .next-chip[data-rec] { color: var(--wood); border-color: var(--wood-light); }
 .next-chip:disabled { border-style: solid; color: var(--muted); opacity: .7; }
-.next-row .rcard-hint { margin-left: 6px; }
+.next-row .rcard-hint { margin-left: 2px; }
 /* 결과 말풍선 안의 다음 일 줄 */
 .reply-say .next-row { margin: 2px 0 0; }
 
@@ -637,29 +665,36 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .card-rows dt { color: var(--muted); }
 .card-rows dd { margin: 0; }
 .card-rows s { color: var(--muted); }
-/* 부서가 준비하는 동안: 작업실 그림 + 하는 일 한 줄 */
-.working-card { margin-left: 42px; display: flex; align-items: center; gap: 14px; }
-.working-card .working-pose { position: relative; flex: none; width: 120px; height: 90px; }
-.working-card img { width: 120px; height: 90px; object-fit: contain; display: block; }
-.working-card[data-state=sent] img { opacity: .6; }
-/* 작업 중: 같은 자리의 두 번째 자세(팔 · 도구만 다름)를 0.6초마다 켜고 꺼서 일하는 동작으로 보인다 */
-.working-card .pose-b { position: absolute; inset: 0; opacity: 0; animation: working-pose 1.2s steps(1, end) infinite; }
-@keyframes working-pose { 50% { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .working-card .pose-b { animation: none; } }
+/* 부서가 준비하는 동안: 하는 일 한 줄 + 진행 막대 */
+.working-card { margin-left: 42px; }
 .working-card .working-text { display: grid; gap: 2px; }
 .working-card b { font-weight: 400; font-size: 13px; color: var(--ink); }
 .working-card small { font-size: 11px; color: var(--muted); }
 /* 의뢰 진행 막대 (JobTrack): 세 점을 잇는 가는 선, 지나온 구간은 나무색으로 채운다 */
-.job-track { --dot: 9px; position: relative; list-style: none; margin: 8px 0 0; padding: 0; width: 260px; display: grid; grid-template-columns: repeat(3, 1fr); }
-.job-track::before, .job-track::after { content: ''; position: absolute; top: calc(var(--dot) / 2 - .5px); left: calc(100% / 6); height: 1px; background: var(--line); width: calc(100% * 2 / 3); }
+.job-track { --dot: 9px; --icon: 22px; position: relative; list-style: none; margin: 10px 0 0; padding: 0; width: 260px; display: grid; grid-template-columns: repeat(3, 1fr); }
+.job-track::before, .job-track::after { content: ''; position: absolute; top: calc(var(--icon) + 3px + var(--dot) / 2 - .5px); left: calc(100% / 6); height: 1px; background: var(--line); width: calc(100% * 2 / 3); }
 .job-track::after { background: var(--wood); width: calc(100% * 2 / 3 * var(--reached)); transition: width .6s ease; }
 .job-track li { position: relative; z-index: 1; display: grid; justify-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
 .job-track i { width: var(--dot); height: var(--dot); border-radius: 50%; border: 1px solid var(--line); background: var(--white); }
 .job-track li[data-on] i { border-color: var(--wood); background: var(--wood); }
 .job-track li[data-on] span { color: var(--ink); }
+/* 단계 아이콘: 선만, 지금 칸은 나무색, 지난 칸은 글자색, 아직 안 온 칸은 흐리게 */
+.track-icon { width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: var(--line); }
+.job-track li[data-on] .track-icon { color: var(--muted); }
+.job-track li[data-now] .track-icon, .job-track li:last-child[data-on] .track-icon { color: var(--wood); }
 .job-track li[data-now] i { animation: track-now 2s ease-in-out infinite; }
 @keyframes track-now { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--wood) 35%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--wood) 0%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .job-track li[data-now] i { animation: none; } .job-track::after { transition: none; } }
+/* 작업 중 단계의 도구 아이콘만 작업실마다 다른 동작으로 천천히 움직인다. */
+.job-track li:nth-child(2)[data-now] .track-icon { transform-box: view-box; animation-duration: 2.4s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+.job-track li:nth-child(2)[data-now] [data-icon=pressing] { animation-name: icon-press; }
+.job-track li:nth-child(2)[data-now] [data-icon=atelier] { transform-origin: 50% 16%; animation-name: icon-sway; }
+.job-track li:nth-child(2)[data-now] [data-icon=studio] { animation-name: icon-bob; }
+.job-track li:nth-child(2)[data-now] [data-icon=private] { animation-name: icon-look; animation-timing-function: linear; animation-duration: 3s; }
+@keyframes icon-press { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
+@keyframes icon-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes icon-bob { 0%, 70%, 100% { transform: none; } 80% { transform: scale(.9); } }
+@keyframes icon-look { 0% { transform: rotate(0) translateX(1.5px) rotate(0); } 100% { transform: rotate(360deg) translateX(1.5px) rotate(-360deg); } }
+@media (prefers-reduced-motion: reduce) { .job-track li[data-now] i, .job-track li[data-now] .track-icon { animation: none; } .job-track::after { transition: none; } }
 .job-track time { font-size: 10px; font-variant-numeric: tabular-nums; min-height: 1.2em; }
 /* 끝난 의뢰: 결과 말풍선 위에 진행 막대만 남긴다 (말풍선 왼쪽 끝에 맞춘다) */
 .track-done { margin: 2px 0 6px 42px; }
@@ -807,12 +842,21 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .vc figcaption { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
 .vc .hand-off-rows { margin: 0; }
 .vc-info { flex: 0 1 320px; justify-content: flex-start; }
-/* 수선 결과: 첫 줄에 원본 · 수선한 사진, 둘째 줄에 두 사진 폭만큼 바뀐 것(고친 점, 굵게) */
+/* 수선 결과: 첫 줄에 원본 · 수선한 사진, 둘째 줄에 두 사진 폭만큼 옷 정보(옷 정보 서식의 칸을 채운 모양)와 고친 점(굵게) */
 .verdict-rows { display: grid; grid-template-columns: repeat(2, 300px); gap: 8px; }
+/* 새 옷은 사진이 한 장이라 한 줄 가운데에 둔다 */
+.verdict-rows[data-single] > figure { grid-column: 1 / -1; justify-self: center; width: 300px; }
 .vc-wide { grid-column: 1 / -1; }
 .vc .hand-off-rows span[data-by=change] { font-weight: 600; color: var(--ink); }
 .vc-info .hand-off-rows { gap: 8px; font-size: 14px; }
 .vc .hand-off-rows span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
+.info-view { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 12px; }
+.info-view > div { display: grid; gap: 3px; min-width: 0; font-size: 10px; color: var(--muted); }
+.info-view > div[data-wide] { grid-column: 1 / -1; }
+.info-view > div > span { border-bottom: 1px solid var(--line); padding: 4px 2px; font-size: 12px; color: var(--ink); overflow-wrap: anywhere; }
+.info-view > div > span[data-by=change] { font-weight: 600; }
+/* 프레싱 룸이 채운 칸: 밑줄을 점선으로 하고 바탕을 옅게 칠한다 */
+.info-view > div > span[data-by=ai] { border-bottom: 1px dashed var(--wood-light); background: color-mix(in srgb, var(--wood-light) 14%, transparent); }
 /* 판정 기호: 이름 앞에 ○ △ ✕만 (뜻은 마우스를 올리면). ○는 초록, △는 황토, ✕는 흐리게 */
 .reply-say .v-mark { font-style: normal; font-size: 19px; line-height: 1; margin-right: 6px; color: var(--hold); -webkit-text-stroke: .8px currentColor; }
 .reply-say .v-mark[data-v=buy] { color: var(--ready); }
@@ -1014,11 +1058,12 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
 .consult-final .quick { align-items: center; }
 .consult-final .quick > :is(form, .base-form, .scene-quick, .prod-quick) { flex: 1 1 100%; }
-/* 답 버튼만 있는 물음(답한 뒤 흐리게 남는 줄 포함)은 시험 답지처럼 세로로 늘어놓고 ①②로 번호를 단다. 서식 · 보드가 섞인 줄과 확인 전표는 그대로 둔다 */
+/* 답 버튼만 있는 물음(답한 뒤 흐리게 남는 줄, 확인 전표, 결과 뒤의 이어 묻기 포함)은 시험 답지처럼 세로로 늘어놓고 ①②로 번호를 단다. 서식 · 보드가 섞인 줄은 그대로 둔다 */
 @counter-style answer-circled { system: fixed; symbols: '①' '②' '③' '④' '⑤' '⑥' '⑦' '⑧' '⑨' '⑩' '⑪' '⑫' '⑬' '⑭' '⑮'; suffix: ' '; }
-.consult-final .quick:is([data-step]:not([data-step=confirm]):not(:has(> :not(button))), [data-past]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: fit-content; counter-reset: answer; }
-.consult-final .quick:is([data-step]:not([data-step=confirm]):not(:has(> :not(button))), [data-past]) > button { text-align: left; }
-.consult-final .quick:is([data-step]:not([data-step=confirm]):not(:has(> :not(button))), [data-past]) > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
+.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: fit-content; counter-reset: answer; }
+.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button { text-align: left; }
+.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
+.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button.slip-primary::before { color: inherit; }
 
 /* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
 /* 부서 답장의 말한 이: M 동그라미와 같은 크기 · 자리 */

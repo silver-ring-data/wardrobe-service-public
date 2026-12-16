@@ -10,6 +10,7 @@
 .swatches input:checked+span{outline:2px solid var(--wood);outline-offset:2px}
 .swatches input:focus-visible+span{outline:2px solid var(--ink);outline-offset:2px}
 .swatch-none span{background:linear-gradient(135deg,transparent 46%,#b9a99a 46% 54%,transparent 54%),var(--paper)}
+.swatches .swatch-break{flex-basis:100%;height:0}
 .swatch-legacy span{width:auto;height:22px;border-radius:11px;padding:0 9px;font-size:10px;line-height:20px;background:var(--soft);color:var(--muted)}
 .coord-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 18px}
 .coord-row{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:center;gap:8px;font-size:11px;color:var(--muted)}

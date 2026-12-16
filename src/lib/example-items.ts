@@ -5,12 +5,13 @@
 export type Extra = { slot: string; name: string };
 
 /**
- * 나머지는: none 고른 옷으로만 · wardrobe 옷장에서 채우기 · fresh 옷장에서, 안 쓰던 옷부터(코디 추천에만) · example 예시 옷으로 채우기 · mixed 옷장 + 예시 섞어서
+ * 나머지는: none 채우지 않기 · wardrobe 옷장 옷으로만 · fresh 옷장에서 안 입던 옷부터(코디 추천에만) · example 옷장에 없는 옷으로만(착샷에만) · mixed 옷장 옷과 없는 옷을 섞어서
+ * 화면에서는 「채우지 않기 / 채우기」를 먼저 묻고, 채우기를 고르면 나머지를 묻는다 (Consult.tsx의 fillMore)
  * 코디 추천의 기본은 wardrobe, 착샷의 기본은 none
  */
 export type Fill = 'none' | 'wardrobe' | 'fresh' | 'example' | 'mixed';
 export const FILLS: [Fill, string][] = [
-  ['none', '고른 옷으로만'], ['wardrobe', '옷장에서 채우기'], ['fresh', '안 쓰던 옷 살리기'], ['example', '예시 옷으로 채우기'], ['mixed', '옷장 + 예시 섞어서'],
+  ['none', '채우지 않기'], ['wardrobe', '옷장 옷으로만'], ['fresh', '옷장 옷 + 안 입던 옷 살리기'], ['example', '없는 옷으로만 추천'], ['mixed', '옷장 옷 + 없는 옷도 추천'],
 ];
 export const fillLabel = (f?: string) => FILLS.find(([k]) => k === f)?.[1] ?? '';
 export const isFill = (v: unknown): v is Fill => FILLS.some(([k]) => k === v);
