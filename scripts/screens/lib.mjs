@@ -31,11 +31,10 @@ const esc = async page => { await page.keyboard.press('Escape'); await wait(page
 /** 옷장 툴바의 보기 전환 (0 바둑판, 1 표) */
 const view = (page, n) => page.evaluate(n => { const b = [...document.querySelectorAll('button')].find(b => b.getAttribute('aria-label') === '바둑판 목록'); b.parentElement.children[n].click(); }, n);
 const floor = (page, n) => page.evaluate(n => document.querySelectorAll('.topbar nav a[href*="#floor-"]')[n].click(), n);
-const bag = (page, id) => page.locator(`.svc-mount[data-job="${id}"]`).click({ timeout: 4000 });
 
 /**
  * 화면 상태 목록. 이름 → 그 상태로 만드는 함수. 화면을 새로 만들거나 구조를 바꾸면 여기에 상태를 더한다.
- * 예전 컨시어지 예시는 /ai/classic?demo= 로 고른다 (src/data/demo-jobs.ts): 기본(20초마다 진행) · busy · away · guest · empty
+ * 컨시어지 예시는 /ai?demo= 로 고른다 (src/data/demo-jobs.ts): 기본(20초마다 진행) · busy · away · guest · empty
  */
 export const STATES = [
   ['entrance', p => go(p, '/')],
@@ -47,21 +46,9 @@ export const STATES = [
   ['wardrobe-add', async p => { await go(p, '/wardrobe'); await p.locator('.dock-add').click({ timeout: 4000 }); }],
   ['wardrobe-table', async p => { await go(p, '/wardrobe'); await view(p, 1); }],
   ['concierge-chat', p => go(p, '/ai?demo=busy')],
-  ['concierge-busy', p => go(p, '/ai/classic?demo=busy')],
-  ['concierge-open-outfit', async p => { await bag(p, 27); }, esc],
-  ['concierge-open-shot', async p => { await bag(p, 34); }, esc],
-  ['concierge-open-purchase', async p => { await bag(p, 33); }, esc],
-  ['concierge-open-compare', async p => { await bag(p, 29); }, esc],
-  ['concierge-open-failed', async p => { await bag(p, 36); }, esc],
-  ['concierge-open-running', async p => { await p.locator('.svc-mount[data-status=running]').first().click({ timeout: 4000 }); }, esc],
-  ['concierge-request', async p => { await p.locator('.svc-ask').nth(2).click({ timeout: 4000 }); }, esc],
-  ['concierge-away', p => go(p, '/ai/classic?demo=away')],
-  ['concierge-guest', p => go(p, '/ai/classic?demo=guest')],
-  ['concierge-empty', p => go(p, '/ai/classic?demo=empty')],
-  // 100 프레싱 룸: 진열 완료와 보류를 펼친 모습, 「새 옷 맡기기」 창
-  ['concierge-pressing-done', async p => { await go(p, '/ai/classic?demo=busy'); await p.locator('.svc-room[data-room=pressing] .svc-done .svc-mount').first().click({ timeout: 4000 }); }, esc],
-  ['concierge-pressing-hold', async p => { await p.locator('.svc-room[data-room=pressing] li[data-failed] .svc-mount').first().click({ timeout: 4000 }); }, esc],
-  ['concierge-pressing-ask', async p => { await p.locator('.svc-room[data-room=pressing] .svc-ask').click({ timeout: 4000 }); }, esc],
+  ['concierge-away', p => go(p, '/ai?demo=away')],
+  ['concierge-guest', p => go(p, '/ai?demo=guest')],
+  ['concierge-empty', p => go(p, '/ai?demo=empty')],
   ['lookbook', p => go(p, '/lookbook')],
   // 살롱: 테이블 위 룩북 한 권. 표지 → 목차 → 룩마다 펼친 면 (예시 룩은 src/data/demo-looks.ts)
   ['lookbook-contents', async p => { await p.locator('.mag-cover').click({ timeout: 4000 }); }],

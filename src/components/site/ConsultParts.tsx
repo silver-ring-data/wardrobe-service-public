@@ -1,6 +1,6 @@
 'use client';
 // 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착샷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착샷 조건 · 새 옷 정보).
-// 예전 펼친 창(AiDesk)과 요청 창(ConciergeRequest · AnalyzeDialog)에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
+// 예전 컨시어지 화면(/ai/classic, 2026-12-16 삭제)의 펼친 창과 요청 창에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
 import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';

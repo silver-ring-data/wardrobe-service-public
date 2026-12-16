@@ -11,7 +11,7 @@ import '@/styles/letters.css';
 export const metadata: Metadata = { title: '컨시어지' };
 
 // 컨시어지: 담당 스타일리스트와의 상담. 요청(ai_jobs)을 상담 대화로 보이고, 맡기면 부서(PC 작업자)에 의뢰한다.
-// 예전 화면(방 네 칸)은 /ai/classic. ?open=<요청 번호>: 그 요청이 든 상담을 연다 (상단바 컨시어지 벨)
+// ?open=<요청 번호>: 그 요청이 든 상담을 연다 (상단바 컨시어지 벨)
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
   const openId = Number(await open) || undefined;
