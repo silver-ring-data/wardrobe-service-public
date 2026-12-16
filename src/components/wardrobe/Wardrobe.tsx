@@ -10,16 +10,16 @@ import { HoldShelf } from './HoldShelf';
 import { BinShelf } from './BinShelf';
 import { BinDialog, HoldNoteDialog, MisfitDialog, type BinReport, type MisfitReport } from './HoldDialogs';
 import { announceJobs } from '@/components/site/ConciergeBell';
-import { cat, type Item } from '@/lib/wardrobe';
+import type { Item } from '@/lib/wardrobe';
 import { DetailPanel } from './DetailPanel';
 import { ListView, ListFilterBar } from './ListView';
-import { AnalyzeDialog } from './AnalyzeDialog';
 import { FLOOR_EVENT, FLOOR_NOW_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
 import { StylingRoom } from './StylingRoom';
 import { KEYS, readLS, readSS, SESSION_KEYS, writeLS, writeSS } from './storage';
 import { isOwnPage, OWN_PAGE_MSG, readClipHash, type Clip } from '@/lib/clip';
 import { offerClip } from '@/lib/clip-relay';
+import { askConcierge } from '@/lib/consult-return';
 import { askConfirm } from '@/components/site/ConfirmDialog';
 import { peekParked } from '@/lib/consult-return';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
@@ -116,8 +116,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
-  const [clip, setClip] = useState<Clip | null>(null);
-  const registerRef = useRef<HTMLDialogElement>(null);
+  /** 옷 추가는 컨시어지 새 상담의 「옷 추가」로 시작한다. 「옷장에 담기」로 가져온 상품은 그 상담의 첨부로 건넨다 */
+  const addViaConcierge = (clip?: Clip) => { askConcierge({ flow: 'pressing', ...(clip ? { clip } : {}) }); router.push('/ai'); };
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -149,14 +149,13 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         return;
       }
       if (isOwnPage(c, location.origin)) { setToast({ msg: OWN_PAGE_MSG }); return; }
-      setClip(c);
-      if (!registerRef.current?.open) registerRef.current?.showModal();
+      askConcierge({ flow: 'pressing', clip: c }); router.push('/ai');
     };
     void take(true);
     const again = () => void take(false);
     window.addEventListener('hashchange', again);
     return () => window.removeEventListener('hashchange', again);
-  }, [readOnly]);
+  }, [readOnly, router]);
 
   const toast = useCallback((msg: string, undo?: () => void) => {
     setToast({ msg, undo });
@@ -481,7 +480,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
           {/* 목록 보기의 개수 · 목록 편집 자리 (ListView가 채운다) */}
           <div className="list-tools-slot" id="list-tools" />
           {/* 옷 추가(분석 · 등록): 검색 왼쪽. 구경용에는 두지 않는다 */}
-          {!readOnly && <button type="button" className="tool-pill" aria-label="옷 추가 (분석 · 등록)" onClick={() => registerRef.current?.showModal()}>
+          {!readOnly && <button type="button" className="tool-pill" aria-label="옷 추가 (분석 · 등록)" onClick={() => addViaConcierge()}>
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.5 5.5a1.5 1.5 0 1 1 1.5 1.5v1.5L2.6 13.4c-.6.5-.3 1.4.5 1.4h11.8c.8 0 1.1-.9.5-1.4L9 8.5M19 15v6M16 18h6" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
             옷 추가
           </button>}
@@ -541,11 +540,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       )}
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
     </main>
-    <AnalyzeDialog ref={registerRef} dataMode={dataMode} toast={toast} clip={clip}
-      onAdded={it => {
-      setItems(list => [...list, it]);
-      changeFloor(cat(it.seg)![2]);
-    }} />
     <DetailPanel api={api} toast={toast} sheet={wide} />
     {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
     {holdDialog?.kind === 'bin' && <BinDialog it={holdDialog.it} mode="add" onClose={() => setHoldDialog(null)} onSubmit={r => putInBin(holdDialog.it, r)} />}

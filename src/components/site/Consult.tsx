@@ -18,7 +18,7 @@ import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
 import { regionOf } from '@/lib/region';
-import { clearParked, parkConsult, peekParked, takeDayAsk, type DayAsk } from '@/lib/consult-return';
+import { clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
@@ -2271,6 +2271,30 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       { purpose: 'real', scene: [], askDay: date, askPlan: plan, askMemo: why, date: undefined, ...(look ? { pick: { base: lookBase(look) }, extras: look.extras ?? [] } : {}) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 날짜를 받았거나 열린 상담이 바뀔 때만 본다
   }, [dayAsk, openId]);
+  // 옷장(Styling room · 옷 상세 · 옷 추가) · 갤러리의 요청 버튼으로 왔으면 빈 새 상담을 열고 그 흐름을 고른 옷과 함께 시작한다
+  const [wardAsk, setWardAsk] = useState<ConciergeAsk | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면에 들어올 때마다 맡겨 둔 요청이 있는지 한 번 본다
+  useEffect(() => { const a = takeConciergeAsk(); if (a) { setWardAsk(a); newTalk(); } }, []);
+  useEffect(() => {
+    if (!wardAsk || openId === HOME || talk.msgs.length || talk.draft) return;
+    setWardAsk(null);
+    const a = wardAsk;
+    if (a.flow === 'repair') {
+      const mine: Attach = { kind: 'item', id: a.id, ids: [a.id], label: nm(a.id), src: items[a.id]?.img };
+      begin('repair', `「${mine.label}」 상품컷을 손봐 주세요.`, [], { pick: { mine } });
+    } else if (a.flow === 'pressing') {
+      begin('pressing', '새로 산 옷을 옷장에 넣어 주세요.', []);
+      const c = a.clip;
+      if (c) { const choices = c.images.map(x => x.src); setAttach([{ kind: 'link', label: c.title || hostOf(c.url), url: c.url, site: c.shop || hostOf(c.url), src: choices[0], choices }]); setChatOpen(true); }
+    } else {
+      const label = a.title ?? (a.ids.map(nm).filter(Boolean).slice(0, 3).join(' · ') || '고른 옷');
+      const look: Attach = { kind: 'look', label, ids: a.ids, extras: a.extras };
+      if (a.flow === 'atelier') begin('atelier', `「${label}」${ro(label)} 코디 추천해 주세요.`, [], { pick: { base: { ...lookBase({ title: label, ids: a.ids }), label } }, ...(a.extras?.length ? { extras: a.extras } : {}) });
+      else if (a.flow === 'studio') begin('studio', `「${label}」 입은 모습이 보고 싶어요.`, [], { pick: { look } });
+      else begin('critique', `「${label}」${eul(label)} 봐 주세요.`, [], { pick: { look } });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 요청을 받았거나 열린 상담이 바뀔 때만 본다
+  }, [wardAsk, openId]);
 
   /**
    * 방금 이 상담에 나온 내 옷 (최근 3벌): 받은 상품컷 · 코디 · 착샷 · 담당 답에 나온 옷.

@@ -6,9 +6,7 @@ import { deleteLook, renameLook, setShowcase, setVolumes as saveVolumes, type Lo
 import { cat, floorOf, type Item } from '@/lib/wardrobe';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
-import { useLookShot } from './LookShot';
-import { requestLookReview } from '@/app/ai-job-actions';
-import { announceJobs } from './ConciergeBell';
+import { askConcierge } from '@/lib/consult-return';
 import { askConfirm } from './ConfirmDialog';
 import { LookCalendar } from './LookCalendar';
 import type { LookDays } from '@/lib/look-days';
@@ -54,14 +52,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [query, setQuery] = useState('');
   // 이름을 고치는 중인 룩 (룩 면 제목이 입력 칸으로 바뀐다)
   const [renaming, setRenaming] = useState<string | null>(null);
-  // 코디 상담을 적고 있는 룩 (룩 면의 할 일 자리에 적는 칸을 연다)
-  const [consulting, setConsulting] = useState<string | null>(null);
-  const consult = async (l: StoredLook, text: string) => {
-    const r = await requestLookReview(l.id, text);
-    if (!r.ok) return setMsg(r.error);
-    setConsulting(null); announceJobs();
-    setMsg(`「${l.title}」 코디 상담을 101 스타일링 아틀리에에 맡겨 두었어요. 준비되는 대로 컨시어지에서 전해 드릴게요.`);
-  };
+  /** 착샷 다시 만들기 · 코디 평가는 컨시어지 새 상담에서 이 룩의 옷으로 시작한다 */
+  const toConcierge = (flow: 'studio' | 'critique', l: StoredLook, ids: number[]) => { askConcierge({ flow, ids, title: l.title, ...(l.extras?.length ? { extras: l.extras } : {}) }); router.push('/ai'); };
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
   const [showcase, setShowcaseIds] = useState<string[]>(initialShowcase);
@@ -90,7 +82,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소로 받은 룩을 펼친다
     setBookId(ALL); setSpread(CONTENTS + indexSpreads(all.length) + i); setTurn(null);
   }, [openLook, looks]);
-  const shot = useLookShot(m => { setMsg(m); router.refresh(); });
   const peek = useItemPeek();
   const byId = new Map(items.map(it => [it.id, it]));
   const itemsOf = (l: StoredLook) => (l.item_ids ?? l.items?.map(x => x.id) ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
@@ -229,21 +220,11 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   </footer>;
 
   // 룩 면의 할 일: 오른쪽 면 글 끝에 둔다. 가장 먼저 할 일 하나만 채운 버튼이다
-  const lookActions = (l: StoredLook, list: Item[]) => consulting === l.id
-    ? <form className="mag-consult" onSubmit={e => { e.preventDefault(); consult(l, String(new FormData(e.currentTarget).get('ask') || '')); }}>
-      <label htmlFor={'consult-' + l.id}>어디를 바꾸면 좋을지 여쭤볼까요?</label>
-      <textarea id={'consult-' + l.id} name="ask" rows={2} maxLength={300} autoFocus placeholder="예: 신발을 바꾸면 더 가벼워 보일까요? (비워 두시면 전체를 봐 드려요)"
-        onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setConsulting(null); } }} />
-      <div className="mag-actions">
-        <button type="submit" className="mag-action is-primary">상담 맡기기</button>
-        <button type="button" className="mag-action" onClick={() => setConsulting(null)}>취소</button>
-      </div>
-    </form>
-    : <div className="mag-actions">
+  const lookActions = (l: StoredLook, list: Item[]) => <div className="mag-actions">
     {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '표지에서 내리기' : '표지로 쓰기'}</button>}
     {list.length > 0 && <button type="button" className={readOnly || inWindow(l) ? 'mag-action is-primary' : 'mag-action'} onClick={() => reuse(l)}>Styling room에 담기</button>}
-    {!readOnly && dataMode === 'supabase' && list.length > 0 && <button type="button" className="mag-action" onClick={() => shot.open({ look_id: l.id, title: l.title, item_ids: list.map(it => it.id) })}>착샷 다시 만들기</button>}
-    {!readOnly && dataMode === 'supabase' && list.length > 1 && <button type="button" className="mag-action" onClick={() => setConsulting(l.id)}>코디 상담 받기</button>}
+    {!readOnly && list.length > 0 && <button type="button" className="mag-action" onClick={() => toConcierge('studio', l, list.map(it => it.id))}>착샷 다시 만들기</button>}
+    {!readOnly && list.length > 1 && <button type="button" className="mag-action" onClick={() => toConcierge('critique', l, list.map(it => it.id))}>코디 평가받기</button>}
     {!readOnly && <button type="button" className="mag-action" onClick={() => setRenaming(l.id)}>이름 고치기</button>}
     {!readOnly && <button type="button" className="mag-action is-quiet" onClick={() => remove(l)}>룩 삭제</button>}
   </div>;
@@ -357,7 +338,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         </label>}
         {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
         <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
-          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => shot.open({ look_id: l.id, title: l.title, item_ids: itemsOf(l).map(it => it.id) })} />
+          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => toConcierge('studio', l, itemsOf(l).map(it => it.id))} />
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
@@ -423,7 +404,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         </form>}
       </dialog>
       {peek.dialog}
-      {shot.dialog}
     </main>
     <div className="toast" role="status" aria-live="polite">{msg}</div>
   </>;
