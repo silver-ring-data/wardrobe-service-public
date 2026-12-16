@@ -7,7 +7,7 @@ import { imgUrl } from '@/lib/img-url';
 import { plainMarks } from '@/lib/item-marks';
 import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { attrLabels } from '@/lib/styling-fields';
-import { cat } from '@/lib/wardrobe';
+import { cat, ITEM_FLOORS, itemGroup, subtypeLabel, type Seg } from '@/lib/wardrobe';
 import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
@@ -198,12 +198,17 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const subtype = r.subtype ?? str(i.subtype), option = r.option ?? str(i.option);
       const shelf = cat(r.seg)?.[1] ?? '';
       const fix = str((i.feedback as { fix?: unknown } | undefined)?.fix);
-      const notes = ([[i.mode === 'repair' ? '고칠 점' : '전할 말', str(i.memo)], ['다시 작업', fix]] as [string, string][]).filter(([, v]) => v);
+      // 맡길 때 적은 말: 새 옷은 옷 정보 아래에 덧붙이고, 수선은 바뀐 것(고친 점)을 강조해 보인다
+      const notes = ([[i.mode === 'repair' ? '고친 점' : '전할 말', str(i.memo)], ['다시 작업', fix]] as [string, string][]).filter(([, v]) => v);
+      const floor = cat(r.seg)?.[2];
+      const it = { seg: r.seg as Seg, attrs: { subtype } };
       return {
         type: 'product', title: r.name, src: imgUrl(r.image), before: r.before ? imgUrl(r.before) : undefined, shelf, applied: r.applied !== false, id: r.held ? undefined : r.clothes_id,
         ...(r.held ? { held: true } : {}), ...(i.mode === 'repair' ? { repair: true } : {}),
         attrs: ([
-          ['분류', [shelf, subtype].filter(Boolean).join(' · '), by('category')],
+          ['대분류', floor ? `${floor}F ${ITEM_FLOORS.find(([f]) => f === floor)?.[1] ?? ''}` : '', by('category')],
+          ['중분류', floor ? itemGroup(it).label : '', by('category')],
+          ['소분류', floor ? subtypeLabel(it) || '미분류' : '', by('category')],
           ['옵션', option, by('option')],
           ...attrLabels(r.seg, subtype).map(([k, l]): [string, string, 'ai' | 'me'] => [l, attrs[k] ?? '', by(k)]),
         ] as [string, string, 'ai' | 'me'][]).filter(([, v]) => v),

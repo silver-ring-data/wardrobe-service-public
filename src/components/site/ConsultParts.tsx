@@ -445,23 +445,16 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
 }
 
 /**
- * 상품컷 결과. 새 옷은 [사진] 옆에 [옷 정보], 수선은 첫 줄에 원본 · 수선한 사진을 나란히 두고 둘째 줄에 옷 정보를 둔다.
- * 옷 정보는 옷 정보 서식과 같은 글자 탭으로 「옷 정보」와 「적은 말」(맡길 때 적은 전할 말 · 고칠 점, 다시 작업의 고칠 점)을 나눈다.
- * AI가 채운 값만 글자 바탕을 달리한다
+ * 상품컷 결과. 새 옷은 [사진] 옆에 [옷 정보], 수선은 첫 줄에 원본 · 수선한 사진을 나란히 두고 둘째 줄에 바뀐 것을 둔다.
+ * 새 옷의 옷 정보는 대분류 · 중분류 · 소분류 · 옵션 · 속성 뒤에 맡길 때 적은 말(전할 말 · 다시 작업)을 잇는다.
+ * 수선은 옷 정보가 바뀌지 않으므로 바뀐 것(고친 점 · 다시 작업)만 강조해 보인다. AI가 채운 값만 글자 바탕을 달리한다
  */
 function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; next: (sel?: Chosen) => Next[] }) {
-  const [tab, setTab] = useState<'info' | 'notes'>('info');
   const notes = r.notes ?? [];
-  const rows = tab === 'notes' && notes.length ? notes.map(([k, v]): [string, string, 'me'] => [k, v, 'me']) : r.attrs;
+  type Row = [string, string, 'ai' | 'me' | 'change'];
+  const rows: Row[] = r.repair && notes.length ? notes.map(([k, v]): Row => [k, v, 'change']) : [...r.attrs, ...notes.map(([k, v]): Row => [k, v, 'me'])];
   const info = (
     <div className={r.before ? 'vc vc-info vc-wide' : 'vc vc-info'}>
-      {notes.length > 0 && (
-        <div className="attr-tabs" role="tablist" aria-label="상품컷 정보 나누기">
-          {([['info', '옷 정보'], ['notes', '적은 말']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
-          ))}
-        </div>
-      )}
       <dl className="hand-off-rows">{rows.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
     </div>
   );

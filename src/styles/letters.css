@@ -807,10 +807,10 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .vc figcaption { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
 .vc .hand-off-rows { margin: 0; }
 .vc-info { flex: 0 1 320px; justify-content: flex-start; }
-/* 수선 결과: 첫 줄에 원본 · 수선한 사진, 둘째 줄에 두 사진 폭만큼 옷 정보 */
+/* 수선 결과: 첫 줄에 원본 · 수선한 사진, 둘째 줄에 두 사진 폭만큼 바뀐 것(고친 점, 굵게) */
 .verdict-rows { display: grid; grid-template-columns: repeat(2, 300px); gap: 8px; }
 .vc-wide { grid-column: 1 / -1; }
-.vc-info > .attr-tabs { margin-bottom: 2px; }
+.vc .hand-off-rows span[data-by=change] { font-weight: 600; color: var(--ink); }
 .vc-info .hand-off-rows { gap: 8px; font-size: 14px; }
 .vc .hand-off-rows span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
 /* 판정 기호: 이름 앞에 ○ △ ✕만 (뜻은 마우스를 올리면). ○는 초록, △는 황토, ✕는 흐리게 */
