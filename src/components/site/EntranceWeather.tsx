@@ -54,6 +54,11 @@ export function useLamps(): boolean | null {
   const { light } = useScene();
   return light ? light.lamps : null;
 }
+/** 비 · 눈이 내리는지(미리보기 포함). 날씨를 받기 전 · 받지 못했으면 false (작업자는 비 · 눈이 오면 집에 있다) */
+export function useFalling(): boolean {
+  const { w } = useScene();
+  return !!w && (ICON[w.sky] === 'rain' || ICON[w.sky] === 'snow');
+}
 /** 지금 시각. 화면이 열리기 전에는 null */
 function useNow() {
   const [now, setNow] = useState<Date | null>(null);

@@ -325,8 +325,10 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .plan-house { position: absolute; bottom: calc(var(--base) + 4cqh); height: 13cqh; width: auto; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--cast); pointer-events: none; }
 .plan-house.plan-lit { filter: brightness(1.25) drop-shadow(0 0 .6cqh rgb(255 222 160 / .75)); }
 /* 작업실이 닫혔을 때 입구를 오가는 작업자: 걷는 두 장 · 선 자세 중 하나만 보이고, 왼쪽으로 갈 때는 뒤집는다 */
-.plan-staff { position: absolute; height: 7cqh; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
+.plan-staff { position: absolute; height: 9cqh; aspect-ratio: 1; translate: -50% 0; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); pointer-events: none; }
 .plan-staff[data-left] { scale: -1 1; }
+/* 걸음 두 장 중 한 장에서 몸을 살짝 올려 걸음마다 오르내리게 한다 */
+.plan-staff[data-pose=b] { translate: -50% -.3cqh; }
 .plan-staff img { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
 .plan-staff[data-pose=a] img.is-walk-a, .plan-staff[data-pose=b] img.is-walk-b, .plan-staff[data-pose=stand] img.is-stand { display: block; }
 .plan-prop.plan-snow { filter: var(--scene); }
