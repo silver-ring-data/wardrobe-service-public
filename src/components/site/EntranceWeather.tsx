@@ -189,15 +189,16 @@ const BASE = 12;
 
 /**
  * 튀는 빗방울: 빗방울이 가장자리에 닿으면 작은 물방울 두세 개가 거꾸로(위로) 조금 튀어 올랐다가 떨어진다.
- * 그림을 쓰지 않고 캔버스에 짧은 선으로 그린다. 폭이 넓은 면일수록 자주 튄다. 움직임 줄이기 설정이면 그리지 않는다
+ * 그림을 쓰지 않고 캔버스에 짧은 선으로 그린다. 폭이 넓은 면일수록 자주 튄다. 움직임 줄이기 설정이면 그리지 않는다.
+ * 색은 내리는 비와 같은 --rain(building.css)을 1초마다 다시 읽고, 굵기 · 진하기는 빗줄기 그림(가는 줄, 평균 진하기 약 30%)에 맞춘다
  */
-function RainSplash({ dark }: { dark: boolean }) {
+function RainSplash() {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current, ctx = cv?.getContext('2d');
     if (!cv || !ctx || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     type Drop = { x: number; y: number; vx: number; vy: number; life: number; max: number };
-    let w = 0, h = 0, raf = 0, last = performance.now(), drops: Drop[] = [];
+    let w = 0, h = 0, raf = 0, last = performance.now(), drops: Drop[] = [], color = '', readAt = -1e9;
     const total = EDGES.reduce((n, e) => n + e[1], 0);
     const size = () => {
       const dpr = Math.min(devicePixelRatio || 1, 2);
@@ -222,15 +223,16 @@ function RainSplash({ dark }: { dark: boolean }) {
       }
       ctx.clearRect(0, 0, w, h);
       ctx.lineCap = 'round';
-      ctx.strokeStyle = dark ? 'rgb(225 232 244 / .9)' : 'rgb(78 92 116 / .85)';
-      ctx.lineWidth = Math.max(1.2, u * 0.16);
+      if (now - readAt > 1000) { color = getComputedStyle(cv).getPropertyValue('--rain').trim() || 'rgb(64 74 92 / .95)'; readAt = now; }
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, u * 0.1);
       drops = drops.filter(d => {
         d.life += dt;
         if (d.life >= d.max) return false;
         d.vy += 120 * u * dt;
         const px = d.x, py = d.y;
         d.x += d.vx * dt; d.y += d.vy * dt;
-        ctx.globalAlpha = 1 - (d.life / d.max) ** 2;
+        ctx.globalAlpha = 0.45 * (1 - (d.life / d.max) ** 2);
         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(d.x + (d.x - px) * 2, d.y + (d.y - py) * 2); ctx.stroke();
         return true;
       });
@@ -242,7 +244,7 @@ function RainSplash({ dark }: { dark: boolean }) {
     size();
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [dark]);
+  }, []);
   return <canvas ref={ref} className="plan-splashes" />;
 }
 
@@ -271,7 +273,7 @@ export function WeatherScene() {
       {sky === 'rain' && <>
         <img className="plan-wet" src={`${ART}entrance-boutique-v2-wet.webp`} alt="" draggable={false} />
         <Puddles />
-        <RainSplash dark={lamps} />
+        <RainSplash />
         <span className="plan-fall is-rain" />
       </>}
       {sky === 'snow' && <SnowFall />}
