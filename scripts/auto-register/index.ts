@@ -18,7 +18,7 @@ import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
@@ -1394,14 +1394,18 @@ async function processLookImage(job: Job, work: string) {
   const seen: string[] = [];
   for (const r of base ? [...refs, base] : refs) seen.push(await onGray(r));
   const attempts: Attempt[] = [];
-  let comment = '';
+  let comment = '', named = '';
+  // 주인이 이름을 정하지 않은 착샷(기본 이름)은 검수하며 코디 이름도 짓는다. 다시 맡긴 착샷은 지난번에 지은 이름을 그대로 쓴다
+  const pastTitle = ((job.input as { past?: { result?: { title?: unknown } }[] }).past ?? []).map(p => String(p.result?.title ?? '').trim()).findLast(Boolean);
+  const naming = needsShotTitle(job.input.title) && !pastTitle;
+  const titled = (t: string) => (pastTitle ? { title: pastTitle } : naming && t.trim() ? { title: t.trim().slice(0, 30) } : {});
   for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착샷 생성 ${attempt}차`);
     await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base, !!scene), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : []), ...(scene ? [scene] : [])], out, work);
     // 검수도 주인이 받을 사진 그대로 한다
     const shot = await fitToGallery(out);
-    const review = await codexJson<{ pass: boolean; problems: string[]; comment: string }>([
+    const review = await codexJson<{ pass: boolean; problems: string[]; comment: string; title?: string }>([
       `앞의 ${seen.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 그다음은 매장 모델 얼굴' : ''}${base ? ', 그다음은 지난 착샷' : ''}), 마지막 한 장은 그것으로 만든 착샷이다. 착샷을 검수해 JSON으로만 답한다.`,
       ...(job.input.memo ? ['', `[주인 메모] ${job.input.memo}`, '메모에 따라 상품컷과 달라진 점은 문제로 보지 않는다.'] : []),
       '', `[요청한 장면] ${shotScene(job)} 이 장면에 있는 가구 · 소품은 추가한 것으로 보지 않는다.`,
@@ -1425,17 +1429,19 @@ async function processLookImage(job: Job, work: string) {
       // 한마디는 이 의뢰를 맡은 담당의 말투로 쓴다 (기본 담당은 존댓말, 반말 담당은 반말)
       'comment에는 담당 스타일리스트로서 이 코디의 포인트를 건네는 한마디를 1~2문장으로 적는다 (예: 어디에 입기 좋은지, 어떤 조합이 돋보이는지). 말투는 아래를 따른다.',
       toneOf(job),
+      ...(naming ? ['title에는 이 코디의 이름을 짓는다. 옷의 특징이나 어울리는 자리를 담은 짧은 이름으로 12자 안팎, 「코디」로 끝낸다 (예: 리본 블라우스 데이트 코디, 체크 코트 주말 코디). 말투와 상관없이 이름만 적는다.'] : []),
     ].join('\n'), [...seen, shot], {
-      type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment'],
-      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' } },
+      type: 'object', additionalProperties: false, required: ['pass', 'problems', 'comment', ...(naming ? ['title'] : [])],
+      properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } }, comment: { type: 'string' }, ...(naming ? { title: { type: 'string' } } : {}) },
     }, work, `shot-review-${attempt}`);
-    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment, ...(picked ? { item_ids: picked.item_ids, extras: picked.extras } : {}) };
+    if (review.pass) return { image: await upload(job.id, shot, 'looks'), comment: review.comment, ...titled(review.title ?? ''), ...(picked ? { item_ids: picked.item_ids, extras: picked.extras } : {}) };
     log(`  검수 불통과: ${review.problems.join(' / ')}`);
     attempts.push({ file: shot, problems: review.problems });
     comment = comment || review.comment;
+    named = named || (review.title ?? '');
     fix = review.problems;
   }
-  throw new ReviewFailed(`착샷 검수 불통과: ${fix.join(' / ')}`, attempts, { comment });
+  throw new ReviewFailed(`착샷 검수 불통과: ${fix.join(' / ')}`, attempts, { comment, ...titled(named) });
 }
 
 async function processJob(job: Job) {

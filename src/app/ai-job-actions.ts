@@ -375,7 +375,9 @@ export async function requestShotFix(p: { job?: number; look_id?: string; fix: s
     const cp = await db.files.copy(image, base);
     if (cp.error) return { ok: false, error: '기준으로 삼을 착샷 사진을 찾지 못했어요.' };
     const kept = src ? Object.fromEntries(SHOT_KEEP.filter(k => src.input[k] != null && src.input[k] !== '').map(k => [k, src.input[k]])) : {};
-    let shot: Record<string, unknown> = kept;
+    // 작업자가 지어 준 이름이 있으면 고친 착샷도 그 이름을 이어 쓴다
+    const named = (src?.result as LookImageResult | null)?.title;
+    let shot: Record<string, unknown> = named ? { ...kept, title: named } : kept;
     if (!src) {
       const face = await getModelFace();
       const extras = cleanExtras(look?.extras);
@@ -412,7 +414,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await (await ownedDb()).from('outfits')
-      .insert({ title: (input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
+      .insert({ title: (r.title || input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
     if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착샷', error) };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });

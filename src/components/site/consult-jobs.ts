@@ -151,7 +151,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
     const r = j.result as ReviewFailedResult | null;
     if (!r?.attempts?.length) return undefined;
     return {
-      type: 'review', of: j.kind === 'look_image' ? 'photo' : 'product', title: j.kind === 'look_image' ? `${str(i.title) || '코디'} 착샷` : str(i.name) || r.analysis?.name || '상품컷',
+      type: 'review', of: j.kind === 'look_image' ? 'photo' : 'product', title: j.kind === 'look_image' ? `${str(r.title) || str(i.title) || '코디'} 착샷` : str(i.name) || r.analysis?.name || '상품컷',
       attempts: r.attempts.map((a: Attempt) => ({ src: imgUrl(a.image), problems: a.problems })),
     };
   }
@@ -170,7 +170,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const face = i.face as { image?: string; style?: string } | undefined;
       const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
         ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
-      return r.image ? { type: 'photo', opt, title: `${str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(extras.length ? { extras } : {}) } : undefined;
+      return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {
       const r = j.result as PurchaseResult;

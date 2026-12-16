@@ -62,7 +62,7 @@ export async function runHandoff(question: AiJob, h: Handoff, owned: Item[]): Pr
       return {
         flow: h.flow,
         job: await createJob('look_image', {
-          consult, title: h.title || (prev?.input.title as string | undefined) || '상담 착샷', item_ids: shotIds, ...shot, ...(scene ? { scene } : {}),
+          consult, title: h.title || (prev?.result as LookImageResult | null)?.title || (prev?.input.title as string | undefined) || '상담 착샷', item_ids: shotIds, ...shot, ...(scene ? { scene } : {}),
           ...(h.request ? { memo: h.request.slice(0, 200) } : {}), ...(extras.length ? { extras } : {}), ...(h.fill !== 'none' ? { fill: h.fill } : {}),
         }),
       };

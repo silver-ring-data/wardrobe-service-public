@@ -251,7 +251,7 @@ export type Attempt = { image: string; bounds?: unknown; problems: string[] };
  * 검수 불통과로 끝난 작업의 결과(status: failed). 착샷은 스타일리스트 한마디(comment),
  * 새 옷 상품컷은 고를 때 쓸 분석 값(analysis)을 함께 담는다
  */
-export type ReviewFailedResult = { attempts: Attempt[]; comment?: string; analysis?: { seg: string; subtype?: string; name: string; option?: string; attrs?: Record<string, string> } };
+export type ReviewFailedResult = { attempts: Attempt[]; comment?: string; title?: string; analysis?: { seg: string; subtype?: string; name: string; option?: string; attrs?: Record<string, string> } };
 const ATTEMPT_PREFIXES = ['products/looks/', 'products/user/'];
 
 /** 작업자가 보낸 시도 목록을 정리한다 (경로·의견만, 최대 3개) */
@@ -263,7 +263,7 @@ export function cleanAttempts(raw: unknown): ReviewFailedResult | undefined {
   if (!attempts.length) return undefined;
   const an = r?.analysis;
   return {
-    attempts, ...(r?.comment ? { comment: str(r.comment, 200) } : {}),
+    attempts, ...(r?.comment ? { comment: str(r.comment, 200) } : {}), ...(r?.title ? { title: str(r.title, 30) } : {}),
     ...(an?.seg && an?.name ? { analysis: { seg: str(an.seg, 20), subtype: str(an.subtype, 40), name: str(an.name, 200), option: str(an.option, 200), attrs: Object.fromEntries(Object.entries(an.attrs ?? {}).map(([k, v]) => [str(k, 40), str(v, 200)])) } } : {}),
   };
 }
@@ -339,7 +339,7 @@ export async function acceptAttempt(id: number, index: number) {
   const att = attemptsOf(job)[index];
   if (!r || !att) throw new JobError('고를 수 있는 사진이 없어요.');
   if (job.kind === 'look_image') {
-    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}) }, 'accept');
+    await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}), ...(r.title ? { title: r.title } : {}) }, 'accept');
     await dropBase(job, att.image);
   } else if (job.kind === 'pressing') {
     const clothesId = Number(job.input.clothes_id);
@@ -863,7 +863,8 @@ export async function repressJob(id: number, memo: string, fresh = false) {
 export type ModelFace = { image: string; style: FaceStyle } | null;
 /** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
 /** item_ids · extras: 작업자가 나머지 자리를 채웠을 때 실제로 입힌 내 옷과 예시 옷 (없으면 입력 그대로) */
-export type LookImageResult = { image: string; look_id?: string; comment?: string; item_ids?: number[]; extras?: Extra[] };
+/** title: 주인이 이름을 정하지 않은 착샷(look-options의 UNNAMED_SHOTS)에 작업자가 지은 코디 이름 */
+export type LookImageResult = { image: string; look_id?: string; comment?: string; title?: string; item_ids?: number[]; extras?: Extra[] };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
 /** 지금 정해 둔 매장 모델 얼굴 (account_state key 'model') */
@@ -903,11 +904,12 @@ export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
   const image = String((raw as { image?: unknown })?.image ?? '');
   if (!image.startsWith('products/looks/')) throw new JobError('착샷 사진을 찾지 못했어요.');
   const comment = String((raw as { comment?: unknown })?.comment ?? '').trim().slice(0, 200);
+  const title = String((raw as { title?: unknown })?.title ?? '').trim().slice(0, 30);
   // 작업자가 나머지 자리를 채웠으면(input.fill) 실제로 입힌 내 옷과 예시 옷을 남긴다
   const o = (raw ?? {}) as { item_ids?: unknown; extras?: unknown };
   const item_ids = Array.isArray(o.item_ids) ? [...new Set(o.item_ids.map(Number).filter(n => Number.isInteger(n) && n !== 0))].slice(0, 10) : [];
   const extras = cleanExtras(o.extras);
-  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}), ...(item_ids.length ? { item_ids } : {}), ...(extras.length ? { extras } : {}) };
+  return { image, ...(lookId ? { look_id: lookId } : {}), ...(comment ? { comment } : {}), ...(title ? { title } : {}), ...(item_ids.length ? { item_ids } : {}), ...(extras.length ? { extras } : {}) };
 }
 
 export function cleanModelSamples(raw: unknown): ModelSamplesResult {

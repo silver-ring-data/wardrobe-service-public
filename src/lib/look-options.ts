@@ -98,3 +98,10 @@ export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, '
   if (/곱창|스크런치|머리끈/.test(text)) return 'ponytail';
   return 'half';
 }
+
+/**
+ * 주인이 이름을 정하지 않은 착샷의 기본 이름(input.title). 상담 · 착샷 수정 · 맡김표가 넣는 기본값과 같다.
+ * 이 이름이면 작업자가 검수하며 코디 이름을 지어 결과(result.title)에 담고, 화면 · 갤러리는 그 이름을 쓴다
+ */
+export const UNNAMED_SHOTS = ['Styling room 코디', '예시 코디 착샷', '갤러리 코디', '상담 착샷', '착샷 코디', '코디'];
+export const needsShotTitle = (title: unknown) => { const t = String(title ?? '').trim(); return !t || UNNAMED_SHOTS.includes(t); };
