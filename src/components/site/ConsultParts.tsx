@@ -409,7 +409,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <span className="slip-opts">
           <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
           <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
-          {act.discard && <button type="button" onClick={act.discard.run}>{act.discard.label}</button>}
+          {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
         </span>
       </div>} />
   );

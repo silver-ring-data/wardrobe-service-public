@@ -216,9 +216,10 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     {list.map(it => {
       const c = cat(it.seg);
       return <li key={it.id}><button type="button" onClick={() => peek.open(it)} aria-label={it.name + ' 상세 보기'}>
-        <span className="mag-credit-cat">{c?.[3] ?? ''}</span>
+        {/* 층과 분류는 함께 다니므로 왼쪽 칸에 같이 적고(2F · TOPS), 이름 아래에는 쇼핑몰만 둔다 (2026-12-17 주인) */}
+        <span className="mag-credit-cat">{[floorOf(it) ? floorOf(it) + 'F' : '', c?.[3] ?? ''].filter(Boolean).join(' · ')}</span>
         <span className="mag-credit-name">{it.name}</span>
-        <span className="mag-credit-where">{[it.source === 'photo' ? '' : it.shop, floorOf(it) ? floorOf(it) + 'F' : ''].filter(Boolean).join(' · ')}</span>
+        <span className="mag-credit-where">{it.source === 'photo' ? '' : it.shop}</span>
       </button></li>;
     })}
   </ul>;
@@ -230,7 +231,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     {side === 'right' && <button type="button" className="mag-corner" aria-label="다음 쪽" disabled={at >= lastSpread} onClick={() => goTo(at + 1)}>›</button>}
   </footer>;
 
-  // 룩 면의 할 일: 지면을 가리지 않도록 오른쪽 면 왼쪽 위의 ⋯ 메뉴에 모은다(2026-12-17 주인, 예전에는 글 끝의 버튼 줄). 지우기는 맨 아래에 따로 둔다
+  // 룩 면의 할 일: 지면을 가리지 않도록 오른쪽 면 오른쪽 위의 ⋯ 메뉴에 모은다(2026-12-17 주인, 예전에는 글 끝의 버튼 줄). 지우기는 맨 아래에 따로 둔다
   const lookMenu = (l: StoredLook, list: Item[]) => {
     const pick = (run: () => void) => () => { setMenuFor(null); run(); };
     return <div className="look-menu" ref={menuFor === l.id ? menuRef : undefined}>
@@ -415,7 +416,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             })}
           </ul>
           <div className="volume-editor-actions">
-            {volumes.some(v => v.id === draft.id) && <button type="button" className="quiet" onClick={() => dropVolume(draft)}>책꽂이에서 빼기</button>}
+            {volumes.some(v => v.id === draft.id) && <button type="button" className="quiet danger" onClick={() => dropVolume(draft)}>책꽂이에서 빼기</button>}
             <button type="submit" className="button primary">{volumes.some(v => v.id === draft.id) ? '고친 대로 두기' : '엮어서 꽂기'}</button>
           </div>
         </form>}

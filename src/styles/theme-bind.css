@@ -28,8 +28,9 @@ body[data-mode=list]:not(.is-showwindow):not(:has(.wall-store)) .interior-room {
 .detail-panel h2 { color: var(--ink); }
 .detail-facts dd, .detail-facts .fact-with-icon { color: var(--ink); }
 .list-bulk .picked-count { color: var(--muted); }
-.button.danger, .text-button.danger { color: #9b2f22; }
-html[data-theme=noir] :is(.button.danger, .text-button.danger) { color: #e3907c; border-color: #8a5a50; }
+/* 지우는 동작(삭제 · 취소 · 기록 지우기 · 빼기)은 모든 화면에서 --alert 빨강으로 적는다 */
+.button.danger, .text-button.danger, button.danger { color: var(--alert); }
+html[data-theme=noir] :is(.button.danger, .text-button.danger) { border-color: #8a5a50; }
 
 /* 입력칸 (Styling room 메시지 · 수정 화면) */
 .edit-form input:not([type=checkbox]), .edit-form select { background: var(--white); color: var(--ink); border-color: var(--line); }

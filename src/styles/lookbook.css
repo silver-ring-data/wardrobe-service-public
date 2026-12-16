@@ -115,6 +115,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-running{position:absolute;top:20px;font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
 .is-left .mag-running{left:36px}
 .is-right .mag-running{right:36px}
+.is-right:has(> .look-menu) .mag-running{right:48px}
 .mag-foot{position:absolute;bottom:12px;left:24px;right:24px;z-index:1;display:flex;align-items:center;gap:10px}
 .is-right .mag-foot{justify-content:flex-end}
 .mag-folio{font:400 12px/1 'Cormorant Garamond',serif;letter-spacing:.1em;color:var(--muted)}
@@ -158,11 +159,11 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-action{min-height:32px;padding:0 12px;white-space:nowrap;border:1px solid var(--line);background:none;color:var(--ink);font-size:11px;letter-spacing:.03em;cursor:pointer}
 .mag-action:hover{border-color:var(--wood-light)}
 .mag-action.is-primary{background:var(--wood);border-color:var(--wood);color:var(--white)}
-/* 룩 면의 ⋯ 메뉴: 오른쪽 면 왼쪽 위(쪽 머리 줄)에 두고, 누르면 아래로 할 일 목록을 편다 */
-.look-menu{position:absolute;top:12px;left:28px;z-index:3}
+/* 룩 면의 ⋯ 메뉴: 오른쪽 면 오른쪽 위(쪽 머리 줄 끝, 쪽 머리는 그만큼 안으로 당긴다)에 두고, 누르면 아래로 할 일 목록을 편다 */
+.look-menu{position:absolute;top:12px;right:14px;z-index:3}
 .look-more{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:3px;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer}
 .look-more:hover,.look-more[aria-expanded=true]{background:var(--soft);color:var(--ink)}
-.look-pop{position:absolute;top:calc(100% + 4px);left:0;display:grid;min-width:150px;padding:4px;background:var(--white);border:1px solid var(--line);border-radius:3px;box-shadow:0 6px 16px rgb(0 0 0 / .08)}
+.look-pop{position:absolute;top:calc(100% + 4px);right:0;display:grid;min-width:150px;padding:4px;background:var(--white);border:1px solid var(--line);border-radius:3px;box-shadow:0 6px 16px rgb(0 0 0 / .08)}
 .look-pop button{display:block;width:100%;padding:7px 12px;border:0;border-radius:2px;background:none;text-align:left;font:inherit;font-size:12px;color:var(--ink);white-space:nowrap;cursor:pointer}
 .look-pop button:hover{background:var(--paper)}
 .look-pop .danger{margin-top:4px;border-top:1px solid var(--line);border-radius:0;color:var(--alert)}
