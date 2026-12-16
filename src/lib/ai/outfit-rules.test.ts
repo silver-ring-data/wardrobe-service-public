@@ -1,7 +1,7 @@
 // 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkLook, dropSentences, moodMix, needsInner, type Piece } from './outfit-rules';
+import { checkLook, dropSentences, headOf, moodMix, needsInner, type Piece } from './outfit-rules';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -75,4 +75,14 @@ test('격식 쪽 옷과 캐주얼 쪽 옷이 함께 있으면 분위기가 섞�
   assert.equal(moodMix([w('클래식'), w('로맨틱, 페미닌'), w('시크')]), false);
   // 두 쪽에 다 걸친 옷(캐주얼 · 시크)은 어느 쪽으로도 세지 않는다
   assert.equal(moodMix([w('클래식'), w('캐주얼, 시크')]), false);
+});
+
+test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께 둔다', () => {
+  assert.equal(headOf('블랙 새틴 머리띠', '머리띠'), 'band');
+  assert.equal(headOf('울 베레모', '모자'), 'hat');
+  assert.equal(headOf('스타 헤어핀', '헤어핀'), undefined);
+  const hat: Piece = { id: 7, role: 'acc', head: 'hat' }, band: Piece = { id: 8, role: 'acc', head: 'band' }, pin: Piece = { id: 9, role: 'acc' };
+  const c = checkLook([KNIT, SKIRT, BOOTS, hat, band, pin]);
+  assert.deepEqual(c.dropped, [{ id: 8, rule: 'head' }]);
+  assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
 });

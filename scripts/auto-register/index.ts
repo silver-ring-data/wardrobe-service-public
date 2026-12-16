@@ -16,7 +16,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
-import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
+import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
@@ -652,7 +652,11 @@ async function wardrobe(owned = false) {
 const BRIEF_COLS = ['subtype', 'color', 'season', 'tpo', 'mood', 'length', 'fit', 'material'] as const;
 /** 옷장 요약의 자리 이름(rules.ts의 ROLE_LABEL) → 코디 규칙의 자리 */
 const ROLE_OF: Record<string, Role> = { 아우터: 'outer', 원피스: 'dress', 상의: 'top', 하의: 'bottom', 신발: 'shoes', 가방: 'bag', 소품: 'acc' };
-const pieceOf = (b?: Brief): Piece[] => (b ? [{ id: b.id, role: ROLE_OF[String(b.role)] ?? 'acc', season: String(b.season ?? ''), ...(b.inner ? { inner: true } : {}) }] : []);
+const pieceOf = (b?: Brief): Piece[] => {
+  if (!b) return [];
+  const role = ROLE_OF[String(b.role)] ?? 'acc', head = role === 'acc' ? headOf(String(b.name ?? ''), String(b.subtype ?? '')) : undefined;
+  return [{ id: b.id, role, season: String(b.season ?? ''), ...(b.inner ? { inner: true } : {}), ...(head ? { head } : {}) }];
+};
 const cell = (v: unknown) => String(v ?? '').replace(/[|\n]/g, '/').trim();
 /** 옷장 목록: 옷마다 키 이름을 되풀이하지 않고 자리(role)로 묶어 한 줄씩 적는다. measures면 실측 · 기준 옷 표시를 붙인다 */
 function wardrobeLines(items: Brief[], measures = false): string[] {

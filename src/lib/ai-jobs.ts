@@ -9,7 +9,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
-import { checkLook, dropSentences, moodMix, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
+import { checkLook, dropSentences, headOf, moodMix, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
 import { CANDIDATE_PREFIX, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
@@ -520,7 +520,10 @@ export function cleanCandidate(raw: unknown): Candidate | undefined {
   return { name: str(o.name, 100) || '후보 옷', seg: o.seg as Seg, subtype: str(o.subtype, 20), image: o.image, bounds, attrs };
 }
 
-const pieceOf = (it: Item): Piece => ({ id: it.id, role: role(it), season: it.attrs.season, ...(needsInner(it.name, it.attrs.notes) ? { inner: true } : {}) });
+const pieceOf = (it: Item): Piece => {
+  const head = role(it) === 'acc' ? headOf(it.name, String(it.attrs.subtype ?? '')) : undefined;
+  return { id: it.id, role: role(it), season: it.attrs.season, ...(needsInner(it.name, it.attrs.notes) ? { inner: true } : {}), ...(head ? { head } : {}) };
+};
 /** 검사에서 어긋난 것을 기록에 남길 글자로 (「season:62」 「missing:신발」) */
 const brokenOf = (c: LookCheck) => [...c.dropped.map(d => `${d.rule}:${d.id}`), ...c.missing.map(m => `missing:${m}`)];
 
