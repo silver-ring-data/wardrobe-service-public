@@ -68,8 +68,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|---|
 | 입구 `/` | `src/app/page.tsx`, `src/components/site/Entrance.tsx` | `docs/screens/entrance.md` |
 | 옷장 `/wardrobe` (진열·목록·Styling room·새 옷 넣기) | `src/components/wardrobe/`, `src/styles/boutique.css`·`building.css`·`room-tabs.css`·`catalog-grid.css`·`filters.css` | `docs/screens/wardrobe.md` |
-| 컨시어지 `/ai` (상담) · `/ai/classic` (예전 방 네 칸) | `src/components/site/Consult.tsx`·`ConsultParts.tsx`·`consult-jobs.ts`·`ClientCard.tsx`(고객 카드, 값 모양 `src/lib/card-profile.ts`), `src/styles/letters.css` · 예전: `AiDesk.tsx`·`ConciergeRequest.tsx`, `src/styles/ai.css` · 서버 `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts`, 달력 일정 `src/lib/calendar.ts` | `docs/screens/concierge.md` |
-| 룩북 `/lookbook` | `src/components/site/Lookbook.tsx`·`LookBoard.tsx`·`LookShot.tsx`·`LookCalendar.tsx`(벽 달력) | `docs/screens/lookbook.md` |
+| 컨시어지 `/ai` (상담) | `src/components/site/Consult.tsx`·`ConsultParts.tsx`·`consult-jobs.ts`·`ClientCard.tsx`(고객 카드, 값 모양 `src/lib/card-profile.ts`), `src/styles/letters.css` · 서버 `src/app/ai-job-actions.ts`, `src/lib/ai-jobs.ts`, 달력 일정 `src/lib/calendar.ts` | `docs/screens/concierge.md` |
+| 룩북 `/lookbook` | `src/components/site/Lookbook.tsx`·`LookBoard.tsx`·`LookCalendar.tsx`(벽 달력) | `docs/screens/lookbook.md` |
 | 옷장 기록 `/insights` (메뉴에 없음, 옷장 서랍 위 칸의 「옷장 기록」 버튼으로 옷장 진열 자리에 띄운다) | `src/components/site/Insights.tsx`·`StyleRadar.tsx`, `src/lib/insights.ts`, 스타일 분류 `src/lib/styles.ts`, `src/styles/insights.css` | `docs/screens/insights.md` |
 | 상단 메뉴·화면 설정 | `src/components/site/SiteHeader.tsx`(루트 레이아웃에서 한 번만 그린다), `src/app/settings-actions.ts`, `theme.ts` | `docs/contracts.md` |
 | 옷·룩북 서버 액션, 링크 읽기 | `src/app/actions.ts`, `src/app/ai-actions.ts`, `src/lib/ai/` | |

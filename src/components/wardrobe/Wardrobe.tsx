@@ -121,7 +121,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // 「옷장에 담기」 버튼이 주소 # 뒤에 담아 보낸 상품을 받아 새 옷 넣기 창을 연다.
+  // 「옷장에 담기」 버튼이 주소 # 뒤에 담아 보낸 상품을 받아 컨시어지 「옷 추가」 상담으로 넘긴다.
   // 같은 탭이 다시 쓰이면 # 부분만 바뀌므로 hashchange도 받는다. 받은 뒤에는 주소에서 # 부분을 지운다.
   // 이미 받은 값은 기억해 두고 다시 열지 않는다: 프로덕션에서는 다른 화면에 갔다가 돌아오면
   // 라우터가 이 탭을 처음 연 주소(#clip= 포함)를 되살리고, 보존된 화면의 이 효과가 다시 돈다.

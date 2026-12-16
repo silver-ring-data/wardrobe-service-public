@@ -6,6 +6,22 @@
 git show <지우기 직전 커밋>:<경로> > <경로>
 ```
 
+## 2026-12-16 예전 컨시어지 화면 `/ai/classic` (브랜치 `chore/remove-classic`)
+
+지우기 직전 커밋: `01e5999`. 옷장 · 룩북의 요청 창을 상담으로 옮긴 뒤(#340) 아무 데서도 쓰지 않게 된 것이다.
+
+| 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
+|---|---|---|---|
+| `src/app/ai/classic/page.tsx`, `src/components/site/AiDesk.tsx`, `fly.ts`, `mounts.ts` | 컨시어지 예전 화면 | 방 네 칸 · 리본 · 펼친 창 · 맡김표가 날아가는 움직임 | 상담 화면(`Consult.tsx`)이 모든 흐름을 맡는다. 상품컷 「정보 고치기」도 상담에 있다(`PressEditForm`) |
+| `src/components/site/ConciergeRequest.tsx` | 예전 화면 · 옷장 · 룩북 | 「새 요청」 창 | 상담의 새 상담으로 옮겼다. 종류 아이콘(`KIND_ICON` · `KindIcon`)만 `KindIcon.tsx`로 옮겨 남겼다 |
+| `src/components/site/LookShot.tsx` | 룩북 「착샷 다시 만들기」 | 착샷 요청 창 | 상담의 「착샷」으로 시작한다 |
+| `src/components/wardrobe/AnalyzeDialog.tsx` | 옷장 「옷 추가」 · 예전 화면 | 「새 옷 넣기」 창 | 상담의 「옷 추가」로 시작한다 |
+| `src/components/wardrobe/RepairDialog.tsx` | 옷 상세 「수선 맡기기」 | 수선 창 | 상담의 「수선」으로 시작한다 |
+| `src/app/ai-job-actions.ts`의 `requestLookReview` · `renameShotJob` | 룩북 질문 칸 · 예전 착샷 결과 | 룩북 코디 상담 맡기기, 착샷 이름 고치기 | 룩북 「코디 평가받기」는 상담의 코디 평가로 간다. 예전 `mode: 'review'` 작업은 작업자가 그대로 읽는다 |
+| `src/styles/ai.css`의 컨시어지 화면 구획, `building.css`의 `.analyze-*`, `room-tabs.css`의 `.repair-*` 등 | 위 화면들 | 스타일 | 쓰는 화면이 없다 |
+| `public/interiors/concierge-*` 35장 (작업실 장면 `concierge-room-*`, 리본에 거는 물건 `concierge-mount-*`, 대기 자리 `concierge-wait-*`, 판정 도장 · 우편 소인 마스크, 예전 연필 그림 등) | 예전 화면 | 그림 | 예전 화면에서만 썼거나 이미 쓰지 않던 그림이다. `concierge-bag-sketch.webp`는 아직 써서 남겼다 |
+| `scripts/screens/lib.mjs`의 `concierge-busy` · `concierge-open-*` · `concierge-request` · `concierge-pressing-*` 상태 | 화면 확인 도구 | 예전 화면 장면 | `concierge-away` · `guest` · `empty`는 `/ai?demo=`로 옮겼다 |
+
 ## 2026-12-16 날씨 안내판 등 (브랜치 `feat/entrance-glow`)
 
 지우기 직전 커밋: `1415e93`.

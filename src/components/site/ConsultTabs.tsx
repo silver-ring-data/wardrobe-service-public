@@ -4,7 +4,7 @@
 // 대화 칸의 스크롤바 대신 위치를 알려 주는 몫이다: 지금 보고 있는 일의 탭이 앞으로 나오고, 탭을 누르면 대화의 그 자리로 간다.
 // 맡기기 전에 고르고 있는 일이 있으면 맨 아래에 「작성 중」 탭이 붙고, 그 일을 보고 있는 동안에만 아래에 단계 지도(지나온 단계 · 지금 단계 · 남은 단계)를 편다.
 import { useEffect, useState, type RefObject } from 'react';
-import { KindIcon, type KIND_ICON } from './ConciergeRequest';
+import { KindIcon, type KIND_ICON } from './KindIcon';
 
 /** 단계 지도의 한 칸: at은 그 단계를 물은 말풍선 번호 (아직 묻지 않았으면 null) */
 export type TabStep = { label: string; state: 'done' | 'now' | 'todo' | 'skip'; at: number | null };

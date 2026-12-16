@@ -292,24 +292,6 @@ export async function requestOutfit(request: string, baseIds: number[], consult?
   } catch (e) { return failure(e); }
 }
 
-/**
- * 룩북 코디 상담: 룩북에 실린 코디를 보고 바꾸면 좋을 곳을 묻는다 (이슈 #137).
- * 새 작업 종류를 만들지 않고 코디 추천(outfit)에 mode: 'review'와 원래 코디(look_id · title · item_ids)를 담는다.
- * 원래 옷은 기준 옷(base_ids)이 아니므로 바꿀 수 있다. 결과는 101 스타일링 아틀리에에 「이렇게 바꿔 보세요」 코디로 온다
- */
-export async function requestLookReview(lookId: string, request: string): Promise<Result & { id?: number }> {
-  if (!(await isOwner())) return { ok: false, error: GUEST };
-  if (!/^[0-9a-f-]{36}$/.test(lookId)) return { ok: false, error: '룩을 찾지 못했어요.' };
-  try {
-    const { data: look } = await (await ownedDb()).from('outfits').select('id,title,item_ids').eq('id', lookId).maybeSingle();
-    if (!look) return { ok: false, error: '룩을 찾지 못했어요.' };
-    const item_ids = await wardrobeOrHeldIds(look.item_ids ?? [], 10);
-    if (item_ids.length < 2) return { ok: false, error: '옷장에 있는 옷이 두 벌 이상 담긴 룩만 상담해 드릴 수 있어요.' };
-    const text = request.trim().slice(0, 300);
-    return { ok: true, id: await createJob('outfit', { mode: 'review', look_id: look.id, title: String(look.title).slice(0, 60), item_ids, request: text }) };
-  } catch (e) { return failure(e); }
-}
-
 /** 배경을 이어 쓸 지난 착샷의 사진 경로. 그 착샷과 배경 조건이 다르거나 사진이 없으면 undefined */
 async function sceneOf(jobId: number, background: string, note: string): Promise<string | undefined> {
   try {
@@ -435,28 +417,6 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });
     return { ok: true, id: data.id };
-  } catch (e) { return failure(e); }
-}
-
-/**
- * 착샷 이름 고치기: 요청의 이름(input.title)을 바꾼다. 룩북에 실린 착샷(result.look_id)이나
- * 룩북의 룩을 다시 찍는 요청(input.look_id)이면 그 룩 이름도 함께 바꾼다
- */
-export async function renameShotJob(id: number, title: string): Promise<Result> {
-  if (!(await isOwner())) return { ok: false, error: GUEST };
-  const t = title.trim().slice(0, 60);
-  if (!t) return { ok: false, error: '이름을 입력해 주세요.' };
-  try {
-    const job = await getJob(id);
-    if (job.kind !== 'look_image') return { ok: false, error: '착샷 요청이 아니에요.' };
-    const { error } = await (await ownedDb()).from('ai_jobs').update({ input: { ...job.input, title: t } }).eq('id', id);
-    if (error) return { ok: false, error: archiveMessage('save', '착샷 이름', error) };
-    const lookId = (job.result as LookImageResult | null)?.look_id ?? (job.input as { look_id?: string }).look_id;
-    if (lookId) {
-      const r = await (await ownedDb()).from('outfits').update({ title: t }).eq('id', lookId);
-      if (r.error) return { ok: false, error: r.error.message };
-    }
-    return { ok: true };
   } catch (e) { return failure(e); }
 }
 

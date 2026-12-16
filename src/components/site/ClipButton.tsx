@@ -4,7 +4,7 @@ import { bookmarklet } from '@/lib/clip';
 
 /**
  * 설정의 「옷장에 담기」 버튼 설치 안내. 버튼을 북마크 바로 끌어다 놓으면, 쇼핑몰 상품 페이지에서 눌러
- * 상품명과 사진 후보를 새 옷 넣기 창으로 가져온다 (src/lib/clip.ts).
+ * 상품명과 사진 후보를 컨시어지 「옷 추가」 상담으로 가져온다 (src/lib/clip.ts).
  */
 export function ClipButton() {
   const link = useRef<HTMLAnchorElement>(null);
@@ -13,7 +13,7 @@ export function ClipButton() {
   return (
     <section className="form-section clip-install">
       <h2>옷장에 담기 버튼</h2>
-      <p>PC에서 쇼핑몰 상품 페이지를 보다가 이 버튼을 누르면, 상품명과 사진을 가져와 새 옷 넣기 창을 열어요. 링크 읽기를 막는 쇼핑몰(에이블리, 네이버, 번개장터 등)에서도 쓸 수 있어요.</p>
+      <p>PC에서 쇼핑몰 상품 페이지를 보다가 이 버튼을 누르면, 상품명과 사진을 가져와 컨시어지에서 「옷 추가」 상담을 열어요. 링크 읽기를 막는 쇼핑몰(에이블리, 네이버, 번개장터 등)에서도 쓸 수 있어요.</p>
       {/* 여기서 누르면 이 설정 페이지를 읽게 되므로 누르기는 막고 끌어다 놓기만 받는다 */}
       <a ref={link} className="button clip-bookmarklet" draggable onClick={e => e.preventDefault()}>옷장에 담기</a>
       <ol className="clip-steps">

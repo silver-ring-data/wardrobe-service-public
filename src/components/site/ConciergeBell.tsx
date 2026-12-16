@@ -7,7 +7,7 @@ import { getConciergeBell, setAiConnection, type BellData } from '@/app/ai-job-a
 import type { JobSummary } from '@/lib/ai-jobs';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { aiPresence } from './AiConnection';
-import { KIND_ICON } from './ConciergeRequest';
+import { KIND_ICON } from './KindIcon';
 import { NAV } from './PageFade';
 
 /**
@@ -206,7 +206,7 @@ export function ConciergeBell() {
     setData({ ...data, status: { ...data.status, enabled: next } });
     const r = await setAiConnection(next);
     if (!r.ok) setData({ ...data, status: { ...data.status, enabled: !next } });
-    // 벨과 컨시어지·새 옷 넣기 창의 안내가 바로 따라오게 알린다. 서버에서 그리는 화면(컨시어지)은 새로 받는다
+    // 벨과 컨시어지의 안내가 바로 따라오게 알린다. 서버에서 그리는 화면(컨시어지)은 새로 받는다
     announceJobs();
     router.refresh();
   };

@@ -49,7 +49,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 | `npm run screens:css-clean [-- --write]` | 안 쓰는 클래스의 규칙과 뒤에서 덮인 선언을 찾아 지운다 (값은 안 바꾼다). 루트 레이아웃 CSS와 페이지가 따로 불러오는 CSS(`letters.css` 등)를 모두 본다 |
 
 - 화면 상태 목록은 `scripts/screens/lib.mjs`의 `STATES`다. 화면을 새로 만들거나 구조를 바꾸면 상태를 더한다.
-- 컨시어지 예시는 주소로 장면을 고른다: `/ai`(상담) · `/ai/classic`(예전 방 네 칸)에 `?demo=busy`(준비·대기가 쌓임) · `?demo=away`(작업실 CLOSED · 예전 AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`를 붙인다. 없으면 20초마다 진행. 정의는 `src/data/demo-jobs.ts`.
+- 컨시어지 예시는 주소로 장면을 고른다: `/ai`(상담)에 `?demo=busy`(준비·대기가 쌓임) · `?demo=away`(작업실 CLOSED · 예전 AI 연결 꺼짐) · `?demo=guest`(구경 모드) · `?demo=empty`를 붙인다. 없으면 20초마다 진행. 정의는 `src/data/demo-jobs.ts`.
 - 아직 자동으로 못 여는 상태: Styling room에 옷을 담은 모습, 「크게 보기」, 마우스를 올린 모습. 이 부분은 눈으로 본다.
 
 ## CSS 규칙

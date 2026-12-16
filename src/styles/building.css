@@ -241,47 +241,6 @@ body[data-page=wardrobe]:not(:has(.hold-shelf)) .building-layout .list-tabs:empt
 /* 예전 모바일 도구 줄 순서 규칙을 풀어 아이콘을 DOM 순서(검색·필터·보기 전환·추가)대로 둔다. */
 .building-layout .building-tools > * { order: 0; }
 
-/* 옷 분석 창: 왼쪽 사진 박스 · 오른쪽 상품 정보 · 아래 두 버튼 */
-#analyze-dialog { max-width: min(900px, 94vw); }
-/* 자세한 정보를 펼치면 정보 수정 창처럼 3열이 들어가도록 넓힌다 */
-#analyze-dialog:has(.analyze-more[open]) { max-width: min(1180px, 94vw); }
-.analyze-grid { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px 28px; margin-top: 8px; }
-.analyze-media { display: flex; flex-direction: column; gap: 10px; }
-.analyze-drop {
-  position: relative; aspect-ratio: 1; display: grid; place-items: center; overflow: hidden; cursor: pointer;
-  border: 1px dashed #c9bba6; color: #8a7b67; transition: border-color .2s, background .2s;
-}
-.analyze-drop:hover, .analyze-drop[data-drag=true] { border-color: #8c7659; }
-.analyze-drop:focus-visible { outline: 2px solid #4d3b2c; outline-offset: 2px; }
-.analyze-drop[data-filled=true] { border-style: solid; }
-.analyze-drop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.analyze-drop-hint { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 13px; }
-.analyze-drop-hint b { font-weight: 300; font-size: 34px; line-height: 1; }
-.analyze-drop-hint small { font-size: 11px; color: #a39582; }
-.analyze-busy { position: absolute; inset: auto 0 0; padding: 8px; background: #2a1c10b8; color: #f3e7d3; font-size: 12px; text-align: center; }
-.analyze-link { display: flex; gap: 6px; }
-.analyze-link input { flex: 1; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); background: #fff; font-size: 12px; }
-.analyze-link .button { flex: none; }
-/* 「옷장에 담기」로 가져온 사진 후보: 눌러서 대표 사진을 고른다. 한 줄로 두고 좌우로 넘긴다. 사진은 자르지 않고 비율대로 보인다 */
-.analyze-choices { display: flex; gap: 6px; overflow-x: auto; padding: 3px 3px 8px; }
-.analyze-choices button { flex: none; height: 112px; padding: 0; border: 1px solid var(--line); background: var(--white); cursor: pointer; }
-.analyze-choices button[aria-checked=true] { outline: 2px solid var(--wood); outline-offset: 1px; }
-.analyze-choices img { display: block; height: 100%; width: auto; max-width: 160px; object-fit: contain; }
-.analyze-info { min-width: 0; }
-.analyze-more { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 10px; }
-.analyze-more summary { cursor: pointer; font-size: 12px; color: var(--ink); }
-.analyze-more summary small { margin-left: 8px; font-size: 11px; color: var(--muted); }
-.analyze-more .edit-3col { margin-top: 12px; }
-.analyze-info .ai-status { margin-top: 0; }
-.analyze-actions { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; }
-.analyze-actions .prototype-note { margin: 0; }
-.analyze-actions .button { min-width: 130px; }
-@media (max-width: 720px) {
-  .analyze-grid { grid-template-columns: 1fr; }
-  .analyze-drop { aspect-ratio: 4 / 3; }
-  .analyze-actions { grid-template-columns: 1fr 1fr; }
-  .analyze-actions .prototype-note { grid-column: 1 / -1; }
-}
 /* 층 위아래 페이드: 지금 보는 층에 눈이 가도록 되살리되, 외관 경계가 덜 가려지게 낮게 둔다 */
 body[data-page=wardrobe]:has(.building-layout) { --fade-height: 36px; --fade-bottom: 120px; }
 /* 헤더는 모든 페이지에서 같은 폭·같은 자리: 메뉴를 정가운데에 두고, Styling room은 헤더 아래에서 시작한다

@@ -1,5 +1,5 @@
 'use client';
-// 프레싱 룸 확인 대기 결과 고치기 (예전 화면 AiDesk · 새 상담 화면 Consult가 같이 쓴다). 정보 수정 창과 같은 칸이다.
+// 프레싱 룸 확인 대기 결과 고치기 (상담 화면 Consult가 쓴다). 정보 수정 창과 같은 칸이다.
 import { useState } from 'react';
 import type { PressEdit, PressingResult } from '@/lib/ai-jobs';
 import type { Item, Seg } from '@/lib/wardrobe';

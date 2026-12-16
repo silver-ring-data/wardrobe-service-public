@@ -8,7 +8,7 @@ import { AttrIcon } from './AttrIcon';
  * 분류 칸: 대분류 · 층, 중분류, 소분류. 2 · 3층의 중분류는 대분류를 묶은 것이고, 4 · 5층의 중분류는 소분류로 정한다(`ACC_GROUPS`).
  * 4 · 5층에서 중분류만 고르면 그 중분류의 「미분류」 값(예: 「모자」)으로 저장한다.
  * 가방은 소분류를 여러 개 고른다(손잡이로 들고 긴 끈으로도 메는 가방은 토트백 + 크로스백). 폼 값은 seg · subtype(쉼표로 묶음)이다.
- * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 새 옷 넣기 창)
+ * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 쪽)
  */
 export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', initialStrap = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; initialStrap?: string; onChange?: (seg: Seg, subtype: string) => void }) {
   const [seg, setSeg] = useState<Seg>(initialSeg);

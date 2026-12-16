@@ -1,5 +1,5 @@
 'use client';
-// 옷 속성 입력 칸 (색·소재·스타일 열과 모양 열). 정보 수정 창과 새 옷 넣기 창이 같이 쓴다.
+// 옷 속성 입력 칸 (색·소재·스타일 열과 모양 열). 정보 수정 창과 컨시어지의 「옷 추가」 · 「정보 고치기」가 같이 쓴다.
 // 보이는 칸은 옷의 분류(seg·subtype)에 따라 달라진다 (styling-fields).
 import { MOODS, SEASONS, TPOS, colorOf, inSeason, type Item } from '@/lib/wardrobe';
 import { stylingFields } from '@/lib/styling-fields';
