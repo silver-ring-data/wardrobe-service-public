@@ -1617,7 +1617,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const [label, title, body, msg] = m.repair
       ? ['수선 취소', '수선을 취소할까요?', '만든 상품컷은 지워지고, 지금 진열된 상품컷은 그대로예요.', '수선을 취소했어요. 지금 상품컷은 그대로 두었어요.']
       : ['맡김 취소', '맡김을 취소할까요?', '맡긴 사진과 만든 상품컷이 지워지고 옷은 목록에서 숨겨져요. 되돌릴 수 없어요.', '맡김을 취소했어요.'];
-    return { label, run: async () => { if (await askConfirm({ title, body, confirm: label })) void call(deleteAiJob(job), msg); } };
+    // 의뢰를 지우면 그 의뢰서 · 결과도 대화에서 사라지므로, 그만둔 말을 대화에 남기고 저장한다 (확인 전표에서 대화가 끊기지 않게)
+    return { label, run: async () => {
+      if (!(await askConfirm({ title, body, confirm: label }))) return;
+      const r = await call(deleteAiJob(job));
+      if (!r.ok) return;
+      const at = now(), said: Msg[] = [{ by: 'me', at, text: '작업을 그만둘게요.' }, { by: 'stylist', at, text: msg }];
+      const base = serverTalks.find(t => t.id === openId);
+      const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(x => x.by !== 'typing'), ...said];
+      patch(t => ({ ...t, msgs: [...t.msgs, ...said] }));
+      const s = openId > 0 ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
+      if (s?.ok) { settle(s.consult ?? openId, { saved: s.last }); router.refresh(); }
+    } };
   };
   const actFor = (job?: number, m?: Msg): CardActions => !live ? act : {
     ...act,
@@ -2202,7 +2213,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과 · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
   const attnOf = (t: Talk): string | null => {
     const last = t.msgs.at(-1), lastDept = t.msgs.findLast(m => m.by === 'dept');
-    if (last?.by === 'stylist' && last.step === 'confirm') return '맡기기 전 확인 전표를 기다리고 있어요';
+    // 맡긴 확인 전표(sentAt)는 답을 기다리지 않는다. 맡긴 뒤 의뢰를 취소하면 대화가 그 전표에서 끝난다
+    if (last?.by === 'stylist' && last.step === 'confirm' && !last.sentAt) return '맡기기 전 확인 전표를 기다리고 있어요';
     if (lastDept?.by === 'dept') {
       if (lastDept.result?.type === 'review') return '검수 의견을 보고 정해 주세요';
       if (lastDept.result?.type === 'product' && lastDept.result.applied === false) return '상품컷을 확인하고 진열해 주세요';
