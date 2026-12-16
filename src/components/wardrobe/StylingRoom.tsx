@@ -7,16 +7,16 @@ import { useConciergeRequest } from '@/components/site/ConciergeRequest';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
-// 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이 → 옷 순서로 쌓는다. 목걸이는 상의에 겹치지 않고 모자와 상의 사이에 따로 보인다(2026-12-10).
+// 위에서부터 모자 → 귀걸이(오른쪽) → 목걸이 → 옷 순서로 쌓는다. 목걸이 · 초커는 상의 목둘레 조금 위에서 시작해 상의 위에 겹친다(2026-12-16, 예전에는 상의와 떨어뜨렸다).
 // 피팅룸은 패널 높이 안에 들어가야 해서 세로로 길어질수록 전부 작아진다. 그래서 세로 간격은 촘촘하게, 아이템은 크게 잡는다.
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
 export const fittingZones = {
-  hat: ['머리', 39, -15, 26, 12, 7],
-  hair: ['헤어 소품', 20, -12, 18, 10, 8],   // 모자 왼쪽에 붙인다(예전 13 · 15 · 8은 왼쪽 끝에 너무 작게 떠 보였다, 이슈 #295)
-  eyes: ['눈', 34, -8, 22, 6, 8],
-  ears: ['귀', 61, -10, 20, 13, 8],
-  choker: ['목', 40, 2, 19, 7, 9],
-  necklace: ['목걸이', 36, -5, 28, 16, 9],
+  hat: ['머리', 39, -9, 26, 12, 7],   // 목걸이를 상의 쪽으로 내리면서(2026-12-16) 머리 줄도 6 내렸다
+  hair: ['헤어 소품', 37, -9, 30, 14, 8],   // 모자와 같은 머리 자리(2026-12-16 주인). 모자도 담았으면 HAIR_BESIDE로 모자 왼쪽에 둔다
+  eyes: ['눈', 34, -3, 22, 6, 8],
+  ears: ['귀', 61, -5, 20, 13, 8],
+  choker: ['목', 40, 7, 19, 7, 9],
+  necklace: ['목걸이', 36, 3, 28, 16, 9],
   scarf: ['가방 위', 62, 3, 32, 24, 7],   // 오른쪽 줄: 스카프(위) · 가방(아래)
   outer: ['아우터', 0, 8, 54, 74, 3],
   top: ['상의', 24, 10, 52, 46, 5],
@@ -24,7 +24,7 @@ export const fittingZones = {
   belt: ['허리', 29, 46, 30, 9, 7],
   bottom: ['하의', 27, 35, 46, 37, 4],   // 상의보다 조금 작게 둔다(같은 폭이면 바지가 커 보인다, 2026-12-10)
   legwear: ['레그웨어', 31, 66, 36, 15, 1],
-  tights: ['스타킹', 30, 53, 40, 38, 1],   // 다리 자리. 스커트·레그워머가 위에 겹쳐도 다리가 보이게 폭을 하의에 맞추고, 하의 아래로 내려 다리가 드러나게 한다
+  tights: ['스타킹', 27, 38, 46, 56, 1],   // 다리 자리. 하의(35)보다 조금 아래에서 시작해 하의 뒤로 들어가고, 발끝은 내린 신발(77~99)에 가려지게 한다(2026-12-16 주인)
   // 레그워머는 종아리 아래쪽에서 신발 윗부분을 덮는다. 너무 크면 스타킹을 다 가리므로 종아리 높이만 쓴다
   warmers: ['레그워머', 33, 69, 34, 18, 8],
   wrist: ['손목', 15, 58, 15, 10, 8],
@@ -40,10 +40,13 @@ type Zone = readonly [label: string, x: number, y: number, width: number, height
 /** 스타킹·양말·레그워머를 담으면 신발을 내려 하의 끝과 신발 사이로 다리가 보이게 한다 */
 const SHOES_LOW: Zone = ['발끝', 23, 77, 44, 22, 7];
 const LEG_SLOTS: FittingSlot[] = ['tights', 'legwear', 'warmers'];
+/** 모자와 헤어 소품을 함께 담으면 헤어 소품은 모자 왼쪽에 둔다 */
+const HAIR_BESIDE: Zone = ['헤어 소품', 8, -7, 30, 16, 8];
 export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zone =>
-  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW : fittingZones[slot];
-/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 자리 포함) */
-export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW];
+  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW
+    : slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE : fittingZones[slot];
+/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 · 옆으로 비킨 헤어 소품 자리 포함) */
+export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW, HAIR_BESIDE];
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', 볼캡: 'hat', 버킷햇: 'hat', 베레모: 'hat', 비니: 'hat', 페도라: 'hat',
