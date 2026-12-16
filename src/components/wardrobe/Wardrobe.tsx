@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
 import { buyHeldItem, releaseHeldItem } from '@/app/ai-job-actions';
@@ -21,6 +21,7 @@ import { isOwnPage, OWN_PAGE_MSG, readClipHash, type Clip } from '@/lib/clip';
 import { offerClip } from '@/lib/clip-relay';
 import { askConcierge } from '@/lib/consult-return';
 import { askConfirm } from '@/components/site/ConfirmDialog';
+import { InlineScript } from '@/components/site/InlineScript';
 import { peekParked } from '@/lib/consult-return';
 import { DEFAULT_SORT, parseSort, type Sort } from '@/lib/item-sort';
 import { SortMenu } from './SortMenu';
@@ -206,8 +207,10 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   const visible = useMemo(() => items.filter(it => !it.hidden), [items]);
 
-  // body 속성: 기존 CSS가 body[data-floor] 등으로 층·모드별 스타일을 고른다
-  useEffect(() => {
+  // body 속성: 기존 CSS가 body[data-floor] 등으로 층·모드별 스타일을 고른다.
+  // 칠하기 전에 붙여야 속성 없는 바탕(예전 스타일)이 잠깐 보이지 않는다: 첫 방문은 아래 InlineScript가,
+  // 다른 화면에서 옮겨 올 때와 층 · 상세가 바뀔 때는 이 레이아웃 효과가 붙인다
+  useLayoutEffect(() => {
     const b = document.body;
     // data-mode=list: 예전 진열 보기와 구분하던 값. 목록 CSS가 아직 이 값으로 고른다
     b.dataset.page = 'wardrobe'; b.dataset.floor = String(floor); b.dataset.mode = 'list';
@@ -469,6 +472,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   };
 
   return <>
+    <InlineScript html={`document.body.dataset.page='wardrobe';document.body.dataset.floor='${Number(initialFloor)}';document.body.dataset.mode='list'`} />
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
       <section className="boutique-controls" aria-label="옷장 메뉴" data-filter-open={filterOpen}>
         {/* 바둑판(진열 벽)의 중분류 탭이 들어오는 자리 (ListView의 FrameWall이 채운다) */}
