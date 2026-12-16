@@ -1,7 +1,7 @@
 // 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkLook, dropSentences, needsInner, type Piece } from './outfit-rules';
+import { checkLook, dropSentences, moodMix, needsInner, type Piece } from './outfit-rules';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -66,4 +66,13 @@ test('받쳐 입는 옷은 이너 상의가 있어야 한 벌이다 (#292)', () 
   assert.equal(needsInner('트위드 뷔스티에 원피스'), true);
   assert.equal(needsInner('니트 원피스', '이너 필수'), true);
   assert.equal(needsInner('니트 원피스'), false);
+});
+
+// 분위기 섞임: 옷 이름 없이 분위기 속성만으로 확인한다
+const w = (mood: string) => ({ name: '', seg: 'top', attrs: { mood } }) as unknown as Parameters<typeof moodMix>[0][number];
+test('격식 쪽 옷과 캐주얼 쪽 옷이 함께 있으면 분위기가 섞였다고 본다', () => {
+  assert.equal(moodMix([w('클래식'), w('캐주얼')]), true);
+  assert.equal(moodMix([w('클래식'), w('로맨틱, 페미닌'), w('시크')]), false);
+  // 두 쪽에 다 걸친 옷(캐주얼 · 시크)은 어느 쪽으로도 세지 않는다
+  assert.equal(moodMix([w('클래식'), w('캐주얼, 시크')]), false);
 });
