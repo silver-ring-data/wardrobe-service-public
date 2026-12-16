@@ -52,6 +52,17 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [query, setQuery] = useState('');
   // 이름을 고치는 중인 룩 (룩 면 제목이 입력 칸으로 바뀐다)
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** ⋯ 메뉴를 연 룩. 메뉴 밖을 누르거나 Esc면 닫는다 */
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuFor(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); setMenuFor(null); } };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', esc, true);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc, true); };
+  }, [menuFor]);
   /** 착샷 다시 만들기 · 코디 평가는 컨시어지 새 상담에서 이 룩의 옷으로 시작한다 */
   const toConcierge = (flow: 'studio' | 'critique', l: StoredLook, ids: number[]) => { askConcierge({ flow, ids, title: l.title, ...(l.extras?.length ? { extras: l.extras } : {}) }); router.push('/ai'); };
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
@@ -219,15 +230,21 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     {side === 'right' && <button type="button" className="mag-corner" aria-label="다음 쪽" disabled={at >= lastSpread} onClick={() => goTo(at + 1)}>›</button>}
   </footer>;
 
-  // 룩 면의 할 일: 오른쪽 면 글 끝에 둔다. 가장 먼저 할 일 하나만 채운 버튼이다
-  const lookActions = (l: StoredLook, list: Item[]) => <div className="mag-actions">
-    {!readOnly && <button type="button" className={inWindow(l) ? 'mag-action' : 'mag-action is-primary'} onClick={() => toggleWindow(l)}>{inWindow(l) ? '표지에서 내리기' : '표지로 쓰기'}</button>}
-    {list.length > 0 && <button type="button" className={readOnly || inWindow(l) ? 'mag-action is-primary' : 'mag-action'} onClick={() => reuse(l)}>Styling room에 담기</button>}
-    {!readOnly && list.length > 0 && <button type="button" className="mag-action" onClick={() => toConcierge('studio', l, list.map(it => it.id))}>착샷 다시 만들기</button>}
-    {!readOnly && list.length > 1 && <button type="button" className="mag-action" onClick={() => toConcierge('critique', l, list.map(it => it.id))}>코디 평가받기</button>}
-    {!readOnly && <button type="button" className="mag-action" onClick={() => setRenaming(l.id)}>이름 고치기</button>}
-    {!readOnly && <button type="button" className="mag-action is-quiet" onClick={() => remove(l)}>룩 삭제</button>}
-  </div>;
+  // 룩 면의 할 일: 지면을 가리지 않도록 오른쪽 면 왼쪽 위의 ⋯ 메뉴에 모은다(2026-12-17 주인, 예전에는 글 끝의 버튼 줄). 지우기는 맨 아래에 따로 둔다
+  const lookMenu = (l: StoredLook, list: Item[]) => {
+    const pick = (run: () => void) => () => { setMenuFor(null); run(); };
+    return <div className="look-menu" ref={menuFor === l.id ? menuRef : undefined}>
+      <button type="button" className="look-more" aria-label={`「${l.title}」 메뉴`} aria-haspopup="menu" aria-expanded={menuFor === l.id} onClick={() => setMenuFor(v => (v === l.id ? null : l.id))}>⋯</button>
+      {menuFor === l.id && <div className="look-pop" role="menu">
+        {list.length > 0 && <button type="button" role="menuitem" onClick={pick(() => reuse(l))}>Styling room에 담기</button>}
+        {!readOnly && <button type="button" role="menuitem" onClick={pick(() => toggleWindow(l))}>{inWindow(l) ? '표지에서 내리기' : '표지로 쓰기'}</button>}
+        {!readOnly && list.length > 0 && <button type="button" role="menuitem" onClick={pick(() => toConcierge('studio', l, list.map(it => it.id)))}>착샷 다시 만들기</button>}
+        {!readOnly && list.length > 1 && <button type="button" role="menuitem" onClick={pick(() => toConcierge('critique', l, list.map(it => it.id)))}>코디 평가받기</button>}
+        {!readOnly && <button type="button" role="menuitem" onClick={pick(() => setRenaming(l.id))}>이름 고치기</button>}
+        {!readOnly && <button type="button" role="menuitem" className="danger" onClick={pick(() => void remove(l))}>룩 삭제</button>}
+      </div>}
+    </div>;
+  };
 
   // 룩 펼친 면. 입은 옷이 있으면 크레딧 면(credits), 없으면 풀블리드(bleed)와 크롭 대비(crop)를 번갈아 쓴다
   const lookSpread = (l: StoredLook, i: number) => {
@@ -243,6 +260,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       </section>
       <section className="mag-page is-right" data-layout={layout}>
         {running('right')}
+        {(list.length > 0 || !readOnly) && lookMenu(l, list)}
         {layout === 'crop' && <div className="mag-detail" aria-hidden="true"><img src={l.src!} alt="" /></div>}
         <div className="mag-copy">
           <span className="mag-kicker">Look {numberOf(l)}</span>
@@ -258,7 +276,6 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
           {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
             : <p className="mag-credit-note">착샷만 있는 참고 룩이에요.</p>}
-          {lookActions(l, list)}
         </div>
         {corner('right', folio + 1)}
         {inWindow(l) && <span className="mag-ribbon" title="표지로 쓴 룩"><span className="sr-only">표지로 쓴 룩</span></span>}
