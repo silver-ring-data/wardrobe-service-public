@@ -184,7 +184,7 @@ function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api:
             {items.map((it, index) => (
               <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length } as CSSProperties}>
                 <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
-                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} /></button>
+                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} trim={slot === 'tights'} /></button>
                 {!readOnly && <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>}
               </li>
             ))}

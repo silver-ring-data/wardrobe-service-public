@@ -6,8 +6,18 @@ import type { Item } from '@/lib/wardrobe';
  * 코디 배치용 사진: 옷(상의·하의·원피스·아우터)은 옷장 진열과 같은 기준(여백을 자르고 한 벌 폭에 맞춤)으로 그려
  * 상하의 크기 비율이 옷장과 같게 보인다. 나머지는 원래 사진.
  */
-export function FitPhoto({ it }: { it: Item }) {
+export function FitPhoto({ it, trim = false }: { it: Item; trim?: boolean }) {
   const garment = ['outer', 'dress', 'top', 'bottom'].includes(it.seg);
+  // trim: 상품컷의 투명 여백을 잘라 상품만 칸에 채운다. 상품컷마다 여백이 달라(긴 변 80% 이하) 스타킹처럼
+  // 칸 높이에 맞춰야 하는 물건이 사진마다 짧거나 길게 보이는 것을 막는다
+  if (trim && it.bounds && it.src) {
+    const b = it.bounds, W = 1000, H = W / b.aspect;
+    return (
+      <svg className="item-img trimmed-cutout" viewBox={`${b.x * W} ${b.y * H} ${b.w * W} ${b.h * H}`} preserveAspectRatio="xMidYMin meet" role="img" aria-label={it.name}>
+        <image href={it.src} width={W} height={H} />
+      </svg>
+    );
+  }
   return garment && it.bounds && it.src ? <NormalizedImage it={it} garments selected={false} plain /> : <Photo it={it} />;
 }
 

@@ -35,7 +35,7 @@ export function LookBoard({ items, onOpen, full, plain }: { items: Item[]; onOpe
               {list.map((it, index) => (
                 <li key={it.id} title={it.name} className={isCandidate(it) ? 'is-candidate' : undefined} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
                   <button type="button" className="selected-open" aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
-                    <FitPhoto it={it} />
+                    <FitPhoto it={it} trim={slot === 'tights'} />
                   </button>
                   {/* 아직 사지 않은 옷(살까 말까·비교 후보)에는 표시를 단다 */}
                   {isCandidate(it) && !plain && <span className="candidate-mark">아직 안 산 옷</span>}
