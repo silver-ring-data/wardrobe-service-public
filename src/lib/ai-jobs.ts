@@ -644,9 +644,10 @@ export type OutfitAsk = {
 /**
  * 코디 추천 결과에서 진열 중인 옷 id만 남긴다. 기준 옷은 모든 코디에 넣고, 같은 조합은 하나만 둔다.
  * 코디 규칙(outfit-rules.ts)에 어긋난 옷은 빼되 기준 옷은 빼지 않고, 빼고 나서 한 벌이 되지 않는 코디는 버린다.
+ * 「새 옷도 제안」(mixed)인데 예시 옷이 한 벌도 없으면 코디는 남기되 retry로 한 번 다시 고르게 한다.
  * broken: 기록에 남길 어긋난 규칙. why: 다시 고르게 할 때 작업자에게 건네는 까닭
  */
-export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { result: OutfitResult; broken: string[]; why: string[] } {
+export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { result: OutfitResult; broken: string[]; why: string[]; retry?: boolean } {
   const fill = ask.fill ?? 'wardrobe', allowExtras = fill === 'example' || fill === 'mixed';
   const byId = new Map(owned.filter(it => it.prepared).map(it => [it.id, it]));
   const ids = new Set(byId.keys());
@@ -677,7 +678,13 @@ export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { resu
     const reason = keepMarks(dropSentences(str(o.reason, 400), check.dropped.map(d => d.id)), ids);
     looks.push({ title, reason, item_ids: check.ids, ...(extras.length ? { extras } : {}) });
   }
-  return { result: { looks: looks.slice(0, 3) }, broken, why };
+  const kept = looks.slice(0, 3);
+  if (fill === 'mixed' && kept.length && !kept.some(l => l.extras?.length)) {
+    broken.push('no-extras');
+    why.push('「새 옷도 제안」인데 예시 옷이 없음: 코디마다 예시 옷(extras)을 1~2벌 넣는다');
+    return { result: { looks: kept }, broken, why, retry: true };
+  }
+  return { result: { looks: kept }, broken, why };
 }
 
 // ── 착샷 · 매장 모델 ─────────────────────────────────
