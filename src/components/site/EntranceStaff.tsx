@@ -25,11 +25,15 @@ const STEP = 0.28, REST: [number, number] = [1.6, 4.5];
 type Walker = { x: number; target: number; rest: number; left: boolean; t: number; pace: number };
 const between = ([a, b]: [number, number]) => a + Math.random() * (b - a);
 
+/** 입구에 내보낼 작업자. 걷는 모습이 기계적이라 그림(큰 그림 · 앉은 자세)을 다시 받을 때까지 아무도 내보내지 않는다(2026-12-17).
+ *  다시 내보낼 때는 이름을 넣는다: ['squirrel', 'fox', 'raccoon', 'owl']. 집 창 불빛 · 1층 불 끄기(data-closed)는 그대로 돈다 */
+const ON_STAGE: readonly string[] = [];
+
 export function StaffWalk({ closed }: { closed: boolean }) {
   const e = useExtraPreview();
   const show = e.closed ?? closed, lamps = useLamps(), falling = useFalling();
   // 낮 동물은 낮에, 밤 동물은 밤에 나온다. 낮 · 밤을 알기 전(화면이 열리기 전)과 비 · 눈이 올 때는 아무도 나오지 않는다
-  const out = show && lamps != null && !falling ? STAFF.filter(s => s.night === lamps) : [];
+  const out = show && lamps != null && !falling ? STAFF.filter(s => ON_STAGE.includes(s.key) && s.night === lamps) : [];
   const keys = out.map(s => s.key).join();
   const refs = useRef<(HTMLSpanElement | null)[]>([]);
   const anchor = useRef<HTMLSpanElement>(null);
