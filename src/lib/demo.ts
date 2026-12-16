@@ -7,7 +7,7 @@ import { adminClient, BUCKET } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
 import { cleanExtras, type Extra } from '@/lib/example-items';
 import type { AiJob } from '@/lib/ai-jobs';
-import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
+import { readAll, type ConsultMessageRow, type ConsultView } from '@/lib/consults';
 import { colorOf, type Attrs, type Item } from '@/lib/wardrobe';
 
 type Obj = Record<string, unknown>;
@@ -108,14 +108,14 @@ export async function demoConsults(): Promise<{ consults: ConsultView[]; jobs: A
   const jobs = () => client.from('ai_jobs').select('id,kind,status,input,image,result,created_at,updated_at').eq('owner', admin.id).eq('status', 'done');
   // 상담 번호가 없는 예전 의뢰는 첫 의뢰의 번호가 상담 번호다
   const [msgs, linked, first] = await Promise.all([
-    client.from('consult_messages').select('*').in('consult_id', ids).in('by', ['me', 'stylist']).order('id'),
+    readAll<ConsultMessageRow>((from, to) => client.from('consult_messages').select('*').in('consult_id', ids).in('by', ['me', 'stylist']).order('id').range(from, to)),
     jobs().in('input->>consult', ids.map(String)), jobs().in('id', ids).is('input->>consult', null),
   ]);
   const error = msgs.error ?? linked.error ?? first.error;
   if (error) throw new Error(`시연용에 공개한 상담을 읽지 못했습니다: ${error.message}`);
   const found = [...(linked.data ?? []), ...(first.data ?? [])] as AiJob[];
   return {
-    consults: rows.map(r => ({ ...(r as unknown as ConsultView), messages: ((msgs.data ?? []) as ConsultMessageRow[]).filter(m => m.consult_id === r.id).map(messageOf) })),
+    consults: rows.map(r => ({ ...(r as unknown as ConsultView), messages: msgs.data.filter(m => m.consult_id === r.id).map(messageOf) })),
     jobs: found.filter(j => RESULT[j.kind] && j.result && j.input.mode !== 'hold').sort((a, b) => b.id - a.id).map(j => ({
       id: j.id, kind: j.kind, status: 'done', input: inputOf(j.input, Number(j.input.consult) || j.id), image: j.image, result: RESULT[j.kind]!(j.result!), error: '', created_at: j.created_at, updated_at: j.updated_at,
     })),

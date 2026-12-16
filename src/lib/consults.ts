@@ -17,6 +17,23 @@ const MAX_DATA = 20_000;
 /** 표가 없을 때의 오류 (relation does not exist) */
 const missing = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || /does not exist|schema cache/i.test(e.message ?? ''));
 
+/** Supabase(PostgREST)가 한 번에 돌려주는 최대 행 수. 넘으면 뒷부분이 말없이 잘린다 */
+const PAGE = 1000;
+/**
+ * 잘리지 않게 PAGE 행씩 나눠 끝까지 읽는다. query는 같은 조건 · 정렬로 범위만 바꿔 다시 만든다.
+ * (상담 말이 1000행을 넘자 최근 말이 빠져, 맡긴 직후 브라우저에 붙여 둔 말이 지워지지 않고 대화가 두 번 보였다)
+ */
+export async function readAll<T>(query: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>): Promise<{ data: T[]; error: { message: string; code?: string } | null }> {
+  const all: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query(from, from + PAGE - 1);
+    if (error) return { data: all, error };
+    const rows = (data ?? []) as T[];
+    all.push(...rows);
+    if (rows.length < PAGE) return { data: all, error: null };
+  }
+}
+
 /** 최근 상담과 그 말. 표가 없으면 빈 목록 */
 export async function listConsults(limit = 60): Promise<ConsultView[]> {
   const db = await ownedDb();
@@ -24,10 +41,10 @@ export async function listConsults(limit = 60): Promise<ConsultView[]> {
   if (error) { if (missing(error)) return []; throw new Error(archiveMessage('read', '상담', error)); }
   const rows = (data ?? []) as ConsultRow[];
   if (!rows.length) return [];
-  const { data: msgs, error: e2 } = await db.messages('*', rows.map(r => r.id)).order('id');
+  const { data: msgs, error: e2 } = await readAll<ConsultMessageRow>((from, to) => db.messages('*', rows.map(r => r.id)).order('id').range(from, to));
   if (e2) throw new Error(archiveMessage('read', '상담', e2));
   const by = new Map<number, ConsultMessageRow[]>();
-  for (const m of (msgs ?? []) as ConsultMessageRow[]) by.set(m.consult_id, [...(by.get(m.consult_id) ?? []), m]);
+  for (const m of msgs) by.set(m.consult_id, [...(by.get(m.consult_id) ?? []), m]);
   return rows.map(r => ({ ...r, messages: by.get(r.id) ?? [] }));
 }
 
