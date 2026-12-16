@@ -28,7 +28,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html lang="ko">
       {/* 상단 메뉴는 페이지를 옮겨도 그대로 둔다 */}
       {/* 삭제 확인 창 · 사진 페이드인은 한 번만 두고 어디서든 쓴다 */}
-      <body><SiteHeader />{children}<ConfirmHost /><ImageFade /><PreviewBar /></body>
+      {/* body의 data-page 등은 화면이 첫 칠 전에 붙이므로(InlineScript) 하이드레이션 비교에서 뺀다 */}
+      <body suppressHydrationWarning><SiteHeader />{children}<ConfirmHost /><ImageFade /><PreviewBar /></body>
     </html>
   );
 }
