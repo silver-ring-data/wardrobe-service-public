@@ -2135,7 +2135,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const repair = m.repair || d?.flow === 'repair';
     const src = repair ? d?.pick.mine?.src ?? anyPic(d?.pick.mine?.id) : d?.cands[0]?.src ?? anyPic();
     return { type: 'product', title: repair ? `${d?.pick.mine?.label ?? '옷'} 수선` : d?.infoOpt?.name || d?.cands[0]?.label || '새 옷', src, ...(repair ? { before: src, repair: true } : {}),
-      shelf: '2F 의류', applied: false, attrs: [['분류', '아우터 · 재킷', 'ai'], ['색상', '그린', 'ai'], ['소재', '울', 'me']] };
+      shelf: '2F 의류', applied: false, attrs: [['분류', '아우터 · 재킷', 'ai'], ['색상', '그린', 'ai'], ['소재', '울', 'me']],
+      ...(repair ? { notes: [['고칠 점', d?.note || '(리허설) 규칙에 맞게 고쳐 주세요']] } : d?.fillNote ? { notes: [['전할 말', d.fillNote]] } : {}) };
   };
 
   // ── 보관 · 그룹 (이슈 #155): 보관한 상담은 목록 맨 아래 「보관함」에, 그룹에 넣은 상담은 그 그룹에 둔다.

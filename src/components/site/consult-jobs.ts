@@ -193,16 +193,21 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       if (!r.image) return undefined;
       const owner = r.owner_keys ? new Set(r.owner_keys) : null;
       const by = (k: string): 'ai' | 'me' => (owner && !owner.has(k) ? 'ai' : 'me');
-      const attrs = r.attrs ?? {};
+      // 수선 결과에는 옷 정보가 없어, 맡길 때 담은 지금 옷 정보(input)로 보인다
+      const attrs = r.attrs ?? (i.attrs as Record<string, string> | undefined) ?? {};
+      const subtype = r.subtype ?? str(i.subtype), option = r.option ?? str(i.option);
       const shelf = cat(r.seg)?.[1] ?? '';
+      const fix = str((i.feedback as { fix?: unknown } | undefined)?.fix);
+      const notes = ([[i.mode === 'repair' ? '고칠 점' : '전할 말', str(i.memo)], ['다시 작업', fix]] as [string, string][]).filter(([, v]) => v);
       return {
         type: 'product', title: r.name, src: imgUrl(r.image), before: r.before ? imgUrl(r.before) : undefined, shelf, applied: r.applied !== false, id: r.held ? undefined : r.clothes_id,
         ...(r.held ? { held: true } : {}), ...(i.mode === 'repair' ? { repair: true } : {}),
         attrs: ([
-          ['분류', [shelf, r.subtype].filter(Boolean).join(' · '), by('category')],
-          ['옵션', r.option ?? '', by('option')],
-          ...attrLabels(r.seg, r.subtype).map(([k, l]): [string, string, 'ai' | 'me'] => [l, attrs[k] ?? '', by(k)]),
+          ['분류', [shelf, subtype].filter(Boolean).join(' · '), by('category')],
+          ['옵션', option, by('option')],
+          ...attrLabels(r.seg, subtype).map(([k, l]): [string, string, 'ai' | 'me'] => [l, attrs[k] ?? '', by(k)]),
         ] as [string, string, 'ai' | 'me'][]).filter(([, v]) => v),
+        ...(notes.length ? { notes } : {}),
       };
     }
   }

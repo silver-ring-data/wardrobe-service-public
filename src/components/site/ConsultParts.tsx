@@ -51,7 +51,7 @@ export type Result =
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
-  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
+  | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
@@ -440,21 +440,47 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
       </Tiles>
     );
     case 'compare': return <CompareCard r={r} items={items} next={next} act={act} />;
-    // 상품컷: [사진] 옆에 [분류 정보 블록]. AI가 채운 값만 글자 바탕을 달리하고, 블록 아래 한 줄이 그 뜻을 알려 준다
-    case 'product': return (
-      <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
-        <div className="verdict-cols">
-          {/* 수선은 원본과 수선한 사진을 나란히, 제목을 붙여 보인다 */}
-          {r.before && <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>}
-          <figure className="vc">{r.before && <figcaption>수선한 사진</figcaption>}<img src={r.src} alt={r.before ? '수선한 상품컷' : '상품컷'} /></figure>
-          <figure className="vc vc-info">
-            <dl className="hand-off-rows">{r.attrs.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
-
-          </figure>
-        </div>
-      </Tiles>
-    );
+    case 'product': return <ProductCard r={r} next={next} />;
   }
+}
+
+/**
+ * 상품컷 결과. 새 옷은 [사진] 옆에 [옷 정보], 수선은 첫 줄에 원본 · 수선한 사진을 나란히 두고 둘째 줄에 옷 정보를 둔다.
+ * 옷 정보는 옷 정보 서식과 같은 글자 탭으로 「옷 정보」와 「적은 말」(맡길 때 적은 전할 말 · 고칠 점, 다시 작업의 고칠 점)을 나눈다.
+ * AI가 채운 값만 글자 바탕을 달리한다
+ */
+function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; next: (sel?: Chosen) => Next[] }) {
+  const [tab, setTab] = useState<'info' | 'notes'>('info');
+  const notes = r.notes ?? [];
+  const rows = tab === 'notes' && notes.length ? notes.map(([k, v]): [string, string, 'me'] => [k, v, 'me']) : r.attrs;
+  const info = (
+    <div className={r.before ? 'vc vc-info vc-wide' : 'vc vc-info'}>
+      {notes.length > 0 && (
+        <div className="attr-tabs" role="tablist" aria-label="상품컷 정보 나누기">
+          {([['info', '옷 정보'], ['notes', '적은 말']] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
+          ))}
+        </div>
+      )}
+      <dl className="hand-off-rows">{rows.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
+    </div>
+  );
+  return (
+    <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
+      {r.before ? (
+        <div className="verdict-rows">
+          <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>
+          <figure className="vc"><figcaption>수선한 사진</figcaption><img src={r.src} alt="수선한 상품컷" /></figure>
+          {info}
+        </div>
+      ) : (
+        <div className="verdict-cols">
+          <figure className="vc"><img src={r.src} alt="상품컷" /></figure>
+          {info}
+        </div>
+      )}
+    </Tiles>
+  );
 }
 
 /** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
