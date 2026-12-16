@@ -90,7 +90,7 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
       const original = job.input.mode === 'review' && Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : undefined;
       const picked = original ?? base;
       const usable = all.filter(it => (!isCandidateId(it.id) && !resting.has(it.id)) || picked.includes(it.id));
-      const { result, broken, why } = cleanOutfit(body.result, usable, { base, fill, original, ...(original ? {} : { month: wearMonth(job.input.date) }) });
+      const { result, broken, why, retry } = cleanOutfit(body.result, usable, { base, fill, original, ...(original ? {} : { month: wearMonth(job.input.date) }) });
       // 한 번 다시 고른 결과면 처음 답이 통째로 어긋났다는 것을 함께 남긴다
       if (body.retried) broken.unshift('retried');
       if (!result.looks.length) {
@@ -99,6 +99,8 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
         await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.', undefined, broken);
         return NextResponse.json({ ok: true });
       }
+      // 새 옷을 제안하라고 했는데 한 벌도 없으면 한 번만 다시 고르게 한다. 다시 고른 뒤에도 없으면 있는 코디로 끝낸다
+      if (retry && body.again) return NextResponse.json({ ok: true, again: why });
       await finishJob(id, await withCard(result, body.result), 'done', broken);
       return NextResponse.json({ ok: true });
     }

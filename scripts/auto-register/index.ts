@@ -590,7 +590,8 @@ const EXTRAS_SCHEMA = {
 /** 나머지 자리를 무엇으로 채울지 (코디 추천 · 착샷 공통) */
 function fillRule(fill?: string): string[] {
   if (fill === 'example') return ['- 나머지 자리(기준 옷 밖)는 내 옷장의 옷을 쓰지 않고 모두 예시 옷(extras)으로 채운다. item_ids에는 기준 옷만 둔다'];
-  if (fill === 'mixed') return ['- 나머지 자리는 내 옷장의 옷을 먼저 쓰고, 어울리는 옷이 없거나 새로운 조합이 더 나을 때 예시 옷(extras)을 더한다. 예시 옷은 한 코디에 2벌까지'];
+  // 화면 이름이 「새 옷도 제안」이므로 코디마다 새 옷을 넣게 한다 (11-28 · 12-15 작업에서 예시 옷이 한 벌도 나오지 않았다)
+  if (fill === 'mixed') return ['- 주인이 새 옷도 제안받고 싶어 한다: 코디마다 예시 옷(extras, 옷장에 없는 새 옷)을 1~2벌 꼭 넣고, 나머지 자리는 내 옷장의 옷으로 채운다. 예시 옷은 그 코디를 한층 살리는 자리(아우터 · 신발 · 가방 · 소품 등)에 둔다'];
   return ['- 예시 옷은 쓰지 않는다(extras는 빈 배열)'];
 }
 const EXTRA_RULE = '- extras: 예시 옷(옷장에 없는 옷). slot은 자리(상의 · 하의 · 원피스 · 아우터 · 신발 · 가방 · 벨트 · 모자 · 주얼리 · 스카프 등), name은 사진 없이도 떠올릴 수 있게 색 · 소재 · 길이 · 모양을 담은 짧은 이름(예: 짙은 갈색 2cm 가죽 벨트). 실제 상표나 상품명은 쓰지 않는다';
@@ -1027,7 +1028,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
   const base = pickLines(job.input.base_ids, wardrobe);
   const today = new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
   return [
-    '너는 Maison Eun 부티크의 담당 스타일리스트다. 아래 내 옷장 목록에 있는 옷만 써서 서로 다른 코디 3개를 만들고 JSON으로만 답한다.',
+    `너는 Maison Eun 부티크의 담당 스타일리스트다. ${job.input.fill === 'example' || job.input.fill === 'mixed' ? '아래 내 옷장 목록의 옷과 예시 옷(옷장에 없는 옷)으로' : '아래 내 옷장 목록에 있는 옷만 써서'} 서로 다른 코디 3개를 만들고 JSON으로만 답한다.`,
     toneOf(job),
     '',
     '[규칙]',
