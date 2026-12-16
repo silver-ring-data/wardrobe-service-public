@@ -4,7 +4,7 @@
 // Stitch Fix(옷마다 남기는 피드백), Intercom(한 번 답한 값을 기억), Amazon Rufus(답 뒤에 이어서 할 말 제안).
 // 결과물 카드와 옵션 서식은 ConsultParts.tsx.
 // live가 있으면 실제 요청(ai_jobs)을 상담으로 보이고(consult-jobs.ts) 맡기면 실제로 의뢰한다. 없으면 예시 상담만 쓰며 저장하지 않는다(/ai/letters).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
@@ -465,7 +465,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -2962,9 +2962,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   </div></div>}
                   {m.state !== 'done' && <div className="working-card" data-state={m.state}>
                     <span className="working-pose"><img src={`/interiors/consult-working-${m.dept}-v1.webp`} alt="" />{m.state === 'working' && <img className="pose-b" src={`/interiors/consult-working-${m.dept}-b-v2.webp`} alt="" />}</span>
-                    <p><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
-                      <small>{m.state === 'working' ? `${m.startAt ?? m.at}부터 · ${speak('보통 몇 분 걸려요')}` : '곧 시작해요'}</small></p>
+                    <div className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
+                      <small>{m.state === 'working' ? speak('보통 몇 분 걸려요') : '곧 시작해요'}</small>
+                      <JobTrack state={m.state} sentAt={m.sentAt ?? m.at} startAt={m.startAt} /></div>
                   </div>}
+                  {/* 끝난 의뢰도 진행 막대를 남겨 맡긴 · 시작한 · 끝난 시각을 보인다 */}
+                  {m.state === 'done' && !m.failed && <div className="track-done"><JobTrack state="done" sentAt={m.sentAt ?? m.at} startAt={m.startAt} doneAt={m.doneAt ?? m.at} /></div>}
                   {m.state === 'done' && m.result && (r => <>
                     {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
                     {
@@ -3072,5 +3075,25 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       </div></aside>
       </>
     </div>
+  );
+}
+
+/**
+ * 의뢰 진행 막대: 대기 중 → 작업 중 → 완료 세 칸을 선으로 잇고, 지나온 칸까지 선을 채운다 (배달 앱의 진행 표시처럼).
+ * 칸 아래에 맡긴 시각 · 시작한 시각을 적는다. 지금 칸의 점은 천천히 숨 쉰다
+ */
+function JobTrack({ state, sentAt, startAt, doneAt }: { state: 'sent' | 'working' | 'done'; sentAt: string; startAt?: string; doneAt?: string }) {
+  const now = state === 'done' ? 2 : state === 'working' ? 1 : 0;
+  const steps: [string, string | undefined][] = [['대기 중', sentAt], ['작업 중', startAt], ['완료', doneAt]];
+  return (
+    <ol className="job-track" aria-label={`진행 상황: ${steps[now][0]}`} style={{ '--reached': now / 2 } as CSSProperties}>
+      {steps.map(([label, at], k) => (
+        <li key={label} data-on={k <= now || undefined} data-now={(k === now && state !== 'done') || undefined}>
+          <i aria-hidden="true" />
+          <span>{label}</span>
+          <time>{k <= now && at ? at : ' '}</time>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -141,6 +141,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
 
 /** 기록에서 그 일이 마지막으로 일어난 시각 */
 const logAt = (j: JobView, ev: JobLog['ev']) => (Array.isArray(j.input.log) ? (j.input.log as JobLog[]) : []).findLast(l => l.ev === ev)?.at;
+/** 끝난 시각: 기록의 done, 없으면(예전 요청) 마지막으로 바뀐 시각 */
+const doneAt = (j: JobView) => (j.status === 'done' ? hm(logAt(j, 'done') ?? j.updated_at) : undefined);
 
 /** 결과를 결과물 카드 모양으로. 아직 끝나지 않았거나 보일 결과가 없으면 undefined */
 function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
@@ -247,7 +249,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     const start = logAt(j, 'start');
     const order: Msg[] = letter ? [{
       by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: 'atelier', job: j.id, ask: askOf(j, nameOf), letter,
-      state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined,
+      state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j),
     }] : [];
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
@@ -276,7 +278,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const dispatch: Msg = {
     by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept, job: j.id, ask: askOf(j, nameOf),
     state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done',
-    sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
+    sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j), result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
     ...(j.kind === 'purchase' && j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}),
     // 결과 없이 실패한 의뢰: 까닭과 다시 맡기기
     failed: j.status === 'failed' && !result ? j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' : undefined,
