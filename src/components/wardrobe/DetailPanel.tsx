@@ -11,7 +11,8 @@ import { ICON_KEYS } from '@/lib/attr-icons';
 import type { ReactNode } from 'react';
 import { Photo } from './ProductImage';
 import { FramedPhoto } from './ListView';
-import { RepairDialog } from './RepairDialog';
+import { useRouter } from 'next/navigation';
+import { askConcierge } from '@/lib/consult-return';
 import { isCandidate } from '@/lib/candidate';
 import type { Api } from './types';
 
@@ -36,8 +37,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   const it = api.detail == null ? undefined : api.find(api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
-  // 옷 수선 맡기기 창을 연 옷 (진열 중인 옷만, Supabase 모드에서 주인만)
-  const [repairing, setRepairing] = useState<number | null>(null);
+  const router = useRouter();
   // 상세 판의 옷 관리 메뉴(⋯)를 연 옷: 다른 옷을 고르면 저절로 닫힌다
   const [menuItem, setMenuItem] = useState<number | null>(null);
   useEffect(() => {
@@ -131,8 +131,9 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   // 찜한 옷(아직 사지 않은 옷)은 옷장에 없으므로 고치기 · 지우기 · 수선을 두지 않는다 (찜한 옷에서 「샀어요」 · 「안 살래요」)
   const held = isCandidate(it);
   const canRepair = !api.readOnly && !held && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
-  const repairButton = canRepair && <button type="button" className="text-button" onClick={() => setRepairing(it.id)}>수선 맡기기</button>;
-  const repairDialog = repairing === it.id && <RepairDialog it={it} toast={toast} onClose={() => setRepairing(null)} />;
+  // 수선은 컨시어지 새 상담에서 이 옷으로 시작한다 (진열 중인 옷만, 주인만)
+  const canAskRepair = !api.readOnly && !held && it.prepared && !it.hidden && !!it.image;
+  const repairButton = canAskRepair && <button type="button" className="text-button" onClick={() => { askConcierge({ flow: 'repair', id: it.id }); router.push('/ai'); }}>수선 맡기기</button>;
   const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}
@@ -196,7 +197,6 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
               </div>
             </WideDialog>
           )}
-        {repairDialog}
       </aside>
     );
   }
@@ -212,7 +212,6 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
         <div id="detail-body">{head}{editing ? form : view}</div>
       </div>
     </aside>
-    {repairDialog}
   </>;
 }
 

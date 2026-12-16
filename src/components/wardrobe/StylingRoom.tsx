@@ -3,7 +3,8 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { isGroupOnly, role, type Item } from '@/lib/wardrobe';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
-import { useConciergeRequest } from '@/components/site/ConciergeRequest';
+import { useRouter } from 'next/navigation';
+import { askConcierge } from '@/lib/consult-return';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
@@ -97,7 +98,9 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
   const [board, setBoard] = useState(false);
-  const request = useConciergeRequest([...api.items, ...api.held], m => onMessage?.(m + ' 컨시어지에서 확인하실 수 있어요.'));
+  const router = useRouter();
+  /** 코디 추천 · 착샷은 컨시어지 새 상담에서 담은 옷으로 시작한다 */
+  const ask = (flow: 'atelier' | 'studio') => { askConcierge({ flow, ids: chosen.map(it => it.id) }); router.push('/ai'); };
   const chosen = api.selection.map(api.find).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -128,7 +131,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
 
   // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
   // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
-  const canAsk = api.dataMode === 'supabase' && !api.readOnly;
+  const canAsk = !api.readOnly;
   return <>
     {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 전체를 담은 옷 무대로 쓴다.
         서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기만 둔다(서랍은 손잡이로 넣고 뺀다) */}
@@ -144,8 +147,8 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
       </div>
       <div className="dock-actions">
         <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-        <button type="button" className="dock-tag" disabled={!canAsk || !chosen.length} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('outfit')}>코디 추천</button>
-        <button type="button" className="dock-tag" disabled={!canAsk || chosen.length < 2} title={canAsk ? undefined : '로컬 모드에서는 부탁할 수 없어요'} onClick={() => request.open('look')}>착샷</button>
+        {canAsk && <button type="button" className="dock-tag" disabled={!chosen.length} title="컨시어지에서 이 옷으로 코디 추천을 시작해요" onClick={() => ask('atelier')}>코디 추천</button>}
+        {canAsk && <button type="button" className="dock-tag" disabled={chosen.length < 2} title="컨시어지에서 이 옷으로 착샷을 시작해요" onClick={() => ask('studio')}>착샷</button>}
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>
@@ -163,7 +166,6 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>
     </dialog>
-    {request.dialog}
   </>;
 }
 

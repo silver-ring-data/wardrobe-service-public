@@ -29,7 +29,7 @@ const glyph = (d: string) => <svg viewBox="0 0 16 16" width={14} height={14} fil
 /** 일정 한 줄: 시각 · 이름, 오른쪽 끝에 장소 */
 const planRow = (p: Plan) => <><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</>;
 
-/** itemIds: 그 룩에 입은 내 옷, onShot: 착샷 다시 만들기 창을 연다 */
+/** itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착샷을 다시 만든다 */
 export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
