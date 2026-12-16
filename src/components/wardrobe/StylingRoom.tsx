@@ -12,7 +12,7 @@ import type { Api } from './types';
 // 담은 것 중 가장 위 칸부터 그리므로, 머리 소품이 없으면 옷이 위로 당겨진다.
 export const fittingZones = {
   hat: ['머리', 39, -9, 26, 12, 7],   // 목걸이를 상의 쪽으로 내리면서(2026-12-16) 머리 줄도 6 내렸다
-  hair: ['헤어 소품', 8, -7, 30, 16, 8],   // 모자 왼쪽에 붙인다. 옷에 비해 너무 작아 보여 18 · 10에서 키웠다(이슈 #295)
+  hair: ['헤어 소품', 37, -9, 30, 14, 8],   // 모자와 같은 머리 자리(2026-12-16 주인). 모자도 담았으면 HAIR_BESIDE로 모자 왼쪽에 둔다
   eyes: ['눈', 34, -3, 22, 6, 8],
   ears: ['귀', 61, -5, 20, 13, 8],
   choker: ['목', 40, 7, 19, 7, 9],
@@ -40,10 +40,13 @@ type Zone = readonly [label: string, x: number, y: number, width: number, height
 /** 스타킹·양말·레그워머를 담으면 신발을 내려 하의 끝과 신발 사이로 다리가 보이게 한다 */
 const SHOES_LOW: Zone = ['발끝', 23, 77, 44, 22, 7];
 const LEG_SLOTS: FittingSlot[] = ['tights', 'legwear', 'warmers'];
+/** 모자와 헤어 소품을 함께 담으면 헤어 소품은 모자 왼쪽에 둔다 */
+const HAIR_BESIDE: Zone = ['헤어 소품', 8, -7, 30, 16, 8];
 export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zone =>
-  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW : fittingZones[slot];
-/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 자리 포함) */
-export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW];
+  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW
+    : slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE : fittingZones[slot];
+/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 · 옆으로 비킨 헤어 소품 자리 포함) */
+export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW, HAIR_BESIDE];
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', 볼캡: 'hat', 버킷햇: 'hat', 베레모: 'hat', 비니: 'hat', 페도라: 'hat',
