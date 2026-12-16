@@ -495,9 +495,9 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 
 /* 옵션 서식 (착샷 조건 · 새 옷 정보): 물음 말풍선 안에 펼친다 */
 .opt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; background: var(--white); border: 1px solid var(--line); padding: 12px 14px; max-width: 560px; }
-.opt-form > label, .info-block > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
-.opt-form > label.wide, .info-block > label.wide { grid-column: 1 / -1; }
-:is(.opt-form, .info-block, .shot-how-grid) > label > :is(select, input), .info-block > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
+.opt-form > label, :is(.info-block, .tab-info, .info-options) > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.opt-form > label.wide, :is(.info-block, .tab-info) > label.wide { grid-column: 1 / -1; }
+:is(.opt-form, .info-block, .tab-info, .info-options, .shot-how-grid) > label > :is(select, input), :is(.info-block, .tab-info) > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
 .opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
 /* 새 옷 정보: 옷 정보 블록(흰 면)과 프레싱 룸에 전할 말 블록(한 톤 짙은 면)을 나눈다 */
 .opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; width: 100%; max-width: none; }
@@ -524,13 +524,37 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 옷 정보 · 정보 수정 서식이 든 말풍선은 대화 칸 폭을 다 쓴다 */
 .consult-final .msg-stylist .bubble:has(.info-form, .press-edit-inline) { max-width: 100%; }
 .press-edit-inline { margin-top: 10px; }
+/* 상담의 정보 수정: 옷 정보와 같은 탭(위 「옷 정보 탭」), 아래에 버튼 */
+.press-edit.edit-3col .attr-body { display: grid; gap: 12px; }
+.press-edit.edit-3col .edit-col + .edit-col { border-left: 0; padding-left: 0; }
+.press-edit.edit-3col .detail-edit-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+.press-edit.edit-3col .detail-edit-categories > :first-child { grid-column: auto; }
+.press-edit .detail-edit-categories .icon-picker { grid-column: 1 / -1; }
+.press-edit.edit-3col .edit-purchase { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.press-edit .attr-body > .edit-actions { justify-self: end; }
 .info-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0; border: 1px solid var(--line); background: var(--white); padding: 10px 14px 12px; min-width: 0; }
 .info-block > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; color: var(--ink); }
 .info-block > legend small { margin-left: 8px; font-size: 10px; color: var(--muted); }
-.info-block > .field { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
-.info-block.info-note { grid-template-columns: 1fr; background: var(--surface); }
-.info-note textarea { width: 100%; border: 1px solid var(--line); background: var(--white); padding: 6px 8px; font: inherit; font-size: 12px; color: var(--ink); resize: vertical; }
-.info-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 4px; font-size: 11px; color: var(--muted); }
+:is(.info-block, .tab-info) > .field { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+.info-options { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+/* 옷 정보 탭 (AttrTabBar): 옷장 중분류 탭과 같은 글자 탭을 서식 위 왼쪽에 두고, 고른 탭만 상단 메뉴(대분류)와 같은 곧은 1px 밑줄을 긋는다.
+   고른 탭의 칸만 보이고, 감춘 칸도 함께 저장된다 */
+.attr-tabbed { display: grid; }
+.attr-tabs { display: flex; align-items: center; gap: 32px; height: 36px; margin-bottom: 6px; padding: 0 4px; }
+.attr-tabs button { position: relative; padding: 8px 2px; border: 0; border-radius: 0; background: none; font-size: 13px; color: var(--muted); white-space: nowrap; cursor: pointer; transition: color .2s; }
+.attr-tabs button:hover, .attr-tabs button:focus-visible { color: var(--ink); }
+.attr-tabs button[aria-selected=true] { color: var(--ink); }
+.attr-tabs button[aria-selected=true]::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--wood-light); }
+.press-edit > .attr-body { border: 1px solid var(--line); background: var(--white); padding: 14px; }
+@media (prefers-reduced-motion: reduce) { .attr-tabs button { transition: none; } }
+.attr-tabbed[data-tab=info] :is(.attr-color, .attr-shape),
+.attr-tabbed[data-tab=color] :is(.tab-info, .attr-shape),
+.attr-tabbed[data-tab=shape] :is(.tab-info, .attr-color),
+.attr-tabbed .coord-edit > .facts-title { display: none; }
+.info-block .tab-info { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
+.press-edit .tab-info { grid-template-columns: minmax(0, 1fr); }
+.info-more { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); margin-top: 4px; font-size: 11px; color: var(--muted); }
+.info-more.edit-3col > .edit-col + .edit-col { border-left: 0; padding-left: 0; }
 .info-form > .strong { align-self: flex-end; }
 .prod-quick label.wide input { width: 200px; }
 .prod-quick.cand-notes { flex-direction: column; align-items: flex-start; }

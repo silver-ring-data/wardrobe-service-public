@@ -33,7 +33,7 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
       onChange={e => { if (name === 'mood' && e.target.checked && e.target.form!.querySelectorAll('input[name=mood]:checked').length > 2) { e.target.checked = false; toast('분위기는 최대 2개까지 고를 수 있어요.'); } }} /><span>{v}</span></label>
   ));
   return <>
-    <div className="edit-col coord-edit">
+    <div className="edit-col coord-edit attr-color">
       <h3 className="facts-title">색 · 소재 · 스타일</h3>
       <ColorPalette name="color" label="색상" current={colorOf(it)} />
       <ColorPalette name="point" label="포인트" current={a.point} />
@@ -52,7 +52,7 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
         ))}
       </div>
     </div>
-    <div className="edit-col coord-edit">
+    <div className="edit-col coord-edit attr-shape">
       <h3 className="facts-title">모양</h3>
       <IconPicker name="pattern" it={it} current={a.pattern} values={optionValues('pattern', it)} />
       {fields.filter(([key]) => isOptionKey(key) && ICON_KEYS.includes(key)).map(([key]) => (
@@ -60,6 +60,22 @@ export function AttrColumns({ it, a, toast }: { it: Item; a: Record<string, stri
       ))}
     </div>
   </>;
+}
+
+/** 상담의 옷 정보 서식을 나누는 탭: 정보(이름 · 분류 · 옵션) / 색 · 소재 · 스타일 / 모양 */
+export type AttrTab = 'info' | 'color' | 'shape';
+const ATTR_TABS: [AttrTab, string][] = [['info', '정보'], ['color', '색 · 소재 · 스타일'], ['shape', '모양']];
+
+/**
+ * 탭 줄. 감춘 탭의 칸도 서식 안에 남아 함께 저장된다(CSS로만 감춘다).
+ * 서식을 감싼 요소에 data-tab을 달고, 탭마다 보일 칸은 letters.css의 「옷 정보 탭」이 고른다
+ */
+export function AttrTabBar({ tab, onTab }: { tab: AttrTab; onTab: (t: AttrTab) => void }) {
+  return (
+    <div className="attr-tabs" role="tablist" aria-label="옷 정보 나누기">
+      {ATTR_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => onTab(k)}>{label}</button>)}
+    </div>
+  );
 }
 
 /** AttrColumns에 입력한 값을 속성으로 읽는다. 고르지 않은 칸은 빈 문자열이다 */

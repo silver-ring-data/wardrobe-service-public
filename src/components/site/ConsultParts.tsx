@@ -4,13 +4,13 @@
 import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
-import { BACKGROUNDS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_MEMO_MAX, SHOT_TIMES } from '@/lib/look-options';
+import { BACKGROUNDS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES } from '@/lib/look-options';
 import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
 import type { Extra } from '@/lib/example-items';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
-import { AttrColumns, readAttrColumns } from '@/components/wardrobe/AttrFields';
+import { AttrColumns, AttrTabBar, readAttrColumns, type AttrTab } from '@/components/wardrobe/AttrFields';
 import { attrLabels } from '@/lib/styling-fields';
 import { cat, type Seg } from '@/lib/wardrobe';
 
@@ -466,14 +466,14 @@ export function shotRows(o: ShotOpt): [string, string][] {
   return ([
     ['모델', label(LOOK_MODELS, o.model)], ['얼굴', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''],
     ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
-    ['포즈', label(POSES, o.pose ?? 'stand')], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)], ['메모', o.memo ?? ''],
+    ['포즈', label(POSES, o.pose ?? 'stand')], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)],
   ] as [string, string][]).filter(([, v]) => v);
 }
 export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).join(' · ');
 
 /**
  * 착샷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
- * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대 · 메모). init이 있으면 그 값으로 채운다
+ * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
  */
 export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>(init?.model ?? 'face');
@@ -483,14 +483,13 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const [bgNote, setBgNote] = useState(init?.background_note ?? '');
   const [pose, setPose] = useState<string>(init?.pose ?? 'stand');
   const [time, setTime] = useState<string>(init?.time ?? 'auto');
-  const [memo, setMemo] = useState(init?.memo ?? '');
   const [faces, setFaces] = useState<ModelFaceView>(null);
   // 얼굴 보관함을 읽어 기본 얼굴을 먼저 고른다 (리허설 · 키 없는 로컬은 비어 있다)
   useEffect(() => { getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, []);
   const library = faces?.library ?? [];
   const faceStyle = library.find(f => f.image === face)?.style;
   const opt = (): ShotOpt => ({ model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
-    ...(memo.trim() ? { memo: memo.trim() } : {}), ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
+    ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   return (
     <div className="opt-form shot-opt">
       <div className="shot-models">
@@ -511,7 +510,6 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
         <label>포즈<select value={pose} onChange={e => setPose(e.target.value)}>{POSES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
         <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
         {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
-        <label className="wide">메모<input value={memo} maxLength={SHOT_MEMO_MAX} onChange={e => setMemo(e.target.value)} placeholder="예: 가방은 어깨에 메고" /></label>
       </div>
       <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
     </div>
@@ -530,6 +528,7 @@ export type InfoValues = { name: string; option: string; memo: string; shop: str
  */
 export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string, values: InfoValues) => void }) {
   const [category, setCategory] = useState<{ seg: Seg; subtype: string }>({ seg: 'outer', subtype: '' });
+  const [tab, setTab] = useState<AttrTab>('info');
   const draft = { id: 0, seg: category.seg, name: '', option: '', attrs: { subtype: category.subtype } } as unknown as Item;
   const done = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -548,27 +547,29 @@ export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: st
       ['구매 사이즈', attrs.purchase_size ?? ''], ['마켓', v.shop], ['구매일', v.bought],
       ...Object.entries(attrs).filter(([k]) => k !== 'purchase_size').map(([k, x]): [string, string] => [labels.get(k) ?? k, x]),
     ] as [string, string][]).filter(([, x]) => x);
-    if (!v.rows.length && !v.memo) return;
+    if (!v.rows.length) return;
     onDone([...v.rows.map(([k, x]) => `${k} ${x}`), v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · '), v);
   };
   return (
     <form className="opt-form info-form" onSubmit={done}>
-      <fieldset className="info-block">
-        <legend>옷 정보 <small>비워 두시면 프레싱 룸이 사진을 보고 채워요</small></legend>
+      {/* 제목(옷 정보)은 물음 말풍선으로 알 수 있어 두지 않는다. 길어서 정보 / 색 · 소재 · 스타일 / 모양을 위 탭으로 나눈다 (2026-12-16 주인) */}
+      <div className="attr-tabbed" data-tab={tab}>
+      <AttrTabBar tab={tab} onTab={setTab} />
+      <fieldset className="info-block attr-body" aria-label="옷 정보">
+        <div className="tab-info">
         <label className="wide">이름<input name="name" maxLength={100} placeholder="예: 아이보리 리브 니트" /></label>
         <CategoryFields onChange={(seg, subtype) => setCategory({ seg, subtype })} />
-        <label>색상 · 사이즈<input name="option" maxLength={100} placeholder="예: 아이보리 / FREE" /></label>
-        <label>구매 사이즈<input name="purchase_size" maxLength={60} /></label>
-        <label>마켓<input name="shop" maxLength={100} defaultValue={shop ?? ''} /></label>
-        <label>구매일<input type="date" name="bought_at" /></label>
-        {/* 색 · 소재 · 스타일 · 모양: 접지 않고 다 보인다 */}
+        <div className="info-options">
+          <label>색상 · 사이즈<input name="option" maxLength={100} placeholder="예: 아이보리 / FREE" /></label>
+          <label>구매 사이즈<input name="purchase_size" maxLength={60} /></label>
+          <label>마켓<input name="shop" maxLength={100} defaultValue={shop ?? ''} /></label>
+          <label>구매일<input type="date" name="bought_at" /></label>
+        </div>
+        </div>
         <div className="wide info-more edit-3col" key={category.seg + category.subtype}><AttrColumns it={draft} a={{}} toast={() => {}} /></div>
       </fieldset>
-      {/* 전할 말: 옷 기록에 남고, 프레싱 룸이 분류 · 상품컷을 만들 때 가장 먼저 따른다 */}
-      <fieldset className="info-block info-note">
-        <legend>프레싱 룸에 전할 말 <small>분류 · 상품컷을 만들 때 가장 먼저 따라요</small></legend>
-        <textarea name="memo" maxLength={300} rows={2} placeholder="예: 한 쌍만 / 총장을 소매 길이까지 줄인 모습으로 / 셋업 상의만" />
-      </fieldset>
+      </div>
+      {/* 프레싱 룸에 전할 말은 여기서 받지 않고 마지막 물음(etc)에서 한 번에 받는다 (2026-12-16 주인) */}
       <button type="submit" className="strong">붙이기</button>
     </form>
   );
