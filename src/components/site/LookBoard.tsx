@@ -3,7 +3,7 @@ import { useRef, useState, type CSSProperties } from 'react';
 import { isCandidate } from '@/lib/candidate';
 import { itemGroup, subtypeLabel, type Item } from '@/lib/wardrobe';
 import { FitPhoto, Photo } from '@/components/wardrobe/ProductImage';
-import { allZones, fittingSlot, fittingZones, zoneOf, type FittingSlot } from '@/components/wardrobe/StylingRoom';
+import { allZones, fittingSlot, fittingZones, shoeCap, zoneOf, type FittingSlot } from '@/components/wardrobe/StylingRoom';
 
 /**
  * 코디를 Styling room처럼 몸의 위치대로 겹쳐 보여 준다 (배치 기준은 Styling room과 같다).
@@ -33,9 +33,9 @@ export function LookBoard({ items, onOpen, full, plain }: { items: Item[]; onOpe
           } as CSSProperties}>
             <ul>
               {list.map((it, index) => (
-                <li key={it.id} title={it.name} className={isCandidate(it) ? 'is-candidate' : undefined} style={{ '--item-index': index, '--item-count': list.length } as CSSProperties}>
+                <li key={it.id} title={it.name} className={isCandidate(it) ? 'is-candidate' : undefined} style={{ '--item-index': index, '--item-count': list.length, ...(slot === 'shoes' ? { '--shoe-cap': shoeCap(it) } : {}) } as CSSProperties}>
                   <button type="button" className="selected-open" aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'} onClick={() => onOpen(it)}>
-                    <FitPhoto it={it} trim={slot === 'tights'} />
+                    <FitPhoto it={it} trim={slot === 'tights' ? 'top' : slot === 'shoes' ? 'bottom' : undefined} />
                   </button>
                   {/* 아직 사지 않은 옷(살까 말까·비교 후보)에는 표시를 단다 */}
                   {isCandidate(it) && !plain && <span className="candidate-mark">아직 안 산 옷</span>}

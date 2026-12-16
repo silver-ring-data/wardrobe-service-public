@@ -25,29 +25,27 @@ export const fittingZones = {
   belt: ['허리', 29, 46, 30, 9, 7],
   bottom: ['하의', 27, 35, 46, 37, 4],   // 상의보다 조금 작게 둔다(같은 폭이면 바지가 커 보인다, 2026-12-10)
   legwear: ['레그웨어', 31, 66, 36, 15, 1],
-  tights: ['스타킹', 27, 38, 46, 56, 1],   // 다리 자리. 하의(35)보다 조금 아래에서 시작해 하의 뒤로 들어가고, 발끝은 내린 신발(77~99)에 가려지게 한다(2026-12-16 주인)
+  tights: ['스타킹', 27, 38, 46, 56, 1],   // 다리 자리. 하의(35)보다 조금 아래에서 시작해 하의 뒤로 들어가고, 발끝은 신발에 가려지게 한다(2026-12-16 주인)
   // 레그워머는 종아리 아래쪽에서 신발 윗부분을 덮는다. 너무 크면 스타킹을 다 가리므로 종아리 높이만 쓴다
   warmers: ['레그워머', 33, 69, 34, 18, 8],
   wrist: ['손목', 15, 58, 15, 10, 8],
   hand: ['손', 15, 67, 14, 8, 8],
   bag: ['하의 오른쪽', 62, 27, 26, 24, 6],
-  shoes: ['발끝', 23, 67, 44, 22, 7],
+  // 신발: 상품컷 여백을 잘라(trim) 피팅 영역 맨 아래에 붙이고, 신발 모양대로 크기가 정해진다. 낮은 신발은 칸 폭에 맞춰 낮게,
+  // 긴 부츠는 부츠 높이만큼(shoeCap) 선다. 하의 뒤로 들어가 치마 · 바지 끝이 부츠 목을 덮는다(2026-12-17 주인, 예전에는 67~89 낮은 칸이라 부츠가 작았다)
+  shoes: ['발끝', 32, 50, 36, 49, 3],
   acc: ['소품', 65, 30, 19, 13, 8],
 } as const;
 
 export type FittingSlot = keyof typeof fittingZones;
 type Zone = readonly [label: string, x: number, y: number, width: number, height: number, layer: number];
 
-/** 스타킹·양말·레그워머를 담으면 신발을 내려 하의 끝과 신발 사이로 다리가 보이게 한다 */
-const SHOES_LOW: Zone = ['발끝', 23, 77, 44, 22, 7];
-const LEG_SLOTS: FittingSlot[] = ['tights', 'legwear', 'warmers'];
 /** 모자와 헤어 소품을 함께 담으면 헤어 소품은 모자 왼쪽에 둔다 */
 const HAIR_BESIDE: Zone = ['헤어 소품', 8, -7, 30, 16, 8];
 export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zone =>
-  slot === 'shoes' && occupied.some(o => LEG_SLOTS.includes(o.slot)) ? SHOES_LOW
-    : slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE : fittingZones[slot];
-/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (내린 신발 · 옆으로 비킨 헤어 소품 자리 포함) */
-export const allZones: Zone[] = [...Object.values(fittingZones), SHOES_LOW, HAIR_BESIDE];
+  slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE : fittingZones[slot];
+/** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (옆으로 비킨 헤어 소품 자리 포함) */
+export const allZones: Zone[] = [...Object.values(fittingZones), HAIR_BESIDE];
 
 const subtypeZones: Partial<Record<string, FittingSlot>> = {
   모자: 'hat', 볼캡: 'hat', 버킷햇: 'hat', 베레모: 'hat', 비니: 'hat', 페도라: 'hat',
@@ -71,6 +69,10 @@ const nameZones: [RegExp, FittingSlot][] = [
   [/시계|팔찌/, 'wrist'],
   [/반지/, 'hand'],
 ];
+
+/** 신발이 칸 높이를 얼마나 쓸 수 있는지(아래에서부터). 사진만으로는 실제 길이를 모르므로 부츠 높이 값을 따르고, 비어 있으면 무릎(롱) 높이까지 */
+const BOOT_CAP: Record<string, number> = { 롱: .72, 니하이: .84, 사이하이: 1 };
+export const shoeCap = (item: Item) => BOOT_CAP[String(item.attrs.boot_height ?? '')] ?? .72;
 
 export function fittingSlot(item: Item): FittingSlot {
   const subtype = String(item.attrs.subtype ?? '').trim();
@@ -182,9 +184,9 @@ function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api:
           <span className="sr-only">{label}</span>
           <ul>
             {items.map((it, index) => (
-              <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length } as CSSProperties}>
+              <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length, ...(slot === 'shoes' ? { "--shoe-cap": shoeCap(it) } : {}) } as CSSProperties}>
                 <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
-                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} trim={slot === 'tights'} /></button>
+                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} trim={slot === 'tights' ? 'top' : slot === 'shoes' ? 'bottom' : undefined} /></button>
                 {!readOnly && <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>}
               </li>
             ))}
