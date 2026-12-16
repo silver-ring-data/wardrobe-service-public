@@ -2,13 +2,19 @@
 // 답이 하나로 정해지는 것(계절 · 구성 · 쓸 수 있는 옷)만 코드로 검사하고, 색 · 분위기 · 취향은 프롬프트에만 둔다.
 // 작업자가 바로 불러 쓰므로 서버 전용 모듈과 '@/' 경로를 쓰지 않는다.
 import type { Extra } from '../example-items';
-import type { Role } from '../wardrobe';
+import type { Item, Role } from '../wardrobe';
+import { styleTilt, type StyleKey } from '../styles';
 import { outOfMonth, seasonClash } from './rules';
 export { needsInner } from './rules';
 
 // ── 프롬프트 문장 ────────────────────────────────────
 /** 한 벌의 구성 (코디를 만드는 프롬프트) */
 export const PARTS_RULE = '- 한 코디는 상의+하의 또는 원피스·셋업 하나, 신발 하나를 갖춘다. 하의 · 신발 · 가방은 하나씩만 넣고, 아우터·가방·소품은 어울릴 때만 넣는다 (소품은 2개까지). inner: true인 옷(뷔스티에처럼 안에 받쳐 입는 옷)에는 이너 상의(티셔츠 · 블라우스 · 셔츠 · 얇은 니트)를 한 벌 함께 넣는다';
+/**
+ * 분위기 (코디를 만드는 모든 프롬프트, 이슈 #292). 12-16 주인: 테일러드 코트에 하트 크롭 니트 · 자수 데님백처럼 격식과 캐주얼이 섞인 코디가 가장 별로였다.
+ * 같은 공식(블라우스 · 스타킹 · 롱부츠)의 반복과 색 섞임은 막지 않는다
+ */
+export const MOOD_RULE = '- 분위기: 한 코디 안의 격식과 분위기를 맞춘다. 테일러드 코트 · 정장 자켓 · 펌프스처럼 격식 있는 옷에 어그부츠 · 스니커즈 · 후드 · 귀여운 무늬(하트 · 캐릭터 · 과일 자수) 옷이나 가방처럼 캐주얼한 옷을 함께 넣지 않는다. 기준 옷이나 주인이 고른 옷이 있으면 그 옷의 격식에 나머지를 맞춘다. 같은 조합을 여러 코디에 되풀이하는 것은 괜찮다';
 /** 계절 (옷을 권하는 모든 프롬프트) */
 export const SEASON_RULE = '- 계절: 간절기(봄·가을) 옷은 유연하게 섞는다. 단, 여름 전용 옷(계절이 여름뿐)과 겨울 옷(겨울이 있고 봄·여름이 없음), 겨울 전용 옷(겨울뿐)과 여름 옷(여름이 있고 가을·겨울이 없음)은 함께 입히지 않는다';
 /** 입을 날 (날짜가 있는 코디 추천) */
@@ -95,6 +101,24 @@ export function checkLook(pieces: Piece[], ctx: LookContext = {}): LookCheck {
   const lacksInner = all.some(p => p.inner && !all.some(q => q !== p && q.role === 'top') && !(ctx.extras ?? []).some(e => extraRole(e) === 'top'));
   return { ids: left.map(p => p.id), dropped, missing: [...missingParts(roles), ...(lacksInner ? ['이너' as const] : [])] };
 }
+
+// ── 분위기 섞임 (기록만) ─────────────────────────────
+// 분위기는 답이 하나로 정해지지 않아 코디를 빼거나 다시 고르게 하지 않고, 작업 기록에 mood-mix로만 남긴다.
+// 며칠 모은 뒤 걸린 코디가 주인 눈에도 어색했는지 맞춰 보고, 맞으면 다시 고르기로 올린다 (이슈 #292)
+const FORMAL: StyleKey[] = ['classic', 'chic'];
+const CASUAL: StyleKey[] = ['casual', 'street', 'sporty'];
+const share = (t: Partial<Record<StyleKey, number>>, keys: StyleKey[]) => keys.reduce((n, k) => n + (t[k] ?? 0), 0);
+/** 한쪽으로만 기운 옷: 격식 쪽 절반 이상이고 캐주얼 쪽이 없으면 formal, 그 반대면 casual */
+export function formality(it: Pick<Item, 'name' | 'seg' | 'attrs'>): 'formal' | 'casual' | null {
+  const { tilt } = styleTilt(it);
+  const f = share(tilt, FORMAL), c = share(tilt, CASUAL);
+  return f >= 0.5 && !c ? 'formal' : c >= 0.5 && !f ? 'casual' : null;
+}
+/** 격식 쪽 옷과 캐주얼 쪽 옷이 한 코디에 함께 있는가 */
+export const moodMix = (items: Pick<Item, 'name' | 'seg' | 'attrs'>[]) => {
+  const sides = new Set(items.map(formality));
+  return sides.has('formal') && sides.has('casual');
+};
 
 const DROP_LABEL: Record<Drop['rule'], string> = { season: '다른 옷과 계절이 맞지 않음', day: '입을 날의 계절과 맞지 않음', double: '같은 자리에 두 벌' };
 /** 다시 고르게 할 때 작업자에게 건네는 까닭 한 줄 */

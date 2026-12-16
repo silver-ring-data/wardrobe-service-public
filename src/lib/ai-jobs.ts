@@ -9,7 +9,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
-import { checkLook, dropSentences, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
+import { checkLook, dropSentences, moodMix, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
 import { CANDIDATE_PREFIX, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
@@ -676,6 +676,8 @@ export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { resu
     if (check.missing.length || check.ids.length + extras.length < 2 || seen.has(key)) continue;
     seen.add(key);
     const reason = keepMarks(dropSentences(str(o.reason, 400), check.dropped.map(d => d.id)), ids);
+    // 격식과 캐주얼이 섞인 코디는 빼지 않고 기록에만 남긴다 (몇 번째 코디인지, 이슈 #292)
+    if (moodMix(check.ids.map(id => byId.get(id)!))) broken.push(`mood-mix:${looks.length + 1}`);
     looks.push({ title, reason, item_ids: check.ids, ...(extras.length ? { extras } : {}) });
   }
   const kept = looks.slice(0, 3);
