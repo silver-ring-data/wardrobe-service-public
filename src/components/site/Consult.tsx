@@ -1674,7 +1674,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       const m = talk.msgs.findLast(x => x.by === 'dept' && x.job === job);
       // 검수에서 떨어진 사진은 마지막 시도, 확인 대기인 착샷은 그 착샷이 기준이다 (서버가 index를 그 착샷으로 읽는다)
       const last = m?.by === 'dept' && m.result?.type === 'review' ? m.result.attempts.length - 1 : 0;
-      if (how === 'use') return void call(acceptAttemptJob(job, last), of === 'photo' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.');
+      // 그대로 쓰기: 알림 줄이 아니라 대화로 주고받는다
+      if (how === 'use') return void call(acceptAttemptJob(job, last)).then(r => r.ok && patch(t => ({ ...t, msgs: [...t.msgs,
+        { by: 'me', at: now(), text: of === 'photo' ? '이 착샷 그대로 쓸게요.' : '이 사진 그대로 쓸게요.' },
+        { by: 'stylist', at: now(), text: of === 'photo' ? '이 착샷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.' }] })));
       void redoJob(() => of === 'photo' ? retryWithFixJob(job, fix, how === 'continue' ? last : undefined) : repressAiJob(job, fix || '검수 의견대로 고쳐 주세요', how === 'fresh'), said ?? redoSaid(how, fix), job);
     },
   };
@@ -1882,7 +1885,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         // 저장하면 이 착샷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
         const finish = (mine: string, answer: string) => {
           const at = m ? talk.msgs.indexOf(m) : -1;
-          setClosedRes(xs => [...xs, `${openId}:${at}`]);
+          setClosedRes(xs => [...xs, resKey(m, at)]);
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: mine }, { by: 'stylist', at: now(), text: answer }] }));
         };
         return [
@@ -1994,10 +1997,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const intentOf = (at: number) => (s => s?.by === 'stylist' ? s.intent : undefined)(talk.msgs.slice(0, Math.max(0, at)).findLast(x => x.by === 'stylist' && !!x.sentAt));
   /** 결정 전인 결과: 진열 · 찜하기 · 취소를 아직 고르지 않은 상품컷 (다음 일 버튼을 띄우지 않는다) */
   const [closedRes, setClosedRes] = useState<string[]>([]);
+  /** 작업 그만두기로 끝낸 결과 (작업 목차 탭을 흐리게 긋는다). 저장 · 결정으로 끝난 결과는 closedRes에만 둔다 */
+  const [stoppedRes, setStoppedRes] = useState<string[]>([]);
+  /** 결과의 열쇠: 다시 맡기면 대화의 말 순서가 바뀌므로 번호 대신 의뢰 번호와 맡긴 시각으로 가린다 */
+  const resKey = (m: Msg | undefined, i: number) => (m?.by === 'dept' && m.job ? `${openId}:j${m.job}@${m.sentAt ?? m.at}` : `${openId}:${i}`);
   /** 아직 정하지 않은 결과 (고르지 않은 검수 의견 포함): 이때는 처음 메뉴를 띄우지 않는다 */
-  const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !closedRes.includes(`${openId}:${i}`));
+  const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !closedRes.includes(resKey(m, i)));
   const undecided = (m: Msg, i: number) => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed && m.result.type !== 'review'
-    && (m.result.type === 'product' ? !m.result.applied && !m.result.held && !m.result.discarded && !m.result.redone : !closedRes.includes(`${openId}:${i}`));
+    && (m.result.type === 'product' ? !m.result.applied && !m.result.held && !m.result.discarded && !m.result.redone : !closedRes.includes(resKey(m, i)));
   /** 조합 변경: 그 코디를 맡긴 확인 전표의 용도를 그대로 쓴다 (없으면 다시 묻는다) */
   /**
    * 코디를 맡긴 확인 전표에서 다시 쓸 조건: keep은 용도와 입을 자리(옷 바꾸기에서 그대로 쓴다),
@@ -2045,7 +2052,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 결정 전인 결과의 작업 그만두기: 맡김 · 수선을 취소한다 (실제는 확인 창을 거쳐 지운다) */
   const quitResult = async (m: Msg, i: number) => {
     if (m.by === 'dept' && m.result?.type !== 'product') {
-      setClosedRes(xs => [...xs, `${openId}:${i}`]);
+      setClosedRes(xs => [...xs, resKey(m, i)]);
+      setStoppedRes(xs => [...xs, resKey(m, i)]);
       return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 작업은 여기까지 할게요.' }, { by: 'stylist', at: now(), text: '알겠어요. 받은 결과는 무대 선반에 남겨 둘게요.' }] }));
     }
     const d = discardOf(m);
@@ -2722,7 +2730,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
       at: i, from: (f => f !== undefined ? startOf(f) : talk.msgs[i - 1]?.by === 'me' ? startOf(i - 1) : undefined)(askedFrom(i)), steps: pastSteps(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
-      state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
+      state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || stoppedRes.includes(resKey(m, i)) ? 'stop' : m.state === 'done' ? 'done' : 'work',
       title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
     }]),
     ...(talk.draft ? [{ at: draftAt >= 0 ? draftAt : null, from: draftAt >= 0 ? startOf(draftAt) : undefined, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'draft' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
@@ -3042,7 +3050,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                         {roomTrack(m)}
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={nextCard(m, i)} /></div>
-                        {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, `${openId}:${i}`]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
+                        {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
                         {/* 지난 결과를 대화 끝으로 다시 꺼내 이어 간다 (마지막 말이면 바로 이어지므로 두지 않는다) */}
                         {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && <button type="button" className="keep-btn" onClick={() => resume(i, `「${resultTitle(r)}」 이어서 이야기할게요.`)}>이어 말하기</button>}
                         <time>{m.at}</time>

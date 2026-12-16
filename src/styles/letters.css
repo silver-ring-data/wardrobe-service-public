@@ -832,9 +832,11 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .reply-say .dup-none { margin: 0; font-size: 12px; color: var(--ink); }
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착샷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착샷 비율」) */
-/* 착샷 열은 옆 코디 열(높이 약 446px)과 높이가 같도록 3:4에 맞춰 넓힌다: 사진 320 × 427 + 안쪽 여백 */
-.photo-look { grid-template-columns: 342px 240px; }
-.photo-look > li.shot-col { padding: 10px; cursor: default; }
+/* 착샷 결과는 새 옷 결과처럼 첫 줄 가운데에 착샷(사진 320 × 427 + 안쪽 여백), 다음 줄에 입힌 코디(배치 | 이름 · 옷 목록)를 둔다 (2026-12-17 주인, 예전에는 착샷 | 코디 두 열) */
+.photo-look { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); }
+.photo-look > li.shot-col { padding: 10px; cursor: default; justify-self: center; width: 342px; }
+.photo-look > li:not(.shot-col) { flex-direction: row; align-items: center; gap: 14px; }
+.photo-look > li:not(.shot-col) > .cand-board { width: 180px; height: 220px; flex: none; }
 .photo-look > li.shot-col > img, .cand-cols > li.shot-cand > img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; object-position: 50% 100%; background: var(--white); }
 .photo-look > li:not(.shot-col) { cursor: default; }
 /* 살까 말까: 후보 열 + 겹치는 옷 열 */
