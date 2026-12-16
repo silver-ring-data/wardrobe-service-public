@@ -4,7 +4,7 @@
 // Stitch Fix(옷마다 남기는 피드백), Intercom(한 번 답한 값을 기억), Amazon Rufus(답 뒤에 이어서 할 말 제안).
 // 결과물 카드와 옵션 서식은 ConsultParts.tsx.
 // live가 있으면 실제 요청(ai_jobs)을 상담으로 보이고(consult-jobs.ts) 맡기면 실제로 의뢰한다. 없으면 예시 상담만 쓰며 저장하지 않는다(/ai/letters).
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
@@ -37,7 +37,7 @@ import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, CHECKUP_SAID, talksFromJobs } from './consult-jobs';
 import { CHECKUP_FOCUS, checkupFocusLabel, checkupFocusSaid, type CheckupFocus } from '@/lib/insights';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
-import { ConsultTabs, type TaskTab } from './ConsultTabs';
+import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
@@ -2707,18 +2707,38 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const ask = talk.msgs.findIndex((m, j) => j > prev && j < i && m.by === 'stylist' && (!!m.step || !!m.stages));
     return ask < 0 ? undefined : (said => (said > prev ? said : ask))(talk.msgs.findLastIndex((m, j) => j < ask && m.by === 'me'));
   };
+  /** 맡긴 일의 진행: 준비 중이면 하는 일 한 줄 + 진행 막대, 끝났으면 막대만(결과 없이 실패한 일은 남기지 않는다). 의뢰서 말풍선 맨 아래에 둔다 */
+  const trackOf = (m: Extract<Msg, { by: 'dept' }>) => m.state !== 'done'
+    ? <div className="order-track" data-state={m.state}>
+        <p className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
+          <small>{m.state === 'working' ? speak('보통 몇 분 걸려요') : '곧 시작해요'}</small></p>
+        <JobTrack dept={m.dept} state={m.state} sentAt={m.sentAt ?? m.at} startAt={m.startAt} />
+      </div>
+    : !m.failed && <div className="order-track"><JobTrack dept={m.dept} state="done" sentAt={m.sentAt ?? m.at} startAt={m.startAt} doneAt={m.doneAt ?? m.at} /></div>;
+  /** 확인 전표(i)를 거쳐 맡긴 일: 전표가 의뢰서이므로 진행 막대를 전표 안에 둔다 */
+  const slipDept = (i: number) => (x => (x?.by === 'dept' && x.viaSlip ? x : undefined))(talk.msgs[i + 1]);
+  /** 일이 시작되는 말: 「다음엔 무엇을 도와드릴까요?」에서 고른 일이면 고른 버튼이 보이는 그 말풍선부터다 */
+  const startOf = (k: number) => (x => (x?.by === 'stylist' && x.text === NEXT_ASK ? k - 1 : k))(talk.msgs[k - 1]);
+  /** 맡긴 일(i)의 단계 지도: 그 일에서 마지막으로 물은 말풍선의 단계 줄을 지난 단계로 보이고, 단계마다 그 단계를 마지막으로 물은 말풍선으로 간다 */
+  const pastSteps = (i: number): TabStep[] | undefined => {
+    const prev = talk.msgs.findLastIndex((m, j) => j < i && m.by === 'dept');
+    const asks = talk.msgs.flatMap((m, j) => (j > prev && j < i && m.by === 'stylist' && m.stages ? [{ j, stages: m.stages }] : []));
+    return asks.at(-1)?.stages.map(([label, st]) => ({ label, state: st === 'skip' ? 'skip' : 'done', at: asks.findLast(a => a.stages.some(([l, x]) => l === label && x === 'now'))?.j ?? null }));
+  };
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
-      at: i, from: askedFrom(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
+      at: i, from: (f => f !== undefined ? startOf(f) : talk.msgs[i - 1]?.by === 'me' ? startOf(i - 1) : undefined)(askedFrom(i)), steps: pastSteps(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
       state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || closedRes.includes(`${openId}:${i}`) ? 'stop' : m.state === 'done' ? 'done' : 'work',
       title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
     }]),
-    ...(talk.draft ? [{ at: draftAt >= 0 ? draftAt : null, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'draft' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
+    ...(talk.draft ? [{ at: draftAt >= 0 ? draftAt : null, from: draftAt >= 0 ? startOf(draftAt) : undefined, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'draft' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
       // 단계 지도: 단계마다 그 단계를 마지막으로 물은 말풍선으로 간다 (아직 묻지 않은 단계는 누를 수 없다)
       steps: stageStates(talk.draft, lastMsg?.by === 'stylist' ? lastMsg.step : undefined).map(st => ({
         label: st.label, state: st.state, at: (k => (k >= 0 ? k : null))(talk.msgs.findLastIndex(x => x.by === 'stylist' && !!x.step && (st.label === '확인' ? x.step === 'confirm' || CONFIRM_STEPS.includes(x.step as StepKind) : st.steps.includes(x.step as StepKind)))),
       })) }] : []),
   ];
+  /** 새 일로 넘어가는 자리(그 일을 꺼낸 말 앞)에 가는 선과 일 이름 · 시각을 둔다. 상담의 첫 일에는 두지 않는다 */
+  const taskLines = new Map(taskTabs.slice(1).flatMap(t => (k => (k === null || k === undefined ? [] : [[k, `${t.label} · ${talk.msgs[k]?.at ?? ''}`] as const]))(t.from ?? t.at)));
   /** 무대가 볼 기록: 맡긴 일 수 · 마지막으로 맡긴 작업실 · 내 말 수 · 끝난 일 수 · 스타일리스트의 말 수 (같은 상담에서 늘면 다녀오고, 귀를 기울이고, 결과를 내보내고, 편지를 내민다) */
   // 맡긴 일 · 끝난 일은 상담 전체(보관 제외)로 센다: 어느 상담을 보고 있어도 결과가 오면 작업자가 상자를 내려놓는다. 내 말 · 스타일리스트의 말은 지금 상담만 본다
   const lastDept = talk.msgs.findLast(m => m.by === 'dept');
@@ -2813,8 +2833,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
 
         <ol ref={feed} className="chat-feed" hidden={talk.msgs.length === 0 && !chatOpen}>
           {talk.started && <li className="date-line"><span>{dayLine(talk.started)}</span></li>}
-          {talk.msgs.map((m, i) => (
-            <li key={i} data-i={i} data-done={(m.by === 'dept' && m.state === 'done') || undefined} data-ask={(m.by === 'stylist' && !!m.step) || undefined} className={`msg msg-${m.by}`}>
+          {talk.msgs.map((m, i) => (<Fragment key={i}>
+            {taskLines.has(i) && <li className="task-line"><span>{taskLines.get(i)}</span></li>}
+            <li data-i={i} data-done={(m.by === 'dept' && m.state === 'done') || undefined} data-ask={(m.by === 'stylist' && !!m.step) || undefined} className={`msg msg-${m.by}`}>
               {m.by === 'me' && (
                 <div className="bubble">
                   {m.attach?.length ? <div className="tags">{m.attach.map((a, j) => <AttachView key={j} a={a} wardrobe={wardrobe} />)}</div> : null}
@@ -2988,6 +3009,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     {!textOnly && <div className="quick" data-step={step} onClickCapture={e => { const p = readPicks(e.currentTarget, e.target); if (p) patch(t => ({ ...t, msgs: t.msgs.map((x, j) => (j === i && x.by === 'stylist' ? { ...x, picks: p } : x)) })); }}>{quick()}{!etcLater && !noteAsk && <button type="button" className="other-ask" onClick={openChat}>다른 요청</button>}</div>}
                     <p className="quick-links">{(k => k && <button type="button" className="back" onClick={() => goBack(k)}>← 이전 단계로</button>)(prevAsk())}<button type="button" className="quit" onClick={() => void quit()}>작업 그만두기</button></p>
                   </>}
+                  {m.sentAt && (d => d && trackOf(d))(slipDept(i))}
                   <time>{m.sentAt ?? m.at}</time>
                 </div>
               )}
@@ -2998,10 +3020,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     <div className="bubble order">
                       <p><span className="line">{speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에 맡겼어요.`)}</span></p>
                       <dl className="hand-off-rows">{m.ask.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+                      {trackOf(m)}
                       <time>{m.sentAt ?? m.at}</time>
                     </div>
                   </div>}
-                  {/* 준비 중: 시스템 줄 대신 하는 일 한 줄과 진행 막대(단계마다 선 아이콘) */}
                   {/* 결과 없이 실패한 의뢰: 까닭과 다시 맡기기 */}
                   {m.failed && <div className="msg-stylist"><div className="bubble" data-attn={!m.retried || undefined}>
                     <Lines text={speak(`${DEPTS[m.dept].no} ${DEPTS[m.dept].ko}에서 준비하지 못했어요.`)} />
@@ -3010,13 +3032,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     {!m.retried && live?.status?.owner && m.job && <RetryForm onRetry={memo => redoJob(() => retryAiJob(m.job!, memo), `다시 맡길게요.${memo ? `\n${memo}` : ''}`, m.job)} />}
                     <time>{m.at}</time>
                   </div></div>}
-                  {m.state !== 'done' && <div className="working-card" data-state={m.state}>
-                    <div className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}에게 전했어요`}{m.state === 'working' && <span className="dots">···</span>}</b>
-                      <small>{m.state === 'working' ? speak('보통 몇 분 걸려요') : '곧 시작해요'}</small>
-                      <JobTrack dept={m.dept} state={m.state} sentAt={m.sentAt ?? m.at} startAt={m.startAt} /></div>
-                  </div>}
-                  {/* 끝난 의뢰도 진행 막대를 남겨 맡긴 · 시작한 · 끝난 시각을 보인다 */}
-                  {m.state === 'done' && !m.failed && <div className="track-done"><JobTrack dept={m.dept} state="done" sentAt={m.sentAt ?? m.at} startAt={m.startAt} doneAt={m.doneAt ?? m.at} /></div>}
+                  {/* 전표를 거쳤는데 바로 앞이 그 전표가 아니면(예전 기록) 진행 막대만 따로 둔다 */}
+                  {m.viaSlip && !(x => x?.by === 'stylist' && x.sentAt)(talk.msgs[i - 1]) && <div className="msg-stylist"><div className="bubble order">{trackOf(m)}</div></div>}
                   {m.state === 'done' && m.result && (r => <>
                     {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
                     {
@@ -3062,7 +3079,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               )}
               {m.by === 'typing' && <p className="typing">스타일리스트가 답장을 쓰고 있어요<span>···</span></p>}
             </li>
-          ))}
+          </Fragment>))}
           {/* 일이 끝났으면(묻는 중 · 준비 중 · 답장 쓰는 중이 아니면) 다음에 맡길 일을 버튼으로 띄운다. 준비 중이면 기다린다는 말만 */}
           {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && redoing == null && !talk.msgs.some((m, j) => j > talk.msgs.findLastIndex(x => x.by === 'me') && openRes(m, j)) && answerIdx < 0 && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
             ? null
