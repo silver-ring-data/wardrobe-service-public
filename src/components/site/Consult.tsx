@@ -2686,7 +2686,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       {!look && !m.wants && mine.length > 0 && <button type="button" onClick={() => begin('atelier', '말씀해 주신 옷으로 코디 추천해 주세요.', [], { pick: { base: lookBase({ title: '답에 나온 옷', ids: mine.slice(0, 6) }) } })}>이 옷으로 코디</button>}
       {at >= 0 && <button type="button" onClick={() => resume(at, '그 결과를 다시 볼게요.')}>그 결과 다시 보기</button>}
       <button type="button" onClick={openChat}>더 물어보기</button>
-      <button type="button" onClick={() => { setClosedRes(xs => [...xs, `${openId}:a${i}`]); }}>다른 일 맡기기</button>
+      {/* 이 답을 마치면 처음 메뉴가 나온다. 다른 결과처럼 아래 글자 버튼 「작업 그만두기」로 둔다 (2026-12-18 주인) */}
+      <p className="quick-links"><button type="button" className="quit" onClick={() => { setClosedRes(xs => [...xs, `${openId}:a${i}`]); }}>작업 그만두기</button></p>
     </div>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
@@ -2940,10 +2941,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     const shot = res?.by === 'dept' && res.result?.type === 'photo';
                     if (a.kind === 'resume') return res?.by === 'dept' && res.result ? <div className="resume-card reply-say">
                       <div className="inline-detail"><ResultCard r={res.result} round={res.round} items={items} wardrobe={wardrobe} act={cardAct(res, at)} next={nextCard(res, at)} /></div>
-                      {i === talk.msgs.length - 1 && <div className="quick resume-tools">
-                        {canAsk(res.job) && <button type="button" onClick={openChat}>말로 이어가기</button>}
-                        <button type="button" onClick={() => closeAct(i, '여기까지 볼게요.')}>다른 일 맡기기</button>
-                      </div>}
+                      {i === talk.msgs.length - 1 && <>
+                        {canAsk(res.job) && <div className="quick resume-tools"><button type="button" onClick={openChat}>말로 이어가기</button></div>}
+                        {/* 결정 전인 결과는 결과 말풍선의 작업 그만두기와 같이 맡김 · 수선을 취소하고, 그 밖에는 이 일을 마친다 */}
+                        <p className="quick-links"><button type="button" className="quit" onClick={() => (undecided(res, at) ? void quitResult(res, at) : closeAct(i, '이 작업은 여기까지 할게요.'))}>작업 그만두기</button></p>
+                      </>}
                     </div> : null;
                     // 찜해 둔 다음: 코디 · 착샷. 상품컷을 준비하는 동안은 기다린다는 말만, 준비되면 버튼이 나온다
                     if (a.kind === 'hold') {
@@ -2962,7 +2964,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                           <button type="button" onClick={() => { closeAct(i); shootWith(c.name, h.id, at); }}>착샷 만들기</button>
                           <button type="button" onClick={() => router.push('/wardrobe#hold')}>찜한 옷 보기</button>
                         </div>}
-                        {last && <p className="quick-links"><button type="button" className="quit" onClick={() => closeAct(i, '여기까지 볼게요.')}>다른 일 맡기기</button></p>}
+                        {last && <p className="quick-links"><button type="button" className="quit" onClick={() => closeAct(i, '이 작업은 여기까지 할게요.')}>작업 그만두기</button></p>}
                       </>;
                     }
                     if (a.kind === 'more') {
