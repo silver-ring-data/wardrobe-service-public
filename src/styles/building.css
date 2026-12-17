@@ -419,9 +419,10 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-clock .plan-clock-hand { left: 45%; width: 10%; }
 .plan-clock .plan-clock-hand.is-hour { top: 11.316%; height: 7.632%; transform-origin: 50% 82.759%; }
 .plan-clock .plan-clock-hand.is-minute { top: 8.684%; height: 10.263%; transform-origin: 50% 87.179%; }
-/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다.
+/* 날씨 안내판(entrance-weather-board-v1, 240×300, 종이 면 글자 자리 24 · 55 · 192×160): 시계 쪽, 왼쪽 벤치 바깥 옆 돌바닥에 세운다. 누르면 주간 날씨 창(.week-weather)을 연다.
    종이 면 · 글자는 장면의 어둡기를 받지 않는 겹(.plan-board-face)에 두고, 불 켜는 때에는 시계 문자판처럼 아이보리 면이 밝게 빛난다 */
-.plan-board { position: absolute; left: calc(50% - 60cqh); bottom: calc(var(--base) - 2.5cqh); height: 13cqh; aspect-ratio: 4 / 5; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); }
+.plan-board { position: absolute; left: calc(50% - 60cqh); bottom: calc(var(--base) - 2.5cqh); height: 13cqh; aspect-ratio: 4 / 5; padding: 0; border: 0; background: none; cursor: pointer; filter: var(--scene) var(--contact) drop-shadow(var(--sun-x) var(--sun-y) .2cqh var(--sun-shadow)); }
+.plan-board:focus-visible { outline: 2px solid var(--wood); outline-offset: .4cqh; }
 .plan-board > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .plan-board.plan-board-face { filter: none; pointer-events: none; }
 /* 빛나는 면은 종이 전체(22 · 26 · 195×230)다. 글자 자리보다 넓다 */
@@ -432,6 +433,22 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-board-text span { display: flex; align-items: center; gap: .4cqh; font-size: 1.25cqh; }
 .plan-board-text span img { width: 2.4cqh; height: 2.4cqh; }
 .plan-board-text b { font: 300 2.5cqh/1 'Noto Sans KR', sans-serif; letter-spacing: .02em; }
+/* 주간 날씨 창: 오늘부터 7일을 한 줄씩. 요일 · 날짜 · 날씨 그림 · 날씨 · 강수 확률 · 최저 — 기온 막대 — 최고 */
+.week-weather { max-width: min(480px, 92vw); padding: 26px 28px 22px; background: var(--white); }
+.week-weather h2 { display: flex; align-items: baseline; gap: 10px; font-size: 26px; }
+.week-weather h2 small { font: 13px 'Noto Sans KR', sans-serif; color: var(--muted); }
+.week-weather-note { margin: 8px 0 4px; font-size: 13px; color: var(--muted); }
+.week-weather-days { margin: 6px 0 0; padding: 0; list-style: none; }
+.week-weather-days li { display: grid; grid-template-columns: 36px 40px 26px 44px 38px 1fr; align-items: center; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.week-weather-days li b { font-weight: 500; }
+.week-weather-days li small, .week-weather-days li em { font-size: 11.5px; font-style: normal; color: var(--muted); }
+.week-weather-days li[data-today] b { color: var(--wood); }
+.week-weather-days img { width: 24px; height: 24px; }
+.week-weather-temp { display: flex; align-items: center; gap: 8px; }
+.week-weather-temp i { width: 30px; font-style: normal; text-align: right; }
+.week-weather-temp i:first-child { color: var(--muted); }
+.week-weather-bar { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--line); }
+.week-weather-bar span { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--wood-light); }
 /* 주인 전용 날씨 미리보기: 오른쪽 아래 버튼과 그 위로 펼치는 고르기 줄. 버튼 결은 옷장 서랍의 알약 버튼(.dock-tag)을 따른다 */
 .plan-preview { position: absolute; right: 24px; bottom: 24px; z-index: 30; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .plan-preview-toggle, .plan-preview-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; background: rgb(255 255 255 / .82); color: var(--ink); font-size: 12px; cursor: pointer; transition: background .2s, border-color .2s; }

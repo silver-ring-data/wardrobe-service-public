@@ -100,6 +100,29 @@ export async function diaryWeather(date: string, place: string): Promise<DiaryWe
   }
 }
 
+/** 주간 날씨 (입구 날씨 안내판을 누르면 여는 창). date는 그 지역 날짜(YYYY-MM-DD) */
+export type WeekWeather = { place: string; days: { date: string; sky: string; min: number; max: number; rain: number }[] };
+
+/** 오늘부터 7일 예보. 한 시간마다 새로 받는다. 찾지 못하면 null */
+export async function weekWeather(place: string): Promise<WeekWeather | null> {
+  if (!place.trim()) return null;
+  try {
+    const at = await geocode(place.trim().slice(0, 40));
+    if (!at) return null;
+    const r = await getJson(`${FORECAST}?latitude=${at.lat}&longitude=${at.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&forecast_days=7&timezone=auto`) as
+      { daily?: { time?: string[]; temperature_2m_max?: (number | null)[]; temperature_2m_min?: (number | null)[]; precipitation_probability_max?: (number | null)[]; weather_code?: (number | null)[] } };
+    const d = r.daily;
+    const days = (d?.time ?? []).flatMap((date, i) => {
+      const max = d?.temperature_2m_max?.[i], min = d?.temperature_2m_min?.[i];
+      return max == null || min == null ? [] : [{ date, sky: skyOf(d?.weather_code?.[i] ?? 0), min: Math.round(min), max: Math.round(max), rain: Math.round(d?.precipitation_probability_max?.[i] ?? 0) }];
+    });
+    return days.length ? { place: at.name, days } : null;
+  } catch (e) {
+    console.error('[weather]', e);
+    return null;
+  }
+}
+
 /** rise · set은 오늘 해 뜨는 · 지는 시각(밀리초 시각). 받지 못하면 null */
 export type NowWeather = { place: string; sky: string; temp: number; day: boolean; rise: number | null; set: number | null };
 

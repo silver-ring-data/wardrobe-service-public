@@ -38,6 +38,7 @@ const floor = (page, n) => page.evaluate(n => document.querySelectorAll('.topbar
  */
 export const STATES = [
   ['entrance', p => go(p, '/')],
+  ['entrance-week', async p => { await p.locator('button.plan-board').click({ timeout: 4000 }); await wait(p, 2500); }],
   ['wardrobe-grid', async p => { await go(p, '/wardrobe'); await view(p, 0); }],
   ['wardrobe-detail', async p => { await p.locator('#store-content [data-item]').first().click({ timeout: 4000 }); }],
   ['wardrobe-floor-3f', async p => { await go(p, '/wardrobe'); await floor(p, 1); await wait(p, 900); }],

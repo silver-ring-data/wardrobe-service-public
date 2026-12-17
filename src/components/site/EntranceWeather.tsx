@@ -1,19 +1,20 @@
 'use client';
-// 입구의 공원 시계 · 날씨 안내판 (이슈 #212). 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
+// 입구의 공원 시계 · 날씨 안내판 (이슈 #212). 안내판을 누르면 주간 날씨 창을 연다. 지금 날씨는 Open-Meteo에서 받고(src/lib/weather.ts의 nowWeather), 화면 하나에서 한 번만 묻는다.
 // 시계 바늘은 브라우저 시각으로 돌린다. 서버에서 그린 화면과 어긋나지 않도록 바늘과 날씨는 화면이 열린 뒤에 그린다.
 // 해 질 녘부터 해 뜬 직후까지는 시계 문자판 · 가로등에 불을 켜고, 눈이 오면 시계 · 안내판에 눈을 얹는다.
 // 장면 전체의 날씨(흐린 하늘 · 비 · 눈)와 하늘빛(새벽 · 노을 · 밤, entrance-light.ts)은 WeatherScene이 입구에 달아 CSS로 바꾼다.
 // 계절(봄 · 여름 · 가을 · 겨울)은 브라우저 날짜의 달로 정하고, 나무 잎과 가을 낙엽을 바꾼다.
 // 주인에게는 오른쪽 아래에 날씨 미리보기 버튼을 두어, 실제 날씨 · 시각 · 계절 · 작업실 상태와 상관없이 장면을 바꿔 볼 수 있게 한다.
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import Link from 'next/link';
-import { entranceWeather } from '@/app/entrance-actions';
-import type { NowWeather } from '@/lib/weather';
+import { entranceWeather, entranceWeek } from '@/app/entrance-actions';
+import type { NowWeather, WeekWeather } from '@/lib/weather';
 import { lightAt, previewNow, PREVIEW_TIMES, seasonOf, type PreviewTime, type Season } from './entrance-light';
 
 const ART = '/interiors/';
 let asked: Promise<NowWeather | null> | null = null;
 const askWeather = () => (asked ??= entranceWeather().catch(() => null));
+const askWeek = () => entranceWeek().catch(() => null);
 
 /** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
 type Preview = { sky: string; time: PreviewTime } | null;
@@ -287,13 +288,52 @@ export function WeatherScene() {
   );
 }
 
+const WEEKDAY = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** 주간 날씨 창: 오늘부터 7일. week는 받기 전 undefined, 받지 못했으면 null. 기온 막대는 그 주의 가장 낮은 · 높은 기온 사이에 놓는다 */
+function WeekDialog({ dialog, week }: { dialog: RefObject<HTMLDialogElement | null>; week: WeekWeather | null | undefined }) {
+  const lo = week ? Math.min(...week.days.map(x => x.min)) : 0, hi = week ? Math.max(...week.days.map(x => x.max)) : 0;
+  const at = (t: number) => `${hi > lo ? ((t - lo) / (hi - lo)) * 100 : 50}%`;
+  return (
+    <dialog ref={dialog} className="week-weather" aria-labelledby="week-weather-title" onClick={e => { if (e.target === e.currentTarget) dialog.current?.close(); }}>
+      <div className="dialog-top">
+        <h2 id="week-weather-title">주간 날씨{week && <small>{week.place}</small>}</h2>
+        <button type="button" className="close" aria-label="닫기" onClick={() => dialog.current?.close()}>×</button>
+      </div>
+      {week === undefined && <p className="week-weather-note">날씨를 받아 오고 있어요.</p>}
+      {week === null && <p className="week-weather-note">지금은 날씨를 받아 오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>}
+      {week && <ol className="week-weather-days">
+        {week.days.map((x, i) => (
+          <li key={x.date} data-today={i === 0 || undefined}>
+            <b>{i === 0 ? '오늘' : i === 1 ? '내일' : WEEKDAY[new Date(`${x.date}T00:00:00`).getDay()]}</b>
+            <small>{Number(x.date.slice(5, 7))}.{Number(x.date.slice(8, 10))}</small>
+            <img src={`${ART}entrance-weather-icon-${ICON[x.sky] ?? 'cloudy'}-v1.webp`} alt="" draggable={false} />
+            <span>{x.sky}</span>
+            <em>{x.rain ? `${x.rain}%` : ''}</em>
+            <span className="week-weather-temp">
+              <i>{x.min}°</i>
+              <span className="week-weather-bar" aria-hidden><span style={{ left: at(x.min), right: `calc(100% - ${at(x.max)})` }} /></span>
+              <i>{x.max}°</i>
+            </span>
+          </li>
+        ))}
+      </ol>}
+    </dialog>
+  );
+}
+
+/** 날씨 안내판. 누르면 주간 날씨 창을 연다. 주간 예보는 처음 열 때 한 번만 받는다(미리보기와 상관없이 실제 예보) */
 export function WeatherBoard() {
   const { w } = useScene();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [week, setWeek] = useState<WeekWeather | null | undefined>(undefined);
+  const open = () => { dialog.current?.showModal(); if (week === undefined) void askWeek().then(setWeek); };
   return (<>
-    <span className="plan-board" role="img" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도` : '날씨 안내판'}>
+    <button type="button" className="plan-board" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도, 주간 날씨 보기` : '주간 날씨 보기'} onClick={open}>
       <img src={`${ART}entrance-weather-board-v1.webp`} alt="" draggable={false} />
       {w?.sky === '눈' && <img src={`${ART}entrance-weather-board-v1-snow.webp`} alt="" draggable={false} />}
-    </span>
+    </button>
+    <WeekDialog dialog={dialog} week={week} />
     {/* 종이 면: 안에서 불이 켜지는 아이보리 면으로 본다. 장면의 어둡기를 받지 않도록 안내판 밖에 같은 자리로 겹치고, 불 켜는 때에만 면이 빛난다 */}
     <span className="plan-board plan-board-face" aria-hidden>
       <span className="plan-board-light" />
