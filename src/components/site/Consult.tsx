@@ -2022,6 +2022,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
     ? nextCard(m, i)(m.result.type === 'look' ? { look: m.result.looks[0] } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
     : undefined;
+  /**
+   * 진열 · 찜으로 정한 상품컷은 대화가 지나가면 결과 카드에 새 버튼을 띄우지 않는다. 다시 손볼 때는 아래 「이어 말하기」(수선)로 잇는다 (2026-12-18 주인).
+   * 정한 결과가 마지막 말이면(뒤에 이어진 말이 없으면) 그 옷으로 할 일을 그대로 보인다
+   */
+  const settled = (m: Msg, i: number) => i < talk.msgs.length - 1 && m.by === 'dept' && m.result?.type === 'product' && (!!m.result.applied || !!m.result.held);
   /** 이어 말하기를 누르면 위에 열려 있던 물음은 닫고 다시 작업하는 흐름을 연다 */
   const rework = (n: Next) => { patch(t => ({ ...t, msgs: t.msgs.map(x => (x.by === 'stylist' && x.act && !x.act.done ? { ...x, act: { ...x.act, done: true } } : x)) })); n.run(); };
   const cardAct = (m: Msg, i: number): CardActions => {
@@ -3127,7 +3132,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     {
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone) || undefined}>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
-                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={nextCard(m, i)} /></div>
+                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={settled(m, i) ? () => [] : nextCard(m, i)} /></div>
                         {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
                         {/* 지난 결과를 다시 작업하는 흐름으로 잇는다 (마지막 말이면 결과의 버튼으로 바로 이어지므로 두지 않는다) */}
                         {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && (n => n && <button type="button" className="keep-btn" onClick={() => rework(n)}>이어 말하기</button>)(reworkOf(m, i))}
