@@ -95,7 +95,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜한 옷으로 진열해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
   : r.redone ? ['검수 기준에 조금 못 미쳐 다시 맡기신 사진이에요.'] : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -465,19 +465,15 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
 /** 결과의 옷 정보 값 (InfoSummary). ai: AI가 채운 칸의 키(category · option · 속성 키) */
 export type ProductForm = { name: string; seg: string; subtype: string; option: string; attrs: Record<string, string>; ai: string[] };
 
-/**
- * 결과의 옷 정보 요약: 옷 정보 서식의 세 탭(정보 / 색 · 소재 · 스타일 / 모양)을 세 열로 나란히 두고 채워진 값만 글자로 적는다.
- * 서식(탭 · 입력 칸)을 그대로 보이면 읽기 어려워 글자로 줄였다(2026-12-17 주인). AI가 채운 값은 글자 바탕을 달리한다
- */
-function InfoSummary({ f, category, notes, repair }: { f: ProductForm; category: [string, string][]; notes: [string, string][]; repair?: boolean }) {
-  const ai = new Set(f.ai), a = f.attrs;
-  const it = { id: 0, seg: f.seg, name: f.name, option: f.option, attrs: { ...a, subtype: f.subtype } } as unknown as Item;
-  const fields = stylingFields(it).filter(([k]) => k !== 'bag_strap');
+/** 옷 정보 서식의 색 · 소재 · 스타일 / 모양 탭에 들어가는 속성 행 [탭, [이름, 값, 키][]]. 값이 빈 행도 돌려준다 */
+function attrTabs(seg: string, subtype: string, a: Record<string, string>): [string, [string, string, string][]][] {
+  const it = { id: 0, seg, name: '', option: '', attrs: { ...a, subtype } } as unknown as Item;
+  // 분류를 고르지 않았으면(seg 없음) 분류마다 다른 칸은 없다
+  const fields = seg ? stylingFields(it).filter(([k]) => k !== 'bag_strap') : [];
   const isOpt = (k: string): k is OptionKey => k in ATTR_OPTIONS;
   const icon = (k: string) => isOpt(k) && ICON_KEYS.includes(k);
   type Row = [string, string, string];
-  const groups: [string, Row[]][] = [
-    ['정보', [...category.map(([k, v]): Row => [k, v, 'category']), ['옵션', f.option, 'option'], ['구매 사이즈', a.purchase_size ?? '', 'purchase_size']]],
+  return [
     ['색 · 소재 · 스타일', [
       ['색상', a.color ?? '', 'color'], ['포인트', a.point ?? '', 'point'], ['소재', a.material ?? '', 'material'],
       ...fields.filter(([k]) => !icon(k) && k !== 'detail').map(([k, l]): Row => [l, a[k] ?? '', k]),
@@ -485,24 +481,43 @@ function InfoSummary({ f, category, notes, repair }: { f: ProductForm; category:
     ]],
     ['모양', [['무늬', a.pattern ?? '', 'pattern'], ...fields.filter(([k]) => icon(k) || k === 'detail').map(([k, l]): Row => [l, a[k] ?? '', k])]],
   ];
+}
+
+/** 확인 전표의 옷 정보: 서식의 세 탭(정보 / 색 · 소재 · 스타일 / 모양)대로 나눈 채워진 행 (2026-12-18 주인) */
+export function infoTabRows(v: InfoValues): [string, [string, string][]][] {
+  const INFO = new Set(['이름', '분류', '색상 · 사이즈', '구매 사이즈', '마켓', '구매일']);
+  const tabs: [string, [string, string][]][] = [
+    ['정보', v.rows.filter(([k]) => INFO.has(k))],
+    ...attrTabs(v.seg, v.subtype, v.attrs).map(([t, rows]): [string, [string, string][]] => [t, rows.filter(([, x]) => x).map(([l, x]) => [l, x])]),
+  ];
+  return tabs.filter(([, rows]) => rows.length);
+}
+
+/**
+ * 결과의 옷 정보 요약: 옷 정보 서식의 세 탭(정보 / 색 · 소재 · 스타일 / 모양)을 세 열로 나란히 두고 채워진 값만 글자로 적는다.
+ * 서식(탭 · 입력 칸)을 그대로 보이면 읽기 어려워 글자로 줄였다(2026-12-17 주인). AI가 채운 값은 글자 바탕을 달리한다
+ */
+function InfoSummary({ f, category }: { f: ProductForm; category: [string, string][] }) {
+  const ai = new Set(f.ai), a = f.attrs;
+  type Row = [string, string, string];
+  const groups: [string, Row[]][] = [
+    ['정보', [...category.map(([k, v]): Row => [k, v, 'category']), ['옵션', f.option, 'option'], ['구매 사이즈', a.purchase_size ?? '', 'purchase_size']]],
+    ...attrTabs(f.seg, f.subtype, a),
+  ];
   return (
     <div className="info-sum">
       {groups.map(([title, rows]) => (xs => xs.length > 0 && <section key={title}>
         <h4>{title}</h4>
         <dl>{xs.map(([k, v, key]) => <div key={k}><dt>{k}</dt><dd><span data-by={ai.has(key) ? 'ai' : undefined} title={ai.has(key) ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
       </section>)(rows.filter(([, v]) => v)))}
-      {/* 맡길 때 적은 말: 한 줄씩 넓게. 수선은 바뀐 것이라 굵게 */}
-      {notes.length > 0 && <section data-wide>
-        <h4>{repair ? '바뀐 것' : '맡길 때 적은 말'}</h4>
-        <dl>{notes.map(([k, v]) => <div key={k}><dt>{k}</dt><dd><span data-by={repair ? 'change' : undefined}>{v}</span></dd></div>)}</dl>
-      </section>}
     </div>
   );
 }
 
 /**
- * 상품컷 결과. 첫 줄에 사진(수선은 원본 · 수선한 사진을 나란히), 둘째 줄에 옷 정보 요약(InfoSummary)과 맡길 때 적은 말(수선은 바뀐 것)을 둔다.
- * 수선의 바뀐 것(고친 점 · 다시 작업)은 굵게 쓴다. 옷 정보 값(form)이 없는 예전 결과는 새 옷이면 [사진] 옆에 행으로, 수선이면 칸 모양(info-view)으로 보인다.
+ * 상품컷 결과. 맡길 때의 단계대로 한 줄씩 옷 사진 · 옷 정보 요약(탭별 세 열) · 요청 사항을 둔다 (2026-12-18 주인).
+ * 수선도 같은 틀로, 첫 줄에 원본 · 수선한 사진을 나란히 두고 마지막 줄은 바뀐 것(고친 점 · 다시 작업, 굵게)이다.
+ * 옷 정보 값(form)이 없는 예전 결과는 새 옷이면 [사진] 옆에 행으로, 수선이면 칸 모양(info-view)으로 보인다.
  * AI(프레싱 룸)가 채운 값은 글자 바탕을 달리한다
  */
 function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; next: (sel?: Chosen) => Next[] }) {
@@ -511,32 +526,39 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
   const noteRows = notes.map(([k, v]): Row => [k, v, r.repair ? 'change' : 'me']);
   const rows: Row[] = [...r.attrs, ...noteRows];
   const view = (xs: Row[]) => <div className="info-view">{xs.map(([k, v, by]) => <div key={k} data-wide={by !== 'ai' && noteRows.some(([n]) => n === k) || undefined}>{k}<span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></div>)}</div>;
-  const info = r.form ? (
-    <div className="vc vc-info vc-wide"><InfoSummary f={r.form} category={['대분류', '중분류', '소분류'].map((k): [string, string] => [k, r.attrs.find(([l]) => l === k)?.[1] ?? ''])} notes={notes} repair={r.repair} /></div>
-  ) : r.before ? (
-    <div className="vc vc-info vc-wide">{view(rows)}</div>
-  ) : (
-    <div className="vc vc-info">
-      <dl className="hand-off-rows">{rows.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
-    </div>
-  );
+  const category = ['대분류', '중분류', '소분류'].map((k): [string, string] => [k, r.attrs.find(([l]) => l === k)?.[1] ?? '']);
+  const noteTitle = r.repair ? '바뀐 것' : '요청 사항';
   return (
     <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
-      {r.before ? (
-        <div className="verdict-rows">
-          <figure className="vc"><figcaption>원본</figcaption><img src={r.before} alt="원본 상품컷" /></figure>
-          <figure className="vc"><figcaption>수선한 사진</figcaption><img src={r.src} alt="수선한 상품컷" /></figure>
-          {info}
+      {r.form ? (
+        <div className="press-look">
+          {r.before ? (
+            <div className="press-step">
+              <p className="shot-side-title">옷 사진</p>
+              <div className="press-pair">
+                <figure><figcaption>원본 사진</figcaption><img src={r.before} alt="원본 상품컷" /></figure>
+                <figure><figcaption>수선한 사진</figcaption><img src={r.src} alt="수선한 상품컷" /></figure>
+              </div>
+            </div>
+          ) : <figure className="press-step"><figcaption className="shot-side-title">옷 사진</figcaption><img src={r.src} alt="상품컷" /></figure>}
+          <div className="press-step">
+            <p className="shot-side-title">옷 정보</p>
+            <InfoSummary f={r.form} category={category} />
+          </div>
+          {notes.length > 0 && <dl className="shot-asks" data-change={r.repair || undefined}><dt className="shot-side-title">{noteTitle}</dt>{notes.map(([k, v]) => <dd key={k}>{k !== noteTitle && <span>{k}</span>}<b>{v}</b></dd>)}</dl>}
         </div>
-      ) : r.form ? (
-        <div className="verdict-rows" data-single>
-          <figure className="vc"><img src={r.src} alt="상품컷" /></figure>
-          {info}
+      ) : r.before ? (
+        <div className="verdict-rows">
+          <figure className="vc"><figcaption>원본 사진</figcaption><img src={r.before} alt="원본 상품컷" /></figure>
+          <figure className="vc"><figcaption>수선한 사진</figcaption><img src={r.src} alt="수선한 상품컷" /></figure>
+          <div className="vc vc-info vc-wide">{view(rows)}</div>
         </div>
       ) : (
         <div className="verdict-cols">
           <figure className="vc"><img src={r.src} alt="상품컷" /></figure>
-          {info}
+          <div className="vc vc-info">
+            <dl className="hand-off-rows">{rows.map(([k, v, by]) => <div key={k}><dt>{k}</dt><dd><span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></dd></div>)}</dl>
+          </div>
         </div>
       )}
     </Tiles>

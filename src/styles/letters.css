@@ -573,15 +573,13 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .attr-tabbed .coord-edit :is(.color-palette legend b, .coord-chips legend small, .icon-picker legend small)::before { content: '('; }
 .attr-tabbed .coord-edit :is(.color-palette legend b, .coord-chips legend small, .icon-picker legend small)::after { content: ')'; }
 .attr-tabbed .coord-edit .color-palette legend b { color: var(--ink); }
-/* 결과의 옷 정보 요약 (InfoSummary): 서식의 세 탭을 세 열로 나란히(열마다 작은 제목과 한 줄에 하나씩), 맡길 때 적은 말은 아래 한 줄 전체. AI가 채운 값은 글자 바탕을 옅게 칠한다 */
+/* 결과 · 확인 전표의 옷 정보 요약 (InfoSummary): 서식의 세 탭을 세 열로 나란히(열마다 작은 제목과 한 줄에 하나씩). AI가 채운 값은 글자 바탕을 옅게 칠한다 */
 .info-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
-.info-sum section[data-wide] { grid-column: 1 / -1; }
 .info-sum h4 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
 .info-sum dl { margin: 0; display: grid; gap: 6px; }
 .info-sum dl > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; font-size: 13px; }
 .info-sum dt { color: var(--muted); }
 .info-sum dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
-.info-sum span[data-by=change] { font-weight: 600; }
 .info-sum span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
 .info-block .tab-info { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
 .press-edit .tab-info { grid-template-columns: minmax(0, 1fr); }
@@ -670,8 +668,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .card-rows dt { color: var(--muted); }
 .card-rows dd { margin: 0; }
 .card-rows s { color: var(--muted); }
-/* 작업실에서 온 진행 말풍선: 하는 일 한 줄 + 진행 막대. 결과가 오면 막대만 결과 말풍선 머리에 남는다 */
-.consult-final .work-say { gap: 2px; }
+/* 작업실에서 온 진행 말풍선: 하는 일 한 줄 + 진행 막대. 결과가 오면 막대만 결과 말풍선 위에 따로 남는다. 의뢰서처럼 회색 면이다 */
+.consult-final .reply-say.work-say { gap: 2px; background: color-mix(in srgb, var(--surface) 70%, transparent); }
 .consult-final .work-say .from-room { margin: 0; }
 .consult-final .work-say .working-text { margin: 0; display: grid; gap: 1px; }
 .work-say b { font-weight: 400; font-size: 13px; color: var(--ink); }
@@ -843,7 +841,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .photo-look .shot-title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; }
 .photo-look .shot-title b { font-weight: 500; }
-.photo-look .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
+:is(.photo-look, .press-look, .slip-look) .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
 .photo-look .shot-items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
 .shot-items li { border-bottom: 1px solid var(--line); }
 .shot-items button { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
@@ -865,8 +863,17 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .vc-info { flex: 0 1 320px; justify-content: flex-start; }
 /* 수선 결과: 첫 줄에 원본 · 수선한 사진, 둘째 줄에 두 사진 폭만큼 옷 정보(옷 정보 서식의 칸을 채운 모양)와 고친 점(굵게) */
 .verdict-rows { display: grid; grid-template-columns: repeat(2, 300px); gap: 8px; }
-/* 새 옷은 사진이 한 장이라 한 줄 가운데에 둔다 */
-.verdict-rows[data-single] > figure { grid-column: 1 / -1; justify-self: center; width: 300px; }
+/* 새 옷 상품컷 결과 · 확인 전표: 맡길 때의 단계대로 한 줄씩 옷 사진 · 옷 정보(탭별 세 열) · 요청 사항. 단계 제목은 착샷 결과(.shot-side-title)와 같은 결이다 (2026-12-18 주인) */
+.press-look { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; background: var(--paper); padding: 10px; }
+.press-step { min-width: 0; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.press-step > img, .press-pair img { width: 280px; aspect-ratio: 1; object-fit: contain; background: var(--white); }
+/* 수선 결과의 첫 줄: 원본 · 수선한 사진을 나란히, 사진마다 작은 제목 */
+.press-pair { display: flex; gap: 10px; }
+.press-pair figure { margin: 0; display: grid; gap: 4px; }
+.press-pair figcaption { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+/* 새 옷의 요청 사항은 보통 글씨, 수선의 바뀐 것은 굵게 */
+.shot-asks dd b { font-weight: 400; }
+.shot-asks[data-change] dd b { font-weight: 600; }
 .vc-wide { grid-column: 1 / -1; }
 .vc .hand-off-rows span[data-by=change] { font-weight: 600; color: var(--ink); }
 .vc-info .hand-off-rows { gap: 8px; font-size: 14px; }
@@ -1105,6 +1112,19 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .hand-off-rows[data-numbered] { counter-reset: answer; }
 .hand-off-rows[data-numbered] div { grid-template-columns: 92px 1fr; }
 .hand-off-rows[data-numbered] dt::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
+/* 단계별 확인 전표: 한 면 안에 단계마다 번호 단 작은 제목과 그 단계의 행 (2026-12-18 주인) */
+/* 단계별 확인 전표: 상품컷 결과(.press-look)와 같은 결. 단계마다 한 줄, 밑줄 단 작은 제목. 옷 정보는 서식의 탭별로 세 열 (2026-12-18 주인) */
+.slip-look { margin: 8px 0 6px; padding: 10px; background: var(--paper); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 520px; font-size: 13px; }
+.slip-step { min-width: 0; display: grid; gap: 8px; }
+.slip-step .slip-pics { margin: 0; }
+.slip-step .slip-pics img { width: 120px; height: 120px; object-fit: contain; border: 0; }
+.slip-step .slip-value { line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
+.slip-step .slip-pics + .slip-value { font-size: 11px; color: var(--muted); }
+.slip-step .info-sum dl > div { grid-template-columns: 76px minmax(0, 1fr); }
+.slip-step dl { margin: 0; display: grid; gap: 6px; }
+.slip-step dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
+.slip-step dt { color: var(--muted); }
+.slip-step dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 /* 내 코디 평가의 항목 (잘된 점 · 개선할 점 · 그 외) */
 .answer-part { margin-top: 10px; }
 .answer-part b { font-weight: 500; font-size: 13px; color: var(--wood); }

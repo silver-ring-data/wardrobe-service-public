@@ -130,7 +130,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       }
-      case 'pressing': return i.mode === 'repair' ? [['맡길 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['요청 사항', str(i.memo)]];
+      case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
         : i.mode === 'critique' ? [['코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question)]] : [];
@@ -303,6 +303,9 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   return [me, dispatch];
 }
 
+/** 상품컷 다시 작업의 고칠 사진: 처음부터(fresh)는 원본 사진, 이어서(continue)는 수선한 사진(수선) · 지금 상품컷(새 옷) */
+export const redoBase = (repair: boolean, how?: string) => how === 'continue' ? (repair ? '수선한 사진' : '지금 상품컷') : '원본 사진';
+
 /**
  * 의뢰 한 건이 대화에 놓이는 자리들. 다시 맡긴 의뢰(input.past)는 지난 결과를 그때 자리에 그대로 두고(redone),
  * 다시 맡긴 것은 그 시각에 새 의뢰서로 이어 보인다
@@ -311,7 +314,8 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
   const time = (iso: string) => new Date(iso).getTime();
   const past = Array.isArray(j.input.past) ? j.input.past as PastRound[] : [];
   if (!past.length) return [[time(j.created_at), msgsOf(j, nameOf, saved)]];
-  const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['메모', r.fix] : ['방법', '다시 맡기기']] : ([['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+  const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['메모', r.fix] : ['방법', '다시 맡기기']]
+    : ([j.kind === 'pressing' ? ['고칠 사진', redoBase(j.input.mode === 'repair', r.how)] : ['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
   const round = (k: number): [number, Msg[]] => {
     const last = k === past.length;
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
