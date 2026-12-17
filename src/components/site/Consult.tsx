@@ -2004,7 +2004,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             run: () => { iSaid(k === 'bought' ? '구매한 옷으로 진열해 주세요.' : '찜한 옷으로 진열해 주세요.'); void finishProduct(at, job, k === 'bought' ? 'apply' : 'hold'); },
           })),
           { label: '정보 수정', run: () => askAfter({ kind: 'edit', job, at }, '고칠 정보를 적어 주세요.', '정보를 고칠게요.') },
-          { label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 고칠까요? 맡기신 원본 사진에서 새로 만들거나, 지금 상품컷에서 이어서 고칠 수 있어요.', '상품컷을 다시 맡길게요.', redoStages(0)) },
+          { label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 고칠까요? 원본 사진에서 처음부터 고치거나, 새로 만든 사진에서 이어서 고칠 수 있어요.', '상품컷을 다시 맡길게요.', redoStages(0)) },
         ];
       }
       case 'review': return [];

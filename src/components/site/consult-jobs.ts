@@ -303,8 +303,8 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   return [me, dispatch];
 }
 
-/** 상품컷 다시 작업의 고칠 사진: 처음부터(fresh)는 원본 사진, 이어서(continue)는 수선한 사진(수선) · 지금 상품컷(새 옷) */
-export const redoBase = (repair: boolean, how?: string) => how === 'continue' ? (repair ? '수선한 사진' : '지금 상품컷') : '원본 사진';
+/** 상품컷 다시 작업의 고칠 사진: 처음부터(fresh)는 원본 사진, 이어서(continue)는 수선한 사진(수선) · 새로 만든 사진(새 옷) */
+export const redoBase = (repair: boolean, how?: string) => how === 'continue' ? (repair ? '수선한 사진' : '새로 만든 사진') : '원본 사진';
 
 /**
  * 의뢰 한 건이 대화에 놓이는 자리들. 다시 맡긴 의뢰(input.past)는 지난 결과를 그때 자리에 그대로 두고(redone),
