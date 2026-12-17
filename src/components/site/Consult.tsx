@@ -943,9 +943,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const [chatOpen, setChatOpen] = useState(false);
   // 새 옷 정보 서식 펼침 (「옷 정보를 넣을까요?」의 정보 넣기)
   // 한 번 정한 촬영 조건은 기억해 두었다가 다음에 「지난번처럼」으로 권한다 (Intercom의 속성 저장을 참고)
-  const [lastShot, setLastShot] = useState(DEFAULT_SHOT);
+  // 브라우저에 남겨 두어 새로 열어도 이어지고(2026-12-18 주인: 아이보리 스튜디오로 찍지 않았는데 지난 조건으로 보였다), 남은 것이 없으면 이 상담의 마지막 착용컷 조건을 쓴다.
+  // 둘 다 없으면 지난 조건을 보이지 않고 촬영 조건 서식부터 연다(기본값을 지난 조건처럼 보이지 않는다)
+  const [savedShot, setSavedShot] = useState<{ sum: string; opt: ShotOpt } | null>(null);
+  useEffect(() => { const o = readLS<ShotOpt | null>(KEYS.lastShot, null); if (o?.background) setSavedShot({ sum: shotSum(o), opt: o }); }, []);
   const feed = useRef<HTMLOListElement>(null);
   const talk: Talk = talks.find(t => t.id === openId) ?? { id: openId, title: '새 상담', updated: '방금', msgs: [] };
+  const talkShot = talk.msgs.findLast(m => m.by === 'dept' && m.result?.type === 'photo' && !!m.result.opt);
+  const pastShot = savedShot ?? (talkShot?.by === 'dept' && talkShot.result?.type === 'photo' && talkShot.result.opt ? { sum: shotSum(talkShot.result.opt), opt: talkShot.result.opt } : null);
+  const lastShot = pastShot ?? DEFAULT_SHOT;
+  const setLastShot = (o: { sum: string; opt: ShotOpt }) => { setSavedShot(o); writeLS(KEYS.lastShot, o.opt); };
 
   // 맡긴 요청과 저장한 말이 목록에 나타나면 브라우저에 붙여 둔 말을 지운다 (실제 상담이 같은 말을 다시 그린다)
   useEffect(() => {
@@ -1228,6 +1235,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
     if (d.flow === 'details' && k === 'mine') return '어떤 옷의 정보를 고칠까요?';
+    if (k === 'shot' && !pastShot) return '어떻게 찍어 드릴까요? 촬영 배경과 모델을 골라 주세요.';
     if ((k === 'change' || k === 'add') && addable(d).some(x => x !== 'more')) return '무엇을 바꾸거나 더할까요?';
     if (k === 'fill') {
       const what = d.flow === 'atelier' ? '넣을 옷' : '입힐 옷';
@@ -2648,7 +2656,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         <button type="button" onClick={() => answer('요청 사항은 없어요.', x => ({ ...x, etcDone: true }))}>없어요</button>
       </>;
       // 촬영 조건: 지난 조건을 풀어 쓴 목록 아래 「지난 조건 그대로 · 새로 정하기」. 새로 정하면 지난 값으로 채운 서식
-      case 'shot': return d.shotNew
+      case 'shot': return d.shotNew || !pastShot
         ? <ShotForm init={lastShot.opt} onDone={(v, opt) => answer(v, x => ({ ...x, shot: v, shotOpt: opt, shotNew: false }))} />
         : <>
           <dl className="hand-off-rows shot-last"><div className="shot-last-head"><dt>지난 조건</dt><dd /></div>{shotRows(lastShot.opt).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>

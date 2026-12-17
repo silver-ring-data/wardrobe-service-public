@@ -14,6 +14,8 @@ export const KEYS = {
   desk: 'maison-desk-v1',
   seen: 'maison-seen-v1',
   listView: 'maison-list-view-v1',
+  /** 컨시어지 착용컷의 지난 촬영 조건 (ShotOpt) */
+  lastShot: 'maison-last-shot-v1',
 } as const;
 
 const ACCOUNT_KEY = 'maison-account-v1';
