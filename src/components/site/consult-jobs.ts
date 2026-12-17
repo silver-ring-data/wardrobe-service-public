@@ -321,10 +321,15 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
     const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
       if (m.by !== 'dept') return m;
-      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product' || m.result.type === 'photo') ? { ...m.result, redone: true } : m.result;
+      // 그대로 쓰기로 고른 확인 필요 결과(how: use)는 「다시 맡김」이 아니라 「이 사진으로 정함」으로 남긴다
+      const used = !last && past[k].how === 'use' && m.result?.type === 'review';
+      const result = !last && m.result && (m.result.type === 'review' || m.result.type === 'product' || m.result.type === 'photo') ? { ...m.result, redone: true, ...(used ? { used: true } : {}) } : m.result;
       // 다시 맡긴 실패에는 다시 맡기기 버튼을 두지 않는다
       const retried = !last && m.failed ? { retried: true } : {};
-      return k === 0 ? { ...m, result, ...retried } : { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
+      if (k === 0) return { ...m, result, ...retried };
+      // 고른 사진: 새 의뢰가 아니므로 의뢰서 · 진행 말풍선 없이 결과만 그 아래에 둔다
+      if (past[k - 1].how === 'use') return { ...m, result, ...retried, viaSlip: true, picked: true, ask: [], sentAt: hm(past[k - 1].again) };
+      return { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
     });
     return [time(k === 0 ? j.created_at : past[k - 1].again), k === 0 ? msgs : msgs.filter(m => m.by !== 'me')];
   };

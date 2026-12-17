@@ -295,10 +295,11 @@ async function dropAttempts(job: Pick<AiJob, 'status' | 'result' | 'input'>, kee
 /**
  * 다시 맡기면 같은 작업의 결과를 비우고 다시 대기로 돌린다. 상담에서 지난 결과 말풍선이 사라지지 않도록
  * 그때의 결과를 여기에 남긴다. at은 그 결과가 도착한 때, again은 다시 맡긴 때, failed는 검수 불통과였는지.
+ * how가 use면 다시 맡긴 것이 아니라 검수 불통과 사진 중 하나를 그대로 쓰기로 고른 것이다(again은 고른 때).
  * error가 있으면 결과 없이 실패한 것이다(result는 빈 값, fix는 다시 맡기며 적은 메모).
  * 사진은 이 목록에 있는 동안 지우지 않고, 목록에서 밀려나거나 작업을 지울 때 지운다
  */
-export type PastRound = { at: string; again: string; failed: boolean; result: Record<string, unknown>; how: 'continue' | 'fresh'; fix: string; error?: string };
+export type PastRound = { at: string; again: string; failed: boolean; result: Record<string, unknown>; how: 'continue' | 'fresh' | 'use'; fix: string; error?: string };
 const PAST_MAX = 4;
 const pastRounds = (job: Pick<AiJob, 'input'>): PastRound[] => (Array.isArray(job.input.past) ? job.input.past as PastRound[] : []);
 /** 지난 결과 하나에 든 사진 경로 */
@@ -338,10 +339,16 @@ export async function acceptAttempt(id: number, index: number) {
   const r = job.result as ReviewFailedResult | null;
   const att = attemptsOf(job)[index];
   if (!r || !att) throw new JobError('고를 수 있는 사진이 없어요.');
+  if (job.kind !== 'look_image' && job.kind !== 'pressing') throw new JobError('사진을 고를 수 있는 의뢰가 아니에요.');
+  // 확인 필요 결과는 지난 결과로 남긴다. 상담에서 확인 필요 말풍선은 그 자리에 두고, 고른 사진은 그 아래 새 결과로 온다
+  const { past, gone } = keepRound(job, 'use', '');
+  const kept = { ...job, input: { ...job.input, past } };
+  const { error } = await (await db()).from('ai_jobs').update({ input: kept.input }).eq('id', id);
+  if (error) throw new JobError(archiveMessage('save', '의뢰 결과', error));
   if (job.kind === 'look_image') {
     await finishJob(id, { image: att.image, ...(r.comment ? { comment: r.comment } : {}), ...(r.title ? { title: r.title } : {}) }, 'accept');
-    await dropBase(job, att.image);
-  } else if (job.kind === 'pressing') {
+    await dropBase(kept, att.image);
+  } else {
     const clothesId = Number(job.input.clothes_id);
     if (isRepair(job)) {
       const { data: it, error } = await (await db()).from('clothes').select('seg,name,image').eq('id', clothesId).maybeSingle();
@@ -353,8 +360,10 @@ export async function acceptAttempt(id: number, index: number) {
       await finishJob(id, { ...staged, clothes_id: clothesId, applied: false }, 'accept');
     }
     // 진열은 하지 않고 확인 대기로 둔다. 주인이 이름·분류·속성을 보고(고치고) 「진열에 걸기」를 누른다
-  } else throw new JobError('사진을 고를 수 있는 의뢰가 아니에요.');
-  await dropAttempts(job, att.image);
+  }
+  // 시도한 사진은 지난 결과에 남아 있는 동안 지우지 않는다. 목록에서 밀려난 사진만 지운다
+  await dropAttempts(kept, att.image);
+  if (gone.length) await (await db()).files.remove(gone);
 }
 
 /**

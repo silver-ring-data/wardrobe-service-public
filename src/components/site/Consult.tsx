@@ -514,7 +514,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; groups?: [string, AskRow[], [string, AskRow[]][]?][]; picsAt?: number; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; picked?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -1677,9 +1677,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     redo: (how, fix, of) => {
       const at = now();
       const dept: Dept = of === 'photo' ? 'studio' : 'pressing';
-      if (how === 'use') return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at, text: '이 사진으로 쓸게요.' }, { by: 'stylist', at, text: of === 'photo' ? '이 사진으로 정리해 드렸어요. 갤러리에 저장하실 수 있어요.' : '이 상품컷으로 정리했어요. 정보를 확인하시면 진열해 드릴게요.' }] }));
-      const said = redoSaid(how, fix);
       const from = origin.current;
+      // 그대로 쓰기: 확인 필요 결과는 「그대로 씀」으로 남기고, 고른 사진을 내 말 아래 새 결과로 둔다 (실제 연결의 input.past와 같은 모양)
+      if (how === 'use') return patch(t => {
+        const x = from != null ? t.msgs[from] : undefined;
+        if (x?.by !== 'dept' || x.result?.type !== 'review') return t;
+        const r = x.result, src = r.attempts.at(-1)?.src ?? '';
+        const result: Result = of === 'photo' ? { type: 'photo', title: r.title, src, comment: '고르신 사진으로 정리했어요. 갤러리에 저장하실 수 있어요.' } : { type: 'product', title: r.title, src, shelf: '옷장', attrs: [] };
+        return { ...t, msgs: [...t.msgs.map((y, j): Msg => (j === from && y.by === 'dept' && y.result?.type === 'review' ? { ...y, result: { ...y.result, redone: true, used: true } } : y)),
+          { by: 'me', at, text: of === 'photo' ? '이 착용컷 그대로 쓸게요.' : '이 사진 그대로 쓸게요.' }, { ...x, at, sentAt: at, viaSlip: true, picked: true, ask: [], result }] };
+      });
+      const said = redoSaid(how, fix);
       // 지난 결과는 「다시 맡김」으로 남기고 새 의뢰를 아래에 붙인다
       patch(t => ({ ...t, msgs: [...t.msgs.map((x, j): Msg => (j === from && x.by === 'dept' && (x.result?.type === 'review' || x.result?.type === 'product' || x.result?.type === 'photo') ? { ...x, result: { ...x.result, redone: true } } : x)), { by: 'me', at, text: said }, { by: 'dept', at, dept, state: 'sent', from, repair: (x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), ask: [of === 'photo' ? ['고칠 방법', shotHow(how)] : ['고칠 사진', redoBase((x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), how)], ...(fix ? [['고칠 점', fix.replace(/\n/g, ' · ')] as AskRow] : [])] }] }));
     },
@@ -1725,10 +1733,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       const m = talk.msgs.findLast(x => x.by === 'dept' && x.job === job);
       // 검수에서 떨어진 사진은 마지막 시도, 확인 대기인 착용컷은 그 착용컷이 기준이다 (서버가 index를 그 착용컷으로 읽는다)
       const last = m?.by === 'dept' && m.result?.type === 'review' ? m.result.attempts.length - 1 : 0;
-      // 그대로 쓰기: 알림 줄이 아니라 대화로 주고받는다
-      if (how === 'use') return void call(acceptAttemptJob(job, last)).then(r => r.ok && patch(t => ({ ...t, msgs: [...t.msgs,
-        { by: 'me', at: now(), text: of === 'photo' ? '이 착용컷 그대로 쓸게요.' : '이 사진 그대로 쓸게요.' },
-        { by: 'stylist', at: now(), text: of === 'photo' ? '이 착용컷으로 준비해 둘게요.' : '이 사진으로 준비했어요. 정보를 확인하신 뒤 진열해 주세요.' }] })));
+      // 그대로 쓰기: 내 말을 먼저 저장하고 고른다. 확인 필요 말풍선은 그 자리에 남고, 고른 사진이 내 말 아래 새 결과로 온다 (consult-jobs.ts의 entriesOf).
+      // 새로 준비하는 일이 아니므로 redoing으로 기다리지 않는다
+      if (how === 'use') return void redoJob(() => acceptAttemptJob(job, last), of === 'photo' ? '이 착용컷 그대로 쓸게요.' : '이 사진 그대로 쓸게요.');
       void redoJob(() => of === 'photo' ? retryWithFixJob(job, fix, how === 'continue' ? last : undefined) : repressAiJob(job, fix || '검수 의견대로 고쳐 주세요', how === 'fresh'), said ?? redoSaid(how, fix), job);
     },
   };
@@ -3133,11 +3140,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   </div>}
                   {m.state === 'done' && m.result && (r => <>
                     {/* 진행 막대(대기 중 · 작업 중 · 완료)는 결과와 떼어 작업실 직원의 회색 말풍선 하나로 둔다. 결과는 같은 직원이 이어 말하므로 얼굴을 다시 달지 않는다 (2026-12-18 주인) */}
-                    <div className="bubble reply-say work-say" data-state="done">
+                    {/* 확인 필요에서 고른 사진(picked)은 새로 준비한 일이 아니라 진행 말풍선을 두지 않는다 */}
+                    {!m.picked && <div className="bubble reply-say work-say" data-state="done">
                       {roomFace(m)}
                       <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}</p>
                       {roomTrack(m)}
-                    </div>
+                    </div>}
                     {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
                     {
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone) || undefined}>
