@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { isGroupOnly, role, type Item } from '@/lib/wardrobe';
+import { kindOf } from '@/lib/attr-options';
 import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
 import { useRouter } from 'next/navigation';
@@ -42,8 +43,21 @@ type Zone = readonly [label: string, x: number, y: number, width: number, height
 
 /** 모자와 헤어 소품을 함께 담으면 헤어 소품은 모자 왼쪽에 둔다 */
 const HAIR_BESIDE: Zone = ['헤어 소품', 8, -7, 30, 16, 8];
-export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot }[]): Zone =>
-  slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE : fittingZones[slot];
+/**
+ * 발목까지 오는 하의(기장이 롱 · 맥시, 바지는 기장이 기본이거나 비어 있을 때)는 하의 칸을 신발 윗부분까지 늘리고,
+ * 상품컷 여백을 잘라 칸 높이를 채운다. 그대로 두면 바지가 칸 폭에 맞춰 작아져 밑단이 신발에 닿지 않는다(2026-12-18 주인)
+ */
+export const longBottom = (it: Item) => {
+  const len = String(it.attrs.length ?? '');
+  return len === '롱' || len === '맥시' || (kindOf(it) === 'pants' && (!len || len === '기본'));
+};
+const BOTTOM_LONG: Zone = ['하의', 27, 35, 46, 54, 4];
+export const zoneOf = (slot: FittingSlot, occupied: { slot: FittingSlot; items?: Item[] }[]): Zone =>
+  slot === 'hair' && occupied.some(o => o.slot === 'hat') ? HAIR_BESIDE
+  : slot === 'bottom' && occupied.find(o => o.slot === 'bottom')?.items?.some(longBottom) ? BOTTOM_LONG
+  : fittingZones[slot];
+/** 칸에 맞춰 상품컷 여백을 자를지: 스타킹 · 긴 하의는 칸 위에, 신발은 칸 아래에 붙인다 */
+export const trimOf = (slot: FittingSlot, it: Item) => slot === 'tights' || (slot === 'bottom' && longBottom(it)) ? 'top' as const : slot === 'shoes' ? 'bottom' as const : undefined;
 /** 전신 크기 틀을 잡을 때 쓰는 모든 자리 (옆으로 비킨 헤어 소품 자리 포함) */
 export const allZones: Zone[] = [...Object.values(fittingZones), HAIR_BESIDE];
 
@@ -186,7 +200,7 @@ function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api:
             {items.map((it, index) => (
               <li key={it.id} title={it.name} style={{ "--item-index": index, "--item-count": items.length, ...(slot === 'shoes' ? { "--shoe-cap": shoeCap(it) } : {}) } as CSSProperties}>
                 <button type="button" className="selected-open" data-detail={it.id} aria-haspopup="dialog" aria-label={it.name + ' 상세 보기'}
-                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} trim={slot === 'tights' ? 'top' : slot === 'shoes' ? 'bottom' : undefined} /></button>
+                  onClick={e => api.openDetail(it.id, e.currentTarget)}><FitPhoto it={it} trim={trimOf(slot, it)} /></button>
                 {!readOnly && <button type="button" className="selected-remove" aria-label={it.name + ' 코디에서 빼기'} onClick={() => api.toggleSelection(it.id)}>×</button>}
               </li>
             ))}
