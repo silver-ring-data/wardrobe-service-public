@@ -1984,8 +1984,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         // 진열을 마친 옷: 그 옷으로 이어서 할 수 있는 일
         if (r.applied) {
           const id = r.id;
-          if (!id || !items[id]) return [];
-          const mine: Attach = { kind: 'item', id, ids: [id], label: nm(id) || r.title, src: items[id].img };
+          // 리허설 · 예시는 옷장에 옷을 넣지 않으므로 결과의 이름과 상품컷으로 잇는다
+          if (live && (!id || !items[id])) return [];
+          const mine: Attach = id && items[id] ? { kind: 'item', id, ids: [id], label: nm(id) || r.title, src: items[id].img } : { kind: 'item', label: r.title, src: r.src };
           return [
             { label: '이 옷으로 코디', run: () => coordWith(mine.label, id, mine.src) },
             { label: '정보 수정', run: () => begin('details', `「${mine.label}」 정보를 고칠게요.`, [], { pick: { mine } }) },
