@@ -41,7 +41,7 @@ import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, DEPTS, ExtraChip, InfoForm, infoTabRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, DEPTS, ExtraChip, InfoForm, infoTabRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -391,6 +391,9 @@ const askGroups = (d: Draft): [string, AskRow[], [string, AskRow[]][]?][] => {
   // 옷 정보를 서식으로 적었으면 그 단계는 서식의 탭별로 다시 나눈다
   const info = stages.find(st => st.steps.includes('info'))?.label, at = groups.findIndex(([label]) => label === info);
   if (d.infoOpt && at >= 0) groups[at] = [groups[at][0], groups[at][1], infoTabRows(d.infoOpt)];
+  // 촬영 조건도 서식의 탭(촬영 배경 · 모델 · 헤어 · 포즈)별로 나눈다
+  const shot = stages.find(st => st.steps.includes('shot'))?.label, sat = groups.findIndex(([label]) => label === shot);
+  if (d.shotOpt && sat >= 0) groups[sat] = [groups[sat][0], groups[sat][1], shotTabs(d.shotOpt)];
   // 단계가 없는 행이 있으면 나누지 않는다 (행에 번호를 다는 예전 모양으로 보인다)
   return groups.every(([label]) => label) ? groups : [];
 };
@@ -2664,11 +2667,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         {noteAsk && <button type="button" onClick={openChat}>있어요</button>}
         <button type="button" onClick={() => answer('요청 사항은 없어요.', x => ({ ...x, etcDone: true }))}>없어요</button>
       </>;
-      // 촬영 조건: 지난 조건을 풀어 쓴 목록 아래 「지난 조건 그대로 · 새로 정하기」. 새로 정하면 지난 값으로 채운 서식
+      // 촬영 조건: 지난 조건을 서식의 탭별로 나눠 적은 목록 아래 「지난 조건 그대로 · 새로 정하기」. 새로 정하면 지난 값으로 채운 서식
       case 'shot': return d.shotNew || !pastShot
         ? <ShotForm init={lastShot.opt} onDone={(v, opt) => answer(v, x => ({ ...x, shot: v, shotOpt: opt, shotNew: false }))} />
         : <>
-          <dl className="hand-off-rows shot-last"><div className="shot-last-head"><dt>지난 조건</dt><dd /></div>{shotRows(lastShot.opt).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          <div className="shot-last"><div className="shot-side-title">지난 조건</div><TabSummary tabs={shotTabs(lastShot.opt)} /></div>
           <button type="button" className="strong" onClick={() => answer('지난 조건 그대로 찍어 주세요.', x => ({ ...x, shot: lastShot.sum, shotOpt: lastShot.opt }))}>지난 조건 그대로</button>
           <button type="button" onClick={() => answer('새로 정할게요.', x => ({ ...x, shotNew: true }))}>새로 정하기</button>
         </>;
@@ -2953,7 +2956,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.groups && m.groups.length > 0 ? <div className="slip-look">{m.groups.map(([label, rows, tabs], k) => <section key={label} className="slip-step">
                       <div className="shot-side-title">{label}</div>
                       {k === m.picsAt && <div className="slip-pics">{m.pics?.map((src, n) => <img key={n} src={src} alt="" />)}</div>}
-                      {tabs?.length ? <div className="info-sum">{tabs.map(([t, xs]) => <section key={t}><h4>{t}</h4><dl>{xs.map(([key, v]) => <div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl></section>)}</div>
+                      {tabs?.length ? <TabSummary tabs={tabs} />
                         : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>}
                     </section>)}</div>
                   : m.rows && m.rows.length > 0 && <dl className="hand-off-rows" data-numbered={m.step === 'confirm' || undefined}>{m.rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}

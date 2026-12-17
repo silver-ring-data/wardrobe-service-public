@@ -502,48 +502,42 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .opt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; background: var(--white); border: 1px solid var(--line); padding: 12px 14px; max-width: 560px; }
 .opt-form > label, :is(.info-block, .tab-info, .info-options) > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
 .opt-form > label.wide, :is(.info-block, .tab-info) > label.wide { grid-column: 1 / -1; }
-:is(.opt-form, .info-block, .tab-info, .info-options, .shot-how-grid) > label > :is(select, input), :is(.info-block, .tab-info) > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
+:is(.opt-form, .info-block, .tab-info, .info-options) > label > :is(select, input), :is(.info-block, .tab-info) > .field > select { border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
 .opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
 /* 새 옷 정보: 옷 정보 블록(흰 면)과 프레싱 룸에 전할 말 블록(한 톤 짙은 면)을 나눈다 */
 .opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; width: 100%; max-width: none; }
 /* 착용컷 촬영 조건: 배경 사진 카드 · 모델(얼굴 카드 → 가상 모델이면 얼굴 사진 → 체형 카드) · 헤어 · 앞머리 · 옆머리 선화 카드 · 포즈 선화 카드 */
-.opt-form.shot-opt { display: flex; flex-direction: column; gap: 10px; max-width: 620px; }
-.shot-models { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.consult-final .quick .shot-models button { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; font-size: 12px; }
-.shot-models button b { font-weight: 500; color: var(--ink); }
-.shot-models button small { font-size: 10.5px; color: var(--muted); line-height: 1.4; }
-.consult-final .quick .shot-models button[aria-pressed=true], .consult-final .quick .shot-faces-row button[aria-pressed=true], .consult-final .quick .shot-pics button[aria-checked=true] { border-color: var(--wood); background: var(--soft); }
-.shot-models button:disabled { opacity: .45; }
-.shot-faces-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
-.consult-final .quick .shot-faces-row button { flex: none; width: 84px; display: grid; gap: 3px; padding: 4px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; }
-.shot-faces-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--paper); }
-.shot-faces-row small { font-size: 10.5px; color: var(--muted); text-align: center; }
-.consult-final .msg-stylist .bubble .shot-faces-empty { margin: 0; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
-/* 그림 카드: 선화는 마스크로 글자색(--ink)을 칠해 테마를 따르고, 배경 사진은 그대로 놓는다 */
-.shot-pics { display: grid; gap: 4px; }
-.consult-final .msg-stylist .bubble .shot-pics-title { margin: 0; font-size: 10px; color: var(--muted); }
-.shot-pics-row { display: flex; flex-wrap: wrap; gap: 4px; }
-.consult-final .quick .shot-pics button { display: grid; gap: 3px; justify-items: center; padding: 4px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; }
-.shot-pics .pic { display: block; width: 44px; height: 44px; background: var(--ink); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
-.shot-pics img.pic { background: var(--paper); object-fit: cover; }
-.shot-pics .pic[data-empty] { background: var(--paper); }
-.shot-pics[data-group=bg] .pic { width: 84px; height: 63px; }
-.shot-pics[data-group=pose] .pic { width: 66px; height: 110px; }
-.shot-pics small { font-size: 10px; color: var(--muted); white-space: nowrap; }
-.shot-pics-pair { display: flex; gap: 20px; }
-.shot-how-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
-.shot-how-grid > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
-.shot-how-grid > label.wide { grid-column: 1 / -1; }
 .opt-form.shot-opt .strong { align-self: flex-end; }
-/* 촬영 조건 탭: 네 칸을 한 칸에 겹쳐(grid-area) 가장 큰 칸의 높이를 쓰고, 고르지 않은 칸은 감춘다 */
-.shot-panes { display: grid; }
-.shot-panes > .shot-pane { grid-area: 1 / 1; align-self: start; display: grid; gap: 8px; }
-
+/* 흰 면에 「칸 이름 | 고를 것」 줄을 쌓는다 (옷 정보 서식의 색 · 소재 · 스타일 · 모양 칸과 같은 모양) */
+.shot-panes { display: grid; border: 1px solid var(--line); background: var(--white); padding: 14px; }
+.shot-panes > .shot-pane { grid-area: 1 / 1; align-self: start; display: grid; gap: 10px; }
 .shot-panes:not([data-tab=bg]) > [data-pane=bg], .shot-panes:not([data-tab=model]) > [data-pane=model], .shot-panes:not([data-tab=hair]) > [data-pane=hair], .shot-panes:not([data-tab=pose]) > [data-pane=pose] { visibility: hidden; }
 .consult-final .quick .shot-opt .attr-tabs button { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
-/* 지난 촬영 조건 목록 (촬영 조건 물음) */
-.quick .shot-last { flex: 1 1 100%; margin: 0 0 4px; }
-.shot-last .shot-last-head dt { color: var(--ink); font-weight: 500; }
+.shot-opt .attr-tabs button:disabled { opacity: .4; cursor: default; }
+.shot-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: start; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.shot-row > legend { float: left; padding: 6px 0 0; font-size: 11px; color: var(--muted); }
+.shot-row > div { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.shot-opt .chip span { padding: 4px 10px; font-size: 11px; }
+.shot-opt .chip input:disabled + span { opacity: .45; cursor: default; }
+.shot-opt .chip small { font-size: inherit; }
+.shot-note { width: 280px; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 4px 2px; font-size: 12px; color: var(--ink); }
+/* 그림 카드: 모양 카드(.icon-option)처럼 모서리 없는 얇은 테두리. 선화는 마스크로 글자색(--ink)을 칠해 테마를 따르고, 배경 사진은 그대로 놓는다 */
+.shot-pics { display: flex; flex-wrap: wrap; gap: 4px; }
+.consult-final .quick .shot-pics button { display: grid; gap: 1px; justify-items: center; padding: 4px 2px 3px; border: 1px solid var(--line); border-radius: 0; background: var(--white); color: var(--ink); }
+.consult-final .quick :is(.shot-pics button[aria-checked=true], .shot-faces-row button[aria-pressed=true]) { border-color: var(--wood); background: var(--soft); }
+.shot-pics .pic { display: block; width: 44px; height: 44px; background: var(--ink); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
+.shot-pics img.pic { background: var(--paper); object-fit: cover; }
+.shot-pics .pic[data-empty] { display: grid; place-items: center; background: none; color: var(--muted); font-size: 12px; }
+.shot-pics[data-group=bg] .pic { width: 84px; height: 63px; }
+.shot-pics[data-group=pose] .pic { width: 66px; height: 110px; }
+.shot-pics small { font-size: 9.5px; color: var(--ink); white-space: nowrap; }
+.shot-faces-row { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; }
+.consult-final .quick .shot-faces-row button { flex: none; width: 72px; display: grid; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 0; background: var(--white); }
+.shot-faces-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--paper); }
+.shot-faces-row small { font-size: 9.5px; color: var(--ink); text-align: center; }
+.shot-faces-empty { padding-top: 5px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
+/* 지난 촬영 조건 (촬영 조건 물음): 옷 정보 요약처럼 탭별 열 */
+.quick .shot-last { flex: 1 1 100%; display: grid; gap: 8px; margin: 0 0 4px; padding: 12px 14px; border: 1px solid var(--line); background: var(--white); }
 /* 옷 정보 · 정보 수정 서식이 든 말풍선은 대화 칸 폭을 다 쓴다 */
 .consult-final .msg-stylist .bubble:has(.info-form, .press-edit-inline) { max-width: 100%; }
 .press-edit-inline { margin-top: 10px; }
@@ -586,6 +580,9 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .attr-tabbed .coord-edit .color-palette legend b { color: var(--ink); }
 /* 결과 · 확인 전표의 옷 정보 요약 (InfoSummary): 서식의 세 탭을 세 열로 나란히(열마다 작은 제목과 한 줄에 하나씩). AI가 채운 값은 글자 바탕을 옅게 칠한다 */
 .info-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; align-items: start; }
+/* 촬영 조건처럼 탭이 넷이면 네 열로 두고 칸 이름 폭을 줄인다 */
+.info-sum:has(> section:nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; }
+.info-sum:has(> section:nth-child(4)) dl > div { grid-template-columns: 44px minmax(0, 1fr); }
 .info-sum h4 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
 .info-sum dl { margin: 0; display: grid; gap: 6px; }
 .info-sum dl > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; font-size: 13px; }
@@ -851,7 +848,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .photo-look .shot-title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; }
 .photo-look .shot-title b { font-weight: 500; }
-:is(.photo-look, .press-look, .slip-look) .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
+:is(.photo-look, .press-look, .slip-look, .shot-last) .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
 .photo-look .shot-items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
 .shot-items li { border-bottom: 1px solid var(--line); }
 .shot-items button { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
@@ -859,6 +856,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-item-name { font-size: 13px; line-height: 1.4; }
 .shot-items button:hover .shot-item-name { text-decoration: underline; text-underline-offset: 3px; }
 .shot-items .shot-item-extra { padding: 8px 0; }
+.shot-asks-tabs { grid-column: 1 / -1; display: grid; gap: 8px; }
+.photo-look > .shot-asks { grid-column: 1 / -1; }
 .shot-asks { display: flex; flex-wrap: wrap; align-content: start; gap: 4px 16px; margin: 4px 0 0; }
 .shot-asks dt { flex-basis: 100%; }
 .shot-asks dd { margin: 0; font-size: 12px; line-height: 1.6; }

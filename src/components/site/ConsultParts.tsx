@@ -431,7 +431,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
     // 옷을 누르면 Styling room에서 바꿔 다시 찍는다. 갤러리에 싣기 전이면 확인 대기: 주인이 보고 저장하거나, 고칠 점을 적어 다시 맡긴다 (이슈 #289)
     case 'photo': {
       const worn = (r.ids ?? []).flatMap(id => wardrobe.find(w => w.id === id) ?? []);
-      const how = r.opt ? shotRows(r.opt) : [];
+      const how = r.opt ? shotTabs(r.opt) : [];
       const mark = r.redone ? <em className="review-mark">다시 맡김</em> : !r.saved && <em className="review-mark">확인 대기</em>;
       return (
         <Tiles title={<><b>{r.title}</b>{mark}</>} next={r.redone ? undefined : <NextRow next={next()} />}>
@@ -448,7 +448,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
                 {r.extras?.map((x, k) => <li key={'x' + k} className="shot-item-extra"><ExtraChip e={x} /></li>)}
               </ul>
             </div>
-            {how.length > 0 && <dl className="shot-asks"><dt className="shot-side-title">촬영 조건</dt>{how.map(([k, v]) => <dd key={k}><span>{k}</span>{v}</dd>)}</dl>}
+            {how.length > 0 && <div className="shot-asks-tabs"><div className="shot-side-title">촬영 조건</div><TabSummary tabs={how} /></div>}
             {r.memo && <dl className="shot-asks"><dt className="shot-side-title">요청 사항</dt><dd>{r.memo}</dd></dl>}
           </div>
         </Tiles>
@@ -575,60 +575,92 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
 export type ShotOpt = { model: string; body?: string; hair: string; bangs?: string; side?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
 
 /**
- * 촬영 조건을 서식의 탭(촬영 배경 · 모델 · 헤어 · 포즈)대로 묶어 풀어 쓴 행 [탭, 값] (확인 전표 · 지난 조건 · 착용컷 결과 · 의뢰서).
- * 묶음 안의 첫 칸은 값만, 나머지는 「앞머리 있음」처럼 칸 이름을 붙인다(값에 칸 이름이 들어 있으면 값만). 마네킹은 헤어 · 포즈를 묻지 않는다
+ * 촬영 조건을 서식의 탭(촬영 배경 · 모델 · 헤어 · 포즈)대로 나눈 채워진 행 [탭, [칸, 값][]] (지난 조건 · 확인 전표 · 착용컷 결과).
+ * 옷 정보의 infoTabRows와 같은 모양이라 TabSummary로 그린다. 마네킹은 헤어 · 포즈를 묻지 않는다
  */
-export function shotRows(o: ShotOpt): [string, string][] {
+export function shotTabs(o: ShotOpt): [string, [string, string][]][] {
   const label = <T extends { key: string; label: string }>(xs: readonly T[], k?: string) => xs.find(x => x.key === k)?.label ?? '';
   const manq = o.model === 'mannequin';
-  const style = o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : '';
-  const groups: [string, [string, string][]][] = [
+  const tabs: [string, [string, string][]][] = [
     ['촬영 배경', [['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)]]],
-    ['모델', [['얼굴', `${label(LOOK_MODELS, o.model)}${style ? ` (${style})` : ''}`], ['체형', label(BODIES, manq ? 'standard' : o.body ?? 'me')]]],
-    ['헤어', manq ? [] : [['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['옆머리', o.side && o.side !== 'auto' ? label(SIDES, o.side) : '']]],
+    ['모델', [['얼굴', label(LOOK_MODELS, o.model)], ['얼굴 사진', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''], ['체형', label(BODIES, manq ? 'standard' : o.body ?? 'me')]]],
+    ['헤어', manq ? [] : [['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair).replace(/\s*\(.*\)$/, '')], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['옆머리', o.side && o.side !== 'auto' ? label(SIDES, o.side) : '']]],
     ['포즈', manq ? [] : [['포즈', label(POSES, o.pose ?? 'stand')]]],
   ];
-  return groups.map(([g, rows]): [string, string] => [g, rows.filter(([, v]) => v).map(([k, v], i) => (i === 0 || v.includes(k) ? v : `${k} ${v}`)).join(', ')]).filter(([, v]) => v);
+  return tabs.map(([t, rows]): [string, [string, string][]] => [t, rows.filter(([, v]) => v)]).filter(([, rows]) => rows.length);
+}
+/**
+ * 촬영 조건을 탭마다 한 줄로 줄인 행 [탭, 값] (의뢰서 · 요약 글). 탭 안의 첫 칸은 값만, 나머지는 「앞머리 있음」처럼 칸 이름을 붙인다(값에 칸 이름이 있으면 값만)
+ */
+export function shotRows(o: ShotOpt): [string, string][] {
+  return shotTabs(o).map(([t, rows]): [string, string] => [t, rows.map(([k, v], i) => (i === 0 || v.includes(k) ? v : `${k} ${v}`)).join(', ')]);
 }
 export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).join(' · ');
 
-/**
- * 착용컷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
- * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델(얼굴 · 체형) · 헤어 · 포즈 탭으로 나눈다. 배경 · 헤어 · 앞머리 · 옆머리 · 포즈는 그림 카드로 고른다.
- * 마네킹은 표준 체형으로 두고 헤어 · 포즈 탭을 막는다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
- */
+/** 탭별로 나눈 행을 탭마다 한 열로 나란히 적는다 (옷 정보 · 촬영 조건이 같이 쓴다) */
+export function TabSummary({ tabs }: { tabs: [string, [string, string][]][] }) {
+  return (
+    <div className="info-sum">
+      {tabs.map(([t, rows]) => <section key={t}><h4>{t}</h4><dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>)}
+    </div>
+  );
+}
+
 type ShotGroup = 'bg' | 'hair' | 'bangs' | 'side' | 'pose';
 /** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null */
 const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v1.webp`;
 
+/** 촬영 조건 한 칸: 왼쪽에 칸 이름, 오른쪽에 고를 것 (옷 정보 서식의 색 · 소재 · 스타일 · 모양 칸과 같은 모양) */
+function ShotRow({ title, children }: { title: string; children: React.ReactNode }) {
+  return <fieldset className="shot-row"><legend>{title}</legend><div>{children}</div></fieldset>;
+}
+
 /**
- * 촬영 조건 그림 카드 한 줄. 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
- * 그림이 없는 선택지는 빈 칸에 글자만 둔다. 괄호 속 풀이는 카드에서 빼고 마우스를 올리면 보인다
+ * 그림 카드 한 줄 (옷 정보 서식의 모양 카드와 같은 모양). 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
+ * 그림이 없는 선택지(자동 · 직접 적기)는 「선택 안 함」 카드처럼 줄표를 둔다. 괄호 속 풀이는 카드에서 빼고 마우스를 올리면 보인다
  */
 function ShotPics({ title, group, kind, list, value, onPick }: {
   title: string; group: ShotGroup; kind: 'line' | 'photo';
   list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void;
 }) {
   return (
-    <div className="shot-pics" data-group={group} role="radiogroup" aria-label={title}>
-      <p className="shot-pics-title">{title}</p>
-      <div className="shot-pics-row">
+    <ShotRow title={title}>
+      <span className="shot-pics" data-group={group} role="radiogroup" aria-label={title}>
         {list.map(o => {
           const src = shotArt(group, o.key);
           return (
             <button key={o.key} type="button" role="radio" aria-checked={value === o.key} title={o.label} onClick={() => onPick(o.key)}>
-              {!src ? <span className="pic" data-empty /> : kind === 'line'
+              {!src ? <span className="pic" data-empty>–</span> : kind === 'line'
                 ? <span className="pic" style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }} />
                 : <img className="pic" src={src} alt="" loading="lazy" />}
               <small>{o.label.replace(/\s*\(.*\)$/, '')}</small>
             </button>
           );
         })}
-      </div>
-    </div>
+      </span>
+    </ShotRow>
   );
 }
 
+/** 글자 선택지 한 줄 (옷 정보 서식의 계절 · 용도 칩과 같은 모양). 하나만 고른다 */
+function ShotChips({ title, name, list, value, onPick, off }: {
+  title: string; name: string; list: readonly { key: string; label: string; disabled?: boolean }[]; value: string; onPick: (k: string) => void; off?: boolean;
+}) {
+  return (
+    <ShotRow title={title}>
+      {list.map(o => (
+        <label key={o.key} className="chip"><input type="radio" name={name} checked={value === o.key} disabled={off || o.disabled} onChange={() => onPick(o.key)} />
+          <span>{o.label}{o.disabled && <small> · 준비 중</small>}</span></label>
+      ))}
+    </ShotRow>
+  );
+}
+
+/**
+ * 착용컷 촬영 조건. 옷 정보 서식처럼 위에 글자 탭(촬영 배경 · 모델 · 헤어 · 포즈), 아래 흰 면에 「칸 이름 | 고를 것」 줄을 둔다.
+ * 모델은 얼굴(가상 모델이면 얼굴 보관함 사진을 바로 아래에서 고른다)과 체형, 헤어는 헤어 · 앞머리 · 옆머리.
+ * 마네킹은 표준 체형으로 두고 헤어 · 포즈 탭을 막는다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
+ */
 export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>(init?.model ?? 'face');
   const [face, setFace] = useState(init?.face ?? '');
@@ -649,56 +681,39 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const opt = (): ShotOpt => ({ model, ...(!manq && body === 'standard' ? { body } : {}), hair, ...(bangs !== 'auto' ? { bangs } : {}), ...(side !== 'auto' ? { side } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   const [tab, setTab] = useState<'bg' | 'model' | 'hair' | 'pose'>('bg');
+  const styleOf = (k?: string) => FACE_STYLES.find(x => x.key === k)?.label;
   return (
-    <div className="opt-form shot-opt">
-      {/* 촬영 배경 · 모델 · 헤어 · 포즈를 글자 탭으로 나눈다. 네 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
+    <div className="opt-form info-form shot-opt">
+      {/* 탭 네 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
       <div className="attr-tabs" role="tablist" aria-label="촬영 조건 나누기">
         {([['bg', '촬영 배경'], ['model', '모델'], ['hair', '헤어'], ['pose', '포즈']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={manq && (k === 'hair' || k === 'pose')} title={manq && (k === 'hair' || k === 'pose') ? '매장 마네킹은 고르지 않아요' : undefined} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
       <div className="shot-panes" data-tab={tab}>
-      <div className="shot-pane" data-pane="bg">
-        <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} />
-        <div className="shot-how-grid">
-        <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
-        {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+        <div className="shot-pane" data-pane="bg">
+          <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} />
+          {bg === 'custom' && <ShotRow title="배경 설명"><input className="shot-note" value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></ShotRow>}
+          <ShotChips title="시간대" name="shot-time" list={SHOT_TIMES} value={time} onPick={setTime} />
         </div>
-      </div>
-      <div className="shot-pane" data-pane="model">
-        <div className="shot-pics">
-          <p className="shot-pics-title">얼굴</p>
-          <div className="shot-models">{LOOK_MODELS.map(m => (
-            <button key={m.key} type="button" aria-pressed={model === m.key} disabled={'disabled' in m} onClick={() => setModel(m.key)}>
-              <b>{m.label}</b><small>{m.note}</small>
+        <div className="shot-pane" data-pane="model">
+          <ShotChips title="얼굴" name="shot-model" list={LOOK_MODELS} value={model} onPick={setModel} />
+          {/* 가상 모델이면 얼굴 보관함의 얼굴을 바로 아래에서 고른다 */}
+          {model === 'face' && <ShotRow title="얼굴 사진">{library.length ? <span className="shot-faces-row">{library.map(f => (
+            <button key={f.image} type="button" aria-pressed={face === f.image} title={styleOf(f.style)} onClick={() => setFace(f.image)}>
+              <img src={f.src} alt="" loading="lazy" /><small>{styleOf(f.style)}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
             </button>
-          ))}</div>
+          ))}</span> : <span className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</span>}</ShotRow>}
+          <ShotChips title="체형" name="shot-body" list={BODIES} value={manq ? 'standard' : body} onPick={setBody} off={manq} />
         </div>
-        {/* 가상 모델이면 얼굴 보관함의 얼굴을 바로 아래에서 고른다 */}
-        {model === 'face' && (library.length ? <div className="shot-faces-row">{library.map(f => (
-          <button key={f.image} type="button" aria-pressed={face === f.image} title={FACE_STYLES.find(x => x.key === f.style)?.label} onClick={() => setFace(f.image)}>
-            <img src={f.src} alt="" loading="lazy" /><small>{FACE_STYLES.find(x => x.key === f.style)?.label}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
-          </button>
-        ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
-        <div className="shot-pics">
-          <p className="shot-pics-title">체형</p>
-          <div className="shot-models">{BODIES.map(b => (
-            <button key={b.key} type="button" aria-pressed={manq ? b.key === 'standard' : body === b.key} disabled={manq} onClick={() => setBody(b.key)}>
-              <b>{b.label}</b><small>{b.note}</small>
-            </button>
-          ))}</div>
+        <div className="shot-pane" data-pane="hair">
+          <ShotPics title="헤어" group="hair" kind="line" list={HAIRS} value={hair} onPick={setHair} />
+          <ShotPics title="앞머리" group="bangs" kind="line" list={BANGS} value={bangs} onPick={setBangs} />
+          <ShotPics title="옆머리" group="side" kind="line" list={SIDES} value={side} onPick={setSide} />
         </div>
-      </div>
-      <div className="shot-pane" data-pane="hair">
-      <ShotPics title="헤어" group="hair" kind="line" list={HAIRS} value={hair} onPick={setHair} />
-      <div className="shot-pics-pair">
-        <ShotPics title="앞머리" group="bangs" kind="line" list={BANGS} value={bangs} onPick={setBangs} />
-        <ShotPics title="옆머리" group="side" kind="line" list={SIDES} value={side} onPick={setSide} />
-      </div>
-      </div>
-      <div className="shot-pane" data-pane="pose">
-        <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} />
-      </div>
+        <div className="shot-pane" data-pane="pose">
+          <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} />
+        </div>
       </div>
       <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
     </div>
