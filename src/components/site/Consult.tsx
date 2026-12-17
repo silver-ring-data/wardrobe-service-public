@@ -78,9 +78,9 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   // 첫 사진으로 상품컷을 만들고, 더한 사진(사이즈표 · 다른 각도)은 정보를 채우는 데 참고한다
   // 프레싱 룸에 요청할 점은 마지막에 한 번만 묻는다
   pressing: { label: '옷 추가', dept: 'pressing', need: ['source', 'info', 'etc'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
-  repair: { label: '수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
+  repair: { label: '옷 수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
   // 옷의 정보(이름 · 분류 · 사이즈 · 색 · 소재)만 고친다. 상품컷의 모양을 바꾸는 수선과 달리 작업실에 맡기지 않고 바로 저장한다
-  details: { label: '옷장 정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
+  details: { label: '옷 정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
   // 점검 목적(계절 · 쓰임 · 전체)에 맞게 옷장을 돌아보고 다음을 제안받는다. 스타일링 아틀리에가 옷장 기록 숫자와 함께 보고, 답은 담당이 편지로 전한다
   checkup: { label: '옷장 점검', dept: 'atelier', need: ['focus', 'etc'], opt: [], ex: '이번 계절 옷장 한번 봐 주세요' },
 };
@@ -93,7 +93,7 @@ const NOTE_EXAMPLE: Partial<Record<FlowKey, string>> = {
 };
 /** 상담 목록 수첩의 칸: 상담 목록 · 모든 상담에서 받은 결과 */
 const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
-/** 처음 기능 메뉴: 맡을 작업실마다 한 열, 무대의 문 순서(프레싱 룸 · 아틀리에 · 스튜디오 · 상담실)대로. 옷장 정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 열에 둔다 */
+/** 처음 기능 메뉴: 맡을 작업실마다 한 열, 무대의 문 순서(프레싱 룸 · 아틀리에 · 스튜디오 · 상담실)대로. 옷 정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 열에 둔다 */
 const FLOW_GROUPS: { dept: Dept; keys: FlowKey[] }[] = [
   { dept: 'pressing', keys: ['pressing', 'repair', 'details'] },
   { dept: 'atelier', keys: ['atelier', 'critique', 'checkup'] },
@@ -409,7 +409,7 @@ function infoRows(d: Draft): AskRow[] {
 type Stage = { label: string; steps: StepKind[] };
 /** 다시 작업의 단계: 수선과 같은 결로 고칠 사진(착샷은 고칠 방법) → 고칠 점 → 확인. n은 지금 묻는 단계 */
 const redoStages = (n: number, shot = false): StageMark[] => ([shot ? '고칠 방법' : '고칠 사진', '고칠 점', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
-/** 옷장 정보 수정의 단계: 고칠 옷 → 고칠 정보 → 확인. n은 지금 묻는 단계 */
+/** 옷 정보 수정의 단계: 고칠 옷 → 고칠 정보 → 확인. n은 지금 묻는 단계 */
 const detailStages = (n: number): StageMark[] => (['고칠 옷', '고칠 정보', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
 /** 착샷 다시 작업의 방법 이름 (확인 전표 · 의뢰서에 같이 쓴다) */
 const shotHow = (how?: string) => how === 'fresh' ? '처음부터 다시 (배경 · 장소는 그대로)' : how === 'use' ? '이 사진 그대로 쓰기' : '이 착샷에서 이어서';
@@ -427,7 +427,7 @@ const stagesOf = (d: Draft): Stage[] => {
     pressing: [{ label: '옷 사진', steps: ['source', 'more'] }, { label: '옷 정보', steps: ['info'] }, { label: '요청 사항', steps: ['etc'] }],
     repair: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 점', steps: ['note'] }],
     shotfix: [{ label: '고칠 착샷', steps: ['pickshot'] }, { label: '고칠 점', steps: ['note'] }],
-    // 옷장 정보 수정은 맡기지 않고 서식에서 바로 저장한다: 고칠 옷을 고르면 고칠 정보 서식이 열리고, 저장하면 바뀐 칸을 확인받는다 (확인 전표 대신)
+    // 옷 정보 수정은 맡기지 않고 서식에서 바로 저장한다: 고칠 옷을 고르면 고칠 정보 서식이 열리고, 저장하면 바뀐 칸을 확인받는다 (확인 전표 대신)
     details: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 정보', steps: [] }, { label: '확인', steps: [] }],
     checkup: [{ label: '점검 목적', steps: ['focus'] }, { label: '요청 사항', steps: ['etc'] }],
   };
@@ -1176,7 +1176,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const OCCASIONS = ['출근', '면접', '데이트', '하객', '모임', '여행', '주말', '저녁', '전시회', '결혼식'];
   const topic = (d: Draft) => d.flow === 'atelier' ? `${d.scene.find(x => OCCASIONS.includes(x)) ?? ''} 코디 상담`.trim()
     : d.flow === 'studio' ? '착샷 상담' : d.flow === 'critique' ? '코디 평가' : d.flow === 'private' ? `${d.cands[0]?.label ?? ''} 구매 상담`.trim()
-    : d.flow === 'pressing' ? '옷 추가' : d.flow === 'details' ? '옷장 정보 수정' : d.flow === 'checkup' ? '옷장 점검' : d.flow === 'shotfix' ? '착샷 수정' : '수선 상담';
+    : d.flow === 'pressing' ? '옷 추가' : d.flow === 'details' ? '옷 정보 수정' : d.flow === 'checkup' ? '옷장 점검' : d.flow === 'shotfix' ? '착샷 수정' : '옷 수선';
   const autoTitle = (t: Talk, d: Draft) => t.title === '새 상담' || /^(코디 상담|구매 상담)$/.test(t.title) ? topic(d) : t.title;
 
   /** 초안의 다음 물음: 고른 「더할 것」 → 꼭 필요한 빈 칸 → 확인 */
