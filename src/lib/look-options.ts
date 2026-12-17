@@ -34,6 +34,14 @@ export const HAIRS = [
 ] as const;
 export type Hair = (typeof HAIRS)[number]['key'];
 export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
+/** 앞머리. 자동이면 담지 않고 작업자가 헤어에 맞춘다 (2026-12-18 주인) */
+export const BANGS = [
+  { key: 'auto', label: '자동' },
+  { key: 'yes', label: '있음', prompt: '이마를 덮는 자연스러운 앞머리가 있다' },
+  { key: 'no', label: '없음', prompt: '앞머리 없이 이마를 드러낸다' },
+] as const;
+export type Bangs = (typeof BANGS)[number]['key'];
+export const isBangs = (v: string): v is Bangs => BANGS.some(b => b.key === v);
 
 /** 착용컷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
 export const BACKGROUNDS = [

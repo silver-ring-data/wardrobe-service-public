@@ -18,7 +18,7 @@ import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, timePrompt } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, BANGS, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, timePrompt } from '../../src/lib/look-options';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
@@ -620,7 +620,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착용컷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; bangs?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
@@ -1278,6 +1278,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
         : `${sheets.length + 1}번 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
       body ? `체형은 ${body}에 맞춘 자연스러운 비율.` : '자연스러운 표준 체형.',
       hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
+      (b => b && 'prompt' in b ? `앞머리: ${b.prompt}.` : '')(BANGS.find(x => x.key === job.input.bangs)),
     ].join(' ');
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,

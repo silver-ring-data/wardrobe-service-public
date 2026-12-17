@@ -4,7 +4,7 @@
 import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
-import { BACKGROUNDS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES } from '@/lib/look-options';
+import { BACKGROUNDS, BANGS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES } from '@/lib/look-options';
 import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
@@ -571,14 +571,14 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
 }
 
 /** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
-export type ShotOpt = { model: string; hair: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
+export type ShotOpt = { model: string; hair: string; bangs?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
 
 /** 촬영 조건을 풀어 쓴 행 [항목, 값] (확인 전표 · 지난 조건 목록) */
 export function shotRows(o: ShotOpt): [string, string][] {
   const label = <T extends { key: string; label: string }>(xs: readonly T[], k?: string) => xs.find(x => x.key === k)?.label ?? '';
   return ([
     ['모델', label(LOOK_MODELS, o.model)], ['얼굴', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''],
-    ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
+    ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
     ['포즈', label(POSES, o.pose ?? 'stand')], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)],
   ] as [string, string][]).filter(([, v]) => v);
 }
@@ -592,6 +592,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const [model, setModel] = useState<string>(init?.model ?? 'face');
   const [face, setFace] = useState(init?.face ?? '');
   const [hair, setHair] = useState<string>(init?.hair ?? 'auto');
+  const [bangs, setBangs] = useState<string>(init?.bangs ?? 'auto');
   const [bg, setBg] = useState<string>(init?.background ?? 'studio');
   const [bgNote, setBgNote] = useState(init?.background_note ?? '');
   const [pose, setPose] = useState<string>(init?.pose ?? 'stand');
@@ -601,7 +602,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   useEffect(() => { getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, []);
   const library = faces?.library ?? [];
   const faceStyle = library.find(f => f.image === face)?.style;
-  const opt = (): ShotOpt => ({ model, hair, background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
+  const opt = (): ShotOpt => ({ model, hair, ...(bangs !== 'auto' ? { bangs } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   const [tab, setTab] = useState<'bg' | 'model' | 'look'>('bg');
   return (
@@ -633,6 +634,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
       ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
       <div className="shot-how-grid">
         <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
+        <label>앞머리<select value={bangs} onChange={e => setBangs(e.target.value)}>{BANGS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
         <label>포즈<select value={pose} onChange={e => setPose(e.target.value)}>{POSES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
       </div>
       </div>
