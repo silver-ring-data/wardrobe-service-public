@@ -237,7 +237,7 @@ const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리',
 /** 다시 적으면 바뀌는 더할 것 (이미 적었으면 변경에 나온다) */
 const OPT_CHANGE = new Set<StepKind>(['fill', 'shot', 'product', 'info']);
 /** 「내용 추가 및 수정」에서 다시 고를 수 있는 꼭 물을 칸 (그 칸을 비우고 다시 묻는다) */
-const EDIT_LABEL: Partial<Record<StepKind, string>> = { buy: '구매 목적', bmind: '지금 마음', bworry: '걸리는 점', purpose: '용도', scene: '입을 자리', base: '넣을 옷', fill: '채우기', etc: '요청 사항', shot: '촬영 조건', look: '입힐 코디', source: '사진', info: '텍스트 정보', mine: '고칠 옷', note: '고칠 점', pickshot: '고칠 착샷' };
+const EDIT_LABEL: Partial<Record<StepKind, string>> = { buy: '구매 목적', bmind: '지금 마음', bworry: '걸리는 점', purpose: '용도', scene: '입을 자리', base: '넣을 옷', fill: '채우기', etc: '요청 사항', shot: '촬영 조건', look: '입힐 코디', source: '사진', info: '텍스트 정보', mine: '고칠 옷', note: '고칠 점', pickshot: '고칠 착샷', focus: '점검 목적' };
 /** 더할 것 버튼을 눌렀을 때 내 말풍선에 남는 말 */
 const OPT_SAY: Partial<Record<StepKind, string>> = { fill: '나머지 자리를 정할게요.', base: '꼭 넣고 싶은 옷이 있어요.', shot: '촬영 조건을 정할게요.', cand: '다른 후보도 있어요.', product: '추가 정보를 적을게요.', ref: '같은 옷으로 보이는 글이 있어요.', info: '정보를 적을게요.', more: '사진을 더 붙일게요.' };
 /** 입을 자리: 대표 행사만 버튼으로, 나머지는 메모로 적는다. 날씨는 앱이 날짜 · 장소로 찾는다(src/lib/weather.ts) */
@@ -358,8 +358,12 @@ function etcRow(d: Draft): AskRow[] {
 const ROW_STEP: Record<string, StepKind> = {
   용도: 'purpose', 날짜: 'scene', 일정: 'scene', 행사: 'scene', 장소: 'scene', 메모: 'scene', 날씨: 'scene', 코디: 'look', '예시 옷': 'look', '넣을 옷': 'base', '없는 옷': 'base', 채우기: 'fill',
   '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '옷 사진': 'source', '맡길 옷': 'source', '고칠 옷': 'mine', 후보: 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy', '바꿀 옷': 'bkind', '찾는 옷': 'bkind',
-  '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '상품 정보': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착샷': 'pickshot',
+  '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '사려는 까닭': 'buy', '상품 정보': 'product', '옷 메모': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착샷': 'pickshot',
+  // 촬영 조건을 칸별로 적은 행 (shotRows)
+  모델: 'shot', 얼굴: 'shot', 헤어: 'shot', 배경: 'shot', 포즈: 'shot', 시간대: 'shot',
 };
+/** 행 이름의 물음. 후보가 여럿일 때의 「후보 2 메모」는 추가 정보와 같은 자리다 */
+const rowStep = (k: string): StepKind | undefined => ROW_STEP[k] ?? (/^후보 \d+ 메모$/.test(k) ? 'product' : undefined);
 /** 여쭤 모은 칸을 물어본 순서대로 늘어놓고, 행마다 그 물음이 속한 단계(stagesOf)의 번호를 단다 */
 const rankedRows = (d: Draft) => {
   const stages = stagesOf(d), order = stages.flatMap(st => st.steps);
@@ -367,7 +371,7 @@ const rankedRows = (d: Draft) => {
   const info = new Set(d.infoOpt?.rows.map(([k]) => k));
   // 여기 없는 행은 바로 앞 행에 붙어 다닌다
   let prev = 0;
-  const ranked = rawRows(d).map((row, i) => { const k = order.indexOf(info.has(row[0]) ? 'info' : ROW_STEP[row[0]]); prev = k < 0 ? prev : k; return { row, i, r: prev }; });
+  const ranked = rawRows(d).map((row, i) => { const k = order.indexOf(info.has(row[0]) ? 'info' : rowStep(row[0])!); prev = k < 0 ? prev : k; return { row, i, r: prev }; });
   return ranked.sort((a, b) => a.r - b.r || a.i - b.i).map(x => ({ row: x.row, stage: stages.findIndex(st => st.steps.includes(order[x.r])) }));
 };
 /** 여쭤 모은 칸을 물어본 순서대로 항목별 행으로 정리한다 */
@@ -1172,11 +1176,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 초안의 다음 물음: 고른 「더할 것」 → 꼭 필요한 빈 칸 → 확인 */
   const nextAsk = (d: Draft, at: string): Msg => {
     if (d.asking) return { by: 'stylist', at, text: askText(d, d.asking) ?? QUESTION[d.asking], step: d.asking };
-    const miss = FLOWS[d.flow].need.find(k => !filled(d, k));
+    // 착샷의 나머지 자리는 「옷 구성」 단계이므로 입힐 코디 바로 다음에 묻는다 (촬영 조건보다 먼저)
+    const fillFirst = d.flow === 'studio' && filled(d, 'look') && !d.fill && lookCount(d) < 2;
+    const miss = fillFirst ? undefined : FLOWS[d.flow].need.find(k => !filled(d, k));
     if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? QUESTION[miss], step: miss };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
     if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 }, stages: [['고칠 옷', 'done'], ['고칠 정보', 'now']] };
-    if (d.flow === 'studio' && !d.fill && lookCount(d) < 2) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.', step: 'fill' };
+    if (fillFirst) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.', step: 'fill' };
     const dept = DEPTS[FLOWS[d.flow].dept];
     const label = flowLabel(d);
     // 맡길 옷 · 판정할 옷 · 기준 옷은 글자 대신 사진으로도 보인다
