@@ -837,21 +837,23 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착샷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착샷 비율」) */
 /* 착샷 결과는 갤러리 지면처럼 [착샷 | 입은 옷 크레딧], 아래 줄에 요청 사항(촬영 조건 · 전할 말)을 둔다 (2026-12-17 주인) */
-.photo-look { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 10px 18px; background: var(--paper); padding: 10px; }
+.photo-look { display: grid; grid-template-columns: 300px 300px; grid-template-rows: 400px auto; gap: 10px 18px; background: var(--paper); padding: 10px; }
 .photo-look > .shot-img, .cand-cols > li.shot-cand > img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; object-position: 50% 100%; background: var(--white); }
-.shot-side { min-width: 0; }
-.photo-look .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 9px; font-weight: 500; letter-spacing: .24em; color: var(--muted); }
-.photo-look .shot-credits { margin: 0; padding: 0; list-style: none; }
-.shot-credits li { border-bottom: 1px solid var(--line); }
-.shot-credits button { display: grid; grid-template-columns: 78px 1fr; gap: 2px 10px; width: 100%; padding: 8px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
-.shot-credit-cat { grid-row: span 2; padding-top: 2px; font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--wood); }
-.shot-credit-name { font-size: 13px; }
-.shot-credit-where { font-size: 11px; color: var(--muted); }
-.shot-credits button:hover .shot-credit-name { text-decoration: underline; text-underline-offset: 3px; }
-.shot-credits li > .extra-chip { margin: 6px 0; }
-.shot-asks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; }
+/* 첫 줄은 착샷 높이(300 × 4/3)로 정해 두고, 오른쪽 옷 목록이 넘치면 그 안에서 스크롤한다 */
+.shot-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.photo-look .shot-title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; }
+.photo-look .shot-title b { font-weight: 500; }
+.photo-look .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
+.photo-look .shot-items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
+.shot-items li { border-bottom: 1px solid var(--line); }
+.shot-items button { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
+.shot-items img { width: 56px; height: 56px; object-fit: contain; background: var(--white); }
+.shot-item-name { font-size: 13px; line-height: 1.4; }
+.shot-items button:hover .shot-item-name { text-decoration: underline; text-underline-offset: 3px; }
+.shot-items .shot-item-extra { padding: 8px 0; }
+.shot-asks { display: flex; flex-wrap: wrap; align-content: start; gap: 4px 16px; margin: 4px 0 0; }
 .shot-asks dt { flex-basis: 100%; }
-.shot-asks dd { margin: 0; font-size: 12px; }
+.shot-asks dd { margin: 0; font-size: 12px; line-height: 1.6; }
 .shot-asks dd span { margin-right: 6px; color: var(--muted); }
 /* 살까 말까: 후보 열 + 겹치는 옷 열 */
 .verdict-cols { display: flex; gap: 8px; }
