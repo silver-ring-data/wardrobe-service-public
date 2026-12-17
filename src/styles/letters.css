@@ -522,14 +522,14 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 그림 카드: 선화는 마스크로 글자색(--ink)을 칠해 테마를 따르고, 배경 사진은 그대로 놓는다 */
 .shot-pics { display: grid; gap: 4px; }
 .consult-final .msg-stylist .bubble .shot-pics-title { margin: 0; font-size: 10px; color: var(--muted); }
-.shot-pics-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.shot-pics-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .consult-final .quick .shot-pics button { display: grid; gap: 3px; justify-items: center; padding: 4px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; }
-.shot-pics .pic { display: block; width: 48px; height: 48px; background: var(--ink); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
+.shot-pics .pic { display: block; width: 44px; height: 44px; background: var(--ink); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
 .shot-pics img.pic { background: var(--paper); object-fit: cover; }
 .shot-pics .pic[data-empty] { background: var(--paper); }
 .shot-pics[data-group=bg] .pic { width: 84px; height: 63px; }
 .shot-pics[data-group=pose] .pic { width: 66px; height: 110px; }
-.shot-pics small { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.shot-pics small { font-size: 10px; color: var(--muted); white-space: nowrap; }
 .shot-how-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 .shot-how-grid > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
 .shot-how-grid > label.wide { grid-column: 1 / -1; }

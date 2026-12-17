@@ -30,6 +30,7 @@ export const HAIRS = [
   { key: 'half', label: '반묶음', prompt: '윗머리만 뒤로 모아 묶은 반묶음, 아랫머리는 풀어 내림' },
   { key: 'ponytail', label: '포니테일', prompt: '뒤통수 중간 높이로 묶은 포니테일' },
   { key: 'updo', label: '업두 · 번', prompt: '뒤로 모아 올린 업두(번)' },
+  { key: 'lowbun', label: '로우번', prompt: '목덜미 가까이 낮게 모아 둥글게 묶은 로우번' },
   { key: 'braids', label: '양갈래 땋기', prompt: '앞가르마를 타고 양쪽으로 땋아 내린 머리' },
 ] as const;
 export type Hair = (typeof HAIRS)[number]['key'];
