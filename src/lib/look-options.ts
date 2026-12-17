@@ -2,14 +2,22 @@
 // 결정 기록: GitHub 이슈 #4
 import { accGroupOf, type Item } from './wardrobe';
 
+/** 모델의 얼굴. key는 input.model 값 그대로다(예전 「모델 종류」). 체형은 BODIES로 따로 고른다 (2026-12-18 주인) */
 export const LOOK_MODELS = [
-  { key: 'face', label: '얼굴 있는 AI 모델', note: '매장 모델 얼굴 + 내 체형' },
-  { key: 'faceless', label: '얼굴 없는 AI 모델', note: '내 체형, 얼굴은 보이지 않게' },
-  { key: 'mannequin', label: '매장 마네킹', note: '진열 분위기, 표준 체형' },
-  { key: 'me', label: '현재 나의 외형', note: '개발 예정', disabled: true },
+  { key: 'face', label: '가상 모델', note: '얼굴 보관함의 매장 모델' },
+  { key: 'faceless', label: '얼굴 안 보이게', note: '코 아래부터 찍어요' },
+  { key: 'mannequin', label: '매장 마네킹', note: '진열 분위기로' },
+  { key: 'me', label: '내 얼굴', note: '준비 중', disabled: true },
 ] as const;
 export type LookModel = (typeof LOOK_MODELS)[number]['key'];
 export const isLookModel = (v: string): v is LookModel => LOOK_MODELS.some(m => m.key === v && !('disabled' in m));
+/** 모델의 체형. 내 체형은 내 정보의 키 · 사이즈 · 체형 메모를 쓰고, 마네킹은 늘 표준 체형이다. 내 체형이 기본이라 input.body에는 standard만 담는다 */
+export const BODIES = [
+  { key: 'me', label: '내 체형', note: '내 정보의 키 · 사이즈' },
+  { key: 'standard', label: '표준 체형', note: '옷 자체의 핏을 볼 때' },
+] as const;
+export type Body = (typeof BODIES)[number]['key'];
+export const isBody = (v: string): v is Body => BODIES.some(b => b.key === v);
 
 /** 매장 모델 얼굴 스타일. vibe는 분위기 설명에만 쓰고 샘플에 그 옷을 입히지 않는다 */
 export const FACE_STYLES = [

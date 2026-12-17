@@ -362,7 +362,7 @@ const ROW_STEP: Record<string, StepKind> = {
   '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '옷 사진': 'source', '맡길 옷': 'source', '고칠 옷': 'mine', 후보: 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy', '바꿀 옷': 'bkind', '찾는 옷': 'bkind',
   '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '사려는 까닭': 'buy', '상품 정보': 'product', '옷 메모': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착용컷': 'pickshot', '고칠 착샷': 'pickshot',
   // 촬영 조건을 칸별로 적은 행 (shotRows)
-  모델: 'shot', 얼굴: 'shot', 헤어: 'shot', 배경: 'shot', 포즈: 'shot', 시간대: 'shot',
+  '촬영 배경': 'shot', 모델: 'shot', 얼굴: 'shot', 헤어: 'shot', 배경: 'shot', 포즈: 'shot', 시간대: 'shot',
 };
 /** 행 이름의 물음. 후보가 여럿일 때의 「후보 2 메모」는 추가 정보와 같은 자리다 */
 const rowStep = (k: string): StepKind | undefined => ROW_STEP[k] ?? (/^후보 \d+ 메모$/.test(k) ? 'product' : undefined);

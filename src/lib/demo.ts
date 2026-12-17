@@ -66,7 +66,7 @@ export async function demoShelf(): Promise<{ showcase: unknown; volumes: unknown
 }
 
 // ── 상담 ─────────────────────────────────────────────
-const INPUT = ['mode', 'title', 'name', 'request', 'question', 'memo', 'item_ids', 'base_ids', 'fill', 'model', 'hair', 'bangs', 'side', 'background', 'background_note', 'time', 'pose', 'season', 'use', 'parent_id', 'held_from', 'stylist', 'images'] as const;
+const INPUT = ['mode', 'title', 'name', 'request', 'question', 'memo', 'item_ids', 'base_ids', 'fill', 'model', 'body', 'hair', 'bangs', 'side', 'background', 'background_note', 'time', 'pose', 'season', 'use', 'parent_id', 'held_from', 'stylist', 'images'] as const;
 const inputOf = (i: Obj, consult: number): Obj => ({
   ...pick(i, INPUT), consult,
   ...(i.extras ? { extras: cleanExtras(i.extras) } : {}),

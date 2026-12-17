@@ -20,7 +20,7 @@ export function cleanHandoff(raw: unknown): Handoff | undefined {
 }
 
 /** 다시 찍을 때 이어 쓰는 촬영 조건 (requestLookImage가 input에 담는 값과 같다) */
-const SHOT_KEYS = ['model', 'hair', 'bangs', 'side', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather'] as const;
+const SHOT_KEYS = ['model', 'body', 'hair', 'bangs', 'side', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather'] as const;
 
 /** 이어 물은 착용컷(parent_id), 없으면 같은 상담에서 그 앞의 마지막 착용컷. 없으면 undefined */
 async function lastShotOf(question: AiJob, consult?: number): Promise<AiJob | undefined> {

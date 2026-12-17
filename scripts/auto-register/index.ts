@@ -620,7 +620,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착용컷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; hair?: string; bangs?: string; side?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; body?: string; hair?: string; bangs?: string; side?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
@@ -1267,7 +1267,8 @@ const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
-  const body = [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
+  // 표준 체형을 고른 의뢰는 내 정보의 체형을 쓰지 않는다
+  const body = job.input.body === 'standard' ? '' : [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
   const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
   const hair = HAIRS.find(h => h.key === hairKey);
   const model = job.input.model === 'mannequin'

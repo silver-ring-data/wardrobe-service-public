@@ -5,7 +5,6 @@ import type { JobView } from '@/app/ai-job-actions';
 import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { plainMarks } from '@/lib/item-marks';
-import { BACKGROUNDS, HAIRS, LOOK_MODELS, SHOT_TIMES } from '@/lib/look-options';
 import { attrLabels } from '@/lib/styling-fields';
 import { cat, ITEM_FLOORS, itemGroup, subtypeLabel, type Seg } from '@/lib/wardrobe';
 import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
@@ -13,7 +12,7 @@ import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
-import type { Dept, Result, ShotOpt } from './ConsultParts';
+import { shotRows, type Dept, type Result, type ShotOpt } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');
@@ -37,7 +36,6 @@ function ago(iso: string, now: number) {
 
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(Number).filter(n => Number.isInteger(n) && n !== 0) : []);
-const label = <T extends { key: string; label: string }>(xs: readonly T[], k: unknown) => xs.find(x => x.key === k)?.label ?? '';
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + '…' : s);
 const OCCASIONS = ['출근', '면접', '주말', '저녁', '여행', '전시회', '결혼식', '데이트', '하객'];
 
@@ -120,8 +118,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ? [['코디', str(i.title)], ['요청', str(i.request)]]
         : [['요청', str(i.request)], ['기준 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : '']];
       case 'look_image': return [
-        ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ['모델', label(LOOK_MODELS, i.model)], ['헤어', i.hair === 'auto' ? '' : label(HAIRS, i.hair)],
-        ['배경', i.background === 'custom' ? str(i.background_note) : label(BACKGROUNDS, i.background)], ['시간대', label(SHOT_TIMES, i.time)], ['메모', str(i.memo)],
+        ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['메모', str(i.memo)],
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),
       ];
       case 'purchase': if (i.appeal) return [['다시 볼 판정', (i.appeal as Appeal).headline], ['판정할 옷', str(i.name)]];
@@ -145,6 +142,13 @@ const logAt = (j: JobView, ev: JobLog['ev']) => (Array.isArray(j.input.log) ? (j
 const doneAt = (j: JobView) => (j.status === 'done' ? hm(logAt(j, 'done') ?? j.updated_at) : undefined);
 
 /** 결과를 결과물 카드 모양으로. 아직 끝나지 않았거나 보일 결과가 없으면 undefined */
+/** 착용컷 의뢰의 촬영 조건 (의뢰서 · 결과 · 다시 찍을 때 같은 값을 쓴다) */
+const shotOptOf = (i: JobView['input']): ShotOpt => {
+  const face = i.face as { image?: string; style?: string } | undefined;
+  return { model: str(i.model) || 'face', ...(str(i.body) ? { body: str(i.body) } : {}), hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
+    ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
+};
+
 function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
   const i = j.input;
   if (j.status === 'failed') {
@@ -167,9 +171,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       // 작업자가 나머지를 채웠으면 결과의 옷 · 예시 옷, 아니면 맡긴 그대로
       const extras = cleanExtras(r.extras ?? i.extras);
       // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착용컷에만 쓴 말이라 조건에 넣지 않고, 결과의 요청 사항으로만 보여 준다
-      const face = i.face as { image?: string; style?: string } | undefined;
-      const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
-        ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
+      const opt = shotOptOf(i);
       return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착용컷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(str(i.memo) ? { memo: str(i.memo) } : {}), ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {

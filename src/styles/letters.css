@@ -506,7 +506,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .opt-form .strong { grid-column: 1 / -1; justify-self: end; border: 1px solid var(--wood); color: var(--wood); background: var(--white); padding: 5px 14px; font-size: 12px; border-radius: 16px; }
 /* 새 옷 정보: 옷 정보 블록(흰 면)과 프레싱 룸에 전할 말 블록(한 톤 짙은 면)을 나눈다 */
 .opt-form.info-form { display: flex; flex-direction: column; gap: 10px; background: none; border: 0; padding: 0; width: 100%; max-width: none; }
-/* 착용컷 촬영 조건: 배경 사진 카드 · 모델 카드 · (얼굴 있는 AI 모델이면) 얼굴 사진과 헤어 · 앞머리 선화 카드 · 포즈 선화 카드 */
+/* 착용컷 촬영 조건: 배경 사진 카드 · 모델(얼굴 카드 → 가상 모델이면 얼굴 사진 → 체형 카드) · 헤어 · 앞머리 · 옆머리 선화 카드 · 포즈 선화 카드 */
 .opt-form.shot-opt { display: flex; flex-direction: column; gap: 10px; max-width: 620px; }
 .shot-models { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .consult-final .quick .shot-models button { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; font-size: 12px; }
@@ -538,8 +538,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 촬영 조건 탭: 네 칸을 한 칸에 겹쳐(grid-area) 가장 큰 칸의 높이를 쓰고, 고르지 않은 칸은 감춘다 */
 .shot-panes { display: grid; }
 .shot-panes > .shot-pane { grid-area: 1 / 1; align-self: start; display: grid; gap: 8px; }
-.shot-panes > .shot-pane.shot-models { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-.shot-panes:not([data-tab=bg]) > [data-pane=bg], .shot-panes:not([data-tab=model]) > [data-pane=model], .shot-panes:not([data-tab=look]) > [data-pane=look], .shot-panes:not([data-tab=pose]) > [data-pane=pose] { visibility: hidden; }
+
+.shot-panes:not([data-tab=bg]) > [data-pane=bg], .shot-panes:not([data-tab=model]) > [data-pane=model], .shot-panes:not([data-tab=hair]) > [data-pane=hair], .shot-panes:not([data-tab=pose]) > [data-pane=pose] { visibility: hidden; }
 .consult-final .quick .shot-opt .attr-tabs button { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
 /* 지난 촬영 조건 목록 (촬영 조건 물음) */
 .quick .shot-last { flex: 1 1 100%; margin: 0 0 4px; }
