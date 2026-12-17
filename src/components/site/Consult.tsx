@@ -377,7 +377,7 @@ const rankedRows = (d: Draft) => {
 /** 여쭤 모은 칸을 물어본 순서대로 항목별 행으로 정리한다 */
 const askRows = (d: Draft): AskRow[] => rankedRows(d).map(x => x.row);
 /** 확인 전표에서 사진으로도 보이는 옷의 행 (그 행이 있는 단계 묶음에 사진을 둔다) */
-const PIC_ROWS = new Set(['옷 사진', '맡길 옷', '고칠 옷', '판정할 옷', '후보', '새 사진', '넣을 옷']);
+const PIC_ROWS = new Set(['옷 사진', '맡길 옷', '고칠 옷', '판정할 옷', '후보', '새 사진', '넣을 옷', '코디', '고칠 착샷']);
 /** 확인 전표의 단계별 묶음: [단계 이름, 행]. 맡길 때의 단계(예: 옷 사진 · 옷 정보 · 요청 사항)대로 나눠 ①②로 번호를 단다 (2026-12-18 주인) */
 const askGroups = (d: Draft): [string, AskRow[], [string, AskRow[]][]?][] => {
   const stages = stagesOf(d), groups: [string, AskRow[], [string, AskRow[]][]?][] = [];
@@ -405,8 +405,12 @@ function infoRows(d: Draft): AskRow[] {
  * 해당하지 않는 단계(그냥 구경의 입을 자리 등)는 지나간 것으로 보인다. 마지막은 언제나 확인 전표다
  */
 type Stage = { label: string; steps: StepKind[] };
-/** 상품컷 다시 작업(새 옷 · 수선)의 단계: 수선과 같은 결로 고칠 사진 → 고칠 점 → 확인. n은 지금 묻는 단계 */
-const redoStages = (n: number): StageMark[] => (['고칠 사진', '고칠 점', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
+/** 다시 작업의 단계: 수선과 같은 결로 고칠 사진(착샷은 고칠 방법) → 고칠 점 → 확인. n은 지금 묻는 단계 */
+const redoStages = (n: number, shot = false): StageMark[] => ([shot ? '고칠 방법' : '고칠 사진', '고칠 점', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
+/** 옷장 정보 수정의 단계: 고칠 옷 → 고칠 정보 → 확인. n은 지금 묻는 단계 */
+const detailStages = (n: number): StageMark[] => (['고칠 옷', '고칠 정보', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
+/** 착샷 다시 작업의 방법 이름 (확인 전표 · 의뢰서에 같이 쓴다) */
+const shotHow = (how?: string) => how === 'fresh' ? '처음부터 다시 (배경 · 장소는 그대로)' : how === 'use' ? '이 사진 그대로 쓰기' : '이 착샷에서 이어서';
 const CONFIRM_STEPS: StepKind[] = ['add', 'change', 'combo'];
 const stagesOf = (d: Draft): Stage[] => {
   const body: Record<FlowKey, Stage[]> = {
@@ -421,8 +425,8 @@ const stagesOf = (d: Draft): Stage[] => {
     pressing: [{ label: '옷 사진', steps: ['source', 'more'] }, { label: '옷 정보', steps: ['info'] }, { label: '요청 사항', steps: ['etc'] }],
     repair: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 점', steps: ['note'] }],
     shotfix: [{ label: '고칠 착샷', steps: ['pickshot'] }, { label: '고칠 점', steps: ['note'] }],
-    // 옷장 정보 수정은 맡기지 않고 서식에서 바로 저장한다: 고칠 옷을 고르면 고칠 정보 서식이 열린다 (확인 단계 없음)
-    details: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 정보', steps: [] }],
+    // 옷장 정보 수정은 맡기지 않고 서식에서 바로 저장한다: 고칠 옷을 고르면 고칠 정보 서식이 열리고, 저장하면 바뀐 칸을 확인받는다 (확인 전표 대신)
+    details: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 정보', steps: [] }, { label: '확인', steps: [] }],
     checkup: [{ label: '점검 목적', steps: ['focus'] }, { label: '요청 사항', steps: ['etc'] }],
   };
   return d.flow === 'details' ? body.details : [...body[d.flow], { label: '확인', steps: CONFIRM_STEPS }];
@@ -1181,12 +1185,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const miss = fillFirst ? undefined : FLOWS[d.flow].need.find(k => !filled(d, k));
     if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? QUESTION[miss], step: miss };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
-    if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 }, stages: [['고칠 옷', 'done'], ['고칠 정보', 'now']] };
+    if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 }, stages: detailStages(1) };
     if (fillFirst) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.', step: 'fill' };
     const dept = DEPTS[FLOWS[d.flow].dept];
     const label = flowLabel(d);
-    // 맡길 옷 · 판정할 옷 · 기준 옷은 글자 대신 사진으로도 보인다
-    const pics = [...d.cands.map(c => c.src), ...(d.pick.base?.ids ?? []).map(id => items[id]?.img), d.pick.mine?.src].filter((x): x is string => !!x).slice(0, 8);
+    // 맡길 옷 · 판정할 옷 · 기준 옷 · 입힐 코디 · 고칠 착샷은 글자 대신 사진으로도 보인다
+    const pics = [...d.cands.map(c => c.src), ...(d.pick.base?.ids ?? []).map(id => items[id]?.img), ...(d.pick.look?.ids ?? []).map(id => items[id]?.img), d.pick.mine?.src, d.fixShot?.src].filter((x): x is string => !!x).slice(0, 8);
     // 사진은 그 옷을 적은 행이 있는 단계 묶음 안에 보인다
     const groups = askGroups(d), picsAt = groups.findIndex(([, rows]) => rows.some(([k]) => PIC_ROWS.has(k)));
     return { by: 'stylist', at, text: `${label}${d.flow === 'studio' ? eul(label) : ro(label)} ${dept.no} ${dept.ko}에 맡겨 드릴게요. 이대로 괜찮으세요?`, rows: askRows(d), groups, step: 'confirm', ...(pics.length ? { pics, ...(picsAt >= 0 ? { picsAt } : {}) } : {}) };
@@ -1507,8 +1511,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (fixAt >= 0 && said) {
       const a = (lastMsg as Extract<Msg, { by: 'stylist' }>).act!;
       closeAct(fixAt, said);
-      const product = (x => x?.by === 'dept' && x.result?.type === 'product')(talk.msgs[resAt(a)]);
-      return askAfter({ kind: 'redoOk', job: a.job, at: a.at, how: a.how, fix: said }, '이대로 다시 맡길까요?', undefined, product ? redoStages(2) : undefined);
+      const shot = (x => x?.by === 'dept' && x.result?.type === 'photo')(talk.msgs[resAt(a)]);
+      return askAfter({ kind: 'redoOk', job: a.job, at: a.at, how: a.how, fix: said }, '이대로 다시 맡길까요?', undefined, redoStages(2, shot));
     }
     // 묻는 중에 「아니야 · 그만 · 취소 · 처음으로」라고 하면 답으로 받지 않고 그만둔다
     if (step && said && /^(취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘|그만할/.test(said)) return cancel(said);
@@ -1664,7 +1668,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       const said = redoSaid(how, fix);
       const from = origin.current;
       // 지난 결과는 「다시 맡김」으로 남기고 새 의뢰를 아래에 붙인다
-      patch(t => ({ ...t, msgs: [...t.msgs.map((x, j): Msg => (j === from && x.by === 'dept' && (x.result?.type === 'review' || x.result?.type === 'product' || x.result?.type === 'photo') ? { ...x, result: { ...x.result, redone: true } } : x)), { by: 'me', at, text: said }, { by: 'dept', at, dept, state: 'sent', from, repair: (x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), ask: [of === 'photo' ? ['방법', how === 'continue' ? '이 사진으로 이어서' : '처음부터 다시'] : ['고칠 사진', redoBase((x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), how)], ...(fix ? [['고칠 점', fix.replace(/\n/g, ' · ')] as AskRow] : [])] }] }));
+      patch(t => ({ ...t, msgs: [...t.msgs.map((x, j): Msg => (j === from && x.by === 'dept' && (x.result?.type === 'review' || x.result?.type === 'product' || x.result?.type === 'photo') ? { ...x, result: { ...x.result, redone: true } } : x)), { by: 'me', at, text: said }, { by: 'dept', at, dept, state: 'sent', from, repair: (x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), ask: [of === 'photo' ? ['고칠 방법', shotHow(how)] : ['고칠 사진', redoBase((x => x?.by === 'dept' && x.result?.type === 'product' && !!x.result.repair)(from != null ? t.msgs[from] : undefined), how)], ...(fix ? [['고칠 점', fix.replace(/\n/g, ' · ')] as AskRow] : [])] }] }));
     },
   };
   /** 결과에서 아쉬운 옷이 들어 있는 마지막 코디 */
@@ -1932,7 +1936,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
             finish('갤러리에 담아 주세요.', '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.');
           } },
-        ...(r.saved ? [] : [{ label: '고쳐서 다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: m ? talk.msgs.indexOf(m) : -1 }, '어떻게 다시 찍을까요? 이 착샷에서 고칠 점만 고치거나, 같은 곳에서 처음부터 다시 찍을 수 있어요.', '착샷을 고쳐 주세요.') }]),
+        ...(r.saved ? [] : [{ label: '고쳐서 다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: m ? talk.msgs.indexOf(m) : -1 }, '어떻게 다시 찍을까요? 이 착샷에서 고칠 점만 고치거나, 같은 곳에서 처음부터 다시 찍을 수 있어요.', '착샷을 고쳐 주세요.', redoStages(0, true)) }]),
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras, job, r.opt) }] : []),
         { label: '다른 조건으로 변경', run: () => { keepShot(r.opt); begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }); } },
         ];
@@ -2975,7 +2979,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                           const rows = itemChanges(it, e);
                           if (!rows.length) { closeAct(i, '바꿀 정보가 없어요.'); return stylistSays('바뀐 칸이 없어 그대로 두었어요.'); }
                           closeAct(i, '이렇게 고쳐 주세요.');
-                          askAfter({ kind: 'itemOk', item: it.id, at: -1, edit: e }, '이대로 정보를 바꿀까요? 바꾸면 옷장에도 바로 바뀌어요.');
+                          askAfter({ kind: 'itemOk', item: it.id, at: -1, edit: e }, '이대로 정보를 바꿀까요? 바꾸면 옷장에도 바로 바뀌어요.', undefined, detailStages(2));
                         }} /></div>;
                     }
                     if (a.kind === 'itemOk') {
@@ -2984,8 +2988,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       if (!it || !e) return null;
                       const rows = itemChanges(it, e);
                       return <>
-                        <dl className="hand-off-rows">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-                        <div className="quick">
+                        <div className="slip-look"><section className="slip-step"><div className="shot-side-title">바뀐 것</div>
+                          <dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section></div>
+                        <div className="quick" data-act={a.kind}>
                           <button type="button" className="slip-primary" onClick={async () => {
                             if (live) {
                               const r = await call(updateItem(it.id, { name: e.name, seg: e.seg, option: e.option, shop: it.shop, bought_at: it.bought_at, attrs: { ...e.attrs, subtype: e.subtype } }));
@@ -2994,16 +2999,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                             closeAct(i, '바꿔 주세요.');
                             patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at: now(), text: `「${e.name}」의 정보를 이렇게 바꿔 두었어요. 옷장에도 바로 보여요.`, rows }] }));
                           }}>바꾸기</button>
-                          <button type="button" onClick={() => { closeAct(i, '다시 고칠게요.'); askAfter({ kind: 'item', item: it.id, at: -1, edit: e }, '고칠 정보를 다시 적어 주세요.'); }}>변경</button>
+                          <button type="button" onClick={() => { closeAct(i, '다시 고칠게요.'); askAfter({ kind: 'item', item: it.id, at: -1, edit: e }, '고칠 정보를 다시 적어 주세요.', undefined, detailStages(1)); }}>변경</button>
                         </div>
                         <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i, '정보는 그대로 둘게요.'); stylistSays('정보는 바꾸지 않았어요.'); }}>작업 그만두기</button></p>
                       </>;
                     }
-                    if (a.kind === 'redo' && shot) return <div className="quick">
-                      <button type="button" onClick={() => { closeAct(i, '이 착샷에서 이어서 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'continue' }, '고칠 점을 적어 주세요.'); }}>이 착샷에서 이어서</button>
-                      <button type="button" onClick={() => { closeAct(i, '같은 곳에서 처음부터 다시 찍어 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'fresh' }, '고칠 점을 적어 주세요. 배경과 장소는 이 착샷 그대로 둘게요.'); }}>처음부터 다시</button>
-                      <button type="button" onClick={() => { closeAct(i); resume(at, '다시 맡기지 않을게요.'); }}>그만두기</button>
-                    </div>;
+                    // 착샷 다시 작업: 상품컷과 같은 결로 고칠 방법 → 고칠 점 → 확인, 아래 「작업 그만두기」 (2026-12-18)
+                    if (a.kind === 'redo' && shot) return <>
+                      <div className="quick" data-step="redo">
+                        <button type="button" onClick={() => { closeAct(i, '이 착샷에서 이어서 고쳐 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'continue' }, '고칠 점을 적어 주세요.', undefined, redoStages(1, true)); }}>이 착샷에서 이어서</button>
+                        <button type="button" onClick={() => { closeAct(i, '같은 곳에서 처음부터 다시 찍어 주세요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: 'fresh' }, '고칠 점을 적어 주세요. 배경과 장소는 이 착샷 그대로 둘게요.', undefined, redoStages(1, true)); }}>처음부터 다시</button>
+                      </div>
+                      <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i); resume(at, '다시 맡기지 않을게요.'); }}>작업 그만두기</button></p>
+                    </>;
                     // 상품컷 다시 작업: 수선과 같은 결로 고칠 사진 → 고칠 점 → 확인. 답 버튼 줄과 아래 「작업 그만두기」는 다른 물음과 같은 모양이다 (2026-12-18 주인)
                     if (a.kind === 'redo') return <>
                       <div className="quick" data-step="redo">
@@ -3013,15 +3021,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     </>;
                     if (a.kind === 'fix') return null;
                     if (a.kind === 'redoOk') return <>
-                      {shot ? <dl className="hand-off-rows"><div><dt>기준</dt><dd>{a.how === 'fresh' ? '처음부터 (배경 · 장소는 그대로)' : '이 착샷'}</dd></div><div><dt>고칠 점</dt><dd>{a.fix}</dd></div></dl>
-                        : <div className="slip-look">
-                          {/* 상품컷 다시 작업의 확인 전표: 다른 확인 전표와 같은 단계별 모양. 이어서 고치면 그 사진(지금 결과)을 함께 보인다.
-                              처음부터는 진열된 상품컷(수선) · 맡긴 사진(새 옷)이 기준이라 결과 카드에 없어 이름만 적는다 */}
-                          <section className="slip-step"><div className="shot-side-title">고칠 사진</div>
-                            {a.how === 'continue' && product?.src && <div className="slip-pics"><img src={product.src} alt="" /></div>}
-                            <div className="slip-value">{redoBase(!!product?.repair, a.how)}</div></section>
-                          <section className="slip-step"><div className="shot-side-title">고칠 점</div><div className="slip-value">{a.fix}</div></section>
-                        </div>}
+                      {/* 다시 작업의 확인 전표: 다른 확인 전표와 같은 단계별 모양. 이어서 고치면 그 사진(지금 결과)을 함께 보인다.
+                          상품컷을 처음부터 고치면 진열된 상품컷(수선) · 맡긴 사진(새 옷)이 기준이라 결과 카드에 없어 이름만 적는다. 착샷은 어느 쪽이든 그 착샷이 기준이다 */}
+                      <div className="slip-look">
+                        {(src => <section className="slip-step"><div className="shot-side-title">{shot ? '고칠 방법' : '고칠 사진'}</div>
+                          {src && <div className="slip-pics"><img src={src} alt="" /></div>}
+                          <div className="slip-value">{shot ? shotHow(a.how) : redoBase(!!product?.repair, a.how)}</div></section>)(
+                          shot ? (res?.by === 'dept' && res.result?.type === 'photo' ? res.result.src : undefined) : a.how === 'continue' ? product?.src : undefined)}
+                        <section className="slip-step"><div className="shot-side-title">고칠 점</div><div className="slip-value">{a.fix}</div></section>
+                      </div>
                       <div className="quick" data-act={a.kind}>
                         <button type="button" className="slip-primary" onClick={() => {
                           closeAct(i);
@@ -3029,7 +3037,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                           actFor(a.job, res).redo(a.how ?? 'continue', a.fix ?? '', shot ? 'photo' : 'product', '맡길게요.');
                           origin.current = undefined;
                         }}>맡기기</button>
-                        <button type="button" onClick={() => { closeAct(i, '고칠 점을 바꿀게요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: a.how }, '고칠 점을 다시 적어 주세요.', undefined, shot ? undefined : redoStages(1)); }}>변경</button>
+                        <button type="button" onClick={() => { closeAct(i, '고칠 점을 바꿀게요.'); askAfter({ kind: 'fix', job: a.job, at: a.at, how: a.how }, '고칠 점을 다시 적어 주세요.', undefined, redoStages(1, shot)); }}>변경</button>
                       </div>
                       <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i); resume(at, '다시 맡기지 않을게요.'); }}>작업 그만두기</button></p>
                     </>;

@@ -722,7 +722,6 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .tile-body { position: relative; height: 240px; background: var(--white); border: 1px solid var(--line); overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .tile-body[data-open] { cursor: pointer; }
 .tile-body[data-open]:hover { border-color: var(--wood-light); }
-.tiles[data-tone=review] .tile:first-child .tile-body { border-color: var(--accent); }
 .tile[data-kind=photo] .tile-body > img { max-width: 100%; max-height: 100%; }
 .tile[data-kind=list] .tile-body { align-items: stretch; justify-content: stretch; }
 .board-fill { width: 100%; height: 100%; padding: 10px; display: grid; place-items: center; }
@@ -743,7 +742,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .tile-rows li[data-new] > button { border-color: var(--accent); }
 
 /* 정보 칸 · 고칠 점 칸 */
-.tile-checks { padding: 12px 16px; width: 100%; display: grid; gap: 10px; align-content: start; }
+.tile-checks { max-width: 640px; display: grid; gap: 10px; align-content: start; }
 .tile-checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; line-height: 1.6; color: var(--ink); }
 .tile-checks label[data-off] { color: var(--muted); text-decoration: line-through; }
 .tile-checks textarea { border: 1px solid var(--line); background: var(--paper); padding: 8px 10px; font-size: 14px; resize: none; }
@@ -759,7 +758,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .tiles-title small { font-size: 10px; color: var(--muted); }
 .tiles-side { margin-left: auto; }
 .tile-label { position: absolute; left: 6px; top: 6px; z-index: 2; font-size: 9px; letter-spacing: .04em; color: var(--muted); background: var(--white); border: 1px solid var(--line); padding: 1px 6px; }
-.tile[data-kind=list] .tile-body .tile-rows, .tile[data-kind=list] .tile-body .tile-checks { padding-top: 26px; }
+.tile[data-kind=list] .tile-body .tile-rows { padding-top: 26px; }
 .tiles-set + .item-feedback { margin: 8px 0 0 42px; max-width: 640px; }
 
 /* 비교: 후보마다 한 줄 — 사진 옆에 판정 · 이름 · 이유 · 메모 · 겹치는 옷 */
@@ -1143,7 +1142,7 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 꺼낸 카드가 든 말풍선은 결과 말풍선만큼 넓게 */
 .consult-final .msg-stylist .bubble:has(.resume-card) { max-width: calc(100% - 60px); }
 .resume-card .vc { min-width: 240px; }
-.tile-problems { margin: 0; padding: 10px 14px 10px 28px; font-size: 13px; line-height: 1.7; color: var(--muted); }
+.tile-problems { margin: 0; padding: 0 0 0 18px; font-size: 13px; line-height: 1.7; color: var(--muted); }
 /* 답장 말풍선 안의 제안서 카드와 펼친 세부 내용 */
 /* 펼쳐도 너비가 바뀌지 않게 처음부터 펼친 너비로 둔다 */
 .consult-final .reply-say { justify-self: start; margin-left: 42px; background: var(--white); padding: 10px 16px 8px; border-radius: 3px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; width: fit-content; max-width: calc(100% - 42px - 60px); }

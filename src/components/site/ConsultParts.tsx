@@ -386,24 +386,16 @@ function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (
   );
 }
 
-/** 확인 필요: [만든 사진] [고칠 점]. 검수 의견을 골라 빼고 직접 적어 이어서 고치거나 처음부터 다시 맡긴다 (예전 FixForm) */
+/** 확인 필요: 만든 사진 → 고칠 점을 한 줄씩. 검수 의견을 골라 빼고 직접 적어 이어서 고치거나 처음부터 다시 맡긴다 (예전 FixForm) */
 function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: CardActions }) {
   const last = r.attempts.at(-1)!;
   const [picked, setPicked] = useState(() => last.problems.map(() => true));
   const [own, setOwn] = useState('');
   const fix = [...last.problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
   return (
+    // 상품컷 결과와 같이 만든 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-18).
+    // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
     <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.redone ? '다시 맡김' : '확인 필요'}</em></>}
-      tiles={[
-        { key: 'photo', kind: 'photo', label: '만든 사진', body: <img src={last.src} alt="" /> },
-        { key: 'fix', label: '고칠 점', body: r.redone ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (
-          <div className="tile-checks">
-            {last.problems.map((p, i) => <label key={i} data-off={!picked[i] || undefined}><input type="checkbox" checked={picked[i]} onChange={() => setPicked(xs => xs.map((v, j) => j === i ? !v : v))} />{p}</label>)}
-            <textarea rows={2} value={own} onChange={e => setOwn(e.target.value)} placeholder="직접 적기" />
-          </div>
-        ) },
-      ]}
-      // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
       below={!r.redone && <div className="quick decide" data-step="confirm">
         <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고른 점 고쳐 이어서 맡기기</button>
         <span className="slip-opts">
@@ -411,7 +403,20 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
           <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
           {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
         </span>
-      </div>} />
+      </div>}>
+      <div className="press-look">
+        <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>
+        <div className="press-step">
+          <p className="shot-side-title">고칠 점</p>
+          {r.redone ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (
+            <div className="tile-checks">
+              {last.problems.map((p, i) => <label key={i} data-off={!picked[i] || undefined}><input type="checkbox" checked={picked[i]} onChange={() => setPicked(xs => xs.map((v, j) => j === i ? !v : v))} />{p}</label>)}
+              <textarea rows={2} value={own} onChange={e => setOwn(e.target.value)} placeholder="직접 적기" />
+            </div>
+          )}
+        </div>
+      </div>
+    </Tiles>
   );
 }
 
