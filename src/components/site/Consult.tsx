@@ -53,7 +53,7 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[]; choices?: string[]; pic?: boolean; note?: string };
 
 type FlowKey = 'atelier' | 'studio' | 'shotfix' | 'critique' | 'private' | 'pressing' | 'repair' | 'details' | 'checkup';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bkind' | 'bshape' | 'bscene' | 'blike' | 'bmind' | 'bworry' | 'focus' | 'pickshot';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bkind' | 'bshape' | 'bscene' | 'blike' | 'bmind' | 'bworry' | 'focus' | 'pickshot' | 'photos';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 /** 대화에서 결과 말풍선이 이만큼 보이면 열어 본 것으로 친다 (ms) */
@@ -205,6 +205,7 @@ function CandNotes({ cands, onDone }: { cands: Attach[]; onDone: (notes: string[
 const QUESTION: Record<StepKind, string> = {
   add: '무엇을 추가할까요?',
   change: '무엇을 변경할까요?',
+  photos: '옷 사진을 더 붙일까요, 다시 고를까요?',
   purpose: '어떤 코디인가요? 그냥 구경하시면 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.',
   scene: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.',
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
@@ -235,7 +236,7 @@ const QUESTION: Record<StepKind, string> = {
 /** 더할 것의 이름 (「무엇을 추가할까요?」 · 이미 적은 것은 「무엇을 변경할까요?」에도 나온다) */
 const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리', base: '꼭 넣을 옷', shot: '촬영 조건', cand: '후보', product: '추가 정보', ref: '참고 링크', info: '옷 정보', more: '사진' };
 /** 「변경」 안에서 더할 것의 버튼 이름 (바꿀 칸과 구별되게 「더 붙이기 · 추가」로 적는다) */
-const ADD_LABEL: Partial<Record<StepKind, string>> = { more: '사진 더 붙이기', cand: '후보 추가', product: '추가 정보 적기', ref: '참고 링크 추가' };
+const ADD_LABEL: Partial<Record<StepKind, string>> = { cand: '후보 추가', product: '추가 정보 적기', ref: '참고 링크 추가' };
 /** 다시 적으면 바뀌는 더할 것 (이미 적었으면 변경에 나온다) */
 const OPT_CHANGE = new Set<StepKind>(['fill', 'shot', 'product', 'info']);
 /** 「내용 추가 및 수정」에서 다시 고를 수 있는 꼭 물을 칸 (그 칸을 비우고 다시 묻는다) */
@@ -317,7 +318,7 @@ const filled = (d: Draft, k: StepKind) =>
   : k === 'bmind' ? !!d.buy?.mind : k === 'bworry' ? !!d.buy?.worries : k === 'focus' ? !!d.focus : k === 'pickshot' ? !!d.fixShot
   : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product || d.cands.some(c => c.note) : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
-  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' || k === 'combo' ? false : !!d.pick[k as 'look'];
+  : k === 'base' ? !!d.baseDone || !!d.baseSkip : k === 'add' || k === 'change' || k === 'combo' || k === 'photos' ? false : !!d.pick[k as 'look'];
 /** 받침에 맞는 조사: 으로/로 (ㄹ 받침은 로), 을/를 */
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
@@ -413,7 +414,7 @@ const redoStages = (n: number, shot = false): StageMark[] => ([shot ? '고칠 �
 const detailStages = (n: number): StageMark[] => (['고칠 옷', '고칠 정보', '확인'] as const).map((l, k): StageMark => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
 /** 착샷 다시 작업의 방법 이름 (확인 전표 · 의뢰서에 같이 쓴다) */
 const shotHow = (how?: string) => how === 'fresh' ? '처음부터 다시 (배경 · 장소는 그대로)' : how === 'use' ? '이 사진 그대로 쓰기' : '이 착샷에서 이어서';
-const CONFIRM_STEPS: StepKind[] = ['add', 'change', 'combo'];
+const CONFIRM_STEPS: StepKind[] = ['add', 'change', 'combo', 'photos'];
 const stagesOf = (d: Draft): Stage[] => {
   const body: Record<FlowKey, Stage[]> = {
     // 코디 추천: 조건(용도 · 입을 자리) → 옷 구성(넣을 옷 · 나머지 채우기) → 요청 사항 → 확인 (2026-12-16, 단계가 많아 묶었다)
@@ -1228,7 +1229,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
     if (d.flow === 'details' && k === 'mine') return '어떤 옷의 정보를 고칠까요?';
-    if ((k === 'change' || k === 'add') && addable(d).length) return '무엇을 바꾸거나 더할까요?';
+    if ((k === 'change' || k === 'add') && addable(d).some(x => x !== 'more')) return '무엇을 바꾸거나 더할까요?';
+    if (k === 'photos' && !addable(d).includes('more')) return '옷 사진을 다시 고를까요? 사진은 다섯 장까지 붙일 수 있어요.';
     if (k === 'fill') {
       const what = d.flow === 'atelier' ? '넣을 옷' : '입힐 옷';
       if (fillNone(d) && !d.fillMore) return `${what} 말고 나머지 자리도 채워 드릴까요?`;
@@ -2432,6 +2434,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '맡기기'}</button>
         <button type="button" onClick={() => answer('변경할게요.', x => ({ ...x, asking: 'change' }))}>변경</button>
       </>;
+      // 옷 사진 변경: 더 붙이기(5장까지) · 다시 고르기(지우고 처음부터)
+      case 'photos': return <>
+        {addable(d).includes('more') && <button type="button" onClick={() => answer(OPT_SAY.more!, x => ({ ...x, asking: 'more' }))}>더 붙이기</button>}
+        <button type="button" onClick={() => answer('사진을 다시 고를게요.', x => ({ ...clearStep(x, 'source'), asking: 'source' }))}>다시 고르기</button>
+        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
+      </>;
       case 'combo': return <>
         {(['base', 'fill', 'etc'] as StepKind[]).map(k => <button key={k} type="button" onClick={() => answer(`${EDIT_LABEL[k]}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{EDIT_LABEL[k]}</button>)}
         <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
@@ -2442,10 +2450,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '판정할 옷' : k === 'etc' && d.flow === 'critique' ? '궁금한 점' : EDIT_LABEL[k]!);
         const opts = FLOWS[d.flow].opt.filter(k => OPT_CHANGE.has(k) && filled(d, k));
         return <>
-          {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
+          {/* 옷 추가의 옷 사진은 다음 말풍선에서 더 붙이기 · 다시 고르기를 고른다 (사진 더 붙이기를 따로 두지 않는다, 2026-12-18 주인) */}
+          {needs.map(k => <button key={k} type="button" onClick={() => k === 'source' && d.flow === 'pressing' ? answer('옷 사진을 바꿀게요.', x => ({ ...x, asking: 'photos' })) : answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
           {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
           {d.flow === 'atelier' && <button type="button" onClick={() => answer('조합을 바꿀게요.', x => ({ ...x, asking: 'combo' }))}>조합 변경</button>}
-          {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{ADD_LABEL[k] ?? OPT_LABEL[k]}</button>)}
+          {addable(d).filter(k => k !== 'more').map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{ADD_LABEL[k] ?? OPT_LABEL[k]}</button>)}
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
