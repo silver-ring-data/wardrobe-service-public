@@ -5,8 +5,11 @@ import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { bodyProfile, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
+/** 상품컷만으로는 몸에 견준 크기 · 입는 법을 알 수 없는 속성. 작업자가 착샷 상품 줄(shotItem)에 글로 함께 적는다 */
+const SHOT_SIZES = ['heel_height', 'waist_rise', 'wear_height', 'belt_width', 'drop_length', 'pairing', 'sheerness'] as const;
+
 // 작업에 필요한 정보 (PC 작업자 전용)
-// - 착샷: 코디 옷(상품컷 경로 · 기장 · 핏 · 부츠 높이 포함), 내 체형, 매장 모델 얼굴
+// - 착샷: 코디 옷(상품컷 경로와 기장 · 핏 · 부츠 높이 · 가방 크기처럼 상품컷만으로 알 수 없는 속성), 내 체형, 매장 모델 얼굴
 // - 이어서 묻기: 원래 요청과 앞선 질문·답, 상담의 최근 대화와 그 상담에서 맡긴 일 (원래 요청 없이 상담에 바로 물은 질문은 parent가 null)
 export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) => {
   const id = Number((await ctx.params).id);
@@ -48,7 +51,8 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
     // 맡긴 옷 가운데 입힐 수 없는 옷(지웠거나, 찜을 정리했거나, 상품컷이 아직 없는 옷). 작업자는 빠진 채로 찍지 않고 알린다 (이슈 #289)
     const missing = ids.filter(i => !usable(all.find(it => it.id === i))).map(i => ({ id: i, name: all.find(it => it.id === i)?.name ?? '' }));
     const items = ids.map(i => all.find(it => it.id === i)).filter(usable)
-      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, bag_strap: it!.attrs.bag_strap, image: it!.image }));
+      .map(it => ({ id: it!.id, name: it!.name, role: role(it!), subtype: itemSubtype(it!), color: it!.attrs.color, length: it!.attrs.length, fit: it!.attrs.fit, boot_height: it!.attrs.boot_height, bag_size: it!.attrs.bag_size, bag_strap: it!.attrs.bag_strap,
+        ...Object.fromEntries(SHOT_SIZES.map(k => [k, it!.attrs[k]])), image: it!.image }));
     // 요청 때 고른 얼굴이 있으면 그 얼굴, 없으면 기본 얼굴
     const chosen = job.input.face as { image?: unknown; style?: unknown } | undefined;
     const [body, face] = await Promise.all([bodyProfile(),

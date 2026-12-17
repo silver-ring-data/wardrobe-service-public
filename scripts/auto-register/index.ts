@@ -1191,13 +1191,16 @@ async function processModelSamples(job: Job, work: string) {
 }
 
 type ShotContext = {
-  items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; bag_strap?: string; image: string }[];
+  items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; bag_size?: string; bag_strap?: string;
+    heel_height?: string; waist_rise?: string; wear_height?: string; belt_width?: string; drop_length?: string; pairing?: string; sheerness?: string; image: string }[];
   missing?: { id: number; name: string }[]; body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
-/** 입힐 상품 한 줄. 기장 · 핏 · 부츠 높이는 상품컷만 보고는 몸의 어디까지 오는지 알 수 없어 글로 함께 알려 준다 */
+/** 입힐 상품 한 줄. 기장 · 핏 · 부츠 높이 · 가방 크기 같은 값은 상품컷만 보고는 몸에 견준 크기 · 입는 법을 알 수 없어 글로 함께 알려 준다 */
 const shotItem = (it: ShotContext['items'][number]) => {
-  const size = [it.length && `기장 ${it.length}`, it.fit && `${it.fit} 핏`, it.boot_height && `부츠 높이 ${it.boot_height}`].filter(Boolean).join(', ');
+  const size = [it.length && `기장 ${it.length}`, it.fit && `${it.fit} 핏`, it.waist_rise && `허리 높이 ${it.waist_rise}`, it.boot_height && `부츠 높이 ${it.boot_height}`, it.heel_height && `굽 ${it.heel_height}`,
+    it.wear_height && `착용 높이 ${it.wear_height}`, it.bag_size && `가방 크기 ${it.bag_size}`, it.belt_width && `벨트 폭 ${it.belt_width}`, it.drop_length && `귀걸이 길이 ${it.drop_length}`,
+    it.pairing === '한쪽' ? '한쪽 귀에만 하나' : it.pairing === '한 쌍' ? '양쪽 귀에 한 쌍' : '', it.sheerness && it.sheerness !== '없음' && `비침 ${it.sheerness}`].filter(Boolean).join(', ');
   return `「${it.name}」 (${[it.subtype || it.role, size].filter(Boolean).join(', ')})`;
 };
 
@@ -1251,6 +1254,14 @@ async function itemSheets(items: ShotContext['items'], files: string[], slots: n
 
 /** 목걸이 · 초커가 있는 착샷. 상품컷은 펜던트를 확대해 찍은 컷이라 착샷에서 펜던트가 커지기 쉽다 (이슈 #289) */
 const hasPendant = (ctx: ShotContext) => ctx.items.some(it => /목걸이|초커/.test(String(it.subtype ?? '')));
+/** 가방 크기(bag_size)마다 몸에 견준 실제 크기. 상품컷은 가방만 화면 가득 찍어 착샷에서 가방이 커지기 쉽다 */
+const BAG_SIZE: Record<string, string> = {
+  '미니': '가로 15cm 안팎으로 손바닥보다 조금 큰 정도',
+  '스몰': '가로 20cm 안팎으로 어깨너비의 절반보다 작다',
+  '미디엄': '가로 30cm 안팎으로 어깨너비의 3/4쯤',
+  '라지': '가로 40cm 이상으로 어깨너비에 가깝다',
+};
+const bagSizeLines = (ctx: ShotContext) => ctx.items.filter(it => it.bag_size && BAG_SIZE[it.bag_size]).map(it => `- 「${it.name}」은 ${it.bag_size} 가방이다: ${BAG_SIZE[it.bag_size!]}. 상품컷은 가방만 크게 찍은 컷이라 그 크기를 따르지 않고, 모양과 색만 따른다.`);
 const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작게 그린다: 폭은 1~2cm로 쇄골 사이 폭의 1/6쯤이다. 상품컷은 펜던트를 확대해 찍은 컷이라 크게 보여도 그 크기를 따르지 않고, 모양과 색만 따른다.';
 
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
@@ -1281,10 +1292,12 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
     ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
     '', '[모델]', model,
     '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
+    '- 모양 · 색 · 무늬 · 디테일은 상품컷이 기준이다. 상품 줄에 글로 적은 값(기장 · 굽 · 크기 · 착용 높이 · 비침 등)은 상품컷만으로 알 수 없는 몸에 견준 크기와 입는 법을 알리는 것이다. 상품 이름의 낱말(플라워 · 체크 등)로 무늬를 새로 그리지 않는다.',
     '- 기장과 부츠 높이는 상품컷의 비율과 위에 적은 값을 따른다. 자세나 다른 옷에 맞춰 늘리거나 줄이지 않는다.',
     '- 여밈(단추 · 지퍼 · 벨트)은 상품컷과 같은 상태로 둔다. 잠긴 옷을 열어 입히지 않는다. 주인 메모에 다르게 적혀 있으면 메모를 따른다.',
     '- 모자 · 주얼리 · 벨트 · 가방의 장식은 모양과 개수를 그대로 그리고, 머리카락이나 옷에 완전히 가려지지 않게 한다.',
     ...(hasPendant(ctx) ? [PENDANT_RULE] : []),
+    ...bagSizeLines(ctx),
     // 예시 옷: 상품컷이 없는 옷이라 설명대로 그린다 (docs/adr/0017)
     // 가방 상품컷은 선반 진열용으로 끈을 정돈해 두었으므로 메는 법을 소분류로 알려 준다 (design/product-image-rules.md)
     ...(bagWear(ctx.items).length ? ['', '[가방 메는 법 (상품컷은 진열용으로 손잡이를 세우고 긴 끈 · 체인은 몸체 뒤로 넘겨 숨겨 두었다. 끈 길이는 상품컷을 따르지 않는다)]', ...bagWear(ctx.items)] : []),
@@ -1315,6 +1328,8 @@ function bagWear(items: { name: string; subtype: string; bag_strap?: string }[])
   return items.flatMap(it => {
     const ways = (it.subtype ?? '').split(/,\s*/).filter(w => BAG_WEAR[w]);
     const strap = it.bag_strap && STRAP_WEAR[it.bag_strap] ? ` ${STRAP_WEAR[it.bag_strap]}.` : '';
+    // 크로스백으로 멜 수 있는 가방은 크로스백으로 멘다. 다르게 메는 법은 주인 메모로 받는다
+    if (ways.includes('크로스백')) return [`- 「${it.name}」(크로스백): ${BAG_WEAR['크로스백']}. 주인 메모에 다른 메는 법이 있으면 메모를 따른다.${strap}`];
     if (ways.length > 1) return [`- 「${it.name}」: ${ways.map(w => `${w}(${BAG_WEAR[w]})`).join(' 또는 ')} 중 코디와 장면에 어울리는 하나로 멘다.${strap}`];
     if (ways.length === 1) return [`- 「${it.name}」(${ways[0]}): ${BAG_WEAR[ways[0]]}.${strap}`];
     return [];
@@ -1418,6 +1433,7 @@ async function processLookImage(job: Job, work: string) {
       '- 기장과 부츠 높이가 상품컷 · 적힌 값과 눈에 띄게 다르지 않다. 앉거나 걸어서 달라 보이는 것은 문제로 보지 않는다',
       '- 상품컷에서 잠긴 앞여밈을 열어 입히지 않았다 (메모에 있으면 괜찮다)',
       ...(hasPendant(ctx) ? ['- 목걸이 · 초커의 펜던트가 실제보다 눈에 띄게 크지 않다 (폭 2cm 남짓까지. 상품컷의 확대된 크기와 견주지 않는다)'] : []),
+      ...ctx.items.filter(it => it.bag_size && BAG_SIZE[it.bag_size]).map(it => `- 「${it.name}」(${it.bag_size})이 ${BAG_SIZE[it.bag_size!]}보다 눈에 띄게 크지 않다`),
       ...(extras.length
         ? ['- 아래 예시 옷이 설명에 맞게 있다 (상품컷이 없는 옷이라 모양은 설명만 맞으면 된다)', ...extras.map(e => `  - ${e.slot}: ${e.name}`), '- 상품컷과 예시 옷 밖의 옷·신발·가방·소품을 추가하지 않았다']
         : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
