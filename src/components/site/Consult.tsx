@@ -234,6 +234,8 @@ const QUESTION: Record<StepKind, string> = {
 };
 /** 더할 것의 이름 (「무엇을 추가할까요?」 · 이미 적은 것은 「무엇을 변경할까요?」에도 나온다) */
 const OPT_LABEL: Partial<Record<StepKind, string>> = { fill: '나머지 자리', base: '꼭 넣을 옷', shot: '촬영 조건', cand: '후보', product: '추가 정보', ref: '참고 링크', info: '옷 정보', more: '사진' };
+/** 「변경」 안에서 더할 것의 버튼 이름 (바꿀 칸과 구별되게 「더 붙이기 · 추가」로 적는다) */
+const ADD_LABEL: Partial<Record<StepKind, string>> = { more: '사진 더 붙이기', cand: '후보 추가', product: '추가 정보 적기', ref: '참고 링크 추가' };
 /** 다시 적으면 바뀌는 더할 것 (이미 적었으면 변경에 나온다) */
 const OPT_CHANGE = new Set<StepKind>(['fill', 'shot', 'product', 'info']);
 /** 「내용 추가 및 수정」에서 다시 고를 수 있는 꼭 물을 칸 (그 칸을 비우고 다시 묻는다) */
@@ -1226,6 +1228,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 흐름 · 고른 방법에 따라 달라지는 물음 글 (없으면 QUESTION) */
   const askText = (d: Draft, k: StepKind): string | undefined => {
     if (d.flow === 'details' && k === 'mine') return '어떤 옷의 정보를 고칠까요?';
+    if ((k === 'change' || k === 'add') && addable(d).length) return '무엇을 바꾸거나 더할까요?';
     if (k === 'fill') {
       const what = d.flow === 'atelier' ? '넣을 옷' : '입힐 옷';
       if (fillNone(d) && !d.fillMore) return `${what} 말고 나머지 자리도 채워 드릴까요?`;
@@ -2423,22 +2426,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const skip = FLOWS[d.flow].opt.includes(step as StepKind) && <button type="button" onClick={() => answer('괜찮아요.', x => x)}>건너뛰기</button>;
     const nextSource = SOURCES[d.cands.length % SOURCES.length];
     switch (step) {
-      // 확인 전표: 맡기기 · 추가 · 변경. 전할 말은 앞의 「요청 사항」에서 받으므로 다른 요청은 두지 않는다. 무엇을 추가 · 변경할지는 다음 말풍선에서 고른다
+      // 확인 전표: 맡기기 · 변경. 전할 말은 앞의 「요청 사항」에서 받으므로 다른 요청은 두지 않는다.
+      // 더할 것(사진 더 붙이기 · 후보 추가 등)도 「변경」 안에서 고른다 (2026-12-18 주인)
       case 'confirm': return <>
         <button type="button" className="slip-primary" disabled={sending} onClick={() => void submit()}>{sending ? '맡기는 중…' : '맡기기'}</button>
-        {addable(d).length > 0 && <button type="button" onClick={() => answer('추가할게요.', x => ({ ...x, asking: 'add' }))}>추가</button>}
         <button type="button" onClick={() => answer('변경할게요.', x => ({ ...x, asking: 'change' }))}>변경</button>
-      </>;
-      // 무엇을 추가 · 변경할지. 「변경 없음」으로 확인 전표에 돌아간다
-      case 'add': return <>
-        {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
-        <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
       case 'combo': return <>
         {(['base', 'fill', 'etc'] as StepKind[]).map(k => <button key={k} type="button" onClick={() => answer(`${EDIT_LABEL[k]}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{EDIT_LABEL[k]}</button>)}
         <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
-      case 'change': {
+      // 무엇을 바꾸거나 더할지. 「변경 없음」으로 확인 전표에 돌아간다 (add는 예전 「추가」 물음이 남은 초안)
+      case 'add': case 'change': {
         const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample') && !(d.flow === 'atelier' && COMBO.has(k)));
         const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '판정할 옷' : k === 'etc' && d.flow === 'critique' ? '궁금한 점' : EDIT_LABEL[k]!);
         const opts = FLOWS[d.flow].opt.filter(k => OPT_CHANGE.has(k) && filled(d, k));
@@ -2446,6 +2445,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
           {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
           {d.flow === 'atelier' && <button type="button" onClick={() => answer('조합을 바꿀게요.', x => ({ ...x, asking: 'combo' }))}>조합 변경</button>}
+          {addable(d).map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{ADD_LABEL[k] ?? OPT_LABEL[k]}</button>)}
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
       }
