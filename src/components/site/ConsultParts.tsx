@@ -345,7 +345,7 @@ export function AppealForm({ dups, items, onSend, onCancel }: { dups: { id: numb
       </fieldset>}
       <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="이의의 까닭" placeholder="다르게 보시는 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
       <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 판단받기'}</button>
-        <button type="button" className="appeal-cancel" onClick={onCancel}>그만두기</button></span>
+        <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
     </form>
   );
 }

@@ -56,7 +56,7 @@ html:has(.consult-final:not(:where([style*="display: none"], [style*="display: n
 @media (prefers-reduced-motion: reduce) { .consult-list .dot-busy { animation: none; } }
 /* 답 버튼 줄 끝의 다른 요청: 페이지 바탕색으로 다른 답과 구분한다. 아래 줄은 작업 그만두기(작은 빨간 글자, 누르면 확인 창)만 */
 .quick .other-ask { background: var(--paper); border-color: var(--line); color: var(--ink); }
-.bubble .quick-links { display: flex; justify-content: flex-end; margin: 22px 0 0; }
+.bubble .quick-links { display: flex; justify-content: flex-end; gap: 16px; margin: 22px 0 0; }
 .quick-links .quit { margin-left: auto; border: 0; background: none; padding: 0; font-size: 11px; color: var(--alert); }
 .quick-links .quit:hover { text-decoration: underline; }
 .quick-links .back { border: 0; background: none; padding: 0; font-size: 11px; color: var(--muted); }
