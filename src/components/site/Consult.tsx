@@ -2013,6 +2013,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
 
   /** 결과 카드의 다음 일 · 카드 안의 일: 그 결과에서 시작했다는 자리(origin)를 남긴다 */
   const nextCard = (m: Msg, i: number) => (sel?: Chosen): Next[] => m.by === 'dept' && m.result ? nextFor(m.result, m.job, m)(sel).map(n => ({ ...n, run: () => { origin.current = i; try { n.run(); } finally { origin.current = undefined; } } })) : [];
+  /**
+   * 이어 말하기: 받은 결과를 다시 작업하는 흐름으로 바로 잇는다. 그 결과의 다음 일 가운데 다시 작업하는 버튼과 같은 일을 한다
+   * (상품컷 · 착샷은 다시 맡기기, 진열한 옷은 수선 맡기기, 코디는 옷 바꾸기, 판정은 이의 있어요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
+   */
+  const REWORK = ['다시 맡기기', '수선 맡기기', '옷 바꾸기', '이의 있어요'];
+  const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
+    ? nextCard(m, i)(m.result.type === 'look' ? { look: m.result.looks[0] } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
+    : undefined;
+  /** 이어 말하기를 누르면 위에 열려 있던 물음은 닫고 다시 작업하는 흐름을 연다 */
+  const rework = (n: Next) => { patch(t => ({ ...t, msgs: t.msgs.map(x => (x.by === 'stylist' && x.act && !x.act.done ? { ...x, act: { ...x.act, done: true } } : x)) })); n.run(); };
   const cardAct = (m: Msg, i: number): CardActions => {
     const a = actFor(m.by === 'dept' ? m.job : undefined, m);
     return { ...a, redo: (...x) => { origin.current = i; try { a.redo(...x); } finally { origin.current = undefined; } } };
@@ -3116,8 +3126,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={nextCard(m, i)} /></div>
                         {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
-                        {/* 지난 결과를 대화 끝으로 다시 꺼내 이어 간다 (마지막 말이면 바로 이어지므로 두지 않는다) */}
-                        {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && <button type="button" className="keep-btn" onClick={() => resume(i, `「${resultTitle(r)}」 이어서 이야기할게요.`)}>이어 말하기</button>}
+                        {/* 지난 결과를 다시 작업하는 흐름으로 잇는다 (마지막 말이면 결과의 버튼으로 바로 이어지므로 두지 않는다) */}
+                        {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && (n => n && <button type="button" className="keep-btn" onClick={() => rework(n)}>이어 말하기</button>)(reworkOf(m, i))}
                         <time>{m.at}</time>
                       </div>
                     }
