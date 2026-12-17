@@ -591,9 +591,7 @@ export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).
  */
 type ShotGroup = 'bg' | 'hair' | 'bangs' | 'side' | 'pose';
 /** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null */
-const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' || SHOT_NO_ART.has(`${group}-${key}`) ? null : `/interiors/shot-${group}-${key}-v1.webp`;
-/** 그림이 아직 오지 않은 선택지 (오면 public/interiors/에 넣고 여기서 뺀다) */
-const SHOT_NO_ART = new Set(['hair-lowbun', 'side-hime', 'side-layer', 'side-wisp', 'side-tuck']);
+const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v1.webp`;
 
 /**
  * 촬영 조건 그림 카드 한 줄. 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
