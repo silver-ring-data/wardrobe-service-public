@@ -1986,7 +1986,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       case 'product': {
         if (r.discarded || r.redone) return [];
         if (r.held) return [
-          ...(job ? [{ label: '코디 만들기', run: () => coordWith(r.title, -(1_000_000_000 + job), r.src) }, { label: '착용컷 만들기', run: () => shootWith(r.title, -(1_000_000_000 + job)) }] : []),
+          // 리허설 · 예시는 찜한 옷 번호가 없어 코디는 이름과 상품컷으로 잇는다 (착용컷은 상품컷이 있는 옷 번호가 있어야 찍는다)
+          { label: '코디 만들기', run: () => coordWith(r.title, job ? -(1_000_000_000 + job) : undefined, r.src) },
+          ...(job ? [{ label: '착용컷 만들기', run: () => shootWith(r.title, -(1_000_000_000 + job)) }] : []),
           { label: '찜한 옷 보기', run: () => router.push('/wardrobe#hold') },
         ];
         // 진열을 마친 옷: 그 옷으로 이어서 할 수 있는 일
@@ -2024,9 +2026,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const nextCard = (m: Msg, i: number) => (sel?: Chosen): Next[] => m.by === 'dept' && m.result ? nextFor(m.result, m.job, m)(sel).map(n => ({ ...n, run: () => { origin.current = i; try { n.run(); } finally { origin.current = undefined; } } })) : [];
   /**
    * 이어 말하기: 받은 결과를 다시 작업하는 흐름으로 바로 잇는다. 그 결과의 다음 일 가운데 다시 작업하는 버튼과 같은 일을 한다
-   * (상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 코디는 옷 바꾸기, 판정은 이의 있어요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
+   * (상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 만들기, 코디는 옷 바꾸기, 판정은 이의 있어요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
    */
-  const REWORK = ['다시 맡기기', '수선 맡기기', '옷 바꾸기', '이의 있어요'];
+  const REWORK = ['다시 맡기기', '수선 맡기기', '코디 만들기', '옷 바꾸기', '이의 있어요'];
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
     ? nextCard(m, i)(m.result.type === 'look' ? { look: m.result.looks[0] } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
     : undefined;
