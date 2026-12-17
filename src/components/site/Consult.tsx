@@ -1265,7 +1265,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       case 'studio': {
         const look = d.pick.look;
         if (!look?.ids?.length && !look?.extras?.length && !(d.fill && d.fill !== 'none')) return { ok: false, error: '착샷에 입힐 코디를 골라 주세요.' };
-        const title = (look?.label ?? '예시 코디 착샷').replace(/^받은 코디 · \d*차 /, '').replace(/^Styling room 코디 \d+벌$/, 'Styling room 코디');
+        const label = (look?.label ?? '예시 코디 착샷').replace(/^받은 코디 · \d*차 /, '').replace(/^Styling room 코디 \d+벌$/, 'Styling room 코디');
+        // 옷 이름을 이어 붙인 꼬리표는 이름이 아니므로 「코디」로 넘겨 작업자가 이름을 짓게 한다 (look-options의 UNNAMED_SHOTS)
+        const names = new Set([...(look?.ids ?? []).map(nm), ...(look?.extras ?? []).map(e => e.name)].filter(Boolean));
+        const title = label.split(' · ').every(x => names.has(x)) ? '코디' : label;
         return requestLookImage({ title, item_ids: look?.ids ?? [], extras: look?.extras, fill: d.fill ?? 'none', ...(d.shotOpt ?? DEFAULT_SHOT.opt), memo: d.fillNote?.slice(0, SHOT_MEMO_MAX) || undefined, consult, ...(d.sceneJob ? { scene_job: d.sceneJob } : {}) });
       }
       case 'private': {
@@ -2168,7 +2171,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     }
     if (dept === 'studio') {
       const ids = d?.pick.look?.ids ?? [];
-      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착샷`, src: d?.fixShot?.src ?? anyPic(ids[0]), comment: '(리허설 착샷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids };
+      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착샷`, src: d?.fixShot?.src ?? anyPic(ids[0]), comment: '(리허설 착샷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
     }
     if (dept === 'private') {
       const cands = d?.cands ?? [];

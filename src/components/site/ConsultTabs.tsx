@@ -57,11 +57,14 @@ export function ConsultTabs({ tabs, feed, gap }: { tabs: TaskTab[]; feed: RefObj
             <button type="button" data-state={t.state} aria-current={now === t.key || undefined} title={`${t.title} · ${STATE_KO[t.state]}`} onClick={() => go(t)}>
               <KindIcon kind={t.icon} /><span className="tab-text"><small>{t.label}</small><span>{t.sub ?? t.label}</span></span>
             </button>
-            {t.steps && now === t.key && <ol className="tab-steps" aria-label="상담 단계">
-              {t.steps.map((st, n) => <li key={n} data-state={st.state}>
-                <button type="button" disabled={st.at === null} title={st.state === 'skip' ? '해당하지 않아 건너뛴 단계' : undefined} aria-current={st.state === 'now' ? 'step' : undefined} onClick={() => go(st)}>{st.label}</button>
-              </li>)}
-            </ol>}
+            {/* 단계 지도는 늘 그려 두고 지금 보는 일에서만 연다: 탭 사이가 벌어진 뒤 단계가 떠오르고, 닫을 때는 사라진 뒤 좁아진다 */}
+            {t.steps && <div className="tab-steps-wrap" data-open={now === t.key || undefined} inert={now !== t.key}><div>
+              <ol className="tab-steps" aria-label="상담 단계">
+                {t.steps.map((st, n) => <li key={n} data-state={st.state}>
+                  <button type="button" disabled={st.at === null} title={st.state === 'skip' ? '해당하지 않아 건너뛴 단계' : undefined} aria-current={st.state === 'now' ? 'step' : undefined} onClick={() => go(st)}>{st.label}</button>
+                </li>)}
+              </ol>
+            </div></div>}
           </li>
         ))}
       </ol>

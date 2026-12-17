@@ -14,7 +14,7 @@ import { AttrColumns, AttrTabBar, readAttrColumns, type AttrTab } from '@/compon
 import { attrLabels, stylingFields } from '@/lib/styling-fields';
 import { ATTR_OPTIONS, type OptionKey } from '@/lib/attr-options';
 import { ICON_KEYS } from '@/lib/attr-icons';
-import { cat, type Seg } from '@/lib/wardrobe';
+import { cat, floorOf, type Seg } from '@/lib/wardrobe';
 
 export type ProtoItem = { name: string; img: string };
 
@@ -46,7 +46,7 @@ export type Result =
   | { type: 'look'; looks: Look[] }
   /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
   /** saved: 이미 룩북에 실은 착샷 */
-  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt }
+  | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt; memo?: string }
   /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
@@ -421,17 +421,31 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
     case 'look': return <LookCard r={r} round={round} items={items} wardrobe={wardrobe} act={act} next={next} />;
     case 'review': return <ReviewCard r={r} act={act} />;
     case 'shots': return <ShotsCard r={r} next={next} />;
-    // 착샷: [착샷] 옆에 스타일링 아틀리에의 코디 열을 그대로 품는다 (입힌 옷의 배치 · 이름 · 옷 목록). 누르면 Styling room에서 바꿔 다시 찍는다
+    // 착샷: 갤러리 지면처럼 [착샷 | 입은 옷 크레딧(층 · 분류, 이름, 쇼핑몰)], 아래에 맡길 때의 요청 사항(촬영 조건 · 전할 말). 옷을 누르면 Styling room에서 바꿔 다시 찍는다
     // 갤러리에 싣기 전이면 확인 대기: 주인이 보고 저장하거나, 고칠 점을 적어 다시 맡긴다 (이슈 #289)
-    case 'photo': return (
-      <Tiles title={<><b>{r.title}</b>{r.redone ? <em className="review-mark">다시 맡김</em> : !r.saved && <em className="review-mark">확인 대기</em>}</>} next={r.redone ? undefined : <NextRow next={next()} />}>
-        <ol className="cand-rows cand-cols photo-look">
-          <li className="shot-col"><img src={r.src} alt="" /></li>
-          {r.ids?.length || r.extras?.length ? <LookRow look={{ title: r.title.replace(/\s*착샷$/, ''), ids: r.ids ?? [], reason: '', extras: r.extras }} index={-1} picked={false} items={items} wardrobe={wardrobe}
-            onPick={() => {}} onItem={() => act.reshoot(r.ids!)} /> : null}
-        </ol>
-      </Tiles>
-    );
+    case 'photo': {
+      const worn = (r.ids ?? []).flatMap(id => wardrobe.find(w => w.id === id) ?? []);
+      const asks: [string, string][] = [...(r.opt ? shotRows(r.opt) : []), ...(r.memo ? [['전할 말', r.memo] as [string, string]] : [])];
+      return (
+        <Tiles title={<><b>{r.title}</b>{r.redone ? <em className="review-mark">다시 맡김</em> : !r.saved && <em className="review-mark">확인 대기</em>}</>} next={r.redone ? undefined : <NextRow next={next()} />}>
+          <div className="photo-look">
+            <img className="shot-img" src={r.src} alt="" />
+            <div className="shot-side">
+              <p className="shot-side-title">입은 옷</p>
+              <ul className="shot-credits">
+                {worn.map(it => <li key={it.id}><button type="button" onClick={() => act.reshoot(r.ids!)} title="Styling room에서 바꿔 다시 찍기">
+                  <span className="shot-credit-cat">{[floorOf(it) ? floorOf(it) + 'F' : '', cat(it.seg)?.[3] ?? ''].filter(Boolean).join(' · ')}</span>
+                  <span className="shot-credit-name">{it.name}</span>
+                  <span className="shot-credit-where">{it.source === 'photo' ? '' : it.shop}</span>
+                </button></li>)}
+                {r.extras?.map((x, k) => <li key={'x' + k}><ExtraChip e={x} /></li>)}
+              </ul>
+            </div>
+            {asks.length > 0 && <dl className="shot-asks"><dt className="shot-side-title">요청 사항</dt>{asks.map(([k, v]) => <dd key={k}><span>{k}</span>{v}</dd>)}</dl>}
+          </div>
+        </Tiles>
+      );
+    }
     // 살까 말까: 비교와 같은 후보 행 하나 (이유는 말풍선이 이미 말하므로 행에는 두지 않는다)
     case 'verdict': return (
       <Tiles title={<b>{r.name}</b>} next={<NextRow next={next()} />}>
