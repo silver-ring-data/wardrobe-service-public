@@ -1,6 +1,6 @@
 // 로컬 모드(Supabase 키 없음) 개발 서버에서만 쓰는 룩북 예시 룩. 화면 배치를 확인하는 용도이며 저장되지 않는다.
-// 옷 id는 src/data/seed-items.json을 따르고, 착샷은 public/local-assets/demo/(git 제외)에 둔다.
-// 착샷만 있고 옷이 없는 룩(item_ids가 빈 것)은 옷장에 없는 옷을 입은 참고 사진이다.
+// 옷 id는 src/data/seed-items.json을 따르고, 착용컷은 public/local-assets/demo/(git 제외)에 둔다.
+// 착용컷만 있고 옷이 없는 룩(item_ids가 빈 것)은 옷장에 없는 옷을 입은 참고 사진이다.
 import type { Look, Volume } from '@/app/actions';
 import type { LookDays } from '@/lib/look-days';
 

@@ -1,5 +1,5 @@
 'use client';
-// 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착샷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착샷 조건 · 새 옷 정보).
+// 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착용컷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착용컷 조건 · 새 옷 정보).
 // 예전 컨시어지 화면(/ai/classic, 2026-12-16 삭제)의 펼친 창과 요청 창에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
 import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -44,10 +44,10 @@ export type Look = { title: string; ids: number[]; reason: string; base?: number
 /** 결과물. 한 번에 하나의 답만 준다: 판정은 판정만, 코디는 사용자가 이어서 부탁할 때 따로 만든다 */
 export type Result =
   | { type: 'look'; looks: Look[] }
-  /** 착샷. ids는 그 착샷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
-  /** saved: 이미 룩북에 실은 착샷 */
+  /** 착용컷. ids는 그 착용컷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
+  /** saved: 이미 룩북에 실은 착용컷 */
   | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt; memo?: string }
-  /** 착샷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
+  /** 착용컷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
@@ -56,7 +56,7 @@ export type Result =
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean };
 
-export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착샷', shots: '착샷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
+export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
 export const resultTitle = (r: Result) =>
   r.type === 'look' ? r.looks[0].title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
   : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? `${r.title} ${r.shots.length}장` : r.title;
@@ -71,7 +71,7 @@ export type CardActions = {
   redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product', said?: string) => void;
   /** 맡김 · 수선을 취소한다 (상품컷 결과에만, 확인 창을 거친다). label은 버튼 문구 */
   discard?: { label: string; run: () => void };
-  /** 착샷의 옷을 Styling room에서 바꿔 다시 찍는다 */
+  /** 착용컷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
   /** 구매 전 확인할 것에 답한 줄들을 스타일리스트에게 보낸다 */
   checks?: (lines: string) => void;
@@ -91,8 +91,8 @@ const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
 export const resultSay = (r: Result): string[] =>
   // 코디: 첫 벌의 이유로 고민을 기억하고 있다는 걸 한두 문장으로 (몇 벌인지는 아래 열이 보여 준다)
   r.type === 'look' ? sentences(r.looks[0].reason).slice(0, 2)
-  : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착샷을 찍었어요.'])
-  : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착샷 ${r.shots.length}장을 찍었어요.`])
+  : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
+  : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜한 옷으로 진열해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
@@ -366,11 +366,11 @@ function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'comp
   );
 }
 
-/** 착샷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 고른 장에 다음에 할 일이 적용된다 */
+/** 착용컷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 고른 장에 다음에 할 일이 적용된다 */
 function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
   return (
-    <Tiles title={<b>착샷 {r.shots.length}장 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
+    <Tiles title={<b>착용컷 {r.shots.length}장 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
       <ol className="cand-rows cand-cols">
         {r.shots.map((s, i) => (
           <li key={i} className="shot-cand" data-sel={i === at || undefined} onClick={() => setAt(i)}>
@@ -426,7 +426,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
     case 'look': return <LookCard r={r} round={round} items={items} wardrobe={wardrobe} act={act} next={next} />;
     case 'review': return <ReviewCard r={r} act={act} />;
     case 'shots': return <ShotsCard r={r} next={next} />;
-    // 착샷: [착샷 | 제목 · 입은 옷 목록(사진 · 이름, 착샷 높이까지 두고 넘치면 스크롤)], 아래에 촬영 조건과 요청 사항(전할 말)을 따로 둔다 (2026-12-17 주인).
+    // 착용컷: [착용컷 | 제목 · 입은 옷 목록(사진 · 이름, 착용컷 높이까지 두고 넘치면 스크롤)], 아래에 촬영 조건과 요청 사항(전할 말)을 따로 둔다 (2026-12-17 주인).
     // 옷을 누르면 Styling room에서 바꿔 다시 찍는다. 갤러리에 싣기 전이면 확인 대기: 주인이 보고 저장하거나, 고칠 점을 적어 다시 맡긴다 (이슈 #289)
     case 'photo': {
       const worn = (r.ids ?? []).flatMap(id => wardrobe.find(w => w.id === id) ?? []);
@@ -437,7 +437,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
           <div className="photo-look">
             <img className="shot-img" src={r.src} alt="" />
             <div className="shot-side">
-              <p className="shot-title"><b>{r.title.replace(/\s*착샷$/, '')}</b>{mark}</p>
+              <p className="shot-title"><b>{r.title.replace(/\s*(착용컷|착샷)$/, '')}</b>{mark}</p>
               <p className="shot-side-title">입은 옷 {worn.length + (r.extras?.length ?? 0)}</p>
               <ul className="shot-items">
                 {worn.map(it => <li key={it.id}><button type="button" onClick={() => act.reshoot(r.ids!)} title="Styling room에서 바꿔 다시 찍기">
@@ -585,7 +585,7 @@ export function shotRows(o: ShotOpt): [string, string][] {
 export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).join(' · ');
 
 /**
- * 착샷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
+ * 착용컷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
  * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델 종류 · 모델 정보 탭으로 나눈다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
  */
 export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {

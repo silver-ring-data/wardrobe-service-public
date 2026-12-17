@@ -111,7 +111,7 @@ function attrPhrases(a: Record<string, string | undefined>): { must: string[]; s
   const shoe = [has('heel_shape') && `${a.heel_shape} 굽`, has('heel_height') && `굽 ${a.heel_height}`, has('toe_shape') && `${a.toe_shape} 앞코`].filter(Boolean);
   if (shoe.length) must.push(`${shoe.join(', ')}. 굽 높이 비율을 바꾸지 않는다.`);
   if (has('boot_height')) must.push(`부츠 목 높이는 ${a.boot_height}.`);
-  // 체인 · 장식 끈도 상품컷에서는 다른 긴 끈과 같이 몸체 뒤로 숨긴다(명품 매장 진열처럼, 2026-12-16 주인 결정). 끈의 생김새는 착샷 요청문이 끈 속성으로 알려 준다
+  // 체인 · 장식 끈도 상품컷에서는 다른 긴 끈과 같이 몸체 뒤로 숨긴다(명품 매장 진열처럼, 2026-12-16 주인 결정). 끈의 생김새는 착용컷 요청문이 끈 속성으로 알려 준다
   const jewel = [has('metal_color') && `${a.metal_color} 금속`, has('motif') && `${a.motif} 모티프`, has('drop_length') && a.drop_length, has('pairing') && a.pairing].filter(Boolean);
   if (jewel.length) must.push(jewel.join(', ') + '.');
   if (has('material')) soft.push(`소재: ${a.material}. 사진에 보이는 질감을 따른다.`);

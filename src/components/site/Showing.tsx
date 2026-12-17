@@ -64,7 +64,7 @@ export function Showing({ floors, looks, talks }: { floors: ShowGroup[]; looks: 
           {g.cells.map(c => (
             <li key={c.id}>
               <button type="button" className="showing-cell" aria-pressed={on.has(key(kind, c.id))} aria-label={`${c.name} 시연용에 공개`} title={c.name} onClick={() => void save(kind, [c.id], !on.has(key(kind, c.id)))}>
-                <span className="showing-photo">{c.src ? <img src={c.src} alt="" loading="lazy" /> : <em>착샷 없음</em>}</span>
+                <span className="showing-photo">{c.src ? <img src={c.src} alt="" loading="lazy" /> : <em>착용컷 없음</em>}</span>
                 <span className="showing-name">{c.name}</span>
                 <span className="showing-state">{on.has(key(kind, c.id)) ? '공개' : '비공개'}</span>
               </button>

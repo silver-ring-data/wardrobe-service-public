@@ -71,7 +71,7 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   }
 }
 
-/** image: 착샷 Storage 경로, src: 화면에서 쓸 주소, extras: 예시 옷(옷장에 없는 옷, src/lib/example-items.ts) */
+/** image: 착용컷 Storage 경로, src: 화면에서 쓸 주소, extras: 예시 옷(옷장에 없는 옷, src/lib/example-items.ts) */
 export type Look = { id: string; title: string; item_ids: number[]; reason: string; created_at: string; image?: string | null; src?: string; extras?: Extra[] | null };
 
 export async function listLooks(): Promise<Look[] | null> {
@@ -95,7 +95,7 @@ export async function saveLook(look: { title: string; item_ids: number[]; reason
   return error ? { ok: false, error: archiveMessage('save', '룩', error) } : { ok: true, id: data.id };
 }
 
-/** 룩(착샷 코디) 이름 고치기. 룩북의 인덱스·표지·쪽 제목에 그대로 쓰인다 (60자까지) */
+/** 룩(착용컷 코디) 이름 고치기. 룩북의 인덱스·표지·쪽 제목에 그대로 쓰인다 (60자까지) */
 export async function renameLook(id: string, title: string): Promise<Result> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
@@ -111,7 +111,7 @@ export async function deleteLook(id: string): Promise<Result> {
   const { data: look } = await (await ownedDb()).from('outfits').select('image').eq('id', id).maybeSingle();
   const { error } = await (await ownedDb()).from('outfits').delete().eq('id', id);
   if (error) return { ok: false, error: archiveMessage('remove', '룩', error) };
-  // 착샷 파일도 지운다. 컨시어지 착샷 요청이 같은 파일을 가리키면(결과 기록) 남긴다
+  // 착용컷 파일도 지운다. 컨시어지 착용컷 요청이 같은 파일을 가리키면(결과 기록) 남긴다
   const image = (look as { image?: string | null } | null)?.image;
   if (image?.startsWith('products/looks/')) {
     const { count } = await (await ownedDb()).from('ai_jobs').select('id', { count: 'exact', head: true }).eq('result->>image', image);
@@ -139,7 +139,7 @@ export async function setShowcase(lookId: string, on: boolean): Promise<Result &
   return error ? { ok: false, error: archiveMessage('save', '표지', error) } : { ok: true, ids };
 }
 
-/** 살롱 책꽂이의 권: 주인이 착샷을 골라 엮은 묶음(계절, 분위기 등). 전체 착샷 권은 저장하지 않는다 */
+/** 살롱 책꽂이의 권: 주인이 착용컷을 골라 엮은 묶음(계절, 분위기 등). 전체 착용컷 권은 저장하지 않는다 */
 export type Volume = { id: string; title: string; look_ids: string[] };
 const VOLUME_MAX = 24;
 

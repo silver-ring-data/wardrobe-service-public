@@ -6,7 +6,7 @@ import { heldByIds } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
 
-/** fill · extras: 코디 추천 · 착샷의 나머지 자리 채우기와 예시 옷 (src/lib/example-items.ts) */
+/** fill · extras: 코디 추천 · 착용컷의 나머지 자리 채우기와 예시 옷 (src/lib/example-items.ts) */
 export type Handoff = { flow: 'atelier' | 'studio' | 'repair'; request: string; item_ids: number[]; title: string; fill: Fill; extras: Extra[] };
 /** 맡긴 결과: 만든 의뢰 번호, 또는 맡기지 못한 까닭 (질문의 result.handoff로 남는다) */
 export type HandoffDone = { flow: Handoff['flow']; job?: number; error?: string };
@@ -22,7 +22,7 @@ export function cleanHandoff(raw: unknown): Handoff | undefined {
 /** 다시 찍을 때 이어 쓰는 촬영 조건 (requestLookImage가 input에 담는 값과 같다) */
 const SHOT_KEYS = ['model', 'hair', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather'] as const;
 
-/** 이어 물은 착샷(parent_id), 없으면 같은 상담에서 그 앞의 마지막 착샷. 없으면 undefined */
+/** 이어 물은 착용컷(parent_id), 없으면 같은 상담에서 그 앞의 마지막 착용컷. 없으면 undefined */
 async function lastShotOf(question: AiJob, consult?: number): Promise<AiJob | undefined> {
   const parent = Number(question.input.parent_id);
   if (parent) {
@@ -46,23 +46,23 @@ export async function runHandoff(question: AiJob, h: Handoff, owned: Item[]): Pr
       return { flow: h.flow, job: await createJob('outfit', { consult, request: h.request, base_ids: ids.slice(0, 6), ...(fill !== 'wardrobe' ? { fill } : {}) }) };
     }
     if (h.flow === 'studio') {
-      // 지난 착샷을 고쳐 달라는 말이면 그 착샷의 촬영 조건(모델 · 배경 · 시간 · 자세)을 그대로 쓰고, 배경 · 빛은 그 사진을 참고하게 한다(input.scene).
-      // 작업자가 옷을 고르지 않았으면 지난 착샷의 옷과 예시 옷을 그대로 입힌다
+      // 지난 착용컷을 고쳐 달라는 말이면 그 착용컷의 촬영 조건(모델 · 배경 · 시간 · 자세)을 그대로 쓰고, 배경 · 빛은 그 사진을 참고하게 한다(input.scene).
+      // 작업자가 옷을 고르지 않았으면 지난 착용컷의 옷과 예시 옷을 그대로 입힌다
       const prev = await lastShotOf(question, consult);
       const same = !!prev && !ids.length && !h.extras.length;
       const shotIds = same ? (prev.input.item_ids as number[] | undefined) ?? [] : ids;
       const extras = same ? (prev.input.extras as Extra[] | undefined) ?? [] : h.extras;
       // 고른 옷으로만 찍으면 옷(예시 옷 포함)이 두 벌 이상이어야 한다. 나머지를 채우게 했으면 작업자가 먼저 고른다
-      if (h.fill === 'none' && shotIds.length + extras.length < 2) return { flow: h.flow, error: '착샷은 옷 두 벌 이상으로 찍을 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
+      if (h.fill === 'none' && shotIds.length + extras.length < 2) return { flow: h.flow, error: '착용컷은 옷 두 벌 이상으로 찍을 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
       const keep = prev ? Object.fromEntries(SHOT_KEYS.filter(k => prev.input[k] != null && prev.input[k] !== '').map(k => [k, prev.input[k]])) : {};
       const scene = prev?.status === 'done' ? (prev.result as LookImageResult | null)?.image : undefined;
-      // 지난 착샷이 없으면 설정의 매장 모델 얼굴, 그것도 없으면 얼굴 없는 모델로 스튜디오에서 찍는다
+      // 지난 착용컷이 없으면 설정의 매장 모델 얼굴, 그것도 없으면 얼굴 없는 모델로 스튜디오에서 찍는다
       const face = prev ? undefined : await getModelFace();
       const shot = prev ? keep : { model: face ? 'face' : 'faceless', hair: 'auto', background: 'studio', ...(face ? { face } : {}) };
       return {
         flow: h.flow,
         job: await createJob('look_image', {
-          consult, title: h.title || (prev?.result as LookImageResult | null)?.title || (prev?.input.title as string | undefined) || '상담 착샷', item_ids: shotIds, ...shot, ...(scene ? { scene } : {}),
+          consult, title: h.title || (prev?.result as LookImageResult | null)?.title || (prev?.input.title as string | undefined) || '상담 착용컷', item_ids: shotIds, ...shot, ...(scene ? { scene } : {}),
           ...(h.request ? { memo: h.request.slice(0, 200) } : {}), ...(extras.length ? { extras } : {}), ...(h.fill !== 'none' ? { fill: h.fill } : {}),
         }),
       };

@@ -11,10 +11,10 @@ import { KIND_ICON } from './KindIcon';
 import { NAV } from './PageFade';
 
 /**
- * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착샷 · 살까 말까 · 옷 등록)의 알림을 어느 화면에서든 본다.
+ * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착용컷 · 살까 말까 · 옷 등록)의 알림을 어느 화면에서든 본다.
  * 담당과 주고받는 말(question)은 상담 안에서 보이므로 알리지 않는다.
  * 탭 셋: 할 일(확인 전 · 보류 · 다시 요청) / 진행 중(준비 · 대기, 자리 비움 경고) / 최근 기록(날짜별).
- * 줄마다 그 아이템의 사진(착샷 · 상품컷 · 후보 사진 · 기준 옷)을 두고, 오른쪽 아래 배지의 아이콘이 종류, 색이 상태다. 줄을 누르면 컨시어지에서 그 요청을 연다(/ai?open=번호).
+ * 줄마다 그 아이템의 사진(착용컷 · 상품컷 · 후보 사진 · 기준 옷)을 두고, 오른쪽 아래 배지의 아이콘이 종류, 색이 상태다. 줄을 누르면 컨시어지에서 그 요청을 연다(/ai?open=번호).
  * 「확인 전」은 컨시어지와 같은 브라우저 저장값(KEYS.seen)을 쓰고, 바뀌면 SEEN_EVENT로 서로 알린다.
  */
 export const SEEN_EVENT = 'maison:seen';
@@ -34,7 +34,7 @@ type Tab = 'todo' | 'work' | 'log';
 const KIND: Record<Kind, { label: string; icon: string }> = {
   pressing: { label: '옷 등록', icon: 'M3.5 17.5h14.5l1.3-3.6A5 5 0 0 0 14.6 7.5H8.5M3.5 17.5l1.8-4.5h11.2M9 7.5V5.5' },
   outfit: { label: '코디 추천', icon: KIND_ICON.outfit },
-  look_image: { label: '착샷', icon: KIND_ICON.look_image },
+  look_image: { label: '착용컷', icon: KIND_ICON.look_image },
   model_samples: { label: '모델 얼굴', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c0-3.3 3.1-6 7-6s7 2.7 7 6' },
   purchase: { label: '구매 상담', icon: KIND_ICON.purchase },
   compare: { label: '구매 상담', icon: KIND_ICON.purchase },

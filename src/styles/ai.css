@@ -33,7 +33,7 @@
   .item-peek[open]{grid-template-columns:1fr}
 }
 
-/* 매장 모델 · 착샷 */
+/* 매장 모델 · 착용컷 */
 .model-desk{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:18px;align-items:center;padding:16px 22px;border:1px solid var(--line);background:var(--white);margin-bottom:18px}
 .model-desk img,.model-desk .ai-thumb-empty{width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--surface);display:block}
 .model-desk p{margin:4px 0 0;font-size:12px}

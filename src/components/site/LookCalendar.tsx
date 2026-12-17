@@ -15,7 +15,7 @@ import { ICON } from './EntranceWeather';
 import { NAV } from './PageFade';
 
 // 갤러리 벽 달력 (docs/screens/lookbook.md). 벽에는 이번 달 한 장이 걸려 있고, 누르면 한 달의 일정과 그날 입을(입은) 룩을 펼친다.
-// 룩은 착샷이 있는 것만 건다. 일정은 구글 달력에서 읽기만 한다 (src/lib/calendar.ts)
+// 룩은 착용컷이 있는 것만 건다. 일정은 구글 달력에서 읽기만 한다 (src/lib/calendar.ts)
 type DayLook = { id: string; title: string; src?: string; reason?: string; extras?: Extra[] | null };
 /** 자주 쓰는 이유. 옷을 바꿔 달라고 할 때 컨시어지에도 전해진다 */
 const WHYS = ['많이 걸어요', '활동적인 날이에요', '격식 있는 자리예요', '사진을 찍어요', '비가 와요', '추워요'];
@@ -29,7 +29,7 @@ const glyph = (d: string) => <svg viewBox="0 0 16 16" width={14} height={14} fil
 /** 일정 한 줄: 시각 · 이름, 오른쪽 끝에 장소 */
 const planRow = (p: Plan) => <><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</>;
 
-/** itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착샷을 다시 만든다 */
+/** itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착용컷을 다시 만든다 */
 export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
@@ -187,9 +187,9 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
               {(reason || !readOnly) && <span>이 룩을 고른 이유{!readOnly && <button type="button" title="이유 고치기" aria-label="이유 고치기" onClick={() => setWhy(days[date]?.why ?? '')}>{glyph('M3 13l.7-2.8 7-7a1.4 1.4 0 0 1 2 2l-7 7L3 13z')}</button>}</span>}
               {reason && <p>{reason}</p>}
               {!readOnly && <div className="diary-acts">
-                {!worn.length && <small>착샷만 있는 룩이라 옷을 바꾸거나 다시 찍을 수 없어요.</small>}
+                {!worn.length && <small>착용컷만 있는 룩이라 옷을 바꾸거나 다시 찍을 수 없어요.</small>}
                 {worn.length > 0 && !past && <button type="button" className="button" onClick={() => ask(look)}>옷 바꾸기</button>}
-                {worn.length > 0 && <button type="button" className="button" onClick={() => { ref.current?.close(); onShot(look); }}>착샷 다시 만들기</button>}
+                {worn.length > 0 && <button type="button" className="button" onClick={() => { ref.current?.close(); onShot(look); }}>착용컷 다시 만들기</button>}
               </div>}
             </div>}
           </div> : <>

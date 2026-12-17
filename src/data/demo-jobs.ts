@@ -41,9 +41,9 @@ export function demoJobs(scene?: string): JobView[] {
     // 찜 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
     job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
     // 다시 요청 필요
-    job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착샷 생성 시간이 초과되었습니다.', input: { past: [{ at: ago(55), again: ago(50), failed: true, how: 'fresh', fix: '소매를 걷은 모습으로', result: {}, error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }], title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
+    job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착용컷 생성 시간이 초과되었습니다.', input: { past: [{ at: ago(55), again: ago(50), failed: true, how: 'fresh', fix: '소매를 걷은 모습으로', result: {}, error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }], title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료
-    // 완료된 착샷: 인화한 사진 모양을 확인하는 용도 (사진은 public/local-assets/demo, git에 넣지 않는다)
+    // 완료된 착용컷: 인화한 사진 모양을 확인하는 용도 (사진은 public/local-assets/demo, git에 넣지 않는다)
     job({ id: 34, kind: 'look_image', status: 'done', created_at: ago(40), updated_at: ago(25), input: { title: '리본 블라우스와 네이비 스커트', item_ids: [29, -1018, -1037] },
       result: { image: local('demo/shot-ribbon.jpg'), comment: '체크 리본 블라우스에 짙은 스커트를 맞추고 흰 가방으로 밝게 마무리했습니다.' } }),
     job({ id: 31, kind: 'outfit', status: 'done', created_at: ago(300), updated_at: ago(280), input: { request: '아이보리 니트로 주말 코디', base_ids: [2] }, result: { looks: [
@@ -99,11 +99,11 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 54, kind: 'pressing', status: 'pending', created_at: ago(3), src: local('demo/jacket-wool.jpg'), input: { clothes_id: 900003, name: '카키 울 벨트 재킷' } }),
     // 검수 불통과: 한 번 만든 사진과 검수 의견이 남아 주인이 보고 고르거나, 이 사진으로 이어서 고치거나, 처음부터 다시 만든다
     job({ id: 57, kind: 'look_image', status: 'failed', created_at: ago(25), updated_at: ago(15), input: { title: '레그워머 겨울 코디', item_ids: [-1024, -1044, 37],
-      // 한 번 다시 맡긴 착샷: 지난 결과가 상담에 그대로 남는다
+      // 한 번 다시 맡긴 착용컷: 지난 결과가 상담에 그대로 남는다
       past: [{ at: ago(21), again: ago(20), failed: true, how: 'continue', fix: '가방을 납작한 정사각형으로', result: { attempts: [{ image: local('demo/look-mustang.jpg'), problems: ['가방이 상품컷보다 세로로 길어 보여요.'] }] } }],
       log: [{ at: ago(25), ev: 'received' }, { at: ago(24), ev: 'start' }, { at: ago(21), ev: 'failed', note: '가방이 상품컷보다 세로로 길어 보여요.' },
         { at: ago(20), ev: 'continue', note: '가방을 납작한 정사각형으로' }, { at: ago(18), ev: 'start' }, { at: ago(15), ev: 'failed', note: '레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.' }] },
-      error: '착샷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',
+      error: '착용컷 검수 불통과: 레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.',
       result: { attempts: [
         { image: local('demo/look-mustang.jpg'), problems: ['레그워머가 상품컷의 골지 니트 대신 부클 소재처럼 보여요.'] },
       ], comment: '포근한 무스탕에 레그워머로 겨울 무드를 더했어요.' } }),

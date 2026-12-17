@@ -1,10 +1,10 @@
 /* ── 살롱 (/lookbook) ──
    6층. 정면 시점이다(다른 층과 같다). 벽 = 브랜드 월(화면 끝까지 한 면 + 음각 글씨 「MAISON EUN · 6F · THE SALON」).
-   책상 상판 위: 가운데 독서대에 룩북 한 권, 오른쪽에 북엔드 사이로 다른 권이 선다(책 한 권 = 착샷 묶음, 펼쳐 둔 권은 책꽂이에서 빠진다).
+   책상 상판 위: 가운데 독서대에 룩북 한 권, 오른쪽에 북엔드 사이로 다른 권이 선다(책 한 권 = 착용컷 묶음, 펼쳐 둔 권은 책꽂이에서 빠진다).
    할 일 버튼은 룩 면 글 끝에, 쪽 넘기기는 각 면 아래 모서리에 둔다(지면 밖에 따로 줄을 두지 않는다).
    책이 SHELF_SIZE권보다 많으면 옆 버튼으로 넘긴다: 지금 책이 위로 빠지고 다음 책이 위에서 내려와 꽂힌다.
    벽·책상·잡지·책은 모두 CSS로 그린다. 벽은 --paper, 종이는 --white라 세 테마를 모두 따른다.
-   지면 틀: bleed(착샷을 꽉 채움) · crop(디테일 크롭 대비) · credits(입은 옷을 크레딧 글로). */
+   지면 틀: bleed(착용컷을 꽉 채움) · crop(디테일 크롭 대비) · credits(입은 옷을 크레딧 글로). */
 /* 빛: 왼쪽 위 창에서 드는 햇빛 하나로 맞춘다. 물체 그림자는 뒤 벽에 물체 모양대로 오른쪽 아래로 길게 드리운다.
    --sun-x·--sun-y(밀리는 거리) · --sun-blur(가장자리) · --sun-a(진하기)로 모두 함께 조절한다. 상판에 닿는 곳은 짧고 짙게(--contact) */
 .salon{--scene:brightness(1);--wall-tint:transparent;--beam:1;--shade:color-mix(in srgb,var(--ink) 16%,transparent);--sun-x:38px;--sun-y:14px;--sun-blur:5px;--sun-a:.24;--sun-shadow:rgb(58 38 20 / var(--sun-a));--cast:drop-shadow(var(--sun-x) var(--sun-y) var(--sun-blur) var(--sun-shadow));--contact:drop-shadow(2px 2px 2px rgb(58 38 20 / .3));--desk:110px;--desk-top:18px;--panel-inset:32px;--shelf-w:530px;position:relative;display:flex;flex-direction:column;min-height:calc(100dvh - 70px);background:var(--surface)}
@@ -111,7 +111,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 @keyframes mag-turn-prev{from{opacity:.2;transform:rotateY(26deg)}}
 @keyframes mag-close{from{opacity:0}}
 
-/* 머리글과 아래 모서리(쪽 넘기기 · 쪽 번호). 착샷이 꽉 찬 면에는 쪽 번호를 두지 않고 넘기기 버튼만 둔다 */
+/* 머리글과 아래 모서리(쪽 넘기기 · 쪽 번호). 착용컷이 꽉 찬 면에는 쪽 번호를 두지 않고 넘기기 버튼만 둔다 */
 .mag-running{position:absolute;top:20px;font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:var(--muted)}
 .is-left .mag-running{left:36px}
 .is-right .mag-running{right:36px}
@@ -124,7 +124,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-corner:disabled{visibility:hidden}
 
 /* 사진 */
-/* 착샷(shot): 전신을 다 넣고 아래(발)에 맞춘다. 3:4 착샷은 꽉 차고, 예전 2:3 착샷은 양옆이 흰 여백이 된다 */
+/* 착용컷(shot): 전신을 다 넣고 아래(발)에 맞춘다. 3:4 착용컷은 꽉 차고, 예전 2:3 착용컷은 양옆이 흰 여백이 된다 */
 .mag-shot{position:relative;display:block;overflow:hidden;background:var(--white)}
 .mag-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .mag-bleed{position:absolute;inset:0}
@@ -180,7 +180,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 표지로 쓴 룩: 책갈피 리본이 독서대 받침 앞으로 늘어진다 */
 .mag-ribbon{position:absolute;top:-4px;right:14px;z-index:2;width:12px;height:calc(100% + 22px);background:var(--wood-light);clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 9px),0 100%)}
 
-/* 표지: 위 마스트헤드, 가운데 착샷(위아래 글 사이를 채운다), 아래 표지 문구 */
+/* 표지: 위 마스트헤드, 가운데 착용컷(위아래 글 사이를 채운다), 아래 표지 문구 */
 .mag-cover{position:relative;display:flex;flex-direction:column;justify-content:space-between;width:var(--page-w);height:100%;padding:22px 22px 18px;border:0;background:var(--white);color:var(--ink);text-align:center;cursor:pointer}
 .mag-cover .mag-shot{position:absolute;top:106px;bottom:50px;left:22px;width:calc(100% - 44px);height:calc(100% - 156px)}
 /* 제호는 한 줄로 둔다. 잡지가 작아지면(좁은 화면, 오브제 자리) 쪽 폭에 맞춰 줄인다 */
@@ -201,7 +201,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 제목이 없는 인덱스 면도 제목 한 줄만큼 내려 펼친 면의 양쪽 바둑판 줄을 맞춘다 */
 .mag-contents>.mag-index:first-child{margin-top:30px}
 .mag-index-empty{margin:14px 0 0;font-size:12px;line-height:1.6;color:var(--muted);word-break:keep-all}
-/* 인덱스: 착샷 바둑판(2×2). 지면 높이가 정해져 있으므로 썸네일은 행 높이에 맞춘다.
+/* 인덱스: 착용컷 바둑판(2×2). 지면 높이가 정해져 있으므로 썸네일은 행 높이에 맞춘다.
    행 높이는 모든 면에서 같게(글 영역에서 제목 한 줄 자리를 뺀 높이의 1/2) 둔다 */
 .mag-index{--row-gap:min(12px,calc(var(--page-h) * .018));flex:1;min-height:0;margin:0;padding:var(--row-gap) 0 0;list-style:none;border-top:1px solid var(--ink);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:calc((var(--page-h) - 112px - 30px - 3 * var(--row-gap) - 1px) / 2);gap:var(--row-gap) min(14px,calc(var(--page-w) * .04))}
 .mag-index li{min-height:0}
@@ -212,7 +212,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .mag-on-cover{position:absolute;left:20px;bottom:20px;margin:0;padding:10px 14px;background:var(--white);font-size:12px}
 .mag-on-cover span{display:block;margin-bottom:4px;font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
 
-/* 권 엮기 창: 이름 + 실을 착샷 고르기(누른 순서가 실리는 순서) */
+/* 권 엮기 창: 이름 + 실을 착용컷 고르기(누른 순서가 실리는 순서) */
 .volume-editor{max-width:min(860px,94vw)}
 .volume-editor-hint{margin:18px 0 0;font-size:12px;color:var(--muted)}
 .volume-picks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;max-height:48vh;overflow-y:auto;margin:12px 0 20px;padding:4px;list-style:none}
@@ -250,7 +250,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 /* 칸은 남는 높이를 주 수대로 나눠 가진다. 4~6주짜리 달이 모두 같은 창 높이에 들어간다 */
 .diary-grid{flex:1;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:auto;grid-auto-rows:minmax(84px,1fr);gap:5px;margin:4px 0 0;padding:0;list-style:none}
 .diary-grid .is-week{padding:0;text-align:center;font-size:11px;color:var(--muted)}
-/* 날짜와 일정은 위 줄에, 룩은 그 아래에 둔다. 글이 착샷을 가리지 않고, 착샷은 머리부터 발까지 자르지 않는다 */
+/* 날짜와 일정은 위 줄에, 룩은 그 아래에 둔다. 글이 착용컷을 가리지 않고, 착용컷은 머리부터 발까지 자르지 않는다 */
 .diary-day{display:flex;flex-direction:column;width:100%;height:100%;padding:0;overflow:hidden;border:1px solid var(--line);background:var(--white);color:var(--ink);text-align:left;cursor:pointer}
 .diary-cap{flex:none;display:flex;align-items:center;gap:5px;width:100%;height:24px;padding:0 7px 0 3px}
 .diary-day:hover{border-color:var(--wood-light)}
@@ -278,7 +278,7 @@ button.diary-line:hover,.diary-line[aria-expanded=true]{border-color:var(--wood)
 .diary-plans li button:enabled:hover,.diary-plans li button[aria-pressed=true]{background:var(--soft)}
 .diary-plans b{flex:none;font-weight:400;color:var(--wood)}
 .diary-plans small{flex:none;max-width:45%;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--muted)}
-/* 고른 날의 룩: 착샷(자르지 않고 발까지 다 보이게)과 룩을 바꾸고 내리는 버튼, 그 아래에 이유와 컨시어지에 맡길 일 */
+/* 고른 날의 룩: 착용컷(자르지 않고 발까지 다 보이게)과 룩을 바꾸고 내리는 버튼, 그 아래에 이유와 컨시어지에 맡길 일 */
 .diary-wear{flex:1;display:flex;flex-direction:column;gap:8px}
 .diary-look{position:relative;margin:0;overflow:hidden;border:1px solid var(--line);background:var(--white);font-size:12px}
 .diary-shot{display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}
@@ -295,7 +295,7 @@ button.diary-line:hover,.diary-line[aria-expanded=true]{border-color:var(--wood)
 .diary-picks img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;object-position:50% 0}
 .diary-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:auto}
 .diary-why{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;font-size:13px}
-/* 이유를 적는 칸은 착샷 아래쪽에 겹쳐 떠서 창 높이가 바뀌지 않는다 */
+/* 이유를 적는 칸은 착용컷 아래쪽에 겹쳐 떠서 창 높이가 바뀌지 않는다 */
 form.diary-why{position:absolute;z-index:1;left:0;right:0;bottom:0;gap:10px;padding:18px 32px 24px;border-top:1px solid var(--line);background:var(--paper);box-shadow:0 -10px 26px rgb(58 38 20 / .12)}
 .diary-why > span,.diary-why label{font-size:11px;color:var(--muted)}
 .diary-why > span{display:flex;align-items:center;justify-content:space-between;width:100%}

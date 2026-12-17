@@ -155,7 +155,7 @@ export type ThumbSource = {
 };
 
 /**
- * 요청 한 건의 사진: 완료된 착샷·옷 등록은 결과 사진, 옷 등록은 맡긴 원본, 살까 말까는 후보 사진, 그 밖은 기준 옷의 사진.
+ * 요청 한 건의 사진: 완료된 착용컷·옷 등록은 결과 사진, 옷 등록은 맡긴 원본, 살까 말까는 후보 사진, 그 밖은 기준 옷의 사진.
  * 옷 사진이 필요하면 { clothes: id }를 돌려주고, 부르는 쪽이 옷장에서 찾는다
  */
 export function thumbPath(t: ThumbSource): string | { clothes: number } | null {
@@ -248,7 +248,7 @@ export async function failJob(id: number, message: string, result?: ReviewFailed
 /** 검수에서 떨어진 시도 한 번. 상품컷 시도는 영역(bounds)도 담는다 */
 export type Attempt = { image: string; bounds?: unknown; problems: string[] };
 /**
- * 검수 불통과로 끝난 작업의 결과(status: failed). 착샷은 스타일리스트 한마디(comment),
+ * 검수 불통과로 끝난 작업의 결과(status: failed). 착용컷은 스타일리스트 한마디(comment),
  * 새 옷 상품컷은 고를 때 쓸 분석 값(analysis)을 함께 담는다
  */
 export type ReviewFailedResult = { attempts: Attempt[]; comment?: string; title?: string; analysis?: { seg: string; subtype?: string; name: string; option?: string; attrs?: Record<string, string> } };
@@ -272,7 +272,7 @@ const attemptsOf = (job: Pick<AiJob, 'status' | 'result'>) =>
   job.status === 'failed' ? ((job.result as ReviewFailedResult | null)?.attempts ?? []) : [];
 
 /**
- * 착샷 「이 사진으로 이어서」의 기준 사진(input.base, products/looks/). 작업자가 참고 사진으로 쓰고,
+ * 착용컷 「이 사진으로 이어서」의 기준 사진(input.base, products/looks/). 작업자가 참고 사진으로 쓰고,
  * 결과가 나오거나(완성·사진 고르기) 다른 기준으로 바꾸거나 요청을 지우면 지운다
  */
 const baseOf = (job: Pick<AiJob, 'input'>) => {
@@ -331,7 +331,7 @@ export async function saveAttemptCut(id: number, buf: Buffer): Promise<{ path: s
 
 /**
  * 이 사진 쓰기: 검수에서 떨어진 시도 중 하나를 주인이 골라 통과시킨다.
- * 착샷은 완성된 착샷이 되고(룩북에 저장할 수 있다), 상품컷은 확인 대기가 된다(이름·분류·속성을 확인하고 진열에 건다)
+ * 착용컷은 완성된 착용컷이 되고(룩북에 저장할 수 있다), 상품컷은 확인 대기가 된다(이름·분류·속성을 확인하고 진열에 건다)
  */
 export async function acceptAttempt(id: number, index: number) {
   const job = await getJob(id);
@@ -358,20 +358,20 @@ export async function acceptAttempt(id: number, index: number) {
 }
 
 /**
- * 착샷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
+ * 착용컷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
  * baseIndex가 있으면 그 시도 사진을 기준(input.base)으로 남겨, 작업자가 그 사진에서 고칠 점만 반영한다(「이 사진으로 이어서」).
- * 없으면 처음부터 새로 만든다. 검수를 통과한 착샷도 갤러리에 싣기 전(확인 대기)이면 같은 방법으로 다시 맡긴다(baseIndex는 그 착샷)
+ * 없으면 처음부터 새로 만든다. 검수를 통과한 착용컷도 갤러리에 싣기 전(확인 대기)이면 같은 방법으로 다시 맡긴다(baseIndex는 그 착용컷)
  */
 export async function retryWithFix(id: number, fix: string, baseIndex?: number) {
   const job = await getJob(id);
   const shot = job.status === 'done' ? job.result as LookImageResult | null : null;
-  if (job.kind !== 'look_image' || !(job.status === 'failed' || (shot?.image && !shot.look_id))) throw new JobError('다시 만들 수 있는 착샷이 아니에요. 갤러리에 실은 착샷은 갤러리에서 다시 만들어 주세요.');
+  if (job.kind !== 'look_image' || !(job.status === 'failed' || (shot?.image && !shot.look_id))) throw new JobError('다시 만들 수 있는 착용컷이 아니에요. 갤러리에 실은 착용컷은 갤러리에서 다시 만들어 주세요.');
   const base = baseIndex == null ? undefined : shot ? shot.image : attemptsOf(job)[baseIndex]?.image;
   if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없어요.');
   // 지금 결과는 지난 결과로 남기고 사진도 그대로 둔다 (상담에서 앞 말풍선이 사라지지 않게)
   const { past, gone } = keepRound(job, base ? 'continue' : 'fresh', fix.trim().slice(0, 600));
   const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
-  // 처음부터 다시 찍어도 배경 · 장소는 지난 착샷을 따른다(input.scene, 이슈 #289). 지난 사진은 past에 남아 있는 동안 지우지 않는다
+  // 처음부터 다시 찍어도 배경 · 장소는 지난 착용컷을 따른다(input.scene, 이슈 #289). 지난 사진은 past에 남아 있는 동안 지우지 않는다
   const scene = base ? undefined : shot?.image ?? attemptsOf(job).at(-1)?.image;
   const input = withLog({ ...rest, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
@@ -595,7 +595,7 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number, broken:
  */
 /**
  * suggest: 답에서 새로 사기를 권한 옷(옷장에 없는 옷, 최대 3, 이슈 #293). slot은 자리, name은 색 · 소재 · 모양을 담은 짧은 이름, why는 권한 까닭.
- * 상담 화면이 답 아래에 제안 카드로 보이고, 구매 상담 · 예시 옷으로 착샷 · 코디 추천으로 잇는다
+ * 상담 화면이 답 아래에 제안 카드로 보이고, 구매 상담 · 예시 옷으로 착용컷 · 코디 추천으로 잇는다
  */
 export type Suggest = { slot: string; name: string; why: string };
 export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; checkup?: CheckupReview; suggest?: Suggest[] };
@@ -692,7 +692,7 @@ export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { resu
   return { result: { looks: kept }, broken, why };
 }
 
-// ── 착샷 · 매장 모델 ─────────────────────────────────
+// ── 착용컷 · 매장 모델 ─────────────────────────────────
 /**
  * 프레싱 룸 결과. 확인 대기 중에는 만들어 둔 상품컷과 분류(Staged)를 담고 applied: false.
  * 진열에 걸면 applied: true. applied가 없는 예전 결과는 진열된 옷(진열 완료)이다
@@ -861,9 +861,9 @@ export async function repressJob(id: number, memo: string, fresh = false) {
 
 
 export type ModelFace = { image: string; style: FaceStyle } | null;
-/** comment: 착샷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
+/** comment: 착용컷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
 /** item_ids · extras: 작업자가 나머지 자리를 채웠을 때 실제로 입힌 내 옷과 예시 옷 (없으면 입력 그대로) */
-/** title: 주인이 이름을 정하지 않은 착샷(look-options의 UNNAMED_SHOTS)에 작업자가 지은 코디 이름 */
+/** title: 주인이 이름을 정하지 않은 착용컷(look-options의 UNNAMED_SHOTS)에 작업자가 지은 코디 이름 */
 export type LookImageResult = { image: string; look_id?: string; comment?: string; title?: string; item_ids?: number[]; extras?: Extra[] };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
@@ -889,7 +889,7 @@ export async function saveCandidateCut(id: number, buf: Buffer): Promise<{ path:
   return { path, bounds };
 }
 
-/** PC 작업자가 만든 이미지를 WebP로 줄여 저장한다. 착샷은 긴 변 1600px, 얼굴 샘플은 1024px */
+/** PC 작업자가 만든 이미지를 WebP로 줄여 저장한다. 착용컷은 긴 변 1600px, 얼굴 샘플은 1024px */
 export async function saveJobImage(id: number, buf: Buffer, folder: 'looks' | 'models'): Promise<string> {
   await getJob(id);
   const webp = await sharp(buf).rotate().resize(folder === 'looks' ? 1600 : 1024, folder === 'looks' ? 1600 : 1024, { fit: 'inside', withoutEnlargement: true })
@@ -902,7 +902,7 @@ export async function saveJobImage(id: number, buf: Buffer, folder: 'looks' | 'm
 
 export function cleanLookImage(raw: unknown, lookId?: string): LookImageResult {
   const image = String((raw as { image?: unknown })?.image ?? '');
-  if (!image.startsWith('products/looks/')) throw new JobError('착샷 사진을 찾지 못했어요.');
+  if (!image.startsWith('products/looks/')) throw new JobError('착용컷 사진을 찾지 못했어요.');
   const comment = String((raw as { comment?: unknown })?.comment ?? '').trim().slice(0, 200);
   const title = String((raw as { title?: unknown })?.title ?? '').trim().slice(0, 30);
   // 작업자가 나머지 자리를 채웠으면(input.fill) 실제로 입힌 내 옷과 예시 옷을 남긴다
@@ -933,8 +933,8 @@ export async function addToModelLibrary(samples: { style: FaceStyle; image: stri
   if (error) throw new JobError(archiveMessage('save', '얼굴 샘플', error));
 }
 
-/** 룩북 코디에 착샷을 붙인다 */
+/** 룩북 코디에 착용컷을 붙인다 */
 export async function attachLookImage(lookId: string, image: string) {
   const { error } = await (await db()).from('outfits').update({ image }).eq('id', lookId);
-  if (error) throw new JobError(archiveMessage('save', '갤러리의 착샷', error));
+  if (error) throw new JobError(archiveMessage('save', '갤러리의 착용컷', error));
 }

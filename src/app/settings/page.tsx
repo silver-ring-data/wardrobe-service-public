@@ -38,14 +38,14 @@ async function Ai() {
   );
 }
 
-/** 매장 모델: 얼굴 있는 AI 모델 착샷에 쓰는 얼굴 보관함과 기본 얼굴 */
+/** 매장 모델: 얼굴 있는 AI 모델 착용컷에 쓰는 얼굴 보관함과 기본 얼굴 */
 async function Model() {
   await connection();
   const face = await getModelFaceView();
   if (!face) return null;
   return (
     <section className="form-section">
-      <h2>매장 모델</h2><p>얼굴 있는 AI 모델 착샷에 쓰는 얼굴이에요. 기본 얼굴을 정해 두고, 착샷을 요청할 때 다른 얼굴로 바꿀 수 있어요.</p>
+      <h2>매장 모델</h2><p>얼굴 있는 AI 모델 착용컷에 쓰는 얼굴이에요. 기본 얼굴을 정해 두고, 착용컷을 요청할 때 다른 얼굴로 바꿀 수 있어요.</p>
       <ModelDesk face={face} />
     </section>
   );

@@ -101,7 +101,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
   const [title, setTitle] = useState('');
   const [board, setBoard] = useState(false);
   const router = useRouter();
-  /** 코디 추천 · 착샷은 컨시어지 새 상담에서 담은 옷으로 시작한다 */
+  /** 코디 추천 · 착용컷은 컨시어지 새 상담에서 담은 옷으로 시작한다 */
   const ask = (flow: 'atelier' | 'studio') => { askConcierge({ flow, ids: chosen.map(it => it.id) }); router.push('/ai'); };
   const chosen = api.selection.map(api.find).filter((x): x is Item => !!x);
 
@@ -131,7 +131,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
     setResult({ items: result.items.map(x => (x === old ? next : x)), added: result.added.filter(id => id !== old.id), reason: '일부 아이템을 바꾼 코디예요. 다른 아이템은 그대로 유지했어요.' });
   };
 
-  // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착샷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
+  // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착용컷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
   // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = !api.readOnly;
   return <>
@@ -150,7 +150,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
       <div className="dock-actions">
         <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
         {canAsk && <button type="button" className="dock-tag" disabled={!chosen.length} title="컨시어지에서 이 옷으로 코디 추천을 시작해요" onClick={() => ask('atelier')}>코디 추천</button>}
-        {canAsk && <button type="button" className="dock-tag" disabled={chosen.length < 2} title="컨시어지에서 이 옷으로 착샷을 시작해요" onClick={() => ask('studio')}>착샷</button>}
+        {canAsk && <button type="button" className="dock-tag" disabled={chosen.length < 2} title="컨시어지에서 이 옷으로 착용컷을 시작해요" onClick={() => ask('studio')}>착용컷</button>}
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
     </section>

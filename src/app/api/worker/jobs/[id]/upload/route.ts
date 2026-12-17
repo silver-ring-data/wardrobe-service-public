@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { saveAttemptCut, saveCandidateCut, saveJobImage, stageRepair } from '@/lib/ai-jobs';
 import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 
-// PC 작업자가 만든 이미지(착샷·얼굴 샘플·후보 옷 상품컷·수선 상품컷)를 올린다. 돌려준 경로를 결과에 넣는다(수선은 서버가 결과에 확인 대기로 담는다)
+// PC 작업자가 만든 이미지(착용컷·얼굴 샘플·후보 옷 상품컷·수선 상품컷)를 올린다. 돌려준 경로를 결과에 넣는다(수선은 서버가 결과에 확인 대기로 담는다)
 export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/upload'>) => {
   const id = Number((await ctx.params).id);
   if (!Number.isInteger(id) || id <= 0) return NextResponse.json({ error: 'id가 올바르지 않습니다.' }, { status: 400 });

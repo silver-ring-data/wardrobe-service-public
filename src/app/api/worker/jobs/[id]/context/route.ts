@@ -5,11 +5,11 @@ import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { bodyProfile, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
-/** 상품컷만으로는 몸에 견준 크기 · 입는 법을 알 수 없는 속성. 작업자가 착샷 상품 줄(shotItem)에 글로 함께 적는다 */
+/** 상품컷만으로는 몸에 견준 크기 · 입는 법을 알 수 없는 속성. 작업자가 착용컷 상품 줄(shotItem)에 글로 함께 적는다 */
 const SHOT_SIZES = ['heel_height', 'waist_rise', 'wear_height', 'belt_width', 'drop_length', 'pairing', 'sheerness'] as const;
 
 // 작업에 필요한 정보 (PC 작업자 전용)
-// - 착샷: 코디 옷(상품컷 경로와 기장 · 핏 · 부츠 높이 · 가방 크기처럼 상품컷만으로 알 수 없는 속성), 내 체형, 매장 모델 얼굴
+// - 착용컷: 코디 옷(상품컷 경로와 기장 · 핏 · 부츠 높이 · 가방 크기처럼 상품컷만으로 알 수 없는 속성), 내 체형, 매장 모델 얼굴
 // - 이어서 묻기: 원래 요청과 앞선 질문·답, 상담의 최근 대화와 그 상담에서 맡긴 일 (원래 요청 없이 상담에 바로 물은 질문은 parent가 null)
 export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/jobs/[id]/context'>) => {
   const id = Number((await ctx.params).id);
@@ -45,7 +45,7 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
     const asked = new URL(req.url).searchParams.get('ids');
     const ids = asked ? asked.split(',').map(Number).filter(n => Number.isInteger(n) && n !== 0).slice(0, 10)
       : Array.isArray(job.input.item_ids) ? (job.input.item_ids as unknown[]).map(Number) : [];
-    // 찜해 둔 옷(아직 사지 않은 옷)도 착샷에 입힐 수 있다
+    // 찜해 둔 옷(아직 사지 않은 옷)도 착용컷에 입힐 수 있다
     const all = await getAllItemsWithHeld();
     const usable = (it?: (typeof all)[number]) => !!it?.prepared && !!it.image;
     // 맡긴 옷 가운데 입힐 수 없는 옷(지웠거나, 찜을 정리했거나, 상품컷이 아직 없는 옷). 작업자는 빠진 채로 찍지 않고 알린다 (이슈 #289)

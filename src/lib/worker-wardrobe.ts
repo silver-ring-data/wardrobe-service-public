@@ -8,7 +8,7 @@ import { BODY_KEYS, cleanCm, isFitRef, measuresOf } from '@/lib/measures';
 import { MEMO_PROMPT, cardOf } from '@/lib/card-profile';
 import { restingReasons } from '@/lib/misfits';
 
-/** 수거함에 있는 옷 번호 (코디 · 착샷 결과에서 빼고, 구매 판단의 겹치는 옷에서 뺀다) */
+/** 수거함에 있는 옷 번호 (코디 · 착용컷 결과에서 빼고, 구매 판단의 겹치는 옷에서 뺀다) */
 export const restingIds = async () => new Set((await restingReasons()).keys());
 
 /** 숨기지 않은 옷 전체 (상품컷 대기 중인 옷 포함) */
@@ -88,7 +88,7 @@ export async function fitProfile(): Promise<Record<string, unknown>> {
   return Object.fromEntries([...base, ...cm]);
 }
 
-/** 착샷 모델 체형에 쓰는 내 정보 (키·상의 사이즈·허리·신발·체형 메모) */
+/** 착용컷 모델 체형에 쓰는 내 정보 (키·상의 사이즈·허리·신발·체형 메모) */
 export async function bodyProfile(): Promise<Record<string, unknown>> {
   const { data } = await (await ownedDb()).from('profile').select('data').limit(1).maybeSingle();
   const p = ((data?.data as { profile?: Record<string, unknown> } | undefined)?.profile) ?? {};

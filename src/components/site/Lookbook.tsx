@@ -13,7 +13,7 @@ import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
-// 권: 「All Looks」(착샷이 있는 룩 전부) + 주인이 착샷을 골라 엮은 권(계절, 분위기 등).
+// 권: 「All Looks」(착용컷이 있는 룩 전부) + 주인이 착용컷을 골라 엮은 권(계절, 분위기 등).
 // 쪽 순서: 표지 → 목차(인덱스, 룩이 많으면 여러 펼친 면) → 룩마다 펼친 면 하나. 할 일 버튼과 쪽 넘기기는 지면 안(룩 면 글 끝, 아래 모서리)에 둔다.
 // 시안 시절 저장분은 item_ids 대신 items 배열을 가지고 있다
 type StoredLook = Look & { items?: { id: number }[] };
@@ -22,7 +22,7 @@ const ALL = 'all';
 const SEARCH = 'search';
 const COVER = 0;
 const CONTENTS = 1;
-// 목차(인덱스): 착샷을 룩 번호와 함께 바둑판(2×2)으로 싣는다. 제목은 한 줄로 작게 두어 첫 면도 다른 면과 같은 수를 싣는다
+// 목차(인덱스): 착용컷을 룩 번호와 함께 바둑판(2×2)으로 싣는다. 제목은 한 줄로 작게 두어 첫 면도 다른 면과 같은 수를 싣는다
 const INDEX_FIRST = 4;
 const INDEX_PAGE = 4;
 /** 인덱스에 필요한 펼친 면 수 (펼친 면마다 왼쪽·오른쪽 4개씩) */
@@ -63,7 +63,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc, true); };
   }, [menuFor]);
-  /** 착샷 다시 만들기 · 코디 평가는 컨시어지 새 상담에서 이 룩의 옷으로 시작한다 */
+  /** 착용컷 다시 만들기 · 코디 평가는 컨시어지 새 상담에서 이 룩의 옷으로 시작한다 */
   const toConcierge = (flow: 'studio' | 'critique', l: StoredLook, ids: number[]) => { askConcierge({ flow, ids, title: l.title, ...(l.extras?.length ? { extras: l.extras } : {}) }); router.push('/ai'); };
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
@@ -73,7 +73,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [shelfMotion, setShelfMotion] = useState<'out' | 'in' | null>(null);
   const editorRef = useRef<HTMLDialogElement>(null);
   // 서버가 준 목록으로 맞춘다. 이 Next는 화면을 옮겨도 살롱을 지우지 않고 숨겨 상태를 보존하므로(cacheComponents의 Activity),
-  // 처음 받은 목록만 쓰면 다시 들어왔을 때 새 착샷·권이 보이지 않는다. 로컬 모드는 브라우저 저장값을 앞에 붙인다
+  // 처음 받은 목록만 쓰면 다시 들어왔을 때 새 착용컷·권이 보이지 않는다. 로컬 모드는 브라우저 저장값을 앞에 붙인다
   useEffect(() => {
     document.body.dataset.page = 'lookbook';
     const local = dataMode === 'local';
@@ -97,7 +97,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const byId = new Map(items.map(it => [it.id, it]));
   const itemsOf = (l: StoredLook) => (l.item_ids ?? l.items?.map(x => x.id) ?? []).map(id => byId.get(id)).filter((x): x is Item => !!x);
 
-  // 싣는 룩: 착샷이 있는 것만. LOOK 번호는 어느 권에서든 같다(오래된 룩이 01)
+  // 싣는 룩: 착용컷이 있는 것만. LOOK 번호는 어느 권에서든 같다(오래된 룩이 01)
   const shown = looks.filter(l => l.src);
   const numberOf = (l: StoredLook) => String(shown.length - shown.indexOf(l)).padStart(2, '0');
   const inWindow = (l: StoredLook) => showcase.includes(l.id);
@@ -110,7 +110,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     id: SEARCH, title: `“${query.trim()}”`,
     look_ids: shown.filter(l => norm(l.title).includes(q) || itemsOf(l).some(it => [it.name, it.attrs?.color, it.attrs?.subtype].some(v => norm(v).includes(q)))).map(l => l.id),
   } : null;
-  // 테이블에 펼친 권. 권에서 지운 룩·착샷이 없는 룩은 빼고 싣는다
+  // 테이블에 펼친 권. 권에서 지운 룩·착용컷이 없는 룩은 빼고 싣는다
   const book = searchBook ?? volumes.find(v => v.id === bookId) ?? null;
   const inBook = book ? book.look_ids.map(id => lookById.get(id)).filter((l): l is StoredLook => !!l) : shown;
   const bookTitle = book?.title ?? 'All Looks';
@@ -165,7 +165,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」로 바꿨어요.`);
   };
   const remove = async (l: StoredLook) => {
-    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착샷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
+    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착용컷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }
@@ -203,7 +203,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 
-  // 착샷은 지면과 같은 3:4로 만든다. 예전 2:3 착샷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
+  // 착용컷은 지면과 같은 3:4로 만든다. 예전 2:3 착용컷은 꽉 채우면 발이 잘리므로 전신을 다 넣고(아래 맞춤) 남는 양옆은 흰 여백으로 둔다
   const shotImg = (src: string, alt: string, className = '') => <span className={`mag-shot ${className}`}>
     <img src={src} alt={alt} />
   </span>;
@@ -239,7 +239,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       {menuFor === l.id && <div className="look-pop" role="menu">
         {list.length > 0 && <button type="button" role="menuitem" onClick={pick(() => reuse(l))}>Styling room에 담기</button>}
         {!readOnly && <button type="button" role="menuitem" onClick={pick(() => toggleWindow(l))}>{inWindow(l) ? '표지에서 내리기' : '표지로 쓰기'}</button>}
-        {!readOnly && list.length > 0 && <button type="button" role="menuitem" onClick={pick(() => toConcierge('studio', l, list.map(it => it.id)))}>착샷 다시 만들기</button>}
+        {!readOnly && list.length > 0 && <button type="button" role="menuitem" onClick={pick(() => toConcierge('studio', l, list.map(it => it.id)))}>착용컷 다시 만들기</button>}
         {!readOnly && list.length > 1 && <button type="button" role="menuitem" onClick={pick(() => toConcierge('critique', l, list.map(it => it.id)))}>코디 평가받기</button>}
         {!readOnly && <button type="button" role="menuitem" onClick={pick(() => setRenaming(l.id))}>이름 고치기</button>}
         {!readOnly && <button type="button" role="menuitem" className="danger" onClick={pick(() => void remove(l))}>룩 삭제</button>}
@@ -254,8 +254,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     const folio = folioOf(i);
     return <>
       <section className="mag-page is-left" data-layout={layout}>
-        {layout === 'bleed' ? shotImg(l.src!, l.title + ' 착샷', 'mag-bleed')
-          : <figure className="mag-plate">{shotImg(l.src!, l.title + ' 착샷')}<figcaption>{l.title}</figcaption></figure>}
+        {layout === 'bleed' ? shotImg(l.src!, l.title + ' 착용컷', 'mag-bleed')
+          : <figure className="mag-plate">{shotImg(l.src!, l.title + ' 착용컷')}<figcaption>{l.title}</figcaption></figure>}
         {layout !== 'bleed' && running('left')}
         {corner('left', folio)}
       </section>
@@ -276,7 +276,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           {l.extras?.length ? <p className="mag-example"><em>예시 옷 포함</em>{l.extras.map(e => e.name).join(' · ')}</p> : null}
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
           {layout === 'credits' ? <><h3 className="mag-credits-title">Credits</h3>{credits(list)}</>
-            : <p className="mag-credit-note">착샷만 있는 참고 룩이에요.</p>}
+            : <p className="mag-credit-note">착용컷만 있는 참고 룩이에요.</p>}
         </div>
         {corner('right', folio + 1)}
         {inWindow(l) && <span className="mag-ribbon" title="표지로 쓴 룩"><span className="sr-only">표지로 쓴 룩</span></span>}
@@ -285,7 +285,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   };
 
   const coverPage = <button type="button" className="mag-cover" onClick={() => goTo(CONTENTS)} aria-label={`${bookTitle} 펼치기`}>
-    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착샷이 없어요.</span>}
+    {cover ? shotImg(cover.src!, '') : <span className="mag-cover-empty">아직 실린 착용컷이 없어요.</span>}
     <span>
       <span className="mag-cover-mast">Maison Eun</span>
       <span className="mag-cover-season">The Gallery Lookbook · {season()}</span>
@@ -294,7 +294,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     <span className="mag-cover-line"><em>{inBook.length} Looks</em>{cover?.title}</span>
   </button>;
 
-  // 인덱스 한 쪽: 착샷 바둑판. 누르면 그 룩 면으로 간다. 이름은 마우스를 올리면 보인다
+  // 인덱스 한 쪽: 착용컷 바둑판. 누르면 그 룩 면으로 간다. 이름은 마우스를 올리면 보인다
   const indexGrid = (page: number) => {
     const [a, b] = indexRange(page);
     const list = inBook.slice(a, b);
@@ -319,7 +319,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       </section>
       <section className="mag-page is-right">
         {right ? <>{running('right')}<div className="mag-contents">{right}</div></>
-          : cover && <>{shotImg(cover.src!, cover.title + ' 착샷', 'mag-bleed')}
+          : cover && <>{shotImg(cover.src!, cover.title + ' 착용컷', 'mag-bleed')}
             <p className="mag-on-cover"><span>On the cover</span>{cover.title}</p></>}
         {corner('right', 3 + 2 * k)}
       </section>
@@ -387,14 +387,14 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             {shelfPages > 1 && <button type="button" className="shelf-more" onClick={nextShelf} aria-label={`다른 권 보기 (${shelfAt + 1} / ${shelfPages})`}>›<small>{shelfAt + 1} / {shelfPages}</small></button>}
           </div>
         </div> : (
-          <div className="empty"><p>갤러리에는 착샷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착샷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
+          <div className="empty"><p>갤러리에는 착용컷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착용컷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link transitionTypes={NAV} className="button" href="/ai">컨시어지로 가기</Link>}</div>
         )}
       </div>
       {/* 책상: 상판만 보인다 */}
       <div className="salon-desk" aria-hidden="true" />
       {dataMode === 'local' && <p className="prototype-note">이 브라우저에 저장한 코디예요.</p>}
 
-      {/* 권 엮기: 이름을 적고 실을 착샷을 고른다. 누른 순서대로 실린다 */}
+      {/* 권 엮기: 이름을 적고 실을 착용컷을 고른다. 누른 순서대로 실린다 */}
       <dialog ref={editorRef} className="volume-editor" aria-label="권 엮기" onClose={() => setDraft(null)}>
         {draft && <form method="dialog" onSubmit={e => { e.preventDefault(); saveDraft(); }}>
           <div className="dialog-top">
@@ -404,7 +404,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           <label className="field">권 이름
             <input value={draft.title} maxLength={40} placeholder="예: 로맨틱 모음, 2026 겨울" onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus />
           </label>
-          <p className="volume-editor-hint">실을 착샷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
+          <p className="volume-editor-hint">실을 착용컷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
           <ul className="volume-picks">
             {shown.map(l => {
               const order = draft.look_ids.indexOf(l.id);

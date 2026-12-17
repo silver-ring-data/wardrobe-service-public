@@ -4,7 +4,7 @@ import 'server-only';
 // 표시는 account_state의 'concierge_shelf'에 { archived: 상담 번호[], groups: { id, name, ids: 상담 번호[] }[] }로 둔다 (DB 칸을 늘리지 않는다).
 // 그룹은 주인이 만드는 폴더다. 상담 하나는 그룹 하나에만 든다. groups가 없는 예전 값은 그룹이 없는 것으로 읽는다.
 // 예전의 결과 보관(kept)은 2026-12-06에 지웠다. 저장된 값에 남아 있어도 읽지 않고, 다음에 저장할 때 빠진다.
-// 상담 삭제는 그 상담의 대화와 의뢰를 지운다. 진열한 옷 · 룩북에 실은 착샷 · 찜한 옷은 남는다(deleteJob이 지우지 않는다).
+// 상담 삭제는 그 상담의 대화와 의뢰를 지운다. 진열한 옷 · 룩북에 실은 착용컷 · 찜한 옷은 남는다(deleteJob이 지우지 않는다).
 // 아직 끝나지 않은 의뢰(맡김 · 준비 중 · 진열 전 확인 대기)가 있으면 지우지 않는다: 새 옷 맡김을 지우면 대기 중인 옷이 숨겨지기 때문이다.
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';

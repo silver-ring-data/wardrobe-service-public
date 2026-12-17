@@ -1,4 +1,4 @@
-// 착샷 선택지 (모델·얼굴 스타일·헤어·배경·시간대). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
+// 착용컷 선택지 (모델·얼굴 스타일·헤어·배경·시간대). 화면·서버·PC 작업자가 함께 쓰므로 서버 전용 모듈을 불러오지 않는다.
 // 결정 기록: GitHub 이슈 #4
 import { accGroupOf, type Item } from './wardrobe';
 
@@ -35,7 +35,7 @@ export const HAIRS = [
 export type Hair = (typeof HAIRS)[number]['key'];
 export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
 
-/** 착샷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
+/** 착용컷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
 export const BACKGROUNDS = [
   { key: 'studio', label: '아이보리 스튜디오', prompt: '따뜻한 아이보리 스튜디오 배경, 부드러운 조명' },
   { key: 'boutique', label: '부티크 매장', prompt: '나무 진열장과 따뜻한 조명이 있는 부티크 매장 안. 배경은 흐릿하게' },
@@ -49,14 +49,14 @@ export const BACKGROUNDS = [
 ] as const;
 export type Background = (typeof BACKGROUNDS)[number]['key'];
 export const isBackground = (v: string): v is Background => BACKGROUNDS.some(b => b.key === v);
-/** 착샷 프롬프트에 넣을 배경 설명 */
+/** 착용컷 프롬프트에 넣을 배경 설명 */
 export function backgroundPrompt(key?: string, note?: string): string {
   if (key === 'custom' && note?.trim()) return `${note.trim()}. 인물과 옷이 주인공이 되도록 배경은 흐릿하게`;
   const b = BACKGROUNDS.find(x => x.key === key && 'prompt' in x) ?? BACKGROUNDS[0];
   return 'prompt' in b ? b.prompt : '';
 }
 
-/** 착샷 시간대. auto는 배경에 맞는 자연스러운 빛을 작업자가 고른다 */
+/** 착용컷 시간대. auto는 배경에 맞는 자연스러운 빛을 작업자가 고른다 */
 export const SHOT_TIMES = [
   { key: 'auto', label: '배경에 맞게' },
   { key: 'morning', label: '아침', prompt: '맑은 아침, 부드럽고 낮은 각도의 햇빛' },
@@ -66,12 +66,12 @@ export const SHOT_TIMES = [
 ] as const;
 export type ShotTime = (typeof SHOT_TIMES)[number]['key'];
 export const isShotTime = (v: string): v is ShotTime => SHOT_TIMES.some(t => t.key === v);
-/** 착샷 프롬프트에 넣을 시간대 설명 (auto나 모르는 값이면 빈 문자열) */
+/** 착용컷 프롬프트에 넣을 시간대 설명 (auto나 모르는 값이면 빈 문자열) */
 export function timePrompt(key?: string): string {
   const t = SHOT_TIMES.find(x => x.key === key && 'prompt' in x);
   return t && 'prompt' in t ? t.prompt : '';
 }
-/** 착샷 포즈. 기본은 자연스럽게 서기. 전신이 다 보이게 찍으므로 앉은 자세도 신발까지 보이게 한다 */
+/** 착용컷 포즈. 기본은 자연스럽게 서기. 전신이 다 보이게 찍으므로 앉은 자세도 신발까지 보이게 한다 */
 export const POSES = [
   { key: 'stand', label: '자연스럽게 서기', prompt: '자연스럽게 서 있는 자세' },
   { key: 'walk', label: '걷는 모습', prompt: '한 발을 앞으로 내디디며 걷는 자연스러운 자세' },
@@ -81,11 +81,11 @@ export const POSES = [
 ] as const;
 export type Pose = (typeof POSES)[number]['key'];
 export const isPose = (v: string): v is Pose => POSES.some(p => p.key === v);
-/** 착샷 프롬프트에 넣을 포즈 설명 (없거나 모르는 값이면 서 있는 자세) */
+/** 착용컷 프롬프트에 넣을 포즈 설명 (없거나 모르는 값이면 서 있는 자세) */
 export function posePrompt(key?: string): string {
   return (POSES.find(p => p.key === key) ?? POSES[0]).prompt;
 }
-/** 착샷 메모 길이 상한. 요청 창과 서버 액션이 같이 쓴다 */
+/** 착용컷 메모 길이 상한. 요청 창과 서버 액션이 같이 쓴다 */
 export const SHOT_MEMO_MAX = 120;
 
 /** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
@@ -100,8 +100,8 @@ export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, '
 }
 
 /**
- * 주인이 이름을 정하지 않은 착샷의 기본 이름(input.title). 상담 · 착샷 수정 · 맡김표가 넣는 기본값과 같다.
+ * 주인이 이름을 정하지 않은 착용컷의 기본 이름(input.title). 상담 · 착용컷 수정 · 맡김표가 넣는 기본값과 같다.
  * 이 이름이면 작업자가 검수하며 코디 이름을 지어 결과(result.title)에 담고, 화면 · 갤러리는 그 이름을 쓴다
  */
-export const UNNAMED_SHOTS = ['Styling room 코디', '예시 코디 착샷', '갤러리 코디', '상담 착샷', '착샷 코디', '코디'];
+export const UNNAMED_SHOTS = ['Styling room 코디', '예시 코디 착용컷', '갤러리 코디', '상담 착용컷', '착용컷 코디', '코디'];
 export const needsShotTitle = (title: unknown) => { const t = String(title ?? '').trim(); return !t || UNNAMED_SHOTS.includes(t); };

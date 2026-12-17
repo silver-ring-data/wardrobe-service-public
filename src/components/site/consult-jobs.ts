@@ -63,7 +63,7 @@ function titleOf(j: JobView): string {
       const occ = OCCASIONS.find(o => req.includes(o));
       return occ ? `${occ} 코디 상담` : req ? clip(req, 16) : '코디 상담';
     }
-    case 'look_image': return `${str(i.title) || '코디'} 착샷`;
+    case 'look_image': return `${str(i.title) || '코디'} 착용컷`;
     case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 판정` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
     case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '옷'} 추가`;
@@ -79,8 +79,8 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
     case 'outfit':
       if (i.mode === 'review') return { text: `갤러리의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
-    // 착샷 수정(input.base + fix, 다시 맡긴 지난 결과 없이 처음부터 기준 사진이 있는 의뢰)은 고쳐 달라는 말로
-    case 'look_image': return { text: i.base && i.fix && !Array.isArray(i.past) ? `「${str(i.title) || '코디'}」 착샷을 고쳐 주세요.` : `「${str(i.title) || '코디'}」 착샷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
+    // 착용컷 수정(input.base + fix, 다시 맡긴 지난 결과 없이 처음부터 기준 사진이 있는 의뢰)은 고쳐 달라는 말로
+    case 'look_image': return { text: i.base && i.fix && !Array.isArray(i.past) ? `「${str(i.title) || '코디'}」 착용컷을 고쳐 주세요.` : `「${str(i.title) || '코디'}」 착용컷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
     case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf) };
       return { text: i.held_from ? `찜해 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
 ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
@@ -151,7 +151,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
     const r = j.result as ReviewFailedResult | null;
     if (!r?.attempts?.length) return undefined;
     return {
-      type: 'review', of: j.kind === 'look_image' ? 'photo' : 'product', title: j.kind === 'look_image' ? `${str(r.title) || str(i.title) || '코디'} 착샷` : str(i.name) || r.analysis?.name || '상품컷',
+      type: 'review', of: j.kind === 'look_image' ? 'photo' : 'product', title: j.kind === 'look_image' ? `${str(r.title) || str(i.title) || '코디'} 착용컷` : str(i.name) || r.analysis?.name || '상품컷',
       attempts: r.attempts.map((a: Attempt) => ({ src: imgUrl(a.image), problems: a.problems })),
     };
   }
@@ -166,11 +166,11 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const r = j.result as LookImageResult;
       // 작업자가 나머지를 채웠으면 결과의 옷 · 예시 옷, 아니면 맡긴 그대로
       const extras = cleanExtras(r.extras ?? i.extras);
-      // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착샷에만 쓴 말이라 조건에 넣지 않고, 결과의 요청 사항으로만 보여 준다
+      // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착용컷에만 쓴 말이라 조건에 넣지 않고, 결과의 요청 사항으로만 보여 준다
       const face = i.face as { image?: string; style?: string } | undefined;
       const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
         ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
-      return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착샷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(str(i.memo) ? { memo: str(i.memo) } : {}), ...(extras.length ? { extras } : {}) } : undefined;
+      return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착용컷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(str(i.memo) ? { memo: str(i.memo) } : {}), ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {
       const r = j.result as PurchaseResult;

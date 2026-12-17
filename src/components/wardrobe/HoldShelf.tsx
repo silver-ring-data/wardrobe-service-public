@@ -2,7 +2,7 @@
 // 찜한 옷: 살까 말까 고민하는 옷 (이슈 #136, src/lib/holding.ts). 층 버튼 끝의 「찜」을 누르면 진열 자리에 보인다.
 // 수거함(BinShelf.tsx)과 같은 표다: 한 벌이 한 줄이고 속성이 칸이다(사진 · 이름 · 분류 · 진행 · 판정 · 메모 · 할 일).
 // 종류가 섞이지 않도록 의류 · 슈즈·백 · 소품·주얼리 묶음으로 나누고, 빈 묶음은 그리지 않는다.
-// 「담기」로 Styling room에 담아 착샷 · 코디 추천을 맡길 수 있다. 「샀어요」는 옷장 진열로, 「안 살래요」는 찜한 옷에서 뺀다.
+// 「담기」로 Styling room에 담아 착용컷 · 코디 추천을 맡길 수 있다. 「샀어요」는 옷장 진열로, 「안 살래요」는 찜한 옷에서 뺀다.
 // 이슈 #160: 옷마다 진행(고민 중 · 판매자 답 기다림 · 주문했어요)과 다시 맡긴 판정을 보이고, 주문한 옷은 「맞지 않았어요」로 끝낼 수 있다.
 // 맞지 않았던 옷의 기록은 수거함(BinShelf.tsx)에 둔다.
 import { HOLD_STAGES, holdOf, type HoldStage } from '@/lib/candidate';
@@ -74,7 +74,7 @@ export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
       <header className="hold-head">
         <span className="eyebrow">WISHLIST</span>
         <h2>찜한 옷</h2>
-        <p>아직 사지 않은 옷을 잠시 맡아 두었어요. 「담기」로 Styling room에 담으시면 착샷이나 코디 추천을 받아 보실 수 있어요.</p>
+        <p>아직 사지 않은 옷을 잠시 맡아 두었어요. 「담기」로 Styling room에 담으시면 착용컷이나 코디 추천을 받아 보실 수 있어요.</p>
       </header>
       {rows.length === 0 && <p className="hold-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과나 새 옷 맡기기의 상품컷에서 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>}
       {rows.map(r => (

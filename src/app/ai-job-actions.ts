@@ -292,7 +292,7 @@ export async function requestOutfit(request: string, baseIds: number[], consult?
   } catch (e) { return failure(e); }
 }
 
-/** 배경을 이어 쓸 지난 착샷의 사진 경로. 그 착샷과 배경 조건이 다르거나 사진이 없으면 undefined */
+/** 배경을 이어 쓸 지난 착용컷의 사진 경로. 그 착용컷과 배경 조건이 다르거나 사진이 없으면 undefined */
 async function sceneOf(jobId: number, background: string, note: string): Promise<string | undefined> {
   try {
     const job = await getJob(jobId);
@@ -302,8 +302,8 @@ async function sceneOf(jobId: number, background: string, note: string): Promise
   } catch { return undefined; }
 }
 
-/** 착샷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
-/** 착샷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착샷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
+/** 착용컷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
+/** 착용컷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착용컷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
 /** fill · extras: 나머지 자리를 채울 방식과 예시 옷 (고른 옷으로만이면 옷이 두 벌 이상이어야 한다) */
 export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; hair: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string; scene_job?: number }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
@@ -319,7 +319,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
   const extras = cleanExtras(p.extras);
   const fill = isFill(p.fill) ? p.fill : 'none';
-  if (fill === 'none' && item_ids.length + extras.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착샷을 만들 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
+  if (fill === 'none' && item_ids.length + extras.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착용컷을 만들 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
     if (p.model === 'face') {
@@ -329,7 +329,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
     // 스튜디오 밖 배경은 맡긴 날의 계절과 사는 곳의 그날 날씨를 담아, 작업자가 배경을 맞춘다 (이슈 #294). 날씨를 못 찾으면 계절만
     const date = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
     const weather = background === 'studio' ? null : await dayWeather(date, await homeRegion().catch(() => '서울')).catch(() => null);
-    // 옷만 바꿔 다시 찍기: 배경 조건이 같으면 그 착샷의 배경 · 장소를 그대로 쓰게 한다(input.scene, 이슈 #289)
+    // 옷만 바꿔 다시 찍기: 배경 조건이 같으면 그 착용컷의 배경 · 장소를 그대로 쓰게 한다(input.scene, 이슈 #289)
     const scene = p.scene_job ? await sceneOf(p.scene_job, background, background_note) : undefined;
     const id = await createJob('look_image', {
       ...(scene ? { scene } : {}),
@@ -342,14 +342,14 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   } catch (e) { return failure(e); }
 }
 
-/** 착샷 수정에서 지난 착샷의 의뢰로부터 이어 쓰는 값 (촬영 조건 · 옷 · 메모) */
+/** 착용컷 수정에서 지난 착용컷의 의뢰로부터 이어 쓰는 값 (촬영 조건 · 옷 · 메모) */
 const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'hair', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather', 'memo'] as const;
 
 /**
- * 착샷 수정 (상담 첫 메뉴의 「착샷 수정」): 고른 착샷을 기준(input.base)으로 고칠 점(input.fix)만 반영하는 새 착샷 의뢰를 넣는다.
- * job: 상담에서 받은 착샷 의뢰, look_id: 갤러리 코디. 촬영 조건 · 옷은 그 착샷의 의뢰에서 이어 쓴다(갤러리 코디는 그 착샷을 만든 의뢰를 찾고, 없으면 기본 조건).
- * 기준 사진은 복사해 쓴다: 의뢰를 지우거나 다시 맡길 때 기준 사진을 지우므로(dropBase) 원래 착샷 · 갤러리 사진이 지워지지 않게 한다.
- * 갤러리 코디이거나 이미 갤러리에 실린 착샷이면 look_id를 남겨, 새 착샷을 저장할 때 그 코디의 착샷을 바꾼다
+ * 착용컷 수정 (상담 첫 메뉴의 「착용컷 수정」): 고른 착용컷을 기준(input.base)으로 고칠 점(input.fix)만 반영하는 새 착용컷 의뢰를 넣는다.
+ * job: 상담에서 받은 착용컷 의뢰, look_id: 갤러리 코디. 촬영 조건 · 옷은 그 착용컷의 의뢰에서 이어 쓴다(갤러리 코디는 그 착용컷을 만든 의뢰를 찾고, 없으면 기본 조건).
+ * 기준 사진은 복사해 쓴다: 의뢰를 지우거나 다시 맡길 때 기준 사진을 지우므로(dropBase) 원래 착용컷 · 갤러리 사진이 지워지지 않게 한다.
+ * 갤러리 코디이거나 이미 갤러리에 실린 착용컷이면 look_id를 남겨, 새 착용컷을 저장할 때 그 코디의 착용컷을 바꾼다
  */
 export async function requestShotFix(p: { job?: number; look_id?: string; fix: string; consult?: number }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
@@ -362,20 +362,20 @@ export async function requestShotFix(p: { job?: number; look_id?: string; fix: s
     if (p.job) {
       const j = await getJob(p.job);
       const r = j.result as LookImageResult | null;
-      if (j.kind !== 'look_image' || j.status !== 'done' || !r?.image) return { ok: false, error: '고칠 수 있는 착샷이 아니에요.' };
+      if (j.kind !== 'look_image' || j.status !== 'done' || !r?.image) return { ok: false, error: '고칠 수 있는 착용컷이 아니에요.' };
       src = j; image = r.image; lookId = r.look_id ?? (typeof j.input.look_id === 'string' ? j.input.look_id : undefined);
     } else if (p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id)) {
       const { data } = await db.from('outfits').select('id,title,item_ids,extras,image').eq('id', p.look_id).maybeSingle();
-      if (!data?.image) return { ok: false, error: '착샷이 있는 코디를 골라 주세요.' };
+      if (!data?.image) return { ok: false, error: '착용컷이 있는 코디를 골라 주세요.' };
       image = data.image; lookId = data.id; look = data;
       src = (await listJobs(80)).find(j => j.kind === 'look_image' && ((j.result as LookImageResult | null)?.look_id === data.id || j.input.look_id === data.id));
-    } else return { ok: false, error: '고칠 착샷을 골라 주세요.' };
-    if (!image) return { ok: false, error: '고칠 착샷을 골라 주세요.' };
+    } else return { ok: false, error: '고칠 착용컷을 골라 주세요.' };
+    if (!image) return { ok: false, error: '고칠 착용컷을 골라 주세요.' };
     const base = db.path('products/looks/', `fix-${Date.now()}.webp`);
     const cp = await db.files.copy(image, base);
-    if (cp.error) return { ok: false, error: '기준으로 삼을 착샷 사진을 찾지 못했어요.' };
+    if (cp.error) return { ok: false, error: '기준으로 삼을 착용컷 사진을 찾지 못했어요.' };
     const kept = src ? Object.fromEntries(SHOT_KEEP.filter(k => src.input[k] != null && src.input[k] !== '').map(k => [k, src.input[k]])) : {};
-    // 작업자가 지어 준 이름이 있으면 고친 착샷도 그 이름을 이어 쓴다
+    // 작업자가 지어 준 이름이 있으면 고친 착용컷도 그 이름을 이어 쓴다
     const named = (src?.result as LookImageResult | null)?.title;
     let shot: Record<string, unknown> = named ? { ...kept, title: named } : kept;
     if (!src) {
@@ -389,8 +389,8 @@ export async function requestShotFix(p: { job?: number; look_id?: string; fix: s
 }
 
 /**
- * 완성된 착샷을 룩북에 싣는다. 착샷은 저절로 실리지 않고, 주인이 보고 이 버튼을 눌러야 실린다.
- * 룩북 코디에서 시작한 착샷(input.look_id)이면 그 코디의 착샷을 바꾸고, 아니면 새 코디(옷·착샷·스타일리스트 한마디)로 싣는다.
+ * 완성된 착용컷을 룩북에 싣는다. 착용컷은 저절로 실리지 않고, 주인이 보고 이 버튼을 눌러야 실린다.
+ * 룩북 코디에서 시작한 착용컷(input.look_id)이면 그 코디의 착용컷을 바꾸고, 아니면 새 코디(옷·착용컷·스타일리스트 한마디)로 싣는다.
  * 이미 실었으면 그 코디를 돌려준다.
  */
 export async function saveShotToLookbook(jobId: number): Promise<Result & { id?: string }> {
@@ -398,7 +398,7 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
   try {
     const job = await getJob(jobId);
     const r = job.result as LookImageResult | null;
-    if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착샷이 없어요.' };
+    if (job.kind !== 'look_image' || job.status !== 'done' || !r?.image) return { ok: false, error: '저장할 착용컷이 없어요.' };
     if (r.look_id) return { ok: true, id: r.look_id };
     const input = job.input as { title?: string; item_ids?: number[]; look_id?: string };
     if (input.look_id) {
@@ -414,8 +414,8 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await (await ownedDb()).from('outfits')
-      .insert({ title: (r.title || input.title || '착샷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
-    if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착샷', error) };
+      .insert({ title: (r.title || input.title || '착용컷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
+    if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착용컷', error) };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });
     return { ok: true, id: data.id };
@@ -481,7 +481,7 @@ export async function acceptAttemptJob(id: number, index: number): Promise<Resul
   try { await acceptAttempt(id, Number(index)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 검수 불통과 착샷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다 */
+/** 검수 불통과 착용컷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다 */
 export async function retryWithFixJob(id: number, fix: string, baseIndex?: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await retryWithFix(id, String(fix || ''), baseIndex == null ? undefined : Number(baseIndex)); return { ok: true }; } catch (e) { return failure(e); }
@@ -598,7 +598,7 @@ export async function archiveConsultAction(consult: number, on: boolean): Promis
   try { await archiveConsult(Number(consult), !!on); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 상담을 지운다 (대화와 의뢰, 진열한 옷 · 룩북 착샷은 남는다) */
+/** 상담을 지운다 (대화와 의뢰, 진열한 옷 · 룩북 착용컷은 남는다) */
 export async function deleteConsultAction(consult: number): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   try { await deleteConsult(Number(consult)); return { ok: true }; } catch (e) { return consultFailure(e); }

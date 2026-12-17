@@ -34,7 +34,7 @@ export async function listMisfits(): Promise<MisfitView[]> {
   return (await read()).map(m => ({ ...m, src: m.image ? imgUrl(m.image) : undefined }));
 }
 
-/** 수거함에 있는 옷장 옷: 옷 번호 → 까닭 한 줄 (예: 「사이즈 · 손상」). 코디 · 착샷에서 빼고 구매 판단에서는 따로 짚는다 */
+/** 수거함에 있는 옷장 옷: 옷 번호 → 까닭 한 줄 (예: 「사이즈 · 손상」). 코디 · 착용컷에서 빼고 구매 판단에서는 따로 짚는다 */
 export async function restingReasons(): Promise<Map<number, string>> {
   return new Map((await read()).filter(inBin).map(m => [m.clothes_id!, binOf(m).join(' · ')]));
 }

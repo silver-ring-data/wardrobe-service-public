@@ -21,8 +21,8 @@ export function SamplesView({ r, current, onChoose }: { r: ModelSamplesResult; c
 }
 
 /**
- * 매장 모델(설정): 얼굴 있는 AI 모델 착샷에 쓰는 얼굴 보관함.
- * 기본 얼굴을 정하고 샘플을 더 만든다. 착샷마다 쓸 얼굴은 착샷 요청 창에서 고른다.
+ * 매장 모델(설정): 얼굴 있는 AI 모델 착용컷에 쓰는 얼굴 보관함.
+ * 기본 얼굴을 정하고 샘플을 더 만든다. 착용컷마다 쓸 얼굴은 착용컷 요청 창에서 고른다.
  */
 export function ModelDesk({ face }: { face: ModelFaceView }) {
   const router = useRouter();

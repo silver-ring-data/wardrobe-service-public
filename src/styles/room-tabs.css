@@ -81,7 +81,7 @@ body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .selected-heading { di
 body[data-page=wardrobe]:not(.is-showwindow) .styling-bar .styling-actions { margin-top: 0; }
 
 /* 코디 탭을 없애고, 피팅 영역 아래에 담은 옷으로 할 일(룩북 저장·컨시어지 요청)을 바로 둔다 */
-/* 컨시어지에 바로 부탁하기(코디 추천·착샷)가 있으면 세 칸 */
+/* 컨시어지에 바로 부탁하기(코디 추천·착용컷)가 있으면 세 칸 */
 /* Styling room 할 일: 위에 룩북에 저장(한 줄), 아래에 「컨시어지에 부탁하기」 묶음 */
 
 /* 컨시어지에서 옷을 고르러 온 동안의 띠: 진열 벽 아래 가운데(서랍 왼쪽)에 떠 있다. 상담으로 돌아가는 길만 둔다 */
