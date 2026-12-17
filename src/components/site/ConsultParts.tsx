@@ -586,8 +586,39 @@ export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).
 
 /**
  * 착용컷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
- * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델 종류 · 모델 정보 탭으로 나눈다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
+ * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델 종류 · 모델 정보 · 포즈 탭으로 나눈다. 배경 · 헤어 · 앞머리 · 포즈는 그림 카드로 고른다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
  */
+/** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null */
+const shotArt = (group: 'bg' | 'hair' | 'bangs' | 'pose', key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v1.webp`;
+
+/**
+ * 촬영 조건 그림 카드 한 줄. 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
+ * 그림이 없는 선택지는 빈 칸에 글자만 둔다. 괄호 속 풀이는 카드에서 빼고 마우스를 올리면 보인다
+ */
+function ShotPics({ title, group, kind, list, value, onPick }: {
+  title: string; group: 'bg' | 'hair' | 'bangs' | 'pose'; kind: 'line' | 'photo';
+  list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void;
+}) {
+  return (
+    <div className="shot-pics" data-group={group} role="radiogroup" aria-label={title}>
+      <p className="shot-pics-title">{title}</p>
+      <div className="shot-pics-row">
+        {list.map(o => {
+          const src = shotArt(group, o.key);
+          return (
+            <button key={o.key} type="button" role="radio" aria-checked={value === o.key} title={o.label} onClick={() => onPick(o.key)}>
+              {!src ? <span className="pic" data-empty /> : kind === 'line'
+                ? <span className="pic" style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }} />
+                : <img className="pic" src={src} alt="" loading="lazy" />}
+              <small>{o.label.replace(/\s*\(.*\)$/, '')}</small>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>(init?.model ?? 'face');
   const [face, setFace] = useState(init?.face ?? '');
@@ -604,20 +635,22 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const faceStyle = library.find(f => f.image === face)?.style;
   const opt = (): ShotOpt => ({ model, hair, ...(bangs !== 'auto' ? { bangs } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
-  const [tab, setTab] = useState<'bg' | 'model' | 'look'>('bg');
+  const [tab, setTab] = useState<'bg' | 'model' | 'look' | 'pose'>('bg');
   return (
     <div className="opt-form shot-opt">
-      {/* 촬영 배경 · 모델 종류 · 모델 정보를 글자 탭으로 나눈다. 세 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
+      {/* 촬영 배경 · 모델 종류 · 모델 정보 · 포즈를 글자 탭으로 나눈다. 세 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
       <div className="attr-tabs" role="tablist" aria-label="촬영 조건 나누기">
-        {([['bg', '촬영 배경'], ['model', '모델 종류'], ['look', '모델 정보']] as const).map(([k, label]) => (
+        {([['bg', '촬영 배경'], ['model', '모델 종류'], ['look', '모델 정보'], ['pose', '포즈']] as const).map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
       <div className="shot-panes" data-tab={tab}>
-      <div className="shot-pane shot-how-grid" data-pane="bg">
-        <label>배경<select value={bg} onChange={e => setBg(e.target.value)}>{BACKGROUNDS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
+      <div className="shot-pane" data-pane="bg">
+        <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} />
+        <div className="shot-how-grid">
         <label>시간대<select value={time} onChange={e => setTime(e.target.value)}>{SHOT_TIMES.map(t => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
         {bg === 'custom' && <label className="wide">배경 설명<input value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></label>}
+        </div>
       </div>
       <div className="shot-pane shot-models" data-pane="model">
         {LOOK_MODELS.map(m => (
@@ -632,11 +665,11 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
           <img src={f.src} alt="" loading="lazy" /><small>{FACE_STYLES.find(x => x.key === f.style)?.label}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
         </button>
       ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
-      <div className="shot-how-grid">
-        <label>헤어<select value={hair} onChange={e => setHair(e.target.value)}>{HAIRS.map(h => <option key={h.key} value={h.key}>{h.label}</option>)}</select></label>
-        <label>앞머리<select value={bangs} onChange={e => setBangs(e.target.value)}>{BANGS.map(b => <option key={b.key} value={b.key}>{b.label}</option>)}</select></label>
-        <label>포즈<select value={pose} onChange={e => setPose(e.target.value)}>{POSES.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}</select></label>
+      <ShotPics title="헤어" group="hair" kind="line" list={HAIRS} value={hair} onPick={setHair} />
+      <ShotPics title="앞머리" group="bangs" kind="line" list={BANGS} value={bangs} onPick={setBangs} />
       </div>
+      <div className="shot-pane" data-pane="pose">
+        <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} />
       </div>
       </div>
       <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
