@@ -168,7 +168,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const extras = cleanExtras(r.extras ?? i.extras);
       // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착용컷에만 쓴 말이라 조건에 넣지 않고, 결과의 요청 사항으로만 보여 준다
       const face = i.face as { image?: string; style?: string } | undefined;
-      const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
+      const opt: ShotOpt = { model: str(i.model) || 'face', hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
         ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
       return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착용컷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(str(i.memo) ? { memo: str(i.memo) } : {}), ...(extras.length ? { extras } : {}) } : undefined;
     }

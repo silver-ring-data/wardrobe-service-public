@@ -43,6 +43,16 @@ export const BANGS = [
 ] as const;
 export type Bangs = (typeof BANGS)[number]['key'];
 export const isBangs = (v: string): v is Bangs => BANGS.some(b => b.key === v);
+/** 옆머리(얼굴 옆 머리 모양). 자동이면 담지 않고 작업자가 헤어에 맞춘다 (2026-12-18 주인) */
+export const SIDES = [
+  { key: 'auto', label: '자동' },
+  { key: 'hime', label: '히메컷', prompt: '얼굴 양옆 머리를 귀 아래에서 턱선 사이 길이로 일자로 자른 히메컷' },
+  { key: 'layer', label: '얼굴선 레이어', prompt: '광대에서 턱선을 따라 층을 낸 옆머리가 얼굴선을 부드럽게 감싼다' },
+  { key: 'wisp', label: '잔머리', prompt: '귀 앞으로 가는 잔머리 몇 가닥을 자연스럽게 내린다' },
+  { key: 'tuck', label: '귀 뒤로 넘김', prompt: '옆머리를 귀 뒤로 넘겨 귀와 얼굴선이 드러난다' },
+] as const;
+export type Side = (typeof SIDES)[number]['key'];
+export const isSide = (v: string): v is Side => SIDES.some(s => s.key === v);
 
 /** 착용컷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
 export const BACKGROUNDS = [

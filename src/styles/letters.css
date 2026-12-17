@@ -530,6 +530,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-pics[data-group=bg] .pic { width: 84px; height: 63px; }
 .shot-pics[data-group=pose] .pic { width: 66px; height: 110px; }
 .shot-pics small { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.shot-pics-pair { display: flex; gap: 20px; }
 .shot-how-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 .shot-how-grid > label { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
 .shot-how-grid > label.wide { grid-column: 1 / -1; }

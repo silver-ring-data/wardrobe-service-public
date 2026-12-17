@@ -4,7 +4,7 @@
 import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
-import { BACKGROUNDS, BANGS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES } from '@/lib/look-options';
+import { BACKGROUNDS, BANGS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES, SIDES } from '@/lib/look-options';
 import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
@@ -572,14 +572,14 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
 }
 
 /** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
-export type ShotOpt = { model: string; hair: string; bangs?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
+export type ShotOpt = { model: string; hair: string; bangs?: string; side?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
 
 /** 촬영 조건을 풀어 쓴 행 [항목, 값] (확인 전표 · 지난 조건 목록) */
 export function shotRows(o: ShotOpt): [string, string][] {
   const label = <T extends { key: string; label: string }>(xs: readonly T[], k?: string) => xs.find(x => x.key === k)?.label ?? '';
   return ([
     ['모델', label(LOOK_MODELS, o.model)], ['얼굴', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''],
-    ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
+    ['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair)], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['옆머리', o.side && o.side !== 'auto' ? label(SIDES, o.side) : ''], ['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)],
     ['포즈', label(POSES, o.pose ?? 'stand')], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)],
   ] as [string, string][]).filter(([, v]) => v);
 }
@@ -589,17 +589,18 @@ export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).
  * 착용컷 촬영 조건. 누가 입을지(모델 카드, 얼굴 있는 AI 모델이면 얼굴 보관함의 사진을 미리 보고 고른다)와
  * 어떻게 찍을지(헤어 · 배경 · 포즈 · 시간대). 촬영 배경 · 모델 종류 · 모델 정보 · 포즈 탭으로 나눈다. 배경 · 헤어 · 앞머리 · 포즈는 그림 카드로 고른다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
  */
+type ShotGroup = 'bg' | 'hair' | 'bangs' | 'side' | 'pose';
 /** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null */
-const shotArt = (group: 'bg' | 'hair' | 'bangs' | 'pose', key: string) => key === 'auto' || key === 'custom' || SHOT_NO_ART.has(`${group}-${key}`) ? null : `/interiors/shot-${group}-${key}-v1.webp`;
+const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' || SHOT_NO_ART.has(`${group}-${key}`) ? null : `/interiors/shot-${group}-${key}-v1.webp`;
 /** 그림이 아직 오지 않은 선택지 (오면 public/interiors/에 넣고 여기서 뺀다) */
-const SHOT_NO_ART = new Set(['hair-lowbun']);
+const SHOT_NO_ART = new Set(['hair-lowbun', 'side-hime', 'side-layer', 'side-wisp', 'side-tuck']);
 
 /**
  * 촬영 조건 그림 카드 한 줄. 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
  * 그림이 없는 선택지는 빈 칸에 글자만 둔다. 괄호 속 풀이는 카드에서 빼고 마우스를 올리면 보인다
  */
 function ShotPics({ title, group, kind, list, value, onPick }: {
-  title: string; group: 'bg' | 'hair' | 'bangs' | 'pose'; kind: 'line' | 'photo';
+  title: string; group: ShotGroup; kind: 'line' | 'photo';
   list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void;
 }) {
   return (
@@ -627,6 +628,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   const [face, setFace] = useState(init?.face ?? '');
   const [hair, setHair] = useState<string>(init?.hair ?? 'auto');
   const [bangs, setBangs] = useState<string>(init?.bangs ?? 'auto');
+  const [side, setSide] = useState<string>(init?.side ?? 'auto');
   const [bg, setBg] = useState<string>(init?.background ?? 'studio');
   const [bgNote, setBgNote] = useState(init?.background_note ?? '');
   const [pose, setPose] = useState<string>(init?.pose ?? 'stand');
@@ -636,7 +638,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
   useEffect(() => { getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, []);
   const library = faces?.library ?? [];
   const faceStyle = library.find(f => f.image === face)?.style;
-  const opt = (): ShotOpt => ({ model, hair, ...(bangs !== 'auto' ? { bangs } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
+  const opt = (): ShotOpt => ({ model, hair, ...(bangs !== 'auto' ? { bangs } : {}), ...(side !== 'auto' ? { side } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   const [tab, setTab] = useState<'bg' | 'model' | 'look' | 'pose'>('bg');
   return (
@@ -669,7 +671,10 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
         </button>
       ))}</div> : <p className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</p>)}
       <ShotPics title="헤어" group="hair" kind="line" list={HAIRS} value={hair} onPick={setHair} />
-      <ShotPics title="앞머리" group="bangs" kind="line" list={BANGS} value={bangs} onPick={setBangs} />
+      <div className="shot-pics-pair">
+        <ShotPics title="앞머리" group="bangs" kind="line" list={BANGS} value={bangs} onPick={setBangs} />
+        <ShotPics title="옆머리" group="side" kind="line" list={SIDES} value={side} onPick={setSide} />
+      </div>
       </div>
       <div className="shot-pane" data-pane="pose">
         <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} />
