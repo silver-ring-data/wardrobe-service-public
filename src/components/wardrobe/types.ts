@@ -4,8 +4,8 @@ import type { Sort } from '@/lib/item-sort';
 /** 목록 보기 방식: 바둑판 카드 · 표 */
 export type ListView = 'grid' | 'table';
 /** 목록 필터. 정렬 외에는 여러 값을 고를 수 있고, 빈 배열은 전체 */
-export type ListFilter = { floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; color: string[]; status: string[] };
-export const EMPTY_LIST_FILTER: ListFilter = { floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], color: [], status: [] };
+export type ListFilter = { kind: string[]; floor: string[]; seg: string[]; subtype: string[]; season: string[]; tpo: string[]; mood: string[]; color: string[]; status: string[] };
+export const EMPTY_LIST_FILTER: ListFilter = { kind: [], floor: [], seg: [], subtype: [], season: [], tpo: [], mood: [], color: [], status: [] };
 
 /** 화면 컴포넌트가 공유하는 상태와 동작 */
 export type Api = {

@@ -33,9 +33,10 @@ export function listItems(api: Api, pool: Item[] = api.items) {
     cutout: !it.hidden && it.prepared, pending: !it.hidden && isPendingCut(it), nocutout: !it.hidden && !it.prepared && !isPendingCut(it), attached: !it.hidden && isAttached(it),
     dup: !!dups?.has(it.id), deleted: it.hidden,
   } as Record<string, boolean>)[s] ?? false;
+  const kinds = kindsOf(api);
   const arr = pool.filter(it => {
     const a = it.attrs;
-    return cat(it.seg) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
+    return cat(it.seg) && anyOf(kinds, v => (kindOf(api, it) ?? 'plain') === v) && (f.status.length ? f.status.some(s => status(it, s)) : !it.hidden)
       && anyOf(f.floor, v => cat(it.seg)![2] === +v) && anyOf(f.seg, v => itemGroup(it).key === v)
       && anyOf(f.subtype, v => (v ? subtypesOf(it).includes(v) : !subtypesOf(it).length))
       && anyOf(f.season, v => inSeason(a, v)) && anyOf(f.tpo, v => String(a.tpo || '').includes(v))
@@ -45,8 +46,11 @@ export function listItems(api: Api, pool: Item[] = api.items) {
   return sortItems(arr, api.sort, api.misfitIds);
 }
 
-/** 목록 필터 (툴바). 표: 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상과 개수.
- * 바둑판: 층 · 면 탭이 대분류 · 중분류를 정하므로 지금 면의 소분류부터 · 계절 · 용도 · 분위기 · 색상만 둔다 */
+/** 고른 구분. 표에는 찜한 옷이 나오지 않으므로 바둑판에서 고른 「찜」이 남아 있어도 쓰지 않는다 */
+const kindsOf = (api: Api) => (api.listView === 'table' ? api.listFilter.kind.filter(k => k !== 'held') : api.listFilter.kind);
+
+/** 목록 필터 (툴바). 표: 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상 · 구분과 개수.
+ * 바둑판: 층 · 면 탭이 대분류 · 중분류를 정하므로 지금 면의 소분류부터 · 계절 · 용도 · 분위기 · 색상 · 구분만 둔다 */
 export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; onOpen: (open: boolean) => void }) {
   const b = listFields(api);
   return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
@@ -70,6 +74,7 @@ function listFields(api: Api) {
     field('tpo', '용도', list(TPOS)),
     field('mood', '분위기', list(MOODS)),
     field('color', '색상', list(COLORS.filter(c => api.visible.some(it => colorOf(it) === c)))),
+    { ...field('kind', '구분', [['plain', '일반'], ...(api.listView === 'table' ? [] : [['held', '찜'] as [string, string]]), ['misfit', '수거함']]), value: kindsOf(api) },
   ];
   if (api.listView !== 'table') {
     const subs = faceSubtypes(api.floor, currentFace(api));
@@ -232,7 +237,6 @@ const STAGGER_DROP = [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15];
  */
 function FrameWall({ api, items }: { api: Api; items: Item[] }) {
   // 찜한 옷(아직 사지 않은 옷)과 지금 입지 않는 옷(수거함)은 같은 벽에 걸되 액자 색으로 구분한다(catalog-grid.css)
-  const kindOf = (it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
   const map = new Map<string, { label: string; order: number; items: Item[] }>();
   for (const w of wallsOfFloor(api.floor)) map.set(w.key, { label: w.label, order: w.order, items: [] });
   // 걸러서 빈 면인지, 아직 들인 옷이 없는 면인지 가린다
@@ -285,9 +289,9 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c} style={{ '--drop': drops[c] } as CSSProperties}>
                   {col.map(it => (
-                    <li key={it.id} data-kind={kindOf(it)}>
+                    <li key={it.id} data-kind={kindOf(api, it)}>
                       <button type="button" className="wall-frame" data-item={it.id} data-frame={api.floor === 5 ? 'jewel' : FRAME[it.seg] ?? 'tops'} aria-pressed={api.isSelected(it.id)} data-current={api.detail === it.id || undefined}
-                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name}${kindOf(it) ? ` · ${KIND_LABEL[kindOf(it)!]}` : ''} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
+                        title={it.name} aria-haspopup="dialog" aria-label={`${it.name}${kindOf(api, it) ? ` · ${KIND_LABEL[kindOf(api, it)!]}` : ''} 상세 보기`} onClick={e => api.openDetail(it.id, e.currentTarget)}
                         style={{ aspectRatio: `1 / ${unitHeight(api.floor, it)}` } as CSSProperties}>
                         <FramedPhoto it={it} />
                         {/* Styling room에 담긴 옷 표시 */}
@@ -306,6 +310,7 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
 }
 
 type Kind = 'held' | 'misfit';
+const kindOf = (api: Api, it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
 /** 화면 읽기 프로그램에 읽어 줄 구분 (화면에는 글자 없이 액자 색으로만 보인다) */
 const KIND_LABEL: Record<Kind, string> = { held: '찜한 옷', misfit: '수거함' };
 
