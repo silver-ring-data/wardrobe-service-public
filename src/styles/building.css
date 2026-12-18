@@ -280,7 +280,9 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 @property --tint-bottom { syntax: '<color>'; inherits: true; initial-value: transparent; }
 /* 날씨 (WeatherScene이 data-sky · 불 켜는 때 data-night를 단다): 벽에 얇은 색 면을 겹치고 그림에는 --sky 필터를 건다.
    흐린 날에는 해 그림자를 옅게 한다. 테마(누아르 · 화이트)는 --scene을 따로 정하므로 아직 날씨 · 하늘빛을 따르지 않는다 */
-.entrance-plan[data-sky=cloudy] { --sky: saturate(.8) brightness(.97); --sky-tint: rgb(140 146 152 / .14); --sun-shadow: rgb(58 38 20 / .14); }
+/* 맑은 낮에는 벽에 따뜻한 햇빛을 얇게 얹는다 */
+.entrance-plan[data-sky=clear]:not([data-night]) { --sky: saturate(1.05) brightness(1.02); --sky-tint: rgb(255 230 180 / .14); }
+.entrance-plan[data-sky=cloudy] { --sky: saturate(.74) brightness(.95); --sky-tint: rgb(136 143 150 / .19); --cloud: 1.35; --sun-shadow: rgb(58 38 20 / .14); }
 .entrance-plan[data-sky=rain] { --sky: saturate(.7) brightness(.9); --sky-tint: rgb(100 108 120 / .26); --sun-shadow: rgb(40 40 45 / .1); }
 .entrance-plan[data-sky=snow] { --sky: saturate(.65) brightness(.96); --sky-tint: rgb(140 150 168 / .3); --sun-shadow: rgb(40 40 45 / .1); }
 .entrance-plan[data-night] { --sun-shadow: rgb(0 0 0 / .16); }
@@ -290,7 +292,10 @@ html:has(.entrance-plan:not(:where([style*="display: none"], [style*="display: n
 .plan-glow { position: absolute; bottom: calc(var(--base) + 20.5cqh); width: 22cqh; height: 22cqh; translate: -50% 50%; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 226 170 / .55), rgb(255 214 150 / .18) 45%, transparent); mix-blend-mode: screen; pointer-events: none; }
 .plan-glow.is-left { left: calc(50% - 31.5cqh + 2.55cqh); }
 .plan-glow.is-right { left: calc(50% + 26.5cqh + 2.55cqh); }
-.entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud { opacity: .85; }
+/* 구름 수: 맑으면 작은 구름 둘(날씨를 받기 전에도), 비 · 눈은 다섯, 흐리면 여덟 개를 더 크고 진하게 띄운다 */
+.plan-cloud:not([data-on=always]) { opacity: 0; }
+.entrance-plan:is([data-sky=rain], [data-sky=snow]) .plan-cloud:not([data-on=cloudy]) { opacity: .85; }
+.entrance-plan[data-sky=cloudy] .plan-cloud { opacity: .95; }
 .entrance-plan[data-sky=rain] .plan-ground { background-image: url(/interiors/entrance-paving-wet-tile-v1.webp); }
 .plan-weather { display: contents; }
 /* 쌓인 눈: 눈 오는 날에만 덧그림(.plan-snow)을 보이고, 돌바닥 · 화단 · 울타리는 눈 덮인 타일을 겹친다 */
@@ -359,8 +364,8 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .plan-building::after { content: ""; position: absolute; z-index: -1; left: -4%; right: -4%; bottom: -1.2cqh; height: 3cqh; background: radial-gradient(closest-side, rgb(50 35 20 / .3), transparent); }
 .plan-building > img:first-child { display: block; height: 100%; width: auto; }
 /* 구름: 컨시어지 날씨 창에서 쓰던 조각(560×100)에서 구름 하나씩을 잘라 쓴다(b · c, 조각 안 자리 x · y · 폭 · 높이 px, 옅은 끝자락까지).
-   하나마다 크기(--size, 구름 높이) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다 */
-.plan-cloud { position: absolute; left: 0; top: var(--top); height: var(--size); width: calc(var(--size) * var(--w) / var(--h)); background: url(/interiors/consult-window-cloud-tile-v2.webp) no-repeat calc(var(--size) * var(--x) / var(--h) * -1) calc(var(--size) * var(--y) / var(--h) * -1) / calc(var(--size) * 560 / var(--h)) auto; opacity: .6; filter: var(--scene); animation: plan-cloud-drift linear infinite; pointer-events: none; }
+   하나마다 크기(--base-size, 구름 높이. 흐린 날은 --cloud배) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다 */
+.plan-cloud { --size: calc(var(--base-size) * var(--cloud, 1)); position: absolute; left: 0; top: var(--top); height: var(--size); width: calc(var(--size) * var(--w) / var(--h)); background: url(/interiors/consult-window-cloud-tile-v2.webp) no-repeat calc(var(--size) * var(--x) / var(--h) * -1) calc(var(--size) * var(--y) / var(--h) * -1) / calc(var(--size) * 560 / var(--h)) auto; opacity: .6; transition: opacity 1.2s ease; filter: var(--scene); animation: plan-cloud-drift linear infinite; pointer-events: none; }
 .plan-cloud.is-b { --x: 105; --y: 3; --w: 170; --h: 91; }
 .plan-cloud.is-c { --x: 280; --y: 13; --w: 128; --h: 83; }
 .plan-cloud.is-flip { scale: -1 1; }

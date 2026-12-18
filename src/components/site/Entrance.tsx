@@ -37,13 +37,17 @@ async function OwnerWeatherPreview() {
 
 // 구름: 날씨 창 조각(consult-window-cloud-tile-v2)의 구름 둘(b 큰 구름 · c 납작한 구름)을 크기 · 높이 · 빠르기를 섞어 띄운다.
 // 조각 왼쪽 끝 구름은 오른쪽 끝과 이어져 잘려 있어 쓰지 않는다. flip은 좌우를 뒤집어 같은 구름이 달라 보이게 한다.
-// top · size는 장면 높이(cqh), sec는 화면을 한 번 건너는 시간, at은 처음 자리를 흩기 위한 시작 지점(초)
-const CLOUDS: { kind: 'b' | 'c'; flip?: boolean; top: number; size: number; sec: number; at: number }[] = [
-  { kind: 'b', top: 2, size: 22, sec: 260, at: 40 },
-  { kind: 'c', top: 24, size: 11, sec: 190, at: 120, flip: true },
-  { kind: 'c', top: 40, size: 15, sec: 220, at: 170 },
-  { kind: 'b', top: 12, size: 15, sec: 240, at: 210, flip: true },
-  { kind: 'c', top: 55, size: 9, sec: 170, at: 60 },
+// top · size는 장면 높이(cqh), sec는 화면을 한 번 건너는 시간, at은 처음 자리를 흩기 위한 시작 지점(초).
+// on: 맑은 날에도 띄우는 작은 구름(always) · 흐림 · 비 · 눈에 더하는 구름(dull) · 흐린 날에만 더하는 구름(cloudy). 보이고 숨기는 것은 building.css가 data-sky로 정한다
+const CLOUDS: { kind: 'b' | 'c'; flip?: boolean; top: number; size: number; sec: number; at: number; on: 'always' | 'dull' | 'cloudy' }[] = [
+  { kind: 'b', top: 2, size: 22, sec: 260, at: 40, on: 'dull' },
+  { kind: 'c', top: 24, size: 11, sec: 190, at: 120, flip: true, on: 'always' },
+  { kind: 'c', top: 40, size: 15, sec: 220, at: 170, on: 'dull' },
+  { kind: 'b', top: 12, size: 15, sec: 240, at: 210, flip: true, on: 'dull' },
+  { kind: 'c', top: 55, size: 9, sec: 170, at: 60, on: 'always' },
+  { kind: 'b', top: 30, size: 20, sec: 250, at: 5, on: 'cloudy' },
+  { kind: 'b', top: -2, size: 18, sec: 230, at: 130, flip: true, on: 'cloudy' },
+  { kind: 'c', top: 8, size: 17, sec: 210, at: 85, on: 'cloudy' },
 ];
 
 type Floor = { key: string; no: string; name: string; desc: string; href: string; side: 'left' | 'right' };
@@ -81,8 +85,8 @@ export function Entrance() {
   return (
     <main className="entrance-plan" aria-label="매장 입구">
       {CLOUDS.map((c, i) => (
-        <span key={i} className={`plan-cloud is-${c.kind}${c.flip ? ' is-flip' : ''}`} aria-hidden
-          style={{ '--top': `${c.top}cqh`, '--size': `${c.size}cqh`, animationDuration: `${c.sec}s`, animationDelay: `-${c.at}s` } as CSSProperties} />
+        <span key={i} className={`plan-cloud is-${c.kind}${c.flip ? ' is-flip' : ''}`} data-on={c.on} aria-hidden
+          style={{ '--top': `${c.top}cqh`, '--base-size': `${c.size}cqh`, animationDuration: `${c.sec}s`, animationDelay: `-${c.at}s` } as CSSProperties} />
       ))}
       <span className="plan-ground" aria-hidden />
       {/* 정원: 건물 양옆으로 나무 · 울타리 · 수풀 화단을 뒤에서 앞 순서로 쌓는다 */}

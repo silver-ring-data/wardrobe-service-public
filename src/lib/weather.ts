@@ -9,9 +9,9 @@ const GEO = 'https://geocoding-api.open-meteo.com/v1/search';
 const FORECAST = 'https://api.open-meteo.com/v1/forecast';
 const MAX_DAYS = 16;
 
-/** WMO 날씨 코드를 짧은 한국어로 */
+/** WMO 날씨 코드를 짧은 한국어로. 1(대체로 맑음)은 맑음으로 본다 */
 function skyOf(code: number): string {
-  if (code === 0) return '맑음';
+  if (code <= 1) return '맑음';
   if (code <= 3) return '구름';
   if (code <= 48) return '안개';
   if (code <= 67 || (code >= 80 && code <= 82)) return '비';
