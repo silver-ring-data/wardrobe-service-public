@@ -42,7 +42,7 @@ export function listItems(api: Api, pool: Item[] = api.items) {
       && anyOf(f.mood, v => String(a.mood || '').includes(v)) && anyOf(f.color, v => colorOf(it) === v)
       && (!q || [it.name, it.option, it.shop, cat(it.seg)![1], colorOf(it), ...Object.values(a)].some(v => String(v || '').toLowerCase().includes(q)));
   });
-  return sortItems(arr, api.sort);
+  return sortItems(arr, api.sort, api.misfitIds);
 }
 
 /** 목록 필터 (툴바). 표: 상태 · 층 · 중분류 · 소분류 · 계절 · 용도 · 분위기 · 색상과 개수.
@@ -131,7 +131,7 @@ export function ListView({ api }: { api: Api }) {
           </div>
         )}
       </div>
-      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={[...arr, ...listItems(api, api.held)]} /> : arr.length ? (
+      {arr.length && api.listView === 'table' ? <ListTable api={api} items={arr} /> : api.listView !== 'table' && !edit && !deletedView ? <FrameWall key={api.floor} api={api} items={listItems(api, [...api.held, ...api.items])} /> : arr.length ? (
         <ul className="product-grid">
           {arr.map(it => {
             const a = it.attrs, sel = api.isSelected(it.id), pk = api.picked.has(it.id);

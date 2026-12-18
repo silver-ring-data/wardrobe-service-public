@@ -35,6 +35,7 @@ export type Item = {
   attrs: Attrs;
   hidden: boolean;          // 목록에서 삭제 (복원 가능)
   src?: string;             // 화면에서 쓸 이미지 주소 (서버가 채움)
+  created_at?: string;      // 등록 시각, 찜한 옷은 찜한 시각 (로컬 모드의 예시 옷에는 없다)
 };
 
 // [키, 한글 이름, 층, 영문 이름]

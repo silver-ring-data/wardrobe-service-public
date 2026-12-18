@@ -57,7 +57,7 @@ export async function listHeld(): Promise<HeldItem[]> {
   return list.map(h => {
     const info = infoOf(h);
     if (info.judging && !alive.has(info.judging)) delete info.judging;
-    return { ...candidateItem(h, h.job_id, imgUrl(h.image)), hold: info };
+    return { ...candidateItem(h, h.job_id, imgUrl(h.image)), created_at: h.added_at, hold: info };
   });
 }
 

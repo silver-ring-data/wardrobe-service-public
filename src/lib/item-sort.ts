@@ -1,5 +1,6 @@
 // 옷장 정렬: 기준(key)과 방향(dir). 바둑판과 표 보기가 같은 정렬을 쓴다.
 import { COLORS } from './attr-options';
+import { isCandidate } from './candidate';
 import { CATS, colorOf, type Item } from './wardrobe';
 
 export type SortKey = 'shelf' | 'bought' | 'added' | 'category' | 'color' | 'name';
@@ -39,20 +40,30 @@ export function colorRank(it: Item): number {
 }
 
 const byName = (a: Item, b: Item) => a.name.localeCompare(b.name, 'ko');
+/** 등록(찜한 옷은 찜한) 시각. 모르면 0 */
+const addedAt = (it: Item) => (it.created_at && Date.parse(it.created_at)) || 0;
 const segRank = (it: Item) => CATS.findIndex(c => c[0] === it.seg);
 /** 오름차순 비교 (내림차순은 뒤집는다) */
 const ASC: Record<Exclude<SortKey, 'shelf'>, (a: Item, b: Item) => number> = {
   bought: (a, b) => String(a.bought_at || '').localeCompare(String(b.bought_at || '')) || byName(a, b),
-  // 새로 넣은 옷일수록 번호가 크다
-  added: (a, b) => a.id - b.id,
+  // 같은 때 넣은 옷과 시각이 없는 옷(로컬 모드)은 번호로 가린다. 새로 넣은 옷일수록 번호가 크다
+  added: (a, b) => addedAt(a) - addedAt(b) || a.id - b.id,
   category: (a, b) => segRank(a) - segRank(b) || colorRank(a) - colorRank(b) || byName(a, b),
   color: (a, b) => colorRank(a) - colorRank(b) || byName(a, b),
   name: byName,
 };
 
-/** 정렬한 새 배열. 진열 순서는 받은 순서 그대로(거꾸로면 뒤집는다) */
-export function sortItems(items: Item[], sort: Sort): Item[] {
-  if (sort.key === 'shelf') return sort.dir === 'desc' ? [...items].reverse() : items;
+/**
+ * 정렬한 새 배열. 진열 순서는 받은 순서(거꾸로면 뒤집는다)에서 찜한 옷을 맨 앞, 수거함 옷(resting)을 맨 끝에 둔다.
+ * 다른 기준은 찜 · 수거함을 가르지 않고 섞는다. 구매일을 모르는 옷(찜한 옷 포함)은 방향과 상관없이 맨 끝에 둔다
+ */
+export function sortItems(items: Item[], sort: Sort, resting: ReadonlySet<number>): Item[] {
+  if (sort.key === 'shelf') {
+    const all = sort.dir === 'desc' ? [...items].reverse() : items;
+    const place = (it: Item) => (isCandidate(it) ? 0 : resting.has(it.id) ? 2 : 1);
+    return [0, 1, 2].flatMap(n => all.filter(it => place(it) === n));
+  }
   const cmp = ASC[sort.key], m = sort.dir === 'desc' ? -1 : 1;
-  return [...items].sort((a, b) => m * cmp(a, b));
+  const sorted = [...items].sort((a, b) => m * cmp(a, b));
+  return sort.key === 'bought' ? [...sorted.filter(it => it.bought_at), ...sorted.filter(it => !it.bought_at)] : sorted;
 }
