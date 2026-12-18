@@ -91,6 +91,10 @@ export function demoJobs(scene?: string): JobView[] {
     // 내 코디 평가의 답: 잘된 점 · 개선할 점 · 그 외
     job({ id: 68, kind: 'question', status: 'done', created_at: ago(14), updated_at: ago(13), input: { mode: 'critique', item_ids: [13, 1, 3], question: '궁금한 점: 전체 조화' },
       result: { answer: '단정하고 안정적인 조합이에요.', review: { good: ['{{13}}와 {{1}}의 흑백 대비가 또렷해요'], improve: ['{{3}} 대신 낮은 굽을 신으면 롱스커트의 무게가 덜해요'], etc: ['출근이나 전시회처럼 차분한 자리에 잘 맞아요'] }, item_ids: [13, 1] } }),
+    // 착용컷 비교: 이미 찍은 착용컷 두 장 (사진은 images와 같은 순서의 srcs)
+    job({ id: 69, kind: 'question', status: 'done', created_at: ago(12), updated_at: ago(11), srcs: [local('demo/recent-duffle.jpg'), local('demo/recent-khaki.jpg')],
+      input: { mode: 'shots', question: '토요일 전시회에 입을 거예요', shots: [{ title: '더플코트 산책 코디', item_ids: [13, 1, 3] }, { title: '카키 재킷 전시회 코디', item_ids: [106, 90] }] },
+      result: { answer: '전시회에는 「카키 재킷 전시회 코디」를 권해 드려요. 선이 더 간결해서 차분한 자리에 잘 어울려요.', shots: { pick: 1, notes: ['포근하고 편안해 보이지만 전시회에는 조금 캐주얼해요. 주말 산책에 더 좋아요.', '{{106}}의 짧은 길이가 비율을 잡아 주고 색이 차분해요.'] }, item_ids: [] } }),
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
     // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
     job({ id: 52, kind: 'pressing', status: 'running', created_at: ago(6), updated_at: ago(2), src: local('originals/legwarmer-ivory-support.webp'),

@@ -637,6 +637,8 @@ type Job = {
     photos?: string[];
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
     season?: string; use?: string; now_season?: string; summary?: Record<string, unknown>;
+    /** 착용컷 비교(question, mode 'shots'): 맡긴 착용컷들. 사진은 같은 순서의 images (src/lib/ai-jobs.ts의 VersusShot) */
+    shots?: { title: string; item_ids: number[]; extras?: Extra[] }[];
   };
 };
 type Brief = Record<string, unknown> & { id: number; held?: boolean; resting?: string; use?: 'unused' | 'often' };
@@ -915,6 +917,34 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
     ...pickLines(job.input.item_ids, wardrobe),
     ...(job.input.extras ?? []).map(e => `- (옷장에 없는 옷) ${e.slot}: ${e.name}`),
     '',
+    '[주인의 말]',
+    job.input.question || '(따로 없음)',
+  ].join('\n');
+}
+
+/** 착용컷 비교 (question, input.mode = 'shots'): 이미 찍은 착용컷을 견주어 장마다 한 줄 평과 권하는 장을 답한다. 첨부는 맡긴 순서의 착용컷이다 */
+const VERSUS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['answer', 'pick', 'notes', 'profile_changes'],
+  properties: { answer: { type: 'string' }, pick: { type: 'integer' }, notes: { type: 'array', items: { type: 'string' } }, profile_changes: PROFILE_CHANGES_SCHEMA },
+};
+function versusPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const shots = job.input.shots ?? [];
+  return [
+    `너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 이미 찍은 착용컷 ${shots.length}장을 견주어 어느 쪽이 나은지 봐 달라고 했다. 첨부한 사진은 아래 착용컷 순서와 같다. 새 코디를 짜지 말고 이 안에서 견주어 JSON으로만 답한다.`,
+    toneOf(job),
+    '',
+    '[규칙]',
+    `- pick: 가장 권하는 착용컷의 번호 하나 (1~${shots.length}). 비슷해도 하나를 고른다`,
+    '- answer: 1~2문장. 권하는 착용컷을 「이름」으로 부르고, 다른 착용컷보다 나은 까닭을 말한다. 차이가 작으면 작다고 솔직하게 말한다',
+    `- notes: 착용컷마다 한 문장(60자 안팎), 맡긴 순서대로 정확히 ${shots.length}개. 서로 견준 좋은 점이나 아쉬운 점을 말하고, 권하지 않는 쪽도 어떤 때 어울리는지 짚는다. 같은 말을 되풀이하지 않는다`,
+    '- 옷의 조합 · 색 · 비율 · 입을 자리로 견준다. 모델의 얼굴 · 몸매와 사진의 잘 나온 정도는 고르는 까닭으로 삼지 않는다. 주인이 입을 자리나 궁금한 점을 적었으면 그것을 가장 먼저 본다',
+    `- 옷을 가리킬 때는 ${MARK_RULE}. 사진에 보이지 않거나 목록에 없는 옷을 지어내지 않는다`,
+    SEASON_RULE, AVOID_RULE,
+    CARD_RULE,
+    '',
+    ...styleLines(style),
+    '',
+    ...shots.flatMap((s, k) => [`[${k + 1}번 착용컷 「${s.title}」의 옷]`, ...pickLines(s.item_ids, wardrobe), ...(s.extras ?? []).map(e => `- (옷장에 없는 옷) ${e.slot}: ${e.name}`), '']),
     '[주인의 말]',
     job.input.question || '(따로 없음)',
   ].join('\n');
@@ -1529,8 +1559,15 @@ async function runJob(job: Job) {
       const ctx = await (await api(`/api/worker/jobs/${job.id}/context`)).json() as QuestionContext;
       const { items, style } = await wardrobe();
       const mode = job.input.mode;
-      const [prompt, schema] = mode === 'critique' ? [critiquePrompt(job, items, style), CRITIQUE_SCHEMA] : mode === 'checkup' ? [checkupPrompt(job, items, style), CHECKUP_SCHEMA] : [questionPrompt(job, ctx, items, style), QUESTION_SCHEMA];
-      const result = await codexJson<{ answer: string }>(prompt, [], schema, work, 'question');
+      const photos: string[] = [];
+      if (mode === 'shots') for (const [k, p] of (job.input.images ?? []).entries()) {
+        // 한 장이라도 빠지면 순서가 어긋나 다른 착용컷을 평하게 되므로 멈춘다
+        const file = await downloadIfAny(p, path.join(work, `shot-${k + 1}`));
+        if (!file) throw new Error(`${k + 1}번 착용컷 사진을 찾지 못했습니다. 착용컷을 다시 골라 맡겨 주세요.`);
+        photos.push(file);
+      }
+      const [prompt, schema] = mode === 'shots' ? [versusPrompt(job, items, style), VERSUS_SCHEMA] : mode === 'critique' ? [critiquePrompt(job, items, style), CRITIQUE_SCHEMA] : mode === 'checkup' ? [checkupPrompt(job, items, style), CHECKUP_SCHEMA] : [questionPrompt(job, ctx, items, style), QUESTION_SCHEMA];
+      const result = await codexJson<{ answer: string }>(prompt, photos, schema, work, 'question');
       await post({ action: 'done', kind: 'question', result });
       log(`작업 #${job.id} 완료`);
       return;

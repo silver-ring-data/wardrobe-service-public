@@ -3,7 +3,7 @@ import { cardFor, cleanProfileChanges, type CardState } from '@/lib/customer-car
 import { cleanHandoff, runHandoff } from '@/lib/handoff';
 import { isFill } from '@/lib/example-items';
 import { cleanConflict } from '@/lib/attr-conflict';
-import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, failJob, finishJob, getJob, jobImage, startJob } from '@/lib/ai-jobs';
+import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, cleanVersus, failJob, finishJob, getJob, JobError, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
 import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
 import { asWorker, inboxFailure } from '@/lib/inbox-auth';
@@ -70,6 +70,14 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
       const broken: string[] = [];
       const result = cleanCompare(body.result, await activeItems(), count, broken);
       await finishJob(id, result, 'done', broken);
+      return NextResponse.json({ ok: true });
+    }
+    // 착용컷 비교 (question, input.mode = 'shots'): 장마다 한 줄 평과 권하는 장. 모양이 어긋나면 실패로 남겨 다시 맡길 수 있게 한다
+    const asked = body.action === 'done' && body.kind === 'question' ? (await getJob(id)).input : null;
+    if (asked?.mode === 'shots') {
+      const count = Array.isArray(asked.images) ? asked.images.length : 0;
+      try { await finishJob(id, await withCard(cleanVersus(body.result, await getAllItemsWithHeld(), count), body.result)); }
+      catch (e) { if (!(e instanceof JobError)) throw e; await failJob(id, e.message); }
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {

@@ -20,9 +20,12 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
     if (job.kind === 'question') {
       // 답장의 결론과 항목을 한 글로 넘긴다 (옷 표시 {{id}}는 작업자가 그대로 읽는다)
       const toThread = (q: { input: Record<string, unknown>; result: Record<string, unknown> | null }) => {
-        const r = q.result as { answer?: unknown; points?: unknown; review?: Record<string, unknown> } | null;
+        const r = q.result as { answer?: unknown; points?: unknown; review?: Record<string, unknown>; shots?: { notes?: unknown } } | null;
         const points = [r?.points, ...Object.values(r?.review ?? {})].flatMap(v => (Array.isArray(v) ? v.map(String) : []));
-        return { question: String(q.input.question ?? ''), answer: [String(r?.answer ?? ''), ...points.map(p => '- ' + p)].join('\n') };
+        // 착용컷 비교는 장 이름과 평을 함께 적는다
+        const shots = (q.input.shots ?? []) as { title?: unknown }[], notes = (Array.isArray(r?.shots?.notes) ? r.shots.notes : []) as unknown[];
+        points.push(...notes.map((n, k) => `${k + 1}번 착용컷 「${String(shots[k]?.title ?? '')}」: ${String(n)}`));
+        return { question: q.input.mode === 'shots' ? `착용컷 ${shots.length}장 비교. ${String(q.input.question ?? '')}`.trim() : String(q.input.question ?? ''), answer: [String(r?.answer ?? ''), ...points.map(p => '- ' + p)].join('\n') };
       };
       // 판단에 쓰지 않는 값(사진 경로 · 기록 · 담당 · 고객 카드)은 뺀다
       const slim = (o: Record<string, unknown> | null) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !['images', 'face', 'log', 'stylist', 'card', 'consult', 'past'].includes(k)));

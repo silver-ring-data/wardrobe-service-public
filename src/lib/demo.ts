@@ -72,6 +72,8 @@ const inputOf = (i: Obj, consult: number): Obj => ({
   ...(i.extras ? { extras: cleanExtras(i.extras) } : {}),
   ...(i.candidates ? { candidates: list(i.candidates).map(c => pick(c, ['name'])) } : {}),
   ...(i.appeal ? { appeal: pick(i.appeal, ['of', 'verdict', 'headline', 'reason', 'text', 'not_dup']) } : {}),
+  // 착용컷 비교에 맡긴 착용컷 (사진은 images)
+  ...(i.shots ? { shots: list(i.shots).map(s => ({ ...pick(s, ['title', 'item_ids', 'job', 'look_id']), ...(s.extras ? { extras: cleanExtras(s.extras) } : {}) })) } : {}),
   log: list(i.log).map(l => pick(l, ['at', 'ev'])),
 });
 const looksOf = (v: unknown) => list(v).map(l => ({ ...pick(l, ['title', 'reason', 'item_ids']), ...(l.extras ? { extras: cleanExtras(l.extras) } : {}) }));
@@ -85,6 +87,7 @@ const RESULT: Partial<Record<AiJob['kind'], (r: Obj) => Obj>> = {
   compare: r => ({ ...pick(r, ['pick', 'headline', 'reason', 'checks']), options: list(r.options).map(o => ({ ...pick(o, ['name', 'seg', 'subtype', 'verdict', 'why']), duplicates: dupsOf(o.duplicates) })), ...candidateOf(r.candidate), ...(r.looks ? { looks: looksOf(r.looks) } : {}) }),
   question: r => ({
     ...pick(r, ['answer', 'points', 'item_ids']), ...(r.review ? { review: pick(r.review, ['good', 'improve', 'etc']) } : {}),
+    ...(r.shots ? { shots: pick(r.shots, ['pick', 'notes']) } : {}),
     ...(r.checkup ? { checkup: { worn: [], idle: [], ...pick(r.checkup, ['worn', 'idle']), gaps: list((r.checkup as Obj).gaps).map(g => pick(g, ['want', 'why'])) } } : {}),
   }),
   pressing: r => ({ ...pick(r, ['clothes_id', 'seg', 'subtype', 'name', 'image', 'applied', 'mode', 'held', 'owner_keys']), attrs: pick(r.attrs, ATTRS) }),

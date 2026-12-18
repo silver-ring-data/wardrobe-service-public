@@ -424,8 +424,8 @@ export async function resolveConflict(id: number) {
   await retryJob(id);
 }
 
-/** 다시 맡기며 적은 메모를 더할 칸: 작업자가 가장 우선해서 읽는 글이다. 없는 종류(상담에 묻기 · 얼굴 샘플)는 메모를 받지 않는다 */
-const MEMO_KEY: Partial<Record<JobKind, 'memo' | 'request'>> = { purchase: 'memo', compare: 'memo', look_image: 'memo', outfit: 'request' };
+/** 다시 맡기며 적은 메모를 더할 칸: 작업자가 가장 우선해서 읽는 글이다. 없는 종류(얼굴 샘플)는 메모를 받지 않는다 */
+const MEMO_KEY: Partial<Record<JobKind, 'memo' | 'request' | 'question'>> = { purchase: 'memo', compare: 'memo', look_image: 'memo', outfit: 'request', question: 'question' };
 const MEMO_MAX = 600;
 /**
  * 실패하거나 멈춘 작업을 다시 대기로 돌린다. note는 다시 맡기며 적은 메모다.
@@ -648,6 +648,23 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
   const suggest = (Array.isArray(o.suggest) ? o.suggest : []).map(g => (g ?? {}) as Record<string, unknown>)
     .map(g => ({ slot: str(g.slot, 12) || '소품', name: str(g.name, 40), why: keepMarks(str(g.why, 160), ids) })).filter(g => g.name).slice(0, 3);
   return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(hasCheckup ? { checkup } : {}), ...(suggest.length ? { suggest } : {}) };
+}
+
+/** 한 번에 비교하는 착용컷 수 */
+export const VERSUS_MAX = 3;
+/** 착용컷 비교(question, input.mode = 'shots')에 맡긴 착용컷 하나. 사진은 같은 순서의 input.images에 둔다 */
+export type VersusShot = { title: string; item_ids: number[]; extras?: Extra[]; job?: number; look_id?: string };
+/** pick은 권하는 장(0부터), notes는 맡긴 순서대로 한 줄 평. answer는 권하는 장과 이유 */
+export type VersusResult = { answer: string; item_ids: number[]; shots: { pick: number; notes: string[] } };
+
+/** 착용컷 비교의 답을 다듬는다. 장마다 평이 하나씩 있고 권하는 장이 그 안에 있어야 한다 */
+export function cleanVersus(raw: unknown, owned: Item[], count: number): VersusResult {
+  const o = (raw ?? {}) as Record<string, unknown>;
+  const ids = new Set(owned.map(it => it.id));
+  const answer = keepMarks(str(o.answer, 400), ids), pick = Number(o.pick) - 1;
+  const notes = (Array.isArray(o.notes) ? o.notes : []).map(n => keepMarks(str(n, 200), ids));
+  if (!answer || notes.length !== count || notes.some(n => !n) || !Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('착용컷을 견준 답을 받지 못했어요. 다시 맡겨 주세요.');
+  return { answer, item_ids: [], shots: { pick, notes } };
 }
 
 /** extras: 예시 옷 (input.fill이 example · mixed일 때만) */

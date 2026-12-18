@@ -2,7 +2,7 @@
 // 이어 묻기(question)는 원래 의뢰(parent_id)의 상담에 들어간다. 대화 자체는 저장하지 않으므로 의뢰마다
 // 「내 말 → 맡긴 의뢰서 → 준비 중 · 결과」를 입력과 결과에서 다시 만든다.
 import type { JobView } from '@/app/ai-job-actions';
-import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult } from '@/lib/ai-jobs';
+import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult, VersusResult, VersusShot } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
 import { plainMarks } from '@/lib/item-marks';
 import { attrLabels } from '@/lib/styling-fields';
@@ -66,7 +66,7 @@ function titleOf(j: JobView): string {
     case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 상담` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
     case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '옷'} 추가`;
-    default: return i.mode === 'checkup' ? '옷장 점검' : '물어보기';
+    default: return i.mode === 'checkup' ? '옷장 점검' : i.mode === 'shots' ? '착용컷 비교' : '물어보기';
   }
 }
 
@@ -97,9 +97,11 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
       return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(j.src, '원본 사진') };
     default: return i.mode === 'critique'
       ? { text: '이 코디를 봐 주세요.', attach: [{ kind: 'look', label: '내 코디', ids: ids(i.item_ids), extras: cleanExtras(i.extras) }] }
-      : i.mode === 'checkup' ? { text: CHECKUP_SAID } : { text: str(i.question) };
+      : i.mode === 'checkup' ? { text: CHECKUP_SAID } : i.mode === 'shots' ? { text: `착용컷 ${versusOf(i).length}장을 비교해 주세요.` } : { text: str(i.question) };
   }
 }
+/** 착용컷 비교에 맡긴 착용컷들 (input.shots, 사진은 같은 순서의 input.images) */
+const versusOf = (i: JobView['input']) => (Array.isArray(i.shots) ? i.shots : []) as VersusShot[];
 /** 옷장 점검을 맡기는 내 말 (리허설은 이 말로 예시 답을 고른다) */
 export const CHECKUP_SAID = '옷장을 봐 주세요.';
 /** 판정에 이의를 낸 말 (내 말풍선) */
@@ -134,7 +136,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
       case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['옷 사진', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
-        : i.mode === 'critique' ? [['입힐 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]] : [];
+        : i.mode === 'critique' ? [['입힐 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]]
+        : i.mode === 'shots' ? [['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
     }
   })();
   return rows.filter(([, v]) => v);
@@ -144,7 +147,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
 function askPics(j: JobView): { pics?: string[]; picIds?: number[]; shot?: ShotTabs } {
   const i = j.input;
   const before = j.kind === 'pressing' && i.mode === 'repair' ? str((j.result as PressingResult | null)?.before) || str(i.current) : '';
-  const pics = [...(j.kind === 'compare' ? srcsOf(j) : j.src && j.kind !== 'look_image' ? [j.src] : []), ...(before ? [imgUrl(before)] : [])];
+  const pics = [...(j.kind === 'compare' || i.mode === 'shots' ? srcsOf(j) : j.src && j.kind !== 'look_image' ? [j.src] : []), ...(before ? [imgUrl(before)] : [])];
   const picIds = j.kind === 'outfit' && i.mode !== 'review' ? ids(i.base_ids) : j.kind === 'look_image' || j.kind === 'outfit' || i.mode === 'critique' ? ids(i.item_ids) : [];
   return { ...(pics.length ? { pics } : {}), ...(picIds.length ? { picIds } : {}), ...(j.kind === 'look_image' ? { shot: shotTabs(shotOptOf(i)) } : {}) };
 }
@@ -166,6 +169,16 @@ const shotOptOf = (i: JobView['input']): ShotOpt => {
   return { model: str(i.model) || 'face', ...(str(i.body) ? { body: str(i.body) } : {}), hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
     ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
 };
+
+/** 착용컷 비교의 결과 카드 */
+function versusResult(j: JobView, nameOf: NameOf): Result | undefined {
+  const r = j.result as VersusResult | null, shots = versusOf(j.input), srcs = srcsOf(j);
+  if (j.status !== 'done' || !r?.shots || !shots.length) return undefined;
+  return {
+    type: 'shots', title: '착용컷 비교', comment: plainMarks(r.answer, nameOf), pick: Math.min(Math.max(r.shots.pick, 0), shots.length - 1),
+    shots: shots.map((s, k) => ({ src: srcs[k] ?? '', title: s.title, note: plainMarks(r.shots.notes[k] ?? '', nameOf), ids: ids(s.item_ids), job: s.job, look: s.look_id, ...(s.extras ? { extras: cleanExtras(s.extras) } : {}) })),
+  };
+}
 
 function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
   const i = j.input;
@@ -280,12 +293,17 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   }
   if (j.kind === 'question') {
     // 내 코디 평가는 아틀리에, 옷장 점검은 상담실이 보고 그 직원이 답한다: 의뢰서(준비 중) 뒤에 답
-    const letter: Letter | null = j.input.mode === 'checkup' || j.input.mode === 'critique' ? j.input.mode : null;
+    const letter: Letter | null = j.input.mode === 'checkup' || j.input.mode === 'critique' ? j.input.mode : j.input.mode === 'shots' ? 'versus' : null;
     const start = logAt(j, 'start');
     const order: Msg[] = letter ? [{
       by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: letter === 'checkup' ? 'private' : 'atelier', job: j.id, ask: askOf(j, nameOf), ...askPics(j), letter,
       state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j),
     }] : [];
+    // 착용컷 비교는 답 말풍선 대신 비교 카드로 (결과도 실패도 의뢰서 자리에서 보인다)
+    if (letter === 'versus') {
+      const failed = j.status === 'failed' ? j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' : undefined;
+      return [me, { ...order[0], result: versusResult(j, nameOf), ...(failed ? { failed } : {}) } as Msg];
+    }
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
       // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)

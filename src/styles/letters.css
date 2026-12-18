@@ -233,6 +233,10 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 착용컷의 룩북에서 고르기 */
 .book-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
 .consult-final .quick .book-pick button { display: grid; gap: 3px; padding: 4px; border: 1px solid var(--line); background: var(--white); border-radius: 3px; text-align: center; }
+/* 착용컷 비교: 고른 착용컷은 진한 테두리와 굵은 이름으로, 더 고를 수 없으면 흐리게 */
+.consult-final .quick .book-pick button[aria-pressed="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.book-pick button[aria-pressed="true"] small { font-weight: 700; }
+.book-pick button:disabled { opacity: .45; }
 .book-pick img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: var(--paper); }
 .book-pick small { font-size: 10.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 코디 추천의 옷 고르기 단계 줄: 물음 말풍선 밖 위. 지금 단계는 진하게, 지난 단계는 옅은 나무색 */

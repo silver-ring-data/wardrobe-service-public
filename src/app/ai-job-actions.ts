@@ -5,7 +5,7 @@ import { getRole, isOwner } from '@/lib/auth-server';
 import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -234,6 +234,33 @@ export async function askConcierge(parentId: number | null, question: string, co
     const parent = await getJob(parentId);
     if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare', 'pressing'].includes(parent.kind)) return { ok: false, error: '결과를 받으신 뒤에 이어서 물어보실 수 있어요.' };
     return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult) }) };
+  } catch (e) { return failure(e); }
+}
+
+/**
+ * 착용컷 비교: 이미 찍은 착용컷 2~3장을 견준다 (새로 찍지 않는다). 상담에서 받은 착용컷은 job, 갤러리 코디는 look_id로 고른다.
+ * 새 종류를 만들지 않고 question에 input.mode = 'shots'를 얹는다. 사진은 원래 착용컷의 것을 가리키기만 하므로 의뢰를 지워도 사진은 남는다
+ */
+export async function requestShotVersus(p: { shots: { job?: number; look_id?: string }[]; note?: string; consult?: number }): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  try {
+    const db = await ownedDb(), images: string[] = [], shots: VersusShot[] = [];
+    for (const s of (Array.isArray(p.shots) ? p.shots : []).slice(0, VERSUS_MAX)) {
+      let image: string | null | undefined, shot: VersusShot | undefined;
+      if (s.job) {
+        const j = await getJob(Number(s.job)), r = j.result as LookImageResult | null, i = j.input as { title?: string; item_ids?: number[]; extras?: unknown };
+        if (j.kind === 'look_image' && j.status === 'done') { image = r?.image; shot = { title: r?.title || i.title || '코디', item_ids: r?.item_ids?.length ? r.item_ids : i.item_ids ?? [], extras: cleanExtras(r?.extras ?? i.extras), job: j.id, ...(r?.look_id ? { look_id: r.look_id } : {}) }; }
+      } else if (s.look_id && /^[0-9a-f-]{36}$/.test(s.look_id)) {
+        const { data } = await db.from('outfits').select('*').eq('id', s.look_id).maybeSingle();
+        if (data) { image = data.image; shot = { title: data.title || '갤러리 코디', item_ids: data.item_ids ?? [], extras: cleanExtras(data.extras), look_id: data.id }; }
+      }
+      if (!image || !shot) return { ok: false, error: '고르신 착용컷 가운데 찾지 못한 것이 있어요. 다시 골라 주세요.' };
+      if (images.includes(image)) continue;
+      if (!shot.extras?.length) delete shot.extras;
+      images.push(image); shots.push(shot);
+    }
+    if (shots.length < 2) return { ok: false, error: '서로 다른 착용컷을 두 장 이상 골라 주세요.' };
+    return { ok: true, id: await createJob('question', { ...consultOf(p.consult), mode: 'shots', images, shots, question: String(p.note ?? '').trim().slice(0, 300) }) };
   } catch (e) { return failure(e); }
 }
 

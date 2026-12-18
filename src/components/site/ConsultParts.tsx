@@ -47,8 +47,8 @@ export type Result =
   /** 착용컷. ids는 그 착용컷에 입힌 옷이라 Styling room처럼 함께 보이고, 바꿔서 다시 찍을 때 쓴다 */
   /** saved: 이미 룩북에 실은 착용컷 */
   | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt; memo?: string }
-  /** 착용컷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
-  | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
+  /** 착용컷 비교: 이미 찍은 착용컷을 나란히 견준다. pick은 아틀리에가 권하는 장, job · look은 그 착용컷의 의뢰 · 갤러리 코디 */
+  | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[]; extras?: Extra[]; job?: number; look?: string }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[]; info?: InfoSeed }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; info?: InfoSeed }[]; checks?: string[] }
@@ -60,7 +60,7 @@ export type Result =
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '구매 의견', compare: '비교', product: '상품컷', review: '확인 필요' };
 export const resultTitle = (r: Result) =>
   r.type === 'look' ? r.looks[0].title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
-  : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? `${r.title} ${r.shots.length}장` : r.title;
+  : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? r.shots[r.pick].title : r.title;
 export const resultPic = (r: Result, items: Record<number, ProtoItem>) =>
   r.type === 'look' ? items[r.looks[0].ids[0]]?.img : r.type === 'compare' ? r.options[r.pick].src : r.type === 'shots' ? r.shots[r.pick].src : r.type === 'review' ? r.attempts.at(-1)?.src : r.src;
 
@@ -93,7 +93,7 @@ export const resultSay = (r: Result): string[] =>
   // 코디: 첫 벌의 이유로 고민을 기억하고 있다는 걸 한두 문장으로 (몇 벌인지는 아래 열이 보여 준다)
   r.type === 'look' ? sentences(r.looks[0].reason).slice(0, 2)
   : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
-  : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 찍었어요.`])
+  : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
