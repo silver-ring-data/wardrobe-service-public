@@ -54,8 +54,8 @@ export type Result =
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
-  /** redone: 더는 고를 수 없는 지난 결과. used가 함께 있으면 다시 맡긴 것이 아니라 사진을 그대로 쓰기로 고른 것이다 */
-  | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean; used?: boolean };
+  /** ended: 작업 그만두기로 마친 결과. redone: 더는 고를 수 없는 지난 결과. used가 함께 있으면 다시 맡긴 것이 아니라 사진을 그대로 쓰기로 고른 것이다 */
+  | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean; used?: boolean; ended?: boolean };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '구매 의견', compare: '비교', product: '상품컷', review: '확인 필요' };
 export const resultTitle = (r: Result) =>
@@ -97,7 +97,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
-  : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
+  : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : r.ended ? ['아쉬운 점이 있어 여기까지 하신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
 export type Next = { label: string; run: () => void; done?: string; disabled?: boolean };
@@ -396,8 +396,8 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
   return (
     // 상품컷 결과와 같이 만든 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-18).
     // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
-    <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.used ? '그대로 씀' : r.redone ? '다시 맡김' : '확인 필요'}</em></>}
-      below={!r.redone && <div className="quick" data-act="review">
+    <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.used ? '그대로 씀' : r.redone ? '다시 맡김' : r.ended ? '그만둠' : '확인 필요'}</em></>}
+      below={!r.redone && !r.ended && <div className="quick" data-act="review">
         <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고칠 점만 다듬어 주세요</button>
         <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진으로 할게요</button>
         <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>{r.of === 'photo' ? '새로 찍어 주세요' : '새로 만들어 주세요'}</button>
@@ -407,7 +407,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>
         <div className="press-step">
           <p className="shot-side-title">고칠 점</p>
-          {r.redone ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (
+          {r.redone || r.ended ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (
             <div className="tile-checks">
               {last.problems.map((p, i) => <label key={i} data-off={!picked[i] || undefined}><input type="checkbox" checked={picked[i]} onChange={() => setPicked(xs => xs.map((v, j) => j === i ? !v : v))} />{p}</label>)}
               <textarea rows={2} value={own} onChange={e => setOwn(e.target.value)} placeholder="직접 적기" />

@@ -873,6 +873,8 @@ type Res = { ok: boolean; error?: string; id?: number };
 const NO_FREE = '지금은 코디 추천 · 착용컷 · 구매 상담 · 옷 추가 · 수선을 부서에 맡겨 드릴 수 있어요. 결과가 도착한 뒤에는 그 결과에 대해 편하게 물어보셔도 돼요.';
 /** 상품이 도착했을 때 탭 제목 앞에 붙이는 말 */
 const CLIP_TITLE = '상품이 도착했어요 · ';
+/** 결과 아래 「작업 그만두기」를 누르면 남는 내 말 */
+const QUIT_SAID = '이 작업은 여기까지 할게요.';
 const DEFAULT_SHOT_OPT: ShotOpt = { model: 'face', hair: 'auto', background: 'studio', time: 'auto', pose: 'stand' };
 const DEFAULT_SHOT: { sum: string; opt: ShotOpt } = { sum: shotSum(DEFAULT_SHOT_OPT), opt: DEFAULT_SHOT_OPT };
 const isOutside = (u?: string): u is string => !!u && /^https:\/\//.test(u);
@@ -2133,7 +2135,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 결과의 열쇠: 다시 맡기면 대화의 말 순서가 바뀌므로 번호 대신 의뢰 번호와 맡긴 시각으로 가린다 */
   const resKey = (m: Msg | undefined, i: number) => (m?.by === 'dept' && m.job ? `${openId}:j${m.job}@${m.sentAt ?? m.at}` : `${openId}:${i}`);
   /** 아직 정하지 않은 결과 (고르지 않은 검수 의견 포함): 이때는 처음 메뉴를 띄우지 않는다 */
-  const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !closedRes.includes(resKey(m, i)));
+  const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !ended(m, i));
+  /** 작업 그만두기로 마친 확인 필요 결과: 버튼을 거둔다. 새로 고쳐도 알 수 있게 바로 뒤의 내 말로도 가린다. 「다시 맡길게요」를 누르면 다시 연다 */
+  const [reopened, setReopened] = useState<string[]>([]);
+  const ended = (m: Msg, i: number) => m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !reopened.includes(resKey(m, i))
+    && (closedRes.includes(resKey(m, i)) || (x => x?.by === 'me' && x.text === QUIT_SAID)(talk.msgs.slice(i + 1).find(x => x.by === 'me')));
   const undecided = (m: Msg, i: number) => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed && m.result.type !== 'review'
     && (m.result.type === 'product' ? !m.result.applied && !m.result.held && !m.result.discarded && !m.result.redone : !closedRes.includes(resKey(m, i)));
   /** 조합 변경: 그 코디를 맡긴 확인 전표의 용도를 그대로 쓴다 (없으면 다시 묻는다) */
@@ -2185,7 +2191,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (m.by === 'dept' && m.result?.type !== 'product') {
       setClosedRes(xs => [...xs, resKey(m, i)]);
       setStoppedRes(xs => [...xs, resKey(m, i)]);
-      return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 작업은 여기까지 할게요.' }, { by: 'stylist', at: now(), text: '알겠어요. 결과는 「받은 결과」에서 다시 보실 수 있어요.' }] }));
+      const said: Msg[] = [{ by: 'me', at: now(), text: QUIT_SAID }, { by: 'stylist', at: now(), text: '알겠어요. 결과는 「받은 결과」에서 다시 보실 수 있어요.' }];
+      const base = serverTalks.find(t => t.id === openId);
+      const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(x => x.by !== 'typing'), ...said];
+      patch(t => ({ ...t, msgs: [...t.msgs, ...said] }));
+      // 새로 고쳐도 그만둔 일로 남게 바로 저장한다 (예시 · 새 상담은 화면에만)
+      const s = live?.status?.owner && openId > 0 && m.job && live.consults?.some(c => c.id === openId) ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
+      if (s?.ok) { settle(s.consult ?? openId, { saved: s.last }); router.refresh(); }
+      return;
     }
     const d = discardOf(m);
     if (d) return d.run();
@@ -2862,7 +2875,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const taskTabs: TaskTab[] = openId === HOME ? [] : [
     ...talk.msgs.flatMap((m, i): TaskTab[] => m.by !== 'dept' ? [] : [{
       at: i, from: (f => f !== undefined ? startOf(f) : talk.msgs[i - 1]?.by === 'me' ? startOf(i - 1) : undefined)(askedFrom(i)), steps: pastSteps(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
-      state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || stoppedRes.includes(resKey(m, i)) ? 'stop' : m.state === 'done' ? 'done' : 'work',
+      state: m.letter ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || stoppedRes.includes(resKey(m, i)) && !reopened.includes(resKey(m, i)) || ended(m, i) ? 'stop' : m.state === 'done' ? 'done' : 'work',
       title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
     }]),
     ...(talk.draft ? [{ at: draftAt >= 0 ? draftAt : null, from: draftAt >= 0 ? startOf(draftAt) : undefined, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'draft' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
@@ -3207,16 +3220,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     </div>}
                     {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
                     {
-                      <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone) || undefined}>
-                        <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && k === 0) || undefined}>{speak(l)}</span>)}</p>
+                      <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone && !r.ended) || undefined}>
+                        <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && !r.ended && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={settled(m, i) ? () => [] : nextCard(m, i)} /></div>
                         {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
+                        {r.type === 'review' && r.ended && <button type="button" className="keep-btn" onClick={() => setReopened(xs => [...xs, resKey(m, i)])}>다시 맡길게요</button>}
                         {/* 지난 결과를 다시 작업하는 흐름으로 잇는다 (마지막 말이면 결과의 버튼으로 바로 이어지므로 두지 않는다) */}
                         {i < talk.msgs.length - 1 && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && (n => n && <button type="button" className="keep-btn" onClick={() => rework(n)}>{n.label === '코디 만들기' ? '코디해 주세요' : '다시 맡길게요'}</button>)(reworkOf(m, i))}
                         <time>{m.at}</time>
                       </div>
                     }
-                  </>)(m.result)}
+                  </>)(m.result.type !== 'review' ? m.result : redoing != null && redoing === m.job ? { ...m.result, redone: true } : ended(m, i) ? { ...m.result, ended: true } : m.result)}
                 </div>
               )}
               {m.by === 'card' && (
