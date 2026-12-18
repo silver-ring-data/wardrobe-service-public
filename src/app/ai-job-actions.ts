@@ -281,7 +281,7 @@ export async function previewMonth(month: string): Promise<MonthPlans> {
 export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string; plans?: string[] } = {}): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
-  const base_ids = await wardrobeOrHeldIds(baseIds, 6);
+  const base_ids = await wardrobeOrHeldIds(baseIds, 10);
   if (!text && !base_ids.length && fill === 'wardrobe') return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(when.date ?? '') ? when.date : undefined;

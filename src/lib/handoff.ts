@@ -43,7 +43,7 @@ export async function runHandoff(question: AiJob, h: Handoff, owned: Item[]): Pr
     if (h.flow === 'atelier') {
       if (!h.request && !ids.length) return { flow: h.flow, error: '어떤 코디를 원하시는지 알려 주세요.' };
       const fill = h.fill === 'none' ? 'wardrobe' : h.fill;
-      return { flow: h.flow, job: await createJob('outfit', { consult, request: h.request, base_ids: ids.slice(0, 6), ...(fill !== 'wardrobe' ? { fill } : {}) }) };
+      return { flow: h.flow, job: await createJob('outfit', { consult, request: h.request, base_ids: ids, ...(fill !== 'wardrobe' ? { fill } : {}) }) };
     }
     if (h.flow === 'studio') {
       // 지난 착용컷을 고쳐 달라는 말이면 그 착용컷의 촬영 조건(모델 · 배경 · 시간 · 자세)을 그대로 쓰고, 배경 · 빛은 그 사진을 참고하게 한다(input.scene).

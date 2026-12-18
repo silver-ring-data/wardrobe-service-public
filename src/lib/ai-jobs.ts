@@ -10,7 +10,7 @@ import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES, type FaceStyle } from '@/lib/look-options';
 import { checkLook, dropSentences, headOf, moodMix, needsInner, whyBroken, type LookCheck, type Piece } from '@/lib/ai/outfit-rules';
-import { CANDIDATE_PREFIX, type Candidate, type CandidateLook } from '@/lib/candidate';
+import { CANDIDATE_PREFIX, isCandidateId, type Candidate, type CandidateLook } from '@/lib/candidate';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { keepMarks, markedIds } from '@/lib/item-marks';
 import { heldImages } from '@/lib/holding';
@@ -184,6 +184,8 @@ export async function listJobSummaries(limit = 40): Promise<JobSummary[]> {
   if (ids.length) {
     const { data: cs } = await (await db()).from('clothes').select('id,image,thumb_url').in('id', ids);
     for (const c of (cs ?? []) as { id: number; image: string | null; thumb_url: string | null }[]) clothes.set(c.id, c.image ? imgUrl(c.image) : c.thumb_url);
+    // 찜한 옷은 옷장 표에 없어 따로 찾는다 (holding.ts가 이 파일을 쓰므로 부를 때 불러온다)
+    if (ids.some(isCandidateId)) for (const it of await (await import('@/lib/holding')).heldByIds(ids)) clothes.set(it.id, it.src ?? null);
   }
   return rows.map((r, i) => {
     const p = picks[i];
