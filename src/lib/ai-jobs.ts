@@ -493,7 +493,7 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
   .filter(d => ids.has(Number(d.id))).slice(0, 8)
   .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
 
-/** 판정에 대한 주인의 이의 (purchase의 input.appeal). of는 앞 판정의 작업, earlier는 그 전에 한 이의 */
+/** 판정 · 착용컷 비교에 대한 주인의 이의 (purchase · question의 input.appeal). 비교는 headline이 권한 착용컷의 이름, reason이 그 까닭이다. of는 앞 판정의 작업, earlier는 그 전에 한 이의 */
 export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
 /**
  * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.

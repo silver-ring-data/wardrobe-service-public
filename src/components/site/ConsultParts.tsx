@@ -332,8 +332,8 @@ function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: str
   </div>;
 }
 
-/** 판정에 이의: 겹친다고 한 옷 가운데 아닌 것을 고르고 까닭을 적는다 (둘 중 하나는 있어야 한다) */
-export function AppealForm({ dups, items, onSend, onCancel }: { dups: { id: number; why: string }[]; items: Record<number, ProtoItem>; onSend: (text: string, notDup: number[]) => Promise<unknown>; onCancel: () => void }) {
+/** 판정 · 착용컷 비교에 이의: 겹친다고 한 옷 가운데 아닌 것을 고르고 까닭을 적는다 (둘 중 하나는 있어야 한다) */
+export function AppealForm({ dups, items, example = '겨울에 입을 짧은 검정 치마가 없어요', onSend, onCancel }: { example?: string; dups: { id: number; why: string }[]; items: Record<number, ProtoItem>; onSend: (text: string, notDup: number[]) => Promise<unknown>; onCancel: () => void }) {
   const [no, setNo] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -344,7 +344,7 @@ export function AppealForm({ dups, items, onSend, onCancel }: { dups: { id: numb
         {shown.map(d => <label key={d.id}><input type="checkbox" checked={no.includes(d.id)} onChange={() => setNo(xs => xs.includes(d.id) ? xs.filter(x => x !== d.id) : [...xs, d.id])} />
           <img src={items[d.id].img} alt="" /><span>{nameOf(d.id, items)}</span></label>)}
       </fieldset>}
-      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder="다르게 보시는 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
+      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder={`다르게 보시는 점 (예: ${example})`} />
       <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button>
         <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
     </form>
@@ -367,7 +367,7 @@ function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'comp
   );
 }
 
-/** 착용컷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 고른 장에 다음에 할 일이 적용된다 */
+/** 착용컷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 누른 장으로 정한다 */
 function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
   return (

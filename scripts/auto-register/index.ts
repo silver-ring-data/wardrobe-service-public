@@ -928,7 +928,7 @@ const VERSUS_SCHEMA = {
   properties: { answer: { type: 'string' }, pick: { type: 'integer' }, notes: { type: 'array', items: { type: 'string' } }, profile_changes: PROFILE_CHANGES_SCHEMA },
 };
 function versusPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
-  const shots = job.input.shots ?? [];
+  const shots = job.input.shots ?? [], a = job.input.appeal;
   return [
     `너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 이미 찍은 착용컷 ${shots.length}장을 견주어 어느 쪽이 나은지 봐 달라고 했다. 첨부한 사진은 아래 착용컷 순서와 같다. 새 코디를 짜지 말고 이 안에서 견주어 JSON으로만 답한다.`,
     toneOf(job),
@@ -947,6 +947,14 @@ function versusPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     ...shots.flatMap((s, k) => [`[${k + 1}번 착용컷 「${s.title}」의 옷]`, ...pickLines(s.item_ids, wardrobe), ...(s.extras ?? []).map(e => `- (옷장에 없는 옷) ${e.slot}: ${e.name}`), '']),
     '[주인의 말]',
     job.input.question || '(따로 없음)',
+    ...(a ? [
+      '', '[앞선 비교와 주인의 이의 (주인의 말보다 우선한다)]',
+      `- 앞선 비교: 「${a.headline}」을 권함 · ${a.reason}`,
+      ...(a.earlier ?? []).filter(e => e.text).map(e => `- 그 전의 이의: ${e.text}`),
+      `- 주인의 이의: ${a.text}`,
+      '- 이의를 기준에 넣어 처음부터 다시 견준다. 앞선 답을 지키려 하지도, 무조건 맞춰 주지도 않는다. 근거가 바뀌면 다른 장을 고르고, 바뀌지 않으면 같은 장을 고르되 무엇이 남았는지 말한다',
+      '- answer 첫 문장에서 이의의 어느 점을 받아들였는지(또는 왜 그대로인지) 짚는다',
+    ] : []),
   ].join('\n');
 }
 

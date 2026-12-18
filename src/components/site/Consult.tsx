@@ -26,7 +26,7 @@ import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGro
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
 import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
-import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
@@ -987,6 +987,9 @@ const CLIP_TITLE = '상품이 도착했어요 · ';
 /** 결과 아래 「작업 그만두기」를 누르면 남는 내 말 */
 const QUIT_SAID = '이 작업은 여기까지 할게요.';
 const NO_BUY_SAID = '이번에는 안 살게요.';
+/** 착용컷 비교에서 한 장으로 정한 말. 새로 고쳐도 마친 비교로 남게 이 모양으로 가린다 (endSaid) */
+const pickSaid = (title: string) => `「${title}」, 이 착용컷으로 할게요.`;
+const isPickSaid = (text: string) => /^「.+」, 이 착용컷으로 할게요\.$/.test(text);
 const DEFAULT_SHOT_OPT: ShotOpt = { model: 'face', hair: 'auto', background: 'studio', time: 'auto', pose: 'stand' };
 const DEFAULT_SHOT: { sum: string; opt: ShotOpt } = { sum: shotSum(DEFAULT_SHOT_OPT), opt: DEFAULT_SHOT_OPT };
 const isOutside = (u?: string): u is string => !!u && /^https:\/\//.test(u);
@@ -1846,15 +1849,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 판정에 이의를 내 다시 맡긴다. 앞 판정은 그대로 두고 새 판정이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다) */
   const sendAppeal = async (i: number, at: number, job: number | undefined, text: string, no: number[]) => {
     const said = appealSaid({ text, not_dup: no }, id => items[id]?.name), time = now();
+    const res = talk.msgs[at], versus = res?.by === 'dept' && res.result?.type === 'shots' ? res.result : undefined;
     if (!live || !job) {
       closeAct(i, said);
-      return patch(t => ({ ...t, msgs: [...t.msgs, { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['이전 의견', '앞서 드린 구매 의견']] }] }));
+      return patch(t => ({ ...t, msgs: [...t.msgs, versus
+        ? { by: 'dept', at: time, dept: 'atelier', letter: 'versus', state: 'sent', from: at, ask: [['이전 의견', `「${versus.shots[versus.pick].title}」을 권해 드렸어요`], ['비교할 착용컷', versus.shots.map(s => s.title).join(' · ')]], pics: versus.shots.map(s => s.src) }
+        : { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['이전 의견', '앞서 드린 구매 의견']] }] }));
     }
     const consult = openId > 0 ? openId : undefined;
     const base = serverTalks.find(t => t.id === openId);
     const mine = talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing');
     setHanding({});
-    const r = await call(appealPurchase(job, text, no, consult), undefined, true);
+    const r = await call(versus ? appealVersus(job, text, consult) : appealPurchase(job, text, no, consult), undefined, true);
     // 맡기지 못했으면 서식을 그대로 두어 다시 보낼 수 있게 한다 (까닭은 위쪽 알림)
     if (!r.ok || !r.id) return setHanding(undefined);
     setHanding({ job: r.id });
@@ -2199,19 +2205,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         ];
       }
       case 'shots': {
-        // 고른 장으로 할 일. 갤러리에 실은 착용컷은 갤러리에서 보고(벽 달력에 걸 수 있다), 아직 싣지 않은 것은 먼저 싣는다
-        const s = r.shots[sel?.index ?? r.pick];
-        const look = s.look ?? (liveJobs?.find(j => j.id === s.job)?.result as { look_id?: string } | null | undefined)?.look_id;
+        // 비교는 하나로 정하면 끝난다: 의견이 맞으면 고른 장으로 마치고 다음에 맡길 일을 띄우고, 다르면 까닭을 받아 다시 견준다 (2026-12-19 주인)
+        const s = r.shots[sel?.index ?? r.pick], at = m ? talk.msgs.indexOf(m) : -1;
         return [
-          look ? { label: '갤러리에서 보기', run: () => router.push(`/lookbook?look=${look}`) }
-            : { label: '갤러리에 저장', run: async () => {
-              if (live) { if (!s.job) return; const x = await call(saveShotToLookbook(s.job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
-              patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${s.title}」을 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.' }] }));
-            } },
-          ...(s.ids?.length ? [
-            { label: '옷 바꿔서 다시 찍기', run: () => reshootWith(s.ids!, s.extras, s.job) },
-            { label: '촬영 조건 바꾸기', run: () => begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: s.title.replace(/\s*(착용컷|착샷)$/, ''), ids: s.ids!, extras: s.extras }) }, asking: 'shot' }) },
-          ] : []),
+          { label: '이 착용컷으로 할게요', run: () => { setClosedRes(xs => [...xs, resKey(m, at)]); void sayQuit('알겠어요. 비교는 여기서 마칠게요.', pickSaid(s.title)); } },
+          ...(!live || job ? [{ label: '제 의견은 달라요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점이 다르게 느껴지셨나요? 말씀해 주신 점을 반영해 다시 견주어 드릴게요.', '제 의견은 달라요.') }] : []),
         ];
       }
       case 'compare': {
@@ -2265,7 +2263,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const nextCard = (m: Msg, i: number) => (sel?: Chosen): Next[] => m.by === 'dept' && m.result ? nextFor(m.result, m.job, m)(sel).map(n => ({ ...n, run: () => { origin.current = i; try { n.run(); } finally { origin.current = undefined; } } })) : [];
   /**
    * 「다시 맡길게요」: 받은 결과를 다시 작업하는 흐름으로 바로 잇는다. 그 결과의 다음 일 가운데 다시 작업하는 버튼과 같은 일을 한다
-   * (상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 만들기, 코디는 옷 바꾸기, 판정은 제 의견은 달라요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
+   * (상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 만들기, 코디는 옷 바꾸기, 판정 · 착용컷 비교는 제 의견은 달라요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
    */
   const REWORK = ['다시 맡기기', '수선 맡기기', '코디 만들기', '옷 바꾸기', '제 의견은 달라요'];
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
@@ -2312,14 +2310,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 아직 정하지 않은 결과 (고르지 않은 검수 의견 포함): 이때는 처음 메뉴를 띄우지 않는다 */
   const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !ended(m, i));
   /**
-   * 작업 그만두기 · 안 살게요로 마친 결과: 다음 일 버튼을 거둔다. 새로 고쳐도 알 수 있게 다음 의뢰 전까지의 내 말로 가린다
+   * 작업 그만두기 · 안 살게요 · 이 착용컷으로 할게요로 마친 결과: 다음 일 버튼을 거둔다. 새로 고쳐도 알 수 있게 다음 의뢰 전까지의 내 말로 가린다
    * (갤러리에 저장한 뒤 그만두기도 한다). 「다시 맡길게요」를 누르면 버튼을 다시 연다. 상품컷은 취소하면 의뢰가 지워져 해당이 없다
    */
   const [reopened, setReopened] = useState<string[]>([]);
   const endSaid = (m: Msg, i: number, t: Talk = talk) => {
     if (m.by !== 'dept' || !m.result || m.result.type === 'product' || ('redone' in m.result && m.result.redone) || reopened.includes(resKey(m, i, t.id))) return undefined;
     const rest = t.msgs.slice(i + 1), next = rest.findIndex(x => x.by === 'dept');
-    const said = (next < 0 ? rest : rest.slice(0, next)).find(x => x.by === 'me' && (x.text === QUIT_SAID || x.text === NO_BUY_SAID));
+    const said = (next < 0 ? rest : rest.slice(0, next)).find(x => x.by === 'me' && (x.text === QUIT_SAID || x.text === NO_BUY_SAID || isPickSaid(x.text)));
     return said?.by === 'me' ? said.text : undefined;
   };
   const ended = (m: Msg, i: number, t: Talk = talk) => !!endSaid(m, i, t);
@@ -3269,8 +3267,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       </>;
                     }
                     if (a.kind === 'appeal') {
-                      const v = res?.by === 'dept' && res.result?.type === 'verdict' ? res.result : undefined;
-                      return v ? <AppealForm dups={v.dups} items={items} onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} onSend={(text, no) => sendAppeal(i, at, a.job, text, no)} /> : null;
+                      const v = res?.by === 'dept' && (res.result?.type === 'verdict' || res.result?.type === 'shots') ? res.result : undefined;
+                      return v ? <AppealForm dups={v.type === 'verdict' ? v.dups : []} example={v.type === 'shots' ? '저는 편하게 걸을 수 있는 쪽이 더 중요해요' : undefined} items={items} onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} onSend={(text, no) => sendAppeal(i, at, a.job, text, no)} /> : null;
                     }
                     if (a.kind === 'item') {
                       const it = wardrobe.find(w => w.id === a.item);
@@ -3409,7 +3407,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone && !r.ended) || undefined}>
                         <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && !r.ended && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={ended(m, i) ? { ...cardAct(m, i), checks: undefined } : cardAct(m, i)} next={settled(m, i) || ended(m, i) ? () => [] : nextCard(m, i)} /></div>
-                        {openRes(m, i) && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
+                        {/* 착용컷 비교는 「이 착용컷으로 할게요」가 마치는 버튼이다 */}
+                        {openRes(m, i) && r.type !== 'shots' && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
                         {ended(m, i) && <button type="button" className="keep-btn" onClick={() => setReopened(xs => [...xs, resKey(m, i)])}>다시 맡길게요</button>}
                         {/* 지난 결과를 다시 작업하는 흐름으로 잇는다 (마지막 말이면 결과의 버튼으로 바로 이어지므로 두지 않는다) */}
                         {i < talk.msgs.length - 1 && !ended(m, i) && !('redone' in r && r.redone) && !('discarded' in r && r.discarded) && (n => n && <button type="button" className="keep-btn" onClick={() => rework(n)}>{n.label === '코디 만들기' ? '코디해 주세요' : '다시 맡길게요'}</button>)(reworkOf(m, i))}

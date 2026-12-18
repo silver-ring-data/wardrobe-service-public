@@ -97,7 +97,7 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
       return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(j.src, '원본 사진') };
     default: return i.mode === 'critique'
       ? { text: '이 코디를 봐 주세요.', attach: [{ kind: 'look', label: '내 코디', ids: ids(i.item_ids), extras: cleanExtras(i.extras) }] }
-      : i.mode === 'checkup' ? { text: CHECKUP_SAID } : i.mode === 'shots' ? { text: `착용컷 ${versusOf(i).length}장을 비교해 주세요.` } : { text: str(i.question) };
+      : i.mode === 'checkup' ? { text: CHECKUP_SAID } : i.mode === 'shots' ? { text: i.appeal ? appealSaid(i.appeal as Appeal, nameOf) : `착용컷 ${versusOf(i).length}장을 비교해 주세요.` } : { text: str(i.question) };
   }
 }
 /** 착용컷 비교에 맡긴 착용컷들 (input.shots, 사진은 같은 순서의 input.images) */
@@ -137,7 +137,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
         : i.mode === 'critique' ? [['입힐 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]]
-        : i.mode === 'shots' ? [['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
+        : i.mode === 'shots' ? [...(i.appeal ? [['이전 의견', `「${(i.appeal as Appeal).headline}」을 권해 드렸어요`] as AskRow] : []), ['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
     }
   })();
   return rows.filter(([, v]) => v);
@@ -302,7 +302,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     // 착용컷 비교는 답 말풍선 대신 비교 카드로 (결과도 실패도 의뢰서 자리에서 보인다)
     if (letter === 'versus') {
       const failed = j.status === 'failed' ? j.error || '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' : undefined;
-      return [me, { ...order[0], result: versusResult(j, nameOf), ...(failed ? { failed } : {}) } as Msg];
+      return [me, { ...order[0], ...(j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}), result: versusResult(j, nameOf), ...(failed ? { failed } : {}) } as Msg];
     }
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };

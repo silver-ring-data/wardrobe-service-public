@@ -5,7 +5,7 @@ import { getRole, isOwner } from '@/lib/auth-server';
 import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -261,6 +261,24 @@ export async function requestShotVersus(p: { shots: { job?: number; look_id?: st
     }
     if (shots.length < 2) return { ok: false, error: '서로 다른 착용컷을 두 장 이상 골라 주세요.' };
     return { ok: true, id: await createJob('question', { ...consultOf(p.consult), mode: 'shots', images, shots, question: String(p.note ?? '').trim().slice(0, 300) }) };
+  } catch (e) { return failure(e); }
+}
+
+/** 착용컷 비교에 이의 제기: 같은 착용컷들을 주인의 까닭과 함께 다시 견준다. 앞 비교는 그대로 남고 새 비교가 아래에 온다 */
+export async function appealVersus(jobId: number, text: string, consult?: number): Promise<Result & { id?: number }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  const said = text.trim().slice(0, 300);
+  if (!said) return { ok: false, error: '다르게 생각하신 이유를 적어 주세요.' };
+  try {
+    const job = await getJob(Number(jobId)), i = job.input, r = job.result as VersusResult | null;
+    const shots = (i.shots ?? []) as VersusShot[];
+    if (job.kind !== 'question' || i.mode !== 'shots' || job.status !== 'done' || !r?.shots || !shots[r.shots.pick]) return { ok: false, error: '이 비교는 다시 봐 드리기 어려워요.' };
+    const prev = i.appeal as Appeal | undefined, title = shots[r.shots.pick].title;
+    const appeal: Appeal = {
+      of: job.id, verdict: '', headline: title, reason: r.answer, text: said, not_dup: [],
+      ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: [] }].slice(-3) } : {}),
+    };
+    return { ok: true, id: await createJob('question', { ...consultOf(consult ?? i.consult), mode: 'shots', images: i.images, shots, question: String(i.question ?? ''), appeal }) };
   } catch (e) { return failure(e); }
 }
 
