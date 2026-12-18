@@ -94,11 +94,12 @@ const NOTE_EXAMPLE: Partial<Record<FlowKey, string>> = {
 /** 상담 목록 수첩의 칸: 상담 목록 · 모든 상담에서 받은 결과 */
 const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
 /** 처음 기능 메뉴: 맡을 작업실마다 한 열, 무대의 문 순서(프레싱 룸 · 아틀리에 · 스튜디오 · 상담실)대로. 옷 정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 열에 둔다 */
-const FLOW_GROUPS: { dept: Dept; keys: FlowKey[] }[] = [
+/** soon: 아직 맡을 수 없는 일의 이름. 누를 수 없는 버튼에 「준비 중」을 붙여 보인다 */
+const FLOW_GROUPS: { dept: Dept; keys: FlowKey[]; soon?: string[] }[] = [
   { dept: 'pressing', keys: ['pressing', 'repair', 'details'] },
   { dept: 'atelier', keys: ['atelier', 'critique', 'checkup'] },
   { dept: 'studio', keys: ['studio', 'shotfix'] },
-  { dept: 'private', keys: ['private'] },
+  { dept: 'private', keys: ['private'], soon: ['상품 찾기'] },
 ];
 /**
  * 처음 기능 메뉴. 작업실마다 묶어 답 버튼과 같은 모양의 버튼을 세로로 둔다.
@@ -111,6 +112,7 @@ function FlowMenu({ pick, ask, card, chosen }: { pick: (k: FlowKey) => void; ask
         <div key={g.dept} className="flow-group">
           <small>{DEPTS[g.dept].no} {DEPTS[g.dept].ko}</small>
           {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}>{FLOWS[k].label}</button>)}
+          {g.soon?.map(label => <button key={label} type="button" disabled>{label}<small> · 준비 중</small></button>)}
         </div>
       ))}
       {!chosen && <div className="flow-foot">

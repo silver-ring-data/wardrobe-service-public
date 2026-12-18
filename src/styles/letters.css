@@ -221,9 +221,9 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .flow-group { display: grid; gap: 6px; align-content: start; }
 .flow-group > small { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); text-align: center; margin-bottom: 2px; }
 .flow-menu .flow-group button { padding: 6px 14px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; background: var(--white); cursor: pointer; }
-.flow-menu .flow-group button:hover { border-color: var(--wood-light); }
+.flow-menu .flow-group button:not(:disabled):hover { border-color: var(--wood-light); }
+.flow-menu .flow-group button:disabled { cursor: default; opacity: .45; }
 /* 이미 고른 메뉴 (대화에 남은 말풍선): 고른 것만 진하게 */
-.flow-menu[data-done] .flow-group button { cursor: default; opacity: .45; }
 .flow-menu[data-done] .flow-group button[aria-pressed=true] { opacity: 1; border-color: var(--wood); background: var(--soft); }
 /* 기능 메뉴 아래 줄: 왼쪽 「그 밖의 것」 글자 링크, 오른쪽 「고객 카드 고치기」. 고객 카드는 맡기는 일이 아니라 기능 버튼과 다른 색(옅은 월넛 면)의 작은 버튼이다 */
 .flow-menu .flow-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
