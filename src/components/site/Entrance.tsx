@@ -35,19 +35,19 @@ async function OwnerWeatherPreview() {
   return (await getRole()) === 'owner' ? <WeatherPreview /> : null;
 }
 
-// 구름: 세 모양(a 뭉게구름 · b 납작한 구름 · c 길고 낮은 구름)을 크기 · 높이 · 빠르기를 섞어 띄운다.
+// 구름: 두 모양(a 큰 구름 · b 납작한 구름, entrance-cloud-{a,b}-v2)을 크기 · 높이 · 빠르기를 섞어 띄운다.
 // flip은 좌우를 뒤집어 같은 구름이 달라 보이게 한다.
-// top · size는 장면 높이(cqh, size는 투명 여백까지의 그림 높이), sec는 화면을 한 번 건너는 시간, at은 처음 자리를 흩기 위한 시작 지점(초).
+// top · size는 장면 높이(cqh), sec는 화면을 한 번 건너는 시간, at은 처음 자리를 흩기 위한 시작 지점(초).
 // on: 맑은 날에도 띄우는 작은 구름(always) · 흐림 · 비 · 눈에 더하는 구름(dull) · 흐린 날에만 더하는 구름(cloudy). 보이고 숨기는 것은 building.css가 data-sky로 정한다
-const CLOUDS: { kind: 'a' | 'b' | 'c'; flip?: boolean; top: number; size: number; sec: number; at: number; on: 'always' | 'dull' | 'cloudy' }[] = [
-  { kind: 'a', top: 2, size: 21, sec: 260, at: 40, on: 'dull' },
-  { kind: 'b', top: 22, size: 15, sec: 190, at: 120, flip: true, on: 'always' },
-  { kind: 'c', top: 38, size: 15, sec: 220, at: 170, on: 'dull' },
-  { kind: 'a', top: 12, size: 14, sec: 240, at: 210, flip: true, on: 'dull' },
-  { kind: 'c', top: 50, size: 11, sec: 170, at: 60, on: 'always' },
-  { kind: 'a', top: 30, size: 18, sec: 250, at: 5, flip: true, on: 'cloudy' },
-  { kind: 'b', top: -4, size: 17, sec: 230, at: 130, on: 'cloudy' },
-  { kind: 'c', top: 5, size: 15, sec: 210, at: 85, flip: true, on: 'cloudy' },
+const CLOUDS: { kind: 'a' | 'b'; flip?: boolean; top: number; size: number; sec: number; at: number; on: 'always' | 'dull' | 'cloudy' }[] = [
+  { kind: 'a', top: 2, size: 22, sec: 260, at: 40, on: 'dull' },
+  { kind: 'b', top: 24, size: 11, sec: 190, at: 120, flip: true, on: 'always' },
+  { kind: 'b', top: 40, size: 15, sec: 220, at: 170, on: 'dull' },
+  { kind: 'a', top: 12, size: 15, sec: 240, at: 210, flip: true, on: 'dull' },
+  { kind: 'b', top: 55, size: 9, sec: 170, at: 60, on: 'always' },
+  { kind: 'a', top: 30, size: 20, sec: 250, at: 5, on: 'cloudy' },
+  { kind: 'a', top: -2, size: 18, sec: 230, at: 130, flip: true, on: 'cloudy' },
+  { kind: 'b', top: 8, size: 17, sec: 210, at: 85, on: 'cloudy' },
 ];
 
 type Floor = { key: string; no: string; name: string; desc: string; href: string; side: 'left' | 'right' };

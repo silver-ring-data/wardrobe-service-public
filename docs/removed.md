@@ -12,7 +12,8 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 
 | 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
 |---|---|---|---|
-| `consult-window-cloud-tile-v2.webp` | `public/interiors/` | 입구 구름(예전 컨시어지 날씨 창 조각) | 구름 하나가 170×91px이라 크게 띄우면 흐릿해, 큰 그림 `entrance-cloud-{a,b,c}-v1`로 바꿈 |
+| `consult-window-cloud-tile-v2.webp` | `public/interiors/` | 입구 구름(예전 컨시어지 날씨 창 조각) | 구름 하나가 170×91px이라 크게 띄우면 흐릿해, 같은 그림을 크게 그린 `entrance-cloud-{a,b}-v2`로 바꿈 |
+| `entrance-cloud-{a,b,c}-v1.webp` (직전 커밋 `e7a0d4c`) | `public/interiors/` | 하루 쓴 입구 구름 | 사진처럼 잔결이 많고 새하얘 첫 화면과 따로 놀아 v2로 바꿈 |
 
 ## 2026-12-18 앞머리 「있음」 그림
 
