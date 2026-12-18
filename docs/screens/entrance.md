@@ -55,7 +55,7 @@
 | `entrance-tree-leaves-{a,b,c}-v4-hedge` | 각 `-v4` | 잎 초록을 화단(`entrance-hedge-v2`)의 올리브 초록과 명암으로 |
 | `entrance-tree-trunk-summer-v2-oak` | `entrance-tree-trunk-summer-v2` | 회색 베이지 줄기를 오크 계열로 |
 
-그대로 쓰는 그림: `entrance-awning-valance-v1`(차양 띠, 건물 원본 (94, 806)), `entrance-planter-v1`, `entrance-hedge-v2`, `entrance-paving-tile-v1`, 구름 `consult-window-cloud-tile-v2`.
+그대로 쓰는 그림: `entrance-awning-valance-v1`(차양 띠, 건물 원본 (94, 806)), `entrance-planter-v1`, `entrance-hedge-v2`, `entrance-paving-tile-v1`, 구름 `entrance-cloud-{a,b,c}-v1`(2026-12-18, 예전 날씨 창 조각은 작아서 흐릿했다).
 
 - 그림은 무광으로 쓴다. 반짝이는 금속 · 에나멜 광택은 룩북 · 컨시어지에서도 뺐다.
 - 날씨 · 시간에 따라 장면을 바꾸는 일은 이슈 #212.

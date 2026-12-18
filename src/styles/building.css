@@ -363,13 +363,14 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 /* 건물이 땅에 닿은 자리의 그림자 */
 .plan-building::after { content: ""; position: absolute; z-index: -1; left: -4%; right: -4%; bottom: -1.2cqh; height: 3cqh; background: radial-gradient(closest-side, rgb(50 35 20 / .3), transparent); }
 .plan-building > img:first-child { display: block; height: 100%; width: auto; }
-/* 구름: 컨시어지 날씨 창에서 쓰던 조각(560×100)에서 구름 하나씩을 잘라 쓴다(b · c, 조각 안 자리 x · y · 폭 · 높이 px, 옅은 끝자락까지).
+/* 구름: 세 모양(entrance-cloud-{a,b,c}, --ratio는 그림의 가로 ÷ 세로).
    하나마다 크기(--base-size, 구름 높이. 흐린 날은 --cloud배) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다 */
-.plan-cloud { --size: calc(var(--base-size) * var(--cloud, 1)); position: absolute; left: 0; top: var(--top); height: var(--size); width: calc(var(--size) * var(--w) / var(--h)); background: url(/interiors/consult-window-cloud-tile-v2.webp) no-repeat calc(var(--size) * var(--x) / var(--h) * -1) calc(var(--size) * var(--y) / var(--h) * -1) / calc(var(--size) * 560 / var(--h)) auto; opacity: .6; transition: opacity 1.2s ease; filter: var(--scene); animation: plan-cloud-drift linear infinite; pointer-events: none; }
-.plan-cloud.is-b { --x: 105; --y: 3; --w: 170; --h: 91; }
-.plan-cloud.is-c { --x: 280; --y: 13; --w: 128; --h: 83; }
+.plan-cloud { --size: calc(var(--base-size) * var(--cloud, 1)); position: absolute; left: 0; top: var(--top); height: var(--size); width: calc(var(--size) * var(--ratio)); background: center / 100% 100% no-repeat; opacity: .92; transition: opacity 1.2s ease; filter: var(--scene); animation: plan-cloud-drift linear infinite; pointer-events: none; }
+.plan-cloud.is-a { --ratio: 1.867; background-image: url(/interiors/entrance-cloud-a-v1.webp); }
+.plan-cloud.is-b { --ratio: 1.565; background-image: url(/interiors/entrance-cloud-b-v1.webp); }
+.plan-cloud.is-c { --ratio: 2.667; background-image: url(/interiors/entrance-cloud-c-v1.webp); }
 .plan-cloud.is-flip { scale: -1 1; }
-@keyframes plan-cloud-drift { from { translate: -30cqh 0; } to { translate: calc(100cqw + 5cqh) 0; } }
+@keyframes plan-cloud-drift { from { translate: -100% 0; } to { translate: calc(100cqw + 5cqh) 0; } }
 @media (prefers-reduced-motion: reduce) { .plan-cloud { animation: none; } }
 /* 돌바닥: 자갈길 타일(1024×200)을 건물에 맞는 크기(높이 7.5cqh)로 줄여 이어 깐다. 길의 윗가장자리가 건물 밑변 뒤로 들어가게 밑변보다 조금 높이 올린다 */
 .plan-ground { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--base) + 2.5cqh); background: url(/interiors/entrance-paving-tile-v1.webp) center top / auto 7.5cqh repeat; filter: var(--scene); }
