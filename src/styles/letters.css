@@ -278,7 +278,8 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .picker-tabs button[aria-pressed=true] { background: var(--soft); border-color: var(--wood); }
 .picker-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; }
 .picker-grid button { width: 100%; border: 1px solid var(--line); background: var(--paper); padding: 6px; display: grid; gap: 4px; }
-.picker-grid button:hover { border-color: var(--wood-light); }
+.picker-grid button:hover:enabled { border-color: var(--wood-light); }
+.picker-grid button:disabled { opacity: .5; }
 .picker-grid img { width: 100%; height: 80px; object-fit: contain; }
 .picker-grid span { font-size: 10px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

@@ -34,6 +34,9 @@ export function ownsFile(account: Account, path: string) {
   return owner ? owner === account.id : account.kind === 'admin';
 }
 
+/** 모든 계정이 함께 읽는 사진: 샘플 옷 (src/lib/samples.ts). 읽기와 복사만 되고, 올리기 · 지우기는 앱에서 하지 않는다 */
+const isShared = (path: string) => /^products\/samples\/[a-z-]+\.webp$/.test(path);
+
 const denied = { data: null, error: { message: '이 계정의 사진이 아닙니다.' } };
 
 export async function ownedDb() {
@@ -69,7 +72,7 @@ export async function ownedDb() {
     /** 새 사진을 둘 경로. folder는 'products/user/'처럼 끝에 /를 붙인 자리다 */
     path: (folder: string, file: string) => `${folder}${me.id}/${file}`,
     files: {
-      download: async (path: string) => (ownsFile(me, path) ? bucket.download(path) : denied),
+      download: async (path: string) => (ownsFile(me, path) || isShared(path) ? bucket.download(path) : denied),
       upload: async (path: string, body: Blob | Buffer, options: { contentType: string }) => {
         writable();
         if (OWNER_IN_PATH.exec(path)?.[1] !== me.id) throw new Error('새 사진의 경로에 주인이 없습니다.');
@@ -78,11 +81,11 @@ export async function ownedDb() {
       copy: async (from: string, to: string) => {
         writable();
         if (OWNER_IN_PATH.exec(to)?.[1] !== me.id) throw new Error('새 사진의 경로에 주인이 없습니다.');
-        return ownsFile(me, from) ? bucket.copy(from, to) : denied;
+        return ownsFile(me, from) || isShared(from) ? bucket.copy(from, to) : denied;
       },
       remove: async (paths: string[]) => {
         writable();
-        const mine = paths.filter(p => ownsFile(me, p));
+        const mine = paths.filter(p => ownsFile(me, p) && !isShared(p));
         if (mine.length < paths.length) console.error('[owned] 이 계정의 것이 아닌 사진은 지우지 않았습니다.');
         return mine.length ? bucket.remove(mine) : { data: [], error: null };
       },

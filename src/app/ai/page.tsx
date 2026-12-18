@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Suspense } from 'react';
 import { getAiStatus, getConsultShelf, listAiJobs, listConsultViews } from '@/app/ai-job-actions';
-import { getHeld, getItems } from '@/lib/data';
+import { getHeld, getItems, imgUrl } from '@/lib/data';
+import { SAMPLE_PREFIX } from '@/lib/samples';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Consult, type ProtoItem } from '@/components/site/Consult';
 import { PageFade } from '@/components/site/PageFade';
@@ -29,7 +30,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
     const name = await scene;
     return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} cardDemo />;
   }
-  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} />;
+  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} sampleBase={imgUrl(SAMPLE_PREFIX)} />;
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {

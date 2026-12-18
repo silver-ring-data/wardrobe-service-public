@@ -24,6 +24,8 @@ import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
+import { addSampleClothes } from '@/app/sample-actions';
+import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
 import { acceptAttemptJob, requestShotFix, appealPurchase, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs, SEEN_EVENT } from './ConciergeBell';
@@ -821,6 +823,26 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
   );
 }
 
+/** 샘플 옷에서 고르기: 종류 탭을 오가며 여러 벌을 골라 한 번에 옷장에 건다. 이미 걸어 둔 샘플은 고르지 않는다 */
+function SamplePicker({ base, owned, onDone, onClose }: { base: string; owned: Set<string | undefined>; onDone: (picked: Sample[]) => Promise<unknown>; onClose: () => void }) {
+  const [tab, setTab] = useState(0);
+  const [sel, setSel] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const done = async () => { setBusy(true); await onDone(SAMPLES.filter(s => sel.includes(s.key))); setBusy(false); };
+  return (
+    <div className="picker" role="dialog" aria-label="샘플 옷에서 고르기">
+      <div className="picker-head"><b>샘플 옷에서 고르기</b>
+        <span><button type="button" className="button primary" disabled={!sel.length || busy} onClick={() => void done()}>{busy ? '거는 중…' : sel.length ? `${sel.length}점 옷장에 걸기` : '옷장에 걸기'}</button><button type="button" className="quiet" disabled={busy} onClick={onClose}>닫기</button></span>
+      </div>
+      <div className="picker-tabs">{PICK_TABS.map(([name], i) => <button key={name} type="button" aria-pressed={i === tab} onClick={() => setTab(i)}>{name}</button>)}</div>
+      <ul className="picker-grid">
+        {SAMPLES.filter(s => PICK_TABS[tab][1].includes(s.seg)).map(s => <li key={s.key}><button type="button" title={s.name} disabled={busy || owned.has(s.key)} aria-pressed={sel.includes(s.key)} onClick={() => setSel(xs => xs.includes(s.key) ? xs.filter(x => x !== s.key) : [...xs, s.key])}>
+          <img src={`${base}${s.key}.webp`} alt="" /><span>{owned.has(s.key) ? '옷장에 있어요' : s.name}</span></button></li>)}
+      </ul>
+    </div>
+  );
+}
+
 /** 실제 연결: 요청 목록 · AI 연결 상태 · 처음 열 요청 번호(상단바 알림의 ?open=) · 저장된 상담과 대화 */
 /** 상담 그룹: 주인이 만드는 폴더. 상담 하나는 그룹 하나에만 든다 */
 export type ConsultGroup = { id: string; name: string; ids: number[] };
@@ -867,8 +889,8 @@ const shrink = async (f: File, side = 2048) => (await import('@/components/wardr
  * rehearsal: 리허설 (/ai/rehearsal). 예시 상담 없이 빈 상담에서 시작하고, 맡기면 몇 초 뒤 예시 결과가 도착해 다음 단계로 넘어갈 수 있다.
  * 저장 · 이미지 생성 · 작업자 호출을 하지 않는다 (live가 없을 때와 같다)
  */
-/** cardDemo: 고객 카드에 예시 값을 쓴다 (로컬 모드 예시 화면) */
-export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = false }: { items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; cardDemo?: boolean }) {
+/** cardDemo: 고객 카드에 예시 값을 쓴다 (로컬 모드 예시 화면). sampleBase: 샘플 옷 사진이 있는 주소 */
+export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = false, sampleBase = '/local-assets/samples/' }: { sampleBase?: string; items: Record<number, ProtoItem>; wardrobe: Item[]; live?: ConsultLive; rehearsal?: boolean; cardDemo?: boolean }) {
   const router = useRouter();
   const nm = (id: number) => items[id]?.name ?? '';
   const liveJobs = live?.jobs;
@@ -943,7 +965,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   // 자료 서랍: 평소에는 닫혀 있고, 답장 속 사진이나 머리의 「자료」를 누르면 오른쪽에 펼친다. 숫자는 펼쳐 보일 결과의 대화 위치
   /** 결과의 다음 일 버튼으로 시작한 일이면 그 결과의 자리 (흐름 지도의 갈래) */
   const origin = useRef<number | undefined>(undefined);
-  const [picker, setPicker] = useState<'mine' | 'attach' | null>(null);
+  const [picker, setPicker] = useState<'mine' | 'attach' | 'sample' | null>(null);
   const [text, setText] = useState('');
   const [attach, setAttach] = useState<Attach[]>([]);
   const [memo, setMemo] = useState({ price: '', note: '' });
@@ -1265,6 +1287,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if ((k === 'source' || k === 'cand') && d.heldPick) return '찜한 옷에서 고를 옷을 눌러 주세요.';
     if (k === 'look' && d.lookVia === 'own') return '옷장에서 Styling room에 옷을 담아 오시면 오른쪽에 보여 드려요. 다 맞추시면 아래 버튼을 눌러 주세요.';
     if (k === 'look' && d.flow === 'critique') return '어떤 코디를 봐 드릴까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요.';
+    if (k === 'source' && d.flow === 'pressing') return '어떤 옷을 옷장에 걸어 드릴까요?';
     if (k === 'etc' && d.flow === 'pressing') return '프레싱 룸에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'studio') return '포토 스튜디오에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'private') return '프라이빗 상담실에 요청하실 점이 있으세요? 가격 · 예산도 여기에 적어 주세요.';
@@ -1638,6 +1661,26 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     goWardrobe();
   };
   const stylistSays = (s: string) => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at: now(), text: s }] }));
+  /** 샘플 옷을 옷장에 건다. 상품컷이 이미 있어 맡길 일이 없으므로 여기서 옷 추가를 마친다. 로컬 모드는 저장하지 않고 대화만 보인다 */
+  const addSamples = async (picked: Sample[]) => {
+    const r = await addSampleClothes(picked.map(s => s.key)).catch(() => ({ ok: false as const, local: false, error: '샘플 옷을 걸지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
+    if (!r.ok && !r.local) return setNotice(r.error || '샘플 옷을 걸지 못했어요. 잠시 뒤에 다시 부탁드려요.');
+    const got = r.ok ? picked.filter(s => r.added.includes(s.key)) : picked;
+    const left = picked.length - got.length;
+    const at = now();
+    const said: Msg[] = [
+      { by: 'me', at, text: `샘플 옷 ${got.length}점을 골랐어요.`, attach: got.map(s => ({ kind: 'item', label: s.name, src: `${sampleBase}${s.key}.webp` })) },
+      { by: 'stylist', at, text: `${got.length}점을 옷장에 걸어 두었어요. 지금부터 코디에도 함께 쓰실 수 있어요.${left ? `\n${left}점은 걸지 못했어요. 잠시 뒤에 다시 골라 주세요.` : ''}` },
+    ];
+    const base = serverTalks.find(t => t.id === openId);
+    const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing'), ...said];
+    setPicker(null);
+    patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, ...said] }));
+    if (!r.ok) return;
+    const s = await saveConsultMessages(openId > 0 ? openId : null, toStore(mine)).catch(() => null);
+    if (s?.ok && s.consult) settle(s.consult, { saved: s.last });
+    router.refresh();
+  };
   const redoSaid = (how: 'continue' | 'fresh', fix: string, of: 'photo' | 'product') => (how === 'continue' ? '고칠 점만 다듬어 주세요.' : of === 'photo' ? '새로 찍어 주세요.' : '새로 만들어 주세요.') + (fix ? `\n${fix}` : '');
   /**
    * 같은 의뢰를 다시 맡긴다. 지난 결과는 서버가 남기고(input.past) 다시 맡긴 것은 새 의뢰서로 아래에 이어진다.
@@ -2567,7 +2610,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         <button type="button" onClick={() => pickPhoto(true)}>사진</button>
         {skip}
       </>;
-      case 'source': case 'cand': return live || rehearsal ? <>
+      case 'source': case 'cand': { const sampleButton = d.flow === 'pressing' && <button type="button" onClick={() => setPicker('sample')}>샘플 옷에서 고르기</button>; return live || rehearsal ? <>
         {/* 사진 · 링크는 쓰는 중인 내 말풍선에 붙여 보낸다. 찜한 옷에서 고르기는 다음 말풍선에서 고른다 */}
         {d.heldPick ? <>
           {heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => (
@@ -2577,6 +2620,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         </> : <>
           <button type="button" onClick={() => pickPhoto(false)}>사진</button>
           <button type="button" onClick={askLink}>링크</button>
+          {sampleButton}
           {/* 구매 상담은 찜해 둔 옷도 판정할 옷 · 후보로 넣는다 */}
           {d.flow === 'private' && heldItems.length > 0 && <button type="button" onClick={() => answer('찜한 옷에서 고를게요.', x => ({ ...x, heldPick: true, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>찜한 옷에서 고르기</button>}
           {step === 'cand' && skip}
@@ -2584,8 +2628,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       </> : <>
         <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'photo' }] }), [{ ...nextSource, kind: 'photo', site: undefined }])}>사진</button>
         <button type="button" onClick={() => answer('', x => ({ ...x, cands: [...x.cands, { ...nextSource, kind: 'link', site: 'shop.example.com' }] }), [{ ...nextSource, kind: 'link', site: 'shop.example.com' }])}>링크</button>
+        {sampleButton}
         {step === 'cand' && skip}
-      </>;
+      </>; }
       // 꼭 넣을 옷(여러 벌)과 나머지 자리를 한 번에 정한다. 고른 옷은 바로 아래에 쌓이고, 「이대로 정할게요」로 넘어간다
       case 'base': {
         const chosen = baseIds(d);
@@ -3239,7 +3284,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         </ol>
 
 
-        {picker && <ListPicker wardrobe={wardrobe} items={items} onClose={() => setPicker(null)}
+        {picker === 'sample' && <SamplePicker base={sampleBase} owned={new Set(wardrobe.filter(w => !w.hidden).map(w => sampleKeyOf(w.image)))} onDone={addSamples} onClose={() => setPicker(null)} />}
+        {picker && picker !== 'sample' && <ListPicker wardrobe={wardrobe} items={items} onClose={() => setPicker(null)}
           onPick={it => {
             const a: Attach = { kind: 'item', label: nm(it.id) || it.name, src: items[it.id]?.img, id: it.id };
             if (picker === 'attach') { setAttach(xs => [...xs, a]); return setPicker(null); }
