@@ -44,7 +44,7 @@ import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, bestLook, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -562,7 +562,7 @@ const tabKind = (m: Extract<Msg, { by: 'dept' }>) => m.letter ? FLOWS[m.letter].
 const TAB_ROWS = ['점검 목적', '입힐 코디', '코디', '행사', '장소', '메모', '상담할 옷', '판정할 옷', '후보', '옷 사진', '고칠 옷', '맡길 옷', '요청 사항', '요청'];
 /** 작업 목차 탭의 제목: 나중에 찾기 쉽게 결과 이름(코디 · 착용컷 · 옷 이름)을, 결과 전에는 맡긴 조건에서 짓는다. 「고른 갈래 → 답」은 답만 */
 const tabTitle = (m: Extract<Msg, { by: 'dept' }>) => {
-  if (m.result) return m.result.type === 'look' ? m.result.looks[0].title : resultTitle(m.result);
+  if (m.result) return m.result.type === 'look' ? bestLook(m.result.looks).title : resultTitle(m.result);
   const row = TAB_ROWS.map(k => m.ask.find(([n, v]) => n === k && v)).find(Boolean) ?? m.ask.find(([, v]) => v);
   return row ? row[1].split(' → ').at(-1)! : DEPTS[m.dept].ko;
 };
@@ -2138,7 +2138,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (r.ok) patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${name}」 샀어요.` }, { by: 'stylist', at: now(), text: '찜해 둔 상품컷으로 옷장에 진열해 두었어요. 정보는 정보 수정에서 고치실 수 있어요.' }] }));
   };
   const lookAttach = (l: { title: string; ids: number[]; extras?: Extra[] }): Attach => ({ kind: 'look', label: l.title, ids: l.ids, extras: l.extras });
-  const looks = talk.msgs.flatMap(m => m.by === 'dept' && m.result?.type === 'look' ? [{ round: m.round, look: m.result.looks[0] }] : []);
+  const looks = talk.msgs.flatMap(m => m.by === 'dept' && m.result?.type === 'look' ? [{ round: m.round, look: bestLook(m.result.looks) }] : []);
   const lastLook = looks.at(-1);
   /** 착용컷 수정에서 고를 수 있는 착용컷: 이 상담에서 받은 착용컷(최근 것부터) */
   const talkShots = talk.msgs.flatMap(m => m.by === 'dept' && m.result?.type === 'photo' && (!live || m.job) ? [{ job: m.job, label: m.result.title, src: m.result.src }] : []).reverse();
@@ -2268,7 +2268,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
    */
   const REWORK = ['다시 맡기기', '수선 맡기기', '코디 만들기', '옷 바꾸기', '제 의견은 달라요'];
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
-    ? nextCard(m, i)(m.result.type === 'look' ? { look: m.result.looks[0] } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
+    ? nextCard(m, i)(m.result.type === 'look' ? { look: bestLook(m.result.looks) } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
     : undefined;
   /**
    * 진열 · 찜으로 정한 상품컷은 대화가 지나가면 결과 카드에 새 버튼을 띄우지 않는다. 다시 손볼 때는 아래 「다시 맡길게요」(수선)로 잇는다 (2026-12-18 주인).

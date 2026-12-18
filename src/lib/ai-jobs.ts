@@ -18,6 +18,7 @@ import { consultStylist, ConsultStoreMissing, ensureConsult } from '@/lib/consul
 import { defaultStylist } from '@/lib/customer-card';
 import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
+import { cleanFits, type Fit } from '@/lib/fits';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
 //   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
@@ -654,8 +655,8 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
 export const VERSUS_MAX = 3;
 /** 착용컷 비교(question, input.mode = 'shots')에 맡긴 착용컷 하나. 사진은 같은 순서의 input.images에 둔다 */
 export type VersusShot = { title: string; item_ids: number[]; extras?: Extra[]; job?: number; look_id?: string };
-/** pick은 권하는 장(0부터), notes는 맡긴 순서대로 한 줄 평. answer는 권하는 장과 이유 */
-export type VersusResult = { answer: string; item_ids: number[]; shots: { pick: number; notes: string[] } };
+/** pick은 권하는 장(0부터), notes는 맡긴 순서대로 한 줄 평, fits는 같은 순서로 주인이 말한 조건마다 맞는지. answer는 권하는 장과 이유 */
+export type VersusResult = { answer: string; item_ids: number[]; shots: { pick: number; notes: string[]; fits?: Fit[][] } };
 
 /** 착용컷 비교의 답을 다듬는다. 장마다 평이 하나씩 있고 권하는 장이 그 안에 있어야 한다 */
 export function cleanVersus(raw: unknown, owned: Item[], count: number): VersusResult {
@@ -664,11 +665,14 @@ export function cleanVersus(raw: unknown, owned: Item[], count: number): VersusR
   const answer = keepMarks(str(o.answer, 400), ids), pick = Number(o.pick) - 1;
   const notes = (Array.isArray(o.notes) ? o.notes : []).map(n => keepMarks(str(n, 200), ids));
   if (!answer || notes.length !== count || notes.some(n => !n) || !Number.isInteger(pick) || pick < 0 || pick >= count) throw new JobError('착용컷을 견준 답을 받지 못했어요. 다시 맡겨 주세요.');
-  return { answer, item_ids: [], shots: { pick, notes } };
+  // 장수가 다르면 어느 착용컷의 것인지 알 수 없으므로 조건 확인만 뺀다
+  const fits = Array.isArray(o.fits) && o.fits.length === count ? o.fits.map(f => cleanFits(f, s => keepMarks(s, ids))) : [];
+  return { answer, item_ids: [], shots: { pick, notes, ...(fits.some(f => f.length) ? { fits } : {}) } };
 }
 
 /** extras: 예시 옷 (input.fill이 example · mixed일 때만) */
-export type OutfitLook = { title: string; reason: string; item_ids: number[]; extras?: Extra[] };
+/** fits: 주인이 말한 조건마다 맞는지 (말한 조건이 없으면 없다). best: 여러 벌 가운데 가장 권하는 한 벌 */
+export type OutfitLook = { title: string; reason: string; item_ids: number[]; extras?: Extra[]; fits?: Fit[]; best?: boolean };
 export type OutfitResult = { looks: OutfitLook[] };
 
 /** 코디 추천 검사에 쓰는 요청 쪽 조건 */
@@ -698,7 +702,10 @@ export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { resu
   const keyOf = (item_ids: number[], extras: Extra[] = []) => [...item_ids].sort((a, b) => a - b).join(',') + '|' + extras.map(e => e.name).join(',');
   const seen = new Set<string>(original ? [keyOf(original)] : []);
   const looks: OutfitLook[] = [], broken: string[] = [], why: string[] = [];
-  for (const l of (Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [])) {
+  const given = Array.isArray((raw as { looks?: unknown })?.looks) ? (raw as { looks: unknown[] }).looks : [];
+  const pick = Number((raw as { pick?: unknown })?.pick), chosen = Number.isInteger(pick) ? given[pick - 1] : undefined;
+  let best: OutfitLook | undefined;
+  for (const l of given) {
     const o = (l ?? {}) as Record<string, unknown>;
     const title = str(o.title, 40) || '추천 코디';
     const asked = [...new Set((Array.isArray(o.item_ids) ? o.item_ids : []).map(Number))];
@@ -714,12 +721,16 @@ export function cleanOutfit(raw: unknown, owned: Item[], ask: OutfitAsk): { resu
     const key = keyOf(check.ids, extras);
     if (check.missing.length || check.ids.length + extras.length < 2 || seen.has(key)) continue;
     seen.add(key);
-    const reason = keepMarks(dropSentences(str(o.reason, 400), check.dropped.map(d => d.id)), ids);
+    const dropped = check.dropped.map(d => d.id), say = (s: string) => keepMarks(dropSentences(s, dropped), ids);
+    const reason = say(str(o.reason, 400)), fits = cleanFits(o.fits, say);
     // 격식과 캐주얼이 섞인 코디는 빼지 않고 기록에만 남긴다 (몇 번째 코디인지, 이슈 #292)
     if (moodMix(check.ids.map(id => byId.get(id)!))) broken.push(`mood-mix:${looks.length + 1}`);
-    looks.push({ title, reason, item_ids: check.ids, ...(extras.length ? { extras } : {}) });
+    looks.push({ title, reason, item_ids: check.ids, ...(extras.length ? { extras } : {}), ...(fits.length ? { fits } : {}) });
+    if (l === chosen) best = looks.at(-1);
   }
   const kept = looks.slice(0, 3);
+  // 권한 벌이 규칙 검사에서 빠졌으면 남은 첫 벌을 권한다. 예전 작업자의 답에는 pick이 없어 표시하지 않는다
+  if (chosen && kept.length > 1) (best && kept.includes(best) ? best : kept[0]).best = true;
   if (fill === 'mixed' && kept.length && !kept.some(l => l.extras?.length)) {
     broken.push('no-extras');
     why.push('「옷장 옷 + 없는 옷도 추천」인데 예시 옷이 없음: 코디마다 예시 옷(extras)을 1~2벌 넣는다');

@@ -9,6 +9,7 @@ import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
 import type { Extra } from '@/lib/example-items';
+import { FIT_LABEL, type Fit } from '@/lib/fits';
 import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, AttrTabBar, readAttrColumns, type AttrTab } from '@/components/wardrobe/AttrFields';
 import { attrLabels, stylingFields } from '@/lib/styling-fields';
@@ -40,7 +41,7 @@ const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
 
 /** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
 /** extras: 예시 옷(옷장에 없는 옷, 글자만, src/lib/example-items.ts) */
-export type Look = { title: string; ids: number[]; reason: string; base?: number[]; extras?: Extra[] };
+export type Look = { title: string; ids: number[]; reason: string; base?: number[]; extras?: Extra[]; fits?: Fit[]; best?: boolean };
 /** 결과물. 한 번에 하나의 답만 준다: 판정은 판정만, 코디는 사용자가 이어서 부탁할 때 따로 만든다 */
 export type Result =
   | { type: 'look'; looks: Look[] }
@@ -48,7 +49,7 @@ export type Result =
   /** saved: 이미 룩북에 실은 착용컷 */
   | { type: 'photo'; title: string; src: string; comment: string; ids?: number[]; saved?: boolean; extras?: Extra[]; redone?: boolean; opt?: ShotOpt; memo?: string }
   /** 착용컷 비교: 이미 찍은 착용컷을 나란히 견준다. pick은 아틀리에가 권하는 장, job · look은 그 착용컷의 의뢰 · 갤러리 코디 */
-  | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[]; extras?: Extra[]; job?: number; look?: string }[] }
+  | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[]; extras?: Extra[]; fits?: Fit[]; job?: number; look?: string }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
   | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[]; info?: InfoSeed }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; info?: InfoSeed }[]; checks?: string[] }
@@ -58,11 +59,13 @@ export type Result =
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean; used?: boolean; ended?: boolean };
 
 export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '구매 의견', compare: '비교', product: '상품컷', review: '확인 필요' };
+/** 여러 벌 가운데 권하는 벌. 예전 결과에는 표시가 없어 첫 벌 */
+export const bestLook = (looks: Look[]) => looks.find(l => l.best) ?? looks[0];
 export const resultTitle = (r: Result) =>
-  r.type === 'look' ? r.looks[0].title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
+  r.type === 'look' ? bestLook(r.looks).title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
   : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? r.shots[r.pick].title : r.title;
 export const resultPic = (r: Result, items: Record<number, ProtoItem>) =>
-  r.type === 'look' ? items[r.looks[0].ids[0]]?.img : r.type === 'compare' ? r.options[r.pick].src : r.type === 'shots' ? r.shots[r.pick].src : r.type === 'review' ? r.attempts.at(-1)?.src : r.src;
+  r.type === 'look' ? items[bestLook(r.looks).ids[0]]?.img : r.type === 'compare' ? r.options[r.pick].src : r.type === 'shots' ? r.shots[r.pick].src : r.type === 'review' ? r.attempts.at(-1)?.src : r.src;
 
 export type CardActions = {
   feedback: (id: number, act: 'swap' | 'drop', why?: string) => void;
@@ -90,8 +93,8 @@ const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
  * 후보가 여럿이면(코디 여러 벌 · 비교) 후보마다의 이유는 행 안에 두고 여기에는 결론만 둔다.
  */
 export const resultSay = (r: Result): string[] =>
-  // 코디: 첫 벌의 이유로 고민을 기억하고 있다는 걸 한두 문장으로 (몇 벌인지는 아래 열이 보여 준다)
-  r.type === 'look' ? sentences(r.looks[0].reason).slice(0, 2)
+  // 코디 여러 벌: 권하는 벌을 말하고 이유는 아래 글 칸에 둔다 (같은 글을 두 번 적지 않는다). 한 벌이거나 예전 결과면 첫 벌의 이유를 한두 문장으로
+  r.type === 'look' ? (r.looks.some(l => l.best) ? [`코디 ${r.looks.length}벌을 준비했어요.`, `그중에서는 「${bestLook(r.looks).title}」 쪽을 권해 드려요.`] : sentences(r.looks[0].reason).slice(0, 2))
   : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
@@ -211,7 +214,7 @@ function ItemFeedback({ id, items, act, onDone }: { id: number; items: Record<nu
   );
 }
 
-/** 코디 한 벌의 열: 배치 그림과 이름만. 누르면 그 벌이 골라지고, 이유와 옷은 그림 줄 아래에 고른 벌 것만 넓게 보인다 (LookStory) */
+/** 코디 한 벌의 열: 배치 그림과 이름만. 누르면 그 벌이 골라지고, 이유와 옷은 그림 줄 아래에 고른 벌 것만 넓게 보인다 (PickStory) */
 function LookCol({ look, index, picked, wardrobe, onPick, onItem }: {
   look: Look; index: number; picked: boolean; wardrobe: Item[]; onPick: () => void; onItem: (id: number) => void;
 }) {
@@ -220,24 +223,29 @@ function LookCol({ look, index, picked, wardrobe, onPick, onItem }: {
   return (
     <li data-sel={picked || undefined} onClick={onPick}>
       <div className="cand-board" id={scope}>{style}<LookBoard items={itemsOf(look.ids, wardrobe)} onOpen={it => { onPick(); onItem(it.id); }} full /></div>
+      {look.best && <em className="cand-best">추천</em>}
       <p className="cand-name"><span className="cand-no">{index + 1}</span><b>{look.title}</b></p>
     </li>
   );
 }
 
-/** 고른 코디의 이유와 옷 사진 줄. 확인 전표 · 코디 평가와 같은 서식이고, 고른 그림 칸과 한 테두리로 이어진다 */
-function LookStory({ look, items, onItem }: { look: Look; items: Record<number, ProtoItem>; onItem: (id: number) => void }) {
+const FIT_MARK: Record<Fit['fit'], [string, Verdict]> = { yes: ['○', 'buy'], maybe: ['△', 'think'], no: ['✕', 'skip'] };
+/**
+ * 고른 코디 · 착용컷의 설명: 의견 → 말씀하신 조건마다 맞는지 → 입는 옷. 확인 전표 · 코디 평가와 같은 서식이고, 고른 그림 칸과 한 테두리로 이어진다.
+ * 조건 확인은 주인이 말한 조건이 있을 때만 온다 (예전 결과에도 없다)
+ */
+function PickStory({ label, text, fits, ids, extras, items, onItem }: { label: string; text: string; fits?: Fit[]; ids: number[]; extras?: Extra[]; items: Record<number, ProtoItem>; onItem?: (id: number) => void }) {
+  const shown = ids.filter(id => items[id]);
   return (
     <div className="slip-look cand-story">
-      {look.reason && <section className="slip-step"><h4 className="shot-side-title">추천 이유</h4><p>{look.reason}</p></section>}
-      <section className="slip-step"><h4 className="shot-side-title">입는 옷</h4><div className="cand-items">
-        {look.ids.map(id => items[id] && (
-          <button key={id} type="button" title={nameOf(id, items)} onClick={() => onItem(id)}>
-            <img src={items[id].img} alt={nameOf(id, items)} />
-          </button>
-        ))}
-      </div>
-      {look.extras?.length ? <div className="cand-extras">{look.extras.map((x, k) => <ExtraChip key={k} e={x} />)}</div> : null}</section>
+      {text && <section className="slip-step"><h4 className="shot-side-title">{label}</h4><p>{text}</p></section>}
+      {fits && fits.length > 0 && <section className="slip-step"><h4 className="shot-side-title">말씀하신 조건</h4>
+        <dl className="fit-rows">{fits.map(f => <div key={f.want}><dt><i className="v-mark" data-v={FIT_MARK[f.fit][1]} title={FIT_LABEL[f.fit]} aria-label={FIT_LABEL[f.fit]}>{FIT_MARK[f.fit][0]}</i>{f.want}</dt><dd>{f.why}</dd></div>)}</dl></section>}
+      {(shown.length > 0 || !!extras?.length) && <section className="slip-step"><h4 className="shot-side-title">{onItem ? '입는 옷' : '입은 옷'}</h4>
+        {shown.length > 0 && <div className="cand-items">{shown.map(id => onItem
+          ? <button key={id} type="button" title={nameOf(id, items)} onClick={() => onItem(id)}><img src={items[id].img} alt={nameOf(id, items)} /></button>
+          : <span key={id} title={nameOf(id, items)}><img src={items[id].img} alt={nameOf(id, items)} /></span>)}</div>}
+        {extras?.length ? <div className="cand-extras">{extras.map((x, k) => <ExtraChip key={k} e={x} />)}</div> : null}</section>}
     </div>
   );
 }
@@ -248,7 +256,8 @@ function LookStory({ look, items, onItem }: { look: Look; items: Record<number, 
  */
 function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result, { type: 'look' }>; round?: number; items: Record<number, ProtoItem>; wardrobe: Item[]; act: CardActions; next: (sel?: Chosen) => Next[] }) {
   const scope = 'lc' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const [at, setAt] = useState(0);
+  // 권하는 벌을 먼저 펼친다 (예전 결과에는 권하는 벌이 없어 첫 벌)
+  const [at, setAt] = useState(() => r.looks.indexOf(bestLook(r.looks)));
   const [sel, setSel] = useState<number | null>(null);
   const look = r.looks[Math.min(at, r.looks.length - 1)];
   const { added, style } = useChanges(look, wardrobe, scope);
@@ -260,7 +269,7 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
         {r.looks.map((l, i) => <LookCol key={i} look={l} index={i} picked={i === at} wardrobe={wardrobe}
           onPick={() => { if (i !== at) { setAt(i); setSel(null); } }} onItem={id => setSel(sel === id ? null : id)} />)}
       </ol>
-      <LookStory look={look} items={items} onItem={id => setSel(sel === id ? null : id)} />
+      <PickStory label="추천 이유" text={look.reason} fits={look.fits} ids={look.ids} extras={look.extras} items={items} onItem={id => setSel(sel === id ? null : id)} />
     </Tiles>
   );
   return (
@@ -374,9 +383,10 @@ function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'comp
   );
 }
 
-/** 착용컷 비교: 사진은 나란히, 한 줄 평은 아래에 전체 너비로 모두 보인다. 사진이나 평을 누르면 그 장으로 정한다 */
-function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (sel?: Chosen) => Next[] }) {
+/** 착용컷 비교: 사진은 나란히, 설명은 코디 추천처럼 고른 장 것만 아래에 보인다. 사진을 누르면 그 장으로 정한다 */
+function ShotsCard({ r, items, next }: { r: Extract<Result, { type: 'shots' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
+  const shot = r.shots[at];
   return (
     <Tiles title={<b>착용컷 {r.shots.length}장 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
       <ol className="cand-rows cand-cols">
@@ -388,9 +398,7 @@ function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (
           </li>
         ))}
       </ol>
-      <div className="slip-look cand-story"><section className="slip-step"><h4 className="shot-side-title">착용컷별 의견</h4>
-        {r.shots.map((s, i) => <p key={i} className="cand-why" data-sel={i === at || undefined} onClick={() => setAt(i)}><span className="cand-no">{i + 1}</span><span>{s.note}</span></p>)}
-      </section></div>
+      <PickStory label="착용컷 의견" text={shot.note} fits={shot.fits} ids={shot.ids ?? []} extras={shot.extras} items={items} />
     </Tiles>
   );
 }
@@ -432,7 +440,7 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
   switch (r.type) {
     case 'look': return <LookCard r={r} round={round} items={items} wardrobe={wardrobe} act={act} next={next} />;
     case 'review': return <ReviewCard r={r} act={act} />;
-    case 'shots': return <ShotsCard r={r} next={next} />;
+    case 'shots': return <ShotsCard r={r} items={items} next={next} />;
     // 착용컷: [착용컷 | 제목 · 입은 옷 목록(사진 · 이름, 착용컷 높이까지 두고 넘치면 스크롤)], 아래에 촬영 조건과 요청 사항(전할 말)을 따로 둔다 (2026-12-17 주인).
     // 옷을 누르면 Styling room에서 바꿔 다시 찍는다. 갤러리에 싣기 전이면 확인 대기: 주인이 보고 저장하거나, 고칠 점을 적어 다시 맡긴다 (이슈 #289)
     case 'photo': {

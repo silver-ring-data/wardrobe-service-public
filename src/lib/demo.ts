@@ -6,6 +6,7 @@ import { adminAccount } from '@/lib/auth-server';
 import { adminClient, BUCKET } from '@/lib/supabase/admin';
 import { imgUrl } from '@/lib/img-url';
 import { cleanExtras, type Extra } from '@/lib/example-items';
+import { cleanFits } from '@/lib/fits';
 import type { AiJob } from '@/lib/ai-jobs';
 import { readAll, type ConsultMessageRow, type ConsultView } from '@/lib/consults';
 import { colorOf, type Attrs, type Item } from '@/lib/wardrobe';
@@ -76,7 +77,7 @@ const inputOf = (i: Obj, consult: number): Obj => ({
   ...(i.shots ? { shots: list(i.shots).map(s => ({ ...pick(s, ['title', 'item_ids', 'job', 'look_id']), ...(s.extras ? { extras: cleanExtras(s.extras) } : {}) })) } : {}),
   log: list(i.log).map(l => pick(l, ['at', 'ev'])),
 });
-const looksOf = (v: unknown) => list(v).map(l => ({ ...pick(l, ['title', 'reason', 'item_ids']), ...(l.extras ? { extras: cleanExtras(l.extras) } : {}) }));
+const looksOf = (v: unknown) => list(v).map(l => ({ ...pick(l, ['title', 'reason', 'item_ids', 'best']), ...(l.extras ? { extras: cleanExtras(l.extras) } : {}), ...(l.fits ? { fits: cleanFits(l.fits) } : {}) }));
 const dupsOf = (v: unknown) => list(v).map(d => pick(d, ['id', 'level', 'why']));
 const candidateOf = (v: unknown) => (v ? { candidate: { ...pick(v, ['name', 'seg', 'subtype', 'image', 'bounds']), attrs: pick((v as Obj).attrs, ATTRS) } } : {});
 /** 종류마다 화면에 쓰는 결과 칸만 담는다. 여기 없는 종류의 의뢰는 보이지 않는다 */
@@ -87,7 +88,7 @@ const RESULT: Partial<Record<AiJob['kind'], (r: Obj) => Obj>> = {
   compare: r => ({ ...pick(r, ['pick', 'headline', 'reason', 'checks']), options: list(r.options).map(o => ({ ...pick(o, ['name', 'seg', 'subtype', 'verdict', 'why']), duplicates: dupsOf(o.duplicates) })), ...candidateOf(r.candidate), ...(r.looks ? { looks: looksOf(r.looks) } : {}) }),
   question: r => ({
     ...pick(r, ['answer', 'points', 'item_ids']), ...(r.review ? { review: pick(r.review, ['good', 'improve', 'etc']) } : {}),
-    ...(r.shots ? { shots: pick(r.shots, ['pick', 'notes']) } : {}),
+    ...(r.shots ? { shots: { ...pick(r.shots, ['pick', 'notes']), ...(Array.isArray((r.shots as Obj).fits) ? { fits: ((r.shots as Obj).fits as unknown[]).map(f => cleanFits(f)) } : {}) } } : {}),
     ...(r.checkup ? { checkup: { worn: [], idle: [], ...pick(r.checkup, ['worn', 'idle']), gaps: list((r.checkup as Obj).gaps).map(g => pick(g, ['want', 'why'])) } } : {}),
   }),
   pressing: r => ({ ...pick(r, ['clothes_id', 'seg', 'subtype', 'name', 'image', 'applied', 'mode', 'held', 'owner_keys']), attrs: pick(r.attrs, ATTRS) }),

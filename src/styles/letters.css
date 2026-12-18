@@ -817,7 +817,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .cand-board .look-board.is-full { border: 0; }
 .cand-no { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--wood-light); font-size: 10px; color: var(--wood); }
 .cand-items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.cand-items button { position: relative; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); padding: 2px; }
+.cand-items > :is(button, span) { position: relative; display: block; width: 40px; height: 40px; border: 1px solid var(--line); background: var(--paper); padding: 2px; }
 /* 예시 옷(옷장에 없는 옷): 사진 없이 점선 칸에 「예시」 딱지와 이름 */
 .cand-extras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .extra-chip { display: inline-flex; align-items: center; gap: 6px; border: 1px dashed var(--wood-light); background: var(--white); padding: 3px 8px; font-size: 11px; line-height: 1.4; color: var(--ink); }
@@ -830,25 +830,28 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 상품 비교: 후보마다 한 열 (사진 → 판정 · 이름 → 이유) */
 /* 후보 열은 개수와 상관없이 같은 폭이라 하나든 셋이든 같은 모양이고, 말풍선은 열 수만큼 넓어진다 */
 .cand-cols { grid-auto-flow: column; grid-auto-columns: minmax(0, 240px); gap: 8px; }
-.cand-cols > li { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+.cand-cols > li { --cand-pad: 10px; position: relative; display: flex; flex-direction: column; gap: 8px; padding: var(--cand-pad); }
 .cand-cols > li > img, .cand-cols > li > .cand-noimg { display: block; width: 100%; height: 260px; object-fit: contain; background: var(--paper); }
 .cand-cols .cand-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.shot-cand { position: relative; }
 /* 착용컷은 크게 봐야 견줄 수 있어 열을 더 넓히고 안쪽 여백을 줄인다 (두 장이면 폭 300px 남짓) */
 .cand-cols:has(> .shot-cand) { grid-auto-columns: minmax(0, 317px); }
-.cand-cols > li.shot-cand { padding: 6px; }
-.cand-best { position: absolute; left: 12px; top: 12px; font-style: normal; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 3px; background: var(--wood); color: var(--white); }
+.cand-cols > li.shot-cand { --cand-pad: 6px; }
+.cand-best { position: absolute; z-index: 5; left: calc(var(--cand-pad) + 6px); top: calc(var(--cand-pad) + 6px); font-style: normal; font-size: 11px; line-height: 1; padding: 3px 6px; border-radius: 3px; background: var(--wood); color: var(--white); }
 /* 그림 줄 아래의 글: 서식은 확인 전표 · 코디 평가(.slip-look)와 같다. 고른 그림 칸은 서류철 탭처럼 아래 글 칸과 한 테두리로 이어진다.
    너비는 그림 줄을 따르고(글이 말풍선을 넓히지 않는다), 고르지 않은 칸은 바탕을 비운다 */
 .reply-say .cand-cols > li:not([data-sel]) { background: none; }
-.reply-say .cand-cols > li[data-sel] { position: relative; z-index: 1; margin-bottom: -9px; padding-bottom: 17px; border-bottom: 0; }
-.cand-cols > li[data-sel] .cand-no, .cand-story .cand-why[data-sel] .cand-no { background: var(--wood); border-color: var(--wood); color: var(--white); }
+.reply-say .cand-cols > li[data-sel] { position: relative; z-index: 1; margin-bottom: -9px; padding-bottom: calc(var(--cand-pad) + 10px); border-bottom: 0; }
+.cand-cols > li[data-sel] .cand-no { background: var(--wood); border-color: var(--wood); color: var(--white); }
 .slip-look.cand-story { width: 0; min-width: 100%; margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--wood); }
-.cand-story .cand-why { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; margin: 8px 0 0 !important; font-size: 13px; line-height: 1.6; cursor: pointer; }
-.cand-story .cand-no { margin-top: 1px; }
-.cand-cols > li > .cand-board { width: 100%; height: 340px; padding: 8px; }
+.cand-story .cand-items, .cand-story .cand-extras { margin: 0; }
+/* 말씀하신 조건: ○ △ ✕와 조건, 그 까닭을 한 줄에 */
+.slip-step .fit-rows > div { grid-template-columns: 190px minmax(0, 1fr); gap: 14px; line-height: 1.6; }
+.slip-step .fit-rows dt { display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; color: var(--ink); font-weight: 500; }
+.slip-step .fit-rows .v-mark { margin: 1px 0 0; font-size: 16px; }
+/* 칸 높이는 가장 긴 배치에 맞추고, 배치는 발끝을 맞춰 세 벌의 상의 · 하의 · 신발이 같은 높이에 온다 */
+.cand-cols > li > .cand-board { width: 100%; flex: 1; padding: 4px 8px; place-items: end center; }
 /* 칸이 좁으면 보드를 칸 너비에 맞춘다 (높이 기준이면 너비가 넘쳐 옷이 잘린다) */
-.cand-cols > li > .cand-board .look-board.is-full { width: 100%; height: auto; max-height: 100%; margin: auto 0; }
+.cand-cols > li > .cand-board .look-board.is-full { width: 100%; height: auto; margin: 0; }
 /* 구매 후보(판정 · 비교): 한 벌 한 행. 사진 | 이름(줄 전체) 아래 이유 · 겹치는 옷. 이유가 없으면 겹치는 옷이 왼쪽부터 채운다 */
 .cand-lines { width: 100%; max-width: 740px; }
 /* Styling room 곁칸이 열려 대화가 좁으면 겹치는 옷을 이름 아래로 */

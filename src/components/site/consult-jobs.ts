@@ -11,6 +11,7 @@ import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
+import type { Fit } from '@/lib/fits';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
 import { shotRows, shotTabs, type Dept, type Result, type ShotOpt } from './ConsultParts';
 
@@ -170,13 +171,16 @@ const shotOptOf = (i: JobView['input']): ShotOpt => {
     ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
 };
 
+/** 조건 확인: 까닭의 옷 표시를 이름으로 바꾼다 (예전 결과에는 없다) */
+const fitsOf = (fits: Fit[] | undefined, nameOf: NameOf): { fits?: Fit[] } => (fits?.length ? { fits: fits.map(f => ({ ...f, why: plainMarks(f.why, nameOf) })) } : {});
+
 /** 착용컷 비교의 결과 카드 */
 function versusResult(j: JobView, nameOf: NameOf): Result | undefined {
   const r = j.result as VersusResult | null, shots = versusOf(j.input), srcs = srcsOf(j);
   if (j.status !== 'done' || !r?.shots || !shots.length) return undefined;
   return {
     type: 'shots', title: '착용컷 비교', comment: plainMarks(r.answer, nameOf), pick: Math.min(Math.max(r.shots.pick, 0), shots.length - 1),
-    shots: shots.map((s, k) => ({ src: srcs[k] ?? '', title: s.title, note: plainMarks(r.shots.notes[k] ?? '', nameOf), ids: ids(s.item_ids), job: s.job, look: s.look_id, ...(s.extras ? { extras: cleanExtras(s.extras) } : {}) })),
+    shots: shots.map((s, k) => ({ src: srcs[k] ?? '', title: s.title, note: plainMarks(r.shots.notes[k] ?? '', nameOf), ...fitsOf(r.shots.fits?.[k], nameOf), ids: ids(s.item_ids), job: s.job, look: s.look_id, ...(s.extras ? { extras: cleanExtras(s.extras) } : {}) })),
   };
 }
 
@@ -195,7 +199,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
     case 'outfit': {
       const r = j.result as OutfitResult;
       if (!r.looks?.length) return undefined;
-      return { type: 'look', looks: r.looks.map(l => ({ title: l.title, ids: l.item_ids, reason: plainMarks(l.reason, nameOf), ...(l.extras?.length ? { extras: l.extras } : {}) })) };
+      return { type: 'look', looks: r.looks.map(l => ({ title: l.title, ids: l.item_ids, reason: plainMarks(l.reason, nameOf), ...(l.extras?.length ? { extras: l.extras } : {}), ...fitsOf(l.fits, nameOf), ...(l.best ? { best: true } : {}) })) };
     }
     case 'look_image': {
       const r = j.result as LookImageResult;

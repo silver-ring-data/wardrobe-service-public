@@ -923,9 +923,22 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
 }
 
 /** 착용컷 비교 (question, input.mode = 'shots'): 이미 찍은 착용컷을 견주어 장마다 한 줄 평과 권하는 장을 답한다. 첨부는 맡긴 순서의 착용컷이다 */
+const FITS_SCHEMA = {
+  type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['want', 'fit', 'why'],
+    properties: { want: { type: 'string' }, fit: { type: 'string', enum: ['yes', 'maybe', 'no'] }, why: { type: 'string' } },
+  },
+};
+/** 조건 확인 (src/lib/fits.ts): 코디 추천의 코디마다, 착용컷 비교의 장마다 같은 규칙으로 답한다 */
+const fitRule = (each: string) => [
+  `- fits: ${each}마다, 주인이 이번 의뢰에서 직접 말한 조건이 그것에 맞는지 하나씩 확인한다. 입을 자리 · 활동 · 날짜의 계절과 날씨 · 꼭 넣거나 뺄 것 · 원하는 분위기 · 궁금한 점이 조건이다. 중요한 것부터 5개까지, 모든 ${each}에서 같은 조건을 같은 순서와 같은 want로 쓴다. 주인이 말한 조건이 없으면 빈 배열이다. 말하지 않은 조건이나 스타일 정보의 취향을 지어 넣지 않는다`,
+  '- fits의 want: 조건을 주인의 말에 가깝게 15자 안팎으로 (예: 「오래 걸어도 편하게」). 일정 이름 · 사람 이름 · 지명은 적지 않고 자리의 성격으로 쓴다',
+  '- fits의 fit: 적힌 정보(종류 · 소재 · 굽 · 기장 · 계절)로 상식적으로 판단해 yes(맞음)나 no(맞지 않음)로 정한다. maybe는 맞는 점과 맞지 않는 점이 실제로 함께 있거나, 판단을 가르는 정보가 아예 없을 때만 쓴다. 쿠션 · 발볼 · 착화감처럼 늘 알 수 없는 것을 이유로 maybe로 내리지 않는다 (예: 굽 낮은 스니커즈로 오래 걷기는 yes). 권하는 것이라도 맞지 않으면 no로 솔직하게 답한다',
+  `- fits의 why: 어느 옷의 어떤 점(색 · 기장 · 소재 · 굽 · 두께) 때문인지 한 문장 50자 안팎으로 구체적으로 말한다. 「잘 어울려요」 「무난해요」처럼 까닭 없는 말은 쓰지 않는다. maybe는 무엇을 확인하면 되는지 적는다. 옷을 가리킬 때는 ${MARK_RULE}`,
+];
 const VERSUS_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'pick', 'notes', 'profile_changes'],
-  properties: { answer: { type: 'string' }, pick: { type: 'integer' }, notes: { type: 'array', items: { type: 'string' } }, profile_changes: PROFILE_CHANGES_SCHEMA },
+  type: 'object', additionalProperties: false, required: ['answer', 'pick', 'notes', 'fits', 'profile_changes'],
+  properties: { answer: { type: 'string' }, pick: { type: 'integer' }, notes: { type: 'array', items: { type: 'string' } }, fits: { type: 'array', items: FITS_SCHEMA }, profile_changes: PROFILE_CHANGES_SCHEMA },
 };
 function versusPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
   const shots = job.input.shots ?? [], a = job.input.appeal;
@@ -937,6 +950,8 @@ function versusPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     `- pick: 가장 권하는 착용컷의 번호 하나 (1~${shots.length}). 비슷해도 하나를 고른다`,
     '- answer: 1~2문장. 권하는 착용컷을 「이름」으로 부르고, 다른 착용컷보다 나은 까닭을 말한다. 차이가 작으면 작다고 솔직하게 말한다',
     `- notes: 착용컷마다 한 문장(60자 안팎), 맡긴 순서대로 정확히 ${shots.length}개. 서로 견준 좋은 점이나 아쉬운 점을 말하고, 권하지 않는 쪽도 어떤 때 어울리는지 짚는다. 같은 말을 되풀이하지 않는다`,
+    ...fitRule('착용컷'),
+    `- fits는 착용컷마다 하나의 배열로, notes와 같은 순서로 정확히 ${shots.length}개의 배열을 담는다. 주인의 말과 이의에 나온 것이 조건이다. 사진과 옷 정보를 함께 보고 판단한다`,
     '- 옷의 조합 · 색 · 비율 · 입을 자리로 견준다. 모델의 얼굴 · 몸매와 사진의 잘 나온 정도는 고르는 까닭으로 삼지 않는다. 주인이 입을 자리나 궁금한 점을 적었으면 그것을 가장 먼저 본다',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 사진에 보이지 않거나 목록에 없는 옷을 지어내지 않는다`,
     SEASON_RULE, AVOID_RULE,
@@ -1055,14 +1070,17 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
 }
 
 // ── AI 작업함: 코디 추천 ─────────────────────────────
+/** 여러 벌 가운데 권하는 한 벌 (서버가 looks[].best로 남긴다) */
+const PICK_RULE = '- pick: 가장 권하는 코디의 번호 하나(looks 순서, 1부터). 주인이 말한 조건에 가장 잘 맞는 것을 고르고, 조건이 없으면 완성도가 가장 높은 것을 고른다. fits에 no가 더 많은 코디를 고르지 않는다. 고른 코디의 reason에는 다른 코디보다 나은 점을 하나 넣는다';
 const OUTFIT_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['looks', 'profile_changes'],
+  type: 'object', additionalProperties: false, required: ['looks', 'pick', 'profile_changes'],
   properties: {
+    pick: { type: 'integer' },
     profile_changes: PROFILE_CHANGES_SCHEMA,
     looks: {
       type: 'array', items: {
-        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids', 'extras'],
-        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA },
+        type: 'object', additionalProperties: false, required: ['title', 'reason', 'item_ids', 'extras', 'fits'],
+        properties: { title: { type: 'string' }, reason: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, extras: EXTRAS_SCHEMA, fits: FITS_SCHEMA },
       },
     },
   },
@@ -1082,7 +1100,8 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     PARTS_RULE, MOOD_RULE, SEASON_RULE, DAY_RULE,
     '- 기준 옷이 있으면 기준 옷의 계절을 오늘 날짜보다 우선한다. 기준 옷이 지금 계절과 맞지 않으면 reason 첫 문장에 「○○ 옷이라 ○○ 기준으로 골랐어요」처럼 알린다',
     STYLE_ORDER_RULE,
-    `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
+    `- title: 짧은 한국어 코디 이름. reason: 색·실루엣·용도 기준으로 왜 어울리는지 2문장 이내 해요체. 조건에 맞는지는 fits에서 말하므로 되풀이하지 않는다. 옷을 가리킬 때는 ${MARK_RULE}`,
+    ...fitRule('코디'), PICK_RULE,
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
     ...(job.input.fill === 'fresh' ? [FRESH_RULE] : []),
     ...fillRule(job.input.fill),
@@ -1117,6 +1136,7 @@ function reviewPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 원래 코디에 있는 옷은 주인이 직접 고른 옷으로 본다. 새로 넣는 옷은 아래 규칙을 따른다',
     USABLE_RULE, PARTS_RULE, MOOD_RULE, SEASON_RULE, STYLE_ORDER_RULE,
     `- title: 무엇을 바꿨는지 짧게 (예: 「신발을 로퍼로」). reason: 무엇을 왜 바꿨는지 2문장 이내 해요체. 옷을 가리킬 때는 ${MARK_RULE}`,
+    ...fitRule('코디'), PICK_RULE,
     '',
     ...styleLines(style),
     '',
