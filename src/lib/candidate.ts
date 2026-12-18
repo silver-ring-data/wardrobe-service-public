@@ -26,13 +26,15 @@ const CANDIDATE_ID_BASE = 1_000_000_000;
 /** 코디 보드에 올릴 수 있게 옷장 옷 모양으로 바꾼다 */
 export function candidateItem(c: Candidate, jobId: number, src: string): Item {
   return {
-    id: -(CANDIDATE_ID_BASE + jobId), seg: c.seg, name: c.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
+    id: candidateItemId(jobId), seg: c.seg, name: c.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
     prepared: true, image: c.image, thumb_url: null, original: null, bounds: c.bounds, fit: null,
     attrs: { ...c.attrs, subtype: c.subtype }, hidden: false, src,
   };
 }
 
-/** 후보 옷 id에서 그 옷을 만든 요청 번호를 되찾는다 (candidateItem의 반대) */
+/** 그 요청으로 만든 후보 옷의 id */
+export const candidateItemId = (jobId: number) => -(CANDIDATE_ID_BASE + jobId);
+/** 후보 옷 id에서 그 옷을 만든 요청 번호를 되찾는다 (candidateItemId의 반대) */
 export const jobOfCandidate = (id: number) => -id - CANDIDATE_ID_BASE;
 
 export const isCandidateId = (id: number) => id <= -CANDIDATE_ID_BASE;

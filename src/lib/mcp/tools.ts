@@ -11,8 +11,8 @@ import { cleanAttrs, OPTION_KEYS } from '@/lib/clean-attrs';
 import { addToInbox } from '@/lib/inbox';
 import { CATS, SUBTYPES, cat, colorOf, floorOf, inSeason, validSubtype, type Attrs, type Item, type Seg } from '@/lib/wardrobe';
 import { fetchProductImage, readProductLink } from '@/lib/ai/product-link';
-import { HOLD_NOTE_MAX, HOLD_STAGES, MAX_REFS, jobOfCandidate } from '@/lib/candidate';
-import { holdFromPhoto, listHeld, rejudgeHeld, setHeldVerdict, updateHeld } from '@/lib/holding';
+import { HOLD_NOTE_MAX, HOLD_STAGES, isCandidateId, MAX_REFS, jobOfCandidate } from '@/lib/candidate';
+import { heldByIds, holdFromPhoto, listHeld, rejudgeHeld, setHeldVerdict, updateHeld } from '@/lib/holding';
 import { listMisfits, misfitFromClothes, misfitFromHeld, restingReasons } from '@/lib/misfits';
 import { MISFIT_NOTE_MAX, MISFIT_REASONS } from '@/lib/misfit-options';
 import { BODY_FIELDS, MEASURE_KEYS } from '@/lib/measures';
@@ -171,6 +171,7 @@ export function buildServer() {
     if (ids.length) {
       const { data: rows } = await (await db()).from('clothes').select('id,name').in('id', ids);
       for (const r of (rows ?? []) as { id: number; name: string }[]) names.set(r.id, r.name);
+      if (ids.some(isCandidateId)) for (const it of await heldByIds(ids)) names.set(it.id, it.name);
     }
     return text(looks.map(l => ({ ...l, items: l.item_ids.map(id => ({ id, name: names.get(id) ?? '(없는 옷)' })) })));
   }));

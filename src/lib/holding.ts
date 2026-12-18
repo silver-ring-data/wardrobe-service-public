@@ -8,7 +8,7 @@ import 'server-only';
 // 쌓아 같은 옷으로 판정을 다시 맡길 수 있다.
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
-import { CANDIDATE_PREFIX, candidateItem, cleanRefs, HOLD_NOTE_MAX, isCandidateId, isHoldStage, type Candidate, type HeldItem, type HoldInfo, type HoldStage } from '@/lib/candidate';
+import { CANDIDATE_PREFIX, candidateItem, candidateItemId, cleanRefs, HOLD_NOTE_MAX, isCandidateId, isHoldStage, type Candidate, type HeldItem, type HoldInfo, type HoldStage } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 import { appendLog, createJob, getJob, setJobResult, withLog, type PressingResult } from '@/lib/ai-jobs';
@@ -238,12 +238,25 @@ export async function holdFromJob(jobId: number, option?: number): Promise<'held
   return 'converting';
 }
 
+/** 갤러리 코디에 든 찜한 옷을 산 옷의 번호로 바꾸거나(next), 찜을 풀었으면 뺀다(null). 옷은 이미 옮겼으므로 실패해도 멈추지 않고 기록만 남긴다 */
+async function swapInLooks(jobId: number, next: number | null) {
+  const id = candidateItemId(jobId);
+  const { data, error } = await (await ownedDb()).from('outfits').select('id,item_ids').contains('item_ids', [id]);
+  if (error) return console.error('갤러리 코디의 찜한 옷을 찾지 못했습니다:', error.message);
+  for (const l of (data ?? []) as { id: string; item_ids: number[] }[]) {
+    const item_ids = [...new Set(l.item_ids.flatMap(x => (x !== id ? [x] : next === null ? [] : [next])))];
+    const { error: e } = await (await ownedDb()).from('outfits').update({ item_ids }).eq('id', l.id);
+    if (e) console.error('갤러리 코디의 찜한 옷을 바꾸지 못했습니다:', e.message);
+  }
+}
+
 /** 안 살래요: 찜한 옷에서 뺀다. 요청이 남아 있으면 상품컷은 요청과 함께 두고, 요청을 지웠으면 상품컷도 지운다 */
 export async function releaseHeld(jobId: number) {
   const list = await read();
   const h = list.find(x => x.job_id === jobId);
   if (!h) return;
   await write(list.filter(x => x.job_id !== jobId));
+  await swapInLooks(jobId, null);
   const { data: job } = await (await ownedDb()).from('ai_jobs').select('id').eq('id', jobId).maybeSingle();
   if (!job) await (await ownedDb()).files.remove([h.image]);
 }
@@ -264,6 +277,7 @@ export async function buyHeld(jobId: number): Promise<number> {
   }).select('id').single();
   if (error) { await (await ownedDb()).files.remove([path]); throw new HoldError(archiveMessage('save', '새 옷', error)); }
   await write(list.filter(x => x.job_id !== jobId));
+  await swapInLooks(jobId, data.id as number);
   const { data: job } = await (await ownedDb()).from('ai_jobs').select('id').eq('id', jobId).maybeSingle();
   if (!job) await (await ownedDb()).files.remove([h.image]);
   return data.id as number;

@@ -460,7 +460,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   };
 
   const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
-    if (r.items.some(isCandidate)) return toast('아직 사지 않은 옷이 들어 있어 갤러리에 담을 수 없어요. 찜한 옷에서 「샀어요」를 누르신 뒤 담아 주세요.');
     const ids = r.items.map(x => x.id);
     if (dataMode === 'supabase') {
       const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood });

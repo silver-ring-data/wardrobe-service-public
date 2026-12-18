@@ -415,11 +415,12 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
       }
       // 그사이 코디를 지웠으면 새 코디로 싣는다
     }
+    // 찜한 옷도 함께 싣는다. 사면 새 옷 번호로 바뀌고, 찜을 풀면 빠진다 (holding.ts의 swapInLooks)
     // 실제로 입힌 옷(작업자가 채웠으면 결과의 것)과 예시 옷을 싣는다. 예시 옷이 있으면 룩북에 「예시 옷 포함」 딱지가 붙는다
     const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
     const { data, error } = await (await ownedDb()).from('outfits')
-      .insert({ title: (r.title || input.title || '착용컷 코디').slice(0, 60), item_ids: worn.filter(id => !isCandidateId(id)), reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
+      .insert({ title: (r.title || input.title || '착용컷 코디').slice(0, 60), item_ids: worn, reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
     if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착용컷', error) };
     await attachLookImage(data.id, r.image);
     await setJobResult(jobId, { ...r, look_id: data.id });

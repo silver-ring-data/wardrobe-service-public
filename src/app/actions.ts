@@ -3,6 +3,7 @@
 import { archiveMessage } from '@/lib/archive-error';
 import { cleanExtras, type Extra } from '@/lib/example-items';
 import { isCandidateId } from '@/lib/candidate';
+import { heldByIds } from '@/lib/holding';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { getRole, isOwner } from '@/lib/auth-server';
@@ -86,8 +87,12 @@ export async function listLooks(): Promise<Look[] | null> {
 export async function saveLook(look: { title: string; item_ids: number[]; reason: string; mood: string; extras?: Extra[] }): Promise<Result & { id?: string }> {
   if (!supabaseEnabled()) return { ok: false, local: true };
   if (!(await isOwner())) return { ok: false, error: '구경 모드에서는 바꿀 수 없어요.' };
-  // 찜한 옷(아직 사지 않은 옷)은 옷장에 없어 룩북에서 보이지 않는다
-  if (look.item_ids.some(isCandidateId)) return { ok: false, error: '아직 사지 않은 옷이 들어 있어 갤러리에 담을 수 없어요. 찜한 옷에서 「샀어요」를 누르신 뒤 담아 주세요.' };
+  // 아직 사지 않은 옷은 지금 찜해 둔 옷만 담는다. 사면 새 옷 번호로 바뀌고, 찜을 풀면 빠진다 (holding.ts의 swapInLooks)
+  const unbought = look.item_ids.filter(isCandidateId);
+  if (unbought.length) {
+    const held = new Set((await heldByIds(unbought)).map(it => it.id));
+    if (unbought.some(id => !held.has(id))) return { ok: false, error: '찜한 옷에서 빠진 옷이 들어 있어 갤러리에 담을 수 없어요. 그 옷을 바꾸신 뒤 담아 주세요.' };
+  }
   // 예시 옷이 있을 때만 extras 칸을 쓴다 (룩북에 「예시 옷 포함」 딱지가 붙는다)
   const extras = cleanExtras(look.extras);
   const { data, error } = await (await ownedDb()).from('outfits')
