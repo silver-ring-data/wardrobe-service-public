@@ -4,7 +4,7 @@
 // Stitch Fix(옷마다 남기는 피드백), Intercom(한 번 답한 값을 기억), Amazon Rufus(답 뒤에 이어서 할 말 제안).
 // 결과물 카드와 옵션 서식은 ConsultParts.tsx.
 // live가 있으면 실제 요청(ai_jobs)을 상담으로 보이고(consult-jobs.ts) 맡기면 실제로 의뢰한다. 없으면 예시 상담만 쓰며 저장하지 않는다(/ai/letters).
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { LookBoard } from './LookBoard';
@@ -496,6 +496,40 @@ const tabTitle = (m: Extract<Msg, { by: 'dept' }>) => {
   const row = TAB_ROWS.map(k => m.ask.find(([n, v]) => n === k && v)).find(Boolean) ?? m.ask.find(([, v]) => v);
   return row ? row[1].split(' → ').at(-1)! : DEPTS[m.dept].ko;
 };
+/** 대화 처음 · 끝으로 가는 화살표. 끝은 아래 빈 자리(45vh)가 아니라 마지막 말이 칸 아래에 닿는 자리다. 이미 그 자리면 그 버튼을 흐리게 둔다 */
+function FeedJump({ feed, onJump }: { feed: RefObject<HTMLOListElement | null>; onJump: () => void }) {
+  const [at, setAt] = useState({ top: true, end: true });
+  const endOf = (el: HTMLElement) => {
+    const last = el.lastElementChild as HTMLElement | null;
+    return last ? Math.max(0, last.offsetTop - el.offsetTop + last.offsetHeight + 24 - el.clientHeight) : 0;
+  };
+  useEffect(() => {
+    const el = feed.current;
+    if (!el) return;
+    const read = () => { const top = el.scrollTop < 8, end = el.scrollTop > endOf(el) - 8; setAt(x => (x.top === top && x.end === end ? x : { top, end })); };
+    read();
+    const size = new ResizeObserver(read);
+    const watch = () => { size.disconnect(); size.observe(el); Array.from(el.children).forEach(c => size.observe(c)); };
+    watch();
+    const kids = new MutationObserver(watch);
+    kids.observe(el, { childList: true });
+    el.addEventListener('scroll', read, { passive: true });
+    return () => { size.disconnect(); kids.disconnect(); el.removeEventListener('scroll', read); };
+  }, [feed]);
+  const go = (end: boolean) => {
+    const el = feed.current;
+    if (!el) return;
+    onJump();
+    el.scrollTo({ top: end ? endOf(el) : 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  };
+  if (at.top && at.end) return null;
+  return (
+    <div className="feed-jump">
+      <button type="button" disabled={at.top} onClick={() => go(false)} aria-label="대화 처음으로" title="대화 처음으로"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 10 8 5.5l4.5 4.5" /></svg></button>
+      <button type="button" disabled={at.end} onClick={() => go(true)} aria-label="대화 끝으로" title="대화 끝으로"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6 8 10.5 12.5 6" /></svg></button>
+    </div>
+  );
+}
 /** 깃털 세 토막(펜촉 쪽 → 끝)이 마디에서 꺾이는 정도. 마디마다 더해지므로 끝으로 갈수록 많이 휜다 */
 const QUILL_BEND = [.5, .8, 1.1];
 /** 깃털펜이 움직일 때 깃대는 그대로 두고 깃털이 휘청였다가 잦아든다. 끝 토막일수록 많이, 조금씩 늦게 흔들린다.
@@ -3346,7 +3380,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             </form>
           </li>}
         </ol>
-
+        <FeedJump feed={feed} onJump={() => { pinned.current = false; }} />
 
         {picker === 'sample' && <SamplePicker base={sampleBase} owned={new Set(wardrobe.filter(w => !w.hidden).map(w => sampleKeyOf(w.image)))} onDone={addSamples} onClose={() => setPicker(null)} />}
         {picker && picker !== 'sample' && <ListPicker wardrobe={wardrobe} items={items} onClose={() => setPicker(null)}

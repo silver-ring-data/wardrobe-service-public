@@ -474,6 +474,12 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .consult-final .chat-feed, .consult-final .welcome { flex: 1; min-height: 0; }
 /* 대화 끝의 빈 자리: 내용이 짧아도 이번 차례의 시작(내 마지막 말)을 대화 칸 위쪽까지 올릴 수 있게 한다 */
 .consult-final .chat-feed::after { content: ""; flex: none; height: 45vh; }
+/* 대화 처음 · 끝으로: 편지지 오른쪽 아래 여백에 세로로 (말풍선을 가리지 않는다) */
+.feed-jump { position: absolute; right: -4px; bottom: 8px; z-index: 3; display: grid; gap: 6px; }
+.feed-jump button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--wood); }
+.feed-jump button:hover:not(:disabled) { border-color: var(--wood); }
+.feed-jump button:disabled { opacity: .35; cursor: default; }
+.feed-jump svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .look-attach { position: relative; display: inline-grid; grid-template-columns: 180px; gap: 4px; background: var(--white); border: 1px solid var(--line); padding: 4px; vertical-align: top; }
 .look-attach-board { height: 225px; display: grid; place-items: center; }
 .look-attach-board .look-board.is-full { height: 100%; border: 0; }
