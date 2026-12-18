@@ -84,8 +84,9 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   repair: { label: '옷 수선', dept: 'pressing', need: ['mine', 'note'], opt: [], ex: '상품컷 색이 실제보다 어두워요' },
   // 옷의 정보(이름 · 분류 · 사이즈 · 색 · 소재)만 고친다. 상품컷의 모양을 바꾸는 수선과 달리 작업실에 맡기지 않고 바로 저장한다
   details: { label: '옷 정보 수정', dept: 'pressing', need: ['mine'], opt: [], ex: '이 바지 사이즈 정보 고쳐 주세요' },
-  // 점검 목적(계절 · 쓰임 · 전체)에 맞게 옷장을 돌아보고 다음을 제안받는다. 스타일링 아틀리에가 옷장 기록 숫자와 함께 보고, 답은 담당이 편지로 전한다
-  checkup: { label: '옷장 점검', dept: 'atelier', need: ['focus', 'etc'], opt: [], ex: '이번 계절 옷장 한번 봐 주세요' },
+  // 점검 목적(계절 · 쓰임 · 전체)에 맞게 옷장을 돌아보고 다음을 제안받는다. 프라이빗 상담실이 옷장 기록 숫자와 함께 보고 직접 답한다
+  // (비어 있는 자리가 구매 상담으로 이어지므로 상담실 부엉이가 맡는다, 2026-12-19 주인. 예전에는 아틀리에)
+  checkup: { label: '옷장 점검', dept: 'private', need: ['focus', 'etc'], opt: [], ex: '이번 계절 옷장 한번 봐 주세요' },
 };
 const NEXT_ASK = '다음엔 무엇을 도와드릴까요?';
 /** 요청 사항 입력 칸의 연한 예시 글 (주인이 실제로 적었던 말을 다듬은 것) */
@@ -100,9 +101,9 @@ const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as 
 /** soon: 아직 맡을 수 없는 일의 이름. 누를 수 없는 버튼에 「준비 중」을 붙여 보인다 */
 const FLOW_GROUPS: { dept: Dept; keys: FlowKey[]; soon?: string[] }[] = [
   { dept: 'pressing', keys: ['pressing', 'repair', 'details'] },
-  { dept: 'atelier', keys: ['atelier', 'critique', 'checkup'] },
+  { dept: 'atelier', keys: ['atelier', 'critique'] },
   { dept: 'studio', keys: ['studio', 'shotfix'] },
-  { dept: 'private', keys: ['private'], soon: ['상품 찾기'] },
+  { dept: 'private', keys: ['private', 'checkup'], soon: ['상품 찾기'] },
 ];
 /**
  * 처음 기능 메뉴. 작업실마다 묶어 답 버튼과 같은 모양의 버튼을 세로로 둔다.
@@ -659,8 +660,8 @@ function readPicks(row: HTMLElement, target: EventTarget): Picks | null {
 }
 
 /** 부서가 준비하는 동안 하는 일 */
-/** 내 코디 평가 · 옷장 점검을 아틀리에에 맡긴 의뢰서 (확인 전표가 곧 의뢰서다) */
-const letterSent = (letter: Letter, at: string, ask: AskRow[]): Msg => ({ by: 'dept', at, sentAt: at, viaSlip: true, dept: 'atelier', state: 'sent', ask, letter });
+/** 내 코디 평가(아틀리에) · 옷장 점검(상담실)을 맡긴 의뢰서 (확인 전표가 곧 의뢰서다) */
+const letterSent = (letter: Letter, at: string, ask: AskRow[]): Msg => ({ by: 'dept', at, sentAt: at, viaSlip: true, dept: FLOWS[letter].dept, state: 'sent', ask, letter });
 /** 작업실 직원 얼굴 그림 이름 (결과 말풍선 왼쪽 동그라미) */
 const STAFF_FACE: Record<Dept, string> = { pressing: 'squirrel', atelier: 'fox', studio: 'raccoon', private: 'owl' };
 /** 편지로 답하는 일의 준비 중 한 줄 */
@@ -1608,7 +1609,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   };
   /** 이어 물을 수 있는 결과인지 (검수 불통과 · 다시 맡긴 것은 아직 물을 수 없다) */
   const canAsk = (job?: number) => !!job && talk.msgs.some(m => m.by === 'dept' && m.job === job && m.state === 'done' && !!m.result && m.result.type !== 'review' && !(m.result.type === 'product' && m.result.redone));
-  /** ask: 내 코디 평가 · 옷장 점검의 확인 전표 행. 답을 기다리는 동안 「입력 중」 대신 아틀리에 의뢰서가 보인다 */
+  /** ask: 내 코디 평가 · 옷장 점검의 확인 전표 행. 답을 기다리는 동안 「입력 중」 대신 작업실 의뢰서가 보인다 */
   const freeTalk = async (said: string, att: Attach[] = [], question = said, critique?: { item_ids: number[]; extras?: Extra[] } | { checkup: CheckupFocus }, ask: AskRow[] = []) => {
     const at = now();
     const me: Msg = { by: 'me', at, text: said, attach: att.length ? att : undefined };
@@ -3163,7 +3164,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               )}
               {m.by === 'stylist' && (
                 <div className={'bubble' + (m.step === 'confirm' && !m.sentAt ? ' slip' : '')} onClickCapture={e => keepPicks(e, i)} data-staff={staffOf(talk.msgs, i) ? '' : undefined} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
-                  {/* 아틀리에가 살펴본 일(코디 평가 · 옷장 점검)의 답: 살펴본 작업실 직원이 직접 말한다 (2026-12-19 주인) */}
+                  {/* 작업실이 살펴본 일(코디 평가 · 옷장 점검)의 답: 살펴본 작업실 직원이 직접 말한다 (2026-12-19 주인) */}
                   {(x => x && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
                   <Lines text={speak(m.sentAt ? sentLine(foldRedo(talk.msgs), i) : m.text)} />
                   {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}

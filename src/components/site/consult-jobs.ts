@@ -279,11 +279,11 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     return [...withPics(talk, j), { ...dispatch, viaSlip: true } as Msg];
   }
   if (j.kind === 'question') {
-    // 내 코디 평가 · 옷장 점검은 스타일링 아틀리에가 보고 담당이 편지로 전한다: 의뢰서(준비 중) 뒤에 편지 답장
+    // 내 코디 평가는 아틀리에, 옷장 점검은 상담실이 보고 그 직원이 답한다: 의뢰서(준비 중) 뒤에 답
     const letter: Letter | null = j.input.mode === 'checkup' || j.input.mode === 'critique' ? j.input.mode : null;
     const start = logAt(j, 'start');
     const order: Msg[] = letter ? [{
-      by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: 'atelier', job: j.id, ask: askOf(j, nameOf), ...askPics(j), letter,
+      by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: letter === 'checkup' ? 'private' : 'atelier', job: j.id, ask: askOf(j, nameOf), ...askPics(j), letter,
       state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j),
     }] : [];
     if (j.status === 'done' && j.result) {
