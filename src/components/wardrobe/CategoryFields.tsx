@@ -2,12 +2,11 @@
 import { useEffect, useState } from 'react';
 import { ATTR_OPTIONS } from '@/lib/attr-options';
 import { CATS, ITEM_FLOORS, SUBTYPES, SEG_KEYS, accGroupOf, cat, categoryGroup, groupsOfFloor, hasLongStrap, isBagSeg, isGroupOnly, validSubtype, type Seg } from '@/lib/wardrobe';
-import { AttrIcon } from './AttrIcon';
 
 /**
  * 분류 칸: 대분류 · 층, 중분류, 소분류. 2 · 3층의 중분류는 대분류를 묶은 것이고, 4 · 5층의 중분류는 소분류로 정한다(`ACC_GROUPS`).
  * 4 · 5층에서 중분류만 고르면 그 중분류의 「미분류」 값(예: 「모자」)으로 저장한다.
- * 가방은 소분류를 여러 개 고른다(손잡이로 들고 긴 끈으로도 메는 가방은 토트백 + 크로스백). 폼 값은 seg · subtype(쉼표로 묶음)이다.
+ * 가방은 소분류가 여럿일 수 있어(손잡이로 들고 긴 끈으로도 메는 가방) 「토트백 · 크로스백」 같은 묶음도 목록에 둔다. 폼 값은 seg · subtype(쉼표로 묶음)이다.
  * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 쪽)
  */
 export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', initialStrap = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; initialStrap?: string; onChange?: (seg: Seg, subtype: string) => void }) {
@@ -79,21 +78,17 @@ export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', init
   </>;
 }
 
-/** 가방 소분류: 그림 체크로 여러 개 고른다 */
+/** 긴 끈이 함께 달려 크로스백으로도 메는 가방 */
+const BOTH = ['숄더백, 크로스백', '토트백, 크로스백'];
+/** 가방 소분류: 다른 소분류와 같은 목록. 두 가지로 드는 가방은 묶음으로 고르고, 목록에 없는 저장된 묶음도 그대로 보인다 */
 function BagKinds({ seg, value, onChange }: { seg: Seg; value: string; onChange: (value: string) => void }) {
-  const on = value.split(/,\s*/).filter(Boolean);
-  const toggle = (name: string, checked: boolean) => onChange(validSubtype(seg, (checked ? [...on, name] : on.filter(v => v !== name)).join(', ')));
+  const options = [...new Set([...SUBTYPES[seg], ...BOTH, ...(value ? [value] : [])])];
   return (
-    <fieldset className="icon-picker">
-      <legend>소분류 <small>여러 개</small></legend>
-      <div>
-        {SUBTYPES[seg].map(name => (
-          <label key={name} className="icon-option" title={name}>
-            <input type="checkbox" checked={on.includes(name)} onChange={e => toggle(name, e.target.checked)} />
-            <span>{name === '기타' ? <i className="icon-none" aria-hidden="true">–</i> : <AttrIcon k="subtype" v={name} size={30} />}<small>{name}</small></span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <label className="field">소분류
+      <select value={value} onChange={event => onChange(validSubtype(seg, event.target.value))}>
+        <option value="">미분류</option>
+        {options.map(v => <option key={v} value={v}>{v.replaceAll(', ', ' · ')}</option>)}
+      </select>
+    </label>
   );
 }

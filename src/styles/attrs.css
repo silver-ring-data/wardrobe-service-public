@@ -37,10 +37,10 @@
 .color-dot{display:inline-block;border-radius:50%;border:1px solid #0000002a;flex:none;vertical-align:-1px}
 .fact-with-icon{display:inline-flex;align-items:center;gap:6px}
 .dots{display:inline-flex;gap:3px}
-:is(.coord-edit, .detail-edit-categories) .icon-picker{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:start;gap:8px;border:0;margin:0;padding:0;min-width:0}
-:is(.coord-edit, .detail-edit-categories) .icon-picker legend{float:left;font-size:11px;color:var(--muted);padding:14px 0 0}
-:is(.coord-edit, .detail-edit-categories) .icon-picker legend small{display:block;white-space:nowrap}
-:is(.coord-edit, .detail-edit-categories) .icon-picker>div{display:flex;flex-wrap:wrap;gap:4px;grid-template-columns:none}
+.coord-edit .icon-picker{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:start;gap:8px;border:0;margin:0;padding:0;min-width:0}
+.coord-edit .icon-picker legend{float:left;font-size:11px;color:var(--muted);padding:14px 0 0}
+.coord-edit .icon-picker legend small{display:block;white-space:nowrap}
+.coord-edit .icon-picker>div{display:flex;flex-wrap:wrap;gap:4px;grid-template-columns:none}
 .icon-option{position:relative;cursor:pointer}
 .icon-option input{position:absolute;opacity:0;width:1px;height:1px}
 .icon-option>span{display:grid;justify-items:center;gap:1px;width:54px;padding:4px 2px 3px;border:1px solid var(--line);color:var(--ink)}
@@ -63,7 +63,7 @@
   .detail-panel .edit-3col :is(input:not([type=checkbox]):not([type=radio]), select) { height: 32px; padding-top: 0; padding-bottom: 0; line-height: 30px; }
   .edit-3col textarea { min-height: 0; height: 52px; }
   .edit-3col .detail-edit-categories { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-  .edit-3col .detail-edit-categories > :is(:first-child, .icon-picker) { grid-column: 1 / -1; }
+  .edit-3col .detail-edit-categories:not(:has([name=bag_strap])) > :first-child { grid-column: 1 / -1; }
   .edit-3col .edit-purchase { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   /* 실측(cm) 네 칸과 기준 옷 표시 (이슈 #152) */
   .edit-3col .edit-measures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; padding: 0; border: 0; }

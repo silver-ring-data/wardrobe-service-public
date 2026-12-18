@@ -547,13 +547,14 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .press-edit.edit-3col .edit-col + .edit-col { border-left: 0; padding-left: 0; }
 .press-edit.edit-3col .detail-edit-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
 .press-edit.edit-3col .detail-edit-categories > :first-child { grid-column: auto; }
-.press-edit .detail-edit-categories .icon-picker { grid-column: 1 / -1; }
 .press-edit.edit-3col .edit-purchase { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .press-edit .attr-body > .edit-actions { justify-self: end; }
 .info-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0; border: 1px solid var(--line); background: var(--white); padding: 10px 14px 12px; min-width: 0; }
 .info-block > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; color: var(--ink); }
 .info-block > legend small { margin-left: 8px; font-size: 10px; color: var(--muted); }
 :is(.info-block, .tab-info) > .field { display: grid; gap: 3px; font-size: 10px; color: var(--muted); }
+/* 크로스백의 끈 칸은 분류 세 칸과 한 줄에 둔다 */
+:is(.info-block .tab-info, .press-edit.edit-3col .detail-edit-categories):has([name=bag_strap]) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .info-options { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
 /* 옷 정보 탭 (AttrTabBar): 옷장 중분류 탭과 같은 글자 탭을 서식 위 왼쪽에 두고, 고른 탭만 상단 메뉴(대분류)와 같은 곧은 1px 밑줄을 긋는다.
    고른 탭의 칸만 보이고, 감춘 칸도 함께 저장된다 */
