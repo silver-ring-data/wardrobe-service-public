@@ -12,13 +12,14 @@ import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
-import { shotRows, type Dept, type Result, type ShotOpt } from './ConsultParts';
+import { shotRows, shotTabs, type Dept, type Result, type ShotOpt } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');
 
 const DEPT_OF: Partial<Record<JobView['kind'], Dept>> = { outfit: 'atelier', look_image: 'studio', purchase: 'private', compare: 'private', pressing: 'pressing' };
 
+type ShotTabs = ReturnType<typeof shotTabs>;
 const SEOUL = 'Asia/Seoul';
 /** 말풍선 시각 (서버와 브라우저가 같은 값을 그리도록 시간대를 정해 둔다) */
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('ko-KR', { timeZone: SEOUL, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -118,19 +119,19 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
   const rows: AskRow[] = (() => {
     switch (j.kind) {
       case 'outfit': return i.mode === 'review'
-        ? [['코디', str(i.title)], ['요청', str(i.request)]]
-        : [['요청', str(i.request)], ['기준 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : '']];
+        ? [['코디', str(i.title)], ['요청 사항', str(i.request)]]
+        : [['넣을 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ['요청 사항', str(i.request)]];
       case 'look_image': return [
-        ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['메모', str(i.memo)],
+        ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['요청 사항', str(i.memo)],
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),
       ];
       case 'purchase': if (i.appeal) return [['이전 의견', (i.appeal as Appeal).headline], ['상담할 옷', str(i.name)]];
-        return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+        return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
-        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       }
-      case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['요청 사항', str(i.memo)]];
+      case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['옷 사진', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
         : i.mode === 'critique' ? [['입힐 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question)]] : [];
@@ -138,6 +139,20 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
   })();
   return rows.filter(([, v]) => v);
 }
+
+/** 전표 · 의뢰서에 보일 사진: 맡긴 사진(수선은 고치기 전 상품컷도)과 맡긴 내 옷의 번호. 착용컷은 촬영 조건을 탭별로 나눈 것도 */
+function askPics(j: JobView): { pics?: string[]; picIds?: number[]; shot?: ShotTabs } {
+  const i = j.input;
+  const before = j.kind === 'pressing' && i.mode === 'repair' ? str((j.result as PressingResult | null)?.before) || str(i.current) : '';
+  const pics = [...(j.kind === 'compare' ? srcsOf(j) : j.src && j.kind !== 'look_image' ? [j.src] : []), ...(before ? [imgUrl(before)] : [])];
+  const picIds = j.kind === 'outfit' && i.mode !== 'review' ? ids(i.base_ids) : j.kind === 'look_image' || j.kind === 'outfit' || i.mode === 'critique' ? ids(i.item_ids) : [];
+  return { ...(pics.length ? { pics } : {}), ...(picIds.length ? { picIds } : {}), ...(j.kind === 'look_image' ? { shot: shotTabs(shotOptOf(i)) } : {}) };
+}
+/** 저장된 대화에서 이 의뢰를 맡긴 확인 전표(마지막 전표)에 사진을 채운다 */
+const withPics = (msgs: Msg[], j: JobView): Msg[] => {
+  const at = msgs.findLastIndex(m => m.by === 'stylist' && m.step === 'confirm');
+  return msgs.map((m, k) => (k === at ? { ...m, ...askPics(j) } as Msg : m));
+};
 
 /** 기록에서 그 일이 마지막으로 일어난 시각 */
 const logAt = (j: JobView, ev: JobLog['ev']) => (Array.isArray(j.input.log) ? (j.input.log as JobLog[]) : []).findLast(l => l.ev === ev)?.at;
@@ -237,7 +252,7 @@ function storedMsg(m: ConsultMessageRow): Msg {
   const d = m.data as Record<string, unknown>;
   const at = hm(m.created_at);
   if (m.by === 'card') return { by: 'card', at, changes: (d.changes ?? []) as Extract<Msg, { by: 'card' }>['changes'], undone: !!d.undone };
-  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, kept: Array.isArray(d.kept) ? d.kept as [string, AskRow[]][] : undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined, stages: Array.isArray(d.stages) ? d.stages as StageMark[] : undefined };
+  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, groups: Array.isArray(d.groups) ? d.groups as Extract<Msg, { by: 'stylist' }>['groups'] : undefined, kept: Array.isArray(d.kept) ? d.kept as [string, AskRow[]][] : undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined, stages: Array.isArray(d.stages) ? d.stages as StageMark[] : undefined };
   return { by: 'me', at, text: m.text, attach: d.attach as Attach[] | undefined };
 }
 
@@ -255,20 +270,20 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const said = saidOf(j, nameOf);
   const me: Msg = { by: 'me', at: hm(j.created_at), text: said.text, attach: said.attach };
   // 상담에 묻기: 묻기 전까지 저장한 대화가 있으면 다시 만든 「내 말」 대신 그 대화
-  if (saved.length && j.kind === 'question') return [...saved.map(storedMsg), ...talkOf(j, nameOf, []).slice(1).map(m => (m.by === 'dept' ? { ...m, viaSlip: true } : m))];
+  if (saved.length && j.kind === 'question') return [...withPics(saved.map(storedMsg), j), ...talkOf(j, nameOf, []).slice(1).map(m => (m.by === 'dept' ? { ...m, viaSlip: true } : m))];
   if (saved.length) {
     const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
     const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
       ? { ...m, attach: m.attach.map(a => (a.kind === 'photo' || a.pic) && !a.src ? { ...a, src: photos.shift() } : a) } : m);
     const [, dispatch] = talkOf(j, nameOf, []);
-    return [...talk, { ...dispatch, viaSlip: true } as Msg];
+    return [...withPics(talk, j), { ...dispatch, viaSlip: true } as Msg];
   }
   if (j.kind === 'question') {
     // 내 코디 평가 · 옷장 점검은 스타일링 아틀리에가 보고 담당이 편지로 전한다: 의뢰서(준비 중) 뒤에 편지 답장
     const letter: Letter | null = j.input.mode === 'checkup' || j.input.mode === 'critique' ? j.input.mode : null;
     const start = logAt(j, 'start');
     const order: Msg[] = letter ? [{
-      by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: 'atelier', job: j.id, ask: askOf(j, nameOf), letter,
+      by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept: 'atelier', job: j.id, ask: askOf(j, nameOf), ...askPics(j), letter,
       state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done', sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j),
     }] : [];
     if (j.status === 'done' && j.result) {
@@ -296,7 +311,7 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const result = resultOf(j, nameOf);
   const start = logAt(j, 'start');
   const dispatch: Msg = {
-    by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept, job: j.id, ask: askOf(j, nameOf),
+    by: 'dept', at: hm(j.status === 'pending' || j.status === 'running' ? j.created_at : j.updated_at), dept, job: j.id, ask: askOf(j, nameOf), ...askPics(j),
     state: j.status === 'pending' ? 'sent' : j.status === 'running' ? 'working' : 'done',
     sentAt: hm(j.created_at), startAt: start ? hm(start) : undefined, doneAt: doneAt(j), result, repair: j.kind === 'pressing' && j.input.mode === 'repair',
     ...(j.kind === 'purchase' && j.input.appeal ? { fromJob: (j.input.appeal as Appeal).of } : {}),
@@ -319,8 +334,10 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
   const time = (iso: string) => new Date(iso).getTime();
   const past = Array.isArray(j.input.past) ? j.input.past as PastRound[] : [];
   if (!past.length) return [[time(j.created_at), msgsOf(j, nameOf, saved)]];
-  const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['메모', r.fix] : ['방법', '다시 맡기기']]
-    : ([j.kind === 'pressing' ? ['고칠 사진', redoBase(j.input.mode === 'repair', r.how)] : ['방법', r.how === 'continue' ? '지난 사진 다듬기' : '새로 찍기'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+  const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['요청 사항', r.fix] : ['방법', '다시 맡기기']]
+    : ([j.kind === 'pressing' ? ['고칠 사진', redoBase(j.input.mode === 'repair', r.how)] : ['고칠 방법', r.how === 'continue' ? '지난 사진 다듬기' : '새로 찍기'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+  // 이어서 고치는 의뢰서에는 그 사진을 함께 보인다 (상품컷을 처음부터 다시 만들면 이름만)
+  const againPics = (r: PastRound) => r.error == null && typeof r.result.image === 'string' && (j.kind !== 'pressing' || r.how === 'continue') ? [imgUrl(r.result.image)] : undefined;
   const round = (k: number): [number, Msg[]] => {
     const last = k === past.length;
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
@@ -334,7 +351,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
       if (k === 0) return { ...m, result, ...retried };
       // 고른 사진: 새 의뢰가 아니므로 의뢰서 · 진행 말풍선 없이 결과만 그 아래에 둔다
       if (past[k - 1].how === 'use') return { ...m, result, ...retried, viaSlip: true, picked: true, ask: [], sentAt: hm(past[k - 1].again) };
-      return { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), sentAt: hm(past[k - 1].again) };
+      return { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), pics: againPics(past[k - 1]), picIds: undefined, shot: undefined, sentAt: hm(past[k - 1].again) };
     });
     return [time(k === 0 ? j.created_at : past[k - 1].again), k === 0 ? msgs : msgs.filter(m => m.by !== 'me')];
   };
