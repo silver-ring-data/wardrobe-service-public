@@ -69,6 +69,13 @@ export async function ownedDb() {
       if (error || !data) throw new Error(`이 계정의 상담이 아닙니다: ${consultId}`);
       return client.from('consult_messages').insert(rows.map(r => ({ ...r, consult_id: consultId }))).select('id');
     },
+    /** 이 계정의 상담에 있는 말 하나의 data를 바꾼다. 남의 상담이면 실패한다 */
+    async updateMessage(consultId: number, id: number, data: Record<string, unknown>) {
+      writable();
+      const { data: mine, error } = await client.from('consults').select('id').eq('id', consultId).eq('owner', me.id).maybeSingle();
+      if (error || !mine) throw new Error(`이 계정의 상담이 아닙니다: ${consultId}`);
+      return client.from('consult_messages').update({ data }).eq('id', id).eq('consult_id', consultId);
+    },
     /** 새 사진을 둘 경로. folder는 'products/user/'처럼 끝에 /를 붙인 자리다 */
     path: (folder: string, file: string) => `${folder}${me.id}/${file}`,
     files: {

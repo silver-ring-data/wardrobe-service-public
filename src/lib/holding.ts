@@ -8,10 +8,11 @@ import 'server-only';
 // 쌓아 같은 옷으로 판정을 다시 맡길 수 있다.
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
-import { CANDIDATE_PREFIX, candidateItem, candidateItemId, cleanRefs, HOLD_NOTE_MAX, isCandidateId, isHoldStage, type Candidate, type HeldItem, type HoldInfo, type HoldStage } from '@/lib/candidate';
+import { CANDIDATE_PREFIX, candidateItem, candidateItemId, cleanRefs, HOLD_NOTE_MAX, isCandidateId, isHoldStage, swapCandidate, type Candidate, type HeldItem, type HoldInfo, type HoldStage } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 import { appendLog, createJob, getJob, setJobResult, withLog, type PressingResult } from '@/lib/ai-jobs';
+import { readAll, swapInMessages } from '@/lib/consults';
 import { dropStaged } from '@/lib/inbox';
 import { shrinkOriginal } from '@/lib/cut';
 
@@ -250,6 +251,27 @@ async function swapInLooks(jobId: number, next: number | null) {
   }
 }
 
+/**
+ * 지난 의뢰와 대화에 든 찜한 옷을 산 옷의 번호로 바꾼다. 바꾸지 않으면 그 상담의 코디에서 옷이 사라지고, 이어 맡길 때도 빠진다.
+ * 의뢰의 움직인 시각은 그대로 둔다. 옷은 이미 옮겼으므로 실패해도 멈추지 않고 기록만 남긴다
+ */
+async function swapInHistory(h: Held, next: number) {
+  try {
+    const db = await ownedDb();
+    type Row = { id: number; input: Record<string, unknown>; result: Record<string, unknown> | null };
+    // 찜한 옷의 번호는 그 요청 뒤에 맡긴 의뢰에만 나온다
+    const { data, error } = await readAll<Row>((from, to) => db.from('ai_jobs').select('id,input,result').gt('id', h.job_id).order('id').range(from, to));
+    if (error) throw new Error(error.message);
+    for (const j of data) {
+      const input = swapCandidate(j.input, h.job_id, next), result = j.result && swapCandidate(j.result, h.job_id, next);
+      if (!input && !result) continue;
+      const { error: e } = await db.from('ai_jobs').update({ ...(input ? { input } : {}), ...(result ? { result } : {}) }).eq('id', j.id);
+      if (e) throw new Error(e.message);
+    }
+    await swapInMessages(h.job_id, next, h.added_at);
+  } catch (e) { console.error('지난 상담의 찜한 옷을 바꾸지 못했습니다:', e); }
+}
+
 /** 안 살래요: 찜한 옷에서 뺀다. 요청이 남아 있으면 상품컷은 요청과 함께 두고, 요청을 지웠으면 상품컷도 지운다 */
 export async function releaseHeld(jobId: number) {
   const list = await read();
@@ -278,6 +300,7 @@ export async function buyHeld(jobId: number): Promise<number> {
   if (error) { await (await ownedDb()).files.remove([path]); throw new HoldError(archiveMessage('save', '새 옷', error)); }
   await write(list.filter(x => x.job_id !== jobId));
   await swapInLooks(jobId, data.id as number);
+  await swapInHistory(h, data.id as number);
   const { data: job } = await (await ownedDb()).from('ai_jobs').select('id').eq('id', jobId).maybeSingle();
   if (!job) await (await ownedDb()).files.remove([h.image]);
   return data.id as number;

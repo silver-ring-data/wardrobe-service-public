@@ -38,6 +38,14 @@ export const candidateItemId = (jobId: number) => -(CANDIDATE_ID_BASE + jobId);
 export const jobOfCandidate = (id: number) => -id - CANDIDATE_ID_BASE;
 
 export const isCandidateId = (id: number) => id <= -CANDIDATE_ID_BASE;
+/**
+ * 저장된 값(의뢰 · 대화) 속 찜한 옷 번호를 모두 산 옷의 번호로 바꾼다. 목록의 숫자와 글 속 옷 표시({{id}})를 함께 바꾸고,
+ * 그 옷이 없으면 undefined를 돌려준다(저장할 것이 없다)
+ */
+export function swapCandidate<T>(value: T, jobId: number, next: number): T | undefined {
+  const text = JSON.stringify(value) ?? '', swapped = text.replace(new RegExp(`${candidateItemId(jobId)}(?!\\d)`, 'g'), String(next));
+  return swapped === text ? undefined : JSON.parse(swapped) as T;
+}
 
 // ── 찜한 옷의 진행 (src/lib/holding.ts, 이슈 #160) ──────
 /** 고민 중 · 판매자 답 기다림 · 주문함. 주문한 옷이 오면 「샀어요」 또는 「맞지 않았어요」로 끝낸다 */

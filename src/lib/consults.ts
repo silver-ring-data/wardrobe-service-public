@@ -3,6 +3,7 @@ import 'server-only';
 // 컨시어지 상담과 그 대화 (docs/adr/0017). 의뢰(ai_jobs)는 input.consult로 상담을 가리킨다.
 // 표가 아직 없으면(마이그레이션 20261127000000_consults 전) 읽기는 빈 목록, 쓰기는 ConsultStoreMissing을 던진다.
 import { ownedDb } from '@/lib/supabase/owned';
+import { swapCandidate } from '@/lib/candidate';
 
 export type ConsultRow = { id: number; title: string; stylist: unknown; created_at: string; updated_at: string };
 export type ConsultMessageRow = { id: number; consult_id: number; by: 'me' | 'stylist' | 'card'; text: string; data: Record<string, unknown>; job_id: number | null; created_at: string };
@@ -84,6 +85,22 @@ export async function addMessages(consultId: number, msgs: NewMessage[], jobId?:
   if (error) { if (missing(error)) throw new ConsultStoreMissing(); throw new Error(archiveMessage('save', '대화', error)); }
   await touchConsult(consultId);
   return Math.max(...(data ?? []).map(r => r.id as number));
+}
+
+/** 지난 대화에 붙은 찜한 옷(첨부 · 전표 사진)을 산 옷의 번호로 바꾼다. since: 찜한 때 (그 전의 말에는 나오지 않는다) */
+export async function swapInMessages(jobId: number, next: number, since: string) {
+  const db = await ownedDb();
+  const { data: rows, error } = await db.from('consults').select('id').gte('updated_at', since);
+  if (error) throw new Error(error.message);
+  const ids = ((rows ?? []) as { id: number }[]).map(r => r.id);
+  if (!ids.length) return;
+  const { data: msgs, error: e2 } = await readAll<Pick<ConsultMessageRow, 'id' | 'consult_id' | 'data'>>((from, to) => db.messages('id,consult_id,data', ids).gte('created_at', since).order('id').range(from, to));
+  if (e2) throw new Error(e2.message);
+  for (const m of msgs) {
+    const data = swapCandidate(m.data, jobId, next);
+    const e = data && (await db.updateMessage(m.consult_id, m.id, data)).error;
+    if (e) throw new Error(e.message);
+  }
 }
 
 /** 이 상담의 담당 스타일리스트를 바꾼다 (null이면 내 정보의 기본 담당) */
