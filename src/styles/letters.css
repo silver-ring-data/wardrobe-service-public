@@ -537,8 +537,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-faces-row img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: var(--paper); }
 .shot-faces-row small { font-size: 9.5px; color: var(--ink); text-align: center; }
 .shot-faces-empty { padding-top: 5px; font-size: 11.5px; line-height: 1.6; color: var(--muted); }
-/* 지난 촬영 조건 (촬영 조건 물음): 옷 정보 요약처럼 탭별 열 */
-.quick .shot-last { flex: 1 1 100%; display: grid; gap: 8px; margin: 0 0 4px; padding: 12px 14px; border: 1px solid var(--line); background: var(--white); }
+/* 지난 촬영 조건 · 상담에서 파악한 옷 정보: 탭별 열. 답한 뒤에도 말풍선에 남는다 */
+.msg-stylist .shot-last { display: grid; gap: 8px; margin: 10px 0 4px; padding: 12px 14px; border: 1px solid var(--line); background: var(--white); }
 /* 옷 정보 · 정보 수정 서식이 든 말풍선은 대화 칸 폭을 다 쓴다 */
 .consult-final .msg-stylist .bubble:has(.info-form, .press-edit-inline) { max-width: 100%; }
 .press-edit-inline { margin-top: 10px; }
@@ -587,7 +587,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .info-sum:has(> section:nth-child(4)) dl > div { grid-template-columns: 44px minmax(0, 1fr); }
 .info-sum h4 { margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--line); font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: .04em; }
 .info-sum dl { margin: 0; display: grid; gap: 6px; }
-.info-sum dl > div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.info-sum dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; font-size: 13px; }
 .info-sum dt { color: var(--muted); }
 .info-sum dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .info-sum span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
@@ -850,7 +850,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .photo-look .shot-title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; }
 .photo-look .shot-title b { font-weight: 500; }
-:is(.photo-look, .press-look, .slip-look, .shot-last) .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
+:is(.photo-look, .press-look, .slip-look) .shot-side-title { margin: 0; padding-bottom: 6px; border-bottom: 1px solid var(--ink); font-size: 10px; font-weight: 500; letter-spacing: .14em; color: var(--muted); }
 .photo-look .shot-items { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 0; list-style: none; scrollbar-width: thin; }
 .shot-items li { border-bottom: 1px solid var(--line); }
 .shot-items button { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; }
@@ -1092,12 +1092,23 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 /* 줄 안의 서식(옷 정보 · 보드 · 입을 자리 · 가격)은 한 줄을 다 쓰고, 다른 요청은 그 아래로 */
 .consult-final .quick { align-items: center; }
 .consult-final .quick > :is(form, .base-form, .scene-quick, .prod-quick) { flex: 1 1 100%; }
-/* 답 버튼만 있는 물음(답한 뒤 흐리게 남는 줄, 확인 전표, 결과 뒤의 이어 묻기 포함)은 시험 답지처럼 세로로 늘어놓고 ①②로 번호를 단다. 서식 · 보드가 섞인 줄은 그대로 둔다 */
+/* 답 버튼은 어느 물음에서나 시험 답지처럼 세로로 늘어놓고 ①②로 번호를 단다 (새로 만드는 .quick 줄도 저절로 따른다).
+   보드 · 가격 칸에 딸린 버튼도 같고, 서식 안의 칩(날짜 · 행사 · 기장)과 저장 버튼만 그대로 둔다 */
 @counter-style answer-circled { system: fixed; symbols: '①' '②' '③' '④' '⑤' '⑥' '⑦' '⑧' '⑨' '⑩' '⑪' '⑫' '⑬' '⑭' '⑮'; suffix: ' '; }
-.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: fit-content; counter-reset: answer; }
-.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button { text-align: left; }
-.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
-.consult-final .quick:is([data-step]:not(:has(> :not(button))), [data-past], [data-act]) > button.slip-primary::before { color: inherit; }
+.consult-final .quick:is(:not(:has(> :not(button))), [data-past], [data-act]) { flex-direction: column; flex-wrap: nowrap; align-items: stretch; width: fit-content; counter-reset: answer; }
+.consult-final .quick:is(:not(:has(> :not(button))), [data-past], [data-act]) > button { text-align: left; }
+.consult-final .quick:is(:not(:has(> :not(button))), [data-past], [data-act]) > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
+.consult-final .quick:is(:not(:has(> :not(button))), [data-past], [data-act]) > button.slip-primary::before { color: inherit; }
+.consult-final .quick:has(> :is(.base-form, .prod-quick)) { flex-direction: column; flex-wrap: nowrap; align-items: flex-start; counter-reset: answer; }
+.consult-final .quick > :is(.base-form, .prod-quick) { flex: none; width: 100%; }
+.consult-final .quick > .base-form:not(:has(.book-pick)) { width: fit-content; }
+.consult-final .quick :is(.base-dock, .base-done) { display: flex; flex-direction: column; align-items: stretch; gap: 8px; width: fit-content; min-width: 100%; }
+.consult-final .quick .base-form:has(.book-pick) .base-done { min-width: 0; }
+.consult-final .quick .prod-quick { display: grid; grid-template-columns: repeat(2, max-content); justify-items: start; }
+.consult-final .quick .prod-quick.cand-notes { grid-template-columns: max-content; }
+.consult-final .quick .prod-quick > button { grid-column: 1 / -1; justify-self: start; }
+.consult-final .quick:has(> :is(.base-form, .prod-quick)) > button, .consult-final .quick :is(.base-dock, .base-done, .prod-quick) > button { text-align: left; }
+.consult-final .quick:has(> :is(.base-form, .prod-quick)) > button::before, .consult-final .quick :is(.base-dock, .base-done, .prod-quick) > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; color: var(--wood); }
 
 /* 부서 답장: 작은 서명 → 코멘트 말풍선 → 제안서 카드(사진 | 작업실 · 명조 이름 · 자세히 보기). 명조는 상담 제목과 제안서 이름에만 */
 /* 부서 답장의 말한 이: M 동그라미와 같은 크기 · 자리 */
@@ -1126,7 +1137,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .slip-step .slip-pics img { width: 120px; height: 120px; object-fit: contain; border: 0; }
 .slip-step .slip-value { line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
 .slip-step .slip-pics + .slip-value { font-size: 11px; color: var(--muted); }
-.slip-step .info-sum dl > div { grid-template-columns: 76px minmax(0, 1fr); }
 .slip-step dl { margin: 0; display: grid; gap: 6px; }
 .slip-step dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; }
 .slip-step dt { color: var(--muted); }

@@ -495,6 +495,7 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
 export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
 /**
  * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.
+ * candidate는 예전 상담과 찜 준비의 결과에만 있다(2026-12-19부터 구매 상담은 상품컷을 만들지 않는다).
  * 예전 결과에는 pair_ids(같이 입을 옷 목록)만 있다.
  */
 export type PurchaseResult = {
@@ -502,6 +503,9 @@ export type PurchaseResult = {
   verdict: Verdict; headline: string; reason: string;
   duplicates: Duplicate[];
   pair_ids: number[];
+  /** 상담에서 파악한 구매 옵션 · 속성. 찜하거나 살 때 옷 추가의 옷 정보를 채운다 (예전 결과에는 없다) */
+  option?: string;
+  attrs?: Record<string, string>;
   candidate?: Candidate;
   looks?: CandidateLook[];
   /** 구매 전 확인할 것: 판매자에게 그대로 물을 수 있는 문장 (이슈 #152, 예전 결과에는 없다) */
@@ -514,6 +518,11 @@ const cleanChecks = (raw: unknown): { checks?: string[] } => {
   return checks.length ? { checks } : {};
 };
 
+/** 작업자가 보낸 속성에서 글자 값만 남긴다 */
+const textAttrs = (raw: unknown): Record<string, string> => Object.fromEntries(Object.entries((raw ?? {}) as Record<string, unknown>)
+  .filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && typeof v === 'string' && v.trim()).slice(0, 30)
+  .map(([k, v]) => [k, str(v, 80)]));
+
 /** 작업자가 만든 후보 옷 상품컷 정보를 확인한다. 형식이 맞지 않으면 버린다 (화면은 코디 보드 대신 원본 사진을 보여 준다) */
 export function cleanCandidate(raw: unknown): Candidate | undefined {
   const o = (raw ?? null) as Record<string, unknown> | null;
@@ -523,9 +532,7 @@ export function cleanCandidate(raw: unknown): Candidate | undefined {
   const n = (v: unknown, max = 1) => typeof v === 'number' && v >= 0 && v <= max;
   const bounds = b && n(b.x) && n(b.y) && n(b.w) && n(b.h) && n(b.aspect, 20)
     ? { x: b.x as number, y: b.y as number, w: b.w as number, h: b.h as number, aspect: b.aspect as number } : null;
-  const attrs = Object.fromEntries(Object.entries((o.attrs ?? {}) as Record<string, unknown>)
-    .filter(([k, v]) => /^[a-z_]{2,20}$/.test(k) && typeof v === 'string' && v.trim()).slice(0, 30)
-    .map(([k, v]) => [k, str(v, 80)]));
+  const attrs = textAttrs(o.attrs);
   return { name: str(o.name, 100) || '후보 옷', seg: o.seg as Seg, subtype: str(o.subtype, 20), image: o.image, bounds, attrs };
 }
 
@@ -574,6 +581,7 @@ export function cleanPurchase(raw: unknown, owned: Item[], broken: string[] = []
     name: str(o.name, 100), seg: str(o.seg, 20), subtype: str(o.subtype, 20),
     verdict: verdictOf(o.verdict), headline: str(o.headline, 60), reason: str(o.reason, 600),
     duplicates: cleanDuplicates(o.duplicates, ids), pair_ids,
+    ...(o.option ? { option: str(o.option, 100) } : {}), ...(o.attrs ? { attrs: textAttrs(o.attrs) } : {}),
     ...(candidate ? { candidate } : {}), ...(looks.length ? { looks } : {}), ...cleanChecks(o.checks),
   };
 }

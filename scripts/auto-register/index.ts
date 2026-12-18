@@ -1124,24 +1124,6 @@ async function uploadFile(jobId: number, file: string, folder: 'looks' | 'models
   return await (await api(`/api/worker/jobs/${jobId}/upload`, { method: 'POST', body: form })).json() as { path: string; bounds?: unknown };
 }
 
-/**
- * 후보 옷 상품컷을 만들어 올린다 (옷 등록과 같은 규칙). 만들지 못하면 null을 돌려주고,
- * 그때 화면은 코디 보드 대신 원본 사진을 보여 준다.
- */
-async function candidateCut(jobId: number, a: Analysis, photo: string, memo: string | undefined, work: string) {
-  try {
-    const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo };
-    const { cut, problems } = await makeCut(piece, photo, work);
-    if (!cut) { log(`  후보 옷 상품컷을 만들지 못해 원본 사진으로 둡니다: ${problems.join(' / ')}`); return null; }
-    const { path: image, bounds } = await uploadFile(jobId, cut, 'candidates');
-    const attrs = Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes'));
-    return { name: a.name, seg: a.seg, subtype: a.subtype, image, bounds, attrs };
-  } catch (e) {
-    log(`  후보 옷 상품컷 실패, 원본 사진으로 둡니다: ${e instanceof Error ? e.message : e}`);
-    return null;
-  }
-}
-
 /** 사진 한 장을 받아 둔다 (작업 입력 사진 또는 Storage 경로) */
 async function savePhoto(res: Response, dest: string): Promise<string> {
   const file = dest + (EXT[res.headers.get('content-type') || ''] || '.jpg');
@@ -1550,15 +1532,6 @@ async function runJob(job: Job) {
       for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
       const { items, style, body } = await wardrobe(true);
       const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style, body), photos, COMPARE_SCHEMA, work, 'compare');
-      // 고른 후보만 상품컷을 만든다 (후보마다 만들면 이미지 한도를 많이 쓴다)
-      const picked = photos[result.pick];
-      if (picked) {
-        const c = (job.input.candidates ?? [])[result.pick];
-        const a = await codexJson<Analysis>(analysisPrompt({ name: c?.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: c?.source_url || null }),
-          [picked], ANALYSIS_SCHEMA, work, 'analysis');
-        const candidate = a.review_reason.trim() ? null : await candidateCut(job.id, a, picked, undefined, work);
-        if (candidate) result.candidate = candidate;
-      }
       await post({ action: 'done', kind: 'compare', result });
       log(`작업 #${job.id} 완료: ${result.headline}`);
       return;
@@ -1584,7 +1557,7 @@ async function runJob(job: Job) {
     log(`작업 #${job.id} 살까 말까 시작`);
     if (!job.has_image) throw new Error('사진이 없는 요청이에요. 사진을 넣어 다시 요청해 주세요.');
     const photo = await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo'));
-    // 옷 등록과 같은 분석으로 종류·속성·디테일을 정한 뒤, 판단과 코디를 받고, 후보 옷 상품컷을 만든다
+    // 옷 등록과 같은 분석으로 종류·속성·디테일을 정한 뒤, 판단과 코디를 받는다. 상품컷은 만들지 않는다(찜하거나 살 때 옷 추가로 만든다)
     log('  분석');
     const a = await codexJson<Analysis>(analysisPrompt({ name: job.input.name || '상품컷 대기 중인 옷', option: '', attrs: job.input.memo ? { notes: job.input.memo } : {}, source_url: job.input.source_url || null }),
       [photo], ANALYSIS_SCHEMA, work, 'analysis');
@@ -1592,10 +1565,7 @@ async function runJob(job: Job) {
     const { items, style, body } = await wardrobe(true);
     log('  판단·코디');
     const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body), [photo], PURCHASE_SCHEMA, work, 'purchase');
-    // 찜한 옷에서 다시 맡긴 판정은 이미 상품컷이 있어 다시 만들지 않는다
-    // 이의로 다시 본 판정도 상품컷을 만들지 않는다 (찜할 때 만든다)
-    const candidate = job.input.held_from || job.input.appeal ? null : await candidateCut(job.id, a, photo, job.input.memo, work);
-    const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, ...(candidate ? { candidate } : {}) };
+    const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, option: a.option, attrs: Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes')) };
     await post({ action: 'done', kind: 'purchase', result });
     log(`작업 #${job.id} 완료: ${judged.headline}`);
   } catch (e) {

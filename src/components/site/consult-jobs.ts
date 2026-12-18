@@ -107,6 +107,9 @@ const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u
 /** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
 const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
 /** 비교 후보처럼 사진이 여러 장인 요청의 사진 주소 (목록이 채운 srcs, 없으면 input.images) */
+/** 상담에서 파악한 옷 정보 (분류를 모르면 두지 않는다) */
+const seedOf = (seg?: string, subtype?: string, option?: string, attrs?: Record<string, string | undefined>) => seg && subtype
+  ? { info: { seg, subtype, ...(option ? { option } : {}), ...(attrs ? { attrs: Object.fromEntries(Object.entries(attrs).filter((e): e is [string, string] => !!e[1] && e[0] !== 'notes' && e[0] !== 'subtype')) } : {}) } } : {};
 const srcsOf = (j: JobView) => j.srcs ?? (Array.isArray(j.input.images) ? (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : []);
 
 /** 맡긴 조건 (의뢰서의 행) */
@@ -179,14 +182,14 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       return {
         type: 'verdict', name: r.name || str(i.name) || '보내 주신 옷', src: j.src ?? (r.candidate ? imgUrl(r.candidate.image) : ''), verdict: r.verdict,
         headline: r.headline, reason: plainMarks(r.reason, nameOf), dups: (r.duplicates ?? []).map(d => ({ id: d.id, why: d.why })),
-        url: str(i.source_url) || undefined, ...(r.checks?.length ? { checks: r.checks } : {}),
+        url: str(i.source_url) || undefined, ...seedOf(r.seg, r.subtype, r.option, r.attrs ?? r.candidate?.attrs), ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
     case 'compare': {
       const r = j.result as CompareResult;
       return {
         type: 'compare', headline: r.headline, reason: plainMarks(r.reason, nameOf), pick: r.pick,
-        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id), dupWhy: (o.duplicates ?? []).map(d => d.why) })),
+        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id), dupWhy: (o.duplicates ?? []).map(d => d.why), ...seedOf(o.seg, o.subtype) })),
         ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
@@ -234,7 +237,7 @@ function storedMsg(m: ConsultMessageRow): Msg {
   const d = m.data as Record<string, unknown>;
   const at = hm(m.created_at);
   if (m.by === 'card') return { by: 'card', at, changes: (d.changes ?? []) as Extract<Msg, { by: 'card' }>['changes'], undone: !!d.undone };
-  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined, stages: Array.isArray(d.stages) ? d.stages as StageMark[] : undefined };
+  if (m.by === 'stylist') return { by: 'stylist', at, text: m.text, points: d.points as string[] | undefined, rows: d.rows as AskRow[] | undefined, kept: Array.isArray(d.kept) ? d.kept as [string, AskRow[]][] : undefined, step: d.step as 'confirm' | undefined, sentAt: d.sentAt as string | undefined, fromJob: typeof d.fromJob === 'number' ? d.fromJob : undefined, intent: d.intent === 'bought' || d.intent === 'hold' ? d.intent : undefined, menu: typeof d.menu === 'string' ? d.menu : undefined, picks: isPicks(d.picks) ? d.picks : undefined, stages: Array.isArray(d.stages) ? d.stages as StageMark[] : undefined };
   return { by: 'me', at, text: m.text, attach: d.attach as Attach[] | undefined };
 }
 

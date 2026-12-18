@@ -50,8 +50,8 @@ export type Result =
   /** 착용컷 비교: 코디나 배경을 달리해 여러 장을 찍고 나란히 견준다. pick은 포토 스튜디오가 더 낫다고 본 장 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[] }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[] }
-  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[] }[]; checks?: string[] }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[]; info?: InfoSeed }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; info?: InfoSeed }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   /** ended: 작업 그만두기로 마친 결과. redone: 더는 고를 수 없는 지난 결과. used가 함께 있으면 다시 맡긴 것이 아니라 사진을 그대로 쓰기로 고른 것이다 */
@@ -724,34 +724,45 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
  * rows는 확인 전표에 한 행씩 보일 [항목, 값], memo는 프레싱 룸에 전할 말(옷 기록에도 남는다)
  */
 export type InfoValues = { name: string; option: string; memo: string; shop: string; bought: string; seg: string; subtype: string; attrs: Record<string, string>; rows: [string, string][] };
+/** 구매 상담에서 파악한 옷 정보 (옷 추가의 옷 정보를 이 값으로 채워 보여 준다). 비교 상담은 분류만 안다 */
+export type InfoSeed = { seg: string; subtype: string; option?: string; attrs?: Record<string, string> };
+
+/** 확인 전표에 보일 [항목, 값]을 채운다 */
+export const withInfoRows = (v: Omit<InfoValues, 'rows'>): InfoValues => {
+  const labels = new Map(attrLabels(v.seg as Seg, v.subtype));
+  const rows = ([
+    ['이름', v.name], ['분류', v.subtype ? [cat(v.seg as Seg)?.[1], v.subtype].join(' · ') : ''], ['색상 · 사이즈', v.option],
+    ['구매 사이즈', v.attrs.purchase_size ?? ''], ['마켓', v.shop], ['구매일', v.bought],
+    ...Object.entries(v.attrs).filter(([k]) => k !== 'purchase_size').map(([k, x]): [string, string] => [labels.get(k) ?? k, x]),
+  ] as [string, string][]).filter(([, x]) => x);
+  return { ...v, rows };
+};
+/** 말풍선 · 전표에 보일 한 줄 */
+export const infoSum = (v: InfoValues) => [...v.rows.map(([k, x]) => `${k} ${x}`), v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · ');
 
 /**
  * 새 옷 정보. 위 블록은 옷 정보(이름 · 분류 · 색상 · 구매 정보, 펼치면 색 · 소재 · 스타일),
- * 아래 블록은 프레싱 룸에 전할 말. 비워 둔 칸은 프레싱 룸이 사진을 보고 채운다
+ * 아래 블록은 프레싱 룸에 전할 말. 비워 둔 칸은 프레싱 룸이 사진을 보고 채운다. init이 있으면 그 값으로 채워 고치게 한다
  */
-export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: string, values: InfoValues) => void }) {
-  const [category, setCategory] = useState<{ seg: Seg; subtype: string }>({ seg: 'outer', subtype: '' });
+export function InfoForm({ shop, init, onDone }: { shop?: string; init?: InfoValues; onDone: (summary: string, values: InfoValues) => void }) {
+  const [category, setCategory] = useState<{ seg: Seg; subtype: string }>({ seg: (init?.seg || 'outer') as Seg, subtype: init?.subtype ?? '' });
   const [tab, setTab] = useState<AttrTab>('info');
-  const draft = { id: 0, seg: category.seg, name: '', option: '', attrs: { subtype: category.subtype } } as unknown as Item;
+  // 대분류를 바꾸면 처음 값은 그 옷에 맞지 않으므로 쓰지 않는다
+  const a = init && init.seg === category.seg ? init.attrs : {};
+  const draft = { id: 0, seg: category.seg, name: '', option: '', attrs: { ...a, subtype: category.subtype } } as unknown as Item;
   const done = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     const t = (k: string) => String(d.get(k) || '').trim();
     // 고른 칸만 남긴다. 분류는 소분류까지 골랐을 때만 넘긴다 (처음 보이는 층은 고른 값이 아니다)
-    const attrs = Object.fromEntries(Object.entries({ ...readAttrColumns(d, draft), purchase_size: t('purchase_size') }).filter(([, x]) => x));
+    const attrs = Object.fromEntries(Object.entries({ ...a, ...readAttrColumns(d, draft), purchase_size: t('purchase_size') }).filter(([, x]) => x));
     const picked = !!category.subtype;
-    const v: InfoValues = {
-      name: t('name'), option: t('option'), memo: t('memo'), shop: t('shop'), bought: t('bought_at'),
-      seg: picked ? category.seg : '', subtype: picked ? category.subtype : '', attrs, rows: [],
-    };
-    const labels = new Map(attrLabels(category.seg, category.subtype));
-    v.rows = ([
-      ['이름', v.name], ['분류', picked ? [cat(category.seg)?.[1], category.subtype].join(' · ') : ''], ['색상 · 사이즈', v.option],
-      ['구매 사이즈', attrs.purchase_size ?? ''], ['마켓', v.shop], ['구매일', v.bought],
-      ...Object.entries(attrs).filter(([k]) => k !== 'purchase_size').map(([k, x]): [string, string] => [labels.get(k) ?? k, x]),
-    ] as [string, string][]).filter(([, x]) => x);
+    const v = withInfoRows({
+      name: t('name'), option: t('option'), memo: init?.memo ?? '', shop: t('shop'), bought: t('bought_at'),
+      seg: picked ? category.seg : '', subtype: picked ? category.subtype : '', attrs,
+    });
     if (!v.rows.length) return;
-    onDone([...v.rows.map(([k, x]) => `${k} ${x}`), v.memo && `전할 말: ${v.memo}`].filter(Boolean).join(' · '), v);
+    onDone(infoSum(v), v);
   };
   return (
     <form className="opt-form info-form" onSubmit={done}>
@@ -760,16 +771,16 @@ export function InfoForm({ shop, onDone }: { shop?: string; onDone: (summary: st
       <AttrTabBar tab={tab} onTab={setTab} />
       <fieldset className="info-block attr-body" aria-label="옷 정보">
         <div className="tab-info">
-        <label className="wide">이름<input name="name" maxLength={100} placeholder="예: 아이보리 리브 니트" /></label>
-        <CategoryFields onChange={(seg, subtype) => setCategory({ seg, subtype })} />
+        <label className="wide">이름<input name="name" maxLength={100} defaultValue={init?.name} placeholder="예: 아이보리 리브 니트" /></label>
+        <CategoryFields initialSeg={init?.seg ? init.seg as Seg : undefined} initialSubtype={init?.subtype} initialStrap={init?.attrs.bag_strap} onChange={(seg, subtype) => setCategory({ seg, subtype })} />
         <div className="info-options">
-          <label>색상 · 사이즈<input name="option" maxLength={100} placeholder="예: 아이보리 / FREE" /></label>
-          <label>구매 사이즈<input name="purchase_size" maxLength={60} /></label>
-          <label>마켓<input name="shop" maxLength={100} defaultValue={shop ?? ''} /></label>
-          <label>구매일<input type="date" name="bought_at" /></label>
+          <label>색상 · 사이즈<input name="option" maxLength={100} defaultValue={init?.option} placeholder="예: 아이보리 / FREE" /></label>
+          <label>구매 사이즈<input name="purchase_size" maxLength={60} defaultValue={init?.attrs.purchase_size} /></label>
+          <label>마켓<input name="shop" maxLength={100} defaultValue={init?.shop ?? shop ?? ''} /></label>
+          <label>구매일<input type="date" name="bought_at" defaultValue={init?.bought} /></label>
         </div>
         </div>
-        <div className="wide info-more edit-3col" key={category.seg + category.subtype}><AttrColumns it={draft} a={{}} toast={() => {}} /></div>
+        <div className="wide info-more edit-3col" key={category.seg + category.subtype}><AttrColumns it={draft} a={a} toast={() => {}} /></div>
       </fieldset>
       </div>
       {/* 프레싱 룸에 전할 말은 여기서 받지 않고 마지막 물음(etc)에서 한 번에 받는다 (2026-12-16 주인) */}

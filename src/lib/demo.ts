@@ -81,7 +81,7 @@ const candidateOf = (v: unknown) => (v ? { candidate: { ...pick(v, ['name', 'seg
 const RESULT: Partial<Record<AiJob['kind'], (r: Obj) => Obj>> = {
   outfit: r => ({ looks: looksOf(r.looks) }),
   look_image: r => ({ ...pick(r, ['image', 'comment', 'item_ids', 'look_id']), ...(r.extras ? { extras: cleanExtras(r.extras) } : {}) }),
-  purchase: r => ({ ...pick(r, ['name', 'seg', 'subtype', 'verdict', 'headline', 'reason', 'pair_ids', 'checks']), duplicates: dupsOf(r.duplicates), ...candidateOf(r.candidate), ...(r.looks ? { looks: looksOf(r.looks) } : {}) }),
+  purchase: r => ({ ...pick(r, ['name', 'seg', 'subtype', 'option', 'verdict', 'headline', 'reason', 'pair_ids', 'checks']), ...(r.attrs ? { attrs: pick(r.attrs, ATTRS) } : {}), duplicates: dupsOf(r.duplicates), ...candidateOf(r.candidate), ...(r.looks ? { looks: looksOf(r.looks) } : {}) }),
   compare: r => ({ ...pick(r, ['pick', 'headline', 'reason', 'checks']), options: list(r.options).map(o => ({ ...pick(o, ['name', 'seg', 'subtype', 'verdict', 'why']), duplicates: dupsOf(o.duplicates) })), ...candidateOf(r.candidate), ...(r.looks ? { looks: looksOf(r.looks) } : {}) }),
   question: r => ({
     ...pick(r, ['answer', 'points', 'item_ids']), ...(r.review ? { review: pick(r.review, ['good', 'improve', 'etc']) } : {}),
