@@ -383,7 +383,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (!j.ok) { toast(j.error); return false; }
     patchHold(it.id, { judging: j.id });
     announceJobs();
-    toast('다시 판정을 맡겼어요. 컨시어지 103 프라이빗 상담실에서 처음 상담에 이어 보실 수 있어요.');
+    toast('다시 상담을 맡겼어요. 컨시어지 103 프라이빗 상담실에서 처음 상담에 이어 보실 수 있어요.');
     return true;
   };
   const reportMisfit = async (it: Item, report: MisfitReport) => {

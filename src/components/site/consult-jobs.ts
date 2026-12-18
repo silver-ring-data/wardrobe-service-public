@@ -62,7 +62,7 @@ function titleOf(j: JobView): string {
       return occ ? `${occ} 코디 상담` : req ? clip(req, 16) : '코디 상담';
     }
     case 'look_image': return `${str(i.title) || '코디'} 착용컷`;
-    case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 판정` : `${str(i.name) || '옷'} 구매 상담`;
+    case 'purchase': return i.held_from ? `${str(i.name) || '옷'} 다시 상담` : `${str(i.name) || '옷'} 구매 상담`;
     case 'compare': return `후보 ${Array.isArray(i.candidates) ? i.candidates.length : ''}개 구매 상담`.replace('  ', ' ');
     case 'pressing': return i.mode === 'repair' ? `${str(i.name) || '옷'} 수선` : `${str(i.name) || '옷'} 추가`;
     default: return i.mode === 'checkup' ? '옷장 점검' : '물어보기';
@@ -102,7 +102,7 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
 /** 옷장 점검을 맡기는 내 말 (리허설은 이 말로 예시 답을 고른다) */
 export const CHECKUP_SAID = '옷장을 봐 주세요.';
 /** 판정에 이의를 낸 말 (내 말풍선) */
-export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 판단해 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
+export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 봐 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
 const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
@@ -121,8 +121,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['나머지', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['메모', str(i.memo)],
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),
       ];
-      case 'purchase': if (i.appeal) return [['다시 볼 판정', (i.appeal as Appeal).headline], ['판정할 옷', str(i.name)]];
-        return [['판정할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+      case 'purchase': if (i.appeal) return [['이전 의견', (i.appeal as Appeal).headline], ['상담할 옷', str(i.name)]];
+        return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
         return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['메모', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
@@ -317,7 +317,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
   const past = Array.isArray(j.input.past) ? j.input.past as PastRound[] : [];
   if (!past.length) return [[time(j.created_at), msgsOf(j, nameOf, saved)]];
   const again = (r: PastRound): AskRow[] => r.error != null ? [r.fix ? ['메모', r.fix] : ['방법', '다시 맡기기']]
-    : ([j.kind === 'pressing' ? ['고칠 사진', redoBase(j.input.mode === 'repair', r.how)] : ['방법', r.how === 'continue' ? '지난 사진에서 이어서' : '처음부터 다시'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
+    : ([j.kind === 'pressing' ? ['고칠 사진', redoBase(j.input.mode === 'repair', r.how)] : ['방법', r.how === 'continue' ? '지난 사진 다듬기' : '새로 찍기'], ['고칠 점', r.fix.replace(/\n/g, ' · ')]] as AskRow[]).filter(([, v]) => v);
   const round = (k: number): [number, Msg[]] => {
     const last = k === past.length;
     const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };

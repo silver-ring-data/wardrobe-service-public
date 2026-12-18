@@ -57,7 +57,7 @@ export type Result =
   /** redone: 더는 고를 수 없는 지난 결과. used가 함께 있으면 다시 맡긴 것이 아니라 사진을 그대로 쓰기로 고른 것이다 */
   | { type: 'review'; of: 'photo' | 'product'; title: string; attempts: { src: string; problems: string[] }[]; redone?: boolean; used?: boolean };
 
-export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '판정', compare: '비교', product: '상품컷', review: '확인 필요' };
+export const KIND_NAME: Record<Result['type'], string> = { look: '코디', photo: '착용컷', shots: '착용컷 비교', verdict: '구매 의견', compare: '비교', product: '상품컷', review: '확인 필요' };
 export const resultTitle = (r: Result) =>
   r.type === 'look' ? r.looks[0].title + (r.looks.length > 1 ? ` 외 ${r.looks.length - 1}벌` : '')
   : r.type === 'verdict' ? r.name : r.type === 'compare' ? r.options[r.pick].name : r.type === 'shots' ? `${r.title} ${r.shots.length}장` : r.title;
@@ -96,8 +96,8 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 찍었어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 찜한 옷으로 진열해 두었어요.', '아직 사지 않은 옷이라 옷장의 찜한 옷에서 보실 수 있어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
-  : r.used ? ['검수 기준에 조금 못 미쳤지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['검수 기준에 조금 못 미쳐 다시 맡기신 사진이에요.'] : ['검수 기준에 조금 못 미쳤어요.', '사진이 괜찮으시면 그대로 쓰세요.', '거의 마음에 드시면 고칠 점만 골라 맡겨 주세요.'];
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
 export type Next = { label: string; run: () => void; done?: string; disabled?: boolean };
@@ -328,7 +328,7 @@ function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: str
       {onSend && <span className="check-answers"><input value={ans[i] === '모르겠어요' ? '' : ans[i] ?? ''} maxLength={80} disabled={sent} placeholder="답 적기" aria-label={c + ' 답'} onChange={e => setAns(x => { const v = e.target.value; const { [i]: _drop, ...rest } = x; void _drop; return v.trim() ? { ...x, [i]: v } : rest; })} />
         <button type="button" aria-pressed={ans[i] === '모르겠어요'} disabled={sent} onClick={() => setAns(x => ({ ...x, [i]: '모르겠어요' }))}>모르겠어요</button></span>}
     </li>)}</ul>
-    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`- ${c}: ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답 보내고 다시 봐 달라기${n ? ` (${n})` : ''}`}</button>}
+    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`- ${c}: ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답변을 보낼게요${n ? ` (${n})` : ''}`}</button>}
   </div>;
 }
 
@@ -344,8 +344,8 @@ export function AppealForm({ dups, items, onSend, onCancel }: { dups: { id: numb
         {shown.map(d => <label key={d.id}><input type="checkbox" checked={no.includes(d.id)} onChange={() => setNo(xs => xs.includes(d.id) ? xs.filter(x => x !== d.id) : [...xs, d.id])} />
           <img src={items[d.id].img} alt="" /><span>{nameOf(d.id, items)}</span></label>)}
       </fieldset>}
-      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="이의의 까닭" placeholder="다르게 보시는 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
-      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 판단받기'}</button>
+      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder="다르게 보시는 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
+      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button>
         <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
     </form>
   );
@@ -397,13 +397,11 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
     // 상품컷 결과와 같이 만든 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-18).
     // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
     <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.used ? '그대로 씀' : r.redone ? '다시 맡김' : '확인 필요'}</em></>}
-      below={!r.redone && <div className="quick decide" data-step="confirm">
-        <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고른 점 고쳐 이어서 맡기기</button>
-        <span className="slip-opts">
-          <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진 그대로 쓰기</button>
-          <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>처음부터 다시</button>
-          {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
-        </span>
+      below={!r.redone && <div className="quick" data-act="review">
+        <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고칠 점만 다듬어 주세요</button>
+        <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진으로 할게요</button>
+        <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>{r.of === 'photo' ? '새로 찍어 주세요' : '새로 만들어 주세요'}</button>
+        {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
       </div>}>
       <div className="press-look">
         <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>
@@ -688,7 +686,7 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
       {/* 탭 네 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
       <div className="attr-tabs" role="tablist" aria-label="촬영 조건 나누기">
         {([['bg', '촬영 배경'], ['model', '모델'], ['hair', '헤어'], ['pose', '포즈']] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={manq && (k === 'hair' || k === 'pose')} title={manq && (k === 'hair' || k === 'pose') ? '매장 마네킹은 고르지 않아요' : undefined} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={manq && (k === 'hair' || k === 'pose')} title={manq && (k === 'hair' || k === 'pose') ? '마네킹을 고르면 헤어와 포즈는 바꿀 수 없어요' : undefined} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
       <div className="shot-panes" data-tab={tab}>

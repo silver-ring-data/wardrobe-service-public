@@ -110,7 +110,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     }
     if (file instanceof File && file.size) image = { buf: file, type: file.type };
     else if (imageUrl) {
-      try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.' }; }
+      try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진을 직접 올려 주세요.' }; }
     } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
     // 후보 칸의 가격·특이사항은 살까 말까 한 건에서는 메모 앞에 붙인다 (purchase 입력 형태는 그대로 둔다)
     const note = str('note').slice(0, 100), memo = str('memo');
@@ -132,10 +132,10 @@ export async function appealPurchase(jobId: number, text: string, notDup: number
   try {
     const job = await getJob(Number(jobId));
     const r = job.result as PurchaseResult | null;
-    if (job.kind !== 'purchase' || job.status !== 'done' || !r?.verdict || !job.image) return { ok: false, error: '다시 판단할 수 있는 판정이 아니에요.' };
+    if (job.kind !== 'purchase' || job.status !== 'done' || !r?.verdict || !job.image) return { ok: false, error: '이 구매 상담은 다시 봐 드리기 어려워요.' };
     const dups = new Set((r.duplicates ?? []).map(d => d.id));
     const not_dup = [...new Set((Array.isArray(notDup) ? notDup : []).map(Number))].filter(id => dups.has(id));
-    if (!said && !not_dup.length) return { ok: false, error: '까닭을 적거나 겹치지 않는 옷을 골라 주세요.' };
+    if (!said && !not_dup.length) return { ok: false, error: '다르게 생각하신 이유를 적거나 겹치지 않는 옷을 골라 주세요.' };
     const blob = await jobImage(job.id);
     const i = job.input;
     const prev = i.appeal as Appeal | undefined;
@@ -171,14 +171,14 @@ async function candidatePhoto(file: FormDataEntryValue | null, link: string, n: 
   if (file instanceof File && file.size) return { image: { buf: file as Blob, type: file.type }, ...given };
   if (/^https:\/\//.test(src)) {
     try { return { image: await fetchProductImage(src), ...given }; }
-    catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.`); }
+    catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진을 직접 올려 주세요.`); }
   }
   if (!/^https:\/\//.test(link)) throw new JobError(`후보 ${n}의 사진이나 링크를 넣어 주세요.`);
   let page;
   try { page = await readProductLink(link); } catch (e) { throw new JobError(`후보 ${n}: ${e instanceof LinkError ? e.message : '링크를 읽지 못했어요.'}`); }
-  if (!page.image_url) throw new JobError(`후보 ${n}의 상품 사진을 찾지 못했어요. 사진으로 넣어 주세요.`);
+  if (!page.image_url) throw new JobError(`후보 ${n}의 상품 사진을 찾지 못했어요. 사진을 직접 올려 주세요.`);
   try { return { image: await fetchProductImage(page.image_url), name: page.title.slice(0, 100), source_url: page.url.slice(0, 1000) }; }
-  catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진으로 넣어 주세요.`); }
+  catch { throw new JobError(`후보 ${n}의 상품 사진을 가져오지 못했어요. 사진을 직접 올려 주세요.`); }
 }
 
 /** 상품 비교 요청: 후보 2~MAX_CANDIDATES개(각각 사진 또는 쇼핑몰 링크, 선택으로 가격·특이사항 note) + 메모. 사진은 후보 순서대로 input.images에 둔다 */
@@ -232,7 +232,7 @@ export async function askConcierge(parentId: number | null, question: string, co
       return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look }) };
     }
     const parent = await getJob(parentId);
-    if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare', 'pressing'].includes(parent.kind)) return { ok: false, error: '제안이 도착한 요청에만 물어볼 수 있어요.' };
+    if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare', 'pressing'].includes(parent.kind)) return { ok: false, error: '결과를 받으신 뒤에 이어서 물어보실 수 있어요.' };
     return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult) }) };
   } catch (e) { return failure(e); }
 }
@@ -324,7 +324,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
   const extras = cleanExtras(p.extras);
   const fill = isFill(p.fill) ? p.fill : 'none';
-  if (fill === 'none' && item_ids.length + extras.length < 2) return { ok: false, error: '옷이 두 벌 이상 있어야 착용컷을 만들 수 있어요. 나머지를 옷장이나 예시 옷으로 채우게 하실 수도 있어요.' };
+  if (fill === 'none' && item_ids.length + extras.length < 2) return { ok: false, error: '고르신 옷만으로 찍으려면 두 벌 이상 필요해요. 나머지는 옷장에 있는 옷이나 예시 옷으로 맞춰 드릴 수도 있어요.' };
   try {
     let face: { image: string; style: string } | null = null;
     if (p.model === 'face') {
@@ -474,7 +474,7 @@ export async function requestRepair(form: FormData): Promise<Result & { id?: num
     if (file instanceof File && file.size) photo = { buf: Buffer.from(await file.arrayBuffer()), type: file.type };
     else if (link) {
       try { photo = await fetchProductImage(link); }
-      catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크에서 사진을 받지 못했어요. 사진으로 넣어 주세요.' }; }
+      catch (e) { return { ok: false, error: e instanceof LinkError ? e.message : '링크에서 사진을 받지 못했어요. 사진을 직접 올려 주세요.' }; }
     }
     return { ok: true, id: await createRepair(id, String(form.get('memo') || ''), photo, consultOf(form.get('consult'))) };
   } catch (e) { return failure(e); }

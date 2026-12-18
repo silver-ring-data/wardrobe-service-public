@@ -126,7 +126,7 @@ export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: st
   const consult = consultHint || Number((from?.input as Record<string, unknown> | undefined)?.consult) || undefined;
   const refs = cleanRefs(h.refs);
   const id = await createJob('purchase', {
-    ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 판정`,
+    ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 상담`,
     memo: [memo?.trim(), h.notes].filter(Boolean).join(' / ').slice(0, HOLD_NOTE_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
     ...(refs.length ? { refs } : {}), held_from: jobId,
   }, { buf: blob, type: blob.type || 'image/webp' });

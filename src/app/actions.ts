@@ -49,7 +49,7 @@ export async function registerItem(form: FormData): Promise<Result & { id?: numb
   if (file instanceof File && file.size) image = { buf: file, type: file.type };
   else if (imageUrl) {
     source = 'link';
-    try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진으로 등록해 주세요.' }; }
+    try { image = await fetchProductImage(imageUrl); } catch { return { ok: false, error: '링크의 상품 사진을 가져오지 못했어요. 사진을 직접 올려 주세요.' }; }
   } else return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
   // 자세한 정보(속성)는 글자 값만 받는다. 허용하지 않는 값은 addToInbox가 걸러 낸다
   let attrs: Record<string, string> = {};

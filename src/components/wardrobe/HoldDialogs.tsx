@@ -35,7 +35,7 @@ export function HoldNoteDialog({ it, info, onSave, onClose }: {
     try { if (await onSave({ notes: notes.trim(), refs: links.slice(0, MAX_REFS) }, rejudge)) ref.current?.close(); } finally { setBusy(false); }
   };
   return (
-    <dialog ref={ref} className="detail-panel wide-dialog hold-dialog" aria-label={it.name + ' 메모와 다시 판정'} onClose={onClose}>
+    <dialog ref={ref} className="detail-panel wide-dialog hold-dialog" aria-label={it.name + ' 메모와 다시 상담'} onClose={onClose}>
       <div className="dialog-top"><div><span className="eyebrow">WISHLIST</span><h2>{it.name}</h2></div>
         <button type="button" className="close" aria-label="닫기" onClick={() => ref.current?.close()}>×</button></div>
       <form className="hold-dialog-body" onSubmit={e => void save(e)}>
@@ -50,9 +50,9 @@ export function HoldNoteDialog({ it, info, onSave, onClose }: {
             <textarea rows={2} value={refs} onChange={e => setRefs(e.target.value)} placeholder="같은 옷으로 보이는 다른 판매 글이나 후기 https://…" aria-invalid={bad.length > 0} />
           </label>
           {bad.length > 0 && <p className="form-error" role="alert">https로 시작하는 주소만 넣어 주세요: {bad[0]}</p>}
-          <p className="muted">다시 판정을 맡기면 지금 상품컷과 적어 주신 내용으로 103 프라이빗 상담실이 다시 봐 드려요. 처음 상담에 이어서 보여 드려요.</p>
+          <p className="muted">다시 상담을 맡기시면 지금 상품컷과 적어 주신 내용으로 103 프라이빗 상담실이 다시 봐 드려요. 처음 상담에 이어서 보여 드려요.</p>
           <div className="edit-actions">
-            <button type="button" className="button primary" disabled={busy || bad.length > 0} onClick={e => void save(e, true)}>{busy ? '맡기는 중…' : '저장하고 다시 판정받기'}</button>
+            <button type="button" className="button primary" disabled={busy || bad.length > 0} onClick={e => void save(e, true)}>{busy ? '맡기는 중…' : '저장하고 다시 상담받기'}</button>
             <button type="submit" className="button" disabled={busy || bad.length > 0}>저장만 하기</button>
           </div>
         </div>

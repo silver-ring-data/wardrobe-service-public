@@ -33,7 +33,7 @@ export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
         <col className="c-photo" /><col className="c-name" /><col className="c-kind" /><col className="c-stage" /><col className="c-verdict" /><col /><col className="c-act" />
       </colgroup>
       <thead><tr>
-        <th scope="col">사진</th><th scope="col">이름</th><th scope="col">분류</th><th scope="col">진행</th><th scope="col">판정</th><th scope="col">메모</th>
+        <th scope="col">사진</th><th scope="col">이름</th><th scope="col">분류</th><th scope="col">진행</th><th scope="col">구매 의견</th><th scope="col">메모</th>
         <th scope="col"><span className="sr-only">할 일</span></th>
       </tr></thead>
       <tbody>{items.map(it => {
@@ -51,11 +51,11 @@ export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
               : <select className="hold-stage" aria-label={it.name + ' 진행'} value={info.stage} onChange={e => on.onStage(it, e.target.value as HoldStage)}>
                 {HOLD_STAGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
               </select>)}</td>
-            <td className="hold-verdict">{info?.judging ? '다시 판정하는 중'
+            <td className="hold-verdict">{info?.judging ? '다시 보는 중'
               : v && <span title={info!.verdict!.headline}><b data-v={info!.verdict!.verdict}>{v[0]}</b> {v[1]}</span>}</td>
             <td className="shelf-note">
               {info?.notes && <span className="hold-notes">{info.notes}</span>}
-              {info && !api.readOnly && <button type="button" className="text-button" onClick={() => on.onNote(it)}>{info.notes || info.refs.length ? '메모 · 다시 판정' : '메모 적기'}</button>}
+              {info && !api.readOnly && <button type="button" className="text-button" onClick={() => on.onNote(it)}>{info.notes || info.refs.length ? '메모 · 다시 상담' : '메모 적기'}</button>}
             </td>
             <td>{!api.readOnly && <span className="shelf-actions">
               <button type="button" className="text-button" aria-pressed={sel} aria-label={`${it.name} ${sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}`} onClick={() => api.toggleSelection(it.id)}>{sel ? '빼기' : '담기'}</button>
