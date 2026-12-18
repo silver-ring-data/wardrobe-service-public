@@ -607,9 +607,10 @@ export function TabSummary({ tabs }: { tabs: [string, [string, string][]][] }) {
 }
 
 type ShotGroup = 'bg' | 'hair' | 'bangs' | 'side' | 'pose';
-/** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null. 다시 그린 그림만 판 번호가 다르다 */
+/** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null. 소프트뱅은 선화가 오면 뺀다. 다시 그린 그림만 판 번호가 다르다 */
+const NO_ART = ['auto', 'custom', 'soft'];
 const ART_VER: Record<string, number> = { 'bangs-yes': 2 };
-const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v${ART_VER[`${group}-${key}`] ?? 1}.webp`;
+const shotArt = (group: ShotGroup, key: string) => NO_ART.includes(key) ? null : `/interiors/shot-${group}-${key}-v${ART_VER[`${group}-${key}`] ?? 1}.webp`;
 
 /** 촬영 조건 한 칸: 왼쪽에 칸 이름, 오른쪽에 고를 것 (옷 정보 서식의 색 · 소재 · 스타일 · 모양 칸과 같은 모양) */
 function ShotRow({ title, children }: { title: string; children: React.ReactNode }) {
