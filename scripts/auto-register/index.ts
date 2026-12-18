@@ -1246,6 +1246,12 @@ const BAG_SIZE: Record<string, string> = {
 const bagSizeLines = (ctx: ShotContext) => ctx.items.filter(it => it.bag_size && BAG_SIZE[it.bag_size]).map(it => `- 「${it.name}」은 ${it.bag_size} 가방이다: ${BAG_SIZE[it.bag_size!]}. 상품컷은 가방만 크게 찍은 컷이라 그 크기를 따르지 않고, 모양과 색만 따른다.`);
 const PENDANT_RULE = '- 목걸이 · 초커의 펜던트는 실제 크기로 작게 그린다: 폭은 1~2cm로 쇄골 사이 폭의 1/6쯤이다. 상품컷은 펜던트를 확대해 찍은 컷이라 크게 보여도 그 크기를 따르지 않고, 모양과 색만 따른다.';
 
+/** 주인이 고른 앞머리 · 옆머리 (자동 · 마네킹이면 없다. 코 아래부터 찍는 사진은 앞머리가 보이지 않는다) */
+const chosenHair = (job: Job): string[] => job.input.model === 'mannequin' ? [] : [
+  ...(b => b && 'prompt' in b && job.input.model !== 'faceless' ? [`앞머리 「${b.label}」: ${b.prompt}`] : [])(BANGS.find(x => x.key === job.input.bangs)),
+  ...(s => s && 'prompt' in s ? [`옆머리 「${s.label}」: ${s.prompt}`] : [])(SIDES.find(x => x.key === job.input.side)),
+];
+
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
@@ -1263,6 +1269,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
       hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
       (b => b && 'prompt' in b ? `앞머리: ${b.prompt}.` : '')(BANGS.find(x => x.key === job.input.bangs)),
       (s => s && 'prompt' in s ? `옆머리: ${s.prompt}.` : '')(SIDES.find(x => x.key === job.input.side)),
+      chosenHair(job).length ? '머리 모양은 여기 적은 것이 기준이다. 얼굴 참고 이미지와 지난 착용컷의 머리 모양이 다르면 따르지 않는다.' : '',
     ].join(' ');
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
@@ -1383,7 +1390,9 @@ async function processLookImage(job: Job, work: string) {
     if (!ctx.face) throw new Error('매장 모델 얼굴이 아직 없어요. 설정의 매장 모델에서 먼저 골라 주세요.');
     refs.push(await download(ctx.face.image, path.join(work, 'face')));
   }
-  let fix: string[] = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  // 주인이 적은 고칠 점. 검수에서 떨어져 다시 만들 때도 검수의 고칠 점 앞에 남긴다
+  const asked = (job.input.fix ?? '').split('\n').map(f => f.trim()).filter(Boolean);
+  let fix: string[] = asked;
   // 「이 사진으로 이어서」: 주인이 고른 지난 착용컷을 마지막 참고 사진으로 넣고, 고칠 점만 반영하게 한다
   const base = job.input.base ? await download(job.input.base, path.join(work, 'base')) : '';
   // 처음부터 다시 · 옷만 바꿔 다시 찍기: 지난 착용컷의 배경 · 장소를 이어 쓴다 (이슈 #289). 사진이 지워졌으면 장면 설명만 쓴다
@@ -1408,6 +1417,7 @@ async function processLookImage(job: Job, work: string) {
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string; title?: string }>([
       `앞의 ${seen.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 그다음은 매장 모델 얼굴' : ''}${base ? ', 그다음은 지난 착용컷' : ''}), 마지막 한 장은 그것으로 만든 착용컷이다. 착용컷을 검수해 JSON으로만 답한다.`,
       ...(job.input.memo ? ['', `[주인 메모] ${job.input.memo}`, '메모에 따라 상품컷과 달라진 점은 문제로 보지 않는다.'] : []),
+      ...(asked.length ? ['', '[주인이 고치라고 한 점]', ...asked.map(f => `- ${f}`), '이 점이 반영되었는지 본다. 이에 따라 상품컷과 달라지거나 가려진 점은 문제로 보지 않는다.'] : []),
       '', `[요청한 장면] ${shotScene(job)} 이 장면에 있는 가구 · 소품은 추가한 것으로 보지 않는다.`,
       ...(base ? ['지난 착용컷은 주인이 이어서 고치려고 고른 사진이다. 상품 확인은 상품컷으로 한다.'] : []),
       '', '[상품]', ...ctx.items.map((it, i) => `${i + 1}번: ${shotItem(it)}`),
@@ -1425,7 +1435,8 @@ async function processLookImage(job: Job, work: string) {
         : ['- 목록에 없는 옷·신발·가방·소품을 추가하지 않았다']),
       job.input.model === 'faceless' ? '- 코 아래부터 신발까지 보이고 신발이 잘리지 않았다. 코 위가 화면 밖인 것은 요청한 구도다' : '- 머리 꼭대기부터 신발까지 잘리지 않고 보인다',
       '- 손·발·자세가 심하게 어색하지 않다',
-      ...(hasFace ? ['- 얼굴이 참고 얼굴과 같은 사람으로 보인다'] : []),
+      ...(hasFace ? [`- 얼굴이 참고 얼굴과 같은 사람으로 보인다${chosenHair(job).length ? ' (머리 모양은 달라도 된다)' : ''}`] : []),
+      ...chosenHair(job).map(h => `- 머리 모양이 고른 대로다. ${h}. 다른 모양으로 보일 만큼 뚜렷이 다를 때만 문제로 보고, 길이 · 숱이 조금 다르거나 헤어 소품에 가려진 것은 문제로 보지 않는다`),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
       // 한마디는 이 의뢰를 맡은 담당의 말투로 쓴다 (기본 담당은 존댓말, 반말 담당은 반말)
@@ -1441,9 +1452,9 @@ async function processLookImage(job: Job, work: string) {
     attempts.push({ file: shot, problems: review.problems });
     comment = comment || review.comment;
     named = named || (review.title ?? '');
-    fix = review.problems;
+    fix = [...asked, ...review.problems];
   }
-  throw new ReviewFailed(`착용컷 검수 불통과: ${fix.join(' / ')}`, attempts, { comment, ...titled(named) });
+  throw new ReviewFailed(`착용컷 검수 불통과: ${attempts.at(-1)!.problems.join(' / ')}`, attempts, { comment, ...titled(named) });
 }
 
 async function processJob(job: Job) {
