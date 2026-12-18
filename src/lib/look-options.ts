@@ -43,10 +43,11 @@ export const HAIRS = [
 ] as const;
 export type Hair = (typeof HAIRS)[number]['key'];
 export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
-/** 앞머리. 자동이면 담지 않고 작업자가 헤어에 맞춘다 (2026-12-18 주인) */
+/** 앞머리. 자동이면 담지 않고 작업자가 헤어에 맞춘다. yes는 「있음」 하나이던 때의 값을 풀뱅으로 이어 쓴다 (2026-12-18 주인) */
 export const BANGS = [
   { key: 'auto', label: '자동' },
-  { key: 'yes', label: '있음', prompt: '이마를 덮는 자연스러운 앞머리가 있다' },
+  { key: 'yes', label: '풀뱅', prompt: '숱이 많고 빽빽한 풀뱅 앞머리가 눈썹 길이로 이마를 완전히 덮는다. 머리카락 사이로 이마가 비치지 않고, 가닥가닥 갈라지거나 가운데가 벌어지지 않는다. 시스루 앞머리가 아니다' },
+  { key: 'seethrough', label: '시스루', prompt: '숱이 적고 가벼운 시스루 앞머리가 눈썹 길이로 내려온다. 가는 가닥 사이로 이마가 은은하게 비친다. 이마를 빽빽하게 덮지 않는다' },
   { key: 'no', label: '없음', prompt: '앞머리 없이 이마를 드러낸다' },
 ] as const;
 export type Bangs = (typeof BANGS)[number]['key'];
@@ -104,6 +105,10 @@ export const POSES = [
   { key: 'walk', label: '걷는 모습', prompt: '한 발을 앞으로 내디디며 걷는 자연스러운 자세' },
   { key: 'turn', label: '살짝 비켜 서기', prompt: '몸을 살짝 옆으로 돌리고 얼굴은 카메라를 보는 자세' },
   { key: 'hand', label: '주머니 · 가방에 손', prompt: '한 손을 주머니나 가방에 가볍게 얹은 편한 자세' },
+  { key: 'cross', label: '다리 교차해 서기', prompt: '서서 한 발을 다른 발 앞에 살짝 겹친 자세. 두 신발이 모두 보이게' },
+  { key: 'lean', label: '벽에 기대기', prompt: '어깨나 등을 벽에 가볍게 기대고 선 편한 자세. 배경에 벽이 없으면 그곳에 어울리는 기둥 · 난간 · 나무에 기댄다. 옷이 가려지지 않게' },
+  { key: 'sweep', label: '머리 쓸어 넘기기', prompt: '서서 한 손으로 옆머리를 귀 뒤로 쓸어 넘기는 자세. 팔이 상의를 가리지 않게' },
+  { key: 'hem', label: '치맛자락 살짝 잡기', prompt: '서서 한 손으로 치마나 긴 겉옷의 자락을 옆으로 살짝 잡은 자세. 기장과 퍼지는 모양이 그대로 보이게 하고, 치마나 긴 겉옷이 없으면 그 손은 옆에 자연스럽게 내린다' },
   { key: 'sit', label: '의자에 앉기', prompt: '등받이 없는 의자에 앉은 자세. 신발까지 다 보이게' },
 ] as const;
 export type Pose = (typeof POSES)[number]['key'];

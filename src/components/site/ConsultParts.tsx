@@ -590,7 +590,7 @@ export function shotTabs(o: ShotOpt): [string, [string, string][]][] {
   return tabs.map(([t, rows]): [string, [string, string][]] => [t, rows.filter(([, v]) => v)]).filter(([, rows]) => rows.length);
 }
 /**
- * 촬영 조건을 탭마다 한 줄로 줄인 행 [탭, 값] (의뢰서 · 요약 글). 탭 안의 첫 칸은 값만, 나머지는 「앞머리 있음」처럼 칸 이름을 붙인다(값에 칸 이름이 있으면 값만)
+ * 촬영 조건을 탭마다 한 줄로 줄인 행 [탭, 값] (의뢰서 · 요약 글). 탭 안의 첫 칸은 값만, 나머지는 「앞머리 풀뱅」처럼 칸 이름을 붙인다(값에 칸 이름이 있으면 값만)
  */
 export function shotRows(o: ShotOpt): [string, string][] {
   return shotTabs(o).map(([t, rows]): [string, string] => [t, rows.map(([k, v], i) => (i === 0 || v.includes(k) ? v : `${k} ${v}`)).join(', ')]);
@@ -607,8 +607,9 @@ export function TabSummary({ tabs }: { tabs: [string, [string, string][]][] }) {
 }
 
 type ShotGroup = 'bg' | 'hair' | 'bangs' | 'side' | 'pose';
-/** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null */
-const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v1.webp`;
+/** 그림 카드의 그림 주소. 자동 · 직접 적기처럼 그림이 없는 선택지는 null. 다시 그린 그림만 판 번호가 다르다 */
+const ART_VER: Record<string, number> = { 'bangs-yes': 2 };
+const shotArt = (group: ShotGroup, key: string) => key === 'auto' || key === 'custom' ? null : `/interiors/shot-${group}-${key}-v${ART_VER[`${group}-${key}`] ?? 1}.webp`;
 
 /** 촬영 조건 한 칸: 왼쪽에 칸 이름, 오른쪽에 고를 것 (옷 정보 서식의 색 · 소재 · 스타일 · 모양 칸과 같은 모양) */
 function ShotRow({ title, children }: { title: string; children: React.ReactNode }) {
