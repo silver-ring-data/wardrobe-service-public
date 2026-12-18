@@ -2133,13 +2133,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 작업 그만두기로 끝낸 결과 (작업 목차 탭을 흐리게 긋는다). 저장 · 결정으로 끝난 결과는 closedRes에만 둔다 */
   const [stoppedRes, setStoppedRes] = useState<string[]>([]);
   /** 결과의 열쇠: 다시 맡기면 대화의 말 순서가 바뀌므로 번호 대신 의뢰 번호와 맡긴 시각으로 가린다 */
-  const resKey = (m: Msg | undefined, i: number) => (m?.by === 'dept' && m.job ? `${openId}:j${m.job}@${m.sentAt ?? m.at}` : `${openId}:${i}`);
+  const resKey = (m: Msg | undefined, i: number, of = openId) => (m?.by === 'dept' && m.job ? `${of}:j${m.job}@${m.sentAt ?? m.at}` : `${of}:${i}`);
   /** 아직 정하지 않은 결과 (고르지 않은 검수 의견 포함): 이때는 처음 메뉴를 띄우지 않는다 */
   const openRes = (m: Msg, i: number) => undecided(m, i) || (m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !ended(m, i));
   /** 작업 그만두기로 마친 확인 필요 결과: 버튼을 거둔다. 새로 고쳐도 알 수 있게 바로 뒤의 내 말로도 가린다. 「다시 맡길게요」를 누르면 다시 연다 */
   const [reopened, setReopened] = useState<string[]>([]);
-  const ended = (m: Msg, i: number) => m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !reopened.includes(resKey(m, i))
-    && (closedRes.includes(resKey(m, i)) || (x => x?.by === 'me' && x.text === QUIT_SAID)(talk.msgs.slice(i + 1).find(x => x.by === 'me')));
+  const ended = (m: Msg, i: number, t: Talk = talk) => m.by === 'dept' && m.result?.type === 'review' && !m.result.redone && !reopened.includes(resKey(m, i, t.id))
+    && (closedRes.includes(resKey(m, i, t.id)) || (x => x?.by === 'me' && x.text === QUIT_SAID)(t.msgs.slice(i + 1).find(x => x.by === 'me')));
   const undecided = (m: Msg, i: number) => m.by === 'dept' && m.state === 'done' && !!m.result && !m.failed && m.result.type !== 'review'
     && (m.result.type === 'product' ? !m.result.applied && !m.result.held && !m.result.discarded && !m.result.redone : !closedRes.includes(resKey(m, i)));
   /** 조합 변경: 그 코디를 맡긴 확인 전표의 용도를 그대로 쓴다 (없으면 다시 묻는다) */
@@ -2400,13 +2400,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     setShelf(x => ({ ...x, groups: x.groups.filter(y => y.id !== g.id) }));
     shelfCall(() => deleteGroupAction(g.id), '그룹을 지웠어요.');
   };
-  /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과 · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
+  /** 확인이 필요한 까닭 (없으면 null): 의뢰 확인 전표 · 검수 불통과(그만둔 것은 빼고) · 확인 대기 상품컷 · 결과 없는 실패 · 고객 카드 */
   const attnOf = (t: Talk): string | null => {
     const last = t.msgs.at(-1), lastDept = t.msgs.findLast(m => m.by === 'dept');
     // 맡긴 확인 전표(sentAt)는 답을 기다리지 않는다. 맡긴 뒤 의뢰를 취소하면 대화가 그 전표에서 끝난다
     if (last?.by === 'stylist' && last.step === 'confirm' && !last.sentAt) return '맡기실 내용을 확인해 주세요';
     if (lastDept?.by === 'dept') {
-      if (lastDept.result?.type === 'review') return '검수 의견을 보고 정해 주세요';
+      if (lastDept.result?.type === 'review' && !ended(lastDept, t.msgs.lastIndexOf(lastDept), t)) return '검수 의견을 보고 정해 주세요';
       if (lastDept.result?.type === 'product' && lastDept.result.applied === false) return '상품컷을 확인하고 진열해 주세요';
       if (lastDept.failed) return '다시 맡길지 정해 주세요';
     }
