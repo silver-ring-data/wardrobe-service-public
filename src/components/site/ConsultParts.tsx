@@ -211,33 +211,39 @@ function ItemFeedback({ id, items, act, onDone }: { id: number; items: Record<nu
   );
 }
 
-/** 코디 한 벌의 행: 작은 배치 + 이름 + 이유 + 옷 사진 줄. 행을 누르면 그 벌이 골라진다 */
-function LookRow({ look, index, picked, items, wardrobe, onPick, onItem }: {
-  look: Look; index: number; picked: boolean; items: Record<number, ProtoItem>; wardrobe: Item[]; onPick: () => void; onItem: (id: number) => void;
+/** 코디 한 벌의 열: 배치 그림과 이름만. 누르면 그 벌이 골라지고, 이유와 옷은 그림 줄 아래에 고른 벌 것만 넓게 보인다 (LookStory) */
+function LookCol({ look, index, picked, wardrobe, onPick, onItem }: {
+  look: Look; index: number; picked: boolean; wardrobe: Item[]; onPick: () => void; onItem: (id: number) => void;
 }) {
   const scope = 'lr' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const { style } = useChanges(look, wardrobe, scope);
   return (
     <li data-sel={picked || undefined} onClick={onPick}>
       <div className="cand-board" id={scope}>{style}<LookBoard items={itemsOf(look.ids, wardrobe)} onOpen={it => { onPick(); onItem(it.id); }} full /></div>
-      <div>
-        <p className="cand-name">{index >= 0 && <span className="cand-no">{index + 1}</span>}<b>{look.title}</b></p>
-        {look.reason && <p className="cand-why">{look.reason}</p>}
-        <div className="cand-items">
-          {look.ids.map(id => items[id] && (
-            <button key={id} type="button" title={nameOf(id, items)} onClick={e => { e.stopPropagation(); onPick(); onItem(id); }}>
-              <img src={items[id].img} alt={nameOf(id, items)} />
-            </button>
-          ))}
-        </div>
-        {look.extras?.length ? <div className="cand-extras">{look.extras.map((x, k) => <ExtraChip key={k} e={x} />)}</div> : null}
-      </div>
+      <p className="cand-name"><span className="cand-no">{index + 1}</span><b>{look.title}</b></p>
     </li>
   );
 }
 
+/** 고른 코디의 이유와 옷 사진 줄. 확인 전표 · 코디 평가와 같은 서식이고, 고른 그림 칸과 한 테두리로 이어진다 */
+function LookStory({ look, items, onItem }: { look: Look; items: Record<number, ProtoItem>; onItem: (id: number) => void }) {
+  return (
+    <div className="slip-look cand-story">
+      {look.reason && <section className="slip-step"><h4 className="shot-side-title">추천 이유</h4><p>{look.reason}</p></section>}
+      <section className="slip-step"><h4 className="shot-side-title">입는 옷</h4><div className="cand-items">
+        {look.ids.map(id => items[id] && (
+          <button key={id} type="button" title={nameOf(id, items)} onClick={() => onItem(id)}>
+            <img src={items[id].img} alt={nameOf(id, items)} />
+          </button>
+        ))}
+      </div>
+      {look.extras?.length ? <div className="cand-extras">{look.extras.map((x, k) => <ExtraChip key={k} e={x} />)}</div> : null}</section>
+    </div>
+  );
+}
+
 /**
- * 코디. 한 벌이면 칸 [Styling room 배치] [옷 목록], 여러 벌이면 행으로 나열하고 행을 눌러 고른다.
+ * 코디. 한 벌이면 칸 [Styling room 배치] [옷 목록], 여러 벌이면 그림을 나란히 두고 눌러 고른다. 글은 고른 벌 것만 아래에 넓게 둔다.
  * 고쳐 만든 코디면 바뀐 옷을 표시하고, 옷을 누르면 그 옷만 피드백한다. 다음에 할 일은 고른 벌에 적용된다.
  */
 function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result, { type: 'look' }>; round?: number; items: Record<number, ProtoItem>; wardrobe: Item[]; act: CardActions; next: (sel?: Chosen) => Next[] }) {
@@ -251,9 +257,10 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
   if (r.looks.length > 1) return (
     <Tiles title={<><b>코디 {r.looks.length}벌</b>{roundMark}</>} below={feedback} next={<NextRow key={at} next={next({ look })} />}>
       <ol className="cand-rows cand-cols">
-        {r.looks.map((l, i) => <LookRow key={i} look={l} index={i} picked={i === at} items={items} wardrobe={wardrobe}
+        {r.looks.map((l, i) => <LookCol key={i} look={l} index={i} picked={i === at} wardrobe={wardrobe}
           onPick={() => { if (i !== at) { setAt(i); setSel(null); } }} onItem={id => setSel(sel === id ? null : id)} />)}
       </ol>
+      <LookStory look={look} items={items} onItem={id => setSel(sel === id ? null : id)} />
     </Tiles>
   );
   return (
@@ -367,7 +374,7 @@ function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'comp
   );
 }
 
-/** 착용컷 비교: 장마다 한 열(사진 → 이름 → 한 줄 평). 누른 장으로 정한다 */
+/** 착용컷 비교: 사진은 나란히, 한 줄 평은 아래에 전체 너비로 모두 보인다. 사진이나 평을 누르면 그 장으로 정한다 */
 function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
   return (
@@ -376,13 +383,14 @@ function ShotsCard({ r, next }: { r: Extract<Result, { type: 'shots' }>; next: (
         {r.shots.map((s, i) => (
           <li key={i} className="shot-cand" data-sel={i === at || undefined} onClick={() => setAt(i)}>
             <img src={s.src} alt="" />
-            <div>
-              <p className="cand-name">{i === r.pick ? <i className="v-mark" data-v="buy" title="이쪽이 더 잘 어울려요" aria-label="이쪽이 더 잘 어울려요">○</i> : <span className="cand-no">{i + 1}</span>}<b>{s.title}</b></p>
-              <p className="cand-why">{s.note}</p>
-            </div>
+            {i === r.pick && <em className="cand-best">추천</em>}
+            <p className="cand-name"><span className="cand-no">{i + 1}</span><b>{s.title}</b></p>
           </li>
         ))}
       </ol>
+      <div className="slip-look cand-story"><section className="slip-step"><h4 className="shot-side-title">착용컷별 의견</h4>
+        {r.shots.map((s, i) => <p key={i} className="cand-why" data-sel={i === at || undefined} onClick={() => setAt(i)}><span className="cand-no">{i + 1}</span><span>{s.note}</span></p>)}
+      </section></div>
     </Tiles>
   );
 }
@@ -394,7 +402,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
   const [own, setOwn] = useState('');
   const fix = [...last.problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
   return (
-    // 상품컷 결과와 같이 만든 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-18).
+    // 완성된 결과와 같은 배치 · 크기다: 착용컷은 [사진 | 고칠 점], 상품컷은 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-19).
     // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
     <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.used ? '그대로 씀' : r.redone ? '다시 맡김' : r.ended ? '그만둠' : '확인 필요'}</em></>}
       below={!r.redone && !r.ended && <div className="quick" data-act="review">
@@ -403,8 +411,8 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>{r.of === 'photo' ? '새로 찍어 주세요' : '새로 만들어 주세요'}</button>
         {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
       </div>}>
-      <div className="press-look">
-        <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>
+      <div className={r.of === 'photo' ? 'photo-look' : 'press-look'}>
+        {r.of === 'photo' ? <img className="shot-img" src={last.src} alt="" /> : <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>}
         <div className="press-step">
           <p className="shot-side-title">고칠 점</p>
           {r.redone || r.ended ? <ul className="tile-problems">{last.problems.map((p, i) => <li key={i}>{p}</li>)}</ul> : (

@@ -1189,7 +1189,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const unpin = () => { pinned.current = false; };
     const onWheel = (e: WheelEvent) => { if (e.deltaY !== 0) unpin(); };
     const onKey = (e: KeyboardEvent) => { if (!(e.target as HTMLElement).closest('input, textarea, select') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) unpin(); };
-    const onPointer = (e: PointerEvent) => { if (e.target === el) unpin(); };
+    // 결과 카드에서 다른 벌을 고르면 아래 글의 길이가 바뀐다. 보던 자리를 그대로 둔다
+    const onPointer = (e: PointerEvent) => { if (e.target === el || (e.target as HTMLElement).closest('.cand-cols, .cand-story')) unpin(); };
     // 사진이 뜨거나 버튼 줄이 늦게 그려져 말 높이가 바뀌어도 맨 아래에 붙여 둔다
     const ro = new ResizeObserver(stick);
     Array.from(el.children).forEach(c => ro.observe(c));

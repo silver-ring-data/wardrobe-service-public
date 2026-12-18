@@ -49,6 +49,7 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 31, kind: 'outfit', status: 'done', created_at: ago(300), updated_at: ago(280), input: { request: '아이보리 니트로 주말 코디', base_ids: [2] }, result: { looks: [
       { title: '갤러리 오후', item_ids: [2, 1, 3, 8], reason: '아이보리 니트에 블랙 스커트로 대비를 주고 실버 링으로 마무리했습니다. 굽이 있는 펌프스가 전체 비율을 정리합니다.' },
       { title: '느슨한 산책', item_ids: [2, 10, 24], reason: '와이드 팬츠로 힘을 빼고 큰 가방으로 주말 분위기를 더했습니다.' },
+      { title: '단정한 주말', item_ids: [2, 14, 3], reason: '아이보리 니트의 부드러운 인상에 짙은 하의로 무게를 잡았습니다. 굽이 있는 신발이라 늦은 약속까지 그대로 이어집니다.' },
     ] } }),
     job({ id: 27, kind: 'outfit', status: 'done', created_at: ago(1500), updated_at: ago(1480), input: { request: '첫 출근 코디', base_ids: [13] }, result: { looks: [
       { title: '단정한 첫인상', item_ids: [13, 14, 3], reason: '단정한 상의에 짙은 하의로 무게를 잡았습니다.' },
@@ -92,9 +93,9 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 68, kind: 'question', status: 'done', created_at: ago(14), updated_at: ago(13), input: { mode: 'critique', item_ids: [13, 1, 3], question: '궁금한 점: 전체 조화' },
       result: { answer: '단정하고 안정적인 조합이에요.', review: { good: ['{{13}}와 {{1}}의 흑백 대비가 또렷해요'], improve: ['{{3}} 대신 낮은 굽을 신으면 롱스커트의 무게가 덜해요'], etc: ['출근이나 전시회처럼 차분한 자리에 잘 맞아요'] }, item_ids: [13, 1] } }),
     // 착용컷 비교: 이미 찍은 착용컷 두 장 (사진은 images와 같은 순서의 srcs)
-    job({ id: 69, kind: 'question', status: 'done', created_at: ago(12), updated_at: ago(11), srcs: [local('demo/recent-duffle.jpg'), local('demo/recent-khaki.jpg')],
-      input: { mode: 'shots', question: '토요일 전시회에 입을 거예요', shots: [{ title: '더플코트 산책 코디', item_ids: [13, 1, 3] }, { title: '카키 재킷 전시회 코디', item_ids: [106, 90] }] },
-      result: { answer: '전시회에는 「카키 재킷 전시회 코디」를 권해 드려요. 선이 더 간결해서 차분한 자리에 잘 어울려요.', shots: { pick: 1, notes: ['포근하고 편안해 보이지만 전시회에는 조금 캐주얼해요. 주말 산책에 더 좋아요.', '{{106}}의 짧은 길이가 비율을 잡아 주고 색이 차분해요.'] }, item_ids: [] } }),
+    job({ id: 69, kind: 'question', status: 'done', created_at: ago(12), updated_at: ago(11), srcs: [local('demo/recent-duffle.jpg'), local('demo/recent-khaki.jpg'), local('demo/look-mustang.jpg')],
+      input: { mode: 'shots', question: '토요일 전시회에 입을 거예요', shots: [{ title: '더플코트 산책 코디', item_ids: [13, 1, 3] }, { title: '카키 재킷 전시회 코디', item_ids: [106, 90] }, { title: '무스탕 겨울 코디', item_ids: [-1024, -1044, 37] }] },
+      result: { answer: '전시회에는 「카키 재킷 전시회 코디」를 권해 드려요. 선이 더 간결해서 차분한 자리에 잘 어울려요.', shots: { pick: 1, notes: ['포근하고 편안해 보이지만 전시회에는 조금 캐주얼해요. 주말 산책에 더 좋아요.', '{{106}}의 짧은 길이가 비율을 잡아 주고 색이 차분해요.', '따뜻하고 존재감이 있지만 실내에서 오래 걷기에는 부피가 커요. 추운 날 야외 약속에 어울려요.'] }, item_ids: [] } }),
     job({ id: 44, kind: 'question', status: 'pending', created_at: ago(1), input: { parent_id: 31, question: '신발을 플랫으로 바꾸면 어때요?' } }),
     // 100 프레싱 룸(옷 맡기기): 손질 중 1 · 맡김 2 · 확인 대기 1 · 진열 완료 2 · 보류 1. 맡긴 원본은 src, 진열된 상품컷은 result.image
     job({ id: 52, kind: 'pressing', status: 'running', created_at: ago(6), updated_at: ago(2), src: local('originals/legwarmer-ivory-support.webp'),
