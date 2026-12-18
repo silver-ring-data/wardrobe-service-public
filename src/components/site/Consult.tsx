@@ -1946,11 +1946,25 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (has(prep.id)) return { id: -(1_000_000_000 + prep.id) };
     return prep.status === 'failed' ? { failed: prep.error || '상품컷을 만들지 못했어요.', prep: prep.id } : prep.status === 'done' ? {} : { waiting: true };
   };
-  /** 다음 일의 찜하기 버튼: 처음이면 맡기고, 이미 담겼거나 준비 중이면 이어 갈 말풍선을 다시 띄운다 */
-  const holdNext = (at: number, job?: number, option?: number): Next => {
+  /** 구매 상담이 만든 상품컷이 있어 바로 찜할 수 있는 후보인지 (이의로 다시 본 의견 · 비교에서 고르지 않은 후보에는 상품컷이 없다) */
+  const hasCut = (at: number, job?: number, option?: number) => {
+    // 리허설 · 예시에는 의뢰가 없어 대화에서 가린다
+    if (!live || !job) {
+      const m = talk.msgs[at], r = m?.by === 'dept' ? m.result : undefined;
+      return !(m?.by === 'dept' && m.ask.some(([k]) => k === '이전 의견')) && !(r?.type === 'compare' && option != null && option !== r.pick);
+    }
+    const own = liveJobs?.find(j => j.id === job);
+    const r = own?.result as { pick?: number; candidate?: { image?: string } } | null | undefined;
+    return !!r?.candidate?.image && (own?.kind !== 'compare' || (option ?? r.pick ?? 0) === (r.pick ?? 0));
+  };
+  /**
+   * 다음 일의 찜하기 버튼: 상품컷이 있으면 바로 담고, 없으면 옷 추가(찜한 옷으로 진열)로 이어져 과정과 결과가 상담에 보인다.
+   * 이미 담겼거나 준비 중이면 이어 갈 말풍선을 다시 띄운다
+   */
+  const holdNext = (at: number, c: { name: string; src: string; url?: string }, job?: number, option?: number): Next => {
     const h = holdState(job, option);
     const label = h.id ? '찜한 옷으로 이어가기' : h.waiting ? '찜 준비 중' : HOLD;
-    return { label, run: () => void startHold(at, job, option) };
+    return { label, run: () => !h.id && !h.waiting && !hasCut(at, job, option) ? toPressing(c.name, c.src, c.url, 'hold') : void startHold(at, job, option) };
   };
   const startHold = async (at: number, job?: number, option?: number) => {
     const known = holdState(job, option);
@@ -1991,7 +2005,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 아직 안 산 옷을 샀을 때: 링크를 들고 새 옷 맡기기를 시작한다 */
   /** 판정한 옷을 새 옷 맡기기로: 상품컷을 만든 뒤 구매함이면 진열, 아니면 찜해 둔다 (구매 여부는 다시 묻지 않는다) */
   const toPressing = (name: string, src: string, url: string | undefined, intent: 'bought' | 'hold') => begin('pressing',
-    intent === 'bought' ? `「${name}」 샀어요. 옷장에 등록해 주세요.` : `「${name}」은 아직 안 샀어요. 찜해 두고 싶어요.`,
+    intent === 'bought' ? `「${name}」 샀어요. 옷장에 등록해 주세요.` : `아직 안 산 옷이에요. 「${name}」 찜해 두고 싶어요.`,
     [url || !live ? { kind: 'link', label: name, src, site: url ? hostOf(url) : 'shop.example.com', url } : { kind: 'photo', label: name, src }], { intent });
   const bought = (name: string, src: string, url?: string) => toPressing(name, src, url, 'bought');
   const HOLD = '찜하기';
@@ -2043,7 +2057,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const at = m ? talk.msgs.indexOf(m) : -1;
         return [
           ...(canRelink ? [{ label: boughtLabel(job), run: () => void buyCand(r.name, r.src, r.url, job) }] : []),
-          holdNext(at, job),
+          holdNext(at, r, job),
           { label: '더 살펴볼게요', run: () => askAfter({ kind: 'more', job, at }, '어떻게 더 살펴볼까요?', '더 살펴볼게요.') },
           ...(!live || job ? [{ label: '제 의견은 달라요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점이 다르게 느껴지셨나요? 말씀해 주신 점을 반영해 처음부터 다시 봐 드릴게요.', '제 의견은 달라요.') }] : []),
         ];
@@ -2061,7 +2075,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const opt = sel?.index ?? r.pick;
         return [
           ...(o.src ? [{ label: boughtLabel(job, opt), run: () => void buyCand(o.name, o.src, undefined, job, opt) }] : []),
-          holdNext(m ? talk.msgs.indexOf(m) : -1, job, opt),
+          holdNext(m ? talk.msgs.indexOf(m) : -1, { name: o.name, src: o.src ?? '' }, job, opt),
         ];
       }
       case 'product': {
