@@ -407,6 +407,11 @@ const askGroups = (d: Draft): SlipGroup[] => {
   // 단계가 없는 행이 있으면 나누지 않는다 (행 이름으로 묶는 rowGroups를 쓴다)
   return groups.every(([label]) => label) ? groups : [];
 };
+/** 작업실 직원이 살펴보고 하는 답(코디 평가 · 옷장 점검)이면 그 의뢰. 답하지 못한 말도 그 직원이 한다 */
+const staffOf = (msgs: Msg[], i: number) => {
+  const m = msgs[i], x = msgs[i - 1];
+  return m?.by === 'stylist' && (m.answer || m.failed) && x?.by === 'dept' && x.letter ? x : undefined;
+};
 /** 다시 작업의 확인 전표인지 (행이 고칠 사진 · 고칠 방법에서 시작한다) */
 const isRedoRows = (rows?: AskRow[]) => /^고칠 (사진|방법)$/.test(rows?.[0]?.[0] ?? '');
 /** 다시 작업도 맡기면 확인 전표가 그대로 의뢰서가 된다: 전표를 「맡겼어요」로 바꾸고, 같은 내용의 의뢰서를 따로 두지 않는다 (2026-12-19 주인) */
@@ -2883,7 +2888,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const on = d.concerns ?? [];
         return <>
           {CONCERNS.map(c => <button key={c} type="button" aria-pressed={on.includes(c)} onClick={() => patchDraft(x => ({ ...x, concerns: on.includes(c) ? on.filter(y => y !== c) : [...on, c] }))}>{c}</button>)}
-          <button type="button" className="strong" disabled={!on.length} onClick={() => answer(`${on.join(' · ')}을 봐 주세요.`, x => ({ ...x, fillNote: `궁금한 점: ${on.join(', ')}`, etcDone: true }))}>이 점을 봐 주세요</button>
+          <button type="button" className="strong" disabled={!on.length} onClick={() => answer(`${on.join(' · ')}${eul(on.join(' · '))} 봐 주세요.`, x => ({ ...x, fillNote: `궁금한 점: ${on.join(', ')}`, etcDone: true }))}>이 점을 봐 주세요</button>
           <button type="button" onClick={() => answer('전체적으로 봐 주세요.', x => ({ ...x, etcDone: true }))}>전체적으로</button>
         </>;
       }
@@ -3157,12 +3162,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                 <ol className="step-line" aria-label="상담 단계" data-past={!(i === lastStylistIdx && i === talk.msgs.length - 1 && (step || (m.act && !m.act.done))) || undefined}>{m.stages.map(([l, st], n) => (x => <li key={n} aria-current={x === 'now' ? 'step' : undefined} data-state={x}>{CIRCLED[n]} {l}</li>)(st === 'now' && m.sentAt ? 'done' : st))}</ol>
               )}
               {m.by === 'stylist' && (
-                <div className={'bubble' + (m.step === 'confirm' && !m.sentAt ? ' slip' : '')} onClickCapture={e => keepPicks(e, i)} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
-                  {/* 아틀리에가 살펴본 일(코디 평가 · 옷장 점검)의 편지: 어느 작업실에서 온 내용인지 먼저 밝힌다 */}
-                  {m.answer && (x => x?.by === 'dept' && x.letter && <p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}에서 살펴본 내용을 전해 드려요</p>)(talk.msgs[i - 1])}
+                <div className={'bubble' + (m.step === 'confirm' && !m.sentAt ? ' slip' : '')} onClickCapture={e => keepPicks(e, i)} data-staff={staffOf(talk.msgs, i) ? '' : undefined} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
+                  {/* 아틀리에가 살펴본 일(코디 평가 · 옷장 점검)의 답: 살펴본 작업실 직원이 직접 말한다 (2026-12-19 주인) */}
+                  {(x => x && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
                   <Lines text={speak(m.sentAt ? sentLine(foldRedo(talk.msgs), i) : m.text)} />
                   {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
-                  {m.sections?.map(([k, xs]) => <section key={k} className="answer-part"><b>{k}</b><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}
+                  {m.sections && m.sections.length > 0 && <div className="slip-look">{m.sections.map(([k, xs]) => <section key={k} className="slip-step">
+                    <div className="shot-side-title">{k}</div><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}</div>}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
                   {/* 새로 사기를 권한 옷: 답 글과 따로 제안 카드로 두고, 구매 상담 · 예시 옷으로 착용컷 · 코디 추천으로 잇는다 (이슈 #293) */}
                   {m.suggest && m.suggest.length > 0 && <ul className="suggest-cards">{m.suggest.map(g => {
