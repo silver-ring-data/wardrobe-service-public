@@ -6,7 +6,7 @@ import { CATS, ITEM_FLOORS, SUBTYPES, SEG_KEYS, accGroupOf, cat, categoryGroup, 
 /**
  * 분류 칸: 대분류 · 층, 중분류, 소분류. 2 · 3층의 중분류는 대분류를 묶은 것이고, 4 · 5층의 중분류는 소분류로 정한다(`ACC_GROUPS`).
  * 4 · 5층에서 중분류만 고르면 그 중분류의 「미분류」 값(예: 「모자」)으로 저장한다.
- * 가방은 소분류가 여럿일 수 있어(손잡이로 들고 긴 끈으로도 메는 가방) 「토트백 · 크로스백」 같은 묶음도 목록에 둔다. 폼 값은 seg · subtype(쉼표로 묶음)이다.
+ * 가방은 소분류가 여럿일 수 있어(손잡이로 들고 긴 끈으로도 메는 가방) 소분류 칸을 두 개 둔다. 폼 값은 seg · subtype(쉼표로 묶음)이다.
  * onChange: 분류가 바뀔 때마다 알린다 (분류에 따라 다른 속성 칸을 그리는 쪽)
  */
 export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', initialStrap = '', onChange }: { initialSeg?: Seg; initialSubtype?: string; initialStrap?: string; onChange?: (seg: Seg, subtype: string) => void }) {
@@ -78,17 +78,26 @@ export function CategoryFields({ initialSeg = 'outer', initialSubtype = '', init
   </>;
 }
 
-/** 긴 끈이 함께 달려 크로스백으로도 메는 가방 */
-const BOTH = ['숄더백, 크로스백', '토트백, 크로스백'];
-/** 가방 소분류: 다른 소분류와 같은 목록. 두 가지로 드는 가방은 묶음으로 고르고, 목록에 없는 저장된 묶음도 그대로 보인다 */
+/**
+ * 가방 소분류: 목록 두 개. 두 가지로 드는 가방(토트백 + 크로스백)은 둘째 칸도 고른다.
+ * 셋 이상 저장된 값은 첫째를 뺀 나머지를 둘째 칸에 묶어 보여, 고치지 않으면 그대로 남는다
+ */
 function BagKinds({ seg, value, onChange }: { seg: Seg; value: string; onChange: (value: string) => void }) {
-  const options = [...new Set([...SUBTYPES[seg], ...BOTH, ...(value ? [value] : [])])];
-  return (
+  const [[first, second], setKinds] = useState(() => { const [a = '', ...rest] = value.split(/,\s*/).filter(Boolean); return [a, rest.join(', ')]; });
+  const pick = (a: string, b: string) => { setKinds([a, b]); onChange(validSubtype(seg, [a, b].filter(Boolean).join(', '))); };
+  const others = [...new Set([...SUBTYPES[seg].filter(v => v !== first && v !== '기타'), ...(second ? [second] : [])])];
+  return <>
     <label className="field">소분류
-      <select value={value} onChange={event => onChange(validSubtype(seg, event.target.value))}>
+      <select value={first} onChange={event => { const v = event.target.value; pick(v, !v || second.split(', ').includes(v) ? '' : second); }}>
         <option value="">미분류</option>
-        {options.map(v => <option key={v} value={v}>{v.replaceAll(', ', ' · ')}</option>)}
+        {SUBTYPES[seg].map(v => <option key={v}>{v}</option>)}
       </select>
     </label>
-  );
+    <label className="field">소분류 2
+      <select value={second} disabled={!first} data-bag-second onChange={event => pick(first, event.target.value)}>
+        <option value="">없음</option>
+        {others.map(v => <option key={v} value={v}>{v.replaceAll(', ', ' · ')}</option>)}
+      </select>
+    </label>
+  </>;
 }

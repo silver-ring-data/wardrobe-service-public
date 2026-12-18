@@ -63,7 +63,7 @@
   .detail-panel .edit-3col :is(input:not([type=checkbox]):not([type=radio]), select) { height: 32px; padding-top: 0; padding-bottom: 0; line-height: 30px; }
   .edit-3col textarea { min-height: 0; height: 52px; }
   .edit-3col .detail-edit-categories { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-  .edit-3col .detail-edit-categories:not(:has([name=bag_strap])) > :first-child { grid-column: 1 / -1; }
+  .edit-3col .detail-edit-categories > :first-child { grid-column: 1 / -1; }
   .edit-3col .edit-purchase { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   /* 실측(cm) 네 칸과 기준 옷 표시 (이슈 #152) */
   .edit-3col .edit-measures { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; padding: 0; border: 0; }
