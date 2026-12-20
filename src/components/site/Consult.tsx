@@ -7,6 +7,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
+import { FitPhoto } from '@/components/wardrobe/ProductImage';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
@@ -896,9 +897,9 @@ const ATTACH_KIND: Record<Attach['kind'], string> = { photo: '사진', link: '�
 
 function AttachView({ a, onRemove, wardrobe }: { a: Attach; onRemove?: () => void; wardrobe?: Item[] }) {
   const x = onRemove && <button type="button" className="x" aria-label="첨부 빼기" onClick={onRemove}>×</button>;
-  // Styling room에서 맞춰 보낸 코디: 말풍선 안에 작은 배치로 보인다
+  // Styling room에서 맞춰 보낸 코디: 무슨 옷을 넘겼는지 보이게 한 벌씩 가로로 늘어놓는다 (전신 배치는 빈 곳이 많아 높이에 비해 옷이 작았다)
   const look = a.kind === 'look' && a.ids && wardrobe ? a.ids.map(id => wardrobe.find(w => w.id === id)).filter((w): w is Item => !!w) : [];
-  if (look.length) return <span className="look-attach"><em className="attach-kind">{ATTACH_KIND.look}</em><span className="look-attach-board"><LookBoard items={look} onOpen={() => undefined} full /></span><small>{a.label}</small>{a.extras?.map((e, k) => <ExtraChip key={k} e={e} />)}{x}</span>;
+  if (look.length) return <span className="look-attach"><em className="attach-kind">{ATTACH_KIND.look}</em><span className="look-attach-row">{look.map(it => <span key={it.id} title={it.name}><FitPhoto it={it} trim="top" /></span>)}</span><small>{a.label}</small>{a.extras?.map((e, k) => <ExtraChip key={k} e={e} />)}{x}</span>;
   // 사진이 있는 첨부(사진 · 내 옷 · 상품 링크)는 사진을 크게, 이름은 그 아래 작게
   if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><em className="attach-kind">{ATTACH_KIND[a.kind]}</em><img src={a.src} alt="" referrerPolicy="no-referrer" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
   if (a.kind === 'link') return <span className="rich-link"><span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
