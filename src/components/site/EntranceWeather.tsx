@@ -12,8 +12,18 @@ import type { NowWeather, WeekWeather } from '@/lib/weather';
 import { lightAt, previewNow, PREVIEW_TIMES, seasonOf, type PreviewTime, type Season } from './entrance-light';
 
 const ART = '/interiors/';
-let asked: Promise<NowWeather | null> | null = null;
-const askWeather = () => (asked ??= entranceWeather().catch(() => null));
+/** 지금 날씨는 15분, 주간 예보는 한 시간이 지나면 다시 받는다 (weather.ts의 새로 받는 때와 같다) */
+const NOW_MS = 15 * 60_000, WEEK_MS = 60 * 60_000, RETRY_MS = 60_000;
+let asked: { at: number; got: Promise<NowWeather | null> } | null = null;
+/** 여러 곳이 함께 쓰는 지금 날씨. 받은 지 오래됐으면 새로 받고, 받지 못했으면 1분 뒤부터 다시 묻는다 */
+const askWeather = () => {
+  if (!asked || Date.now() - asked.at >= NOW_MS) {
+    const mine = { at: Date.now(), got: entranceWeather().catch(() => null) };
+    asked = mine;
+    void mine.got.then(x => { if (!x) mine.at += RETRY_MS - NOW_MS; });
+  }
+  return asked.got;
+};
 const askWeek = () => entranceWeek().catch(() => null);
 
 /** 주인의 날씨 미리보기. null이면 실제 날씨를 보인다. 시계 · 안내판이 함께 따르도록 모듈에 하나만 둔다 */
@@ -35,7 +45,16 @@ const SAMPLE_TEMP: Record<string, number> = { 맑음: 18, 구름: 14, 비: 11, �
 /** 실제 지금 날씨(미리보기와 상관없이). 받기 전 · 받지 못했으면 null */
 function useRealWeather() {
   const [w, setW] = useState<NowWeather | null>(null);
-  useEffect(() => { let on = true; void askWeather().then(x => { if (on) setW(x); }); return () => { on = false; }; }, []);
+  useEffect(() => {
+    let on = true;
+    // 새로 받지 못하면 보던 날씨를 그대로 둔다
+    const ask = () => { if (document.visibilityState === 'visible') void askWeather().then(x => { if (on && x) setW(x); }); };
+    ask();
+    // 화면을 켜 둔 채 시간이 지나거나 다른 탭에 있다 돌아와도 지금 날씨를 보인다
+    const id = setInterval(ask, 60_000);
+    document.addEventListener('visibilitychange', ask);
+    return () => { on = false; clearInterval(id); document.removeEventListener('visibilitychange', ask); };
+  }, []);
   return w;
 }
 /**
@@ -322,12 +341,20 @@ function WeekDialog({ dialog, week }: { dialog: RefObject<HTMLDialogElement | nu
   );
 }
 
-/** 날씨 안내판. 누르면 주간 날씨 창을 연다. 주간 예보는 처음 열 때 한 번만 받는다(미리보기와 상관없이 실제 예보) */
+/** 날씨 안내판. 누르면 주간 날씨 창을 연다. 주간 예보는 열 때 받고, 한 시간이 지났거나 날이 바뀌었거나 받지 못했으면 다시 받는다(미리보기와 상관없이 실제 예보) */
 export function WeatherBoard() {
   const { w } = useScene();
   const dialog = useRef<HTMLDialogElement>(null);
   const [week, setWeek] = useState<WeekWeather | null | undefined>(undefined);
-  const open = () => { dialog.current?.showModal(); if (week === undefined) void askWeek().then(setWeek); };
+  const got = useRef(0);
+  const open = () => {
+    dialog.current?.showModal();
+    const sameHour = Math.floor(got.current / WEEK_MS) === Math.floor(Date.now() / WEEK_MS); // 정각에 바뀌므로 날이 바뀐 것도 함께 걸린다
+    if (week && sameHour) return;
+    if (!week) setWeek(undefined);
+    // 새로 받는 동안과 받지 못했을 때는 보던 예보를 그대로 둔다
+    void askWeek().then(x => { if (x) got.current = Date.now(); setWeek(was => x ?? was ?? null); });
+  };
   return (<>
     <button type="button" className="plan-board" aria-label={w ? `${w.place} ${w.sky} ${w.temp}도, 주간 날씨 보기` : '주간 날씨 보기'} onClick={open}>
       <img src={`${ART}entrance-weather-board-v1.webp`} alt="" draggable={false} />

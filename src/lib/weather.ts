@@ -19,8 +19,13 @@ function skyOf(code: number): string {
   return '뇌우';
 }
 
+/**
+ * revalidate초마다 새로 받는다. Next의 fetch 캐시는 시간이 지난 뒤 첫 요청에 옛 값을 먼저 주므로(방문이 뜸하면 어제 예보가 나온다),
+ * 시간 칸을 머리글에 넣어 칸이 바뀌면 다른 캐시로 보게 한다
+ */
 async function getJson(url: string, revalidate = 3600): Promise<unknown> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(6000), next: { revalidate } });
+  const slot = String(Math.floor(Date.now() / (revalidate * 1000)));
+  const res = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { 'x-slot': slot }, next: { revalidate } });
   if (!res.ok) throw new Error(`날씨 서비스 응답 ${res.status}`);
   return res.json();
 }
@@ -33,7 +38,7 @@ async function geocode(place: string): Promise<{ lat: number; lon: number; name:
   const bases = [place, place.split(/\s+/)[0]];
   const names = [...new Set(bases.flatMap(b => [b, `${b}시`, `${b}광역시`, `${b}특별시`]))];
   type Hit = { latitude: number; longitude: number; name: string; population?: number };
-  const found = (await Promise.all(names.map(n => getJson(`${GEO}?name=${encodeURIComponent(n)}&count=10&language=ko&format=json`)
+  const found = (await Promise.all(names.map(n => getJson(`${GEO}?name=${encodeURIComponent(n)}&count=10&language=ko&format=json`, 30 * 86_400)
     .then(r => (r as { results?: Hit[] }).results ?? []).catch(() => [] as Hit[])))).flat();
   const hit = found.sort((a, b) => (b.population ?? 0) - (a.population ?? 0))[0];
   return hit ? { lat: hit.latitude, lon: hit.longitude, name: place } : null;
