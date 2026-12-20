@@ -96,10 +96,8 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 @keyframes floor-wall-up { from { background-position: 0 -120px, 0 0; } }
 @keyframes floor-wall-down { from { background-position: 0 120px, 0 0; } }
 @media (prefers-reduced-motion: reduce) { .wall-track { transition: none; } body[data-floor-move] :is(.wall-track, .wall-store) { animation: none; } }
-/* 면 높이: 화면에서 헤더 70을 뺀 만큼(툴바 줄 56 뒤까지). 위 여백은 툴바 줄 높이를 더한다. 왼쪽은 벽등 자리로 비운다 */
-.wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - var(--building-header)); overflow-y: auto; scrollbar-width: none; padding: calc(28px + var(--building-menu)) 32px 0 112px; }
-/* 은방울꽃 벽등 */
-.wall-group::before { content: ""; position: absolute; left: 12px; top: calc(40px + var(--building-menu)); width: 64px; height: 80px; background: url(/interiors/wardrobe-lamp-lily-v1.webp) 0 0 / 100% 100%; filter: drop-shadow(4px 3px 3px var(--wall-ink)); pointer-events: none; }
+/* 면 높이: 화면에서 헤더 70을 뺀 만큼(툴바 줄 56 뒤까지). 위 여백은 툴바 줄 높이를 더한다. 좌우 여백은 같게 둔다 */
+.wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - var(--building-header)); overflow-y: auto; scrollbar-width: none; padding: calc(28px + var(--building-menu)) 72px 0; }
 /* 빈 면: 탭은 두고 벽 가운데 위쪽에 안내 한 줄 */
 .wall-empty { margin: 120px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
