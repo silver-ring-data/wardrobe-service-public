@@ -2390,7 +2390,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     : undefined;
   /**
    * 진열 · 찜으로 정한 상품컷은 대화가 지나가면 결과 카드에 새 버튼을 띄우지 않는다. 다시 손볼 때는 아래 「다시 맡길게요」(수선)로 잇는다 (2026-12-18 주인).
-   * 정한 바로 뒤에는 「진열해 두었어요」 말풍선이 그 옷으로 할 일을 보인다 (2026-12-21)
+   * 정한 바로 뒤에는 맡기실 일 메뉴가 나오므로 따로 버튼을 두지 않고, 나중에 그 결과를 다시 열었을 때만 카드에 보인다 (2026-12-21 주인)
    */
   const settled = (m: Msg, i: number) => i < talk.msgs.length - 1 && m.by === 'dept' && m.result?.type === 'product' && (!!m.result.applied || !!m.result.held);
   /** 「다시 맡길게요」를 누르면 위에 열려 있던 물음은 닫고 다시 작업하는 흐름을 연다 */
@@ -3349,7 +3349,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                     const product = res?.by === 'dept' && res.result?.type === 'product' ? res.result : undefined;
                     const shot = res?.by === 'dept' && res.result?.type === 'photo';
                     if (a.kind === 'resume') return res?.by === 'dept' && res.result ? <div className="resume-card reply-say">
-                      <div className="inline-detail"><ResultCard r={res.result} round={res.round} items={items} wardrobe={wardrobe} act={cardAct(res, at)} next={settled(res, at) ? () => [] : nextCard(res, at)} /></div>
+                      <div className="inline-detail"><ResultCard r={res.result} round={res.round} items={items} wardrobe={wardrobe} act={cardAct(res, at)} next={settled(res, at) && i < talk.msgs.length - 1 ? () => [] : nextCard(res, at)} /></div>
                       {i === talk.msgs.length - 1 && <>
                         {canAsk(res.job) && <div className="quick resume-tools"><button type="button" onClick={openChat}>말로 이어가기</button></div>}
                         {/* 결정 전인 결과는 결과 말풍선의 작업 그만두기와 같이 맡김 · 수선을 취소하고, 그 밖에는 이 일을 마친다 */}
@@ -3477,10 +3477,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       }} /></div> : null;
                   })(m.act)}
                   {i === answerIdx && !chatOpen && answerNext(m, i)}
-                  {/* 진열 · 찜을 마친 말 바로 아래에 그 옷으로 이어서 할 일을 보인다 (2026-12-21 주인) */}
-                  {i === talk.msgs.length - 1 && (m.text === SHELVED.apply || m.text === SHELVED.hold) && (at => at >= 0 && <div className="quick" data-act="shelved">
-                    {nextCard(talk.msgs[at], at)().map(n => <button key={n.label} type="button" onClick={() => void n.run()}>{n.label}</button>)}
-                  </div>)(talk.msgs.findLastIndex(x => x.by === 'dept' && x.result?.type === 'product' && (!!x.result.applied || !!x.result.held)))}
                   {/* 답한 물음: 버튼 줄을 흐리게 남기고 고른 버튼만 진하게 (누를 수 없다) */}
                   {m.picks && !m.sentAt && !(m.act && !m.act.done) && !(i === answerIdx && !chatOpen) && !(i === lastStylistIdx && i === talk.msgs.length - 1 && step) && <div className="quick" data-past>
                     {m.picks.opts.map((o, k) => <button key={k} type="button" disabled aria-pressed={m.picks!.on.includes(o)}>{o}</button>)}
