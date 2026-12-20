@@ -6,6 +6,7 @@ import { ConciergeBell } from './ConciergeBell';
 import { getSettings } from './settings';
 import { applyDesk, applyNotes, applyTheme } from './theme';
 import { FLOOR_DOWN, FLOOR_UP, NAV } from './PageFade';
+import { isTourPath, TOUR } from '@/lib/tour';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
 // 매장 층 순서로 두고 이름 위에 층을 작게 적는다: 1층 컨시어지 | 2~5층 옷장의 각 층 | 옥상 갤러리. 입구는 로고로 간다.
@@ -49,7 +50,9 @@ const pageOf = (path: string): Page | null =>
  */
 export function SiteHeader() {
   const pathname = usePathname() ?? '';
-  const active = pageOf(pathname);
+  // 매장 안내(/tour)는 같은 화면을 예시로 여는 것이라 그 화면의 메뉴를 그대로 쓴다. 층 링크도 안내 안에 머문다
+  const touring = isTourPath(pathname);
+  const active = pageOf(touring ? pathname.slice(TOUR.length) : pathname);
   // 화면을 옮기면 떠난 화면은 지워지지 않고 숨겨진다(Cache Components). 그 안에 열려 있던 모달 창은 보이지 않은 채
   // 남아 새 화면 전체의 클릭을 막고, 돌아오면 다시 떠 있다. 주소가 바뀌면 보이지 않는 모달을 닫는다
   useEffect(() => {
@@ -110,7 +113,7 @@ export function SiteHeader() {
         {GROUPS.map((links, g) => [
           g > 0 && <span key={`sep-${g}`} className="nav-sep" aria-hidden />,
           ...links.map(([p, href, label, tag, floor]) => (
-            <Link transitionTypes={moveTo(p, floor)} key={href} href={href} aria-current={active === p && (!floor || floor === nowFloor) ? 'page' : undefined}
+            <Link transitionTypes={moveTo(p, floor)} key={href} href={touring ? TOUR + href : href} aria-current={active === p && (!floor || floor === nowFloor) ? 'page' : undefined}
               onNavigate={() => markMove(active === p ? NAV : moveTo(p, floor))} onClick={e => { if (floor) toFloor(e, floor); }}>{tag && <small>{tag}</small>}{label}</Link>
           )),
         ])}
@@ -119,8 +122,8 @@ export function SiteHeader() {
         <span className="account">PRIVATE WARDROBE</span>
         <span className="topbar-icons">
           {/* 컨시어지 벨: 주인에게만 보인다 (구경 모드·로그인 전에는 그리지 않는다) */}
-          <ConciergeBell />
-          {ICONS.map(([p, href, label, d]) => (
+          {!touring && <ConciergeBell />}
+          {!touring && ICONS.map(([p, href, label, d]) => (
             <Link transitionTypes={NAV} key={p} href={href} className="topbar-icon" aria-label={label} title={label} aria-current={active === p ? 'page' : undefined}>
               <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" /></svg>
             </Link>

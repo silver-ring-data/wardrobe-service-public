@@ -1,9 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { lockEnabled, PREVIEW_COOKIE, roleOf, type AccountKind } from './auth';
+import { TOUR_HEADER } from '@/lib/tour';
 import { adminClient } from './supabase/admin';
 import { sessionClient } from './supabase/session';
 
@@ -42,13 +43,19 @@ export const adminAccount = () => findAccount('kind', 'admin');
 // 관리자가 시연용으로 보는 동안의 계정. 자기 데이터가 없는 시연용 계정과 같아, 실제 시연용과 같은 길로 읽고 아무것도 고치지 못한다
 const PREVIEW: Account = { id: '00000000-0000-0000-0000-000000000000', kind: 'demo' };
 
+/** 매장 안내(/tour)에서 온 요청인가 */
+export const isTouring = async () => (await headers()).get(TOUR_HEADER) === '1';
+
 /** 지금 로그인한 계정. 토큰 서명을 확인한 뒤 계정 종류를 읽는다. 로컬 모드에서는 null이다 */
 export const getAccount = cache(async (): Promise<Account | null> => {
   if (!lockEnabled()) return null;
   const { data } = await (await requestSession()).auth.getClaims();
   const id = data?.claims.sub;
   const account = id ? await accountOf(id) : null;
-  return account?.kind === 'admin' && (await cookies()).get(PREVIEW_COOKIE)?.value === '1' ? PREVIEW : account;
+  if (!account) return null;
+  // 매장 안내(/tour)에서는 누구든 보기만 한다: 예시로 눌러 본 일이 실제 옷장에 적히지 않는다
+  if (await isTouring()) return PREVIEW;
+  return account.kind === 'admin' && (await cookies()).get(PREVIEW_COOKIE)?.value === '1' ? PREVIEW : account;
 });
 
 /** 이메일 · 비밀번호만 확인한다. 이 기기에 로그인을 남기지 않는다 (ChatGPT 연결 허용) */

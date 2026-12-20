@@ -35,7 +35,7 @@ export function ownsFile(account: Account, path: string) {
 }
 
 /** 모든 계정이 함께 읽는 사진: 샘플 옷 (src/lib/samples.ts). 읽기와 복사만 되고, 올리기 · 지우기는 앱에서 하지 않는다 */
-const isShared = (path: string) => /^products\/samples\/[a-z-]+\.webp$/.test(path);
+export const isShared = (path: string) => /^products\/samples\/[a-z-]+\.webp$/.test(path);
 
 const denied = { data: null, error: { message: '이 계정의 사진이 아닙니다.' } };
 

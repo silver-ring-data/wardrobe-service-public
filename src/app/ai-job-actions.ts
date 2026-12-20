@@ -1,7 +1,7 @@
 'use server';
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { archiveMessage } from '@/lib/archive-error';
-import { getRole, isOwner } from '@/lib/auth-server';
+import { getRole, isOwner, isTouring } from '@/lib/auth-server';
 import { demoConsults } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
@@ -294,8 +294,9 @@ const wardrobeOrHeldIds = async (ids: unknown[], max: number) => {
 /** 코디 추천 요청: 원하는 것(글) + 기준 옷(Styling room에 담은 옷, 없어도 된다) */
 /** 그날 날씨 미리 보기 (확인 전표의 한 줄). place가 비면 내 정보의 기본 지역. 찾지 못하면 null */
 export async function previewWeather(date: string, place: string): Promise<{ text: string; place: string } | null> {
-  if (!(await isOwner())) return null;
-  const at = place.trim() || (supabaseEnabled() ? await homeRegion().catch(() => '서울') : '서울');
+  const touring = await isTouring();
+  if (!(touring ? await getRole() : await isOwner())) return null;
+  const at = place.trim() || (supabaseEnabled() && !touring ? await homeRegion().catch(() => '서울') : '서울');
   const w = await dayWeather(date, at);
   return w ? { text: w.text, place: w.place } : null;
 }

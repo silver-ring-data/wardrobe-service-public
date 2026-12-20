@@ -112,7 +112,7 @@ export function NextRow({ next, hint }: { next: Next[]; hint?: string }) {
     {next.map((n, i) => {
       const was = done.includes(n.label);
       return (
-        <button key={n.label} type="button" className="next-chip" data-rec={i === 0 || undefined} disabled={was || n.disabled}
+        <button key={n.label} type="button" className="next-chip" data-next={n.label} data-rec={i === 0 || undefined} disabled={was || n.disabled}
           onClick={() => { if (n.done) setDone(xs => [...xs, n.label]); n.run(); }}>
           {was ? n.done : n.label}
         </button>

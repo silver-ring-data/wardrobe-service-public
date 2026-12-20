@@ -2,6 +2,8 @@
 import { useRouter } from 'next/navigation';
 import { startTransition, useEffect, useRef, useState } from 'react';
 import { setLookDay } from '@/app/actions';
+import { inTour, roomPath, tellTour } from '@/lib/tour';
+import { tourHungDate } from './tour-story';
 import { previewDiaryWeather, previewMonth } from '@/app/ai-job-actions';
 import type { MonthPlans, Plan } from '@/lib/calendar';
 import type { DiaryWeather } from '@/lib/weather';
@@ -76,9 +78,13 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
   useEffect(() => {
     if (wants) void previewDiaryWeather(date, region).catch(() => null).then(w => setWeather(x => ({ ...x, [wkey]: w })));
   }, [wants, date, region, wkey]);
+  const [touring, setTouring] = useState(false);
   const pick = (d: string) => { setDate(d); setPicking(false); setChoosing(false); setWhy(null); setFailed(''); };
   const turn = (m: string) => { setMonth(m); loadMonth(m); pick(today.startsWith(m) ? today : m + '-01'); };
-  const open = () => { turn(today.slice(0, 7)); ref.current?.showModal(); };
+  const open = () => {
+    const hung = tourHungDate() ?? today; // 매장 안내에서는 방금 착용컷을 건 날로 펼친다
+    turn(hung.slice(0, 7)); pick(hung); ref.current?.showModal(); tellTour({ step: 'opened' }); setTouring(inTour());
+  };
 
   const put = async (d: string, pick: DayPick | null) => {
     setBusy(true); setFailed('');
@@ -107,7 +113,7 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
     }
     askForDay({ date, plan: main, ...(l ? { look: { title: l.title, ids, extras: l.extras ?? undefined }, why: days[date]?.why } : {}) });
     ref.current?.close();
-    startTransition(() => router.push('/ai', { transitionTypes: NAV }));
+    startTransition(() => router.push(roomPath('/ai'), { transitionTypes: NAV }));
   };
 
   const sky = weather[wkey];
@@ -200,6 +206,8 @@ export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, 
             </div>}
           </>}
         </>}
+      {/* 매장 안내: 펼친 달력이 안내 카드를 가리므로 여기서 다음으로 이어 준다 */}
+        {touring && <button type="button" className="button primary tour-next" onClick={() => ref.current?.close()}>달력 닫고 안내 이어 가기</button>}
       </section>
     </dialog>
   </>;

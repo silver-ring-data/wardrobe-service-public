@@ -1,4 +1,5 @@
 'use client';
+import { roomPath } from '@/lib/tour';
 import { cleanCm, FIT_REF_KEY, isFitRef, measureFields, measuresOf } from '@/lib/measures';
 import { CategoryFields } from './CategoryFields';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -133,7 +134,7 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
   const canRepair = !api.readOnly && !held && api.dataMode === 'supabase' && it.prepared && !it.hidden && !!it.image;
   // 수선은 컨시어지 새 상담에서 이 옷으로 시작한다 (진열 중인 옷만, 주인만)
   const canAskRepair = !api.readOnly && !held && it.prepared && !it.hidden && !!it.image;
-  const repairButton = canAskRepair && <button type="button" className="text-button" onClick={() => { askConcierge({ flow: 'repair', id: it.id }); router.push('/ai'); }}>수선 맡기기</button>;
+  const repairButton = canAskRepair && <button type="button" className="text-button" onClick={() => { askConcierge({ flow: 'repair', id: it.id }); router.push(roomPath('/ai')); }}>수선 맡기기</button>;
   const manage = !api.readOnly && !held && <div className="detail-manage">
               <button type="button" className="text-button" data-edit-item={it.id} onClick={() => api.setEditing(it.id)}>정보 수정</button>
               {repairButton}

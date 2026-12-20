@@ -8,6 +8,7 @@ import { imgUrl } from '@/lib/img-url';
 import { cleanExtras, type Extra } from '@/lib/example-items';
 import { cleanFits } from '@/lib/fits';
 import type { AiJob } from '@/lib/ai-jobs';
+import { isShared } from '@/lib/supabase/owned';
 import { readAll, type ConsultMessageRow, type ConsultView } from '@/lib/consults';
 import { colorOf, type Attrs, type Item } from '@/lib/wardrobe';
 
@@ -139,6 +140,8 @@ async function shownPaths(): Promise<Set<string>> {
 }
 /** 공개한 옷 · 룩 · 상담에 나오는 사진만 내려받는다 */
 export async function demoPhoto(path: string): Promise<Blob | null> {
+  // 샘플 옷은 누구의 것도 아니어서 모든 계정이 본다 (매장 안내)
+  if (isShared(path)) return (await adminClient().storage.from(BUCKET).download(path)).data;
   if (!photos || photos.until < Date.now()) {
     const paths = shownPaths();
     photos = { paths, until: Date.now() + KEEP_MS };

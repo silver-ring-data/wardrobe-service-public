@@ -82,6 +82,7 @@
 | 데이터의 주인 | `src/lib/supabase/owned.ts`의 `ownedDb()` · `readState` · `writeState`. 로그인한 계정, 작업자 토큰의 주인, ChatGPT 연결은 관리자 (`runAs`) | 옷 · 룩북 · 상담 · 의뢰 · 내 정보 · 상태 · 사진을 읽고 쓰는 모든 코드 | `adminClient`를 바로 부르면 주인 조건이 빠진다(ESLint가 막는다). 사람마다 있는 표를 더하면 `owner` 칸을 두고 `OwnedTable`에 더한다 |
 | 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 시연용 계정(`src/lib/auth.ts`의 `roleOf`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
 | 시연용 공개 | `clothes` · `outfits` · `consults`의 `in_demo`. 켜고 끄는 곳은 `/settings/showing`(관리자만, `src/app/demo-actions.ts`의 `setShown`), 내보내는 곳은 `src/lib/demo.ts` 하나. 관리자의 「시연용으로 보기」는 쿠키 `maison-preview`(`src/lib/auth.ts`)로 같은 길을 탄다 | 시연용 계정이 보는 옷 · 룩북 · 상담 · 사진(`data.ts`, `actions.ts`, `ai-job-actions.ts`, `/img`) | `demo.ts`는 내보낼 칸을 하나씩 적어 둔다. 표나 의뢰 결과에 칸을 더해도 시연용에는 저절로 나가지 않으므로, 보여 줄 칸만 목록에 더한다. 구매처 · 구매일 · 메모 · 치수는 더하지 않는다. 새 옷 · 룩 · 상담은 비공개로 시작한다 |
+| 매장 안내의 요청 표시 `x-maison-tour` | `src/proxy.ts`가 `/tour`의 요청에 붙인다(`src/lib/tour.ts`의 `TOUR_HEADER`) | `getAccount()`(`src/lib/auth-server.ts`)가 보기만 하는 계정으로 다룬다. 달력(`src/lib/calendar.ts`)은 `isTouring()`이면 예시 일정만 돌려준다. 브라우저 저장은 `src/components/wardrobe/storage.ts`가 메모리로 돌린다 | 안내에 새 화면을 더하면 주소를 `/tour` 아래에 두고, 저장은 `readLS` · `writeLS`로만 한다 (`docs/screens/tour.md`) |
 
 ## 마이그레이션 적용 기록
 

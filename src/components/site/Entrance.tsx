@@ -5,6 +5,8 @@ import { getAiStatus } from '@/app/ai-job-actions';
 import { ParkClock, WeatherBoard, WeatherPreview, WeatherScene } from './EntranceWeather';
 import { StaffWalk } from './EntranceStaff';
 import { NAV } from './PageFade';
+import { TourInvite } from './TourInvite';
+import '@/styles/tour.css';
 
 // 매장 입구(첫 화면): 아이보리 벽지 위 돌바닥에 매장 건물을 정면으로 세우고, 양옆에 울타리 · 수풀 화단을 줄지어 둔다.
 // 벤치는 가로등 옆에 하나씩 두어 입구를 막지 않는다. 구름은 크기를 달리해 건물 뒤로 한쪽으로 흐르고,
@@ -132,6 +134,7 @@ export function Entrance() {
       <WeatherBoard />
       <Suspense fallback={null}><WorkshopStaff /></Suspense>
       <WeatherScene />
+      <TourInvite />
       <Suspense fallback={null}><OwnerWeatherPreview /></Suspense>
       {FLOORS.map(f => (
         <Link key={f.key} transitionTypes={NAV} className={`plan-note is-${f.key} is-${f.side}`} href={f.href} tabIndex={-1} aria-hidden>

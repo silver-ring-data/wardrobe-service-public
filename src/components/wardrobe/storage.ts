@@ -1,4 +1,6 @@
 'use client';
+import { inTour, tellTour } from '@/lib/tour';
+
 // 브라우저 저장 (화면 설정 + Supabase 없을 때의 편집 기록). 키 이름은 시안과 같게 유지.
 export const KEYS = {
   selection: 'maison-selection-v2',
@@ -16,6 +18,8 @@ export const KEYS = {
   listView: 'maison-list-view-v1',
   /** 컨시어지 착용컷의 지난 촬영 조건 (ShotOpt) */
   lastShot: 'maison-last-shot-v1',
+  /** 입구의 매장 안내 권유에 답했는지 */
+  tour: 'maison-tour-v1',
 } as const;
 
 const ACCOUNT_KEY = 'maison-account-v1';
@@ -35,9 +39,15 @@ export function claimBrowser(account: string) {
   } catch { /* 저장소를 못 쓰면 남은 값도 없다 */ }
 }
 
+/** 매장 안내(/tour)에서는 저장소 대신 이 탭의 메모리에 둔다: 실제 옷장에서 담은 옷 · 필터와 섞이지 않고, 새로 열면 비워진다 */
+const tourBox = new Map<string, string>();
+const tourStore = { getItem: (k: string) => tourBox.get(k) ?? null, setItem: (k: string, v: string) => void tourBox.set(k, v) };
+const local = () => (inTour() ? tourStore : localStorage);
+const session = () => (inTour() ? tourStore : sessionStorage);
+
 export function readLS<T>(key: string, fallback: T): T {
   try {
-    const v = localStorage.getItem(key);
+    const v = local().getItem(key);
     return v == null ? fallback : (JSON.parse(v) as T) ?? fallback;
   } catch {
     return fallback;
@@ -46,7 +56,8 @@ export function readLS<T>(key: string, fallback: T): T {
 
 export function writeLS(key: string, value: unknown) {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    local().setItem(key, JSON.stringify(value));
+    if (key === KEYS.selection && Array.isArray(value)) tellTour({ picked: value as number[] });
     return true;
   } catch {
     return false;
@@ -63,7 +74,7 @@ export const SESSION_KEYS = {
 
 export function readSS<T>(key: string, fallback: T): T {
   try {
-    const v = sessionStorage.getItem(key);
+    const v = session().getItem(key);
     return v == null ? fallback : (JSON.parse(v) as T) ?? fallback;
   } catch {
     return fallback;
@@ -71,5 +82,5 @@ export function readSS<T>(key: string, fallback: T): T {
 }
 
 export function writeSS(key: string, value: unknown) {
-  try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* 저장소를 못 쓰면 남기지 않는다 */ }
+  try { session().setItem(key, JSON.stringify(value)); } catch { /* 저장소를 못 쓰면 남기지 않는다 */ }
 }

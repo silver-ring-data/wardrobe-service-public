@@ -79,6 +79,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 상품컷 고정 주소 | `src/app/img/[...path]/route.ts` (자기 사진만, 브라우저 30일 캐시) | |
 | 로그인 · 계정 권한 | `src/proxy.ts`, `src/lib/auth*.ts`, `src/lib/supabase/session.ts`·`owned.ts`(데이터의 주인), `src/app/login/`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
 | 시연용 공개 `/settings/showing` (관리자만) | `src/components/site/Showing.tsx`·`PreviewBar.tsx`, `src/app/demo-actions.ts`, 시연용이 읽는 것 `src/lib/demo.ts`, `src/styles/showing.css` | `docs/contracts.md` |
+| 매장 안내 `/tour` (처음 온 사람의 튜토리얼, 입구에서 시작) | `src/app/tour/`, `src/components/site/TourGuide.tsx`·`TourInvite.tsx`, `src/lib/tour.ts`·`tour-items.ts`, `src/styles/tour.css` | `docs/screens/tour.md` |
 | ChatGPT 연결 (MCP·OAuth) | `src/app/mcp/`, `src/lib/mcp/`, `src/app/oauth/`, `src/app/.well-known/` | `docs/contracts.md` |
 | 예전 CSS의 색을 테마 변수로 덮기 | `src/styles/theme-bind.css` (가장 나중에 불러온다) | |
 | 화면 확인 도구 | `scripts/screens/` | `docs/workflow.md` |

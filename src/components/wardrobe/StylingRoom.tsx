@@ -1,4 +1,5 @@
 'use client';
+import { roomPath } from '@/lib/tour';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { isGroupOnly, role, type Item } from '@/lib/wardrobe';
 import { kindOf } from '@/lib/attr-options';
@@ -116,7 +117,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
   const [board, setBoard] = useState(false);
   const router = useRouter();
   /** 코디 추천 · 착용컷은 컨시어지 새 상담에서 담은 옷으로 시작한다 */
-  const ask = (flow: 'atelier' | 'studio') => { askConcierge({ flow, ids: chosen.map(it => it.id) }); router.push('/ai'); };
+  const ask = (flow: 'atelier' | 'studio') => { askConcierge({ flow, ids: chosen.map(it => it.id) }); router.push(roomPath('/ai')); };
   const chosen = api.selection.map(api.find).filter((x): x is Item => !!x);
 
   const occupied = (Object.keys(fittingZones) as FittingSlot[])
@@ -163,7 +164,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
       </div>
       <div className="dock-actions">
         <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
-        {canAsk && <button type="button" className="dock-tag" disabled={!chosen.length} title="컨시어지에서 이 옷으로 코디 추천을 시작해요" onClick={() => ask('atelier')}>코디 추천</button>}
+        {canAsk && <button type="button" className="dock-tag" data-ask="atelier" disabled={!chosen.length} title="컨시어지에서 이 옷으로 코디 추천을 시작해요" onClick={() => ask('atelier')}>코디 추천</button>}
         {canAsk && <button type="button" className="dock-tag" disabled={chosen.length < 2} title="컨시어지에서 이 옷으로 착용컷을 시작해요" onClick={() => ask('studio')}>착용컷</button>}
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}

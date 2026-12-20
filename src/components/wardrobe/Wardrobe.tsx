@@ -1,4 +1,5 @@
 'use client';
+import { inTour, roomPath, tellTour } from '@/lib/tour';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
@@ -101,6 +102,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [mood, setMood] = useState('로맨틱');
   const [detail, setDetail] = useState<number | null>(null);
   const [info, setInfo] = useState(false);
+  useEffect(() => { tellTour({ hint: detail == null ? null : 'sheet' }); }, [detail]);
   const [editing, setEditing] = useState<number | null>(null);
   const [listFilter, setListFilterState] = useState<ListFilter>(EMPTY_LIST_FILTER);
   // 옷장 정렬 (기본은 진열 순서)
@@ -118,7 +120,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [edits, setEdits] = useState<Edits>({});
   const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
   /** 옷 추가는 컨시어지 새 상담의 「옷 추가」로 시작한다. 「옷장에 담기」로 가져온 상품은 그 상담의 첨부로 건넨다 */
-  const addViaConcierge = (clip?: Clip) => { askConcierge({ flow: 'pressing', ...(clip ? { clip } : {}) }); router.push('/ai'); };
+  const addViaConcierge = (clip?: Clip) => { askConcierge({ flow: 'pressing', ...(clip ? { clip } : {}) }); router.push(roomPath('/ai')); };
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -150,7 +152,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         return;
       }
       if (isOwnPage(c, location.origin)) { setToast({ msg: OWN_PAGE_MSG }); return; }
-      askConcierge({ flow: 'pressing', clip: c }); router.push('/ai');
+      askConcierge({ flow: 'pressing', clip: c }); router.push(roomPath('/ai'));
     };
     void take(true);
     const again = () => void take(false);
@@ -195,7 +197,9 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (dataMode === 'local') {
       const e = readLS<Edits>(KEYS.edits, {}), hidden = new Set(readLS<number[]>(KEYS.hidden, []));
       setEdits(e);
-      list = [...initialItems, ...readLS<Item[]>(KEYS.userItems, [])].map(it => {
+      const mine = readLS<Item[]>(KEYS.userItems, []);
+      // 매장 안내에서는 방금 건 옷을 바로 찾도록 앞에 건다
+      list = (inTour() ? [...mine, ...initialItems] : [...initialItems, ...mine]).map(it => {
         const ed = e[it.id];
         return { ...it, ...(ed ? { name: ed.name || it.name, seg: (ed.seg || it.seg) as Item['seg'], option: ed.option || it.option, attrs: { ...it.attrs, ...ed.attrs } } : {}), hidden: hidden.has(it.id) };
       });
@@ -553,7 +557,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
     {fromConsult && <div className="consult-return" role="region" aria-label="상담 중">
       <span>상담 중이에요 · Styling room {selection.length}벌</span>
-      <button type="button" className="button primary" onClick={() => router.push('/ai')}>상담으로 돌아가기</button>
+      <button type="button" className="button primary" onClick={() => router.push(roomPath('/ai'))}>상담으로 돌아가기</button>
     </div>}
     <div className="toast" id="toast" role="status" aria-live="polite">
       {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}

@@ -11,6 +11,7 @@ import { askConfirm } from './ConfirmDialog';
 import { LookCalendar } from './LookCalendar';
 import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
+import { roomPath } from '@/lib/tour';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
 // 권: 「All Looks」(착용컷이 있는 룩 전부) + 주인이 착용컷을 골라 엮은 권(계절, 분위기 등).
@@ -64,7 +65,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc, true); };
   }, [menuFor]);
   /** 착용컷 다시 만들기 · 코디 평가는 컨시어지 새 상담에서 이 룩의 옷으로 시작한다 */
-  const toConcierge = (flow: 'studio' | 'critique', l: StoredLook, ids: number[]) => { askConcierge({ flow, ids, title: l.title, ...(l.extras?.length ? { extras: l.extras } : {}) }); router.push('/ai'); };
+  const toConcierge = (flow: 'studio' | 'critique', l: StoredLook, ids: number[]) => { askConcierge({ flow, ids, title: l.title, ...(l.extras?.length ? { extras: l.extras } : {}) }); router.push(roomPath('/ai')); };
   const [turn, setTurn] = useState<'next' | 'prev' | null>(null);
   const [msg, setMsg] = useState('');
   const [showcase, setShowcaseIds] = useState<string[]>(initialShowcase);
@@ -143,7 +144,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   /** 벽 달력에서 룩을 누르면 All Looks에서 그 룩의 쪽을 펼친다 */
   const openAt = (id: string) => { setQuery(''); setBookId(ALL); setSpread(CONTENTS + indexSpreads(shown.length) + shown.findIndex(l => l.id === id)); setTurn(null); };
 
-  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push('/wardrobe'); };
+  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push(roomPath('/wardrobe')); };
   const toggleWindow = async (l: StoredLook) => {
     const on = !inWindow(l);
     if (dataMode === 'local') {

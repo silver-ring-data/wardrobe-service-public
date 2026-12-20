@@ -1,10 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { lockEnabled } from '@/lib/auth';
 import { sessionClient } from '@/lib/supabase/session';
+import { isTourPath, TOUR_HEADER } from '@/lib/tour';
 
 // 로그인했는지만 본다. 무엇을 볼 수 있는지는 페이지 · 서버 액션 · route가 각자 다시 확인한다 (src/lib/auth-server.ts).
 export async function proxy(req: NextRequest) {
-  if (!lockEnabled()) return NextResponse.next();
+  // 매장 안내에서 온 요청(화면 · 서버 액션)은 보기만 하는 계정으로 다룬다 (auth-server.ts의 getAccount)
+  if (isTourPath(req.nextUrl.pathname)) req.headers.set(TOUR_HEADER, '1');
+  if (!lockEnabled()) return NextResponse.next({ request: req });
   let res = NextResponse.next({ request: req });
   const session = sessionClient({
     getAll: () => req.cookies.getAll(),

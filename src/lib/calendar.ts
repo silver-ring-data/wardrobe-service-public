@@ -3,9 +3,9 @@ import 'server-only';
 // 일정을 어디서 가져오는지는 이 파일만 안다. OAuth로 바꿀 때 dayPlans의 모양을 그대로 두면 화면과 상담은 고치지 않는다.
 // 주소를 아는 사람은 그 달력을 모두 볼 수 있으므로, 주소와 일정 내용을 기록(console)에 남기지 않는다.
 import ICAL from 'ical.js';
-import { getAccount } from '@/lib/auth-server';
+import { getAccount, isTouring } from '@/lib/auth-server';
 import { supabaseEnabled } from '@/lib/supabase/admin';
-import { datesIn, isMonth } from '@/lib/look-days';
+import { datesIn, isMonth, todayKst } from '@/lib/look-days';
 
 /** time은 「14:00」, 하루 종일이면 「종일」, 밤을 넘겨 이어진 일정이면 「전날부터」 */
 export type Plan = { time: string; title: string; place: string };
@@ -95,7 +95,7 @@ export function plansIn(calendars: ICAL.Component[], month: string): Record<stri
   return Object.fromEntries(dates.map(d => [d, dayOf(found, d)] as const).filter(([, plans]) => plans.length));
 }
 
-/** 로컬 모드(키 없음)에서 화면을 볼 예시: 수요일마다의 수업과 달마다 며칠의 특별한 날 */
+/** 로컬 모드(키 없음)와 매장 안내에서 보이는 예시: 수요일마다의 수업과 달마다 며칠의 특별한 날 */
 const examplesOn = (date: string): Plan[] => [
   ...(({
     5: [{ time: '12:30', title: '지은 결혼식', place: '서울 강남구' }],
@@ -106,9 +106,13 @@ const examplesOn = (date: string): Plan[] => [
   ...(new Date(date).getUTCDay() === 3 ? [{ time: '19:30', title: '요가 수업', place: '' }] : []),
 ];
 
+/** 매장 안내의 일정: 언제 들어와도 내일 입을 옷을 준비해 볼 수 있게 내일 일정을 하나 둔다 */
+const tourOn = (date: string): Plan[] => (Date.parse(date) - Date.parse(todayKst()) === 86_400_000 ? [{ time: '14:00', title: '친구와 공원 산책', place: '서울 성동구' }] : examplesOn(date));
+
 /** 지금 로그인한 계정의 그날 일정 */
 export async function dayPlans(date: string): Promise<DayPlans> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { state: 'error' };
+  if (await isTouring()) return { state: 'ok', plans: tourOn(date) };
   if (!supabaseEnabled()) return { state: 'ok', plans: examplesOn(date) };
   const read = await fromMine(calendars => plansOn(calendars, date));
   return 'value' in read ? { state: 'ok', plans: read.value } : read;
@@ -117,7 +121,8 @@ export async function dayPlans(date: string): Promise<DayPlans> {
 /** 지금 로그인한 계정의 한 달(YYYY-MM) 일정 */
 export async function monthPlans(month: string): Promise<MonthPlans> {
   if (!isMonth(month)) return { state: 'error' };
-  if (!supabaseEnabled()) return { state: 'ok', days: Object.fromEntries(datesIn(month).map(d => [d, examplesOn(d)] as const).filter(([, plans]) => plans.length)) };
+  const touring = await isTouring();
+  if (!supabaseEnabled() || touring) return { state: 'ok', days: Object.fromEntries(datesIn(month).map(d => [d, (touring ? tourOn : examplesOn)(d)] as const).filter(([, plans]) => plans.length)) };
   const read = await fromMine(calendars => plansIn(calendars, month));
   return 'value' in read ? { state: 'ok', days: read.value } : read;
 }
