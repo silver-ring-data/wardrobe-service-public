@@ -552,6 +552,17 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 /** 결과 뒤 이어 묻는 말풍선: 옷 등록하기(구매함 · 구매 안 함) · 정보 수정(서식). at은 그 결과 말풍선의 자리, done이면 버튼을 거둔다 */
 /** 답장 위치: 이번 차례의 시작을 대화 칸 위에서 이만큼 띄워 둔다 (px) */
 const ANCHOR_GAP = 24;
+/** 답장 위치의 기준이 되는 가장 새 말풍선과, 그 머리를 맞출 스크롤 자리 */
+const anchorOf = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>(':scope > li[data-i]:is(.msg-me, .msg-stylist, .msg-dept)')).at(-1);
+const anchorTop = (el: HTMLElement) => {
+  const a = anchorOf(el);
+  const max = el.scrollHeight - el.clientHeight;
+  if (!a) return max;
+  // 이번 차례의 내 말부터 새 말풍선 끝까지 한 화면에 들어가면 내 말을 위에 두어 함께 보인다
+  const me = Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me[data-i]')).at(-1);
+  const head = me && a.offsetTop + a.offsetHeight - me.offsetTop + 2 * ANCHOR_GAP <= el.clientHeight ? me : a;
+  return Math.max(0, Math.min(max, head.offsetTop - el.offsetTop - ANCHOR_GAP));
+};
 /** 깃털펜 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
 const PEN_EDGE = 16;
 /** 작업 목차 탭의 표식과 이름 (프레싱 룸은 상품컷 · 수선으로 나눈다) */
@@ -1159,16 +1170,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const roomItems = room.map(id => wardrobe.find(w => w.id === id)).filter((x): x is Item => !!x);
   const roomLook: Attach | undefined = roomItems.length ? { kind: 'look', label: `Styling room 코디 ${roomItems.length}벌`, ids: roomItems.map(it => it.id) } : undefined;
 
-  // 답장 위치: 이번 차례의 시작(내 마지막 말, 그 뒤에 도착한 결과나 다음 물음이 있으면 그것)을 대화 칸 위에서 ANCHOR_GAP 자리에 둔다.
-  // 내 말에 사진이 붙어 길면 다음 물음이 화면 아래로 밀리므로, 물음이 오면 물음을 위에 맞춘다.
-  // 답장은 그 아래로 이어지므로 화면 아래 끝이 아니라 눈높이에서 읽힌다. 사진이 늦게 떠 높이가 늘어도
-  // 사용자가 위로 올려 보기 전까지는 그 자리에 붙여 둔다
+  // 답장 위치: 가장 새 말풍선(내 말 · 스타일리스트의 말 · 의뢰서와 결과)이 보이게 한다.
+  // 내 마지막 말부터 한 화면에 들어가면 내 말을, 들어가지 않으면 새 말풍선의 머리를 대화 칸 위에서 ANCHOR_GAP 자리에 둔다 (anchorTop).
+  // 「답장을 쓰고 있어요」와 번호(data-i)가 없는 다음 일 메뉴 · 쓰는 칸은 기준으로 삼지 않는다.
+  // 사진이 늦게 떠 높이가 늘어도 사용자가 직접 움직이기 전까지는 그 자리에 붙여 둔다
   const pinned = useRef(true);
-  const anchorTop = (el: HTMLElement) => {
-    const lis = Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me, :scope > li.msg-dept[data-done], :scope > li.msg-stylist[data-ask]'));
-    const a = lis.at(-1);
-    const max = el.scrollHeight - el.clientHeight;
-    return a ? Math.min(max, a.offsetTop - el.offsetTop - ANCHOR_GAP) : max;
+  /** 마지막으로 맞춘 자리와, 부드럽게 옮기는 중인 시각의 끝. 자리가 그대로면 다시 맞추지 않아 옮기는 움직임이 끊기지 않는다 */
+  const goal = useRef(0);
+  const slideEnd = useRef(0);
+  const slideTo = (el: HTMLElement, top: number) => {
+    goal.current = top;
+    el.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   };
   /** 받은 결과에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
   const landAt = useRef<number | null>(null);
@@ -1176,12 +1188,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const el = feed.current;
     if (!el) return;
     pinned.current = true;
-    el.scrollTop = anchorTop(el);
+    el.scrollTop = goal.current = anchorTop(el);
+    slideEnd.current = 0;
     const land = landAt.current;
     landAt.current = null;
     const at = land === null ? null : el.querySelector<HTMLElement>(`:scope > [data-i="${land}"]`);
     if (at) { pinned.current = false; el.scrollTop = at.offsetTop - el.offsetTop - ANCHOR_GAP; }
-    const stick = () => { if (pinned.current) el.scrollTop = anchorTop(el); };
+    const stick = () => {
+      if (!pinned.current) return;
+      const top = anchorTop(el);
+      if (Math.abs(top - goal.current) < 1) return;
+      if (performance.now() < slideEnd.current) slideTo(el, top);
+      else el.scrollTop = goal.current = top;
+    };
     // 사용자가 직접 움직이면(휠 · 터치 · 스크롤바 · 키, 위아래 모두) 풀고, 맨 아래까지 내려오면 다시 붙인다.
     // 답장 자리 근처에서 다시 붙이면 아래로 내려 보던 중에 사진이 떠 그 자리로 끌려 올라가므로 맨 아래만 본다.
     // scroll 이벤트만으로 풀지 않는 것은 높이가 늘어난 직후의 이벤트에 잘못 풀리기 때문이다
@@ -1189,29 +1208,45 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const unpin = () => { pinned.current = false; };
     const onWheel = (e: WheelEvent) => { if (e.deltaY !== 0) unpin(); };
     const onKey = (e: KeyboardEvent) => { if (!(e.target as HTMLElement).closest('input, textarea, select') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) unpin(); };
-    // 결과 카드에서 다른 벌을 고르면 아래 글의 길이가 바뀐다. 보던 자리를 그대로 둔다
-    const onPointer = (e: PointerEvent) => { if (e.target === el || (e.target as HTMLElement).closest('.cand-cols, .cand-story')) unpin(); };
-    // 사진이 뜨거나 버튼 줄이 늦게 그려져 말 높이가 바뀌어도 맨 아래에 붙여 둔다
+    // 사진이 뜨거나 버튼 줄이 늦게 그려져 말 높이가 바뀌어도 그 자리에 붙여 둔다. 상담을 연 뒤에 붙은 말도 함께 본다
     const ro = new ResizeObserver(stick);
-    Array.from(el.children).forEach(c => ro.observe(c));
+    const watch = () => Array.from(el.children).forEach(c => ro.observe(c));
+    ro.observe(el);
+    watch();
+    const kids = new MutationObserver(watch);
+    kids.observe(el, { childList: true });
     el.addEventListener('load', stick, true);
     el.addEventListener('scroll', onScroll);
     el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('keydown', onKey);
     el.addEventListener('touchmove', unpin, { passive: true });
-    el.addEventListener('pointerdown', onPointer);
+    // 말풍선 안의 버튼 · 서식을 누르면 길이가 바뀔 수 있다. 보던 자리를 그대로 둔다 (새 말이 붙으면 다시 맞춘다)
+    el.addEventListener('pointerdown', unpin);
     return () => {
-      ro.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', onPointer);
+      ro.disconnect(); kids.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', unpin);
     };
   }, [openId]);
-  // 같은 상담에 새 말이 붙었을 때만 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다)
-  const seen = useRef({ id: openId, n: talk.msgs.length });
-  useEffect(() => {
-    const grew = seen.current.id === openId && talk.msgs.length > seen.current.n;
-    seen.current = { id: openId, n: talk.msgs.length };
-    if (grew && feed.current) { pinned.current = true; feed.current.scrollTo({ top: anchorTop(feed.current), behavior: 'smooth' }); }
-  }, [openId, talk.msgs.length]);
+  // 같은 상담에 새 말이 붙으면 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다).
+  // 「답장을 쓰고 있어요」가 답장으로, 의뢰서가 결과로 그 자리에서 바뀌면 말 수는 그대로이므로 마지막 말의 모양도 함께 본다.
+  // 이때는 그 말풍선이 보이는 동안만 옮긴다 (위로 올려 지난 말을 읽는 중이면 끌어내리지 않는다)
+  const lastSaid = talk.msgs.at(-1);
+  const tailKey = lastSaid ? `${lastSaid.by}:${lastSaid.by === 'dept' ? lastSaid.state : ''}` : '';
+  const seen = useRef({ id: openId, n: talk.msgs.length, tail: tailKey });
+  useLayoutEffect(() => {
+    const was = seen.current, el = feed.current;
+    seen.current = { id: openId, n: talk.msgs.length, tail: tailKey };
+    if (!el || was.id !== openId) return;
+    const grew = talk.msgs.length > was.n;
+    if (!grew && (talk.msgs.length < was.n || was.tail === tailKey)) return;
+    if (!grew && !pinned.current) {
+      const a = anchorOf(el)?.getBoundingClientRect(), f = el.getBoundingClientRect();
+      if (!a || a.top >= f.bottom || a.bottom <= f.top) return;
+    }
+    pinned.current = true;
+    slideEnd.current = performance.now() + 700;
+    slideTo(el, anchorTop(el));
+  }, [openId, talk.msgs.length, tailKey]);
   // 깃털펜: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
   const penRef = useRef<HTMLSpanElement>(null);
@@ -1787,7 +1822,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   }, []);
   const askLink = () => { setLinkHint(true); openChat(); };
   /** 입력 칸을 펼치고 바로 쓸 수 있게 한다 (버튼 대신 직접 말할 때) */
-  const openChat = () => { setChatOpen(true); setTimeout(() => { textRef.current?.focus(); textRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0); };
+  const openChat = () => { pinned.current = false; setChatOpen(true); setTimeout(() => { textRef.current?.focus(); textRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0); };
   const saveProfile = (cs: Change[]) => {
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? [...(p[c.key] as string[]), c.to] : c.to; return n; });
   };
@@ -2281,7 +2316,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const a = actFor(m.by === 'dept' ? m.job : undefined, m);
     return { ...a, redo: (...x) => { origin.current = i; try { a.redo(...x); } finally { origin.current = undefined; } } };
   };
-  const jump = (i: number) => feed.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jump = (i: number) => {
+    const el = feed.current, li = el?.querySelector<HTMLElement>(`:scope > [data-i="${i}"]`);
+    if (!el || !li) return;
+    pinned.current = false;
+    slideTo(el, li.offsetTop - el.offsetTop - ANCHOR_GAP);
+  };
   /** 정보 수정에서 바뀌는 칸: [칸, 이전 → 새 값] */
   const itemChanges = (it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, e: PressEdit): [string, string][] => {
     const a = (it.attrs ?? {}) as Record<string, string>;
@@ -3122,7 +3162,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       ) }} />
       {/* 책상 위 깃털펜 (장식, 작업실 부엉이의 깃털): 편지지 오른쪽 여백 */}
       {/* 바깥은 자리와 기울기를 맡는다. 안쪽은 한 그림을 네 토막(깃대 → 깃털 셋)으로 나눠 마디마다 이어 붙여, 깃털이 휘며 흔들린다 */}
-      <ConsultTabs tabs={taskTabs} feed={feed} gap={ANCHOR_GAP} />
+      <ConsultTabs tabs={taskTabs} feed={feed} gap={ANCHOR_GAP} onJump={() => { pinned.current = false; }} />
       <span ref={penRef} className="desk-pen" aria-hidden="true">
         <span className="quill-seg"><span className="quill-seg"><span className="quill-seg"><span className="quill-seg" /></span></span></span>
       </span>

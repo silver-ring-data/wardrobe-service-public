@@ -18,7 +18,7 @@ const STATE_KO: Record<TaskTab['state'], string> = { draft: '작성 중', work: 
 const spot = (feed: HTMLElement, at: number | null) =>
   feed.querySelector<HTMLElement>(at === null ? ':scope > li.composing' : `:scope > [data-i="${at}"]`);
 
-export function ConsultTabs({ tabs, feed, gap }: { tabs: TaskTab[]; feed: RefObject<HTMLElement | null>; gap: number }) {
+export function ConsultTabs({ tabs, feed, gap, onJump }: { tabs: TaskTab[]; feed: RefObject<HTMLElement | null>; gap: number; onJump: () => void }) {
   const [now, setNow] = useState<string | null>(null);
   // 일이 시작되는 말(from, 대화의 일 구분선 자리. 없으면 맡긴 말풍선)이 대화 칸 위쪽 1/3 지점을 지난 마지막 일이 지금 보고 있는 일이다.
   // 맨 아래까지 내려오면 마지막 일. 끝난 일도 그 자리로 올라가면 다시 앞에 나오고 단계 지도를 편다
@@ -46,6 +46,7 @@ export function ConsultTabs({ tabs, feed, gap }: { tabs: TaskTab[]; feed: RefObj
   const go = (t: { at: number | null }) => {
     const el = feed.current;
     if (!el) return;
+    onJump();
     const li = spot(el, t.at);
     el.scrollTo({ top: li ? li.offsetTop - el.offsetTop - gap : el.scrollHeight, behavior: 'smooth' });
   };

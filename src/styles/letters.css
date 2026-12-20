@@ -390,8 +390,9 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 
 /* 책상 (무대 아래 내용 칸 전체, 2026-12-05): 맨 위에 먼 모서리, 그 아래 상판. 무대의 책상 띠(.stage-desk)와 같은 그림이며, 원래 오크 책상 그림의 색만 아이보리 쪽으로 옮겼다. 상담 목록은 수첩, 대화는 편지지, 편지지 오른쪽에 깃털펜.
    수첩 · 편지지는 스크롤되는 칸이라 그림을 그 칸의 배경으로 깐다. 테마는 그림 위에 --wall-tint를 덮어 맞추고 글자는 테마 색 그대로 둔다 */
-/* 닫힌 Styling room 서랍은 화면 오른쪽 밖에 있다. 그만큼 페이지가 가로로 늘어나지 않게 자른다(세로는 편지 내미는 토끼가 책상 아래로 나오므로 자르지 않는다) */
-.consult.consult-final { position: relative; overflow-x: clip; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v3.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
+/* 닫힌 Styling room 서랍은 화면 오른쪽 밖에 있다. 깃털펜도 편지지 아래쪽으로 가면 화면 밖으로 길게 나간다.
+   그만큼 페이지가 늘어나면 대화 속 자리로 옮길 때 바깥 화면까지 밀려 아래가 비므로 가로세로 모두 자른다 */
+.consult.consult-final { position: relative; overflow: clip; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-desk-tile-v3.webp) 0 calc(var(--stage-h) - var(--desk-up) - 14px) / 256px 256px repeat, var(--paper); }
 /* 수첩: 칸은 스크롤하지 않고 안쪽 목록(ul)만 스크롤해 글자가 가죽 테두리에 넘치지 않게 한다.
    그림은 뒤쪽 층 둘(::before 가운데 조각 세로 반복 + 아래 끝, ::after 위 끝)에 깔고 테마 필터를 그 층에만 건다.
    그림자는 ::before에만 건다(위 끝 조각에 걸면 그 그림자가 아래 종이에 떨어져 띠처럼 보인다).
