@@ -137,7 +137,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
       case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['옷 사진', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
-        : i.mode === 'critique' ? [['입힐 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]]
+        : i.mode === 'critique' ? [['평가할 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]]
         : i.mode === 'shots' ? [...(i.appeal ? [['이전 의견', `「${(i.appeal as Appeal).headline}」을 권해 드렸어요`] as AskRow] : []), ['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
     }
   })();

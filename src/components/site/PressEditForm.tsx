@@ -7,7 +7,7 @@ import { CategoryFields } from '@/components/wardrobe/CategoryFields';
 import { AttrColumns, AttrTabBar, readAttrColumns, type AttrTab } from '@/components/wardrobe/AttrFields';
 
 /** 확인 대기 결과 고치기: 정보 수정 창과 같은 칸. 저장하면 바꾼 칸이 「직접」이 된다 */
-export function PressEditForm({ r, toast, onSave, onCancel }: { r: PressingResult; toast: (m: string) => void; onSave: (e: PressEdit) => Promise<void>; onCancel: () => void }) {
+export function PressEditForm({ r, toast, submit = '저장', onSave, onCancel }: { /** 확인 버튼 이름. 바로 저장하지 않고 한 번 더 확인받는 곳에서는 다르게 적는다 */ submit?: string; r: PressingResult; toast: (m: string) => void; onSave: (e: PressEdit) => Promise<void>; onCancel: () => void }) {
   const [category, setCategory] = useState({ seg: r.seg as Seg, subtype: r.subtype ?? '' });
   const [busy, setBusy] = useState(false);
   const [tab, setTab] = useState<AttrTab>('info');
@@ -38,7 +38,7 @@ export function PressEditForm({ r, toast, onSave, onCancel }: { r: PressingResul
       </div>
       {/* 옷 정보 서식과 같은 탭: 정보 / 색 · 소재 · 스타일 / 모양 */}
       <AttrColumns it={draft} a={a} toast={toast} />
-      <div className="edit-actions"><button type="submit" className="button primary" disabled={busy}>{busy ? '저장 중…' : '저장'}</button><button type="button" className="button" onClick={onCancel}>취소</button></div>
+      <div className="edit-actions"><button type="submit" className="button primary" disabled={busy}>{busy ? '저장 중…' : submit}</button><button type="button" className="button" onClick={onCancel}>취소</button></div>
       </div>
     </form>
   );

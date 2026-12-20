@@ -344,7 +344,7 @@ function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: str
       {onSend && <span className="check-answers"><input value={ans[i] === '모르겠어요' ? '' : ans[i] ?? ''} maxLength={80} disabled={sent} placeholder="답 적기" aria-label={c + ' 답'} onChange={e => setAns(x => { const v = e.target.value; const { [i]: _drop, ...rest } = x; void _drop; return v.trim() ? { ...x, [i]: v } : rest; })} />
         <button type="button" aria-pressed={ans[i] === '모르겠어요'} disabled={sent} onClick={() => setAns(x => ({ ...x, [i]: '모르겠어요' }))}>모르겠어요</button></span>}
     </li>)}</ul>
-    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`- ${c}: ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답변을 보낼게요${n ? ` (${n})` : ''}`}</button>}
+    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`${c}\n→ ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답변을 보낼게요${n ? ` (${n})` : ''}`}</button>}
   </div>;
 }
 
@@ -453,7 +453,8 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
             <img className="shot-img" src={r.src} alt="" />
             <div className="shot-side">
               <p className="shot-title"><b>{r.title.replace(/\s*(착용컷|착샷)$/, '')}</b>{mark}</p>
-              <p className="shot-side-title">입은 옷 {worn.length + (r.extras?.length ?? 0)}</p>
+              {/* 착용컷 수정은 사진만 고치므로 입은 옷을 모를 수 있다 */}
+              {worn.length + (r.extras?.length ?? 0) > 0 && <p className="shot-side-title">입은 옷 {worn.length + (r.extras?.length ?? 0)}</p>}
               <ul className="shot-items">
                 {worn.map(it => <li key={it.id}><button type="button" onClick={() => act.reshoot(r.ids!)} title="Styling room에서 바꿔 다시 찍기">
                   <img src={items[it.id]?.img} alt="" loading="lazy" />
@@ -615,7 +616,7 @@ export const shotSum = (o: ShotOpt) => shotRows(o).map(([k, v]) => `${k} ${v}`).
 export function TabSummary({ tabs }: { tabs: [string, [string, string][]][] }) {
   return (
     <div className="info-sum">
-      {tabs.map(([t, rows]) => <section key={t}><h4>{t}</h4><dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl></section>)}
+      {tabs.map(([t, rows]) => <section key={t}><h4>{t}</h4><dl>{rows.map(([k, v]) => <div key={k}>{k !== t && <dt>{k}</dt>}<dd>{v}</dd></div>)}</dl></section>)}
     </div>
   );
 }
@@ -745,7 +746,7 @@ export type InfoSeed = { seg: string; subtype: string; option?: string; attrs?: 
 
 /** 확인 전표에 보일 [항목, 값]을 채운다 */
 export const withInfoRows = (v: Omit<InfoValues, 'rows'>): InfoValues => {
-  const labels = new Map(attrLabels(v.seg as Seg, v.subtype));
+  const labels = new Map(attrLabels(v.seg, v.subtype));
   const rows = ([
     ['이름', v.name], ['분류', v.subtype ? [cat(v.seg as Seg)?.[1], v.subtype].join(' · ') : ''], ['색상 · 사이즈', v.option],
     ['구매 사이즈', v.attrs.purchase_size ?? ''], ['마켓', v.shop], ['구매일', v.bought],

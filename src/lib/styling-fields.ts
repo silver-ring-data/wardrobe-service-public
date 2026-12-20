@@ -74,5 +74,6 @@ const COMMON_LABELS: [string, string][] = [
 
 /** 분류에 맞는 속성 칸 이름표. 프레싱 룸 확인 화면에서 값 목록을 보일 때 쓴다 */
 export function attrLabels(seg: string, subtype = ''): [string, string][] {
-  return [...COMMON_LABELS, ...stylingFields({ seg, attrs: { subtype } } as Item)];
+  // 분류를 고르지 않았으면(seg 없음) 분류마다 다른 칸은 없다
+  return [...COMMON_LABELS, ...(seg ? stylingFields({ seg, attrs: { subtype } } as Item) : [])];
 }

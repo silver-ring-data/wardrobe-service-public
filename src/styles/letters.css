@@ -617,6 +617,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .info-sum dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 8px; font-size: 13px; }
 .info-sum dt { color: var(--muted); }
 .info-sum dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+/* 묶음 이름과 같은 항목은 이름을 되풀이하지 않고 값만 적는다 */
+:is(.info-sum, .slip-step) dl > div > dd:only-child { grid-column: 1 / -1; }
 .info-sum span[data-by=ai] { background: color-mix(in srgb, var(--wood-light) 22%, transparent); padding: 0 4px; border-radius: 2px; }
 .info-block .tab-info { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; }
 .press-edit .tab-info { grid-template-columns: minmax(0, 1fr); }

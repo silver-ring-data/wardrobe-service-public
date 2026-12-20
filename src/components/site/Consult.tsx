@@ -131,8 +131,8 @@ function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () =
   );
 }
 /** 코디 추천의 채우기: 넣을 옷 말고 나머지를 무엇으로 채울지 */
-/** 코디 추천의 조합 (변경 목록에서는 「조합 변경」 하나로 묶는다) */
-const COMBO = new Set<StepKind>(['base', 'fill', 'etc']);
+/** 코디 추천의 조합 (변경 목록에서는 「옷 구성」 하나로 묶는다) */
+const COMBO = new Set<StepKind>(['base', 'fill']);
 /** 내 코디 평가의 고민 묶음 (여러 개 고른다) */
 const CONCERNS = ['전체 조화', '색 조합', '핏 · 비율', '자리에 맞는지', '계절 · 날씨', '포인트 · 소품'];
 /** 채우기를 고른 뒤의 선택지: 코디 추천은 안 입던 옷 살리기, 착용컷은 없는 옷으로만이 있다 */
@@ -181,6 +181,16 @@ const buyRows = (b?: BuyNeed): AskRow[] => {
     ['걸리는 점', b.worries ? b.worries.join(' · ') || '딱히 없음' : ''],
   ] as AskRow[]).filter(([, v]) => v);
 };
+/** 확인 전표에 적힌 구매 목적과 고민을 되살린다 (같은 상담에서 후보를 더할 때 다시 묻지 않는다) */
+const buyFrom = (rows: AskRow[]): BuyNeed | undefined => {
+  const at = new Map(rows), list = (k: string) => at.get(k)?.split(' · ');
+  const why = BUY_WHY.find(([, l]) => l === at.get('구매 목적'))?.[0] ?? (at.has('사려는 까닭') ? 'other' : undefined);
+  if (!why) return undefined;
+  const want = list('찾는 옷') ?? list('바꿀 옷') ?? [], part = (k: string) => want.find(v => v.startsWith(`${k} `))?.slice(k.length + 1);
+  const worries = at.get('걸리는 점');
+  return { why, kind: BUY_KINDS.find(([, l]) => want.includes(l))?.[0] ?? (needsKind({ why }) ? 'other' : undefined), length: part('기장'), fit: part('핏'), shapeDone: true, scene: list('입을 자리'), sceneDone: true,
+    likes: list('마음에 든 점'), notes: at.get('사려는 까닭')?.split(' / '), mind: at.get('지금 마음'), worries: worries === '딱히 없음' ? [] : BUY_WORRIES.filter(w => worries?.includes(w)).length ? BUY_WORRIES.filter(w => worries?.includes(w)) : worries ? [worries] : undefined };
+};
 /** 여러 개 고르는 칩 물음 (입을 자리 · 마음에 든 점). 하나 이상 골라야 넘어간다 */
 function ChipPick({ options, onDone }: { options: string[]; onDone: (v: string[]) => void }) {
   const [on, setOn] = useState<string[]>([]);
@@ -222,7 +232,7 @@ const QUESTION: Record<StepKind, string> = {
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
   fill: '나머지 자리는 무엇으로 채울까요?',
   base: '꼭 입고 싶은 옷을 옷장에서 Styling room에 담아 오세요. 담긴 옷은 오른쪽에 보여 드려요.',
-  combo: '조합에서 무엇을 바꿀까요?',
+  combo: '옷 구성에서 무엇을 바꿀까요?',
   buy: '어떤 이유로 사려고 하세요? 이유에 맞는지부터 봐 드릴게요.',
   bkind: '어떤 옷을 찾으세요?',
   bshape: '원하시는 기장이나 핏이 있으세요? 정해 둔 것만 고르셔도 돼요.',
@@ -323,8 +333,8 @@ function SceneForm({ day: asked, plan, memo = '', onDone }: { day?: string; plan
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착용컷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · plans · place · sceneMemo · weather: 입을 날 · 고른 달력 일정 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** askDay · askPlan · askMemo: 갤러리 달력에서 정해 온 날 · 옷을 맞출 일정과 그 룩을 고른 이유. 「자리」 물음에 미리 채워 둔다 */
-/** baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean };
+/** want: 추천받은 찾는 옷의 이름(구매 상담), baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
+type Draft = { flow: FlowKey; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; concerns?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean };
 /** 고른 착용컷: 상담에서 받은 의뢰(job) 또는 갤러리의 코디(look) */
 type ShotPick = { job?: number; look?: string; label: string; src?: string };
 /** 한 번에 비교하는 착용컷 수 (서버 requestShotVersus와 같다) */
@@ -352,12 +362,17 @@ export type AskRow = [string, string];
 /** 확인 전표를 맡긴 뒤의 글: 바로 다음 부서 메시지의 작업실 이름으로 (편지로 답하는 일은 내 말 뒤에 의뢰서가 온다) */
 const sentLine = (msgs: Msg[], i: number) => { const rest = msgs.slice(i + 1), end = rest.findIndex((x, k) => x.by === 'me' && rest[k + 1]?.by !== 'dept'); const d = rest.slice(0, end < 0 ? undefined : end).find(x => x.by === 'dept'); return d?.by === 'dept' ? `${DEPTS[d.dept].no} ${DEPTS[d.dept].ko}에 맡겼어요.` : '스타일리스트에게 전했어요.'; };
 const PICK_LABEL: Record<string, string> = { look: '입힐 코디', base: '넣을 옷', mine: '고칠 옷' };
+/** 전표에 적을 사진 · 링크 이름. 링크는 같은 가게의 다른 상품과 구별되게 주소의 끝을 덧붙인다 */
+const candName = (c: Attach) => {
+  const tail = c.url && c.label === c.site && URL.canParse(c.url) ? new URL(c.url).pathname.split('/').filter(Boolean).at(-1) : undefined;
+  return tail ? `${c.label} · …/${tail.slice(0, 24)}` : c.label;
+};
 /** 초안에서 모은 행 (순서는 askRows가 정한다) */
 const rawRows = (d: Draft): AskRow[] => ([
   ['용도', d.purpose === 'sample' ? '그냥 구경' : d.purpose === 'real' ? '입을 날 있음' : ''], ['날짜', d.date ? dayLabel(d.date) : ''], ['일정', d.plans?.join(PLAN_SEP) ?? ''], ['행사', d.scene.join(' · ')], ['장소', d.place ?? ''], ['날씨', d.weather ?? ''],
   // 넣을 옷은 이름 대신 벌 수만 (옷 사진은 전표의 사진 줄에 보인다)
-  ...Object.entries(d.pick).map(([k, a]) => [PICK_LABEL[k] ?? k, k === 'base' && a?.ids?.length ? `Styling room ${a.ids.length}벌` : a?.label ?? ''] as AskRow),
-  d.flow === 'pressing' && d.cands.length > 1 ? ['옷 사진', `${d.cands[0].label} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(c => c.label).join(' · ')}`] : [d.flow === 'private' ? '상담할 옷' : d.flow === 'repair' ? '새 사진' : '옷 사진', d.cands[0]?.label ?? ''],
+  ...Object.entries(d.pick).map(([k, a]) => [k === 'look' && d.flow === 'critique' ? '평가할 코디' : PICK_LABEL[k] ?? k, k === 'base' && a?.ids?.length ? `Styling room ${a.ids.length}벌` : a?.label ?? ''] as AskRow),
+  d.flow === 'pressing' && d.cands.length > 1 ? ['옷 사진', `${candName(d.cands[0])} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(candName).join(' · ')}`] : [d.flow === 'private' ? '상담할 옷' : d.flow === 'repair' ? '새 사진' : '옷 사진', d.cands[0] ? candName(d.cands[0]) : ''],
   ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? fillLabel(d.fill) : ''], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ...etcRow(d), ['점검 목적', d.focus ? (d.focusBy ? `${FOCUS_BY[d.focusBy]} → ` : '') + checkupFocusLabel(d.focus) : ''],
   ...buyRows(d.buy),
   ...d.cands.map((c, i): AskRow => [d.cands.length > 1 ? `후보 ${i + 1} 메모` : '옷 메모', d.flow === 'private' ? c.note ?? '' : '']),
@@ -368,7 +383,7 @@ const rawRows = (d: Draft): AskRow[] => ([
 const FOCUS_BY = { season: '계절 옷 정리', use: '쓰임별 점검' } as const;
 /** 마지막 물음(요청 사항 · 궁금한 점): 고른 버튼 → 덧붙인 글 순서로 적고, 없다고 답했으면 「없어요」 */
 function etcRow(d: Draft): AskRow[] {
-  if (d.flow === 'critique') return [['궁금한 점', d.concerns?.length && d.fillNote?.startsWith('궁금한 점') ? `이 점을 봐 주세요 → ${d.concerns.join(' · ')}` : d.fillNote ? `다른 요청 → ${d.fillNote}` : d.etcDone ? '전체적으로' : '']];
+  if (d.flow === 'critique') return [['궁금한 점', d.concerns?.length && d.fillNote?.startsWith('궁금한 점') ? d.concerns.join(' · ') : d.fillNote ? d.fillNote : d.etcDone ? '전체적으로' : '']];
   // 새 옷 맡기기는 infoRows의 「요청 사항」 행이 적는다 (옷 정보를 글로 적은 것과 잇는다)
   if (d.flow === 'pressing') return [];
   // 코디 추천은 자리 물음에 글로 적은 말 · 갤러리 달력에서 가져온 고른 이유(sceneMemo)도 요청 사항에 잇는다
@@ -377,7 +392,7 @@ function etcRow(d: Draft): AskRow[] {
 }
 /** 행 이름이 어느 물음에서 나왔는지. 확인 전표는 물어본 단계 순서대로 늘어놓는다 (여기 없는 행은 바로 앞 행과 같은 자리) */
 const ROW_STEP: Record<string, StepKind> = {
-  용도: 'purpose', 날짜: 'scene', 일정: 'scene', 행사: 'scene', 장소: 'scene', 메모: 'scene', 날씨: 'scene', 코디: 'look', '입힐 코디': 'look', '예시 옷': 'look', '넣을 옷': 'base', '없는 옷': 'base', 채우기: 'fill',
+  용도: 'purpose', 날짜: 'scene', 일정: 'scene', 행사: 'scene', 장소: 'scene', 메모: 'scene', 날씨: 'scene', 코디: 'look', '입힐 코디': 'look', '평가할 코디': 'look', '예시 옷': 'look', '넣을 옷': 'base', '없는 옷': 'base', 채우기: 'fill',
   '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '옷 사진': 'source', '맡길 옷': 'source', '고칠 옷': 'mine', 후보: 'source', '상담할 옷': 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy', '바꿀 옷': 'bkind', '찾는 옷': 'bkind',
   '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '사려는 까닭': 'buy', '상품 정보': 'product', '옷 메모': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착용컷': 'pickshot', '고칠 착샷': 'pickshot', '비교할 착용컷': 'shots',
   // 촬영 조건을 칸별로 적은 행 (shotRows)
@@ -398,7 +413,7 @@ const rankedRows = (d: Draft) => {
 /** 여쭤 모은 칸을 물어본 순서대로 항목별 행으로 정리한다 */
 const askRows = (d: Draft): AskRow[] => rankedRows(d).map(x => x.row);
 /** 확인 전표에서 사진으로도 보이는 옷의 행 (그 행이 있는 단계 묶음에 사진을 둔다) */
-const PIC_ROWS = new Set(['옷 사진', '맡길 옷', '고칠 옷', '상담할 옷', '판정할 옷', '후보', '새 사진', '넣을 옷', '입힐 코디', '코디', '고칠 착용컷', '비교할 착용컷', '고칠 착샷', '기준 옷', '고칠 사진', '고칠 방법']);  // 고칠 착샷 · 판정할 옷: 2026-12-18 착용컷 · 상담할 옷으로 바꾸기 전에 저장된 확인 전표
+const PIC_ROWS = new Set(['옷 사진', '맡길 옷', '고칠 옷', '상담할 옷', '판정할 옷', '후보', '새 사진', '넣을 옷', '입힐 코디', '평가할 코디', '코디', '고칠 착용컷', '비교할 착용컷', '고칠 착샷', '기준 옷', '고칠 사진', '고칠 방법']);  // 고칠 착샷 · 판정할 옷: 2026-12-18 착용컷 · 상담할 옷으로 바꾸기 전에 저장된 확인 전표
 /** 확인 전표의 단계별 묶음: [단계 이름, 행]. 맡길 때의 단계(예: 옷 사진 · 옷 정보 · 요청 사항)대로 나눠 ①②로 번호를 단다 (2026-12-18 주인) */
 type SlipGroup = [string, AskRow[], [string, AskRow[]][]?];
 const askGroups = (d: Draft): SlipGroup[] => {
@@ -461,7 +476,7 @@ const rowGroups = (rows: AskRow[]): SlipGroup[] => {
 };
 /**
  * 확인 전표 · 의뢰서의 서식: 결과 카드처럼 단계마다 한 줄로 나누고, 사진은 그 옷을 적은 단계에 둔다. 옷 정보 · 촬영 조건은 서식의 탭별로 세 열.
- * 단계에 행이 하나뿐이고 이름이 단계와 같으면 값만 적는다 (2026-12-18 주인)
+ * 이름이 단계와 같은 행은 값만 적는다 (2026-12-18 주인)
  */
 function SlipLook({ groups: given, rows: all, pics, shot }: { groups?: SlipGroup[]; rows: AskRow[]; pics: string[]; shot?: [string, AskRow[]][] }) {
   const groups = given?.length ? given : rowGroups(all).map((g): SlipGroup => (shot && g[0] === '촬영 조건' ? [g[0], g[1], shot] : g));
@@ -473,7 +488,7 @@ function SlipLook({ groups: given, rows: all, pics, shot }: { groups?: SlipGroup
       <div className="shot-side-title">{label}</div>
       {k === at && photos}
       {tabs?.length ? <TabSummary tabs={tabs} />
-        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}><dt>{key}</dt><dd>{v}</dd></div>)}</dl>}
+        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}>{key !== label && <dt>{key}</dt>}<dd>{v}</dd></div>)}</dl>}
     </section>)}</div>}
   </>;
 }
@@ -589,7 +604,7 @@ const TAB_ICON: Record<Dept, TaskTab['icon']> = { pressing: 'pressing', atelier:
 /** 작업 목차 탭의 상담 종류 (기능 메뉴의 이름) */
 const tabKind = (m: Extract<Msg, { by: 'dept' }>) => m.letter ? FLOWS[m.letter].label : m.dept === 'pressing' ? FLOWS[m.repair ? 'repair' : 'pressing'].label : FLOWS[m.dept].label;
 /** 상담 종류마다 탭 제목으로 먼저 쓸 조건 행 (없으면 첫 조건) */
-const TAB_ROWS = ['점검 목적', '입힐 코디', '코디', '행사', '장소', '메모', '상담할 옷', '판정할 옷', '후보', '옷 사진', '고칠 옷', '맡길 옷', '요청 사항', '요청'];
+const TAB_ROWS = ['점검 목적', '입힐 코디', '평가할 코디', '코디', '행사', '장소', '메모', '상담할 옷', '판정할 옷', '후보', '옷 사진', '고칠 옷', '맡길 옷', '요청 사항', '요청'];
 /** 작업 목차 탭의 제목: 나중에 찾기 쉽게 결과 이름(코디 · 착용컷 · 옷 이름)을, 결과 전에는 맡긴 조건에서 짓는다. 「고른 갈래 → 답」은 답만 */
 const tabTitle = (m: Extract<Msg, { by: 'dept' }>) => {
   if (m.result) return m.result.type === 'look' ? bestLook(m.result.looks).title : resultTitle(m.result);
@@ -715,7 +730,7 @@ const dayLine = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(
 
 /** 고객 카드: 「내 정보」에 있는 칸 (customer-card.ts의 CARD_KEYS). 상담 메모(memos)는 주인이 직접 한 말 한 줄이다 */
 type ProfileKey = 'height' | 'weight' | 'top_size' | 'waist' | 'shoe' | 'moods' | 'avoid' | 'personal_color' | 'interest' | 'memos';
-const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '선호', avoid: '비선호', personal_color: '퍼스널 컬러', interest: '요즘 관심', memos: '상담 메모' };
+const PROFILE_LABEL: Record<ProfileKey, string> = { height: '키', weight: '몸무게', top_size: '상의 사이즈', waist: '허리', shoe: '신발', moods: '좋아하는 것', avoid: '피하고 싶은 것', personal_color: '퍼스널 컬러', interest: '요즘 관심사', memos: '상담 메모' };
 const PROFILE_UNIT: Partial<Record<ProfileKey, string>> = { height: 'cm', weight: 'kg', waist: 'inch', shoe: 'mm' };
 type Profile = Record<ProfileKey, string | string[]>;
 const PROFILE_DEMO: Profile = { height: '163', weight: '55', top_size: 'S', waist: '26', shoe: '230', moods: ['단정한', '여리여리한'], avoid: ['짧은 기장', '핑크'], personal_color: '여름 쿨', interest: ['정장룩'], memos: ['회사에 셔츠를 자주 입어요', '초록은 아직 없어서 한 벌 들이고 싶어요'] };
@@ -875,6 +890,8 @@ function guessFlow(text: string, attach: Attach[]): FlowKey | null {
   if (/착용컷|착샷/.test(text) && /고쳐|고치|수정/.test(text)) return 'shotfix';
   // 「착용컷 비교」는 구매 비교가 아니라 이미 찍은 착용컷끼리 견주는 일
   if (/착용컷|착샷|입은 모습/.test(text) && /비교|견줘|나란히/.test(text)) return 'versus';
+  // 새 옷을 권해 달라는 말은 옷 추가가 아니다: 담당이 대화로 답하며 제안한다
+  if (/새 옷|없는 옷/.test(text) && /제안|추천|권해/.test(text)) return /코디/.test(text) ? 'atelier' : null;
   // 「맡겨 줘」만으로는 새 옷 맡기기로 보지 않는다 (다른 일을 맡기라는 말일 때가 많다)
   if (/등록|새 옷|새로 (산|샀)|샀어|옷장에 (넣|맡|걸)|진열해/.test(text)) return 'pressing';
   if (/살까|사도 될|살지|구매|사려고|고민돼|비교/.test(text) || attach.some(a => a.kind === 'link')) return 'private';
@@ -1426,7 +1443,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const menuPick = useRef<string | undefined>(undefined);
   /** 첫 말을 건넨 날을 상담 시작일로 둔다 */
   const since = (t: Talk) => t.started ?? daysAgo(0);
-  const titled = (t: Talk, s: string) => t.title === '새 상담' && s ? s.slice(0, 18) : t.title;
+  /** 첫 말로 짓는 제목: 길면 낱말이 끊기지 않는 자리에서 줄인다 */
+  const cutTitle = (s: string) => { if (s.length <= 18) return s; const at = s.lastIndexOf(' ', 18); return `${s.slice(0, at > 6 ? at : 18)}…`; };
+  const titled = (t: Talk, s: string) => t.title === '새 상담' && s ? cutTitle(s) : t.title;
   /** 상담 제목은 다시 찾을 때 떠올릴 말로 짓는다 (예: 출근 코디 상담). 첫 문장은 대화에 그대로 남는다 */
   const OCCASIONS = ['출근', '면접', '데이트', '하객', '모임', '여행', '주말', '저녁', '전시회', '결혼식'];
   const topic = (d: Draft) => d.flow === 'atelier' ? `${d.scene.find(x => OCCASIONS.includes(x)) ?? ''} 코디 상담`.trim()
@@ -1444,13 +1463,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const miss = fillFirst ? undefined : FLOWS[d.flow].need.find(k => !filled(d, k));
     if (miss) return { by: 'stylist', at, text: askText(d, miss) ?? QUESTION[miss], step: miss, ...keptOf(miss) };
     // 정보 수정: 옷을 고르면 다음 말풍선에서 바로 정보 서식을 연다
-    if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 저장하면 옷장에도 바로 바뀌어요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 }, stages: detailStages(1) };
+    if (d.flow === 'details' && d.pick.mine?.id) return { by: 'stylist', at, text: `「${d.pick.mine.label}」의 정보를 고쳐 주세요. 고치신 내용을 한 번 보여 드린 뒤에 옷장에 반영할게요.`, act: { kind: 'item', item: d.pick.mine.id, at: -1 }, stages: detailStages(1) };
     if (fillFirst) return { by: 'stylist', at, text: '입힐 옷이 한 벌이에요. 나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.', step: 'fill' };
     const dept = DEPTS[FLOWS[d.flow].dept];
     const label = flowLabel(d);
     // 맡길 옷 · 상담할 옷 · 기준 옷 · 입힐 코디 · 고칠 착용컷은 글자 대신 사진으로도 보인다
     const pics = [...d.cands.map(c => c.src), ...(d.pick.base?.ids ?? []).map(id => items[id]?.img), ...(d.pick.look?.ids ?? []).map(id => items[id]?.img), d.pick.mine?.src, d.fixShot?.src, ...(d.shots ?? []).map(s => s.src)].filter((x): x is string => !!x).slice(0, 8);
-    return { by: 'stylist', at, text: `${label}${d.flow === 'studio' ? eul(label) : ro(label)} ${dept.no} ${dept.ko}에 맡겨 드릴게요. 이대로 괜찮으세요?`, rows: askRows(d), groups: askGroups(d), step: 'confirm', ...(pics.length ? { pics } : {}) };
+    return { by: 'stylist', at, text: `${dept.no} ${dept.ko}에 ${label}${eul(label)} 맡겨 드릴게요. 이대로 괜찮으세요?`, rows: askRows(d), groups: askGroups(d), step: 'confirm', ...(pics.length ? { pics } : {}) };
   };
   /**
    * 코디 추천의 그날 날씨를 찾아 초안과 확인 전표에 붙인다 (찾지 못하면 붙이지 않고, 작업자가 계절로 판단한다).
@@ -1497,15 +1516,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     if (k === 'bscene' && d.buy?.why === 'like') return '어디에 입을 생각이세요? 정해 둔 자리가 없으면 「아직 없어요」를 눌러 주세요.';
     if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}의 기장이나 핏은 어떤 게 좋으세요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}에 원하시는 기장이나 핏이 있으세요? 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
-    if (k === 'focus' && d.focusBy) return d.focusBy === 'season' ? '어느 계절 옷장을 볼까요?' : '어떤 자리에 입을 옷을 볼까요?';
+    if (k === 'focus' && d.focusBy) return d.focusBy === 'season' ? '어느 계절에 입을 옷을 살펴볼까요?' : '어떤 자리에 입을 옷을 살펴볼까요?';
+    if (k === 'base' && (baseIds(d).length || room.length)) return '담아 두신 옷이 오른쪽에 있어요. 이 옷을 꼭 넣으시려면 「이대로 정할게요」를 눌러 주세요. 다른 옷은 옷장에서 더 담거나 빼실 수 있어요.';
+    if (k === 'source' && d.want) return `「${d.want}」 같은 옷을 찾으셨나요? 그 상품의 사진이나 링크를 보내 주시면 살지 말지 함께 봐 드릴게요.`;
     if (k === 'look' && d.lookVia === 'book') return '갤러리에서 코디를 골라 주세요.';
     if (k === 'look' && d.lookVia === 'make') return '코디를 어떻게 만들까요? 직접 맞추시거나 스타일리스트에게 추천받으실 수 있어요.';
-    if ((k === 'source' || k === 'cand') && d.heldPick) return '찜한 옷에서 고를 옷을 눌러 주세요.';
+    if ((k === 'source' || k === 'cand') && d.heldPick) return '찜해 두신 것 중에 상담받고 싶은 것을 골라 주세요.';
     if (k === 'look' && d.lookVia === 'own') return '옷장에서 Styling room에 옷을 담아 오시면 오른쪽에 보여 드려요. 다 맞추시면 아래 버튼을 눌러 주세요.';
     if (k === 'look' && d.flow === 'critique') return '어떤 코디를 봐 드릴까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요.';
     if (k === 'source' && d.flow === 'pressing') return '어떤 옷을 옷장에 걸어 드릴까요?';
     if (k === 'etc' && d.flow === 'pressing') return '프레싱 룸에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'studio') return '포토 스튜디오에 요청하실 점이 있으세요?';
+    if (k === 'etc' && d.flow === 'checkup') return '프라이빗 상담실에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'private') return '프라이빗 상담실에 요청하실 점이 있으세요? 가격 · 예산도 여기에 적어 주세요.';
     if (k === 'etc' && d.flow === 'critique') return '어떤 점이 궁금하세요? 여러 개 고르셔도 돼요. 입을 자리처럼 따로 전하실 말은 「다른 요청」으로 적어 주세요.';
     if (k === 'etc' && d.flow === 'versus') return '더 전하실 말씀이 있으세요? 입으실 자리나 궁금한 점을 알려 주시면 그것부터 봐 드려요.';
@@ -1554,7 +1576,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       case 'atelier': {
         const base = d.pick.base ? d.pick.base.ids ?? (d.pick.base.id ? [d.pick.base.id] : []) : [];
         // 결과 버튼이 만든 말(「…」으로 코디 추천해 주세요)은 기준 옷이 대신 전하므로 빼고, 기준 옷을 바꿨을 때 엇갈리지 않게 한다
-        const said = /^「.+」으로 코디 추천해 주세요\.$/.test(d.said ?? '') ? '' : d.said;
+        const said = /^「.+」(으로|로) 코디 추천해 주세요\.$/.test(d.said ?? '') ? '' : d.said;
         const request = [said, d.purpose === 'sample' ? '구경용 샘플 (입을 날 · 자리 없이 어울리는 조합)' : '', d.extras?.length ? `꼭 넣을 없는 옷(예시 옷으로): ${d.extras.map(e => `${e.slot} ${e.name}`).join(', ')}` : '', d.extras?.length && (d.fill ?? defaultFill(d)) === 'wardrobe' ? '나머지 자리는 내 옷장에서만' : '', d.extras?.length && d.fill === 'fresh' ? '나머지 자리는 내 옷장의 안 쓰던 옷으로' : '', d.fill === 'none' ? '넣을 옷 외에는 더하지 않기 (고른 옷만으로 코디)' : '', [d.sceneMemo, d.fillNote?.trim()].some(Boolean) ? `요청 사항: ${[d.sceneMemo, d.fillNote?.trim()].filter(Boolean).join(' / ')}` : '', d.scene.length ? `행사: ${d.scene.join(', ')}` : ''].filter(Boolean).join(' / ') || '어울리는 코디를 추천해 주세요.';
         const fillNow = d.fill ?? defaultFill(d);
         return requestOutfit(request, base, consult, d.extras?.length && (fillNow === 'wardrobe' || fillNow === 'fresh') ? 'mixed' : fillNow, { date: d.date, place: d.place, weather: d.weather, plans: d.plans });
@@ -2033,6 +2055,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
 
   /** 꼭 물을 칸을 비운다: 다시 묻기 전에 (보드 · 사진은 담긴 채로 다시 보여 고칠 수 있게 둔다) */
   const clearStep = (x: Draft, k: StepKind): Draft => {
+    // 찜한 옷 목록에서 돌아가면 목록만 닫고 사진 · 링크 고르기로 간다 (받아 둔 후보는 그대로 둔다)
+    if ((k === 'source' || k === 'cand') && x.heldPick) return { ...x, heldPick: false };
     if (k === 'purpose') return { ...x, purpose: undefined };
     if (k === 'buy') return { ...x, buy: undefined };
     if (k === 'bmind') return { ...x, buy: x.buy && { ...x.buy, mind: undefined } };
@@ -2069,9 +2093,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const prevAsk = (): StepKind | undefined => {
     const from = talk.msgs.findLastIndex(x => x.by === 'dept' || (x.by === 'stylist' && (!!x.menu || !!x.sentAt)));
     const asked: StepKind[] = [];
+    // 확인 전표에서 돌아가면 덜어 낼 지금 물음이 없어 돌아간 물음 하나만 던다
+    let onSlip = false;
     for (const x of talk.msgs.slice(from + 1)) {
-      if (x.by === 'me' && x.text === BACK_SAY) asked.splice(-2);
+      if (x.by === 'me' && x.text === BACK_SAY) asked.splice(onSlip ? -1 : -2);
       else if (x.by === 'stylist' && x.step && x.step !== 'confirm' && !CONFIRM_STEPS.includes(x.step)) asked.push(x.step);
+      if (x.by === 'stylist' && x.step) onSlip = x.step === 'confirm' || CONFIRM_STEPS.includes(x.step);
     }
     const cur = lastMsg?.by === 'stylist' && lastMsg.step;
     // 확인 전표 · 추가 · 변경에서는 마지막으로 물은 물음이, 그 밖에는 지금 물음 바로 앞이 이전 단계다
@@ -2114,6 +2141,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const askAfter = (act: ResultAct, text: string, said?: string, stages?: StageMark[], slip?: { rows: AskRow[]; pics?: string[] }) => patch(t => t.msgs.some(x => x.by === 'stylist' && x.act && !x.act.done && x.act.at === act.at && x.act.kind === act.kind) ? t
     : { ...t, msgs: [...t.msgs, ...(said ? [{ by: 'me' as const, at: now(), text: said }] : []), { by: 'stylist', at: now(), text, act, ...slip, ...(stages ? { stages } : {}) }] });
   /** 이어 묻는 일이 가리키는 결과의 자리 (의뢰 번호가 있으면 그 의뢰의 마지막 결과) */
+  /** 결과 말풍선의 자리. 다시 맡긴 의뢰는 화면에 그릴 때 사본으로 바뀌므로(foldRedo) 같은 결과를 가진 말풍선을 찾는다 */
+  const posOf = (m?: Msg) => (m ? talk.msgs.findIndex(x => x === m || (x.by === 'dept' && m.by === 'dept' && !!x.result && x.result === m.result)) : -1);
   const resAt = (a: ResultAct) => { const k = a.job ? talk.msgs.findLastIndex(x => x.by === 'dept' && x.job === a.job && !!x.result) : -1; return k >= 0 ? k : a.at; };
   /** 받은 결과를 대화 끝으로 다시 꺼낸다. 앞서 꺼내 둔 것은 접는다. rows는 함께 보일 값(고친 정보) */
   const resume = (at: number, said: string, text?: string, rows?: AskRow[]) => {
@@ -2147,7 +2176,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     stylistSays(text);
   };
   /** 내 옷 · 찜한 옷 하나를 기준으로 코디 추천을 시작한다 */
-  const coordWith = (label: string, id: number | undefined, src?: string, from?: number) => begin('atelier', `「${label}」으로 코디 추천해 주세요.`, [], { pick: { base: { kind: 'item', label, src, ...(id ? { id, ids: [id] } : {}) } }, ...(from != null ? { from } : {}) });
+  const coordWith = (label: string, id: number | undefined, src?: string, from?: number) => begin('atelier', `「${label}」${ro(label)} 코디 추천해 주세요.`, [], { pick: { base: { kind: 'item', label, src, ...(id ? { id, ids: [id] } : {}) } }, ...(from != null ? { from } : {}) });
   /** 옷 하나로 착용컷을 시작한다 (나머지를 무엇으로 채울지는 착용컷 흐름이 묻는다) */
   const shootWith = (label: string, id: number | undefined, from?: number) => begin('studio', `「${label}」 입은 모습이 보고 싶어요.`, [], { pick: { look: { kind: 'look', label, ids: id ? [id] : [] } }, ...(from != null ? { from } : {}) });
   /**
@@ -2236,20 +2265,20 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     const look = sel?.look;
     switch (r.type) {
       case 'look': return look ? [
-        { label: '착용컷으로 만들기', run: () => begin('studio', `「${look.title}」으로 착용컷 보고 싶어요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
+        { label: '착용컷으로 만들기', run: () => begin('studio', `「${look.title}」${ro(look.title)} 착용컷을 만들어 주세요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
         { label: '옷 바꾸기', run: () => begin('atelier', `「${look.title}」의 옷을 바꿔 주세요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], ...slipOf(m).keep }) },
-        { label: '코디 평가받기', run: () => begin('critique', `「${look.title}」을 봐 주세요.`, [], { pick: { look: lookAttach(look) } }) },
-        ...(slipOf(m).keep.purpose === 'real' ? [{ label: '자리 바꾸기', run: () => begin('atelier', `「${look.title}」을 다른 자리에 입을게요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], purpose: 'real' as const, baseDone: true, fill: slipOf(m).fill ?? 'wardrobe', etcDone: true, fillNote: slipOf(m).note, stepsTold: true }) }] : []),
+        { label: '코디 평가받기', run: () => begin('critique', `「${look.title}」${eul(look.title)} 봐 주세요.`, [], { pick: { look: lookAttach(look) } }) },
+        ...(slipOf(m).keep.purpose === 'real' ? [{ label: '날짜 · 자리 바꾸기', run: () => begin('atelier', `「${look.title}」${eul(look.title)} 다른 자리에 입을게요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], purpose: 'real' as const, baseDone: true, fill: slipOf(m).fill ?? 'wardrobe', etcDone: true, fillNote: slipOf(m).note, stepsTold: true }) }] : []),
         { label: '갤러리에 저장', run: async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras }))); if (!x.ok) return; }
-          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」을 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착용컷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」${eul(look.title)} 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착용컷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
         } },
       ] : [];
       case 'photo': {
         const day = wearDay(m);
         // 저장하면 이 착용컷 일은 끝난다: 말풍선으로 알리고 다음에 맡길 일을 띄운다
         const finish = (mine: string, answer: string) => {
-          const at = m ? talk.msgs.indexOf(m) : -1;
+          const at = posOf(m);
           setClosedRes(xs => [...xs, resKey(m, at)]);
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: mine }, { by: 'stylist', at: now(), text: answer }] }));
         };
@@ -2263,9 +2292,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
             if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
             finish('갤러리에 담아 주세요.', '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.');
           } },
-        ...(r.saved ? [] : [{ label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: m ? talk.msgs.indexOf(m) : -1 }, '어떻게 다시 찍을까요? 이 착용컷에서 아쉬운 점만 다듬거나, 같은 곳에서 새로 찍어 드릴 수 있어요.', '착용컷을 고쳐 주세요.', redoStages(0, true)) }]),
+        ...(r.saved ? [] : [{ label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: posOf(m) }, '어떻게 다시 찍을까요? 이 착용컷에서 아쉬운 점만 다듬거나, 같은 곳에서 새로 찍어 드릴 수 있어요.', '착용컷을 고쳐 주세요.', redoStages(0, true)) }]),
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras, job, r.opt) }] : []),
-        { label: '촬영 조건 바꾸기', run: () => { keepShot(r.opt); begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*(착용컷|착샷)$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot' }); } },
+        { label: '촬영 조건 바꾸기', run: () => { keepShot(r.opt); begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*(착용컷|착샷)$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot', shotNew: true }); } },
         ];
       }
       case 'verdict': {
@@ -2273,7 +2302,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const canRelink = !live || !!r.url || !!r.src;
         // 판정은 참고 의견이고 결정은 주인이 한다: 어떤 판정이든 샀어요 · 찜하기 · 더 살펴보기 · 이의 넷을 같은 순서로 둔다.
         // 코디 · 착용컷은 찜해 둔 다음 단계, 비교 · 대안은 더 살펴보기 안에 있다
-        const at = m ? talk.msgs.indexOf(m) : -1;
+        const at = posOf(m);
         return [
           ...(canRelink ? [{ label: boughtLabel(job), run: () => void buyCand(r.name, r.src, r.url, job, undefined, r.info) }] : []),
           holdNext(at, r, job),
@@ -2283,10 +2312,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       }
       case 'shots': {
         // 비교는 하나로 정하면 끝난다: 의견이 맞으면 고른 장으로 마치고 다음에 맡길 일을 띄우고, 다르면 까닭을 받아 다시 견준다 (2026-12-19 주인)
-        const s = r.shots[sel?.index ?? r.pick], at = m ? talk.msgs.indexOf(m) : -1;
+        const s = r.shots[sel?.index ?? r.pick], at = posOf(m);
         return [
           { label: '이 착용컷으로 할게요', run: () => { setClosedRes(xs => [...xs, resKey(m, at)]); void sayQuit('알겠어요. 비교는 여기서 마칠게요.', pickSaid(s.title)); } },
-          ...(!live || job ? [{ label: '제 의견은 달라요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점이 다르게 느껴지셨나요? 말씀해 주신 점을 반영해 다시 견주어 드릴게요.', '제 의견은 달라요.') }] : []),
+          ...(!live || job ? [{ label: '제 의견은 달라요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점이 다르게 느껴지셨나요? 그 점을 기준으로 다시 비교해 드릴게요.', '제 의견은 달라요.') }] : []),
         ];
       }
       case 'compare': {
@@ -2294,7 +2323,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const opt = sel?.index ?? r.pick;
         return [
           ...(o.src ? [{ label: boughtLabel(job, opt), run: () => void buyCand(o.name, o.src, undefined, job, opt, o.info) }] : []),
-          holdNext(m ? talk.msgs.indexOf(m) : -1, { name: o.name, src: o.src ?? '', info: o.info }, job, opt),
+          holdNext(posOf(m), { name: o.name, src: o.src ?? '', info: o.info }, job, opt),
         ];
       }
       case 'product': {
@@ -2313,11 +2342,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           const mine: Attach = id && items[id] ? { kind: 'item', id, ids: [id], label: nm(id) || r.title, src: items[id].img } : { kind: 'item', label: r.title, src: r.src };
           return [
             { label: '이 옷으로 코디', run: () => coordWith(mine.label, id, mine.src) },
-            { label: '정보 수정', run: () => begin('details', `「${mine.label}」 정보를 고칠게요.`, [], { pick: { mine } }) },
+            // 예시는 고칠 옷이 옷장에 없어 정보 수정을 두지 않는다
+            ...(mine.id ? [{ label: '정보 수정', run: () => begin('details', `「${mine.label}」 정보를 고칠게요.`, [], { pick: { mine } }) }] : []),
             { label: '수선 맡기기', run: () => begin('repair', `「${mine.label}」 상품컷을 손봐 주세요.`, [], { pick: { mine } }) },
           ];
         }
-        const at = m ? talk.msgs.indexOf(m) : -1;
+        const at = posOf(m);
         // 수선 결과는 지금 상품컷을 바꾸기만 한다. 새 옷은 진열 · 찜을 바로 고른다(작업을 마친 뒤 구매 여부를 되묻지 않는다)
         if (r.repair) return [
           { label: '수선한 상품컷으로 바꾸기', run: () => finishProduct(at, job, 'apply') },
@@ -2408,10 +2438,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   /** 조합 변경: 그 코디를 맡긴 확인 전표의 용도를 그대로 쓴다 (없으면 다시 묻는다) */
   /**
    * 코디를 맡긴 확인 전표에서 다시 쓸 조건: keep은 용도와 입을 자리(옷 바꾸기에서 그대로 쓴다),
-   * fill · note는 채우기와 요청 사항(자리 바꾸기에서 그대로 쓴다). 날짜는 글자로만 남아 있어 메모에 붙인다
+   * fill · note는 채우기와 요청 사항(날짜 · 자리 바꾸기에서 그대로 쓴다). 날짜는 글자로만 남아 있어 메모에 붙인다
    */
   const slipOf = (m?: Msg): { keep: Partial<Draft>; fill?: Fill; note?: string } => {
-    const at = m ? talk.msgs.indexOf(m) : -1;
+    const at = posOf(m);
     const slip = talk.msgs.slice(0, at).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '용도' || k === '보기'));
     const rows = new Map(slip?.by === 'stylist' ? slip.rows ?? [] : []);
     const v = rows.get('용도') ?? rows.get('보기');
@@ -2424,7 +2454,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   };
   /** 이 결과에 앞서 코디를 맡긴 전표의 입을 날과, 달력에서 고른 일정 하나(여럿이면 달력에 맡긴다). 전표의 날짜에는 해가 없어 오늘과 가장 가까운 해로 읽는다 */
   const wearDay = (m?: Msg): WearDay | undefined => {
-    const at = m ? talk.msgs.indexOf(m) : -1;
+    const at = posOf(m);
     const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '용도' || k === '보기'));
     const rows = new Map(slip?.by === 'stylist' ? slip.rows ?? [] : []);
     const md = /^(\d{1,2})월 (\d{1,2})일/.exec(rows.get('날짜') ?? ''), today = todayKst();
@@ -2550,7 +2580,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     }
     const any = pick(['top', 'outer', 'dress', 'bottom']);
     // 무엇을 살지 물으면 새 옷 제안 카드를 함께 보인다 (이슈 #293)
-    if (asked && /뭘 사|무엇을 사|살까|사면 좋|구매/.test(asked.text)) return {
+    if (asked && /뭘 사|무엇을 사|살까|사면 좋|구매|새 옷|없는 옷/.test(asked.text)) return {
       text: '가지신 옷을 보면 겨울 하의가 조금 모자라요. 아래 두 가지를 권해 드려요.', items: any ? [any.id] : [],
       suggest: [
         { slot: '하의', name: '차콜 울 미디 스커트', why: `${nameGwa(any)} 맞추면 출근에도 주말에도 입기 좋아요.` },
@@ -2686,7 +2716,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   };
   /** 상담 목록의 한 줄. ⋯ 메뉴에서 보관 · 그룹으로 옮기기 · 지우기를 고른다 */
   const listRow = (t: Talk) => {
-    const busy = t.msgs.some(m => m.by === 'dept' && m.state !== 'done');
+    // 여러 일을 맡겼으면 지금 하고 있는 일을 먼저 적는다
+    const jobs = t.msgs.filter(m => m.by === 'dept').filter(m => m.state !== 'done'), busy = jobs.find(m => m.state === 'working') ?? jobs[0];
     // 확인이 필요한 상담: 의뢰 확인 전표가 답을 기다리거나, 마지막 결과가 확인 필요일 때
     // 확인 대기 상품컷(진열 전)과 결과 없이 실패한 의뢰(다시 맡기기)도 확인할 것이다 (attnOf)
     const attn = !!attnOf(t);
@@ -2695,9 +2726,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       <li key={t.id} data-menu={rowMenu === t.id || undefined}>
         <button type="button" aria-current={t.id === openId || undefined} data-attn={attn || undefined} onClick={() => open(t.id)}>
           <span>{t.title}</span>
-          <small suppressHydrationWarning>{attn ? '확인이 필요해요' : t.draft ? '답을 기다리고 있어요' : busy ? '부서에서 준비 중' : t.updated}</small>
+          <small suppressHydrationWarning>{attn ? '확인이 필요해요' : t.draft ? '답을 기다리고 있어요' : busy ? `${DEPTS[busy.dept].ko} · ${busy.state === 'working' ? '작업 중' : '대기 중'}` : t.updated}</small>
           {attn ? <i className="dot dot-attn" aria-label="확인 필요" /> : t.unread && <i className="dot" aria-label="새 답장" />}
-          {busy && !t.unread && !attn && <i className="dot dot-busy" aria-label="준비 중" />}
+          {busy && !t.unread && !attn && <i className="dot dot-busy" aria-hidden />}
         </button>
         {/* 상담 설정: 마우스를 올리면 ⋯이 보이고, 누르면 보관 · 그룹 · 지우기를 고른다 */}
         {(t.id > 0 || t.msgs.length > 0) && <div className="row-menu">
@@ -2736,7 +2767,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               </div>}
             </div>}
           </div>}
-        {!shut && (list.length ? <ul>{list.map(listRow)}</ul> : <p className="group-empty">⋯ 메뉴의 「그룹으로 옮기기」로 상담을 넣어 주세요.</p>)}
+        {!shut && (list.length ? <ul>{list.map(listRow)}</ul> : <p className="group-empty">상담 옆의 ⋯을 누르고 이 그룹의 이름을 고르시면 여기에 담겨요.</p>)}
       </section>
     );
   };
@@ -2805,19 +2836,20 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         <button type="button" onClick={() => answer('변경할게요.', x => ({ ...x, asking: 'change' }))}>변경</button>
       </>;
       case 'combo': return <>
-        {(['base', 'fill', 'etc'] as StepKind[]).map(k => <button key={k} type="button" onClick={() => answer(`${EDIT_LABEL[k]}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{EDIT_LABEL[k]}</button>)}
+        {(['base', 'fill'] as StepKind[]).map(k => <button key={k} type="button" onClick={() => answer(`${EDIT_LABEL[k]}${eul(EDIT_LABEL[k]!)} 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{EDIT_LABEL[k]}</button>)}
         <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
       </>;
       // 무엇을 바꾸거나 더할지. 「변경 없음」으로 확인 전표에 돌아간다 (add는 예전 「추가」 물음이 남은 초안)
       case 'add': case 'change': {
         const needs = FLOWS[d.flow].need.filter(k => EDIT_LABEL[k] && !(k === 'scene' && d.purpose === 'sample') && !(d.flow === 'atelier' && COMBO.has(k)));
-        const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '상담할 옷' : k === 'etc' && d.flow === 'critique' ? '궁금한 점' : EDIT_LABEL[k]!);
+        const label = (k: StepKind) => (k === 'source' && d.flow === 'private' ? '상담할 옷' : k === 'etc' && d.flow === 'critique' ? '궁금한 점' : k === 'look' && d.flow === 'critique' ? '평가할 코디' : EDIT_LABEL[k]!);
+        // 옷 구성은 물어본 순서대로 요청 사항 앞에 둔다
+        const combo = d.flow === 'atelier' && <button key="combo" type="button" onClick={() => answer('옷 구성을 바꿀게요.', x => ({ ...x, asking: 'combo' }))}>옷 구성</button>;
         const opts = FLOWS[d.flow].opt.filter(k => OPT_CHANGE.has(k) && filled(d, k));
         return <>
           {/* 바꿀 칸은 처음 물었을 때와 같은 물음 · 답 버튼으로 다시 묻는다. 옷 추가의 사진은 「옷 사진」에서 다시 붙인다(여러 장을 한 번에 붙일 수 있다), 사진 더 붙이기를 따로 두지 않는다 (2026-12-18 주인) */}
-          {needs.map(k => <button key={k} type="button" onClick={() => answer(`${label(k)}을 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>)}
-          {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}을 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
-          {d.flow === 'atelier' && <button type="button" onClick={() => answer('조합을 바꿀게요.', x => ({ ...x, asking: 'combo' }))}>조합 변경</button>}
+          {needs.map(k => [k === 'etc' && combo, <button key={k} type="button" onClick={() => answer(`${label(k)}${eul(label(k))} 바꿀게요.`, x => ({ ...clearStep(x, k), asking: k }))}>{label(k)}</button>])}
+          {opts.map(k => <button key={k} type="button" onClick={() => answer(`${OPT_LABEL[k]}${eul(OPT_LABEL[k]!)} 바꿀게요.`, x => ({ ...x, asking: k }))}>{OPT_LABEL[k]}</button>)}
           {addable(d).filter(k => k !== 'more').map(k => <button key={k} type="button" onClick={() => answer(OPT_SAY[k]!, x => ({ ...x, asking: k }))}>{ADD_LABEL[k] ?? OPT_LABEL[k]}</button>)}
           <button type="button" onClick={() => answer('변경 없어요.', x => x)}>변경 없음</button>
         </>;
@@ -2852,14 +2884,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           {savedLooks === undefined ? <small className="muted">갤러리를 불러오는 중이에요…</small>
             : !savedLooks?.length ? <small className="muted">갤러리에 저장한 코디가 없어요.</small>
             : <div className="book-pick">{savedLooks.slice(0, 24).map(l => (
-              <button key={l.id} type="button" title={l.title} onClick={() => use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `갤러리의 「${l.title}」로 ${verb}.`)}>
+              <button key={l.id} type="button" title={l.title} onClick={() => use({ kind: 'look', label: l.title, ids: l.item_ids, extras: l.extras ?? undefined }, `갤러리의 「${l.title}」${ro(l.title)} ${verb}.`)}>
                 {(l.src || items[l.item_ids[0]]?.img) ? <img src={l.src || items[l.item_ids[0]]?.img} alt="" /> : <span />}<small>{l.title}</small>
               </button>
             ))}</div>}
           <span className="base-done">{back}</span>
         </div>;
         return <>
-          {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」로 ${verb}.`)}>받은 코디</button>}
+          {lastLook && <button type="button" onClick={() => use({ kind: 'look', label: lastLook.look.title, ids: lastLook.look.ids, extras: lastLook.look.extras }, `받은 코디 「${lastLook.look.title}」${ro(lastLook.look.title)} ${verb}.`)}>받은 코디</button>}
           <button type="button" onClick={() => { answer('갤러리에서 고를게요.', x => ({ ...x, lookVia: 'book' })); if (savedLooks === undefined || savedLooks === null) void listLooks().then(ls => setSavedLooks(ls ?? [])).catch(() => setSavedLooks([])); }}>갤러리에서 고르기</button>
           {roomLook && <button type="button" onClick={() => use(roomLook, `Styling room에 담아 둔 옷으로 ${verb}.`)}>Styling room에서 가져오기</button>}
           {/* 코디 만들기: 착용컷은 다음 말풍선에서 직접 만들기 · 코디 추천받기, 평가는 바로 직접 만들기 */}
@@ -2867,7 +2899,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         </>;
       }
       case 'purpose': return <>
-        <button type="button" onClick={() => answer('그냥 구경할게요.', x => ({ ...x, purpose: 'sample' }))}>그냥 구경</button>
+        <button type="button" onClick={() => answer('그냥 구경할게요.', x => ({ ...clearStep(x, 'scene'), purpose: 'sample' }))}>그냥 구경</button>
         <button type="button" onClick={() => answer('입을 날이 있어요.', x => ({ ...x, purpose: 'real' }))}>입을 날이 있어요</button>
       </>;
       // 구매 목적과 갈래 물음: 없는 옷 · 바꾸기 → 종류 → 기장 · 핏, 입을 자리 → 행사, 마음에 들어서 → 마음에 든 점
@@ -2900,7 +2932,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           {heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => (
             <button key={h.id} type="button" className="held-pick" title={h.name} onClick={() => { const a: Attach = { kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }; answer(`찜한 옷 「${short(h.name)}」이에요.`, x => ({ ...x, heldPick: false, cands: [...x.cands, a] }), [a]); }}>
               {(items[h.id]?.img ?? h.src) && <img src={items[h.id]?.img ?? h.src} alt="" />}{short(h.name)}</button>))}
-          <button type="button" onClick={() => answer('다른 방법으로 할게요.', x => ({ ...x, heldPick: false, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>다른 방법으로</button>
         </> : <>
           <button type="button" onClick={() => pickPhoto(false)}>사진</button>
           <button type="button" onClick={askLink}>링크</button>
@@ -2937,7 +2968,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         if (!live && shots.length < 3) shots.push(...Object.values(items).filter(it => it.img).slice(0, 3 - shots.length).map((it, k) => ({ label: `예시 착용컷 ${k + 1}`, src: it.img })));
         const many = step === 'shots', on = d.shots ?? [], same = (a: ShotPick, b: ShotPick) => a.job === b.job && a.look === b.look && a.src === b.src;
         const toggle = (x: ShotPick) => patchDraft(d => { const was = d.shots ?? []; return { ...d, shots: was.some(s => same(s, x)) ? was.filter(s => !same(s, x)) : [...was, x] }; });
-        const fixOne = (x: ShotPick) => answer(`「${x.label}」을 고쳐 주세요.`, d => ({ ...d, fixShot: x }), [{ kind: 'photo', label: x.label, src: x.src }]);
+        const fixOne = (x: ShotPick) => answer('이 착용컷을 고쳐 주세요.', d => ({ ...d, fixShot: x }), [{ kind: 'photo', label: x.label, src: x.src }]);
         return <div className="base-form">
           {savedLooks === undefined && !talkShots.length ? <small className="muted">착용컷을 불러오는 중이에요…</small>
             : shots.length < (many ? 2 : 1) ? <small className="muted">{many ? '비교하려면 착용컷이 두 장 이상 있어야 해요.' : '고칠 착용컷이 없어요.'} 먼저 착용컷을 맡겨 주세요.</small>
@@ -2991,7 +3022,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         const pick = (f: CheckupFocus) => <button key={f} type="button" onClick={() => answer(checkupFocusSaid(f), x => ({ ...x, focus: f }))}>{checkupFocusLabel(f)}</button>;
         if (d.focusBy) return <>
           {(d.focusBy === 'season' ? (['now', 'next'] as const) : (['work', 'weekend', 'event'] as const)).map(pick)}
-          <button type="button" onClick={() => answer('다른 목적으로 볼게요.', x => ({ ...x, focusBy: undefined }))}>다른 목적으로</button>
         </>;
         return <>
           <button type="button" onClick={() => answer('계절 옷을 정리하고 싶어요.', x => ({ ...x, focusBy: 'season' }))}>계절 옷 정리</button>
@@ -3004,7 +3034,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         return <>
           {CONCERNS.map(c => <button key={c} type="button" aria-pressed={on.includes(c)} onClick={() => patchDraft(x => ({ ...x, concerns: on.includes(c) ? on.filter(y => y !== c) : [...on, c] }))}>{c}</button>)}
           <button type="button" className="strong" disabled={!on.length} onClick={() => answer(`${on.join(' · ')}${eul(on.join(' · '))} 봐 주세요.`, x => ({ ...x, fillNote: `궁금한 점: ${on.join(', ')}`, etcDone: true }))}>이 점을 봐 주세요</button>
-          <button type="button" onClick={() => answer('전체적으로 봐 주세요.', x => ({ ...x, etcDone: true }))}>전체적으로</button>
+          <button type="button" onClick={() => answer('전체적으로 봐 주세요.', x => ({ ...x, etcDone: true }))}>전체적으로 봐 주세요</button>
         </>;
       }
       return <>
@@ -3047,13 +3077,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     return <div className="quick answer-next" data-act="answer">
       {look && <>
         {improve.length > 0 && <button type="button" onClick={() => begin('atelier', '개선할 점을 반영해 코디를 고쳐 주세요.', [], { pick: { base: lookBase({ title: look.label, ids: look.ids ?? [] }) }, extras: look.extras ?? [], etcDone: true, fillNote: `개선할 점: ${improve.join(' ')}`.slice(0, 160) })}>개선할 점 반영해 코디 받기</button>}
-        <button type="button" onClick={() => begin('studio', '이 코디로 착용컷 보고 싶어요.', [look], { pick: { look } })}>착용컷으로 만들기</button>
+        <button type="button" onClick={() => begin('studio', '이 코디로 착용컷을 만들어 주세요.', [look], { pick: { look } })}>착용컷으로 만들기</button>
         <button type="button" onClick={async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.label, item_ids: look.ids ?? [], reason: m.text, mood: '', extras: look.extras }))); if (!x.ok) return; }
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 코디를 갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요.' }] }));
         }}>갤러리에 저장</button>
       </>}
-      {m.wants?.map(w => <button key={w} type="button" title="이런 옷을 찾으면 사진이나 링크로 보여 주세요" onClick={() => begin('private', `「${w}」 같은 옷을 찾고 있어요.`, [])}>「{short(w)}」 구매 상담</button>)}
+      {m.wants?.map(w => <button key={w} type="button" title="이런 옷을 찾으면 사진이나 링크로 보여 주세요" onClick={() => begin('private', `「${w}」 같은 옷을 찾고 있어요.`, [], { want: w })}>「{short(w)}」 구매 상담</button>)}
       {m.wants && <button type="button" onClick={() => begin('atelier', '옷장 점검을 바탕으로 코디 추천해 주세요.', [])}>코디 추천받기</button>}
       {!look && !m.wants && mine.length > 0 && <button type="button" onClick={() => begin('atelier', '말씀해 주신 옷으로 코디 추천해 주세요.', [], { pick: { base: lookBase({ title: '답에 나온 옷', ids: mine.slice(0, 6) }) } })}>이 옷으로 코디</button>}
       {at >= 0 && <button type="button" onClick={() => resume(at, '그 결과를 다시 볼게요.')}>그 결과 다시 보기</button>}
@@ -3249,7 +3279,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
-        {live?.status && !live.status.enabled && <p className="consult-notice">작업실이 닫혀 있어요(CLOSED). 맡기신 일은 작업실을 열면 시작해요.</p>}
+        {live?.status && !live.status.enabled && <p className="consult-notice">지금은 작업실이 닫혀 있어요. 맡겨 두신 일은 작업실이 열리면 차례대로 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {/* 첫 화면에서 사진 · 링크를 붙이면 기능 카드를 거두어 쓰는 말풍선에 자리를 내준다 */}
         {talk.msgs.length === 0 && (
@@ -3292,9 +3322,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       <b>{g.name}</b>
                       {g.why && <p className="suggest-why">{speak(g.why)}</p>}
                       <div className="quick" data-act="suggest">
-                        <button type="button" title="이런 옷을 찾으면 사진이나 링크로 보여 주세요. 찜은 상품을 찾은 뒤에 할 수 있어요" onClick={() => begin('private', `「${g.name}」 같은 옷을 찾고 있어요.`, [])}>구매 상담</button>
-                        <button type="button" onClick={() => begin('studio', `「${g.name}」을 입은 모습이 보고 싶어요.`, [], { pick: { look: { kind: 'look', label: g.name, ids: [], extras: ex } }, fill: 'wardrobe' })}>예시 옷으로 착용컷</button>
-                        <button type="button" onClick={() => begin('atelier', `「${g.name}」을 넣어 코디 추천해 주세요.`, [], { extras: ex })}>넣어서 코디 추천</button>
+                        <button type="button" title="이런 옷을 찾으면 사진이나 링크로 보여 주세요. 찜은 상품을 찾은 뒤에 할 수 있어요" onClick={() => begin('private', `「${g.name}」 같은 옷을 찾고 있어요.`, [], { want: g.name })}>구매 상담</button>
+                        <button type="button" onClick={() => begin('studio', `「${g.name}」${eul(g.name)} 입은 모습이 보고 싶어요.`, [], { pick: { look: { kind: 'look', label: g.name, ids: [], extras: ex } }, fill: 'wardrobe' })}>예시 옷으로 착용컷</button>
+                        <button type="button" onClick={() => begin('atelier', `「${g.name}」${eul(g.name)} 넣어 코디 추천해 주세요.`, [], { extras: ex })}>넣어서 코디 추천</button>
                       </div>
                     </li>;
                   })}</ul>}
@@ -3340,8 +3370,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       const ask = (q: string) => live ? void freeTalk(q) : askPlain(q);
                       return <>
                         <div className="quick" data-act={a.kind}>
-                          <button type="button" onClick={() => { closeAct(i); begin('private', '다른 후보와 비교해 주세요.', [], { cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>후보 비교</button>
-                          <button type="button" onClick={() => { closeAct(i); ask(`「${v.name}」과 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}>대안 묻기</button>
+                          <button type="button" onClick={() => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '구매 목적' || k === '사려는 까닭')); begin('private', '다른 후보와 비교해 주세요.', [], { buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>후보 비교</button>
+                          <button type="button" onClick={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}>대안 묻기</button>
                           <button type="button" onClick={openChat}>직접 묻기</button>
                         </div>
                         <p className="quick-links"><button type="button" className="quit" onClick={() => noBuy(i)}>안 살게요</button></p>
@@ -3356,13 +3386,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                       if (!it) return <p className="failed-why">옷을 찾지 못했어요.</p>;
                       const e0 = a.edit;
                       const pr = { clothes_id: it.id, seg: e0?.seg ?? it.seg, subtype: e0?.subtype ?? it.attrs?.subtype ?? '', name: e0?.name ?? it.name, image: '', option: e0?.option ?? it.option ?? '', attrs: e0?.attrs ?? it.attrs ?? {} } as PressingResult;
-                      // 저장을 누르면 바로 바꾸지 않고 바뀌는 칸을 보여 확인을 받는다
-                      return <div className="press-edit-inline"><PressEditForm r={pr} toast={setNotice} onCancel={() => closeAct(i, '정보는 그대로 둘게요.')}
+                      // 고친 내용 확인을 누르면 바로 바꾸지 않고 바뀌는 칸을 보여 확인을 받는다
+                      return <div className="press-edit-inline"><PressEditForm r={pr} toast={setNotice} submit="고친 내용 확인" onCancel={() => closeAct(i, '정보는 그대로 둘게요.')}
                         onSave={async e => {
                           const rows = itemChanges(it, e);
                           if (!rows.length) { closeAct(i, '바꿀 정보가 없어요.'); return stylistSays('바뀐 칸이 없어 그대로 두었어요.'); }
                           closeAct(i, '이렇게 고쳐 주세요.');
-                          askAfter({ kind: 'itemOk', item: it.id, at: -1, edit: e }, '이대로 정보를 바꿀까요? 바꾸면 옷장에도 바로 바뀌어요.', undefined, detailStages(2), { rows });
+                          askAfter({ kind: 'itemOk', item: it.id, at: -1, edit: e }, '이렇게 고칠까요? 반영하면 옷장에도 바로 보여요.', undefined, detailStages(2), { rows });
                         }} /></div>;
                     }
                     if (a.kind === 'itemOk') {
@@ -3377,10 +3407,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                               const r = await call(updateItem(it.id, { name: e.name, seg: e.seg, option: e.option, shop: it.shop, bought_at: it.bought_at, attrs: { ...e.attrs, subtype: e.subtype } }));
                               if (!r.ok) return;
                             }
-                            closeAct(i, '바꿔 주세요.');
+                            closeAct(i, '옷장에 반영해 주세요.');
                             patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at: now(), text: `「${e.name}」의 정보를 이렇게 바꿔 두었어요. 옷장에도 바로 보여요.`, rows }] }));
-                          }}>바꾸기</button>
-                          <button type="button" onClick={() => { closeAct(i, '다시 고칠게요.'); askAfter({ kind: 'item', item: it.id, at: -1, edit: e }, '고칠 정보를 다시 적어 주세요.', undefined, detailStages(1)); }}>변경</button>
+                          }}>옷장에 반영해 주세요</button>
+                          <button type="button" onClick={() => { closeAct(i, '다시 고칠게요.'); askAfter({ kind: 'item', item: it.id, at: -1, edit: e }, '고칠 정보를 다시 적어 주세요.', undefined, detailStages(1)); }}>다시 고칠게요</button>
                         </div>
                         <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i, '정보는 그대로 둘게요.'); stylistSays('정보는 바꾸지 않았어요.'); }}>작업 그만두기</button></p>
                       </>;
@@ -3471,8 +3501,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
                   {m.state !== 'done' && <div className="bubble reply-say work-say" data-state={m.state}>
                     {roomFace(m)}
                     <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}</p>
-                    <p className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `${DEPTS[m.dept].staff}가 곧 시작해요`}{m.state === 'working' && <span className="dots">···</span>}</b>
-                      <small>{m.state === 'working' ? speak('보통 몇 분 걸려요') : '맡기신 차례대로 시작해요'}</small></p>
+                    <p className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `차례가 되면 ${DEPTS[m.dept].staff}가 바로 시작해요`}{m.state === 'working' && <span className="dots">···</span>}</b>
+                      {m.state === 'working' && <small>{speak('보통 몇 분 걸려요')}</small>}</p>
                     {roomTrack(m)}
                   </div>}
                   {m.state === 'done' && m.result && (r => <>
@@ -3546,7 +3576,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               <p className="free-guess" aria-live="polite">{(() => {
                 if (step || fixAt >= 0) return '';
                 const g = text.trim() || attach.length ? guessFlow(text, attach) : null;
-                return g ? `「${FLOWS[g].label}」으로 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
+                return g ? `「${FLOWS[g].label}」${ro(FLOWS[g].label)} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
               })()}</p>
               <div className="compose-actions">
                 <span className="compose-attach">
