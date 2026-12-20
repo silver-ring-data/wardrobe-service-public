@@ -73,7 +73,7 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 
 ## 화면 전환
 
-페이지 이동 링크에는 `transitionTypes={NAV}`(`src/components/site/PageFade.tsx`)를 붙이고, 각 `page.tsx`의 본문은 `PageFade`로 감싼다. 전환 종류가 `nav`일 때만 페이지가 흐려졌다 떠오르므로 `router.refresh()`·뒤로 가기에는 움직이지 않는다. 움직임 CSS는 `boutique.css`의 「화면 전환」 구획이다.
+페이지 이동 링크에는 `transitionTypes={NAV}`(`src/components/site/PageFade.tsx`)를 붙이고, 각 `page.tsx`의 본문은 `PageFade`로 감싼다. 전환 종류가 `nav`일 때만 페이지가 흐려졌다 떠오르므로 `router.refresh()`·뒤로 가기에는 움직이지 않는다. 층끼리 오가는 상단 메뉴 링크는 `FLOOR_UP` · `FLOOR_DOWN`을 쓰고, 데이터를 기다리는 본문은 `Suspense` 안쪽을 `PageArrive`로 감싼다. 움직임 CSS는 `boutique.css`의 「화면 전환」 구획이다.
 
 ## PC AI 작업자
 

@@ -207,12 +207,15 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   const visible = useMemo(() => items.filter(it => !it.hidden), [items]);
 
+  /** 다른 화면에서 이 화면으로 온 때. 화면이 통째로 움직이는 동안(PageFade) 벽까지 따로 움직이지 않게 한다 */
+  const arrived = useRef(0);
   // body 속성: 기존 CSS가 body[data-floor] 등으로 층·모드별 스타일을 고른다.
   // 칠하기 전에 붙여야 속성 없는 바탕(예전 스타일)이 잠깐 보이지 않는다: 첫 방문은 아래 InlineScript가,
   // 다른 화면에서 옮겨 올 때와 층 · 상세가 바뀔 때는 이 레이아웃 효과가 붙인다
   useLayoutEffect(() => {
     const b = document.body;
     // data-mode=list: 예전 진열 보기와 구분하던 값. 목록 CSS가 아직 이 값으로 고른다
+    if (b.dataset.page !== 'wardrobe') arrived.current = performance.now();
     b.dataset.page = 'wardrobe'; b.dataset.floor = String(floor); b.dataset.mode = 'list';
     b.classList.remove('is-showwindow');
     b.classList.toggle('detail-open', detail != null);
@@ -225,7 +228,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
 
   // 층을 바꾸면 목록을 그 층으로 거르고 중분류 · 소분류를 비운다. 찜한 옷 · 수거함을 보고 있었으면 닫는다
   const changeFloor = useCallback((f: number) => {
-    if (f !== floorRef.current) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
+    if (f !== floorRef.current && performance.now() - arrived.current > 900) document.body.dataset.floorMove = f > floorRef.current ? 'up' : 'down';
     floorRef.current = f;
     setPane('wall');
     setFloor(f);

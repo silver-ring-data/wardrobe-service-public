@@ -6,7 +6,7 @@ import { getHeld, getItems, imgUrl } from '@/lib/data';
 import { SAMPLE_PREFIX } from '@/lib/samples';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Consult, type ProtoItem } from '@/components/site/Consult';
-import { PageFade } from '@/components/site/PageFade';
+import { PageArrive, PageFade } from '@/components/site/PageFade';
 import '@/styles/letters.css';
 
 export const metadata: Metadata = { title: '컨시어지' };
@@ -34,5 +34,5 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {
-  return <PageFade><Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><AiData scene={searchParams.then(q => q.demo)} open={searchParams.then(q => q.open)} /></Suspense></PageFade>;
+  return <PageFade><Suspense fallback={<p className="route-loading" role="status">컨시어지를 여는 중…</p>}><PageArrive><AiData scene={searchParams.then(q => q.demo)} open={searchParams.then(q => q.open)} /></PageArrive></Suspense></PageFade>;
 }

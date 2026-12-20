@@ -5,7 +5,7 @@ import { getLookDays, getShowcase, getVolumes, listLooks } from '@/app/actions';
 import { getHeld, getItems } from '@/lib/data';
 import { getRole } from '@/lib/auth-server';
 import { Lookbook } from '@/components/site/Lookbook';
-import { PageFade } from '@/components/site/PageFade';
+import { PageArrive, PageFade } from '@/components/site/PageFade';
 
 export const metadata: Metadata = { title: '갤러리' };
 
@@ -21,5 +21,5 @@ async function LookbookData({ look }: { look: Promise<string | undefined> }) {
 }
 
 export default function LookbookPage({ searchParams }: { searchParams: Promise<{ look?: string }> }) {
-  return <PageFade><Suspense fallback={<p className="route-loading" role="status">갤러리를 여는 중…</p>}><LookbookData look={searchParams.then(q => q.look)} /></Suspense></PageFade>;
+  return <PageFade><Suspense fallback={<p className="route-loading" role="status">갤러리를 여는 중…</p>}><PageArrive><LookbookData look={searchParams.then(q => q.look)} /></PageArrive></Suspense></PageFade>;
 }

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ConciergeBell } from './ConciergeBell';
 import { getSettings } from './settings';
 import { applyDesk, applyNotes, applyTheme } from './theme';
-import { NAV } from './PageFade';
+import { FLOOR_DOWN, FLOOR_UP, NAV } from './PageFade';
 
 export type Page = 'home' | 'wardrobe' | 'lookbook' | 'insights' | 'ai' | 'profile' | 'settings';
 // 매장 층 순서로 두고 이름 위에 층을 작게 적는다: 1층 컨시어지 | 2~5층 옷장의 각 층 | 옥상 갤러리. 입구는 로고로 간다.
@@ -27,6 +27,18 @@ const ICONS: [Page, string, string, string][] = [
 export const FLOOR_EVENT = 'maison:floor';
 /** 옷장이 지금 보고 있는 층을 알린다 (상단 메뉴가 그 층에 밑줄을 긋는다) */
 export const FLOOR_NOW_EVENT = 'maison:floor-now';
+/** 화면이 있는 층: 컨시어지 1층, 옷장은 보고 있는 층, 갤러리는 옥상. 그 밖의 화면은 층이 없다 */
+const levelOf = (page: Page | null, floor?: number) => (page === 'ai' ? 1 : page === 'wardrobe' ? floor || 2 : page === 'lookbook' ? 6 : 0);
+let moving: ReturnType<typeof setTimeout> | undefined;
+/** 준비된 새 층이 들어올 방향을 html에 적어 둔다 (boutique.css의 floor-arrive). 다 옮긴 뒤에는 지운다 */
+function markMove(move: string[]) {
+  const root = document.documentElement;
+  clearTimeout(moving);
+  delete root.dataset.pageMove;
+  if (move === NAV) return;
+  root.dataset.pageMove = move === FLOOR_UP ? 'up' : 'down';
+  moving = setTimeout(() => { delete root.dataset.pageMove; }, 5000);
+}
 const pageOf = (path: string): Page | null =>
   path === '/' ? 'home' : path.startsWith('/wardrobe') ? 'wardrobe' : path.startsWith('/ai') ? 'ai'
     : path.startsWith('/lookbook') ? 'lookbook' : path.startsWith('/insights') ? 'insights' : path.startsWith('/profile') ? 'profile' : path.startsWith('/settings') ? 'settings' : null;
@@ -83,6 +95,11 @@ export function SiteHeader() {
       try { localStorage.setItem('boutique-theme', t); } catch { /* 무시 */ }
     });
   }, []);
+  // 층에서 층으로 가는 링크는 위아래로, 층이 없는 화면(입구 · 설정)을 오가면 흐려졌다 떠오른다
+  const moveTo = (p: Page, floor?: number) => {
+    const from = levelOf(active, nowFloor), to = levelOf(p, floor);
+    return !from || !to ? NAV : to > from ? FLOOR_UP : FLOOR_DOWN;
+  };
   if (!active) return null;
   return (
     <header className="topbar" id="site-header">
@@ -93,8 +110,8 @@ export function SiteHeader() {
         {GROUPS.map((links, g) => [
           g > 0 && <span key={`sep-${g}`} className="nav-sep" aria-hidden />,
           ...links.map(([p, href, label, tag, floor]) => (
-            <Link transitionTypes={NAV} key={href} href={href} aria-current={active === p && (!floor || floor === nowFloor) ? 'page' : undefined}
-              onClick={e => { if (floor) toFloor(e, floor); }}>{tag && <small>{tag}</small>}{label}</Link>
+            <Link transitionTypes={moveTo(p, floor)} key={href} href={href} aria-current={active === p && (!floor || floor === nowFloor) ? 'page' : undefined}
+              onNavigate={() => markMove(active === p ? NAV : moveTo(p, floor))} onClick={e => { if (floor) toFloor(e, floor); }}>{tag && <small>{tag}</small>}{label}</Link>
           )),
         ])}
       </nav>

@@ -20,6 +20,27 @@ dialog{border:1px solid var(--line);padding:32px;background:var(--paper);color:v
 ::view-transition-old(root),::view-transition-new(root){animation:none}
 ::view-transition-old(.page-out){animation:page-out .18s ease-in both}
 ::view-transition-new(.page-in){animation:page-in .32s cubic-bezier(.2,.7,.2,1) both}
+/* 층 이동(PageFade의 floor-up · floor-down): 옷장의 층 이동(catalog-grid.css의 data-floor-move)과 같은 거리 · 시간이다.
+   올라가면 새 층이 위에서 내려오고 있던 층은 아래로 빠진다. 상단 메뉴는 움직이는 화면 위에 그대로 둔다 */
+.topbar{view-transition-name:site-header}
+::view-transition-group(site-header){z-index:1;animation:none}
+::view-transition-old(site-header){display:none}
+::view-transition-new(site-header){animation:none}
+::view-transition-new(.floor-in-up){animation:floor-in-up .7s cubic-bezier(.45,0,.2,1) both}
+::view-transition-new(.floor-in-down){animation:floor-in-down .7s cubic-bezier(.45,0,.2,1) both}
+::view-transition-old(.floor-out-up){animation:floor-out-up .7s cubic-bezier(.45,0,.2,1) both}
+::view-transition-old(.floor-out-down){animation:floor-out-down .7s cubic-bezier(.45,0,.2,1) both}
+/* 새 층의 데이터를 기다리는 동안에는 있던 층만 빠지고, 준비되면 새 층(PageArrive)이 들어온다 */
+:root:has(.route-loading)::view-transition-new(.floor-in-up),:root:has(.route-loading)::view-transition-new(.floor-in-down){animation:none}
+:root:has(.route-loading)::view-transition-old(.floor-out-up),:root:has(.route-loading)::view-transition-old(.floor-out-down){animation-duration:.35s;animation-timing-function:cubic-bezier(.45,0,.8,.6)}
+:root[data-page-move] .route-loading{animation:page-in .3s 1.2s both}
+::view-transition-new(.floor-arrive){animation:none}
+:root[data-page-move=up]::view-transition-new(.floor-arrive){animation:floor-in-up .7s cubic-bezier(.2,.7,.2,1) both}
+:root[data-page-move=down]::view-transition-new(.floor-arrive){animation:floor-in-down .7s cubic-bezier(.2,.7,.2,1) both}
+@keyframes floor-in-up{from{opacity:0;transform:translateY(-120px)}}
+@keyframes floor-in-down{from{opacity:0;transform:translateY(120px)}}
+@keyframes floor-out-up{to{opacity:0;transform:translateY(120px)}}
+@keyframes floor-out-down{to{opacity:0;transform:translateY(-120px)}}
 @keyframes page-out{to{opacity:0}}
 @keyframes page-in{from{opacity:0;transform:translateY(6px)}}
 @media (prefers-reduced-motion:reduce){::view-transition-old(*),::view-transition-new(*),::view-transition-group(*){animation-duration:0s!important;animation-delay:0s!important}}
