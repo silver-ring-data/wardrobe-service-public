@@ -4,7 +4,7 @@
 // Stitch Fix(옷마다 남기는 피드백), Intercom(한 번 답한 값을 기억), Amazon Rufus(답 뒤에 이어서 할 말 제안).
 // 결과물 카드와 옵션 서식은 ConsultParts.tsx.
 // live가 있으면 실제 요청(ai_jobs)을 상담으로 보이고(consult-jobs.ts) 맡기면 실제로 의뢰한다. 없으면 예시 상담만 쓰며 저장하지 않는다(/ai/letters).
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useCallback, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { FitPhoto } from '@/components/wardrobe/ProductImage';
@@ -556,7 +556,16 @@ const flowLabel = (d: Draft) => d.flow === 'private' && d.cands.length > 1 ? `�
 const ANCHOR_GAP = 24;
 /** 답장 위치의 기준이 되는 가장 새 말풍선과, 그 머리를 맞출 스크롤 자리 */
 const anchorOf = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLElement>(':scope > li[data-i]:is(.msg-me, .msg-stylist, .msg-dept)')).at(-1);
+/** 쓰는 중인 말풍선(사진 · 링크 · 글): 앞말과 함께 다 들어가는 가장 앞의 말(내 말 → 물음 → 쓰는 칸)을 위에 두고, 혼자서도 넘치면 「보내기」가 보이게 아래 끝에 맞춘다 */
+const writeTop = (el: HTMLElement, w: HTMLElement) => {
+  const end = w.offsetTop + w.offsetHeight + ANCHOR_GAP;
+  const mine = Array.from(el.querySelectorAll<HTMLElement>(':scope > li[data-i].msg-me')).at(-1);
+  const head = [mine, anchorOf(el), w].find(x => x && end - x.offsetTop + ANCHOR_GAP <= el.clientHeight);
+  return Math.max(0, head ? head.offsetTop - el.offsetTop - ANCHOR_GAP : end - el.offsetTop - el.clientHeight);
+};
 const anchorTop = (el: HTMLElement) => {
+  const writing = el.querySelector<HTMLElement>(':scope > li.composing');
+  if (writing) return writeTop(el, writing);
   const a = anchorOf(el);
   const max = el.scrollHeight - el.clientHeight;
   if (!a) return max;
@@ -1174,16 +1183,25 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
 
   // 답장 위치: 가장 새 말풍선(내 말 · 스타일리스트의 말 · 의뢰서와 결과)이 보이게 한다.
   // 내 마지막 말부터 한 화면에 들어가면 내 말을, 들어가지 않으면 새 말풍선의 머리를 대화 칸 위에서 ANCHOR_GAP 자리에 둔다 (anchorTop).
-  // 「답장을 쓰고 있어요」와 번호(data-i)가 없는 다음 일 메뉴 · 쓰는 칸은 기준으로 삼지 않는다.
+  // 「답장을 쓰고 있어요」와 번호(data-i)가 없는 다음 일 메뉴는 기준으로 삼지 않는다. 쓰는 칸을 열어 두었으면 그 칸이 기준이다 (writeTop).
   // 사진이 늦게 떠 높이가 늘어도 사용자가 직접 움직이기 전까지는 그 자리에 붙여 둔다
   const pinned = useRef(true);
   /** 마지막으로 맞춘 자리와, 부드럽게 옮기는 중인 시각의 끝. 자리가 그대로면 다시 맞추지 않아 옮기는 움직임이 끊기지 않는다 */
   const goal = useRef(0);
   const slideEnd = useRef(0);
-  const slideTo = (el: HTMLElement, top: number) => {
+  const slideTo = useCallback((el: HTMLElement, top: number) => {
     goal.current = top;
     el.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  };
+  }, []);
+  const showLatest = useCallback(() => {
+    const el = feed.current;
+    if (!el) return;
+    pinned.current = true;
+    slideEnd.current = performance.now() + 700;
+    slideTo(el, anchorTop(el));
+  }, [slideTo]);
+  /** 입력 칸을 펼치고 바로 쓸 수 있게 한다 (버튼 대신 직접 말할 때) */
+  const openChat = useCallback(() => { setChatOpen(true); setTimeout(() => { textRef.current?.focus({ preventScroll: true }); showLatest(); }, 0); }, [showLatest]);
   /** 받은 결과에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
   const landAt = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -1228,7 +1246,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       ro.disconnect(); kids.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel);
       el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', unpin);
     };
-  }, [openId]);
+  }, [openId, slideTo]);
   // 같은 상담에 새 말이 붙으면 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다).
   // 「답장을 쓰고 있어요」가 답장으로, 의뢰서가 결과로 그 자리에서 바뀌면 말 수는 그대로이므로 마지막 말의 모양도 함께 본다.
   // 이때는 그 말풍선이 보이는 동안만 옮긴다 (위로 올려 지난 말을 읽는 중이면 끌어내리지 않는다)
@@ -1245,10 +1263,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
       const a = anchorOf(el)?.getBoundingClientRect(), f = el.getBoundingClientRect();
       if (!a || a.top >= f.bottom || a.bottom <= f.top) return;
     }
-    pinned.current = true;
-    slideEnd.current = performance.now() + 700;
-    slideTo(el, anchorTop(el));
-  }, [openId, talk.msgs.length, tailKey]);
+    showLatest();
+  }, [openId, talk.msgs.length, tailKey, showLatest]);
+  // 쓰는 칸이 열리거나 사진 · 링크가 붙으면 그 말풍선이 보이게 옮긴다. 떼어 낼 때는 움직이지 않는다
+  const wrote = useRef({ open: chatOpen, n: attach.length, hint: linkHint });
+  useLayoutEffect(() => {
+    const was = wrote.current;
+    wrote.current = { open: chatOpen, n: attach.length, hint: linkHint };
+    if (chatOpen && (!was.open || attach.length > was.n || (linkHint && !was.hint))) showLatest();
+  }, [chatOpen, attach.length, linkHint, showLatest]);
   // 깃털펜: 쓰기 시작하면 집어 들고(data-writing, CSS), 내 말이 하나 붙으면 짧게 한 획 긋고 그 말풍선 글자가 왼쪽부터 번지듯 나타난다.
   // 타자마다 움직이지 않는다. 상담을 바꾼 것은 새 말로 치지 않고, 움직임 줄이기 설정이면 움직이지 않는다
   const penRef = useRef<HTMLSpanElement>(null);
@@ -1729,7 +1752,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const etcLater = !!talk.draft && talk.draft.flow !== 'critique' && FLOWS[talk.draft.flow].need.includes('etc');
   /** 답 버튼 줄 끝의 「다른 요청」: 확인 전표와 그 추가 · 변경에는 두지 않고, 코디 평가는 궁금한 점에서만 둔다 */
   const otherAsk = !!step && !CONFIRM_STEPS.includes(step as StepKind) && step !== 'confirm' && !etcLater && !noteAsk && (talk.draft?.flow !== 'critique' || step === 'etc');
-  useEffect(() => { if (textOnly) openChat(); }, [textOnly, openId]);
+  useEffect(() => { if (textOnly) openChat(); }, [textOnly, openId, openChat]);
 
   /** 입력 칸에서 보내기. 묻는 중인 칸이 글로 답할 수 있는 칸이면 답으로 받는다 */
   /** 묻는 중인 의뢰를 그만둔다 */
@@ -1833,8 +1856,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     return () => document.removeEventListener('visibilitychange', back);
   }, []);
   const askLink = () => { setLinkHint(true); openChat(); };
-  /** 입력 칸을 펼치고 바로 쓸 수 있게 한다 (버튼 대신 직접 말할 때) */
-  const openChat = () => { pinned.current = false; setChatOpen(true); setTimeout(() => { textRef.current?.focus(); textRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 0); };
   const saveProfile = (cs: Change[]) => {
     setProfile(p => { const n = { ...p }; for (const c of cs) n[c.key] = c.add ? [...(p[c.key] as string[]), c.to] : c.to; return n; });
   };
@@ -3222,9 +3243,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         {rehearsal && <p className="consult-notice">리허설이에요. 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">작업실이 닫혀 있어요(CLOSED). 맡기신 일은 작업실을 열면 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
+        {/* 첫 화면에서 사진 · 링크를 붙이면 기능 카드를 거두어 쓰는 말풍선에 자리를 내준다 */}
         {talk.msgs.length === 0 && (
           <div className="welcome">
-            <div className="msg msg-stylist">{menuSaid(GREETING, <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />)}</div>
+            <div className="msg msg-stylist">{menuSaid(GREETING, !(chatOpen && attach.length) && <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />)}</div>
           </div>
         )}
 
