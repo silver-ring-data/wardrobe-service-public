@@ -99,7 +99,7 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
   : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
+  : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.repair ? (r.applied ? ['수선한 상품컷으로 바꿔 두었어요.'] : ['상품컷을 수선했어요.', '원본과 견주어 보시고 마음에 드시면 바꿔 드릴게요.']) : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
   : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : r.ended ? ['아쉬운 점이 있어 여기까지 하신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
 
 /** 결과 아래 「다음에 할 일」 버튼. 첫 번째가 추천이라 진하게 보인다. done이 있으면 누른 뒤 그 문구로 바뀌고 다시 누를 수 없다 */
@@ -548,7 +548,7 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
   const rows: Row[] = [...r.attrs, ...noteRows];
   const view = (xs: Row[]) => <div className="info-view">{xs.map(([k, v, by]) => <div key={k} data-wide={by !== 'ai' && noteRows.some(([n]) => n === k) || undefined}>{k}<span data-by={by} title={by === 'ai' ? '프레싱 룸에서 채웠어요' : undefined}>{v}</span></div>)}</div>;
   const category = ['대분류', '중분류', '소분류'].map((k): [string, string] => [k, r.attrs.find(([l]) => l === k)?.[1] ?? '']);
-  const noteTitle = r.repair ? '바뀐 것' : '요청 사항';
+  const noteTitle = r.repair ? '요청하신 내용' : '요청 사항';
   return (
     <Tiles title={<b>{r.title}</b>} next={<NextRow next={next()} />}>
       {r.form ? (
@@ -566,7 +566,7 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
             <p className="shot-side-title">옷 정보</p>
             <InfoSummary f={r.form} category={category} />
           </div>
-          {notes.length > 0 && <dl className="shot-asks" data-change={r.repair || undefined}><dt className="shot-side-title">{noteTitle}</dt>{notes.map(([k, v]) => <dd key={k}>{k !== noteTitle && <span>{k}</span>}<b>{v}</b></dd>)}</dl>}
+          {notes.length > 0 && <dl className="shot-asks" data-change={r.repair || undefined}><dt className="shot-side-title">{noteTitle}</dt>{notes.map(([k, v]) => <dd key={k}>{k !== noteTitle && notes.length > 1 && <span>{k}</span>}<b>{v}</b></dd>)}</dl>}
         </div>
       ) : r.before ? (
         <div className="verdict-rows">
