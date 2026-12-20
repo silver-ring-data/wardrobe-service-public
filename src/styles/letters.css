@@ -216,19 +216,33 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
-/* 처음 기능 메뉴: 작업실마다 한 열(무대의 문 순서), 열 안은 세로 목록. 버튼은 답 버튼과 같은 모양이고 글자는 가운데 */
-.flow-menu { display: grid; grid-template-columns: repeat(4, minmax(112px, 1fr)); gap: 14px 10px; margin-top: 12px; }
-.flow-group { display: grid; gap: 6px; align-content: start; }
-.flow-group > small { font-size: 10.5px; letter-spacing: .08em; color: var(--muted); text-align: center; margin-bottom: 2px; }
-.flow-menu .flow-group button { padding: 6px 14px; font-size: 13px; line-height: 1.4; text-align: center; color: var(--ink); border: 1px solid var(--line); border-radius: 3px; background: var(--white); cursor: pointer; }
-.flow-menu .flow-group button:not(:disabled):hover { border-color: var(--wood-light); }
-.flow-menu .flow-group button:disabled { cursor: default; opacity: .45; }
-/* 이미 고른 메뉴 (대화에 남은 말풍선): 고른 것만 진하게 */
-.flow-menu[data-done] .flow-group button[aria-pressed=true] { opacity: 1; border-color: var(--wood); background: var(--soft); }
-/* 기능 메뉴 아래 줄: 왼쪽 「그 밖의 것」 글자 링크, 오른쪽 「고객 카드 고치기」. 고객 카드는 맡기는 일이 아니라 기능 버튼과 다른 색(옅은 월넛 면)의 작은 버튼이다 */
-.flow-menu .flow-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.flow-menu .flow-card { padding: 6px 14px; border: 1px solid var(--wood-light); border-radius: 3px; background: color-mix(in srgb, var(--wood-light) 14%, transparent); font-size: 12px; color: var(--wood); cursor: pointer; }
-.flow-menu .flow-card:hover { background: color-mix(in srgb, var(--wood-light) 26%, transparent); }
+/* 기능 메뉴: 작업실마다 무대의 문과 같은 표식을 단 아치 카드 한 장(문 순서), 안은 세로 목록. 첫 화면 · 대화 속이 같은 모양이다 */
+.flow-menu { display: grid; grid-template-columns: repeat(4, 148px); gap: 20px 12px; width: max-content; margin: 18px auto 0; }
+.flow-menu .flow-group { position: relative; display: grid; align-content: start; padding: 20px 0 16px; border: 1px solid var(--line); border-radius: 100px 100px 4px 4px; background: var(--white); transition: border-color .3s, box-shadow .3s; }
+.flow-menu .flow-group::before { content: ''; position: absolute; inset: 5px; border: 1px solid var(--line); border-radius: 95px 95px 2px 2px; opacity: .6; pointer-events: none; }
+.board-dept { display: grid; justify-items: center; margin-bottom: 8px; color: var(--wood); }
+.board-dept .kind-icon { box-sizing: border-box; width: 44px; height: 44px; margin-bottom: 6px; padding: 9px; border-radius: 50%; background: var(--soft); transition: background .3s, color .3s; }
+.board-dept .kind-icon path { stroke-width: 1; }
+.board-dept span { font: 14px/1.2 'Cormorant Garamond', serif; letter-spacing: .12em; }
+.board-dept b { font-size: 12px; font-weight: 500; color: var(--ink); }
+/* 고르는 이름: 상자 없이 명조 글자로 둔다. 올리면 밑줄이 그어지고 그 작업실의 표식이 나무색으로 찬다 */
+.flow-menu .flow-group button { position: relative; height: 46px; padding: 0; border: 0; background: none; font: 400 17px/1.4 'Noto Serif KR', serif; text-align: center; color: var(--ink); cursor: pointer; }
+.flow-menu .flow-group button > span { position: relative; padding: 3px 2px; }
+.flow-menu .flow-group button:not(:disabled) > span::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: var(--wood); transform: scaleX(0); transition: transform .35s cubic-bezier(.2, .7, .2, 1); }
+.flow-menu .flow-group button:not(:disabled):is(:hover, :focus-visible) > span::after { transform: scaleX(1); }
+.flow-menu .flow-group:has(button:not(:disabled):is(:hover, :focus-visible)) { border-color: var(--wood-light); box-shadow: 0 8px 20px rgb(80 55 35 / .13); }
+.flow-menu .flow-group:has(button:not(:disabled):is(:hover, :focus-visible)) .kind-icon { background: var(--wood); color: var(--white); }
+.flow-menu .flow-group button:disabled { opacity: 1; color: var(--muted); cursor: default; }
+.flow-menu .flow-group button:disabled small { display: block; font: 10px/1.2 'Noto Sans KR', sans-serif; }
+/* 이미 고른 메뉴 (대화에 남은 것): 고른 이름에 밑줄을 긋고 그 작업실의 표식을 채운다. 나머지는 흐리게 */
+.flow-menu[data-done] .flow-group button:not([aria-pressed=true]), .flow-menu[data-done] .flow-group:not(:has([aria-pressed=true])) .board-dept { opacity: .45; }
+.flow-menu .flow-group button[aria-pressed=true] { color: var(--ink); }
+.flow-menu .flow-group button[aria-pressed=true] > span { border-bottom: 1px solid var(--wood); }
+.flow-menu .flow-group:has([aria-pressed=true]) { border-color: var(--wood-light); }
+.flow-menu .flow-group:has([aria-pressed=true]) .kind-icon { background: var(--wood); color: var(--white); }
+@media (prefers-reduced-motion: reduce) { .flow-menu :is(.flow-group, .kind-icon, button > span::after) { transition: none; } }
+/* 기능 메뉴 아래 줄: 「그 밖의 것」 글자 링크 */
+.flow-menu .flow-foot { grid-column: 1 / -1; text-align: center; }
 .flow-menu .flow-ask { border: 0; background: none; padding: 2px; font-size: 12px; color: var(--wood); text-decoration: underline; text-underline-offset: 3px; }
 /* 착용컷의 룩북에서 고르기 */
 .book-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; max-height: 300px; overflow-y: auto; }
@@ -668,8 +682,18 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .consult-final .msg-stylist .bubble { margin-left: 42px; }
 /* 스타일리스트 말풍선 옆 얼굴: 무대의 담당 스타일리스트(기본 담당 = 토끼). 다른 담당의 캐릭터는 아직 없어 같은 얼굴을 쓴다 */
 .consult-final .msg-stylist .bubble::before { left: -46px; top: 0; width: 34px; height: 34px; border: 0; background: url(/interiors/consult-stylist-face-e-v1.webp) center / cover; box-shadow: 0 1px 3px rgb(60 40 20 / .25); filter: var(--scene); }
-.consult-final .welcome .msg-stylist .bubble { margin-left: 42px; }
-.consult-final .welcome { gap: 0; }
+.consult-final .welcome { gap: 0; padding-top: max(4px, calc(50dvh - 554px)); }
+/* 첫 화면: 누르는 이름 줄이 화면 세로 가운데에 오게 위 여백을 화면 높이로 맞춘다. 직접 쓰는 동안에는 쓰는 칸에 자리를 내준다 */
+.consult-final .welcome:has(+ .chat-feed:not([hidden])) { flex: none; padding-bottom: 8px; }
+/* 기능 메뉴의 말풍선 (첫 화면 · 대화 속이 같다): 양옆을 같은 폭(42px)으로 비워 안의 카드가 편지지 가운데에 온다 */
+.consult-final .msg-stylist .bubble.menu-bubble { flex: none; box-sizing: border-box; width: calc(100% - 84px); max-width: none; padding-bottom: 20px; }
+/* 첫 화면에서는 말풍선 면과 얼굴을 보이지 않는다. 자리와 크기는 그대로라 일을 고르면 같은 자리에 말풍선만 생긴다 */
+.consult-final .welcome .msg-stylist .bubble.menu-bubble { background: none; }
+.consult-final .welcome .msg-stylist .bubble.menu-bubble::before { content: none; }
+/* 첫 인사: 가운데에 작은 줄과 큰 명조 줄 */
+.welcome-head { padding-top: 8px; text-align: center; color: var(--ink); }
+.welcome-head span { font-size: 13px; line-height: 1.6; color: var(--muted); }
+.welcome-head h2 { margin: 0; font: 400 22px/1.4 'Noto Serif KR', serif; letter-spacing: -.01em; }
 .consult-final .msg-stylist .bubble ul { margin-bottom: 2px; }
 
 /* 고객 카드 확인도 스타일리스트의 말: 같은 흰 말풍선, 동그라미는 바깥 왼쪽 */

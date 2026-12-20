@@ -8,6 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { useRouter } from 'next/navigation';
 import type { Item } from '@/lib/wardrobe';
 import { FitPhoto } from '@/components/wardrobe/ProductImage';
+import { KindIcon, type KIND_ICON } from './KindIcon';
 import { LookBoard } from './LookBoard';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylist, sameStylist, type Stylist } from '@/lib/stylist';
@@ -102,29 +103,29 @@ const NOTE_EXAMPLE: Partial<Record<FlowKey, string>> = {
 const BOOK_TABS = [['talks', '상담 목록'], ['results', '받은 결과']] as const;
 /** 처음 기능 메뉴: 맡을 작업실마다 한 열, 무대의 문 순서(프레싱 룸 · 아틀리에 · 스튜디오 · 상담실)대로. 옷 정보 수정은 작업실에 맡기지 않고 바로 저장하지만 옷을 다루는 프레싱 룸 열에 둔다 */
 /** soon: 아직 맡을 수 없는 일의 이름. 누를 수 없는 버튼에 「준비 중」을 붙여 보인다 */
-const FLOW_GROUPS: { dept: Dept; keys: FlowKey[]; soon?: string[] }[] = [
-  { dept: 'pressing', keys: ['pressing', 'repair', 'details'] },
-  { dept: 'atelier', keys: ['atelier', 'critique', 'versus'] },
-  { dept: 'studio', keys: ['studio', 'shotfix'] },
-  { dept: 'private', keys: ['private', 'checkup'], soon: ['상품 찾기'] },
+/** icon: 아치 카드에 다는 작업실 표식. 무대의 문에 그린 것과 같은 도안이다 */
+const FLOW_GROUPS: { dept: Dept; icon: keyof typeof KIND_ICON; keys: FlowKey[]; soon?: string[] }[] = [
+  { dept: 'pressing', icon: 'pressing', keys: ['pressing', 'repair', 'details'] },
+  { dept: 'atelier', icon: 'outfit', keys: ['atelier', 'critique', 'versus'] },
+  { dept: 'studio', icon: 'look_image', keys: ['studio', 'shotfix'] },
+  { dept: 'private', icon: 'purchase', keys: ['private', 'checkup'], soon: ['상품 찾기'] },
 ];
 /**
- * 처음 기능 메뉴. 작업실마다 묶어 답 버튼과 같은 모양의 버튼을 세로로 둔다.
- * card: 아래 줄 오른쪽의 「고객 카드 고치기」(취향이 바뀌었을 때). 맡기는 일이 아니라 기능 목록과 다른 색의 작은 버튼으로 둔다
+ * 기능 메뉴. 작업실마다 표식을 단 아치 카드 한 장에 할 일의 이름을 세로로 늘어놓는다. 첫 화면 · 대화 속 메뉴가 같은 모양이다.
+ * chosen: 이미 고른 일. 그 이름에 밑줄을 긋고 나머지는 흐리게 둔다
  */
-function FlowMenu({ pick, ask, card, chosen }: { pick: (k: FlowKey) => void; ask: () => void; card?: () => void; chosen?: string }) {
+function FlowMenu({ pick, ask, chosen }: { pick: (k: FlowKey) => void; ask: () => void; chosen?: string }) {
   return (
     <div className="flow-menu" data-done={chosen ? true : undefined}>
       {FLOW_GROUPS.map(g => (
         <div key={g.dept} className="flow-group">
-          <small>{DEPTS[g.dept].no} {DEPTS[g.dept].ko}</small>
-          {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}>{FLOWS[k].label}</button>)}
-          {g.soon?.map(label => <button key={label} type="button" disabled>{label}<small> · 준비 중</small></button>)}
+          <div className="board-dept"><KindIcon kind={g.icon} /><span>{DEPTS[g.dept].no}</span><b>{DEPTS[g.dept].ko}</b></div>
+          {g.keys.map(k => <button key={k} type="button" title={`「${FLOWS[k].ex}」`} disabled={!!chosen} aria-pressed={chosen ? chosen === k : undefined} onClick={() => pick(k)}><span>{FLOWS[k].label}</span></button>)}
+          {g.soon?.map(label => <button key={label} type="button" disabled>{label}<small>준비 중</small></button>)}
         </div>
       ))}
       {!chosen && <div className="flow-foot">
         <button type="button" className="flow-ask" onClick={ask}>그 밖의 것은 편하게 물어보세요</button>
-        {card && <button type="button" className="flow-card" onClick={card}>고객 카드 고치기</button>}
       </div>}
     </div>
   );
@@ -1045,7 +1046,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const [profile, setProfile] = useState<Profile>(PROFILE_DEMO);
   // 「내 정보」의 「상담에서 알게 된 정보 저장」 설정. 꺼져 있으면 적지도 묻지도 않는다
   const [consent, setConsent] = useState(true);
-  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」 · 기능 메뉴의 「고객 카드 고치기」)
+  // 고객 카드 고치기 (카드 ⋯ 메뉴의 「바로 고치기」)
   const [cardEdit, setCardEdit] = useState(false);
   // 예시 화면의 고객 카드 값: 예시 대화에서 알아들은 값이 바로 보이게 profile에서 만든다
   const demoCard = useMemo<CardProfile>(() => ({
@@ -1379,6 +1380,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
     open(id);
   };
   /** 첫 인사. menu가 있으면 처음 메뉴에서 그 일을 골랐다는 표시를 남긴다 */
+  /** 기능 메뉴: 말과 카드를 한 말풍선에 담는다. 첫 인사는 가운데에 큰 명조로 앞의 두 마디만 적는다 (나머지는 메뉴 아래 「그 밖의 것은 편하게 물어보세요」와 겹친다) */
+  const menuSaid = (text: string, menu: React.ReactNode) => {
+    const [hello, ask] = speak(text).match(/[^.?!]+[.?!]/g) ?? [];
+    return (
+      <div className="bubble menu-bubble">
+        {text === GREETING ? <header className="welcome-head"><span>{hello}</span><h2>{ask?.trim()}</h2></header> : <Lines text={speak(text)} />}
+        {menu}
+      </div>
+    );
+  };
   const greet = (t: Talk, at: string, menu?: string): Msg[] => t.msgs.length ? [] : [{ by: 'stylist', at, text: GREETING, ...(menu ? { menu } : {}) }];
   /** 「다음엔 무엇을 도와드릴까요?」 메뉴에서 고른 일 (begin이 그 말풍선을 대화에 남긴다) */
   const menuPick = useRef<string | undefined>(undefined);
@@ -3213,10 +3224,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {talk.msgs.length === 0 && (
           <div className="welcome">
-            <div className="msg msg-stylist"><div className="bubble"><Lines text={speak(GREETING)} />
-            {/* 할 수 있는 일: 말풍선 안 세로 메뉴 (예시 문장은 마우스를 올리면 보인다) */}
-            <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} card={() => setCardEdit(true)} />
-            </div></div>
+            <div className="msg msg-stylist">{menuSaid(GREETING, <FlowMenu pick={k => begin(k, live || rehearsal ? `${FLOWS[k].label} 부탁드려요.` : FLOWS[k].ex, [])} ask={() => { if (!live && !rehearsal) setText('니트 보풀은 어떻게 관리해요?'); openChat(); }} />)}</div>
           </div>
         )}
 
@@ -3236,12 +3244,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
               {m.by === 'stylist' && m.stages && (
                 <ol className="step-line" aria-label="상담 단계" data-past={!(i === lastStylistIdx && i === talk.msgs.length - 1 && (step || (m.act && !m.act.done))) || undefined}>{m.stages.map(([l, st], n) => (x => <li key={n} aria-current={x === 'now' ? 'step' : undefined} data-state={x}>{CIRCLED[n]} {l}</li>)(st === 'now' && m.sentAt ? 'done' : st))}</ol>
               )}
-              {m.by === 'stylist' && (
+              {/* 고른 기능 메뉴는 말풍선으로 바꾸지 않고 그대로 남긴다 */}
+              {m.by === 'stylist' && m.menu && menuSaid(m.text, <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />)}
+              {m.by === 'stylist' && !m.menu && (
                 <div className={'bubble' + (m.step === 'confirm' && !m.sentAt ? ' slip' : '')} onClickCapture={e => keepPicks(e, i)} data-staff={staffOf(talk.msgs, i) ? '' : undefined} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
                   {/* 작업실이 살펴본 일(코디 평가 · 옷장 점검)의 답: 살펴본 작업실 직원이 직접 말한다 (2026-12-19 주인) */}
                   {(x => x && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
                   <Lines text={speak(m.sentAt ? sentLine(foldRedo(talk.msgs), i) : m.text)} />
-                  {m.menu && <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />}
                   {m.sections && m.sections.length > 0 && <div className="slip-look">{m.sections.map(([k, xs]) => <section key={k} className="slip-step">
                     <div className="shot-side-title">{k}</div><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}</div>}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}
@@ -3491,10 +3500,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
           {/* 일이 끝났으면(묻는 중 · 준비 중 · 답장 쓰는 중이 아니면) 다음에 맡길 일을 버튼으로 띄운다. 준비 중이면 기다린다는 말만 */}
           {talk.msgs.length > 0 && !talk.draft && lastMsg?.by !== 'typing' && !(lastMsg?.by === 'stylist' && lastMsg.act && !lastMsg.act.done) && !chatOpen && !handing && !talk.msgs.some((m, j) => j > talk.msgs.findLastIndex(x => x.by === 'me') && openRes(m, j)) && answerIdx < 0 && (talk.msgs.some(m => m.by === 'dept' && m.state !== 'done')
             ? null
-            : <li className="msg msg-stylist next-start"><div className="bubble">
-              <Lines text={speak(NEXT_ASK)} />
-              <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} card={() => setCardEdit(true)} />
-            </div></li>)}
+            : <li className="msg msg-stylist next-start">{menuSaid(NEXT_ASK, <FlowMenu pick={k => { menuPick.current = k; begin(k, `${FLOWS[k].label} 부탁드려요.`, []); }} ask={openChat} />)}</li>)}
           {/* 직접 말하기: 쓰는 중인 내 말풍선. 사진 · 링크도 여기에 붙는다 */}
           {chatOpen && <li className="msg msg-me composing">
             <form className="bubble compose-bubble" onSubmit={e => { e.preventDefault(); sendText(); }}>
