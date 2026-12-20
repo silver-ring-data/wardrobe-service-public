@@ -563,6 +563,13 @@ const writeTop = (el: HTMLElement, w: HTMLElement) => {
   const head = [mine, anchorOf(el), w].find(x => x && end - x.offsetTop + ANCHOR_GAP <= el.clientHeight);
   return Math.max(0, head ? head.offsetTop - el.offsetTop - ANCHOR_GAP : end - el.offsetTop - el.clientHeight);
 };
+/** 의뢰서 안에서 결과 말풍선이 시작하는 자리. 결과가 오면 진행 막대(work-say)는 위로 보내고 새로 열린 결과를 보인다. 결과가 없으면 0 */
+const resultTop = (li: HTMLElement) => {
+  let top = 0;
+  const b = li.querySelector<HTMLElement>('.work-say[data-state="done"] ~ .reply-say');
+  for (let x: HTMLElement | null = b; x && x !== li && li.contains(x); x = x.offsetParent as HTMLElement | null) top += x.offsetTop - (x.offsetParent === li.offsetParent ? li.offsetTop : 0);
+  return top;
+};
 const anchorTop = (el: HTMLElement) => {
   const writing = el.querySelector<HTMLElement>(':scope > li.composing');
   if (writing) return writeTop(el, writing);
@@ -571,8 +578,9 @@ const anchorTop = (el: HTMLElement) => {
   if (!a) return max;
   // 이번 차례의 내 말부터 새 말풍선 끝까지 한 화면에 들어가면 내 말을 위에 두어 함께 보인다
   const me = Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me[data-i]')).at(-1);
-  const head = me && a.offsetTop + a.offsetHeight - me.offsetTop + 2 * ANCHOR_GAP <= el.clientHeight ? me : a;
-  return Math.max(0, Math.min(max, head.offsetTop - el.offsetTop - ANCHOR_GAP));
+  const end = a.offsetTop + a.offsetHeight, fits = (top: number) => end - top + 2 * ANCHOR_GAP <= el.clientHeight;
+  const head = me && fits(me.offsetTop) ? me.offsetTop : fits(a.offsetTop) ? a.offsetTop : a.offsetTop + resultTop(a);
+  return Math.max(0, Math.min(max, head - el.offsetTop - ANCHOR_GAP));
 };
 /** 깃털펜 펜촉이 따라가는 말풍선이 대화 칸 밖으로 나가도 펜촉이 머무는 자리: 대화 칸 위 · 아래 끝에서 이만큼 안쪽 (px) */
 const PEN_EDGE = 16;
@@ -1182,7 +1190,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, cardDemo = f
   const roomLook: Attach | undefined = roomItems.length ? { kind: 'look', label: `Styling room 코디 ${roomItems.length}벌`, ids: roomItems.map(it => it.id) } : undefined;
 
   // 답장 위치: 가장 새 말풍선(내 말 · 스타일리스트의 말 · 의뢰서와 결과)이 보이게 한다.
-  // 내 마지막 말부터 한 화면에 들어가면 내 말을, 들어가지 않으면 새 말풍선의 머리를 대화 칸 위에서 ANCHOR_GAP 자리에 둔다 (anchorTop).
+  // 내 마지막 말부터 한 화면에 들어가면 내 말을, 들어가지 않으면 새 말풍선의 머리를(결과가 온 의뢰서는 진행 막대 아래의 결과 말풍선을) 대화 칸 위에서 ANCHOR_GAP 자리에 둔다 (anchorTop).
   // 「답장을 쓰고 있어요」와 번호(data-i)가 없는 다음 일 메뉴는 기준으로 삼지 않는다. 쓰는 칸을 열어 두었으면 그 칸이 기준이다 (writeTop).
   // 사진이 늦게 떠 높이가 늘어도 사용자가 직접 움직이기 전까지는 그 자리에 붙여 둔다
   const pinned = useRef(true);
