@@ -125,15 +125,15 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
           <p>{said.body}</p>
         </div>
       </div>
-      <div className="tour-go">
-        <div className="tour-more">
+      <div className="tour-more">
           {here && <TourIcon label="화면 소개 다시 보기" d="M5 12a7 7 0 1 0 2.2-5.1M7 3.5v3.6h3.6" onClick={() => setTold(t => t.filter(c => c !== chapter))} />}
           {here && chapter !== 'gallery' && !busy && <TourIcon label="이 장 건너뛰기" word="SKIP" d="M6 6l7 6-7 6zM17 6v12" onClick={skip} />}
           <TourIcon label="안내 종료" d="M6 6l12 12M18 6L6 18" onClick={() => void leave()} />
-        </div>
-        {!here ? <Link transitionTypes={NAV} className="button primary" href={PATHS[chapter]}>{MOVE[PATHS[chapter]].go}</Link>
-          : step === 'opened' && <button type="button" className="button primary" onClick={() => setMore(true)}>더 할 수 있는 일</button>}
       </div>
+      {(!here || step === 'opened') && <div className="tour-go">
+        {!here ? <Link transitionTypes={NAV} className="button primary" href={PATHS[chapter]}>{MOVE[PATHS[chapter]].go}</Link>
+          : <button type="button" className="button primary" onClick={() => setMore(true)}>더 할 수 있는 일</button>}
+      </div>}
     </aside>
   </>;
 }

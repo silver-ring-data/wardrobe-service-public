@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 
 /** 화면 소개 한 장면: 밝힐 곳(at)과 설명. 화면에 없는 곳은 건너뛴다. at이 없으면 화면 가운데에 설명만 보인다 */
-export type Spot = { /** 카드 머리에 적을 곳. 없으면 그 장의 이름 */ place?: string; at?: string; /** at과 함께 한 덩어리로 밝힐 곳들 */ and?: string; /** *별표*로 감싼 기능 이름은 강조한다 */ title: string; body: string; list?: [string, string][] };
+export type Spot = { /** 카드 머리에 적을 곳. 없으면 그 장의 이름 */ place?: string; at?: string; /** at과 함께 한 덩어리로 밝힐 곳들 */ and?: string; /** 설명 창을 이곳 옆에 둔다. 넓게 밝힌 곳의 빈 벽에 둘 때 쓴다 */ near?: string; /** *별표*로 감싼 기능 이름은 강조한다 */ title: string; body: string; list?: [string, string][] };
 type Box = { x: number; y: number; w: number; h: number };
 const PAD = 8, GAP = 18, EDGE = 16;
 
@@ -23,11 +23,11 @@ const placeOf = (b: Box, w: number, h: number) => {
   return { left: innerWidth / 2 - w / 2, top: innerHeight - h - EDGE };
 };
 
-/** 작은 그림 버튼. 이름은 마우스를 올리면 보인다. word: 그림만으로 뜻이 모자랄 때 앞에 적는 짧은 말 */
+/** 작은 그림 버튼. 이름은 마우스를 올리거나 키보드로 고르면 아래에 보인다(tour.css). word: 그림만으로 뜻이 모자랄 때 앞에 적는 짧은 말 */
 export const TourIcon = ({ label, d, word, onClick }: { label: string; d: string; word?: string; onClick: () => void }) => (
-  <button type="button" className="tour-icon" aria-label={label} title={label} onClick={onClick}>
+  <button type="button" className="tour-icon" aria-label={label} onClick={onClick}>
     {word && <span>{word}</span>}
-    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
   </button>
 );
 
@@ -71,7 +71,8 @@ export function TourSpot({ spots, place: where, go = '직접 해 보기', onEnd,
         return;
       }
       const b = boxOf(el, s.and);
-      setBox(b); setPlace(placeOf(b, card.current.offsetWidth, card.current.offsetHeight));
+      const by = s.near && document.querySelector<HTMLElement>(s.near);
+      setBox(b); setPlace(placeOf(by && by.checkVisibility() ? boxOf(by) : b, card.current.offsetWidth, card.current.offsetHeight));
     };
     measure();
     // 서랍 · 글꼴처럼 늦게 자리를 잡는 것이 있어 짧게 몇 번 더 잰다
