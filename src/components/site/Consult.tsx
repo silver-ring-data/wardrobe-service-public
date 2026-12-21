@@ -37,7 +37,6 @@ import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
 import { isOwnPage, OWN_PAGE_MSG, type Clip } from '@/lib/clip';
 import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
-import { shapeOf } from '@/lib/attr-options';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, CHECKUP_SAID, redoBase, talksFromJobs } from './consult-jobs';
@@ -60,7 +59,7 @@ export type { ProtoItem } from './ConsultParts';
 export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[]; choices?: string[]; pic?: boolean; note?: string };
 
 type FlowKey = 'atelier' | 'studio' | 'shotfix' | 'critique' | 'versus' | 'private' | 'pressing' | 'repair' | 'details' | 'checkup';
-type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bkind' | 'bshape' | 'bscene' | 'blike' | 'bmind' | 'bworry' | 'focus' | 'pickshot' | 'shots';
+type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'bmind' | 'bworry' | 'focus' | 'pickshot' | 'shots';
 
 /** 일마다 꼭 물을 것(need)과 원하면 더하는 것(opt). 꼭 물을 것만 하나씩 묻고, 더할 것은 확인할 때 버튼으로 권한다 */
 /** 대화에서 결과 말풍선이 이만큼 보이면 열어 본 것으로 친다 (ms) */
@@ -80,10 +79,10 @@ const FLOWS: Record<FlowKey, { label: string; dept: Dept; need: StepKind[]; opt:
   critique: { label: '코디 평가', dept: 'atelier', need: ['look', 'etc'], opt: [], ex: '이 코디 어때요? 봐 주세요' },
   // 이미 찍은 착용컷 2~3장을 골라 견준다 (새로 찍지 않는다). 코디를 보는 일이라 아틀리에가 맡는다 (2026-12-19 주인)
   versus: { label: '착용컷 비교', dept: 'atelier', need: ['shots', 'etc'], opt: [], ex: '이 착용컷들 중에 뭐가 나은지 봐 주세요' },
-  // 사진 · 링크를 받은 뒤 구매 목적을 묻고, 목적에 따라 갈래 물음(찾는 옷 · 모양 · 마음에 든 점 · 자리)을 이어 묻는다.
+  // 사진 · 링크를 받은 뒤 구매 목적을 묻는다. 갈래 물음은 두지 않는다 (2026-12-21 주인).
   // 맡기기 전에 걸리는 점을 묻고(작업자가 그 점을 중심으로 판정한다), 정보를 더할지 묻는다 (가격 · 메모 · 참고 링크 · 후보).
   // 「지금 마음」은 묻지 않는다: 사고 싶어서 고민하는 것이라 답이 늘 같다 (2026-12-16 주인)
-  private: { label: '구매 상담', dept: 'private', need: ['source', 'buy', 'bkind', 'bshape', 'blike', 'bscene', 'bworry', 'etc'], opt: ['cand', 'product', 'ref'], ex: '이 재킷 살까 말까 고민돼요' },
+  private: { label: '구매 상담', dept: 'private', need: ['source', 'buy', 'bworry', 'etc'], opt: ['cand', 'product', 'ref'], ex: '이 재킷 살까 말까 고민돼요' },
   // 첫 사진으로 상품컷을 만들고, 더한 사진(사이즈표 · 다른 각도)은 정보를 채우는 데 참고한다
   // 프레싱 룸에 요청할 점은 마지막에 한 번만 묻는다
   pressing: { label: '옷 추가', dept: 'pressing', need: ['source', 'info', 'etc'], opt: ['more'], ex: '새로 산 옷 등록해 주세요' },
@@ -144,8 +143,8 @@ const MORE_FILLS: Record<'atelier' | 'studio', Fill[]> = { atelier: ['wardrobe',
 /** 예전 이름으로 남은 「채우기」 줄을 되살릴 때 쓴다 */
 const OLD_FILLS: Record<string, Fill> = { '내 옷으로만': 'wardrobe', '안 쓰던 옷 살리기': 'fresh', '새 옷도 제안': 'mixed', '넣을 옷만': 'none' };
 /**
- * 구매 상담의 구매 목적. 목적마다 이어 묻는 것이 다르다:
- * 없는 옷 · 바꾸기 → 어떤 옷(종류) → 기장 · 핏, 입을 자리 → 행사, 마음에 들어서 → 마음에 든 점
+ * 구매 상담의 구매 목적. 이어 묻는 갈래 물음은 두지 않는다: 입을 자리 · 옷 정보는 요청 사항에 글로 받고,
+ * 찾는 옷의 종류 · 기장 · 핏은 상담할 옷의 사진으로 알 수 있다 (2026-12-21 주인)
  */
 type BuyWhy = 'gap' | 'replace' | 'scene' | 'like' | 'none' | 'other';
 const BUY_WHY: [BuyWhy, string, string][] = [
@@ -155,36 +154,23 @@ const BUY_WHY: [BuyWhy, string, string][] = [
   ['like', '마음에 들어서', '그냥 마음에 들어서요.'],
   ['none', '딱히 없어요', '딱히 이유는 없어요.'],
 ];
-/** 찾는 옷의 종류: key는 attr-options의 종류(기장 · 핏 선택지가 있으면 다음에 묻는다) */
-const BUY_KINDS: [string, string][] = [['top', '상의'], ['outer', '아우터'], ['dress', '원피스'], ['skirt', '스커트'], ['pants', '팬츠'], ['shorts', '쇼츠'], ['shoes', '신발'], ['bags', '가방'], ['acc', '액세서리']];
-const BUY_LIKES = ['색', '디자인', '소재', '핏', '가격', '브랜드'];
-/**
- * 구매 목적과 이어 물은 답. shapeDone: 기장 · 핏을 정함(고르지 않고 넘어가도 정한 것으로 본다).
- * notes: 버튼 대신 글로 적은 답 (목적은 other, 종류는 other로 두고 글을 그대로 전한다)
- */
-type BuyNeed = { why: BuyWhy; kind?: string; length?: string; fit?: string; shapeDone?: boolean; scene?: string[]; sceneDone?: boolean; likes?: string[]; notes?: string[]; mind?: string; worries?: string[] };
+/** 구매 목적과 이어 물은 답. notes: 버튼 대신 글로 적은 답 (목적은 other로 두고 글을 그대로 전한다) */
+type BuyNeed = { why: BuyWhy; notes?: string[]; mind?: string; worries?: string[] };
 /** 지금 마음: 판정 전에 주인의 의견을 먼저 듣는다 */
 const BUY_MINDS: [string, string][] = [['사고 싶어요', '사고 싶어요.'], ['반반이에요', '반반이에요.'], ['안 살 것 같아요', '안 살 것 같아요.']];
 /** 걸리는 점: 작업자가 이 점을 중심으로 판정하고, 확인할 것도 이 점에 관한 것만 남긴다 */
 const BUY_WORRIES = ['가격', '비슷한 옷이 있어서', '체형에 맞을지', '품질 · 소재', '코디하기 어려울지'];
 /** 걸리는 점을 고른 손님의 말. 고른 값(작업자에게 가는 메모)은 그대로 두고 말풍선만 문장으로 적는다 */
 const WORRY_SAID: Record<string, string> = { 가격: '가격이 마음에 걸려요.', '비슷한 옷이 있어서': '비슷한 옷이 이미 있어요.', '체형에 맞을지': '제 체형에 잘 맞을지 걱정돼요.', '품질 · 소재': '품질이나 소재가 괜찮을지 궁금해요.', '코디하기 어려울지': '코디하기 어려울까 봐 걱정돼요.' };
-/** 가방을 상담할 때의 말: 구매 목적은 버튼 · 손님의 말만, 마음에 든 점 · 걸리는 점은 고른 값까지 가방에 맞춘다 */
+/** 가방을 상담할 때의 말: 구매 목적은 버튼 · 손님의 말만, 걸리는 점은 고른 값까지 가방에 맞춘다 */
 const BAG_WHY: Partial<Record<BuyWhy, [string, string]>> = { gap: ['비슷한 가방이 없어서', '비슷한 가방이 없어서 사려고 해요.'], replace: ['있는 가방을 바꾸려고', '갖고 있는 가방을 바꾸려고 해요.'], scene: ['들고 갈 곳이 있어서', '들고 갈 곳이 있어서요.'] };
-const BAG_LIKES = BUY_LIKES.map(v => (v === '핏' ? '크기' : v));
 const BAG_WORRIES = ['가격', '비슷한 가방이 있어서', '들었을 때 어울릴지', '품질 · 소재', '코디하기 어려울지'];
 Object.assign(WORRY_SAID, { '비슷한 가방이 있어서': '비슷한 가방이 이미 있어요.', '들었을 때 어울릴지': '들었을 때 잘 어울릴지 궁금해요.' });
-const kindName = (k?: string) => BUY_KINDS.find(([v]) => v === k)?.[1] ?? '';
-const needsKind = (b?: BuyNeed) => b?.why === 'gap' || b?.why === 'replace';
-/** 구매 목적 · 찾는 옷 한 줄씩 (확인 전표 행과 작업자에게 보내는 메모에 같이 쓴다) */
+/** 구매 목적과 고민 한 줄씩 (확인 전표 행과 작업자에게 보내는 메모에 같이 쓴다) */
 const buyRows = (b?: BuyNeed): AskRow[] => {
   if (!b) return [];
-  const want = [kindName(b.kind), b.length && `기장 ${b.length}`, b.fit && `핏 ${b.fit}`].filter(Boolean).join(' · ');
   return ([
     ['구매 목적', BUY_WHY.find(([k]) => k === b.why)?.[1] ?? ''],
-    [b.why === 'replace' ? '바꿀 옷' : '찾는 옷', want],
-    ['입을 자리', b.scene?.join(' · ') ?? ''],
-    ['마음에 든 점', b.likes?.join(' · ') ?? ''],
     ['사려는 까닭', b.notes?.join(' / ') ?? ''],
     ['지금 마음', b.mind ?? ''],
     ['걸리는 점', b.worries ? b.worries.join(' · ') || '딱히 없음' : ''],
@@ -192,36 +178,19 @@ const buyRows = (b?: BuyNeed): AskRow[] => {
 };
 /** 확인 전표에 적힌 구매 목적과 고민을 되살린다 (같은 상담에서 후보를 더할 때 다시 묻지 않는다) */
 const buyFrom = (rows: AskRow[]): BuyNeed | undefined => {
-  const at = new Map(rows), list = (k: string) => at.get(k)?.split(' · ');
+  const at = new Map(rows);
   const why = BUY_WHY.find(([, l]) => l === at.get('구매 목적'))?.[0] ?? (at.has('사려는 까닭') ? 'other' : undefined);
   if (!why) return undefined;
-  const want = list('찾는 옷') ?? list('바꿀 옷') ?? [], part = (k: string) => want.find(v => v.startsWith(`${k} `))?.slice(k.length + 1);
   const worries = at.get('걸리는 점'), known = [...new Set([...BUY_WORRIES, ...BAG_WORRIES])].filter(w => worries?.includes(w));
-  return { why, kind: BUY_KINDS.find(([, l]) => want.includes(l))?.[0] ?? (needsKind({ why }) ? 'other' : undefined), length: part('기장'), fit: part('핏'), shapeDone: true, scene: list('입을 자리'), sceneDone: true,
-    likes: list('마음에 든 점'), notes: at.get('사려는 까닭')?.split(' / '), mind: at.get('지금 마음'), worries: worries === '딱히 없음' ? [] : known.length ? known : worries ? [worries] : undefined };
+  return { why, notes: at.get('사려는 까닭')?.split(' / '), mind: at.get('지금 마음'), worries: worries === '딱히 없음' ? [] : known.length ? known : worries ? [worries] : undefined };
 };
-/** 여러 개 고르는 칩 물음 (입을 자리 · 마음에 든 점). 하나 이상 골라야 넘어간다 */
+/** 여러 개 고르는 칩 물음 (걸리는 점). 하나 이상 골라야 넘어간다 */
 function ChipPick({ options, onDone }: { options: string[]; onDone: (v: string[]) => void }) {
   const [on, setOn] = useState<string[]>([]);
   return <>
     {options.map(v => <button key={v} type="button" aria-pressed={on.includes(v)} onClick={() => setOn(x => x.includes(v) ? x.filter(y => y !== v) : [...x, v])}>{v}</button>)}
     <button type="button" className="strong" disabled={!on.length} onClick={() => onDone(on)}>다 골랐어요</button>
   </>;
-}
-/** 찾는 옷의 기장 · 핏: 줄마다 하나씩, 고르지 않아도 넘어간다 */
-function ShapeForm({ kind, onDone }: { kind: string; onDone: (v: { length?: string; fit?: string }) => void }) {
-  const opts = shapeOf(kind);
-  const [v, setV] = useState<{ length?: string; fit?: string }>({});
-  const row = (key: 'length' | 'fit', label: string) => opts?.[key] && opts[key]!.length > 1 && <div><span>{label}</span>
-    {opts[key]!.map(o => <button key={o} type="button" aria-pressed={v[key] === o} onClick={() => setV(x => ({ ...x, [key]: x[key] === o ? undefined : o }))}>{o}</button>)}
-  </div>;
-  return (
-    <div className="scene-quick">
-      {row('length', '기장')}
-      {row('fit', '핏')}
-      <div><span /><button type="button" className="strong" onClick={() => onDone(v)}>{v.length || v.fit ? '다 골랐어요' : '상관없어요'}</button></div>
-    </div>
-  );
 }
 /** 후보마다 가격 · 특이사항 한 줄 (구매 상담의 후보 비교). 적어 둔 메모로 채워 열고, 비운 칸은 메모를 지운다 */
 function CandNotes({ cands, onDone }: { cands: Attach[]; onDone: (notes: string[]) => void }) {
@@ -242,13 +211,9 @@ const QUESTION: Record<StepKind, string> = {
   fill: '나머지 자리는 무엇으로 채울까요?',
   base: '꼭 입고 싶은 옷을 옷장에서 Styling room에 담아 오세요. 담긴 옷은 오른쪽에 보여 드려요.',
   combo: '옷 구성에서 무엇을 바꿀까요?',
-  buy: '어떤 이유로 사려고 하세요? 이유에 맞는지부터 봐 드릴게요.',
-  bkind: '어떤 옷을 찾으세요?',
-  bshape: '원하시는 기장이나 핏이 있으세요? 정해 둔 것만 고르셔도 돼요.',
-  bscene: '어떤 자리에 입으려고 하세요? 여러 개 고르셔도 돼요.',
-  blike: '어떤 점이 마음에 드셨어요? 여러 개 고르셔도 돼요.',
+  buy: '어떤 이유로 사려고 하세요? 이유에 맞는지부터 봐 드릴게요. 목록에 없으면 「다른 이유」로 적어 주세요.',
   bmind: '지금은 사고 싶은 마음이 어느 정도세요?',
-  bworry: '어떤 점이 고민되세요? 고르신 점을 중심으로 봐 드릴게요. 여러 개 고르셔도 돼요.',
+  bworry: '어떤 점이 고민되세요? 고르신 점을 중심으로 봐 드릴게요. 여러 개 고르셔도 돼요. 목록에 없으면 「다른 이유」로 적어 주세요.',
   pinfo: '더 알려 주실 정보가 있으세요? 가격 · 예산 같은 추가 정보나 같은 옷의 후기 링크, 비교할 후보를 주시면 함께 봐 드려요.',
   etc: '스타일링 아틀리에에 요청하실 점이 있으세요?',
   look: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.',
@@ -352,9 +317,7 @@ type ShotPick = { job?: number; look?: string; label: string; src?: string };
 /** 한 번에 비교하는 착용컷 수 (서버 requestShotVersus와 같다) */
 const VERSUS_MAX = 3;
 const filled = (d: Draft, k: StepKind) =>
-  k === 'buy' ? !!d.buy : k === 'bkind' ? !needsKind(d.buy) || !!d.buy?.kind
-  : k === 'bshape' ? !needsKind(d.buy) || !shapeOf(d.buy?.kind ?? '') || !!d.buy?.shapeDone
-  : k === 'bscene' ? (d.buy?.why !== 'scene' && d.buy?.why !== 'like') || !!d.buy.scene?.length || !!d.buy.sceneDone : k === 'blike' ? d.buy?.why !== 'like' || !!d.buy.likes?.length
+  k === 'buy' ? !!d.buy
   : k === 'bmind' ? !!d.buy?.mind : k === 'bworry' ? !!d.buy?.worries : k === 'focus' ? !!d.focus : k === 'pickshot' ? !!d.fixShot : k === 'shots' ? !!d.shotsDone
   : k === 'pinfo' ? !!d.pinfoDone : k === 'etc' ? !!d.etcDone : k === 'purpose' ? !!d.purpose : k === 'scene' ? d.purpose === 'sample' || d.scene.length > 0 || !!d.date || !!d.sceneMemo || !!d.sceneSkip : k === 'source' ? d.cands.length > 0 : k === 'cand' || k === 'more' ? false
   : k === 'product' ? !!d.product || d.cands.some(c => c.note) : k === 'shot' ? !!d.shot : k === 'info' ? !!d.info || !!d.infoSkip : k === 'note' ? !!d.note : k === 'fill' ? !!d.fill : k === 'ref' ? !!d.refs?.length
@@ -405,8 +368,8 @@ function etcRow(d: Draft): AskRow[] {
 /** 행 이름이 어느 물음에서 나왔는지. 확인 전표는 물어본 단계 순서대로 늘어놓는다 (여기 없는 행은 바로 앞 행과 같은 자리) */
 const ROW_STEP: Record<string, StepKind> = {
   용도: 'purpose', 날짜: 'scene', 일정: 'scene', 행사: 'scene', 장소: 'scene', 메모: 'scene', 날씨: 'scene', 코디: 'look', '입힐 코디': 'look', '평가할 코디': 'look', '예시 옷': 'look', '넣을 옷': 'base', '없는 옷': 'base', 채우기: 'fill',
-  '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '옷 사진': 'source', '맡길 옷': 'source', '고칠 옷': 'mine', 후보: 'source', '상담할 옷': 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy', '바꿀 옷': 'bkind', '찾는 옷': 'bkind',
-  '입을 자리': 'bscene', '마음에 든 점': 'blike', '지금 마음': 'bmind', '걸리는 점': 'bworry', '사려는 까닭': 'buy', '상품 정보': 'product', '옷 메모': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착용컷': 'pickshot', '고칠 착샷': 'pickshot', '비교할 착용컷': 'shots',
+  '요청 사항': 'etc', '궁금한 점': 'etc', '점검 목적': 'focus', '옷 사진': 'source', '맡길 옷': 'source', '고칠 옷': 'mine', 후보: 'source', '상담할 옷': 'source', '판정할 옷': 'source', '새 사진': 'source', '구매 목적': 'buy',
+  '지금 마음': 'bmind', '걸리는 점': 'bworry', '사려는 까닭': 'buy', '상품 정보': 'product', '옷 메모': 'product', '참고 링크': 'ref', '촬영 조건': 'shot', '옷 정보': 'info', 요청: 'note', '고칠 점': 'note', '고칠 착용컷': 'pickshot', '고칠 착샷': 'pickshot', '비교할 착용컷': 'shots',
   // 촬영 조건을 칸별로 적은 행 (shotRows)
   '촬영 배경': 'shot', 모델: 'shot', 얼굴: 'shot', 헤어: 'shot', 배경: 'shot', 포즈: 'shot', 시간대: 'shot',
 };
@@ -470,7 +433,7 @@ const foldRedo = (msgs: Msg[]): Msg[] => {
 /** 물음별 단계 이름. 초안이 없는 의뢰서 · 묶음을 저장하지 않던 예전 전표의 행을 같은 서식으로 묶는다 */
 const STEP_LABEL: Partial<Record<StepKind, string>> = {
   purpose: '조건', scene: '조건', look: '옷 구성', base: '옷 구성', fill: '옷 구성', shot: '촬영 조건', source: '옷 사진', info: '옷 정보', mine: '고칠 옷', pickshot: '고칠 착용컷', shots: '비교할 착용컷', note: '고칠 점', focus: '점검 목적',
-  buy: '목적 · 고민', bkind: '목적 · 고민', bscene: '목적 · 고민', blike: '목적 · 고민', bmind: '목적 · 고민', bworry: '목적 · 고민', etc: '요청 사항', product: '요청 사항', ref: '요청 사항',
+  buy: '목적 · 고민', bmind: '목적 · 고민', bworry: '목적 · 고민', etc: '요청 사항', product: '요청 사항', ref: '요청 사항',
 };
 /** 단계 이름이 물음과 다른 행 */
 const ROW_LABEL: Record<string, string> = { '상담할 옷': '옷', '판정할 옷': '옷', 후보: '옷', '궁금한 점': '궁금한 점', '기준 옷': '옷 구성', 나머지: '옷 구성', 상황: '조건', 분위기: '조건', 메모: '요청 사항', 요청: '요청 사항' };
@@ -532,9 +495,9 @@ const stagesOf = (d: Draft): Stage[] => {
     critique: [{ label: '옷 구성', steps: ['look'] }, { label: '궁금한 점', steps: ['etc'] }],
     versus: [{ label: '비교할 착용컷', steps: ['shots'] }, { label: '요청 사항', steps: ['etc'] }],
     // 구매 상담: 구매 목적과 목적별 질문은 한 단계로 묶는다
-    // 구매 상담: 옷 → 목적 · 고민(구매 목적 · 목적별 질문 · 걸리는 점) → 요청 사항(가격 · 예산도 여기에) → 확인.
+    // 구매 상담: 옷 → 목적 · 고민(구매 목적 · 목적별 질문 · 걸리는 점) → 요청 사항(옷 정보 · 지금 상황 · 가격도 여기에) → 확인.
     // 「추가 정보」 물음은 두지 않는다: 참고 링크 · 후보 · 상품 정보는 확인 전표의 「추가」로 넣는다 (2026-12-16 주인)
-    private: [{ label: '옷', steps: ['source'] }, { label: '목적 · 고민', steps: ['buy', 'bkind', 'bshape', 'blike', 'bscene', 'bworry'] }, { label: '요청 사항', steps: ['etc', 'cand', 'product', 'ref'] }],
+    private: [{ label: '옷', steps: ['source'] }, { label: '목적 · 고민', steps: ['buy', 'bworry'] }, { label: '요청 사항', steps: ['etc', 'cand', 'product', 'ref'] }],
     pressing: [{ label: '옷 사진', steps: ['source', 'more'] }, { label: '옷 정보', steps: ['info'] }, { label: '요청 사항', steps: ['etc'] }],
     repair: [{ label: '고칠 옷', steps: ['mine'] }, { label: '고칠 점', steps: ['note'] }],
     shotfix: [{ label: '고칠 착용컷', steps: ['pickshot'] }, { label: '고칠 점', steps: ['note'] }],
@@ -548,13 +511,12 @@ const stagesOf = (d: Draft): Stage[] => {
 const stageDone = (d: Draft, st: Stage) => st.label !== '확인' && st.steps.filter(k => FLOWS[d.flow].need.includes(k)).every(k => filled(d, k));
 const CIRCLED = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨'];
 /** 앞 답 때문에 해당하지 않아 건너뛰는 단계와 그 까닭 (말풍선으로 알리고 넘어간다) */
-/** 단계 안에서 건너뛰는 물음과 그 까닭 (구경용 코디의 입을 자리, 목적이 없는 구매 상담의 목적별 질문, 고를 것이 없는 모양) */
+/** 단계 안에서 건너뛰는 물음과 그 까닭 (구경용 코디의 입을 자리, 목적이 없는 구매 상담의 목적별 질문) */
 const skipInside = (d: Draft): string | null => {
   if (d.flow === 'atelier' && d.purpose === 'sample') return '그냥 구경하시는 코디라 입을 자리는 묻지 않고 넘어갈게요. 어울리는 조합만 보여 드릴게요.';
   if (d.flow === 'private' && d.buy?.why === 'none') return '따로 정한 목적이 없으시니 목적별 질문은 건너뛸게요. 옷 자체가 괜찮은지를 중심으로 봐 드릴게요.';
   if (d.flow === 'private' && d.buy?.why === 'other') return '적어 주신 까닭을 그대로 전할게요. 목적별 질문은 건너뛸게요.';
-  if (d.flow !== 'private' || !needsKind(d.buy) || !d.buy?.kind || shapeOf(d.buy.kind)) return null;
-  return d.buy.kind === 'other' ? '적어 주신 옷으로 찾아볼게요. 모양은 따로 묻지 않을게요.' : `${kindName(d.buy.kind)}${batchim(kindName(d.buy.kind)) ? '은' : '는'} 기장 · 핏을 고를 것이 없어서 모양은 묻지 않을게요.`;
+  return null;
 };
 /** 지난 초안(prev)에 없던 건너뜀: 이번 답으로 새로 건너뛰게 된 단계 · 물음의 까닭 */
 const newSkips = (prev: Draft | undefined, d: Draft) => {
@@ -1529,14 +1491,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         : '나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.';
     }
     if (d.flow === 'shotfix' && k === 'note') return '어떤 점을 고쳐 드릴까요? 고칠 점만 반영하고 자세 · 배경 · 옷은 그대로 둘게요.';
-    if (k === 'bscene' && bagOf(d)) return d.buy?.why === 'like' ? '어디에 들고 가실 생각이세요? 정해 둔 곳이 없으면 「아직 없어요」를 눌러 주세요.' : '어디에 들고 가세요? 여러 개 고르셔도 돼요.';
-    if (k === 'bkind' && d.buy?.why === 'replace') return '어떤 옷을 바꾸려고 하세요?';
-    if (k === 'bscene' && d.buy?.why === 'like') return '어디에 입을 생각이세요? 정해 둔 자리가 없으면 「아직 없어요」를 눌러 주세요.';
-    if (k === 'bshape') { const n = kindName(d.buy?.kind); return d.buy?.why === 'replace' ? `새로 살 ${n}의 기장이나 핏은 어떤 게 좋으세요? 정해 둔 것만 고르셔도 돼요.` : `찾으시는 ${n}에 원하시는 기장이나 핏이 있으세요? 정해 둔 것만 고르셔도 돼요.`; }
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
     if (k === 'focus' && d.focusBy) return d.focusBy === 'season' ? '어느 계절에 입을 옷을 살펴볼까요?' : '어떤 자리에 입을 옷을 살펴볼까요?';
     if (k === 'base' && (baseIds(d).length || room.length)) return '담아 두신 옷이 오른쪽에 있어요. 이 옷을 꼭 넣으시려면 「이대로 정할게요」를 눌러 주세요. 다른 옷은 옷장에서 더 담거나 빼실 수 있어요.';
-    if (k === 'source' && d.want) return `「${d.want}」 같은 옷을 찾으셨나요? 그 상품의 사진이나 링크를 보내 주시면 살지 말지 함께 봐 드릴게요.`;
+    if (k === 'source' && d.want) return `「${d.want}」 같은 옷을 찾으셨나요? 그 상품의 사진이나 링크를 보내 주시면 구매할지 말지 함께 봐 드릴게요.`;
     if (k === 'look' && d.lookVia === 'book') return '갤러리에서 코디를 골라 주세요.';
     if (k === 'look' && d.lookVia === 'make') return '코디를 어떻게 만들까요? 직접 맞추시거나 스타일리스트에게 추천받으실 수 있어요.';
     if ((k === 'source' || k === 'cand') && d.heldPick) return '찜해 두신 것 중에 상담받고 싶은 것을 골라 주세요.';
@@ -1546,7 +1504,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (k === 'etc' && d.flow === 'pressing') return '프레싱 룸에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'studio') return '포토 스튜디오에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'checkup') return '프라이빗 상담실에 요청하실 점이 있으세요?';
-    if (k === 'etc' && d.flow === 'private') return '프라이빗 상담실에 요청하실 점이 있으세요? 가격 · 예산도 여기에 적어 주세요.';
+    if (k === 'etc' && d.flow === 'private') return '프라이빗 상담실에 요청하실 점이 있으세요? 입을 자리나 옷 정보, 지금 상황을 적어 주셔도 돼요.';
     if (k === 'etc' && d.flow === 'critique') return '어떤 점이 궁금하세요? 여러 개 고르셔도 돼요. 입을 자리처럼 따로 전하실 말은 「다른 요청」으로 적어 주세요.';
     if (k === 'etc' && d.flow === 'versus') return '더 전하실 말씀이 있으세요? 입으실 자리나 궁금한 점을 알려 주시면 그것부터 봐 드려요.';
     if (k === 'shot' && d.shotNew) return '촬영 조건을 정해 주세요.';
@@ -1833,11 +1791,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     // 입을 자리를 글로 적으면 메모로 받는다 (행사 버튼에 없는 자리 · 「아무거나」 같은 말)
     if (step === 'scene' && said) return answer(said, d => ({ ...d, sceneMemo: said }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
-    // 구매 목적 · 갈래 물음에 글로 답하면 그 물음의 답으로 받는다
-    if (step && said && ['buy', 'bkind', 'bshape', 'bscene', 'blike', 'bmind', 'bworry'].includes(step)) return answer(said, d => {
-      const b: BuyNeed = d.buy ?? { why: 'other' }, notes = [...(b.notes ?? []), said];
-      const next: BuyNeed = step === 'buy' ? { why: 'other', notes: [said] } : step === 'bkind' ? { ...b, kind: 'other', notes } : step === 'bshape' ? { ...b, shapeDone: true, notes }
-        : step === 'bscene' ? { ...b, scene: [said] } : step === 'bmind' ? { ...b, mind: said } : step === 'bworry' ? { ...b, worries: [said] } : { ...b, likes: [said] };
+    // 구매 목적 · 걸리는 점에 글로 답하면 그 물음의 답으로 받는다
+    if (step && said && ['buy', 'bmind', 'bworry'].includes(step)) return answer(said, d => {
+      const b: BuyNeed = d.buy ?? { why: 'other' };
+      const next: BuyNeed = step === 'buy' ? { why: 'other', notes: [said] }
+        : step === 'bmind' ? { ...b, mind: said } : { ...b, worries: [said] };
       return { ...d, buy: next };
     });
     if (step === 'info' && said) return answer(said, d => ({ ...d, info: said, infoOpt: d.infoSeed ? { ...d.infoSeed, memo: said } : { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }));
@@ -2092,10 +2050,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (k === 'focus') return { ...x, focus: undefined, focusBy: undefined };
     if (k === 'info') return { ...x, info: undefined, infoOpt: undefined, infoSkip: false, infoNew: false, ...(x.infoSeed ? { infoSeed: x.infoOpt ?? x.infoSeed } : {}) };
     // 이전 단계로 돌아갈 때만 쓰는 칸: 갈래 물음은 그 답만, 여러 개 받는 칸(후보 · 사진 · 참고 링크)은 마지막 하나만 지운다
-    if (k === 'bkind') return { ...x, buy: x.buy && { ...x.buy, kind: undefined, length: undefined, fit: undefined, shapeDone: undefined } };
-    if (k === 'bshape') return { ...x, buy: x.buy && { ...x.buy, length: undefined, fit: undefined, shapeDone: undefined } };
-    if (k === 'bscene') return { ...x, buy: x.buy && { ...x.buy, scene: undefined, sceneDone: undefined } };
-    if (k === 'blike') return { ...x, buy: x.buy && { ...x.buy, likes: undefined } };
     if (k === 'pinfo') return { ...x, pinfoDone: false };
     if (k === 'product') return { ...x, product: undefined };
     if (k === 'cand' || k === 'more') return { ...x, cands: x.cands.length > 1 ? x.cands.slice(0, -1) : x.cands };
@@ -2947,26 +2901,21 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         <button type="button" onClick={() => answer('그냥 구경할게요.', x => ({ ...clearStep(x, 'scene'), purpose: 'sample' }))}>그냥 구경</button>
         <button type="button" onClick={() => answer('입을 날이 있어요.', x => ({ ...x, purpose: 'real' }))}>입을 날이 있어요</button>
       </>;
-      // 구매 목적과 갈래 물음: 없는 옷 · 바꾸기 → 종류 → 기장 · 핏, 입을 자리 → 행사, 마음에 들어서 → 마음에 든 점
+      // 구매 목적. 목록에 없는 까닭은 「다른 이유」로 글을 받는다
       case 'buy': return <>
-        {BUY_WHY.map(([k, l, said]) => { const bag = bagOf(d), b = bag ? BAG_WHY[k] : undefined; return <button key={k} type="button" onClick={() => answer(b?.[1] ?? said, x => ({ ...x, buy: { why: k, ...(bag && needsKind({ why: k }) ? { kind: 'bags' } : {}) } }))}>{b?.[0] ?? l}</button>; })}
-      </>;
-      case 'bkind': return <>
-        {BUY_KINDS.map(([k, l]) => <button key={k} type="button" onClick={() => answer(l, x => ({ ...x, buy: { ...x.buy!, kind: k } }))}>{l}</button>)}
-      </>;
-      case 'bshape': return <ShapeForm kind={d.buy?.kind ?? ''} onDone={v => answer([v.length && `기장은 ${v.length}`, v.fit && `핏은 ${v.fit}`].filter(Boolean).join(', ') || '기장과 핏은 상관없어요.', x => ({ ...x, buy: { ...x.buy!, ...v, shapeDone: true } }))} />;
-      case 'bscene': return <>
-        <ChipPick options={EVENTS} onDone={v => answer(v.join(' · '), x => ({ ...x, buy: { ...x.buy!, scene: v } }))} />
-        {d.buy?.why === 'like' && <button type="button" onClick={() => answer('아직 정해 둔 자리는 없어요.', x => ({ ...x, buy: { ...x.buy!, sceneDone: true } }))}>아직 없어요</button>}
+        {BUY_WHY.map(([k, l, said]) => { const bag = bagOf(d), b = bag ? BAG_WHY[k] : undefined; return <Fragment key={k}>
+          {k === 'none' && <button type="button" onClick={openChat}>다른 이유</button>}
+          <button type="button" onClick={() => answer(b?.[1] ?? said, x => ({ ...x, buy: { why: k } }))}>{b?.[0] ?? l}</button>
+        </Fragment>; })}
       </>;
       case 'bmind': return <>
         {BUY_MINDS.map(([l, said]) => <button key={l} type="button" onClick={() => answer(said, x => ({ ...x, buy: { ...x.buy!, mind: l } }))}>{l}</button>)}
       </>;
       case 'bworry': return <>
         <ChipPick options={bagOf(d) ? BAG_WORRIES : BUY_WORRIES} onDone={v => answer(v.map(x => WORRY_SAID[x] ?? x).join(' '), x => ({ ...x, buy: { ...x.buy!, worries: v } }))} />
+        <button type="button" onClick={openChat}>다른 이유</button>
         <button type="button" onClick={() => answer('딱히 고민되는 점은 없어요.', x => ({ ...x, buy: { ...x.buy!, worries: [] } }))}>딱히 없어요</button>
       </>;
-      case 'blike': return <ChipPick options={bagOf(d) ? BAG_LIKES : BUY_LIKES} onDone={v => answer(`${v.join(' · ')}${batchim(v.at(-1)!) ? '이' : '가'} 마음에 들어요.`, x => ({ ...x, buy: { ...x.buy!, likes: v } }))} />;
       case 'more': return <>
         <button type="button" onClick={() => pickPhoto(true)}>사진</button>
         {skip}
