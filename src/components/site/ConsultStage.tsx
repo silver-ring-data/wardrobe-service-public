@@ -213,11 +213,12 @@ export function ConsultStage({ mark, signs, onOpen, shelf, log, writing, stylist
       <img className="stage-vase" src={`${ART}salon-objet-vase-v2.webp`} alt="" draggable={false} />
       {/* 걷는 그림은 상담 안에서 미리 불러 두어 처음 다녀올 때 비지 않게 한다. 작업자는 일이 준비 중인 작업실 것만 */}
       {log && !walk && <div hidden>{WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" />)}{(Object.entries(STAFF) as [Dept, [string, number, number]][]).filter(([d]) => signs[d]).flatMap(([, [w, v]]) => STAFF_FRAMES.map(f => <img key={w + f} src={`${ART}consult-staff-${w}-${f}-v${v}.webp`} alt="" />))}</div>}
-      {runner && <div className="stage-walker stage-runner" style={{ left: `calc(50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: DOOR_X[runner.dept] < 0 ? -1 : 1 }}>
-        {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who[0]}-${f}-v${runner.who[1]}.webp`} alt="" hidden={runner.frame !== f} draggable={false} />)}
+      {runner && <div className="stage-walker stage-runner" style={{ translate: `calc(-50% + ${runner.x}px)`, transitionDuration: `${runner.dur}ms`, ['--flip' as string]: DOOR_X[runner.dept] < 0 ? -1 : 1 }}>
+        {STAFF_FRAMES.map(f => <img key={f} src={`${ART}consult-staff-${runner.who[0]}-${f}-v${runner.who[1]}.webp`} alt="" decoding="sync" data-off={runner.frame !== f || undefined} draggable={false} />)}
       </div>}
-      {walk && <div className="stage-walker" style={{ left: `calc(50% + ${walk.x}px)`, transitionDuration: `${walk.dur}ms`, ['--flip' as string]: flip ? -1 : 1 }}>
-        {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" hidden={walk.frame !== f} draggable={false} />)}
+      {/* 자세는 모두 겹쳐 그려 두고 투명도로만 바꾼다. display로 감추면 바꿀 때마다 그림을 새로 풀고 그림자를 다시 그려 걸음이 끊긴다 */}
+      {walk && <div className="stage-walker" style={{ translate: `calc(-50% + ${walk.x}px)`, transitionDuration: `${walk.dur}ms`, ['--flip' as string]: flip ? -1 : 1 }}>
+        {WALK_FRAMES.map(f => <img key={f} src={`${RABBIT}${f}.webp`} alt="" decoding="sync" data-off={walk.frame !== f || undefined} draggable={false} />)}
       </div>}
       <img className="stage-chair" src={`${ART}consult-stage-chair-v3.webp`} alt="" draggable={false} />
       {/* 스타일리스트 그림자: 같은 자세 그림을 흐린 그늘로 한 겹 깔고 등받이 윗선 아래(등받이 · 책상)만 보인다. 귀 쪽 벽에는 지지 않는다.

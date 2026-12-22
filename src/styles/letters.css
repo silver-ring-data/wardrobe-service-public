@@ -375,12 +375,14 @@ button.stage-door:hover img, button.stage-door:focus-visible img { filter: var(-
 :where(.consult-stage) .stage-stylist-shade { position: absolute; z-index: 2; left: 50%; bottom: 2px; height: 137px; width: auto; transform: translate(calc(-50% + 8px), 4px); -webkit-mask-image: linear-gradient(transparent 52px, #000 84px); mask-image: linear-gradient(transparent 52px, #000 84px); filter: brightness(0) blur(3px); opacity: .32; pointer-events: none; }
 /* 일을 맡기면 스타일리스트가 일어나 의자 뒤 바닥을 걸어 그 방까지 다녀온다 (서 있는 그림은 멀리 있어 앉은 모습보다 작다). 왼쪽 방이면 좌우를 뒤집는다.
    의자보다 먼저 그려 의자 뒤로 지나가고, 발밑에 바닥 그림자를 둔다 */
-.stage-walker { position: absolute; bottom: calc(var(--desk-up) + 4px); height: 110px; transform: translateX(-50%) scaleX(var(--flip)); transition-property: left; transition-timing-function: linear; pointer-events: none; }
+/* 자리는 left가 아니라 translate로 옮긴다: 화면을 다시 배치하지 않고 합성만 하므로 대화가 새로 그려지는 동안에도 걸음이 끊기지 않는다 */
+.stage-walker { position: absolute; left: 50%; bottom: calc(var(--desk-up) + 4px); height: 110px; transform: scaleX(var(--flip)); transition-property: translate; transition-timing-function: linear; will-change: translate; pointer-events: none; }
 /* 걷는 그림도 앉은 스타일리스트의 그늘(.stage-stylist-shade: 오른쪽 8px · 아래 4px · 흐림 3px · 짙기 .32)과 같은 그림자를 진다.
    왼쪽으로 걸을 때는 판을 좌우로 뒤집으므로 그림자 x를 --flip으로 되돌려 늘 창빛 반대쪽(오른쪽 아래)에 진다 */
-.stage-walker img { height: 100%; width: auto; filter: var(--scene) var(--contact) drop-shadow(calc(8px * var(--flip)) 4px 3px rgb(0 0 0 / .32)); }
+.stage-walker img { display: block; height: 100%; width: auto; will-change: opacity; filter: var(--scene) var(--contact) drop-shadow(calc(8px * var(--flip)) 4px 3px rgb(0 0 0 / .32)); }
 .stage-walker::after { content: ''; position: absolute; z-index: -1; left: calc(50% + 6px * var(--flip)); bottom: -1px; width: 46px; height: 8px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(rgb(50 34 20 / .5), rgb(50 34 20 / 0) 70%); }
-.stage-walker img[hidden] { display: none; }
+.stage-walker img:not(:first-child) { position: absolute; left: 0; top: 0; }
+.stage-walker img[data-off] { opacity: 0; }
 /* 결과 상자를 문 앞에 내려놓는 작업자(.stage-runner): 스타일리스트 걷는 그림과 같은 판 크기 · 같은 층(의자 뒤, 화분 앞)이다.
    발(원본 y=472)을 문 앞 상자 바닥(.stage-parcels, --stand - 5px)에 맞춰 문 바로 앞에 선다 */
 .stage-runner { bottom: calc(var(--stand) - 7px); }

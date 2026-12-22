@@ -859,6 +859,8 @@ const TALKS: Talk[] = [
 
 /** 글을 낱말 규칙으로 가른다. 앱 안에서는 AI를 부르지 않는다(adr/0001). 어디에도 안 걸리면 말로 답한다 */
 function guessFlow(text: string, attach: Attach[]): FlowKey | null {
+  // 옷장을 돌아봐 달라는 말. 「옷장에 있는 옷으로 코디」처럼 옷장만 나오는 말은 받지 않는다
+  if (/옷장.*(점검|진단|돌아봐|정리해)|옷장\s*(전체\s*)?(을|를|좀|한번|\s)*\s*(봐|살펴)/.test(text)) return 'checkup';
   if (/정보.*(수정|고쳐|고치|바꿔)|사이즈.*(수정|고쳐|고치|바꿔)|이름.*(바꿔|고쳐)/.test(text)) return 'details';
   if (/수선|다시 손질|손봐|색이 .*(어둡|밝)|상품컷.*(이상|다르|어둡)/.test(text)) return 'repair';
   if (/착용컷|착샷/.test(text) && /고쳐|고치|수정/.test(text)) return 'shotfix';
@@ -873,6 +875,8 @@ function guessFlow(text: string, attach: Attach[]): FlowKey | null {
   if (/코디|뭐 입|입을|입고 싶|차림|조합/.test(text)) return 'atelier';
   return null;
 }
+/** 글로 적은 점검 목적. 목적이 드러나지 않으면 옷장 전체를 본다 */
+const focusOf = (text: string): CheckupFocus => /다음 (계절|철|시즌)/.test(text) ? 'next' : /이번|지금|계절/.test(text) ? 'now' : /출근|회사|일할/.test(text) ? 'work' : /주말|나들이/.test(text) ? 'weekend' : /모임|행사|결혼식|약속/.test(text) ? 'event' : 'all';
 /** 글에서 뽑을 수 있는 값은 미리 채워 다시 묻지 않는다 */
 function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
   const words = EVENTS.filter(v => text.includes(v));
@@ -1788,6 +1792,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (step && said && /^(취소|그만|됐어|안 ?할래)|처음(으로| 대화)|취소해|그만둘|그만할/.test(said)) return cancel(said);
     if (step === 'note' && said) return answer(said, d => ({ ...d, note: said, cands: att.length ? att : d.cands }), att.length ? att : undefined);
     if (step === 'etc' && said) return answer(said, d => ({ ...d, fillNote: said, etcDone: true }));
+    // 점검 목적에 글로 답하면 낱말로 목적을 정하고 적은 말은 요청 사항으로 전한다 (담당에게 넘기면 상담실이 아니라 담당이 답하게 된다)
+    if (step === 'focus' && said) return answer(said, d => ({ ...d, focus: focusOf(said), fillNote: said, etcDone: true }));
     // 입을 자리를 글로 적으면 메모로 받는다 (행사 버튼에 없는 자리 · 「아무거나」 같은 말)
     if (step === 'scene' && said) return answer(said, d => ({ ...d, sceneMemo: said }));
     if (step === 'product' && said) return answer(said, d => ({ ...d, product: said }));
@@ -3308,7 +3314,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
               {m.by === 'stylist' && !m.menu && (
                 <div className={'bubble' + (m.step === 'confirm' && !m.sentAt ? ' slip' : '')} onClickCapture={e => keepPicks(e, i)} data-staff={staffOf(talk.msgs, i) ? '' : undefined} data-attn={(m.step === 'confirm' && !m.sentAt && i === talk.msgs.length - 1) || undefined}>
                   {/* 작업실이 살펴본 일(코디 평가 · 옷장 점검)의 답: 살펴본 작업실 직원이 직접 말한다 (2026-12-19 주인) */}
-                  {(x => x && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
+                  {/* 답했으면 바로 위 진행 말풍선에 얼굴이 있어 다시 달지 않는다 */}
+                  {(x => x && m.failed && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
                   <Lines text={speak(m.sentAt ? sentLine(foldRedo(talk.msgs), i) : m.text)} />
                   {m.sections && m.sections.length > 0 && <div className="slip-look">{m.sections.map(([k, xs]) => <section key={k} className="slip-step">
                     <div className="shot-side-title">{k}</div><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}</div>}
@@ -3503,6 +3510,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                     <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}</p>
                     <p className="working-text"><b>{m.state === 'working' ? `${DEPTS[m.dept].staff}가 ${m.letter ? LETTER_DOING[m.letter] : DOING[m.dept]}` : `차례가 되면 ${DEPTS[m.dept].staff}가 바로 시작해요`}{m.state === 'working' && <span className="dots">···</span>}</b>
                       {m.state === 'working' && <small>{speak('보통 몇 분 걸려요')}</small>}</p>
+                    {roomTrack(m)}
+                  </div>}
+                  {/* 편지로 답하는 일(코디 평가 · 옷장 점검)은 결과 카드가 없으므로 다 채운 진행 막대만 남기고, 답은 다음 말풍선으로 온다 */}
+                  {m.state === 'done' && !m.result && m.letter && !m.failed && talk.msgs[i + 1]?.by === 'stylist' && !(x => x?.by === 'stylist' && x.failed)(talk.msgs[i + 1]) && <div className="bubble reply-say work-say" data-state="done">
+                    {roomFace(m)}
+                    <p className="from-room">{DEPTS[m.dept].no} {DEPTS[m.dept].ko}</p>
                     {roomTrack(m)}
                   </div>}
                   {m.state === 'done' && m.result && (r => <>
