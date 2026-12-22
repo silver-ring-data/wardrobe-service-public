@@ -47,7 +47,7 @@ export const isHair = (v: string): v is Hair => HAIRS.some(h => h.key === v);
 export const BANGS = [
   { key: 'auto', label: '자동' },
   { key: 'yes', label: '풀뱅', prompt: '숱이 많고 빽빽한 풀뱅 앞머리가 눈썹 길이로 이마를 완전히 덮는다. 머리카락 사이로 이마가 비치지 않고, 가닥가닥 갈라지거나 가운데가 벌어지지 않는다. 시스루 앞머리가 아니다' },
-  { key: 'soft', label: '소프트뱅', prompt: '풀뱅과 시스루의 중간인 부드럽고 가벼운 소프트뱅 앞머리가 눈썹에 살짝 닿는 길이로 내려온다. 정수리 쪽이 아니라 이마 선 가까이에서 시작하고 폭은 양 눈썹 사이를 조금 넘는 정도다. 숱은 보통이고 결이 가벼우며, 끝은 자로 자른 듯한 일자가 아니라 부드럽게 흐르고 양옆은 조금 길어 옆머리로 이어진다. 가닥 사이로 이마가 아주 조금만 보인다' },
+  { key: 'soft', label: '소프트뱅', prompt: '풀뱅과 시스루의 중간인 부드럽고 가벼운 소프트뱅 앞머리가 눈썹에 살짝 닿는 길이로 내려온다. 정수리 쪽이 아니라 이마 선 가까이에서 시작하고 폭은 양 눈썹 사이를 조금 넘는 정도다. 숱은 보통이고 결이 가벼우며, 끝은 자로 자른 듯한 일자가 아니라 부드럽게 흐르고 양옆은 가운데보다 조금 길다. 가닥 사이로 이마가 아주 조금만 보인다' },
   { key: 'seethrough', label: '시스루', prompt: '숱이 적고 가벼운 시스루 앞머리가 눈썹 길이로 내려온다. 가는 가닥 사이로 이마가 은은하게 비친다. 이마를 빽빽하게 덮지 않는다' },
   { key: 'swept', label: '사이드뱅', prompt: '옆가르마에서 시작한 앞머리를 한쪽으로 넘긴 사이드뱅. 이마를 비스듬히 지나 반대쪽 눈썹 끝으로 흐르며, 뿌리에 볼륨이 있고 끝은 부드럽게 옆머리로 이어진다. 이마 한쪽은 드러난다' },
   { key: 'perilla', label: '깻잎머리', prompt: '2000년대 초 한국에서 유행한 깻잎머리. 깊은 옆가르마에서 앞머리를 한쪽으로 넓게 넘겨, 볼륨 없이 이마에 납작하고 매끈하게 붙여 비스듬히 덮고 귀 쪽으로 넘긴다. 머리핀은 입힐 것에 있을 때만 꽂는다' },
@@ -58,13 +58,25 @@ export const isBangs = (v: string): v is Bangs => BANGS.some(b => b.key === v);
 /** 옆머리(얼굴 옆 머리 모양). 자동이면 담지 않고 작업자가 헤어에 맞춘다 (2026-12-18 주인) */
 export const SIDES = [
   { key: 'auto', label: '자동' },
-  { key: 'hime', label: '히메컷', prompt: '얼굴 양옆에 턱선 길이로 짧게 자른 옆머리 다발이 하나씩 뚜렷하게 보이는 히메컷. 다발은 광대와 볼 옆으로 곧게 떨어지고 끝은 자로 자른 듯 일자다. 뒤쪽의 긴 머리와 길이 차이가 한눈에 보이고, 긴 머리가 웨이브여도 이 다발은 곧게 둔다. 옆머리가 긴 머리와 이어져 흘러내리거나 귀 뒤로 넘어가면 히메컷이 아니다' },
+  { key: 'hime', label: '히메컷', prompt: '얼굴 양옆에 턱선 길이로 짧게 자른 옆머리 다발이 하나씩 뚜렷하게 보이는 히메컷. 다발은 머리카락 가운데 맨 앞 층에 있어 광대와 볼을 살짝 덮으며 곧게 떨어지고, 끝은 자로 자른 듯 일자다. 손가락 두세 개 폭으로 숱이 있고, 잘린 끝이 턱 옆에서 또렷이 보인다. 앞머리와 뒷머리 어느 쪽과도 이어지지 않는다. 다발이 긴 머리에 덮이거나, 이어져 흘러내리거나, 귀 뒤로 넘어가면 히메컷이 아니다',
+    back: '뒷머리는 귀 뒤에서 시작해 양쪽 모두 어깨 뒤로 넘긴다. 가슴 앞이나 볼 옆으로 내려오는 긴 가닥을 두지 않아, 옆머리 다발의 잘린 끝 아래로 목과 옷깃이 보인다. 웨이브는 뒷머리에만 넣고 옆머리 다발은 곧게 둔다' },
   { key: 'layer', label: '얼굴선 레이어', prompt: '광대에서 턱선을 따라 층을 낸 옆머리가 얼굴선을 부드럽게 감싼다' },
   { key: 'wisp', label: '잔머리', prompt: '귀 앞으로 가는 잔머리 몇 가닥을 자연스럽게 내린다' },
   { key: 'tuck', label: '귀 뒤로 넘김', prompt: '옆머리를 귀 뒤로 넘겨 귀와 얼굴선이 드러난다' },
 ] as const;
 export type Side = (typeof SIDES)[number]['key'];
 export const isSide = (v: string): v is Side => SIDES.some(s => s.key === v);
+/**
+ * 착용컷의 머리 모양을 앞에서 뒤로 차례대로 적은 줄 (앞머리 → 옆머리 → 뒷머리). 헤어를 먼저 적으면 긴 뒷머리가 앞으로 흘러내려
+ * 히메컷 같은 옆머리를 덮었다 (2026-12-22 주인). hair는 자동을 이미 푼 키다
+ */
+export function hairLines(o: { hair?: string; bangs?: string; side?: string }): string[] {
+  const promptOf = (x?: object) => (x && 'prompt' in x ? String(x.prompt) : '');
+  const side = SIDES.find(x => x.key === o.side);
+  const front = [['앞머리', promptOf(BANGS.find(x => x.key === o.bangs))], ['옆머리', promptOf(side)]].filter(([, v]) => v);
+  const back = [promptOf(HAIRS.find(x => x.key === o.hair)), side && 'back' in side ? side.back : front.length ? '앞머리와 옆머리를 덮지 않는다' : ''].filter(Boolean).join('. ');
+  return [...front, ...(back ? [[front.length ? '뒷머리' : '헤어', back]] : [])].map(([k, v], i) => (front.length ? `${i + 1}) ${k}: ${v}.` : `${k}: ${v}.`));
+}
 
 /** 표정. 자동이면 담지 않고 얼굴 참고 이미지의 표정을 따른다. 얼굴이 보이는 가상 모델에만 쓴다 (이슈 #447) */
 export const EXPRESSIONS = [

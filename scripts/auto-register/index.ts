@@ -18,7 +18,7 @@ import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, hairLines, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { outerLines } from '../../src/lib/outer-length';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
@@ -1325,7 +1325,6 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
   // 표준 체형을 고른 의뢰는 내 정보의 체형을 쓰지 않는다
   const body = job.input.body === 'standard' ? '' : [b.height && `키 ${b.height}cm`, b.top_size && `상의 ${b.top_size} 사이즈`, b.waist && `허리 ${b.waist}인치`, b.shoe && `신발 ${b.shoe}mm`, b.body_note && `체형 메모: ${b.body_note}`].filter(Boolean).join(', ');
   const hairKey = job.input.hair && job.input.hair !== 'auto' ? job.input.hair : autoHair(ctx.items.map(it => ({ name: it.name, attrs: { subtype: it.subtype } })));
-  const hair = HAIRS.find(h => h.key === hairKey);
   const model = job.input.model === 'mannequin'
     ? '부티크 진열용 무광 아이보리 마네킹. 이목구비 없는 매끈한 머리, 표준 체형, 받침대가 보인다. 헤어 소품이 있으면 마네킹 머리에 단다.'
     : [
@@ -1333,9 +1332,8 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
         ? '얼굴이 보이지 않는 AI 모델. 코 아래부터만 화면에 들어오게 자른다. 헤어 소품이 있으면 소품이 보이도록 머리를 살짝 돌린 옆모습으로 한다.'
         : `${sheets.length + 1}번 참고 이미지(매장 모델 얼굴)와 같은 사람이다. ${SAFE_PERSON}`,
       body ? `체형은 ${body}에 맞춘 자연스러운 비율.` : '자연스러운 표준 체형.',
-      hair && 'prompt' in hair ? `헤어: ${hair.prompt}.` : '',
-      (b => b && 'prompt' in b ? `앞머리: ${b.prompt}.` : '')(BANGS.find(x => x.key === job.input.bangs)),
-      (s => s && 'prompt' in s ? `옆머리: ${s.prompt}.` : '')(SIDES.find(x => x.key === job.input.side)),
+      chosenHair(job).length ? '머리 모양은 앞에서 뒤로, 아래 번호 차례대로 정한다. 앞 번호의 모양을 먼저 완성하고 뒤 번호가 그것을 가리지 않게 한다.' : '',
+      ...hairLines({ hair: hairKey, bangs: job.input.bangs, side: job.input.side }),
       chosenHair(job).length ? '머리 모양은 여기 적은 것이 기준이다. 얼굴 참고 이미지와 지난 착용컷의 머리 모양이 다르면 따르지 않는다.' : '',
       chosenExpression(job) ? `표정 ${chosenExpression(job)}. 얼굴 참고 이미지와 지난 착용컷에서는 이목구비만 따르고 표정은 따르지 않는다.` : '',
     ].join(' ');
