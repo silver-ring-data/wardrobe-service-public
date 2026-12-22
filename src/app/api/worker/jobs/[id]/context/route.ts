@@ -6,7 +6,7 @@ import { bodyProfile, getAllItemsWithHeld } from '@/lib/worker-wardrobe';
 import { itemSubtype, role } from '@/lib/wardrobe';
 
 /** 상품컷만으로는 몸에 견준 크기 · 입는 법을 알 수 없는 속성. 작업자가 착용컷 상품 줄(shotItem)에 글로 함께 적는다 */
-const SHOT_SIZES = ['heel_height', 'waist_rise', 'wear_height', 'belt_width', 'drop_length', 'pairing', 'sheerness'] as const;
+const SHOT_SIZES = ['heel_height', 'waist_rise', 'wear_height', 'belt_width', 'drop_length', 'pairing', 'sheerness', 'sleeve', 'm_length', 'm_sleeve'] as const;
 
 // 작업에 필요한 정보 (PC 작업자 전용)
 // - 착용컷: 코디 옷(상품컷 경로와 기장 · 핏 · 부츠 높이 · 가방 크기처럼 상품컷만으로 알 수 없는 속성), 내 체형, 매장 모델 얼굴

@@ -19,6 +19,7 @@ import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
+import { outerLines } from '../../src/lib/outer-length';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
@@ -1232,7 +1233,7 @@ async function processModelSamples(job: Job, work: string) {
 
 type ShotContext = {
   items: { id: number; name: string; role: string; subtype: string; color?: string; length?: string; fit?: string; boot_height?: string; bag_size?: string; bag_strap?: string;
-    heel_height?: string; waist_rise?: string; wear_height?: string; belt_width?: string; drop_length?: string; pairing?: string; sheerness?: string; image: string }[];
+    heel_height?: string; waist_rise?: string; wear_height?: string; belt_width?: string; drop_length?: string; pairing?: string; sheerness?: string; sleeve?: string; m_length?: string; m_sleeve?: string; image: string }[];
   missing?: { id: number; name: string }[]; body: Record<string, unknown>; face: { image: string; style: string } | null;
 };
 
@@ -1315,6 +1316,8 @@ const chosenExpression = (job: Job): string => {
   const e = job.input.model === 'face' ? EXPRESSIONS.find(x => x.key === job.input.expression) : undefined;
   return e && 'prompt' in e ? `「${e.label}」: ${e.prompt}` : '';
 };
+/** 아우터의 총장 · 소매가 끝나는 자리. 표준 체형이면 내 정보의 키를 쓰지 않는다 */
+const outerRules = (job: Job, ctx: ShotContext) => outerLines(ctx.items, job.input.body === 'standard' || job.input.model === 'mannequin' ? undefined : ctx.body.height);
 
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
   const extras = job.input.extras ?? [];
@@ -1351,6 +1354,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
     '', '[입힐 것]', `참고 이미지의 상품을 모두 입힌다. 색·무늬·디테일을 상품컷 그대로 지킨다. ${extras.length ? '아래 예시 옷 밖의' : ''} 목록에 없는 옷·신발·가방·소품은 추가하지 않는다. 가방은 손이나 어깨에, 헤어 소품은 머리에 단다.`,
     '- 모양 · 색 · 무늬 · 디테일은 상품컷이 기준이다. 상품 줄에 글로 적은 값(기장 · 굽 · 크기 · 착용 높이 · 비침 등)은 상품컷만으로 알 수 없는 몸에 견준 크기와 입는 법을 알리는 것이다. 상품 이름의 낱말(플라워 · 체크 등)로 무늬를 새로 그리지 않는다.',
     '- 기장과 부츠 높이는 상품컷의 비율과 위에 적은 값을 따른다. 자세나 다른 옷에 맞춰 늘리거나 줄이지 않는다.',
+    ...(outerRules(job, ctx).length ? ['- 아우터의 총장과 소매 길이는 꼭 지킨다. 안에 입은 옷이나 몸매를 보이려고 짧게 줄이지 않고, 소매를 걷거나 접지 않는다. 아래 글이 상품컷의 비율과 다르면 상품컷을 따르고, 주인 메모에 다르게 적혀 있으면 메모를 따른다.', ...outerRules(job, ctx).map(l => `  ${l}`)] : []),
     '- 여밈(단추 · 지퍼 · 벨트)은 상품컷과 같은 상태로 둔다. 잠긴 옷을 열어 입히지 않는다. 주인 메모에 다르게 적혀 있으면 메모를 따른다.',
     '- 모자 · 주얼리 · 벨트 · 가방의 장식은 모양과 개수를 그대로 그리고, 머리카락이나 옷에 완전히 가려지지 않게 한다.',
     ...(hasPendant(ctx) ? [PENDANT_RULE] : []),
@@ -1491,6 +1495,7 @@ async function processLookImage(job: Job, work: string) {
       '', '[기준]',
       '- 상품컷의 상품이 모두 착용컷에 있고 색·무늬·형태가 같다. 자세나 다른 옷에 자연스럽게 가려진 부분은 문제로 보지 않는다',
       '- 기장과 부츠 높이가 상품컷 · 적힌 값과 눈에 띄게 다르지 않다. 앉거나 걸어서 달라 보이는 것은 문제로 보지 않는다',
+      ...(outerRules(job, ctx).length ? ['- 아우터는 총장과 소매 길이를 하나씩 따로 견준다. 밑단이 닿는 자리나 소매 끝의 자리가 아래와 뚜렷이 다르면 문제로 보고, problems에 어느 쪽을 얼마나 늘리거나 줄일지 적는다. 적힌 값과 상품컷이 서로 다르면 상품컷을 따른 것도 괜찮다. 팔을 굽히거나 앉아서 달라 보이는 것은 문제로 보지 않는다', ...outerRules(job, ctx).map(l => `  ${l}`)] : []),
       '- 상품컷에서 잠긴 앞여밈을 열어 입히지 않았다 (메모에 있으면 괜찮다)',
       ...(hasPendant(ctx) ? ['- 목걸이 · 초커의 펜던트가 실제보다 눈에 띄게 크지 않다 (폭 2cm 남짓까지. 상품컷의 확대된 크기와 견주지 않는다)'] : []),
       ...ctx.items.filter(it => /크로스백/.test(it.subtype ?? '')).map(it => `- 「${it.name}」의 긴 끈이 가방 몸체 위쪽 양 끝에서 하나씩 시작한다 (몸체 가운데나 손잡이 밑동에서 시작하면 문제)`),
