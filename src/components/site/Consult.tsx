@@ -2610,7 +2610,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       const shown = tour?.find(l => l.id === d?.fixShot?.look || (d?.pick.look?.ids?.length && l.item_ids.join() === d.pick.look.ids.join()));
       const ids = d?.pick.look?.ids ?? shown?.item_ids ?? [];
       const worn = shown && TOUR_SHOTS[shown.id];
-      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착용컷`, src: d?.fixShot?.src ?? worn ?? shown?.src ?? anyPic(ids[0]), comment: worn ? '(리허설 착용컷) 예시 사진이라 고르신 옷과 달라요. 실제로는 고르신 옷을 입은 사진을 보내 드려요.' : '(리허설 착용컷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
+      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착용컷`, src: d?.fixShot?.src ?? worn ?? shown?.src ?? anyPic(ids[0]), comment: worn ? '(리허설 착용컷) 미리 찍어 둔 예시 룩 사진이에요. 실제로는 고르신 촬영 조건대로 찍어 보내 드려요.' : '(리허설 착용컷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
     }
     if (dept === 'private') {
       const cands = d?.cands ?? [];

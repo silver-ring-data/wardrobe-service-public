@@ -23,5 +23,5 @@ export type TourNews = { picked: number[] } | { hint: TourHint | null } | { step
 export const TOUR_EVENT = 'maison:tour';
 export const tellTour = (news: TourNews) => { if (inTour()) window.dispatchEvent(new CustomEvent<TourNews>(TOUR_EVENT, { detail: news })); };
 
-/** 예시 룩을 모델이 입은 사진. 입은 옷이 그 룩과 같지 않은 임시 사진이며, 같은 옷을 입은 사진이 생기면 바꾼다 */
-export const TOUR_SHOTS: Record<string, string> = { 'demo-tour-weekend': '/interiors/tour-shot-weekend-v1.webp' };
+/** 예시 룩을 모델이 입은 사진. 그 룩의 옷을 그대로 입었다 */
+export const TOUR_SHOTS: Record<string, string> = { 'demo-tour-weekend': '/interiors/tour-shot-weekend-v3.webp' };
