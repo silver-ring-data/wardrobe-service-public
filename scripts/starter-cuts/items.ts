@@ -9,10 +9,12 @@ const item = (key: string, seg: PieceForImage['seg'], subtype: string, name: str
 export const STARTER_ITEMS: StarterItem[] = [
   // 아우터
   item('outer-blazer-black', 'outer', '재킷', '검정 싱글 블레이저', { color: '블랙', pattern: '무지', material: '울 혼방', length: '기본', fit: '레귤러', sleeve: '긴팔', season: '봄·가을' }, '노치드 라펠, 앞 단추 2개', '허리 양옆 플랩 주머니', '단추도 검정'),
+  item('outer-jacket-charcoal', 'outer', '재킷', '차콜 오버핏 울 재킷', { color: '차콜', pattern: '무지', material: '울 혼방', length: '기본', fit: '오버핏', sleeve: '긴팔', season: '가을·겨울' }, '어깨선이 살짝 내려오고 품이 넉넉한 일자 실루엣, 허리선이 들어가지 않는다', '엉덩이를 덮는 길이', '좁지 않은 노치드 라펠, 앞 단추 2개, 플랩 주머니', '은은한 멜란지 결의 도톰한 울'),
   item('outer-trench-beige', 'outer', '코트', '베이지 트렌치코트', { color: '베이지', pattern: '무지', material: '코튼', length: '롱', fit: '레귤러', sleeve: '긴팔', season: '봄·가을' }, '더블 여밈, 단추는 갈색', '같은 천의 허리 벨트를 앞에서 묶은 모습', '어깨 견장과 한쪽 스톰 플랩', '안감의 체크무늬는 보이지 않는다'),
   item('outer-coat-black', 'outer', '코트', '검정 울 코트', { color: '블랙', pattern: '무지', material: '울', length: '롱', fit: '레귤러', sleeve: '긴팔', season: '겨울' }, '싱글 여밈, 검정 단추 3개', '노치드 라펠', '허리선 아래 플랩 주머니 2개'),
   item('outer-puffer-black', 'outer', '패딩', '검정 숏 패딩', { color: '블랙', pattern: '무지', material: '나일론', length: '기본', fit: '오버핏', sleeve: '긴팔', season: '겨울' }, '가로 누빔, 앞 지퍼', '목을 감싸는 스탠드 칼라', '무광 원단'),
   item('outer-cardigan-gray', 'outer', '가디건', '회색 브이넥 가디건', { color: '그레이', pattern: '무지', material: '니트', length: '기본', fit: '레귤러', sleeve: '긴팔', neckline: '브이넥', season: '봄·가을' }, '앞 단추 5개, 단추는 같은 회색', '밑단과 소매 끝 골지'),
+  item('outer-cardigan-crop-gray', 'outer', '가디건', '연회색 크롭 가디건', { color: '그레이', pattern: '무지', material: '니트', length: '크롭', fit: '레귤러', sleeve: '긴팔', neckline: '라운드', season: '봄·가을' }, '허리선에서 끝나는 짧은 길이', '부드럽고 폭신한 울 캐시미어 결, 옅은 멜란지 회색', '작은 조개빛 단추 7개', '목둘레 · 소매 끝 · 밑단의 좁은 골지'),
   // 상의
   item('top-tee-white', 'top', '티셔츠', '흰색 반팔 티셔츠', { color: '화이트', pattern: '무지', material: '코튼', length: '기본', fit: '레귤러', sleeve: '반팔', neckline: '라운드', season: '봄·여름·가을' }, '목둘레 얇은 골지 한 줄', '주머니와 프린트 없음'),
   item('top-tee-black', 'top', '티셔츠', '검정 반팔 티셔츠', { color: '블랙', pattern: '무지', material: '코튼', length: '기본', fit: '레귤러', sleeve: '반팔', neckline: '라운드', season: '봄·여름·가을' }, '목둘레 얇은 골지 한 줄', '주머니와 프린트 없음'),
@@ -27,11 +29,14 @@ export const STARTER_ITEMS: StarterItem[] = [
   item('top-tank-black', 'top', '민소매', '검정 골지 민소매', { color: '블랙', pattern: '무지', material: '저지', length: '기본', fit: '슬림', sleeve: '민소매', neckline: '유넥', season: '여름' }, '얇은 세로 골지', '어깨끈 폭 약 4cm'),
   // 하의
   item('bottom-denim-mid', 'bottom', '데님', '중청 일자 데님', { color: '중청', pattern: '무지', material: '데님', length: '기본', fit: '스트레이트', waist_rise: '하이', season: '봄·가을' }, '허벅지에 옅은 자연스러운 워싱, 찢어진 곳 없음', '연한 갈색 스티치, 은색 단추', '앞주머니 2개와 작은 동전 주머니'),
+  item('bottom-denim-wide-light', 'bottom', '데님', '연청 와이드 데님', { color: '연청', pattern: '무지', material: '데님', length: '롱', fit: '와이드', waist_rise: '하이', season: '봄·가을' }, '허벅지부터 밑단까지 곧고 넓게 떨어진다', '회색 기가 도는 빈티지 연청, 허벅지에 자연스러운 워싱, 찢어진 곳 없음', '신발 등을 덮는 긴 기장', '은색 단추'),
   item('bottom-denim-black', 'bottom', '데님', '흑청 일자 데님', { color: '흑청', pattern: '무지', material: '데님', length: '기본', fit: '스트레이트', waist_rise: '하이', season: '봄·가을·겨울' }, '워싱이 거의 없는 짙은 흑청', '검정 스티치', '앞주머니 2개와 작은 동전 주머니'),
   item('bottom-slacks-black', 'bottom', '팬츠', '검정 슬랙스', { color: '블랙', pattern: '무지', material: '울 혼방', length: '기본', fit: '스트레이트', waist_rise: '하이', season: '봄·가을·겨울' }, '앞 주름선이 곧게 잡힌 모습', '벨트 고리가 있고 벨트는 없음'),
   item('bottom-slacks-gray', 'bottom', '팬츠', '회색 와이드 슬랙스', { color: '그레이', pattern: '무지', material: '울 혼방', length: '롱', fit: '와이드', waist_rise: '하이', season: '봄·가을·겨울' }, '허리에 앞주름 양쪽 하나씩', '벨트 고리가 있고 벨트는 없음'),
+  item('bottom-slacks-cream', 'bottom', '팬츠', '크림 와이드 팬츠', { color: '아이보리', pattern: '무지', material: '울 혼방', length: '롱', fit: '와이드', waist_rise: '하이', season: '봄·가을' }, '허리에 앞주름 양쪽 하나씩, 곧고 넓게 떨어진다', '노란 기가 적은 부드러운 크림색, 비치지 않는 도톰한 원단', '벨트 고리가 있고 벨트는 없음'),
   item('bottom-chino-beige', 'bottom', '팬츠', '베이지 코튼 팬츠', { color: '베이지', pattern: '무지', material: '코튼', length: '기본', fit: '스트레이트', waist_rise: '미드', season: '봄·가을' }, '비스듬한 앞주머니', '벨트 고리가 있고 벨트는 없음'),
   item('bottom-skirt-black', 'bottom', '스커트', '검정 미디스커트', { color: '블랙', pattern: '무지', material: '폴리', length: '미디', fit: 'A라인', waist_rise: '하이', season: '봄·가을' }, '주름과 트임 없는 매끈한 모양', '얇은 허리 밴드'),
+  item('bottom-skirt-check-brown', 'bottom', '스커트', '브라운 체크 롱스커트', { color: '브라운', pattern: '체크', material: '울 혼방', length: '롱', fit: 'A라인', waist_rise: '하이', season: '가을·겨울' }, '짙은 브라운 바탕에 크림과 검정의 잔잔한 글렌 체크', '무릎 아래에서 살짝만 퍼지는 가는 A라인, 종아리 아래까지 오는 길이', '얇은 허리 밴드, 주름 없음'),
   item('bottom-shorts-denim', 'bottom', '쇼츠', '중청 데님 쇼츠', { color: '중청', pattern: '무지', material: '데님', length: '숏', fit: 'A라인', waist_rise: '하이', season: '여름' }, '밑단은 한 번 박은 깔끔한 마감, 찢어진 곳 없음', '은색 단추'),
   // 원피스
   item('dress-midi-black', 'dress', '원피스', '검정 민소매 미디 원피스', { color: '블랙', pattern: '무지', material: '폴리', length: '미디', fit: 'A라인', sleeve: '민소매', neckline: '라운드', season: '봄·여름·가을' }, '허리 절개선 하나', '장식 없음'),
@@ -44,6 +49,8 @@ export const STARTER_ITEMS: StarterItem[] = [
   item('shoes-ankle-black', 'casual', '부츠', '검정 앵클부츠', { color: '블랙', material: '가죽', toe_shape: '라운드', heel_shape: '블록힐', heel_height: '5cm', boot_height: '앵클', season: '가을·겨울' }, '안쪽 지퍼, 겉에는 버클과 끈 없음'),
   // 가방
   item('bag-shoulder-black', 'bigbag', '숄더백', '검정 가죽 숄더백', { color: '블랙', material: '가죽', bag_size: '스몰', season: '사계절' }, '가로로 긴 부드러운 직사각형 몸체, 위쪽 지퍼', '같은 가죽의 짧은 어깨끈', '로고와 금속 글자 없음'),
+  item('bag-suede-brown', 'bigbag', '숄더백', '브라운 스웨이드 숄더백', { color: '브라운', material: '스웨이드', bag_size: '미디엄', season: '가을·겨울' }, '짙은 초콜릿 브라운 스웨이드', '위가 살짝 처지는 부드러운 가로형 몸체', '같은 스웨이드의 어깨끈, 로고 없음'),
+  item('bag-shoulder-burgundy', 'bigbag', '숄더백', '버건디 숄더백', { color: '버건디', material: '가죽', bag_size: '스몰', season: '사계절' }, '깊고 차분한 버건디, 무광 가죽', '가로로 길고 납작한 직사각형 몸체, 위쪽 지퍼', '같은 가죽의 짧은 어깨끈', '로고와 금속 글자 없음'),
   item('bag-tote-brown', 'bigbag', '토트백', '브라운 가죽 토트백', { color: '브라운', material: '가죽', bag_size: '라지', season: '사계절' }, '위가 열린 네모난 몸체', '손잡이 2개, 로고 없음'),
   item('bag-eco-ivory', 'bigbag', '토트백', '아이보리 에코백', { color: '아이보리', material: '코튼', bag_size: '라지', season: '사계절' }, '도톰한 면 캔버스, 같은 천의 긴 손잡이 2개', '프린트와 글씨 없음'),
   // 레그웨어
