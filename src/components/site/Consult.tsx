@@ -637,7 +637,7 @@ function swayQuill(pen: HTMLElement | null | undefined, amp: number) {
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
-type ResultAct = { kind: 'register' | 'edit' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'hold' | 'more'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
+type ResultAct = { kind: 'register' | 'edit' | 'again' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'hold' | 'more'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -1888,6 +1888,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     setRoom(ids);
     goWardrobe();
   };
+  /** 받은 코디를 Styling room에 담아 두고 상담에 남는다. 다른 옷이 담겨 있으면 먼저 묻는다 */
+  const keepInRoom = async (look: { title: string; ids: number[]; extras?: Extra[] }) => {
+    const keep = room.filter(id => !look.ids.includes(id)).length;
+    if (keep && !(await askConfirm({ title: 'Styling room을 이 코디로 바꿀까요?', body: `지금 Styling room에 담긴 옷 중 ${keep}벌이 빠져요. 빠진 옷은 옷장에서 다시 담으실 수 있어요.`, confirm: '이 코디로 바꾸기' }))) return;
+    writeLS(KEYS.selection, look.ids);
+    setRoom(look.ids);
+    setDockOpen(true);
+    patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」${eul(look.title)} Styling room에 담아 주세요.` }, { by: 'stylist', at: now(), text: `Styling room에 담아 두었어요. 옷장에서 옷을 바꿔 가며 맞춰 보세요.${look.extras?.length ? ' 옷장에 없는 옷은 담지 못했어요.' : ''}` }] }));
+  };
   const stylistSays = (s: string) => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'stylist', at: now(), text: s }] }));
   /** 샘플 옷을 옷장에 건다. 상품컷이 이미 있어 맡길 일이 없으므로 여기서 옷 추가를 마친다. 로컬 모드와 리허설은 저장하지 않고 대화만 보인다 */
   const addSamples = async (picked: Sample[]) => {
@@ -2249,14 +2258,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const look = sel?.look;
     switch (r.type) {
       case 'look': return look ? [
-        { label: '착용컷으로 만들기', run: () => begin('studio', `「${look.title}」${ro(look.title)} 착용컷을 만들어 주세요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
-        { label: '옷 바꾸기', run: () => begin('atelier', `「${look.title}」의 옷을 바꿔 주세요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], ...slipOf(m).keep }) },
-        { label: '코디 평가받기', run: () => begin('critique', `「${look.title}」${eul(look.title)} 봐 주세요.`, [], { pick: { look: lookAttach(look) } }) },
-        ...(slipOf(m).keep.purpose === 'real' ? [{ label: '날짜 · 자리 바꾸기', run: () => begin('atelier', `「${look.title}」${eul(look.title)} 다른 자리에 입을게요.`, [], { pick: { base: lookBase(look) }, extras: look.extras ?? [], purpose: 'real' as const, baseDone: true, fill: slipOf(m).fill ?? 'wardrobe', etcDone: true, fillNote: slipOf(m).note, stepsTold: true }) }] : []),
+        { label: 'Styling room에 저장', disabled: !look.ids.length, run: () => void keepInRoom(look) },
+        { label: '착용컷 만들기', run: () => begin('studio', `「${look.title}」${ro(look.title)} 착용컷을 만들어 주세요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
         { label: '갤러리에 저장', run: async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras }))); if (!x.ok) return; }
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」${eul(look.title)} 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착용컷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
         } },
+        { label: '다시 맡기기', run: () => askAfter({ kind: 'again', job, at: posOf(m) }, '어떤 조건으로 다시 추천해 드릴까요?', '코디를 다시 추천해 주세요.') },
       ] : [];
       case 'photo': {
         const day = wearDay(m);
@@ -2356,9 +2364,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const nextCard = (m: Msg, i: number) => (sel?: Chosen): Next[] => m.by === 'dept' && m.result ? nextFor(m.result, m.job, m)(sel).map(n => ({ ...n, run: () => { origin.current = i; try { n.run(); } finally { origin.current = undefined; } } })) : [];
   /**
    * 「다시 맡길게요」: 받은 결과를 다시 작업하는 흐름으로 바로 잇는다. 그 결과의 다음 일 가운데 다시 작업하는 버튼과 같은 일을 한다
-   * (상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 추천받기, 코디는 옷 바꾸기, 판정 · 착용컷 비교는 제 의견은 달라요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
+   * (코디 · 상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 추천받기, 판정 · 착용컷 비교는 제 의견은 달라요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
    */
-  const REWORK = ['다시 맡기기', '수선 맡기기', '코디 추천받기', '옷 바꾸기', '제 의견은 달라요'];
+  const REWORK = ['다시 맡기기', '수선 맡기기', '코디 추천받기', '제 의견은 달라요'];
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
     ? nextCard(m, i)(m.result.type === 'look' ? { look: bestLook(m.result.looks) } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
     : undefined;
@@ -2423,8 +2431,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     && (m.result.type === 'product' ? !m.result.applied && !m.result.held && !m.result.discarded && !m.result.redone : !closedRes.includes(resKey(m, i)));
   /** 조합 변경: 그 코디를 맡긴 확인 전표의 용도를 그대로 쓴다 (없으면 다시 묻는다) */
   /**
-   * 코디를 맡긴 확인 전표에서 다시 쓸 조건: keep은 용도와 입을 자리(옷 바꾸기에서 그대로 쓴다),
-   * fill · note는 채우기와 요청 사항(날짜 · 자리 바꾸기에서 그대로 쓴다). 날짜는 글자로만 남아 있어 메모에 붙인다
+   * 코디를 맡긴 확인 전표에서 다시 쓸 조건: keep은 용도와 입을 자리,
+   * fill · note는 채우기와 요청 사항이다. 같은 조건으로 다시 맡길 때 쓴다. 날짜는 글자로만 남아 있어 메모에 붙인다
    */
   const slipOf = (m?: Msg): { keep: Partial<Draft>; fill?: Fill; note?: string } => {
     const at = posOf(m);
@@ -2437,6 +2445,23 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const keep: Partial<Draft> = sample ? { purpose: 'sample' } : { purpose: 'real', scene: rows.get('행사')?.split(' · ').filter(Boolean) ?? [], place: rows.get('장소'), sceneMemo: memo || undefined, weather: rows.get('날씨'), plans: rows.get('일정')?.split(PLAN_SEP), ...(!rows.get('행사') && !memo ? { sceneSkip: true } : {}) };
     const fillLabel2 = rows.get('채우기') ?? rows.get('나머지');
     return { keep, fill: FILLS.find(([, l]) => l === fillLabel2)?.[0] ?? OLD_FILLS[fillLabel2 ?? ''], note: rows.get('요청 사항') ?? rows.get('원하는 옷') };
+  };
+  /** 코디를 같은 조건으로 다시 추천받는다: 맡길 때의 전표에서 날 · 자리 · 넣을 옷 · 채우기를 되살리고, 받은 코디와 다르게 해 달라고 적어 확인 전표로 간다 */
+  const sameAgain = (m: Msg, at: number) => {
+    if (m.by !== 'dept' || m.result?.type !== 'look') return;
+    const { keep, fill, note } = slipOf(m), day = wearDay(m);
+    const slip = talk.msgs.slice(0, at).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '용도' || k === '보기'));
+    // 리허설은 의뢰가 없어 마지막으로 맡긴 초안에서 넣을 옷을 찾는다
+    const sim = simDrafts.current[openId];
+    const ids = m.picIds ?? (!live && sim?.flow === 'atelier' ? baseIds(sim) : []);
+    const extras = (slip?.by === 'stylist' ? new Map(slip.rows ?? []).get('없는 옷') : undefined)?.split(' · ').map(v => ({ slot: v.split(' ')[0], name: v.split(' ').slice(1).join(' ') })).filter(e => e.name);
+    const old = note?.split(' / ').filter(v => v !== '없어요' && !/^지난 추천\(.*\)과 다른 코디로$/.test(v)).join(' / ');
+    begin('atelier', '같은 조건으로 다른 코디를 추천해 주세요.', [], {
+      purpose: 'sample', ...keep, ...(day ? { date: day.date, sceneMemo: undefined } : {}), stepsTold: true,
+      ...(ids.length ? { pick: { base: lookBase({ title: '넣을 옷', ids }) } } : {}), ...(extras?.length ? { extras } : {}), baseDone: true,
+      fill: fill === 'none' && !ids.length && !extras?.length ? 'wardrobe' : fill ?? 'wardrobe',
+      etcDone: true, fillNote: [old, `지난 추천(${m.result.looks.map(l => l.title).join(', ')})과 다른 코디로`].filter(Boolean).join(' / '),
+    });
   };
   /** 이 결과에 앞서 코디를 맡긴 전표의 입을 날과, 달력에서 고른 일정 하나(여럿이면 달력에 맡긴다). 전표의 날짜에는 해가 없어 오늘과 가장 가까운 해로 읽는다 */
   const wearDay = (m?: Msg): WearDay | undefined => {
@@ -3082,7 +3107,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     return <div className="quick answer-next" data-act="answer">
       {look && <>
         {improve.length > 0 && <button type="button" onClick={() => begin('atelier', '개선할 점을 반영해 코디를 고쳐 주세요.', [], { pick: { base: lookBase({ title: look.label, ids: look.ids ?? [] }) }, extras: look.extras ?? [], etcDone: true, fillNote: `개선할 점: ${improve.join(' ')}`.slice(0, 160) })}>개선할 점 반영해 코디 받기</button>}
-        <button type="button" onClick={() => begin('studio', '이 코디로 착용컷을 만들어 주세요.', [look], { pick: { look } })}>착용컷으로 만들기</button>
+        <button type="button" onClick={() => begin('studio', '이 코디로 착용컷을 만들어 주세요.', [look], { pick: { look } })}>착용컷 만들기</button>
         <button type="button" onClick={async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.label, item_ids: look.ids ?? [], reason: m.text, mood: '', extras: look.extras }))); if (!x.ok) return; }
           patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: '이 코디를 갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요.' }] }));
@@ -3422,6 +3447,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                         <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i, '정보는 그대로 둘게요.'); stylistSays('정보는 바꾸지 않았어요.'); }}>작업 그만두기</button></p>
                       </>;
                     }
+                    // 코디 다시 맡기기: 같은 조건이면 전표를 되살려 확인만, 다른 조건이면 처음 물음부터 (2026-12-22 주인)
+                    if (a.kind === 'again') return <>
+                      <div className="quick" data-act={a.kind}>
+                        <button type="button" onClick={() => { closeAct(i); origin.current = at; if (res) sameAgain(res, at); }}>같은 조건으로 다른 코디 추천받기</button>
+                        <button type="button" onClick={() => { closeAct(i); origin.current = at; begin('atelier', '다른 조건으로 코디를 추천해 주세요.', []); }}>다른 조건으로 코디 추천받기</button>
+                      </div>
+                      <p className="quick-links"><button type="button" className="quit" onClick={() => { closeAct(i); resume(at, '다시 맡기지 않을게요.'); }}>작업 그만두기</button></p>
+                    </>;
                     // 착용컷 다시 작업: 상품컷과 같은 결로 고칠 방법 → 고칠 점 → 확인, 아래 「작업 그만두기」 (2026-12-18)
                     if (a.kind === 'redo' && shot) return <>
                       <div className="quick" data-step="redo">

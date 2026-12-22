@@ -24,10 +24,10 @@
 .tour-again { position: absolute; left: 24px; bottom: 24px; z-index: 30; }
 
 /* 지금 누를 것을 옅게 짚는다 */
-:is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷으로 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar) { animation: tour-here 1.8s ease-in-out infinite; }
+:is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar) { animation: tour-here 1.8s ease-in-out infinite; }
 @keyframes tour-here { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--wood-light) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
-  :is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷으로 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar) { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--wood-light) 45%, transparent); }
+  :is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar) { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--wood-light) 45%, transparent); }
 }
 
 /* 화면 소개: 구멍 둘레의 그림자로 나머지를 어둡게 덮는다 */

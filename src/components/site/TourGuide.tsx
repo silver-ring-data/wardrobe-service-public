@@ -21,7 +21,7 @@ const STEPS: Record<StoryStep, { in: Chapter; title: string; body: string }> = {
   added: { in: 'hang', title: '맨 앞의 트렌치코트를 눌러 보세요', body: '옷의 정보가 아래쪽에서 올라와요.' },
   picked: { in: 'hang', title: '이 옷으로 코디를 맡겨 볼게요', body: '오른쪽 Styling room에서 옷을 조합해 보실 수 있어요. 이번에는 맨 아래의 「코디 추천」을 눌러 주세요.' },
   styling: { in: 'style', title: '내일 입을 코디를 부탁해 보세요', body: '「입을 날이 있어요」를 눌러 주세요.' },
-  look: { in: 'style', title: '코디가 도착했어요', body: '결과 아래의 「착용컷으로 만들기」를 눌러 주세요.' },
+  look: { in: 'style', title: '코디가 도착했어요', body: '결과 아래의 「착용컷 만들기」를 눌러 주세요.' },
   shooting: { in: 'shoot', title: '어떻게 찍을지 골라 주세요', body: '장소와 자세를 고르고 「이렇게 찍어 주세요」를 눌러 주세요.' },
   photo: { in: 'shoot', title: '착용컷이 도착했어요', body: '입을 날을 정해 두셔서 바로 달력에 거실 수 있어요. 사진 아래의 「달력에 걸기」를 눌러 주세요.' },
   hung: { in: 'gallery', title: '벽에 걸린 달력을 펼쳐 보세요', body: '입으실 날에 방금 고른 코디가 걸려 있어요.' },
