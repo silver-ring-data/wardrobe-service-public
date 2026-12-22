@@ -210,7 +210,8 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       // 작업자가 나머지를 채웠으면 결과의 옷 · 예시 옷, 아니면 맡긴 그대로
       const extras = cleanExtras(r.extras ?? i.extras);
       // 맡긴 촬영 조건 (다시 찍을 때 이 조건에서 시작한다). 메모는 그 착용컷에만 쓴 말이라 조건에 넣지 않고, 결과의 요청 사항으로만 보여 준다
-      const opt = shotOptOf(i);
+      // 다듬으며 달라진 표정은 결과에 적힌 것을 따른다 (시연용 이야기)
+      const opt = shotOptOf(r.expression ? { ...i, expression: r.expression } : i);
       return r.image ? { type: 'photo', opt, title: `${str(r.title) || str(i.title) || '코디'} 착용컷`, src: imgUrl(r.image), comment: r.comment ?? '', ids: r.item_ids?.length ? r.item_ids : ids(i.item_ids), saved: !!r.look_id, ...(str(i.memo) ? { memo: str(i.memo) } : {}), ...(extras.length ? { extras } : {}) } : undefined;
     }
     case 'purchase': {
@@ -392,7 +393,7 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
       if (k === 0) return { ...m, result, ...retried };
       // 고른 사진: 새 의뢰가 아니므로 의뢰서 · 진행 말풍선 없이 결과만 그 아래에 둔다
       if (past[k - 1].how === 'use') return { ...m, result, ...retried, viaSlip: true, picked: true, ask: [], sentAt: hm(past[k - 1].again) };
-      return { ...m, result, ...retried, viaSlip: false, ask: again(past[k - 1]), pics: againPics(past[k - 1]), picIds: undefined, shot: undefined, sentAt: hm(past[k - 1].again) };
+      return { ...m, result, ...retried, again: true, viaSlip: false, ask: again(past[k - 1]), pics: againPics(past[k - 1]), picIds: undefined, shot: undefined, sentAt: hm(past[k - 1].again) };
     });
     return [time(k === 0 ? j.created_at : past[k - 1].again), k === 0 ? msgs : msgs.filter(m => m.by !== 'me')];
   };

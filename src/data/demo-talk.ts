@@ -155,13 +155,13 @@ export const askRepair = (id: number, name: string, src: string, said: string) =
   { stage: 1, ask: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.', me: said },
 ], [['고칠 옷', [['고칠 옷', name]]], ['고칠 점', [['고칠 점', said]]]]);
 
-/** 옷 정보 수정: 맡기지 않고 서식에서 고친 뒤 확인을 받아 바로 반영한다 */
-export function editInfo(id: number, name: string, src: string, rows: Row[]): NewMessage[] {
+/** 옷 정보 수정: 맡기지 않고 서식에서 고친 뒤 확인을 받아 바로 반영한다. why: 고치는 까닭 */
+export function editInfo(id: number, name: string, src: string, rows: Row[], why: string): NewMessage[] {
   const steps = [...FLOWS.details.stages, '확인'];
   return [
     greeting('details'), mine(`${FLOWS.details.label} 부탁드려요.`),
     stylist('어떤 옷의 정보를 고칠까요?', { stages: marks(steps, 0), picks: { opts: ['내 옷에서 고르기', '다른 요청'], on: ['내 옷에서 고르기'] } }), mine('', [{ kind: 'item', label: name, src, id }]),
-    stylist(`「${name}」의 정보를 고쳐 주세요. 고치신 내용을 한 번 보여 드린 뒤에 옷장에 반영할게요.`, { stages: marks(steps, 1) }), mine('이렇게 고쳐 주세요.'),
+    stylist(`「${name}」의 정보를 고쳐 주세요. 고치신 내용을 한 번 보여 드린 뒤에 옷장에 반영할게요.`, { stages: marks(steps, 1) }), mine(`${why} 이렇게 고쳐 주세요.`),
     stylist('이렇게 고칠까요? 반영하면 옷장에도 바로 보여요.', { stages: marks(steps, 2), rows }), mine('옷장에 반영해 주세요.'),
     stylist(`「${name}」의 정보를 이렇게 바꿔 두었어요. 옷장에도 바로 보여요.`, { rows }),
   ];

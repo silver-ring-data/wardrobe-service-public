@@ -911,7 +911,7 @@ export type ModelFace = { image: string; style: FaceStyle } | null;
 /** comment: 착용컷을 만든 스타일리스트의 짧은 한마디 (예전 작업에는 없다) */
 /** item_ids · extras: 작업자가 나머지 자리를 채웠을 때 실제로 입힌 내 옷과 예시 옷 (없으면 입력 그대로) */
 /** title: 주인이 이름을 정하지 않은 착용컷(look-options의 UNNAMED_SHOTS)에 작업자가 지은 코디 이름 */
-export type LookImageResult = { image: string; look_id?: string; comment?: string; title?: string; item_ids?: number[]; extras?: Extra[] };
+export type LookImageResult = { image: string; look_id?: string; comment?: string; title?: string; item_ids?: number[]; extras?: Extra[]; expression?: string };
 export type ModelSamplesResult = { samples: { style: FaceStyle; image: string }[] };
 
 /** 지금 정해 둔 매장 모델 얼굴 (account_state key 'model') */

@@ -66,8 +66,8 @@ const GIVE_MS = 1200;
 const SCRIBBLE_MS = 1000;
 /** 내 말을 들을 때 귀를 기울이고 있는 시간 (ms) */
 const EAR_MS = 550;
-/** 받은 결과 하나: fresh면 아직 열어 보지 않은 결과(문 앞에 상자로 쌓인다). 수첩의 「받은 결과」 칸도 같은 목록을 쓴다 */
-export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; dept: Dept; onOpen: () => void };
+/** 받은 결과 하나: turn은 같은 이름의 결과를 가리는 차례(다시 맡기기 전 · 다시 맡긴 결과 · 다시 본 의견), fresh면 아직 열어 보지 않은 결과(문 앞에 상자로 쌓인다). 수첩의 「받은 결과」 칸도 같은 목록을 쓴다 */
+export type ShelfItem = { key: string; title: string; pic?: string; fresh: boolean; turn?: string; dept: Dept; onOpen: () => void };
 
 /**
  * mark: 담당 스타일리스트의 표식(E · M · J · S, 책상 명패에 새긴다). signs: 일이 준비 중인 작업실(「작업 중」 팻말). closed: 작업실 CLOSED(설정의 작업실 스위치를 끔)면 문 유리창이 어둡고 모든 문에 「CLOSED」 팻말이 걸린다. shelf: 받은 결과 (최근 것이 앞). log · writing · stylist: 상담 안에서만.

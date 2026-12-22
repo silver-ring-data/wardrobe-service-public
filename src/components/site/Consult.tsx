@@ -650,7 +650,7 @@ export type Msg =
    */
   | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; kept?: [string, AskRow[]][]; groups?: SlipGroup[]; picIds?: number[]; shot?: [string, AskRow[]][]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; checkup?: CheckupTable; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
-  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; picked?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter; pics?: string[]; picIds?: number[]; shot?: [string, AskRow[]][] }
+  | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; picked?: boolean; /** 다시 맡겨 받은 차례 */ again?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter; pics?: string[]; picIds?: number[]; shot?: [string, AskRow[]][] }
   | { by: 'typing'; at: string }
   /** 고객 카드 메모: 대화에서 알게 된 치수 · 취향. 동의를 받은 뒤 바뀌는 값을 보여 주고 적어 둘지 묻는다 */
   /** 대화 사이의 안내 한 줄 (예: 고객 카드에 적었어요) */
@@ -2151,7 +2151,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
    * 상품컷 결과 처리: apply 구매한 옷으로 진열(구매함 · 수선 바꾸기) · hold 찜한 옷으로 진열(구매 안 함).
    * 처리하면 버튼을 바꾸지 않고 말풍선을 하나 더 띄운다. 리허설 · 예시는 결과만 바꾼다
    */
-  const SHELVED = { hold: '옷장의 「찜한 옷」에 담아 두었어요.', apply: '구매한 옷으로 진열해 두었어요.', repair: '옷장의 상품컷을 바꿔 두었어요.' };
+  const SHELVED: Record<'hold' | 'apply' | 'repair', string> = { hold: '옷장의 「찜한 옷」에 담아 두었어요.', apply: '구매한 옷으로 진열해 두었어요.', repair: '옷장의 상품컷을 바꿔 두었어요.' };
   const finishProduct = async (at: number, job: number | undefined, how: 'apply' | 'hold', repair = false) => {
     const text = SHELVED[repair ? 'repair' : how];
     if (live && job) {
@@ -2252,6 +2252,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const HOLD = '찜하기';
   /** 매장 안내의 갤러리에 실을 착용컷 */
   const shotLook = (r: Extract<Result, { type: 'photo' }>) => ({ title: r.title.replace(/\s*착용컷$/, ''), item_ids: r.ids ?? [], src: r.src, reason: tour?.find(l => l.item_ids.join() === r.ids?.join())?.reason ?? '' });
+  /** 이 결과(i) 뒤, 다음 일을 맡기기 전에 스타일리스트가 그 답을 했는지 */
+  const repliedAfter = (i: number, is: (text: string) => boolean) => {
+    const next = talk.msgs.findIndex((x, j) => j > i && x.by === 'dept');
+    return i >= 0 && talk.msgs.slice(i + 1, next < 0 ? undefined : next).some(x => x.by === 'stylist' && is(x.text));
+  };
+  /** 결과와 함께 하는 말. 진열 · 찜을 정한 답이 아래에 따로 있으면, 정하기 전에 건넨 말로 보인다 */
+  const sayOf = (r: Result, i: number) => resultSay(r.type === 'product' && (r.applied || r.held) && repliedAfter(i, t => Object.values(SHELVED).includes(t)) ? { ...r, applied: false, held: false } : r);
   /**
    * 결과마다 「다음에 할 일」. 첫 번째가 스타일리스트의 추천이고, 판정에 따라 순서가 바뀐다.
    * (Amazon Rufus의 이어서 할 말 제안을 결과 카드의 버튼 줄로 합쳤다)
@@ -2282,12 +2289,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           if (tour) tourHang(shotLook(r), day);
           finish(`${shortDay(day.date)} 달력에 걸어 주세요.`, `갤러리에 담고 ${shortDay(day.date)} 달력에 걸어 두었어요. 갤러리 벽의 달력에서 보실 수 있어요.`);
         } }] : []),
-        r.saved ? { label: '갤러리에 실었어요', run: () => {}, disabled: true }
-          : { label: '갤러리에 저장', run: async () => {
+        // 저장한 말이 아래에 이어지면 그 답이 저장을 알리므로 여기에는 두지 않는다
+        ...(r.saved ? (repliedAfter(posOf(m), t => t.startsWith('갤러리에 담')) ? [] : [{ label: '갤러리에 실었어요', run: () => {}, disabled: true }])
+          : [{ label: '갤러리에 저장', run: async () => {
             if (live && job) { const x = await call(saveShotToLookbook(job).then(x => ({ ok: x.ok, error: 'error' in x ? x.error : undefined }))); if (!x.ok) return; }
             if (tour) tourHang(shotLook(r));
             finish('갤러리에 담아 주세요.', '갤러리에 담아 두었어요. 갤러리에서 언제든 다시 보실 수 있어요.');
-          } },
+          } }]),
         ...(r.saved ? [] : [{ label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at: posOf(m) }, '어떻게 다시 찍을까요? 이 착용컷에서 아쉬운 점만 다듬거나, 같은 곳에서 새로 찍어 드릴 수 있어요.', '착용컷을 고쳐 주세요.', redoStages(0, true)) }]),
         ...(r.ids?.length ? [{ label: '옷 바꿔서 다시 찍기', run: () => reshootWith(r.ids!, r.extras, job, r.opt) }] : []),
         { label: '촬영 조건 바꾸기', run: () => { keepShot(r.opt); begin('studio', '다른 조건으로 다시 찍어 주세요.', [], { pick: { look: lookAttach({ title: r.title.replace(/\s*(착용컷|착샷)$/, ''), ids: r.ids ?? [], extras: r.extras }) }, asking: 'shot', shotNew: true }); } },
@@ -3176,7 +3184,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   // 받은 결과는 어느 상담에서든 모두 모은다(보관한 상담 제외). 최근에 맡긴 일이 앞이고, 누르면 그 상담의 그 자리로 간다
   const shelfItems: ShelfItem[] = talks.filter(t => !shelf.archived.includes(t.id)).flatMap(t => t.msgs.flatMap((m, i) => {
     if (!resultAt(m)) return [];
-    const cell: ShelfItem = { key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh: isFresh(t, i), dept: m.dept,
+    const cell: ShelfItem = { key: `${t.id}:${i}`, title: resultTitle(m.result), pic: resultPic(m.result, items), fresh: isFresh(t, i), dept: m.dept, turn: 'redone' in m.result && m.result.redone ? '다시 맡기기 전' : m.again ? '다시 맡긴 결과' : m.fromJob != null ? '다시 본 의견' : undefined,
       onOpen: () => { markOpened(t, i); if (t.id === openId) jump(i); else { landAt.current = i; open(t.id); } } };
     return [[m.job ?? 0, cell] as const];
   }).reverse()).sort((a, b) => b[0] - a[0]).map(([, cell]) => cell);
@@ -3289,7 +3297,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           <button type="button" className="result-row" data-new={x.fresh || undefined} onClick={x.onOpen}>
             <span className="result-thumb">{x.pic && <img src={x.pic} alt="" draggable={false} />}</span>
             <span>{x.title}</span>
-            <small>{DEPTS[x.dept].ko}{x.fresh && ' · 새 결과'}</small>
+            <small>{DEPTS[x.dept].ko}{x.turn && ` · ${x.turn}`}{x.fresh && ' · 새 결과'}</small>
           </button>
         </li>)}</ul> : <p className="board-empty">아직 받은 결과가 없어요.</p>)}
         {/* 그룹(펼치고 접는다) → 그룹에 넣지 않은 상담 → 보관함 순서다. 칸 안쪽만 스크롤한다 */}
@@ -3317,7 +3325,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">{tour ? '매장 안내 중이에요.' : '리허설이에요.'} 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
-        {live && !live.status?.owner && <p className="consult-notice">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
+        {live && !live.status?.owner && <p className="consult-notice">왼쪽 목록의 상담을 눌러 보세요. 구경 모드에서는 보기만 하실 수 있어요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">지금은 작업실이 닫혀 있어요. 맡겨 두신 일은 작업실이 열리면 차례대로 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {/* 첫 화면에서 사진 · 링크를 붙이면 기능 카드를 거두어 쓰는 말풍선에 자리를 내준다 */}
@@ -3572,7 +3580,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                     {/* 결과와 다음에 할 일은 모두 말풍선 안에 보인다 (다음 일은 고른 후보에 맞춰 바뀐다) */}
                     {
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone && !r.ended) || undefined}>
-                        <p className="letter-text">{resultSay(r).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && !r.ended && k === 0) || undefined}>{speak(l)}</span>)}</p>
+                        <p className="letter-text">{sayOf(r, i).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && !r.ended && k === 0) || undefined}>{speak(l)}</span>)}</p>
                         <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={ended(m, i) ? { ...cardAct(m, i), checks: undefined } : cardAct(m, i)} next={settled(m, i) || ended(m, i) ? () => [] : nextCard(m, i)} /></div>
                         {/* 착용컷 비교는 「이 착용컷으로 할게요」가 마치는 버튼이다 */}
                         {openRes(m, i) && r.type !== 'shots' && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}

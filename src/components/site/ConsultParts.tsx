@@ -97,7 +97,7 @@ const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean);
  */
 export const resultSay = (r: Result): string[] =>
   // 코디 여러 벌: 권하는 벌을 말하고 이유는 아래 글 칸에 둔다 (같은 글을 두 번 적지 않는다). 한 벌이거나 예전 결과면 첫 벌의 이유를 한두 문장으로
-  r.type === 'look' ? (r.looks.some(l => l.best) ? [`코디 ${r.looks.length}벌을 준비했어요.`, `그중에서는 「${bestLook(r.looks).title}」 쪽을 권해 드려요.`] : sentences(r.looks[0].reason).slice(0, 2))
+  r.type === 'look' ? (r.looks.length === 1 && r.looks[0].best ? [`「${r.looks[0].title}」 코디를 준비했어요.`] : r.looks.some(l => l.best) ? [`코디 ${r.looks.length}벌을 준비했어요.`, `그중에서는 「${bestLook(r.looks).title}」 쪽을 권해 드려요.`] : sentences(r.looks[0].reason).slice(0, 2))
   : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
