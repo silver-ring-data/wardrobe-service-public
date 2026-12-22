@@ -31,11 +31,10 @@ const glyph = (d: string) => <svg viewBox="0 0 16 16" width={14} height={14} fil
 /** 일정 한 줄: 시각 · 이름, 오른쪽 끝에 장소 */
 const planRow = (p: Plan) => <><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</>;
 
-/** itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착용컷을 다시 만든다 */
-export function LookCalendar<L extends DayLook>({ looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
+/** today: 달력의 오늘 (없으면 실제 오늘), itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착용컷을 다시 만든다 */
+export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { today?: string; looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
-  const today = todayKst();
   const [days, setDays] = useState<LookDays>(initialDays);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [date, setDate] = useState(today);

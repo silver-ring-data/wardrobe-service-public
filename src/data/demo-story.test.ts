@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { markedIds } from '@/lib/item-marks';
-import { demoStory } from './demo-story';
+import { DEMO_TODAY, demoStory } from './demo-story';
 
-const TODAY = '2026-12-22';
+const TODAY = DEMO_TODAY;
 const names = ['officeClosed', 'office', 'officeTrench', 'cafe', 'cafeSmile', 'walk', 'dinner', 'trenchBefore'] as const;
 const photos = Object.fromEntries(names.map(n => [n, `/interiors/${n}.webp`])) as Record<(typeof names)[number], string>;
 const none = Object.fromEntries(names.map(n => [n, ''])) as typeof photos;
@@ -54,3 +54,8 @@ for (const [label, shots] of [['사진이 모두 있을 때', photos], ['사진�
     assert.equal(new Set(ids).size, ids.length);
   });
 }
+
+test('달력의 일정과 룩은 모두 12월에 있다', () => {
+  const { plans, days } = demoStory('/samples/', DEMO_TODAY, photos);
+  assert.deepEqual([...Object.keys(plans), ...Object.keys(days)].filter(d => !d.startsWith('2026-12-')), []);
+});

@@ -43,7 +43,7 @@ function season(now = new Date()) {
   return `${aw ? 'Autumn–Winter' : 'Spring–Summer'} ${m === 1 ? now.getFullYear() - 1 : now.getFullYear()}`;
 }
 
-export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, initialDays = NO_DAYS, openLook, dataMode, readOnly = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; initialDays?: LookDays; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, initialDays = NO_DAYS, openLook, dataMode, readOnly = false, today }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; initialDays?: LookDays; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean; /** 벽 달력의 오늘. 시연용은 이야기의 날짜로 고정한다 */ today?: string }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
   const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
@@ -356,7 +356,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
         </label>}
         {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
-        <LookCalendar looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
+        <LookCalendar today={today} looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
           itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => toConcierge('studio', l, itemsOf(l).map(it => it.id))} />
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}

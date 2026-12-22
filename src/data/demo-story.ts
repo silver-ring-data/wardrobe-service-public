@@ -8,7 +8,7 @@ import type { Plan } from '@/lib/calendar';
 import type { CardProfile } from '@/lib/card-profile';
 import type { CardChange } from '@/lib/customer-card';
 import { checkupSummary, computeInsights } from '@/lib/insights';
-import { todayKst, type LookDays } from '@/lib/look-days';
+import { type LookDays } from '@/lib/look-days';
 import { sampleId as id, sampleItems } from '@/lib/samples';
 import type { Item } from '@/lib/wardrobe';
 import { againOutfit, askAdd, askBuy, askCheckup, askCritique, askOutfit, askRepair, askShot, askShotFix, askVersus, editInfo, greeting, mine, redo, stylist } from './demo-talk';
@@ -46,8 +46,11 @@ export type DemoStory = {
   card: CardProfile; consults: ConsultView[]; jobs: AiJob[];
 };
 
-/** base: 샘플 옷 사진이 있는 자리의 주소. today: 한국 날짜 */
-export function demoStory(base: string, today = todayKst(), shots: Record<keyof typeof SHOTS, string> = SHOTS): DemoStory {
+/** 이야기의 오늘(한국 날짜). 언제 들어와도 달력에 12월 한 달의 일정과 룩이 다 보이게 고정한다. 앞으로 -17일부터 +6일까지 쓴다 */
+export const DEMO_TODAY = '2026-12-22';
+
+/** base: 샘플 옷 사진이 있는 자리의 주소. today: 이야기의 오늘 */
+export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof typeof SHOTS, string> = SHOTS): DemoStory {
   const dateOf = (offset: number) => new Date(Date.parse(today) + offset * 86_400_000).toISOString().slice(0, 10);
   const iso = (offset: number, time: string, plus = 0) => new Date(Date.parse(`${dateOf(offset)}T${time}:00+09:00`) + plus * 60_000).toISOString();
   const hm = (iso: string) => new Date(Date.parse(iso) + 9 * 3_600_000).toISOString().slice(11, 16);
