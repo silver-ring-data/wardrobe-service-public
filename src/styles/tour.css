@@ -3,7 +3,7 @@
 .tour-card { position: fixed; z-index: 200; left: 24px; top: 82px; width: 520px; min-height: 104px; box-sizing: border-box; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; padding: 16px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 8px 24px rgb(58 38 20 / .14); }
 .tour-face { width: 48px; height: 48px; background: url(/interiors/consult-stylist-face-e-v1.webp) center / contain no-repeat; }
 /* 작은 그림 버튼은 첫 줄 오른쪽에만 둔다: 본문은 카드 끝까지 쓴다 */
-.tour-said small { display: block; padding-right: 150px; color: var(--wood-light); font-size: 12px; line-height: 24px; }
+.tour-said small { display: block; padding-right: 150px; color: var(--wood-light); font-size: 12px; line-height: 24px; white-space: nowrap; }
 /* 영문 머리글은 매장 안내의 창에만 쓴다 (안내 카드 · 화면 소개 · 종료 확인) */
 .tour-mark { margin-right: 24px; font: 400 12px/1 'Cormorant Garamond', serif; letter-spacing: 2px; text-transform: uppercase; color: var(--wood-light); }
 .tour-said strong { display: block; font-size: 15px; font-weight: 600; color: var(--wood); line-height: 1.5; }
