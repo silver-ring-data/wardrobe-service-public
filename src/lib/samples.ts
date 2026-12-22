@@ -13,3 +13,16 @@ export const samplePath = (key: string) => `${SAMPLE_PREFIX}${key}.webp`;
 export const sampleFile = (key: string, at: number) => `sample-${key}-${at}.webp`;
 /** 옷장의 이 옷이 샘플에서 온 것이면 그 샘플의 key */
 export const sampleKeyOf = (image?: string | null) => /\/sample-([a-z-]+)-\d+\.webp$/.exec(image ?? '')?.[1];
+
+/** 샘플 옷의 번호: 실제 옷 번호와 겹치지 않는 자리 */
+const FIRST_ID = 900_000_001;
+export const sampleId = (key: string) => {
+  const i = SAMPLES.findIndex(s => s.key === key);
+  if (i < 0) throw new Error(`샘플 옷이 없습니다: ${key}`);
+  return FIRST_ID + i;
+};
+/** 샘플 옷 전부를 옷장의 옷 모양으로 (매장 안내 · 시연용 계정). base는 사진이 있는 자리의 주소다 */
+export const sampleItems = (base: string): Item[] => SAMPLES.map((s, i) => ({
+  id: FIRST_ID + i, seg: s.seg, name: s.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
+  prepared: true, image: null, thumb_url: null, original: null, bounds: s.bounds, fit: null, attrs: s.attrs, hidden: false, src: `${base}${s.key}.webp`,
+}));

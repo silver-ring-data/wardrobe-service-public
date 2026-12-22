@@ -1,25 +1,16 @@
 import 'server-only';
 // 매장 안내의 옷장: 모든 계정이 함께 읽는 샘플 옷 (src/lib/samples.ts). 누구의 옷장도 읽지 않는다
 import { imgUrl } from '@/lib/img-url';
-import { SAMPLE_PREFIX, SAMPLES } from '@/lib/samples';
+import { SAMPLE_PREFIX, sampleId, sampleItems } from '@/lib/samples';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import type { Item } from '@/lib/wardrobe';
 import type { Look, Volume } from '@/app/actions';
 import { todayKst, type LookDays } from '@/lib/look-days';
 
-/** 실제 옷 번호와 겹치지 않는 자리 */
-const FIRST_ID = 900_000_001;
-
 export const tourSampleBase = () => (supabaseEnabled() ? imgUrl(SAMPLE_PREFIX) : '/local-assets/samples/');
 /** 안내에서 새로 산 옷. 처음에는 옷장에 걸려 있지 않고, 옷 추가를 마치면 걸린다 */
 const FRESH = 'outer-trench-beige';
-function everyItem(): Item[] {
-  const base = tourSampleBase();
-  return SAMPLES.map((s, i) => ({
-    id: FIRST_ID + i, seg: s.seg, name: s.name, option: '', shop: '', bought_at: null, source: 'photo', source_url: null,
-    prepared: true, image: null, thumb_url: null, original: null, bounds: s.bounds, fit: null, attrs: s.attrs, hidden: false, src: `${base}${s.key}.webp`,
-  }));
-}
+const everyItem = () => sampleItems(tourSampleBase());
 
 const isFresh = (it: Item) => !!it.src?.endsWith(`/${FRESH}.webp`);
 export const tourItems = () => everyItem().filter(it => !isFresh(it));
@@ -33,7 +24,7 @@ const LOOKS: [string, string, string, string[]][] = [
   ['walk', '전시 보는 날 예시 룩', '터틀넥과 미디스커트에 회색 머플러로 포근하게 맞췄어요.', ['outer-cardigan-gray', 'top-turtleneck-black', 'bottom-skirt-black', 'shoes-ankle-black', 'acc-muffler-gray']],
 ];
 export const tourLooks = (): Look[] => LOOKS.map(([key, title, reason, keys], i) => ({
-  id: `demo-tour-${key}`, title, reason, item_ids: keys.map(k => FIRST_ID + SAMPLES.findIndex(s => s.key === k)),
+  id: `demo-tour-${key}`, title, reason, item_ids: keys.map(sampleId),
   created_at: new Date(Date.UTC(2026, 11, 20 - i)).toISOString(), src: `/interiors/tour-look-${key}-v1.webp`,
 }));
 /** 첫 룩은 안내에서 직접 만드는 것이라, 갤러리에는 걸기 전까지 싣지 않는다 */

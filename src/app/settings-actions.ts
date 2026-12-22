@@ -4,6 +4,7 @@ import { archiveMessage } from '@/lib/archive-error';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb } from '@/lib/supabase/owned';
 import { getRole } from '@/lib/auth-server';
+import { demo } from '@/lib/demo';
 import type { Role } from '@/lib/auth';
 import { cardOf, today, type CardProfile } from '@/lib/card-profile';
 
@@ -40,11 +41,12 @@ export async function saveSettings(patch: Settings): Promise<{ ok: boolean; erro
   return error ? { ok: false, error: archiveMessage('save', '화면 설정', error) } : { ok: true };
 }
 
-/** 고객 카드 읽기. 구경용도 주인의 카드를 본다(치수는 넣지 않는다). sync: 이 카드를 DB에 고칠 수 있다 */
+/** 고객 카드 읽기. 시연용은 예시 이야기의 카드를 본다. sync: 이 카드를 DB에 고칠 수 있다 */
 export async function loadCard(): Promise<{ sync: boolean; card: CardProfile } | null> {
   const role = await getRole();
+  if (role === 'guest') return { sync: false, card: demo().card };
   if (!role || !supabaseEnabled()) return null;
-  return { sync: role === 'owner', card: cardOf((await readRow())?.data?.profile) };
+  return { sync: true, card: cardOf((await readRow())?.data?.profile) };
 }
 
 /** 고객 카드 고치기 (주인만). 카드 칸만 내 정보에 합쳐 적고, 요즘 관심이 바뀌면 적은 날을 오늘로 둔다 */

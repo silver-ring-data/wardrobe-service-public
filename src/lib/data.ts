@@ -19,6 +19,7 @@ export { imgUrl };
  * 찜해 둔 옷 (src/lib/holding.ts). 로컬 모드 개발 서버에서는 화면 확인용 예시를 돌려준다
  */
 export async function getHeld(): Promise<Item[]> {
+  if ((await getRole()) === 'guest') return [];
   if (!supabaseEnabled()) {
     if (process.env.NODE_ENV !== 'development') return [];
     const { demoHeld } = await import('@/data/demo-held');
@@ -31,6 +32,7 @@ export async function getHeld(): Promise<Item[]> {
 
 /** 받아 보니 맞지 않았던 옷의 기록 (src/lib/misfits.ts, 이슈 #160). 로컬 모드 개발 서버에서는 화면 확인용 예시 */
 export async function getMisfits(): Promise<MisfitView[]> {
+  if ((await getRole()) === 'guest') return [];
   if (!supabaseEnabled()) {
     if (process.env.NODE_ENV !== 'development') return [];
     const { demoMisfits } = await import('@/data/demo-held');
@@ -42,13 +44,13 @@ export async function getMisfits(): Promise<MisfitView[]> {
 }
 
 export async function getItems(): Promise<{ items: Item[]; mode: DataMode }> {
+  const role = await getRole();
+  if (role === 'guest') return { items: (await import('./demo')).demo().items, mode: 'supabase' };
   if (!supabaseEnabled()) {
     const items = (seed as unknown as Item[]).map(it => ({ ...it, hidden: false, src: localSrc({ ...it, hidden: false }) }));
     return { items, mode: 'local' };
   }
-  const role = await getRole();
   if (!role) return { items: [], mode: 'supabase' };
-  if (role === 'guest') return { items: await (await import('./demo')).demoItems(), mode: 'supabase' };
   const db = await ownedDb();
   const { data, error } = await db.from('clothes').select('*').order('id');
   if (error) throw new Error(archiveMessage('read', '옷장의 옷', error));

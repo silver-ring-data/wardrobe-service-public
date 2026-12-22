@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { markedIds } from '@/lib/item-marks';
+import { demoStory } from './demo-story';
+
+const TODAY = '2026-12-22';
+const names = ['officeClosed', 'office', 'officeTrench', 'cafe', 'cafeSmile', 'walk', 'dinner', 'trenchBefore'] as const;
+const photos = Object.fromEntries(names.map(n => [n, `/interiors/${n}.webp`])) as Record<(typeof names)[number], string>;
+const none = Object.fromEntries(names.map(n => [n, ''])) as typeof photos;
+
+// 첫 출근은 어느 요일에 들어와도 월요일이다
+test('첫 출근은 월요일이다', () => {
+  for (let i = 1; i <= 7; i++) {
+    const { plans } = demoStory('/samples/', `2026-12-0${i}`, none);
+    const day = Object.keys(plans).find(d => plans[d][0].title === '첫 출근')!;
+    assert.equal(new Date(day).getUTCDay(), 1);
+  }
+});
+
+for (const [label, shots] of [['사진이 모두 있을 때', photos], ['사진이 하나도 없을 때', none]] as const) {
+  const s = demoStory('/samples/', TODAY, shots);
+  const owned = new Set(s.items.map(x => x.id)), looks = new Set(s.looks.map(l => l.id)), text = JSON.stringify(s.jobs);
+
+  test(`${label}: 이야기에 나오는 옷은 모두 옷장에 있다`, () => {
+    const used = [...s.looks.flatMap(l => l.item_ids), ...markedIds(text), ...[...text.matchAll(/"(?:item_ids|base_ids|pair_ids|not_dup)":\[([\d,]*)\]/g)].flatMap(m => m[1].split(',').filter(Boolean).map(Number))];
+    assert.ok(used.length > 50);
+    assert.deepEqual(used.filter(x => !owned.has(x)), []);
+  });
+  test(`${label}: 권 · 표지 · 달력 · 착용컷은 있는 룩만 가리킨다`, () => {
+    const used = [...s.showcase, ...s.volumes.flatMap(v => v.look_ids), ...Object.values(s.days).map(d => d.look!), ...[...text.matchAll(/"look_id":"([^"]+)"/g)].map(m => m[1])];
+    assert.deepEqual(used.filter(x => !looks.has(x)), []);
+    assert.ok([...looks].every(x => /^[0-9a-f-]{36}$/.test(x)));
+  });
+  test(`${label}: 빈 사진 주소가 없고, 상담은 오늘보다 앞선다`, () => {
+    assert.ok(s.looks.every(l => l.src));
+    assert.ok(!/"image":""|"images":\[""/.test(text));
+    assert.ok(s.jobs.every(j => Date.parse(j.updated_at) < Date.parse(`${TODAY}T00:00:00+09:00`) && j.created_at < j.updated_at));
+    const ids = [...s.jobs.map(j => j.id), ...s.consults.map(c => c.id)];
+    assert.equal(new Set(ids).size, ids.length);
+  });
+}

@@ -3592,7 +3592,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                       const undo = () => live ? m.job && void call(settleCardAction(m.job, 'undo'), '이전대로 되돌렸어요.') : undoNote(i);
                       return <>
                         <p className="card-head"><b>고객 카드</b><span>{speak(line)}</span>
-                          {state === 'applied' && <button type="button" onClick={undo}>되돌리기</button>}</p>
+                          {state === 'applied' && (!live || live.status?.owner) && <button type="button" onClick={undo}>되돌리기</button>}</p>
                         <dl className="card-rows">{m.changes.map(c => (
                           <div key={c.key + c.to}><dt>{PROFILE_LABEL[c.key]}</dt><dd>{c.add ? `+ ${showValue(c.key, c.to)}` : c.from ? <><s>{showValue(c.key, c.from)}</s> → {showValue(c.key, c.to)}</> : showValue(c.key, c.to)}</dd></div>
                         ))}</dl>

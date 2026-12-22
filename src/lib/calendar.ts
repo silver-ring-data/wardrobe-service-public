@@ -3,7 +3,8 @@ import 'server-only';
 // 일정을 어디서 가져오는지는 이 파일만 안다. OAuth로 바꿀 때 dayPlans의 모양을 그대로 두면 화면과 상담은 고치지 않는다.
 // 주소를 아는 사람은 그 달력을 모두 볼 수 있으므로, 주소와 일정 내용을 기록(console)에 남기지 않는다.
 import ICAL from 'ical.js';
-import { getAccount, isTouring } from '@/lib/auth-server';
+import { getAccount, getRole, isTouring } from '@/lib/auth-server';
+import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { datesIn, isMonth, todayKst } from '@/lib/look-days';
 
@@ -19,11 +20,11 @@ const MAX_PLANS = 12, KEEP_MS = 5 * 60_000;
 const GOOGLE = /^https:\/\/calendar\.google\.com\/calendar\/ical\/[^/\s]+\/[^/\s]+\/[\w-]+\.ics$/;
 
 /**
- * 관리자는 자기 달력, 시연용은 시연용으로 따로 만든 달력. 시연용 주소가 없을 때 관리자의 달력으로 대신하지 않는다.
+ * 관리자는 자기 달력. 시연용은 달력을 읽지 않고 예시 이야기의 일정을 본다 (src/lib/demo.ts).
  * 달력을 종류별로 나눠 쓰면 읽을 달력의 주소를 쉼표나 줄바꿈으로 이어 적는다
  */
 function addressesOf(kind: string): string[] {
-  const value = (kind === 'admin' ? process.env.CALENDAR_ICAL_URL : kind === 'demo' ? process.env.DEMO_CALENDAR_ICAL_URL : '') ?? '';
+  const value = (kind === 'admin' ? process.env.CALENDAR_ICAL_URL : '') ?? '';
   return [...new Set(value.split(/[\s,]+/).filter(Boolean))];
 }
 
@@ -113,6 +114,7 @@ const tourOn = (date: string): Plan[] => (Date.parse(date) - Date.parse(todayKst
 export async function dayPlans(date: string): Promise<DayPlans> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { state: 'error' };
   if (await isTouring()) return { state: 'ok', plans: tourOn(date) };
+  if ((await getRole()) === 'guest') return { state: 'ok', plans: demo().plans[date] ?? [] };
   if (!supabaseEnabled()) return { state: 'ok', plans: examplesOn(date) };
   const read = await fromMine(calendars => plansOn(calendars, date));
   return 'value' in read ? { state: 'ok', plans: read.value } : read;
@@ -122,6 +124,7 @@ export async function dayPlans(date: string): Promise<DayPlans> {
 export async function monthPlans(month: string): Promise<MonthPlans> {
   if (!isMonth(month)) return { state: 'error' };
   const touring = await isTouring();
+  if (!touring && (await getRole()) === 'guest') return { state: 'ok', days: Object.fromEntries(Object.entries(demo().plans).filter(([d]) => d.startsWith(month))) };
   if (!supabaseEnabled() || touring) return { state: 'ok', days: Object.fromEntries(datesIn(month).map(d => [d, (touring ? tourOn : examplesOn)(d)] as const).filter(([, plans]) => plans.length)) };
   const read = await fromMine(calendars => plansIn(calendars, month));
   return 'value' in read ? { state: 'ok', days: read.value } : read;

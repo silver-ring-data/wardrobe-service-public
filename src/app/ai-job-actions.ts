@@ -1,8 +1,8 @@
 'use server';
 // 컨시어지 서버 액션. 작업을 넣고 상태·결과를 읽는다. 처리는 PC 작업자가 한다.
 import { archiveMessage } from '@/lib/archive-error';
-import { getRole, isOwner, isTouring } from '@/lib/auth-server';
-import { demoConsults } from '@/lib/demo';
+import { dataRole, getRole, isOwner, isTouring } from '@/lib/auth-server';
+import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
@@ -45,8 +45,10 @@ export type JobView = AiJob & { src?: string; srcs?: string[] };
 
 /** AI 연결 상태 · PC 마지막 확인 시각 · 상품컷 대기 수. Supabase가 없으면 null */
 export async function getAiStatus(): Promise<AiStatus | null> {
-  const role = await getRole();
-  if (!role || !supabaseEnabled()) return null;
+  const role = await dataRole();
+  if (!role) return null;
+  // 시연용의 상담은 모두 끝난 일이라 작업실의 상태를 읽지 않는다
+  if (role === 'guest') return { enabled: true, worker_seen_at: null, inbox: 0, owner: false };
   const [state, inbox] = await Promise.all([getAiState(), listInbox()]);
   return { ...state, inbox: inbox.length, owner: role === 'owner' };
 }
@@ -60,6 +62,7 @@ export async function setAiConnection(enabled: boolean): Promise<Result> {
 export type BellData = { status: AiStatus; jobs: JobSummary[] };
 
 export async function getConciergeBell(): Promise<BellData | null> {
+  if (!(await isOwner())) return null;
   if (!supabaseEnabled()) {
     if (process.env.NODE_ENV !== 'development') return null;
     // 로컬 모드 개발 서버: 컨시어지 예시 요청으로 알림 배치를 확인한다
@@ -68,7 +71,6 @@ export async function getConciergeBell(): Promise<BellData | null> {
     const src = new Map(items.map(it => [it.id, it.src ?? null]));
     return { status: demo.demoStatus(), jobs: demo.demoJobs().filter(j => j.kind !== 'question').map(j => summaryOf(j, src)) };
   }
-  if (!(await isOwner())) return null;
   const [status, jobs] = await Promise.all([getAiStatus(), listJobSummaries()]);
   return status ? { status, jobs } : null;
 }
@@ -83,11 +85,11 @@ function summaryOf(j: JobView, clothes: Map<number, string | null>): JobSummary 
   return { id: j.id, kind: j.kind, status: j.status, error: j.error, created_at: j.created_at, updated_at: j.updated_at, title: s(j.input.title), request: s(j.input.request), name: s(j.input.name), parent_id: s(j.input.parent_id), applied: j.result && 'applied' in j.result ? String(j.result.applied) : null, try0: j.status === 'failed' ? s((j.result as { attempts?: { image?: string }[] } | null)?.attempts?.[0]?.image) : null, thumb };
 }
 
-/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다. 시연용에는 공개한 상담의 끝난 의뢰만 */
+/** 최근 작업 (최신순). 입력 사진은 고정 주소로 바꿔 준다. 시연용에는 예시 이야기의 의뢰만 */
 export async function listAiJobs(): Promise<JobView[]> {
-  const role = supabaseEnabled() ? await getRole() : null;
+  const role = await dataRole();
   if (!role) return [];
-  return (role === 'guest' ? (await demoConsults()).jobs : await listJobs()).map(j => ({
+  return (role === 'guest' ? demo().jobs : await listJobs()).map(j => ({
     ...j, src: j.image ? imgUrl(j.image) : undefined,
     ...(Array.isArray(j.input.images) ? { srcs: (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) } : {}),
   }));
@@ -595,11 +597,11 @@ export async function buyHeldItem(jobId: number): Promise<Result & { item?: Item
 const NOT_READY = '이 상담을 아카이브에 남길 준비가 아직 안 됐어요. 잠시 뒤에 다시 부탁드려요.';
 const consultFailure = (e: unknown): { ok: false; error: string } => e instanceof ConsultStoreMissing ? { ok: false, error: NOT_READY } : failure(e);
 
-/** 최근 상담과 대화. 시연용에는 공개한 상담만. Supabase가 없거나 표가 없으면 빈 목록 */
+/** 최근 상담과 대화. 시연용에는 예시 이야기의 상담만. Supabase가 없거나 표가 없으면 빈 목록 */
 export async function listConsultViews(): Promise<ConsultView[]> {
-  const role = supabaseEnabled() ? await getRole() : null;
+  const role = await dataRole();
   if (!role) return [];
-  try { return role === 'guest' ? (await demoConsults()).consults : await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
+  try { return role === 'guest' ? demo().consults : await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
 }
 
 /**

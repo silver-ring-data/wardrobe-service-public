@@ -25,7 +25,7 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
     if (img) items[it.id] = { name: it.name, img };
   }
   // 로컬 모드 개발 서버에서는 예시 요청으로 화면 배치를 확인한다 (?demo=busy·away·guest·empty로 장면을 고른다)
-  if (!supabaseEnabled() && process.env.NODE_ENV === 'development') {
+  if (!supabaseEnabled() && process.env.NODE_ENV === 'development' && status?.owner !== false) {
     const demo = await import('@/data/demo-jobs');
     const name = await scene;
     return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} cardDemo />;

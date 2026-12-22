@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { connection } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { lockEnabled, PREVIEW_COOKIE, roleOf, type AccountKind } from './auth';
+import { lockEnabled, PREVIEW_COOKIE, roleOf, type AccountKind, type Role } from './auth';
 import { TOUR_HEADER } from '@/lib/tour';
 import { adminClient } from './supabase/admin';
 import { sessionClient } from './supabase/session';
@@ -68,7 +68,13 @@ export async function checkPassword(email: string, password: string): Promise<Ac
   return account;
 }
 
-export const getRole = async () => (lockEnabled() ? roleOf((await getAccount())?.kind ?? null) : 'owner');
+export const getRole = async (): Promise<Role | null> => {
+  if (lockEnabled()) return roleOf((await getAccount())?.kind ?? null);
+  // 로컬 모드에서도 「시연용으로 보기」로 시연용 화면을 확인할 수 있다
+  return (await cookies()).get(PREVIEW_COOKIE)?.value === '1' && !(await isTouring()) ? 'guest' : 'owner';
+};
+/** 저장된 데이터를 읽을 때의 권한. 로컬 모드에는 읽을 데이터가 없어 null이고, 시연용은 코드의 예시를 보므로 그대로 guest다 */
+export const dataRole = async () => { const role = await getRole(); return role === 'guest' || lockEnabled() ? role : null; };
 /** 관리자만 하는 일 (시연용 공개). 시연용으로 보는 동안과 로컬 모드에서는 아니다 */
 export const isAdmin = async () => (await getAccount())?.kind === 'admin';
 /** 읽기: 볼 권한이 있는 계정 */

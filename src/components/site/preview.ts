@@ -5,7 +5,7 @@ import { PREVIEW_COOKIE } from '@/lib/auth';
 export function setPreview(on: boolean) {
   if (on) document.cookie = `${PREVIEW_COOKIE}=1; path=/; SameSite=Lax; max-age=${60 * 60 * 4}`;
   else endPreview();
-  window.location.assign(on ? '/' : '/settings/showing');
+  window.location.assign(on ? '/' : '/settings');
 }
 export const endPreview = () => { document.cookie = `${PREVIEW_COOKIE}=; path=/; SameSite=Lax; max-age=0`; };
 export const previewing = () => document.cookie.split('; ').includes(`${PREVIEW_COOKIE}=1`);
