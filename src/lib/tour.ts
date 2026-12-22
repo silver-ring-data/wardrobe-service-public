@@ -23,12 +23,18 @@ export type TourNews = { picked: number[] } | { hint: TourHint | null } | { step
 export const TOUR_EVENT = 'maison:tour';
 export const tellTour = (news: TourNews) => { if (inTour()) window.dispatchEvent(new CustomEvent<TourNews>(TOUR_EVENT, { detail: news })); };
 
-/** 예시 룩을 모델이 입은 사진. 그 룩의 옷을 그대로 입었다 */
-export const TOUR_SHOTS: Record<string, string> = { 'demo-tour-weekend': '/interiors/tour-shot-weekend-v3.webp' };
+/** 공원 산책 예시 룩을 모델이 입은 사진. 그 룩의 옷을 그대로 입었고, 고른 배경의 사진을 보인다 */
+const TOUR_SHOTS = {
+  park: '/interiors/tour-shot-weekend-park-v6.webp', street: '/interiors/tour-shot-weekend-street-v6.webp', cafe: '/interiors/tour-shot-weekend-cafe-v6.webp',
+};
+/** 안내가 권하는 배경: 사진이 준비된 것 */
+export const TOUR_BACKGROUNDS = Object.keys(TOUR_SHOTS);
+/** 그 룩의 착용컷. 준비되지 않은 배경을 고르면 공원 사진을 보인다 */
+export const tourShot = (look?: string, background?: unknown) => (look !== 'demo-tour-weekend' ? undefined : TOUR_SHOTS[background as keyof typeof TOUR_SHOTS] ?? TOUR_SHOTS.park);
 /** 그 사진의 모델 얼굴. 매장 안내의 촬영 조건에서 얼굴 보관함 대신 보인다 */
 export const TOUR_FACE = { image: 'tour-face-cute', style: 'cute', src: '/interiors/tour-face-cute-v1.webp' };
-/** 그 사진을 찍은 조건. 안내가 이대로 고르도록 짚어, 고른 조건과 받는 사진이 같게 한다 (이슈 #446) */
-export const TOUR_SHOT = { model: 'face', face: TOUR_FACE.image, body: 'standard', background: 'studio', pose: 'stand' } as const;
+/** 그 사진을 찍은 조건(배경은 TOUR_BACKGROUNDS 가운데 하나). 안내가 이대로 고르도록 짚어, 고른 조건과 받는 사진이 같게 한다 (이슈 #446) */
+export const TOUR_SHOT = { model: 'face', face: TOUR_FACE.image, body: 'standard', pose: 'stand' } as const;
 /** 고른 조건이 그 사진과 같은지. 사진에서 알아볼 수 있는 칸을 모두 견준다 */
-export const isTourShot = (o?: Record<string, unknown>) => !!o && Object.entries(TOUR_SHOT).every(([k, v]) => (o[k] ?? '') === v)
+export const isTourShot = (o?: Record<string, unknown>) => !!o && TOUR_BACKGROUNDS.includes(String(o.background)) && Object.entries(TOUR_SHOT).every(([k, v]) => (o[k] ?? '') === v)
   && ['hair', 'bangs', 'side', 'expression', 'time'].every(k => (o[k] ?? 'auto') === 'auto');

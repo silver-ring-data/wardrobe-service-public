@@ -17,7 +17,7 @@ import { attrLabels, stylingFields } from '@/lib/styling-fields';
 import { ATTR_OPTIONS, type OptionKey } from '@/lib/attr-options';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import { cat, type Seg } from '@/lib/wardrobe';
-import { TOUR_FACE, TOUR_SHOT, tellTour, type TourHint } from '@/lib/tour';
+import { TOUR_BACKGROUNDS, TOUR_FACE, TOUR_SHOT, tellTour, type TourHint } from '@/lib/tour';
 
 export type ProtoItem = { name: string; img: string };
 
@@ -678,7 +678,7 @@ function ShotRow({ title, children }: { title: string; children: React.ReactNode
  */
 function ShotPics({ title, group, kind, list, value, onPick, here }: {
   title: string; group: ShotGroup; kind: 'line' | 'photo';
-  list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void; here?: string;
+  list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void; here?: string | readonly string[];
 }) {
   return (
     <ShotRow title={title}>
@@ -686,7 +686,7 @@ function ShotPics({ title, group, kind, list, value, onPick, here }: {
         {list.map(o => {
           const src = shotArt(group, o.key);
           return (
-            <button key={o.key} type="button" role="radio" aria-checked={value === o.key} data-here={here === o.key || undefined} title={o.label} onClick={() => onPick(o.key)}>
+            <button key={o.key} type="button" role="radio" aria-checked={value === o.key} data-here={[here].flat().includes(o.key) || undefined} title={o.label} onClick={() => onPick(o.key)}>
               {!src ? <span className="pic" data-empty>–</span> : kind === 'line'
                 ? <span className="pic" style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }} />
                 : <img className="pic" src={src} alt="" loading="lazy" />}
@@ -755,7 +755,7 @@ export function ShotForm({ init, guide, onDone }: { init?: ShotOpt; guide?: bool
       </div>
       <div className="shot-panes" data-tab={tab}>
         <div className="shot-pane" data-pane="bg">
-          <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} here={need === 'shotBg' ? TOUR_SHOT.background : undefined} />
+          <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} here={need === 'shotBg' ? TOUR_BACKGROUNDS : undefined} />
           {bg === 'custom' && <ShotRow title="배경 설명"><input className="shot-note" value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></ShotRow>}
           <ShotChips title="시간대" name="shot-time" list={SHOT_TIMES} value={time} onPick={setTime} />
         </div>

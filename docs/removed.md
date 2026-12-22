@@ -13,6 +13,7 @@ git show <지우기 직전 커밋>:<경로> > <경로>
 | 지운 것 | 있던 곳 | 하던 일 | 지운 이유 |
 |---|---|---|---|
 | `tour-shot-weekend-v1.webp` | `public/interiors/` | 매장 안내에서 만드는 주말 착용컷 | 예전 사진을 임시로 써서 입은 옷이 코디와 달랐다. 같은 다섯 벌을 입은 `tour-shot-weekend-v3`로 바꿈 |
+| `tour-shot-weekend-v3.webp` · `tour-look-{weekend,office,dinner,walk}-v1.webp` | `public/interiors/` | 매장 안내의 예시 룩 사진 | 코디를 바꾸며 새 옷의 사진(`tour-shot-weekend-*-v6` · `tour-look-*-v2`)으로 바꿈 (2026-12-22, #449) |
 
 ## 2026-12-18 입구 구름 조각
 

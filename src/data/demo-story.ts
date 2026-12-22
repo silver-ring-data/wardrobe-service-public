@@ -14,9 +14,11 @@ import type { Item } from '@/lib/wardrobe';
 
 type Obj = Record<string, unknown>;
 
-/** 착용컷 사진. 아직 받지 않은 것은 빈 글자로 두며, 그 사진이 필요한 의뢰와 룩은 보이지 않는다 */
+/** 착용컷 사진. WEAR의 옷을 그대로 입었으므로 함께 바꾼다. 빈 글자로 두면 그 사진이 필요한 의뢰와 룩은 보이지 않는다 */
 const SHOTS = {
-  officeClosed: '', office: '', officeTrench: '', cafe: '', cafeSmile: '', walk: '', dinner: '', trenchBefore: '',
+  officeClosed: '/interiors/demo-shot-office-closed-v2.webp', office: '/interiors/tour-shot-office-v2.webp', officeTrench: '/interiors/demo-shot-office-trench-v3.webp',
+  cafe: '/interiors/demo-shot-date-cafe-v2.webp', cafeSmile: '/interiors/demo-shot-date-cafe-smile-v2.webp',
+  walk: '/interiors/tour-shot-walk-v2.webp', dinner: '/interiors/tour-shot-dinner-v2.webp', trenchBefore: '/interiors/demo-cut-trench-before-v3.webp',
 };
 /** 사지 않은 옷: 이야기에서 구매 상담을 받고 사지 않기로 했다 */
 const NOT_BOUGHT = ['shoes-flat-black'];
@@ -63,7 +65,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
   ] as const).map(([d, time, title, place]) => [dateOf(d), [{ time, title, place }]]));
 
   // ── 갤러리 ─────────────────────────────────────────
-  // 착용컷이 오기 전에는 옷을 늘어놓은 사진(매장 안내의 예시 룩)으로 보인다
+  // 착용컷이 없으면 옷을 늘어놓은 사진(매장 안내의 예시 룩)으로 보인다
   const looks = ([
     ['dinner', '기념일 저녁', -1, shots.dinner || '/interiors/tour-look-dinner-v2.webp', '검정으로 맞추고 버건디 가방 하나로 힘을 줬어요.'],
     ['walk', '전시 데이트', -4, shots.walk || '/interiors/tour-look-walk-v2.webp', '검정 터틀넥에 브라운 체크 스커트로 온기를 더했어요.'],
@@ -244,7 +246,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     if (shots.cafe && shots.cafeSmile) {
       const shot = { item_ids: wear('cafe'), comment: '창가의 햇살 아래에서 가볍게 담았어요.', look_id: LOOK.cafe };
       c.job('look_image', 22, 23, {
-        ...face, expression: 'bright', title: '카페 데이트', item_ids: wear('cafe'), background: 'cafe', time: 'day', pose: 'stand',
+        ...face, title: '카페 데이트', item_ids: wear('cafe'), background: 'cafe', time: 'day', pose: 'stand',
         past: [{ at: c.at(32), again: c.at(35), failed: false, how: 'continue', fix: '표정만 활짝 웃는 모습으로 바꿔 주세요', result: { ...shot, image: shots.cafe } }],
       }, { ...shot, image: shots.cafeSmile });
     }

@@ -28,7 +28,7 @@ import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGro
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
 import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
-import { isTourShot, roomPath, tellTour, TOUR_SHOTS, type StoryStep } from '@/lib/tour';
+import { isTourShot, roomPath, tellTour, tourShot, type StoryStep } from '@/lib/tour';
 import { tourAdd, tourHang } from './tour-story';
 import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
@@ -2644,7 +2644,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       // 매장 안내의 예시 룩이면 그 사진과 입은 옷을 그대로 쓴다
       const shown = tour?.find(l => l.id === d?.fixShot?.look || (d?.pick.look?.ids?.length && l.item_ids.join() === d.pick.look.ids.join()));
       const ids = d?.pick.look?.ids ?? shown?.item_ids ?? [];
-      const worn = shown && TOUR_SHOTS[shown.id];
+      const worn = tourShot(shown?.id, d?.shotOpt?.background);
       return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착용컷`, src: d?.fixShot?.src ?? worn ?? shown?.src ?? anyPic(ids[0]), comment: worn ? isTourShot(d?.shotOpt) ? '(리허설 착용컷) 고르신 조건대로 미리 찍어 둔 예시 룩 사진이에요.' : '(리허설 착용컷) 미리 찍어 둔 예시 룩 사진이라 고르신 조건과 달라요. 실제로는 고르신 조건대로 찍어 보내 드려요.' : '(리허설 착용컷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
     }
     if (dept === 'private') {

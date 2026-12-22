@@ -18,14 +18,14 @@ export const tourFresh = (): Item => everyItem().find(isFresh)!;
 
 // 예시 룩: 사진은 샘플 옷을 입는 자리대로 늘어놓은 것(public/interiors/tour-look-*)이다. 모델이 입은 사진이 아니므로 이름을 「예시 룩」으로 둔다
 const LOOKS: [string, string, string, string[]][] = [
-  ['weekend', '공원 산책 예시 룩', '많이 걷는 날이라 스니커즈에 가벼운 트렌치코트를 맞췄어요.', ['outer-trench-beige', 'top-tee-stripe', 'bottom-denim-mid', 'shoes-sneakers-white', 'bag-eco-ivory']],
+  ['weekend', '공원 산책 예시 룩', '많이 걷는 날이라 스니커즈와 와이드 데님에 트렌치코트를 가볍게 걸쳤어요.', ['outer-trench-beige', 'top-tee-stripe', 'bottom-denim-wide-light', 'acc-cap-black', 'shoes-sneakers-white', 'bag-eco-ivory']],
   ['office', '단정한 출근 예시 룩', '넉넉한 차콜 재킷 안에 하늘색과 크림색을 밝게 맞췄어요.', ['outer-jacket-charcoal', 'top-shirt-sky', 'bottom-slacks-cream', 'shoes-loafer-black', 'bag-suede-brown']],
   ['dinner', '저녁 약속 예시 룩', '검정으로 맞추고 버건디 가방 하나로 힘을 줬어요.', ['outer-coat-black', 'dress-midi-black', 'leg-tights-sheer-black', 'shoes-pumps-black', 'bag-shoulder-burgundy', 'jewel-pearl']],
   ['walk', '전시 보는 날 예시 룩', '검정 터틀넥에 브라운 체크 스커트로 온기를 더했어요.', ['outer-coat-black', 'top-turtleneck-black', 'bottom-skirt-check-brown', 'shoes-ankle-black', 'bag-suede-brown']],
 ];
 export const tourLooks = (): Look[] => LOOKS.map(([key, title, reason, keys], i) => ({
   id: `demo-tour-${key}`, title, reason, item_ids: keys.map(sampleId),
-  created_at: new Date(Date.UTC(2026, 11, 20 - i)).toISOString(), src: `/interiors/tour-look-${key}-${key === 'weekend' ? 'v1' : 'v2'}.webp`,
+  created_at: new Date(Date.UTC(2026, 11, 20 - i)).toISOString(), src: `/interiors/tour-look-${key}-v2.webp`,
 }));
 /** 첫 룩은 안내에서 직접 만드는 것이라, 갤러리에는 걸기 전까지 싣지 않는다 */
 export const tourGallery = () => tourLooks().slice(1);
