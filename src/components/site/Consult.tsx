@@ -3108,7 +3108,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const improve = m.sections?.find(([k]) => k === '개선할 점')?.[1] ?? [];
     const at = m.of ? talk.msgs.findLastIndex(x => x.by === 'dept' && x.job === m.of && !!x.result) : -1;
     const mine = (m.items ?? []).filter(id => items[id]);
-    return <div className="quick answer-next" data-act="answer">
+    return <><div className="quick answer-next" data-act="answer">
       {look && <>
         {improve.length > 0 && <button type="button" onClick={() => begin('atelier', '개선할 점을 반영해 코디를 고쳐 주세요.', [], { pick: { base: lookBase({ title: look.label, ids: look.ids ?? [] }) }, extras: look.extras ?? [], etcDone: true, fillNote: `개선할 점: ${improve.join(' ')}`.slice(0, 160) })}>개선할 점 반영해 코디 받기</button>}
         <button type="button" onClick={() => begin('studio', '이 코디로 착용컷을 만들어 주세요.', [look], { pick: { look } })}>착용컷 만들기</button>
@@ -3122,9 +3122,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       {!look && !m.wants && mine.length > 0 && <button type="button" onClick={() => begin('atelier', '말씀해 주신 옷으로 코디 추천해 주세요.', [], { pick: { base: lookBase({ title: '답에 나온 옷', ids: mine.slice(0, 6) }) } })}>이 옷으로 코디 추천받기</button>}
       {at >= 0 && <button type="button" onClick={() => resume(at, '그 결과를 다시 볼게요.')}>그 결과 다시 보기</button>}
       <button type="button" onClick={openChat}>더 물어보기</button>
+      </div>
       {/* 이 답을 마치면 처음 메뉴가 나온다. 다른 결과처럼 아래 글자 버튼 「작업 그만두기」로 둔다 (2026-12-18 주인) */}
       <p className="quick-links"><button type="button" className="quit" onClick={() => void sayQuit('알겠어요. 지난 이야기는 이 상담에서 다시 보실 수 있어요.')}>작업 그만두기</button></p>
-    </div>;
+    </>;
   };
   const lastStylistIdx = talk.msgs.findLastIndex(m => m.by === 'stylist');
   /** 상담실 무대의 작업실 문: 그 부서에서 준비 중인 일이 있으면 「작업 중」. 무대는 상담 전체를 다루므로 어느 상담을 열어도 모든 상담(보관 제외)을 본다 */
