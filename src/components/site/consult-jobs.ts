@@ -149,6 +149,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
 /** 전표 · 의뢰서에 보일 사진: 맡긴 사진(수선은 고치기 전 상품컷도)과 맡긴 내 옷의 번호. 착용컷은 촬영 조건을 탭별로 나눈 것도 */
 function askPics(j: JobView): { pics?: string[]; picIds?: number[]; shot?: ShotTabs } {
   const i = j.input;
+  // 착용컷 수정은 옷 대신 고칠 착용컷을 보인다. 저장소의 기준 사진은 일을 마치면 지우므로(dropBase) 그 전까지만, 앱에 든 예시 사진은 늘 보인다
+  if (j.kind === 'look_image' && i.base && i.fix && !Array.isArray(i.past) && (j.status !== 'done' || str(i.base).startsWith('/'))) return { pics: [imgUrl(str(i.base))] };
   const before = j.kind === 'pressing' && i.mode === 'repair' ? str((j.result as PressingResult | null)?.before) || str(i.current) : '';
   const pics = [...(j.kind === 'compare' || i.mode === 'shots' ? srcsOf(j) : j.src && j.kind !== 'look_image' ? [j.src] : []), ...(before ? [imgUrl(before)] : [])];
   const picIds = j.kind === 'outfit' && i.mode !== 'review' ? ids(i.base_ids) : j.kind === 'look_image' || j.kind === 'outfit' || i.mode === 'critique' ? ids(i.item_ids) : [];

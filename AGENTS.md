@@ -78,7 +78,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | PC 작업자와 그 API | `scripts/auto-register/`, `src/app/api/worker/`, `src/lib/image-rules.ts`(↔ `design/product-image-rules.md`) | `docs/contracts.md` |
 | 상품컷 고정 주소 | `src/app/img/[...path]/route.ts` (자기 사진만, 브라우저 30일 캐시) | |
 | 로그인 · 계정 권한 | `src/proxy.ts`, `src/lib/auth*.ts`, `src/lib/supabase/session.ts`·`owned.ts`(데이터의 주인), `src/app/login/`. `/mcp`·`/oauth`·`/.well-known`은 토큰으로 확인 | |
-| 시연용 계정이 보는 예시 이야기 (설정의 「시연용으로 보기」로 확인, 로컬 모드에서도 된다) | `src/data/demo-story.ts`(옷 · 상담 · 룩 · 달력 · 고객 카드), 맡기는 과정의 말풍선 `src/data/demo-talk.ts`, 내보내는 곳 `src/lib/demo.ts`, `src/components/site/PreviewBar.tsx`·`preview.ts` | `docs/contracts.md` |
+| 시연용 계정이 보는 예시 이야기 (상담 하나에 기능 하나, 제목은 「[기능] 무엇」. 설정의 「시연용으로 보기」로 확인, 로컬 모드에서도 된다) | `src/data/demo-story.ts`(옷 · 상담 · 룩 · 달력 · 고객 카드), 맡기는 과정의 말풍선 `src/data/demo-talk.ts`, 내보내는 곳 `src/lib/demo.ts`, `src/components/site/PreviewBar.tsx`·`preview.ts` | `docs/contracts.md` |
 | 매장 안내 `/tour` (처음 온 사람의 튜토리얼, 입구에서 시작) | `src/app/tour/`, `src/components/site/TourGuide.tsx`·`TourInvite.tsx`, `src/lib/tour.ts`·`tour-items.ts`, `src/styles/tour.css` | `docs/screens/tour.md` |
 | ChatGPT 연결 (MCP·OAuth) | `src/app/mcp/`, `src/lib/mcp/`, `src/app/oauth/`, `src/app/.well-known/` | `docs/contracts.md` |
 | 예전 CSS의 색을 테마 변수로 덮기 | `src/styles/theme-bind.css` (가장 나중에 불러온다) | |

@@ -8,25 +8,27 @@ type Row = [string, string];
 type Attach = { kind: 'photo' | 'look' | 'item'; label: string; src?: string; id?: number; ids?: number[] };
 /** 확인 전표의 단계별 묶음: [단계 이름, 행, 탭별로 나눈 행] */
 type Group = [string, Row[], [string, Row[]][]?];
-/** 물음 하나와 내 답. stage는 단계 번호, pick은 [버튼들, 고른 것], after는 답한 뒤 알리는 말 */
-export type Turn = { stage: number; ask: string; pick?: [string[], string]; me: string; attach?: Attach[]; after?: string };
+/** 물음 하나와 내 답. stage는 단계 번호, pick은 [버튼들, 고른 것] */
+export type Turn = { stage: number; ask: string; pick?: [string[], string]; me: string; attach?: Attach[] };
 
 const FLOWS = {
   atelier: { label: '코디 추천', room: '101 스타일링 아틀리에', stages: ['조건', '옷 구성', '요청 사항'] },
   critique: { label: '코디 평가', room: '101 스타일링 아틀리에', stages: ['옷 구성', '궁금한 점'] },
   versus: { label: '착용컷 비교', room: '101 스타일링 아틀리에', stages: ['비교할 착용컷', '요청 사항'] },
   studio: { label: '착용컷', room: '102 포토 스튜디오', stages: ['옷 구성', '촬영 조건', '요청 사항'] },
+  shotfix: { label: '착용컷 수정', room: '102 포토 스튜디오', stages: ['고칠 착용컷', '고칠 점'] },
   private: { label: '구매 상담', room: '103 프라이빗 상담실', stages: ['옷', '목적 · 고민', '요청 사항'] },
   checkup: { label: '옷장 점검', room: '103 프라이빗 상담실', stages: ['점검 목적', '요청 사항'] },
   pressing: { label: '옷 추가', room: '100 프레싱 룸', stages: ['옷 사진', '옷 정보', '요청 사항'] },
   repair: { label: '옷 수선', room: '100 프레싱 룸', stages: ['고칠 옷', '고칠 점'] },
+  details: { label: '옷 정보 수정', room: '100 프레싱 룸', stages: ['고칠 옷', '고칠 정보'] },
 } as const;
 type Flow = keyof typeof FLOWS;
 
 const NO = '①②③④⑤⑥⑦⑧⑨';
 const closed = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 > 0; };
 const eul = (w: string) => w + (closed(w) ? '을' : '를');
-const ro = (w: string) => w + (closed(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 !== 8 ? '으로' : '로');
+const ro = (w: string) => (closed(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 !== 8 ? '으로' : '로');
 /** 단계 줄: n번째를 묻는 중 */
 const marks = (names: readonly string[], n: number) => names.map((l, k) => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
 
@@ -36,19 +38,19 @@ export const stylist = (text: string, data: Record<string, unknown> = {}): NewMe
 export const greeting = (menu?: Flow) => stylist('어서 오세요. 오늘은 무엇을 도와드릴까요? 편하게 말씀해 주시면 필요한 것은 제가 다시 여쭤볼게요.', menu ? { menu } : {});
 
 /**
- * 일 하나를 맡기기까지의 대화. from: 처음 메뉴(first) · 일을 마친 뒤의 메뉴(next) · 결과의 버튼을 눌러 이어 온 말.
+ * 일 하나를 맡기기까지의 대화. from: 처음 메뉴(first) · 결과의 버튼을 눌러 이어 온 말.
  * change는 확인 전표를 한 번 고친 말들(고치기 전 전표의 묶음과 함께), what은 전표에 적을 일의 이름
  */
-export function hand(flow: Flow, from: 'first' | 'next' | NewMessage[], turns: Turn[], groups: Group[], more: { change?: [Group[], Turn[]]; what?: string } = {}): NewMessage[] {
+export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], groups: Group[], more: { change?: [Group[], Turn[]]; what?: string } = {}): NewMessage[] {
   const f = FLOWS[flow], stages = [...f.stages, '확인'], last = stages.length - 1;
   const slip = (what: string, gs: Group[], on: '맡기기' | '변경') => stylist(`${f.room}에 ${eul(what)} 맡겨 드릴게요. 이대로 괜찮으세요?`, {
     rows: gs.flatMap(g => g[1]), groups: gs, step: 'confirm', stages: marks(stages, last), picks: { opts: ['맡기기', '변경'], on: [on] },
   });
   const talk = (ts: Turn[]) => ts.flatMap(t => [
-    stylist(t.ask, { stages: marks(stages, t.stage), ...(t.pick ? { picks: { opts: t.pick[0], on: [t.pick[1]] } } : {}) }), mine(t.me, t.attach), ...(t.after ? [stylist(t.after)] : []),
+    stylist(t.ask, { stages: marks(stages, t.stage), ...(t.pick ? { picks: { opts: t.pick[0], on: [t.pick[1]] } } : {}) }), mine(t.me, t.attach),
   ]);
   return [
-    ...(from === 'first' ? [greeting(flow), mine(`${f.label} 부탁드려요.`)] : from === 'next' ? [stylist('다음엔 무엇을 도와드릴까요?', { menu: flow }), mine(`${f.label} 부탁드려요.`)] : from),
+    ...(from === 'first' ? [greeting(flow), mine(`${f.label} 부탁드려요.`)] : from),
     // 물을 단계가 셋 이상 남았을 때만 단계를 미리 알린다
     ...(turns.length && stages.length - turns[0].stage > 2 ? [stylist(`${f.label}${closed(f.label) ? '은' : '는'} ${stages.length}단계로 여쭤볼게요.\n${stages.map((s, k) => `${NO[k]} ${s}`).join(' → ')} 순서예요.`)] : []),
     ...talk(turns),
@@ -60,20 +62,18 @@ export function hand(flow: Flow, from: 'first' | 'next' | NewMessage[], turns: T
 const note = (stage: number, ask: string, said?: string): Turn => ({ stage, ask, pick: [['있어요', '없어요'], said ? '있어요' : '없어요'], me: said ?? '요청 사항은 없어요.' });
 const noteGroup = (said?: string): Group => ['요청 사항', [['요청 사항', said ?? '없어요']]];
 
-/** 코디 추천. day가 없으면 「그냥 구경」이다. base는 Styling room에 담아 둔 옷 */
-export function askOutfit(from: 'first' | 'next' | NewMessage[], o: { day?: { date: string; plan: string; place: string }; base: number[]; fill: Fill; note?: string; again?: boolean }): NewMessage[] {
-  const purposes = ['그냥 구경', '입을 날이 있어요'];
+/** 입을 날이 있는 코디 추천. base는 Styling room에 담아 둔 옷 */
+export function askOutfit(from: 'first' | NewMessage[], o: { day: { date: string; plan: string; place: string }; base: number[]; fill: Fill; note?: string; again?: boolean }): NewMessage[] {
   const turns: Turn[] = [
-    { stage: 0, ask: '어떤 코디인가요? 그냥 구경하시면 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.', pick: [purposes, purposes[o.day ? 1 : 0]], me: o.day ? '입을 날이 있어요.' : '그냥 구경할게요.',
-      ...(o.day ? {} : { after: '그냥 구경하시는 코디라 입을 자리는 묻지 않고 넘어갈게요. 어울리는 조합만 보여 드릴게요.' }) },
-    ...(o.day ? [{ stage: 0, ask: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.', me: `${o.day.date} · 달력 일정 1개 · ${o.day.place}` }] : []),
+    { stage: 0, ask: '어떤 코디인가요? 그냥 구경하시면 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.', pick: [['그냥 구경', '입을 날이 있어요'], '입을 날이 있어요'], me: '입을 날이 있어요.' },
+    { stage: 0, ask: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.', me: `${o.day.date} · 달력 일정 1개 · ${o.day.place}` },
     { stage: 1, ask: '담아 두신 옷이 오른쪽에 있어요. 이 옷을 꼭 넣으시려면 「이대로 정할게요」를 눌러 주세요. 다른 옷은 옷장에서 더 담거나 빼실 수 있어요.', pick: [['옷장에서 고르기', '이대로 정할게요'], '이대로 정할게요'], me: 'Styling room에 담은 옷을 넣어 주세요.', attach: [{ kind: 'look', label: 'Styling room', ids: o.base }] },
     { stage: 1, ask: '넣을 옷 말고 나머지 자리도 채워 드릴까요?', pick: [['채우지 않기', '채우기'], '채우기'], me: '채우기' },
     { stage: 1, ask: '나머지 자리는 무엇으로 채울까요? 「안 입던 옷」은 갤러리에도 최근 추천에도 없던 옷부터 골라 드리고, 「없는 옷」은 옷장에 없는 옷을 글자로 제안해 드려요.', pick: [(['wardrobe', 'fresh', 'mixed'] as const).map(fillLabel), fillLabel(o.fill)], me: fillLabel(o.fill) },
     note(2, '스타일링 아틀리에에 요청하실 점이 있으세요?', o.note),
   ];
   return hand('atelier', from, o.again ? [] : turns, [
-    ['조건', o.day ? [['용도', '입을 날 있음'], ['날짜', o.day.date], ['일정', o.day.plan], ['장소', o.day.place]] : [['용도', '그냥 구경']]],
+    ['조건', [['용도', '입을 날 있음'], ['날짜', o.day.date], ['일정', o.day.plan], ['장소', o.day.place]]],
     ['옷 구성', [['넣을 옷', `Styling room ${o.base.length}벌`], ['채우기', fillLabel(o.fill)]]], noteGroup(o.note),
   ]);
 }
@@ -84,16 +84,23 @@ export function againOutfit(how: '같은' | '다른'): NewMessage[] {
     mine(how === '같은' ? '같은 조건으로 다른 코디를 추천해 주세요.' : '다른 조건으로 코디를 추천해 주세요.')];
 }
 
-/** 착용컷. room이면 Styling room에 담아 둔 옷을 가져오고, 아니면 받은 코디에서 이어 온다 */
-export function askShot(o: { title: string; ids: number[]; opt: ShotOpt; note?: string; room?: boolean; from?: NewMessage[] }): NewMessage[] {
-  const look = o.room ? 'Styling room' : o.title;
-  return hand('studio', o.room ? 'first' : o.from ?? [mine(`「${o.title}」${ro(o.title).slice(o.title.length)} 착용컷을 만들어 주세요.`)], [
-    ...(o.room ? [{ stage: 0, ask: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.', pick: [['갤러리에서 고르기', 'Styling room에서 가져오기', '코디 만들기'], 'Styling room에서 가져오기'] as Turn['pick'],
-      me: 'Styling room에 담아 둔 옷으로 찍어 주세요.', attach: [{ kind: 'look' as const, label: look, ids: o.ids }] }] : []),
+/** 착용컷. 갤러리에 담은 코디(title)나 Styling room에 담아 둔 옷으로 찍는다 */
+export function askShot(o: { title?: string; ids: number[]; opt: ShotOpt; note?: string }): NewMessage[] {
+  const label = o.title ?? 'Styling room', look: Attach[] = [{ kind: 'look', label, ids: o.ids }];
+  return hand('studio', 'first', [
+    { stage: 0, ask: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.', pick: [['갤러리에서 고르기', 'Styling room에서 가져오기', '코디 만들기'], o.title ? '갤러리에서 고르기' : 'Styling room에서 가져오기'],
+      ...(o.title ? { me: '갤러리에서 고를게요.' } : { me: 'Styling room에 담아 둔 옷으로 찍어 주세요.', attach: look }) },
+    ...(o.title ? [{ stage: 0, ask: '갤러리에서 코디를 골라 주세요.', me: `갤러리의 「${o.title}」${ro(o.title)} 찍어 주세요.`, attach: look }] : []),
     { stage: 1, ask: '어떻게 찍어 드릴까요? 촬영 배경과 모델을 골라 주세요.', me: shotSum(o.opt) },
     note(2, '포토 스튜디오에 요청하실 점이 있으세요?', o.note),
-  ], [['옷 구성', [['입힐 코디', look]]], ['촬영 조건', shotRows(o.opt), shotTabs(o.opt)], noteGroup(o.note)]);
+  ], [['옷 구성', [['입힐 코디', label]]], ['촬영 조건', shotRows(o.opt), shotTabs(o.opt)], noteGroup(o.note)]);
 }
+
+/** 착용컷 수정: 갤러리의 착용컷에서 고칠 점만 반영한다 */
+export const askShotFix = (title: string, src: string, fix: string) => hand('shotfix', 'first', [
+  { stage: 0, ask: '어떤 착용컷을 고쳐 드릴까요? 이 상담에서 받은 착용컷이나 갤러리의 착용컷에서 골라 주세요.', me: '이 착용컷을 고쳐 주세요.', attach: [{ kind: 'photo', label: title, src }] },
+  { stage: 1, ask: '어떤 점을 고쳐 드릴까요? 고칠 점만 반영하고 자세 · 배경 · 옷은 그대로 둘게요.', me: fix },
+], [['고칠 착용컷', [['고칠 착용컷', title]]], ['고칠 점', [['고칠 점', fix]]]]);
 
 /** 코디 평가: Styling room에 직접 담은 옷을 보인다 */
 export const askCritique = (ids: number[], said: string) => hand('critique', 'first', [
@@ -102,7 +109,7 @@ export const askCritique = (ids: number[], said: string) => hand('critique', 'fi
 ], [['옷 구성', [['평가할 코디', 'Styling room']]], ['궁금한 점', [['궁금한 점', said]]]]);
 
 /** 착용컷 비교 */
-export const askVersus = (titles: string[], said: string) => hand('versus', 'next', [
+export const askVersus = (titles: string[], said: string) => hand('versus', 'first', [
   { stage: 0, ask: '어떤 착용컷을 비교해 드릴까요? 두세 장 골라 주세요.', me: `착용컷 ${titles.length}장을 비교해 주세요.` },
   note(1, '더 전하실 말씀이 있으세요? 입으실 자리나 궁금한 점을 알려 주시면 그것부터 봐 드려요.', said),
 ], [['비교할 착용컷', [['비교할 착용컷', titles.join(' · ')]]], noteGroup(said)]);
@@ -147,6 +154,18 @@ export const askRepair = (id: number, name: string, src: string, said: string) =
   { stage: 0, ask: '어떤 옷을 손봐 드릴까요?', pick: [['내 옷에서 고르기', '다른 요청'], '내 옷에서 고르기'], me: '', attach: [{ kind: 'item', label: name, src, id }] },
   { stage: 1, ask: '어떤 점을 고쳐 드릴까요? 편하게 적어 주세요.', me: said },
 ], [['고칠 옷', [['고칠 옷', name]]], ['고칠 점', [['고칠 점', said]]]]);
+
+/** 옷 정보 수정: 맡기지 않고 서식에서 고친 뒤 확인을 받아 바로 반영한다 */
+export function editInfo(id: number, name: string, src: string, rows: Row[]): NewMessage[] {
+  const steps = [...FLOWS.details.stages, '확인'];
+  return [
+    greeting('details'), mine(`${FLOWS.details.label} 부탁드려요.`),
+    stylist('어떤 옷의 정보를 고칠까요?', { stages: marks(steps, 0), picks: { opts: ['내 옷에서 고르기', '다른 요청'], on: ['내 옷에서 고르기'] } }), mine('', [{ kind: 'item', label: name, src, id }]),
+    stylist(`「${name}」의 정보를 고쳐 주세요. 고치신 내용을 한 번 보여 드린 뒤에 옷장에 반영할게요.`, { stages: marks(steps, 1) }), mine('이렇게 고쳐 주세요.'),
+    stylist('이렇게 고칠까요? 반영하면 옷장에도 바로 보여요.', { stages: marks(steps, 2), rows }), mine('옷장에 반영해 주세요.'),
+    stylist(`「${name}」의 정보를 이렇게 바꿔 두었어요. 옷장에도 바로 보여요.`, { rows }),
+  ];
+}
 
 /** 받은 상품컷 · 착용컷 아래의 「다시 맡기기」: 받은 사진에서 이어서 고친다. 맡기면 이 전표가 의뢰서가 된다 */
 export function redo(of: '상품컷' | '착용컷', fix: string): NewMessage[] {
