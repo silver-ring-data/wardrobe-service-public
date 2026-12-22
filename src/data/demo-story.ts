@@ -122,7 +122,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
 
   // A. 출근룩 「새 직장에서의 첫 달」
   {
-    const c = open('출근복이 딱딱해 보여요', -30, '20:10');
+    const c = open('출근복 고민 상담', -30, '20:10');
     const question = '곧 새 직장에 나가요. 출근복이 검정뿐이라 딱딱해 보여요. 딱 붙는 옷은 불편해요.';
     c.job('question', 0, 1, { question }, {
       answer: '검정은 그대로 두고, 얼굴 가까이에 밝은 색을 하나만 더하시면 인상이 훨씬 부드러워져요.',
@@ -132,7 +132,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     }, { said: [greeting(), mine(question)] });
   }
   {
-    const c = open('출근 전에 옷장 점검', -29, '19:30');
+    const c = open('출근 옷장 점검', -29, '19:30');
     const then = items.filter(x => !BOUGHT_LATER.some(k => id(k) === x.id));
     const question = '새 직장에 입고 갈 옷이 충분한지 봐 주세요';
     c.job('question', 0, 4, { mode: 'checkup', use: '출근 · 일', question, summary: checkupSummary(computeInsights(then, []), '') }, {
@@ -153,7 +153,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     ] }, { said: askOutfit([mine('옷장 점검을 바탕으로 코디 추천해 주세요.')], { base: [id('top-shirt-sky')], fill: 'fresh', note: request }) });
   }
   {
-    const c = open('트렌치코트와 크롭 가디건 비교', -27, '21:05');
+    const c = open('트렌치코트 · 가디건 구매 상담', -27, '21:05');
     const memo = '출근할 때 걸칠 밝은 겉옷을 찾아요. 하나만 산다면 어느 쪽이 나을까요?';
     const no = c.job('compare', 0, 7, { candidates: [{ name: '베이지 트렌치코트' }, { name: '연회색 크롭 가디건' }], images: [cut('outer-trench-beige'), cut('outer-cardigan-crop-gray')], memo }, {
       pick: 0, headline: '트렌치코트를 먼저 들이시는 것을 권해 드려요', reason: `비어 있던 밝은 긴 겉옷 자리를 채워 줘요. ${it('top-shirt-sky')} · ${it('bottom-slacks-cream')}와 바로 입으실 수 있어요.`,
@@ -169,7 +169,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     });
   }
   {
-    const c = open('베이지 트렌치코트 추가', -24, '20:40');
+    const c = open('트렌치코트 옷 추가', -24, '20:40');
     const trench = every.find(x => x.id === id('outer-trench-beige'))!, { subtype, ...attrs } = trench.attrs;
     const done = { clothes_id: trench.id, seg: trench.seg, subtype, name: trench.name, option: '베이지 / M', image: trench.src!, applied: true, attrs: { ...attrs, purchase_size: 'M' }, owner_keys: ['option', 'purchase_size'] };
     const memo = '벨트까지 한 벌이에요', fix = '벨트를 앞에서 묶은 모습으로 해 주세요';
@@ -178,10 +178,10 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
       ...(shots.trenchBefore ? { past: [{ at: c.at(7), again: c.at(10), failed: false, how: 'continue', fix, result: { ...done, image: shots.trenchBefore, applied: false } }] } : {}),
     }, done, { said: askAdd(trench.name, cut('outer-trench-beige'), [['색상 · 사이즈', '베이지 / M'], ['구매 사이즈', 'M']], memo) });
     if (shots.trenchBefore) c.talk(9, redo('상품컷', fix));
-    c.talk(20, [mine('정보를 고칠게요.'), stylist('고칠 정보를 적어 주세요.'), mine('정보를 고쳤어요.'), stylist('이렇게 고쳐 두었어요. 이어서 정해 주세요.', { rows: [['구매 사이즈', 'S']] })]);
+    c.talk(20, [mine('정보를 고칠게요.'), stylist('고칠 정보를 적어 주세요.'), mine('정보를 고쳤어요.'), stylist('이렇게 고쳐 두었어요. 이어서 정해 주세요.', { rows: [['구매 사이즈', 'S']] }), mine('구매한 옷으로 진열해 주세요.'), stylist('구매한 옷으로 진열해 두었어요.')]);
   }
   {
-    const c = open('첫 출근 코디', -20, '19:50');
+    const c = open('첫 출근 코디 추천', -20, '19:50');
     const wish = '첫 출근이라 단정하지만 딱딱하지 않게 부탁드려요', base = [id('top-shirt-sky')], day = wearOn(DAY.firstWork);
     const ask = { request: wish, base_ids: base, fill: 'wardrobe' };
     c.job('outfit', 0, 6, ask, { looks: [
@@ -207,7 +207,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     }
   }
   if (shots.office && shots.officeTrench) {
-    const c = open('겉옷만 바꿔 비교', -18, '21:15');
+    const c = open('출근룩 착용컷 비교', -18, '21:15');
     const opt = { ...face, background: 'studio' }, memo = '첫 출근 코디에서 겉옷만 트렌치코트로 바꿨어요', question = '회의가 있는 날에 입을 거예요. 부드러워 보이는 쪽이 좋아요';
     const no = c.job('look_image', 0, 11, { ...opt, title: '트렌치코트 출근', item_ids: wear('officeTrench'), memo }, {
       image: shots.officeTrench, item_ids: wear('officeTrench'), comment: '다른 옷은 그대로 두고 겉옷만 트렌치코트로 바꿨어요.', look_id: LOOK.officeTrench,
@@ -227,7 +227,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
 
   // B. 데이트룩 「꾸민 티 안 나게」
   {
-    const c = open('꾸민 티 안 나는 데이트', -12, '22:00');
+    const c = open('데이트룩 고민 상담', -12, '22:00');
     const question = '곧 데이트가 있는데 꾸민 티가 나는 건 싫어요. 그래도 단정하고 여리여리해 보이면 좋겠어요.';
     c.job('question', 0, 1, { question }, {
       answer: '위는 짧고 가볍게, 아래는 넉넉하게 맞추시면 애쓴 느낌 없이 여리해 보여요.',
@@ -236,7 +236,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     }, { said: [greeting(), mine(question)] });
   }
   {
-    const c = open('검정 발레 플랫 구매 상담', -10, '20:20');
+    const c = open('발레 플랫 구매 상담', -10, '20:20');
     const flat = { name: '검정 발레 플랫', seg: 'heels', subtype: '플랫' };
     const first = { verdict: 'think', headline: '조금 더 생각해 보셔도 좋아요', reason: `굽이 낮은 검정 가죽 신발로는 ${it('shoes-loafer-black')}가 이미 있어요. 입으실 옷도 많이 겹쳐요.` };
     const memo = '데이트할 때 신고 싶어요';
@@ -252,7 +252,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     c.talk(16, [mine('이번에는 안 살게요.'), stylist('알겠어요. 구매 의견은 「받은 결과」에서 다시 보실 수 있어요.')]);
   }
   {
-    const c = open('카페 데이트 코디', -8, '19:15');
+    const c = open('카페 데이트 코디 추천', -8, '19:15');
     const first = '새로 산 크롭 가디건을 입고 싶어요. 꾸민 티가 나지 않게 부탁드려요', then = '많이 걸을 거라 굽이 낮은 신발로 바꿔 주세요';
     const base = ['outer-cardigan-crop-gray', 'bottom-denim-wide-light'].map(id), day = wearOn(DAY.cafe);
     c.job('outfit', 0, 6, { request: first, base_ids: base, fill: 'wardrobe' }, { looks: [
@@ -288,7 +288,7 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     if (shots.walk) c.job('look_image', 8, 12, { ...opt, title: '전시 데이트', item_ids: wear('walk') }, { image: shots.walk, item_ids: wear('walk'), comment: '스커트가 움직이는 모습이 보이게 걷는 순간을 담았어요.', look_id: LOOK.walk }, { said: askShot({ title: '전시 데이트', ids: wear('walk'), opt, from: [mine('이 코디로 착용컷을 만들어 주세요.', [{ kind: 'look', label: 'Styling room', ids: wear('walk') }])] }) });
   }
   {
-    const c = open('기념일 저녁 코디', -1, '19:00');
+    const c = open('기념일 저녁 코디 추천', -1, '19:00');
     const wish = '이날만은 조금 차려입고 싶어요', base = [id('dress-midi-black')];
     c.job('outfit', 0, 6, { request: wish, base_ids: base, fill: 'wardrobe' }, { looks: [
       { title: '버건디 하나로 힘을 준 저녁', best: true, item_ids: wear('dinner'), reason: '검정으로 맞추고 가방만 버건디로 골랐어요. 코트는 어깨에 걸쳐 주세요.',
@@ -301,10 +301,11 @@ export function demoStory(base: string, today = todayKst(), shots: Record<keyof 
     if (shots.dinner) c.talk(24, hung(DAY.dinner));
   }
   {
-    const c = open('하늘색 셔츠 원피스 수선', -1, '21:30');
+    const c = open('셔츠 원피스 옷 수선', -1, '21:30');
     const dress = every.find(x => x.id === id('dress-shirt-sky'))!, { subtype, ...attrs } = dress.attrs;
     const memo = '치맛단의 구김을 펴 주세요';
     c.job('pressing', 0, 8, { mode: 'repair', clothes_id: dress.id, name: dress.name, seg: dress.seg, subtype, attrs, memo }, { clothes_id: dress.id, mode: 'repair', seg: dress.seg, name: dress.name, image: dress.src!, applied: true }, { said: askRepair(dress.id, dress.name, dress.src!, memo) });
+    c.talk(11, [mine('수선한 상품컷으로 바꿔 주세요.'), stylist('옷장의 상품컷을 바꿔 두었어요.')]);
   }
 
   const memo = (d: number, text: string) => ({ text, at: dateOf(d) });

@@ -2149,9 +2149,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
    * 상품컷 결과 처리: apply 구매한 옷으로 진열(구매함 · 수선 바꾸기) · hold 찜한 옷으로 진열(구매 안 함).
    * 처리하면 버튼을 바꾸지 않고 말풍선을 하나 더 띄운다. 리허설 · 예시는 결과만 바꾼다
    */
-  const SHELVED = { hold: '옷장의 「찜한 옷」에 담아 두었어요.', apply: '구매한 옷으로 진열해 두었어요.' };
-  const finishProduct = async (at: number, job: number | undefined, how: 'apply' | 'hold') => {
-    const text = SHELVED[how];
+  const SHELVED = { hold: '옷장의 「찜한 옷」에 담아 두었어요.', apply: '구매한 옷으로 진열해 두었어요.', repair: '옷장의 상품컷을 바꿔 두었어요.' };
+  const finishProduct = async (at: number, job: number | undefined, how: 'apply' | 'hold', repair = false) => {
+    const text = SHELVED[repair ? 'repair' : how];
     if (live && job) {
       setHanding({});
       const r = await (how === 'hold' ? holdPressingJob(job) : applyPressingJob(job)).catch(() => ({ ok: false as const, error: '일을 마치지 못했어요. 잠시 뒤에 다시 부탁드려요.' }));
@@ -2344,7 +2344,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         const at = posOf(m);
         // 수선 결과는 지금 상품컷을 바꾸기만 한다. 새 옷은 진열 · 찜을 바로 고른다(작업을 마친 뒤 구매 여부를 되묻지 않는다)
         if (r.repair) return [
-          { label: '수선한 상품컷으로 바꾸기', run: () => finishProduct(at, job, 'apply') },
+          { label: '수선한 상품컷으로 바꾸기', run: () => { iSaid('수선한 상품컷으로 바꿔 주세요.'); void finishProduct(at, job, 'apply', true); } },
           { label: '다시 맡기기', run: () => askAfter({ kind: 'redo', job, at }, '어느 사진을 고칠까요? 원본 사진에서 새로 고치거나, 수선한 사진에서 이어서 고칠 수 있어요.', '수선을 다시 맡길게요.', redoStages(0)) },
         ];
         return [
