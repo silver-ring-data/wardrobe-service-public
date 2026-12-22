@@ -1207,11 +1207,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const openChat = useCallback(() => { setChatOpen(true); setTimeout(() => { textRef.current?.focus({ preventScroll: true }); showLatest(); }, 0); }, [showLatest]);
   /** 받은 결과에서 다른 상담의 결과를 눌렀을 때, 그 상담을 연 뒤 내려앉을 말 번호 */
   const landAt = useRef<number | null>(null);
+  /** 시연용으로 보는 상담은 새 답장이 오지 않으므로, 맡기는 과정을 처음부터 읽게 첫 말에서 연다 */
+  const fromTop = !!live && !live.status?.owner;
   useLayoutEffect(() => {
     const el = feed.current;
     if (!el) return;
-    pinned.current = true;
-    el.scrollTop = goal.current = anchorTop(el);
+    pinned.current = !fromTop;
+    el.scrollTop = goal.current = fromTop ? 0 : anchorTop(el);
     slideEnd.current = 0;
     const land = landAt.current;
     landAt.current = null;
@@ -1227,7 +1229,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     // 사용자가 직접 움직이면(휠 · 터치 · 스크롤바 · 키, 위아래 모두) 풀고, 맨 아래까지 내려오면 다시 붙인다.
     // 답장 자리 근처에서 다시 붙이면 아래로 내려 보던 중에 사진이 떠 그 자리로 끌려 올라가므로 맨 아래만 본다.
     // scroll 이벤트만으로 풀지 않는 것은 높이가 늘어난 직후의 이벤트에 잘못 풀리기 때문이다
-    const onScroll = () => { if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = true; };
+    const onScroll = () => { if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = !fromTop; };
     const unpin = () => { pinned.current = false; };
     const onWheel = (e: WheelEvent) => { if (e.deltaY !== 0) unpin(); };
     const onKey = (e: KeyboardEvent) => { if (!(e.target as HTMLElement).closest('input, textarea, select') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) unpin(); };
@@ -1249,7 +1251,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       ro.disconnect(); kids.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel);
       el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', unpin);
     };
-  }, [openId, slideTo]);
+  }, [openId, slideTo, fromTop]);
   // 같은 상담에 새 말이 붙으면 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다).
   // 「답장을 쓰고 있어요」가 답장으로, 의뢰서가 결과로 그 자리에서 바뀌면 말 수는 그대로이므로 마지막 말의 모양도 함께 본다.
   // 이때는 그 말풍선이 보이는 동안만 옮긴다 (위로 올려 지난 말을 읽는 중이면 끌어내리지 않는다)
