@@ -900,8 +900,9 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 착용컷 결과는 갤러리 지면처럼 [착용컷 | 입은 옷 크레딧], 아래 줄에 요청 사항(촬영 조건 · 전할 말)을 둔다 (2026-12-17 주인) */
 .photo-look { display: grid; grid-template-columns: 354px 246px; grid-template-rows: 472px auto; gap: 10px 18px; background: var(--paper); padding: 10px; }
 .photo-look > .shot-img, .cand-cols > li.shot-cand > img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: contain; object-position: 50% 100%; background: var(--white); }
-/* 검수: 고칠 점이 길면 사진 아래로 늘어난다 */
+/* 검수: 사진은 결과와 같은 자리에 두고, 고칠 점은 사진 아래 줄에 말풍선 폭 그대로 둔다 (2026-12-22 주인) */
 .tiles-set[data-tone=review] .photo-look { grid-template-rows: auto; align-items: start; }
+.tiles-set[data-tone=review] .photo-look > .press-step { grid-column: 1 / -1; }
 /* 첫 줄은 착용컷 높이(354 × 4/3)로 정해 두고, 오른쪽 옷 목록이 넘치면 그 안에서 스크롤한다 */
 .shot-side { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .photo-look .shot-title { margin: 0 0 10px; display: flex; align-items: center; gap: 8px; font-size: 15px; line-height: 1.4; }

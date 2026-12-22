@@ -410,7 +410,7 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
   const [own, setOwn] = useState('');
   const fix = [...last.problems.filter((_, i) => picked[i]), ...own.split('\n').map(l => l.trim()).filter(Boolean)].join('\n');
   return (
-    // 완성된 결과와 같은 배치 · 크기다: 착용컷은 [사진 | 고칠 점], 상품컷은 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-19).
+    // 완성된 결과와 같은 배치 · 크기다: 착용컷 · 상품컷 모두 사진 → 고칠 점을 한 줄씩 쌓는다 (2026-12-22).
     // 결정하는 자리라 확인 전표처럼 버튼을 말풍선 안에 둔다 (점선 「다음에 할 일」만 말풍선 밖)
     <Tiles tone="review" title={<><b>{r.title}</b><em className="review-mark">{r.used ? '그대로 씀' : r.redone ? '다시 맡김' : r.ended ? '그만둠' : '확인 필요'}</em></>}
       below={!r.redone && !r.ended && <div className="quick" data-act="review">
