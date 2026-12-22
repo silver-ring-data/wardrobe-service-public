@@ -46,8 +46,8 @@ export type DemoStory = {
   card: CardProfile; consults: ConsultView[]; jobs: AiJob[];
 };
 
-/** 이야기의 오늘(한국 날짜). 언제 들어와도 달력에 12월 한 달의 일정과 룩이 다 보이게 고정한다. 앞으로 -17일부터 +6일까지 쓴다 */
-export const DEMO_TODAY = '2026-12-22';
+/** 이야기의 오늘(한국 날짜). 언제 들어와도 달력에 11월 한 달의 일정과 룩이 다 보이게 고정한다. 앞으로 -17일부터 +6일까지 쓴다 */
+export const DEMO_TODAY = '2026-11-24';
 
 /** base: 샘플 옷 사진이 있는 자리의 주소. today: 이야기의 오늘 */
 export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof typeof SHOTS, string> = SHOTS): DemoStory {

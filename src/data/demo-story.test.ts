@@ -55,7 +55,7 @@ for (const [label, shots] of [['사진이 모두 있을 때', photos], ['사진�
   });
 }
 
-test('달력의 일정과 룩은 모두 12월에 있다', () => {
+test('달력의 일정과 룩은 모두 11월에 있다', () => {
   const { plans, days } = demoStory('/samples/', DEMO_TODAY, photos);
-  assert.deepEqual([...Object.keys(plans), ...Object.keys(days)].filter(d => !d.startsWith('2026-12-')), []);
+  assert.deepEqual([...Object.keys(plans), ...Object.keys(days)].filter(d => !d.startsWith('2026-11-')), []);
 });
