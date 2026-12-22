@@ -24,7 +24,8 @@ dialog{border:1px solid var(--line);padding:32px;background:var(--paper);color:v
 ::view-transition-old(.page-out){animation:page-out .18s ease-in both}
 ::view-transition-new(.page-in){animation:page-in .32s cubic-bezier(.2,.7,.2,1) both}
 /* 층 이동(PageFade의 floor-up · floor-down): 옷장의 층 이동(catalog-grid.css의 data-floor-move)과 같은 거리 · 시간이다.
-   올라가면 새 층이 위에서 내려오고 있던 층은 아래로 빠진다. 상단 메뉴는 움직이는 화면 위에 그대로 둔다 */
+   올라가면 새 층이 위에서 내려오고 있던 층은 아래로 빠진다. 상단 메뉴는 움직이는 화면 위에 그대로 둔다.
+   위아래로 움직이는 것은 본문뿐이다(2026-12-23 주인): 옷장의 탭 · 도구 줄은 제자리에서 흐려졌다 나타나고, 양옆의 서랍 · 목록 · 카드는 그쪽 옆에서 드나든다 */
 .topbar{view-transition-name:site-header}
 ::view-transition-group(site-header){z-index:1;animation:none}
 ::view-transition-old(site-header){display:none}
@@ -40,6 +41,29 @@ dialog{border:1px solid var(--line);padding:32px;background:var(--paper);color:v
 ::view-transition-new(.floor-arrive){animation:none}
 :root[data-page-move=up]::view-transition-new(.floor-arrive){animation:floor-in-up .7s cubic-bezier(.2,.7,.2,1) both}
 :root[data-page-move=down]::view-transition-new(.floor-arrive){animation:floor-in-down .7s cubic-bezier(.2,.7,.2,1) both}
+/* 본문과 따로 움직일 조각. 층을 옮기는 동안에만 이름을 붙인다 */
+:root[data-page-move] #store-content{view-transition-name:floor-scene}
+:root[data-page-move] .building-layout .boutique-controls{view-transition-name:floor-tools;view-transition-class:tools}
+:root[data-page-move] .building-intake{view-transition-name:side-intake;view-transition-class:side-right}
+:root[data-page-move] .building-layout[data-styling-open=true]>.styling-panel{view-transition-name:side-drawer;view-transition-class:side-right}
+:root[data-page-move] .building-layout .styling-toggle{view-transition-name:side-drawer-tab;view-transition-class:side-right}
+:root[data-page-move] .consult-final .desk-left{view-transition-name:side-list;view-transition-class:side-left}
+:root[data-page-move] .consult-final .client-desk{view-transition-name:side-card;view-transition-class:side-right}
+:root[data-page-move] .consult-final .drawer-dock{view-transition-name:side-dock-tab;view-transition-class:side-right}
+:root[data-page-move] .consult-final[data-dock] .coord-dock{view-transition-name:side-dock;view-transition-class:side-right}
+:root[data-page-move=up]::view-transition-new(floor-scene){animation:floor-in-up .7s cubic-bezier(.45,0,.2,1) both}
+:root[data-page-move=down]::view-transition-new(floor-scene){animation:floor-in-down .7s cubic-bezier(.45,0,.2,1) both}
+:root[data-page-move=up]::view-transition-old(floor-scene){animation:floor-out-up .7s cubic-bezier(.45,0,.2,1) both}
+:root[data-page-move=down]::view-transition-old(floor-scene){animation:floor-out-down .7s cubic-bezier(.45,0,.2,1) both}
+::view-transition-new(.tools){animation:page-out .4s .3s ease-out reverse both}
+::view-transition-old(.tools){animation:page-out .25s ease-in both}
+::view-transition-new(.side-right){animation:side-right .7s cubic-bezier(.8,0,.55,1) reverse both}
+::view-transition-old(.side-right){animation:side-right .5s cubic-bezier(.45,0,.8,.6) both}
+::view-transition-new(.side-left){animation:side-left .7s cubic-bezier(.8,0,.55,1) reverse both}
+::view-transition-old(.side-left){animation:side-left .5s cubic-bezier(.45,0,.8,.6) both}
+:root:has(.route-loading)::view-transition-old(floor-scene),:root:has(.route-loading)::view-transition-old(.side-right),:root:has(.route-loading)::view-transition-old(.side-left){animation-duration:.35s;animation-timing-function:cubic-bezier(.45,0,.8,.6)}
+@keyframes side-right{to{transform:translateX(480px)}}
+@keyframes side-left{to{transform:translateX(-300px)}}
 @keyframes floor-in-up{from{opacity:0;transform:translateY(-120px)}}
 @keyframes floor-in-down{from{opacity:0;transform:translateY(120px)}}
 @keyframes floor-out-up{to{opacity:0;transform:translateY(120px)}}
@@ -116,7 +140,6 @@ body[data-floor="4"] .interior-room .empty{color:#e2d2bd}
 }
 @media(prefers-reduced-motion:reduce){.interior-toolbar,.styling-bar.styling-panel{transition:none;transform:none}}
 html{view-transition-name:none}
-#store-content{view-transition-name:floor-scene}
 .styling-bar.styling-panel{height:260px;min-height:260px;max-height:300px;padding-top:20px;padding-bottom:18px}
 .styling-bar .selected-list{flex-wrap:nowrap;gap:16px;overflow-x:auto;overflow-y:hidden;margin-top:16px;padding:9px 7px 8px 0;min-height:190px}
 .styling-bar .selected-list li{flex:0 0 132px;width:132px;height:166px;padding:5px 6px 10px}

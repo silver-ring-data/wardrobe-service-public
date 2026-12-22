@@ -11,7 +11,7 @@ export const FLOOR_UP = ['floor-up'], FLOOR_DOWN = ['floor-down'];
 
 /**
  * 데이터를 기다린 뒤 나타나는 본문. 「여는 중」 화면의 Suspense 안쪽을 감싼다.
- * 층을 옮길 때는 빈 「여는 중」 화면이 아니라 준비된 새 층이 통째로 움직이며 들어온다 (방향은 SiteHeader가 html의 data-page-move에 적는다)
+ * 층을 옮길 때는 빈 「여는 중」 화면이 아니라 준비된 새 층이 움직이며 들어온다. 도구 줄과 양옆 조각은 boutique.css에서 따로 움직인다 (방향은 SiteHeader가 html의 data-page-move에 적는다)
  */
 export function PageArrive({ children }: { children: ReactNode }) {
   return <ViewTransition enter="floor-arrive" default="none">{children}</ViewTransition>;
