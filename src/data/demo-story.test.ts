@@ -19,12 +19,27 @@ test('첫 출근은 월요일이다', () => {
 
 for (const [label, shots] of [['사진이 모두 있을 때', photos], ['사진이 하나도 없을 때', none]] as const) {
   const s = demoStory('/samples/', TODAY, shots);
-  const owned = new Set(s.items.map(x => x.id)), looks = new Set(s.looks.map(l => l.id)), text = JSON.stringify(s.jobs);
+  const owned = new Set(s.items.map(x => x.id)), looks = new Set(s.looks.map(l => l.id)), text = JSON.stringify(s.jobs), talks = JSON.stringify(s.consults);
 
   test(`${label}: 이야기에 나오는 옷은 모두 옷장에 있다`, () => {
     const used = [...s.looks.flatMap(l => l.item_ids), ...markedIds(text), ...[...text.matchAll(/"(?:item_ids|base_ids|pair_ids|not_dup)":\[([\d,]*)\]/g)].flatMap(m => m[1].split(',').filter(Boolean).map(Number))];
     assert.ok(used.length > 50);
     assert.deepEqual(used.filter(x => !owned.has(x)), []);
+  });
+  test(`${label}: 일마다 맡기는 과정이 먼저 남아 있다`, () => {
+    const all = s.consults.flatMap(c => c.messages);
+    for (const j of s.jobs) {
+      const own = all.filter(m => m.job_id === j.id), input = j.input as Record<string, unknown>;
+      // 이의와 이어 묻는 말은 의뢰 글이 그대로 내 말로 보인다
+      if (!own.length) { assert.ok(input.appeal ?? input.parent_id, `${j.id} ${j.kind}`); continue; }
+      assert.ok(own.every(m => m.created_at <= j.created_at));
+      if (j.kind === 'question' && !input.mode) assert.equal(own.at(-1)!.text, input.question);
+      else assert.equal((own.at(-1)!.data as { step?: string }).step, 'confirm');
+    }
+    for (const c of s.consults) assert.ok(c.messages.every((m, i) => !i || c.messages[i - 1].created_at <= m.created_at), c.title ?? '');
+    const ids = [...talks.matchAll(/"ids":\[([\d,]*)\]/g)].flatMap(m => m[1].split(',').map(Number));
+    assert.ok(ids.length > 5 && ids.every(x => owned.has(x)));
+    assert.ok(!talks.includes('undefined'));
   });
   test(`${label}: 권 · 표지 · 달력 · 착용컷은 있는 룩만 가리킨다`, () => {
     const used = [...s.showcase, ...s.volumes.flatMap(v => v.look_ids), ...Object.values(s.days).map(d => d.look!), ...[...text.matchAll(/"look_id":"([^"]+)"/g)].map(m => m[1])];

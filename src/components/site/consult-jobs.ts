@@ -14,7 +14,8 @@ import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { Fit } from '@/lib/fits';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
-import { shotRows, shotTabs, type CheckupRow, type CheckupTable, type Dept, type Result, type ShotOpt } from './ConsultParts';
+import type { CheckupRow, CheckupTable, Dept, Result } from './ConsultParts';
+import { shotRows, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');

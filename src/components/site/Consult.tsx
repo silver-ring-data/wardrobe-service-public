@@ -47,7 +47,8 @@ import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, bestLook, CheckupCard, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, bestLook, CheckupCard, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result } from './ConsultParts';
+import { shotRows, shotSum, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
 export type { ProtoItem } from './ConsultParts';
 
