@@ -5,7 +5,7 @@ import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, u
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
 import type { CheckupSummary } from '@/lib/insights';
-import { BACKGROUNDS, BANGS, BODIES, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES, SIDES } from '@/lib/look-options';
+import { BACKGROUNDS, BANGS, BODIES, EXPRESSIONS, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES, SIDES } from '@/lib/look-options';
 import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
 import { LookBoard } from './LookBoard';
@@ -17,6 +17,7 @@ import { attrLabels, stylingFields } from '@/lib/styling-fields';
 import { ATTR_OPTIONS, type OptionKey } from '@/lib/attr-options';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import { cat, type Seg } from '@/lib/wardrobe';
+import { TOUR_FACE, TOUR_SHOT, tellTour, type TourHint } from '@/lib/tour';
 
 export type ProtoItem = { name: string; img: string };
 
@@ -627,7 +628,7 @@ function ProductCard({ r, next }: { r: Extract<Result, { type: 'product' }>; nex
 }
 
 /** 촬영 조건의 실제 값 (requestLookImage에 그대로 넘긴다). 얼굴은 설정의 매장 모델 얼굴을 쓴다 */
-export type ShotOpt = { model: string; body?: string; hair: string; bangs?: string; side?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; pose?: string };
+export type ShotOpt = { model: string; body?: string; hair: string; bangs?: string; side?: string; background: string; background_note?: string; time: string; memo?: string; face?: string; faceStyle?: string; expression?: string; pose?: string };
 
 /**
  * 촬영 조건을 서식의 탭(촬영 배경 · 모델 · 헤어 · 포즈)대로 나눈 채워진 행 [탭, [칸, 값][]] (지난 조건 · 확인 전표 · 착용컷 결과).
@@ -638,7 +639,7 @@ export function shotTabs(o: ShotOpt): [string, [string, string][]][] {
   const manq = o.model === 'mannequin';
   const tabs: [string, [string, string][]][] = [
     ['촬영 배경', [['배경', o.background === 'custom' ? o.background_note ?? '' : label(BACKGROUNDS, o.background)], ['시간대', o.time === 'auto' ? '' : label(SHOT_TIMES, o.time)]]],
-    ['모델', [['얼굴', label(LOOK_MODELS, o.model)], ['얼굴 사진', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''], ['체형', label(BODIES, manq ? 'standard' : o.body ?? 'me')]]],
+    ['모델', [['얼굴', label(LOOK_MODELS, o.model)], ['얼굴 사진', o.model === 'face' && o.faceStyle ? label(FACE_STYLES, o.faceStyle) : ''], ['표정', o.model === 'face' && o.expression ? label(EXPRESSIONS, o.expression) : ''], ['체형', label(BODIES, manq ? 'standard' : o.body ?? 'me')]]],
     ['헤어', manq ? [] : [['헤어', o.hair === 'auto' ? '자동' : label(HAIRS, o.hair).replace(/\s*\(.*\)$/, '')], ['앞머리', o.bangs && o.bangs !== 'auto' ? label(BANGS, o.bangs) : ''], ['옆머리', o.side && o.side !== 'auto' ? label(SIDES, o.side) : '']]],
     ['포즈', manq ? [] : [['포즈', label(POSES, o.pose ?? 'stand')]]],
   ];
@@ -675,9 +676,9 @@ function ShotRow({ title, children }: { title: string; children: React.ReactNode
  * 그림 카드 한 줄 (옷 정보 서식의 모양 카드와 같은 모양). 선화(line)는 마스크로 칠해 테마의 글자색을 따르고, 사진(photo)은 그대로 놓는다.
  * 그림이 없는 선택지(자동 · 직접 적기)는 「선택 안 함」 카드처럼 줄표를 둔다. 괄호 속 풀이는 카드에서 빼고 마우스를 올리면 보인다
  */
-function ShotPics({ title, group, kind, list, value, onPick }: {
+function ShotPics({ title, group, kind, list, value, onPick, here }: {
   title: string; group: ShotGroup; kind: 'line' | 'photo';
-  list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void;
+  list: readonly { key: string; label: string }[]; value: string; onPick: (k: string) => void; here?: string;
 }) {
   return (
     <ShotRow title={title}>
@@ -685,7 +686,7 @@ function ShotPics({ title, group, kind, list, value, onPick }: {
         {list.map(o => {
           const src = shotArt(group, o.key);
           return (
-            <button key={o.key} type="button" role="radio" aria-checked={value === o.key} title={o.label} onClick={() => onPick(o.key)}>
+            <button key={o.key} type="button" role="radio" aria-checked={value === o.key} data-here={here === o.key || undefined} title={o.label} onClick={() => onPick(o.key)}>
               {!src ? <span className="pic" data-empty>–</span> : kind === 'line'
                 ? <span className="pic" style={{ maskImage: `url(${src})`, WebkitMaskImage: `url(${src})` }} />
                 : <img className="pic" src={src} alt="" loading="lazy" />}
@@ -699,13 +700,13 @@ function ShotPics({ title, group, kind, list, value, onPick }: {
 }
 
 /** 글자 선택지 한 줄 (옷 정보 서식의 계절 · 용도 칩과 같은 모양). 하나만 고른다 */
-function ShotChips({ title, name, list, value, onPick, off }: {
-  title: string; name: string; list: readonly { key: string; label: string; disabled?: boolean }[]; value: string; onPick: (k: string) => void; off?: boolean;
+function ShotChips({ title, name, list, value, onPick, off, here }: {
+  title: string; name: string; list: readonly { key: string; label: string; disabled?: boolean }[]; value: string; onPick: (k: string) => void; off?: boolean; here?: string;
 }) {
   return (
     <ShotRow title={title}>
       {list.map(o => (
-        <label key={o.key} className="chip"><input type="radio" name={name} checked={value === o.key} disabled={off || o.disabled} onChange={() => onPick(o.key)} />
+        <label key={o.key} className="chip" data-here={here === o.key || undefined}><input type="radio" name={name} checked={value === o.key} disabled={off || o.disabled} onChange={() => onPick(o.key)} />
           <span>{o.label}{o.disabled && <small> · 준비 중</small>}</span></label>
       ))}
     </ShotRow>
@@ -715,40 +716,46 @@ function ShotChips({ title, name, list, value, onPick, off }: {
 /**
  * 착용컷 촬영 조건. 옷 정보 서식처럼 위에 글자 탭(촬영 배경 · 모델 · 헤어 · 포즈), 아래 흰 면에 「칸 이름 | 고를 것」 줄을 둔다.
  * 모델은 얼굴(가상 모델이면 얼굴 보관함 사진을 바로 아래에서 고른다)과 체형, 헤어는 헤어 · 앞머리 · 옆머리.
- * 마네킹은 표준 체형으로 두고 헤어 · 포즈 탭을 막는다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다
+ * 마네킹은 표준 체형으로 두고 헤어 · 포즈 탭을 막는다. 전할 말(메모)은 맡기기 전 마지막 물음에서 받는다. init이 있으면 그 값으로 채운다.
+ * guide(매장 안내)면 예시 사진의 조건(TOUR_SHOT)을 하나씩 짚어 직접 고르게 한다: 네 칸을 비워 두고, 다 고르면 맡길 수 있다. 다른 것을 골라도 다음으로 넘어간다
  */
-export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: string, opt: ShotOpt) => void }) {
+export function ShotForm({ init, guide, onDone }: { init?: ShotOpt; guide?: boolean; onDone: (summary: string, opt: ShotOpt) => void }) {
   const [model, setModel] = useState<string>(init?.model ?? 'face');
   const [face, setFace] = useState(init?.face ?? '');
-  const [body, setBody] = useState<string>(init?.body ?? 'me');
+  const [body, setBody] = useState<string>(init ? init.body ?? 'me' : guide ? '' : 'me');
   const [hair, setHair] = useState<string>(init?.hair ?? 'auto');
   const [bangs, setBangs] = useState<string>(init?.bangs ?? 'auto');
   const [side, setSide] = useState<string>(init?.side ?? 'auto');
-  const [bg, setBg] = useState<string>(init?.background ?? 'studio');
+  const [bg, setBg] = useState<string>(init?.background ?? (guide ? '' : 'studio'));
   const [bgNote, setBgNote] = useState(init?.background_note ?? '');
-  const [pose, setPose] = useState<string>(init?.pose ?? 'stand');
+  const [pose, setPose] = useState<string>(init?.pose ?? (guide ? '' : 'stand'));
+  const [expression, setExpression] = useState<string>(init?.expression ?? 'auto');
   const [time, setTime] = useState<string>(init?.time ?? 'auto');
-  const [faces, setFaces] = useState<ModelFaceView>(null);
-  // 얼굴 보관함을 읽어 기본 얼굴을 먼저 고른다 (리허설 · 키 없는 로컬은 비어 있다)
-  useEffect(() => { getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, []);
+  const [faces, setFaces] = useState<ModelFaceView>(guide ? { current: null, library: [TOUR_FACE] } : null);
+  // 얼굴 보관함을 읽어 기본 얼굴을 먼저 고른다 (리허설 · 키 없는 로컬은 비어 있다). 매장 안내는 예시 얼굴 한 장을 둔다
+  useEffect(() => { if (!guide) getModelFaceView().then(v => { setFaces(v); setFace(f => f || v?.current?.image || ''); }).catch(() => {}); }, [guide]);
   const library = faces?.library ?? [];
   const faceStyle = library.find(f => f.image === face)?.style;
   const manq = model === 'mannequin';
-  const opt = (): ShotOpt => ({ model, ...(!manq && body === 'standard' ? { body } : {}), hair, ...(bangs !== 'auto' ? { bangs } : {}), ...(side !== 'auto' ? { side } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
+  const opt = (): ShotOpt => ({ model, ...(!manq && body === 'standard' ? { body } : {}), hair, ...(bangs !== 'auto' ? { bangs } : {}), ...(side !== 'auto' ? { side } : {}), ...(model === 'face' && expression !== 'auto' ? { expression } : {}), background: bg, ...(bg === 'custom' ? { background_note: bgNote.trim() } : {}), time, pose,
     ...(model === 'face' && face ? { face, ...(faceStyle ? { faceStyle } : {}) } : {}) });
   const [tab, setTab] = useState<'bg' | 'model' | 'hair' | 'pose'>('bg');
+  // 매장 안내: 아직 고르지 않은 첫 칸을 카드가 말하고, 그 칸이 다른 탭에 있으면 탭부터 짚는다
+  const need: TourHint | null = !guide ? null : !bg ? 'shotBg' : model === 'face' && !face ? 'shotFace' : !manq && !body ? 'shotBody' : !manq && !pose ? 'shotPose' : 'shotDone';
+  useEffect(() => { if (!need) return; tellTour({ hint: need }); return () => tellTour({ hint: null }); }, [need]);
+  const needTab = need === 'shotBg' ? 'bg' : need === 'shotFace' || need === 'shotBody' ? 'model' : need === 'shotPose' ? 'pose' : undefined;
   const styleOf = (k?: string) => FACE_STYLES.find(x => x.key === k)?.label;
   return (
     <div className="opt-form info-form shot-opt">
       {/* 탭 네 칸을 한 자리에 겹쳐 두어 탭을 바꿔도 서식 높이가 그대로다 */}
       <div className="attr-tabs" role="tablist" aria-label="촬영 조건 나누기">
         {([['bg', '촬영 배경'], ['model', '모델'], ['hair', '헤어'], ['pose', '포즈']] as const).map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={manq && (k === 'hair' || k === 'pose')} title={manq && (k === 'hair' || k === 'pose') ? '마네킹을 고르면 헤어와 포즈는 바꿀 수 없어요' : undefined} onClick={() => setTab(k)}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-here={(needTab === k && tab !== k) || undefined} disabled={manq && (k === 'hair' || k === 'pose')} title={manq && (k === 'hair' || k === 'pose') ? '마네킹을 고르면 헤어와 포즈는 바꿀 수 없어요' : undefined} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
       <div className="shot-panes" data-tab={tab}>
         <div className="shot-pane" data-pane="bg">
-          <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} />
+          <ShotPics title="배경" group="bg" kind="photo" list={BACKGROUNDS} value={bg} onPick={setBg} here={need === 'shotBg' ? TOUR_SHOT.background : undefined} />
           {bg === 'custom' && <ShotRow title="배경 설명"><input className="shot-note" value={bgNote} maxLength={80} onChange={e => setBgNote(e.target.value)} placeholder="예: 벚꽃이 핀 돌담길" /></ShotRow>}
           <ShotChips title="시간대" name="shot-time" list={SHOT_TIMES} value={time} onPick={setTime} />
         </div>
@@ -756,11 +763,12 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
           <ShotChips title="얼굴" name="shot-model" list={LOOK_MODELS} value={model} onPick={setModel} />
           {/* 가상 모델이면 얼굴 보관함의 얼굴을 바로 아래에서 고른다 */}
           {model === 'face' && <ShotRow title="얼굴 사진">{library.length ? <span className="shot-faces-row">{library.map(f => (
-            <button key={f.image} type="button" aria-pressed={face === f.image} title={styleOf(f.style)} onClick={() => setFace(f.image)}>
+            <button key={f.image} type="button" aria-pressed={face === f.image} data-here={need === 'shotFace' || undefined} title={styleOf(f.style)} onClick={() => setFace(f.image)}>
               <img src={f.src} alt="" loading="lazy" /><small>{styleOf(f.style)}{faces?.current?.image === f.image ? ' · 기본' : ''}</small>
             </button>
           ))}</span> : <span className="shot-faces-empty">얼굴 보관함이 비어 있어요. 설정의 「매장 모델」에서 얼굴 샘플을 만들면 여기서 미리 보고 고를 수 있어요.</span>}</ShotRow>}
-          <ShotChips title="체형" name="shot-body" list={BODIES} value={manq ? 'standard' : body} onPick={setBody} off={manq} />
+          {model === 'face' && <ShotChips title="표정" name="shot-expression" list={EXPRESSIONS} value={expression} onPick={setExpression} />}
+          <ShotChips title="체형" name="shot-body" list={BODIES} value={manq ? 'standard' : body} onPick={setBody} off={manq} here={need === 'shotBody' ? TOUR_SHOT.body : undefined} />
         </div>
         <div className="shot-pane" data-pane="hair">
           <ShotPics title="헤어" group="hair" kind="line" list={HAIRS} value={hair} onPick={setHair} />
@@ -768,10 +776,10 @@ export function ShotForm({ init, onDone }: { init?: ShotOpt; onDone: (summary: s
           <ShotPics title="옆머리" group="side" kind="line" list={SIDES} value={side} onPick={setSide} />
         </div>
         <div className="shot-pane" data-pane="pose">
-          <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} />
+          <ShotPics title="포즈" group="pose" kind="line" list={POSES} value={pose} onPick={setPose} here={need === 'shotPose' ? TOUR_SHOT.pose : undefined} />
         </div>
       </div>
-      <button type="button" className="strong" disabled={bg === 'custom' && !bgNote.trim()} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
+      <button type="button" className="strong" data-here={need === 'shotDone' || undefined} disabled={(bg === 'custom' && !bgNote.trim()) || (!!need && need !== 'shotDone')} onClick={() => onDone(shotSum(opt()), opt())}>이렇게 찍어 주세요</button>
     </div>
   );
 }

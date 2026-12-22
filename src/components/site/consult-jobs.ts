@@ -168,7 +168,7 @@ const doneAt = (j: JobView) => (j.status === 'done' ? hm(logAt(j, 'done') ?? j.u
 /** 착용컷 의뢰의 촬영 조건 (의뢰서 · 결과 · 다시 찍을 때 같은 값을 쓴다) */
 const shotOptOf = (i: JobView['input']): ShotOpt => {
   const face = i.face as { image?: string; style?: string } | undefined;
-  return { model: str(i.model) || 'face', ...(str(i.body) ? { body: str(i.body) } : {}), hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
+  return { model: str(i.model) || 'face', ...(str(i.body) ? { body: str(i.body) } : {}), hair: str(i.hair) || 'auto', ...(str(i.bangs) ? { bangs: str(i.bangs) } : {}), ...(str(i.side) ? { side: str(i.side) } : {}), ...(str(i.expression) ? { expression: str(i.expression) } : {}), background: str(i.background) || 'studio', time: str(i.time) || 'auto', pose: str(i.pose) || 'stand',
     ...(str(i.background_note) ? { background_note: str(i.background_note) } : {}), ...(face?.image ? { face: face.image, faceStyle: face.style } : {}) };
 };
 

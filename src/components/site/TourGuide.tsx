@@ -22,7 +22,7 @@ const STEPS: Record<StoryStep, { in: Chapter; title: string; body: string }> = {
   picked: { in: 'hang', title: '이 옷으로 코디를 맡겨 볼게요', body: '오른쪽 Styling room에서 옷을 조합해 보실 수 있어요. 이번에는 맨 아래의 「코디 추천」을 눌러 주세요.' },
   styling: { in: 'style', title: '내일 입을 코디를 부탁해 보세요', body: '「입을 날이 있어요」를 눌러 주세요.' },
   look: { in: 'style', title: '코디가 도착했어요', body: '결과 아래의 「착용컷 만들기」를 눌러 주세요.' },
-  shooting: { in: 'shoot', title: '어떻게 찍을지 골라 주세요', body: '장소와 자세를 고르고 「이렇게 찍어 주세요」를 눌러 주세요.' },
+  shooting: { in: 'shoot', title: '어떻게 찍을지 골라 주세요', body: '배경 · 모델 · 포즈를 고르고 「이렇게 찍어 주세요」를 눌러 주세요.' },
   photo: { in: 'shoot', title: '착용컷이 도착했어요', body: '입을 날을 정해 두셔서 바로 달력에 거실 수 있어요. 사진 아래의 「달력에 걸기」를 눌러 주세요.' },
   hung: { in: 'gallery', title: '벽에 걸린 달력을 펼쳐 보세요', body: '입으실 날에 방금 고른 코디가 걸려 있어요.' },
   opened: { in: 'gallery', title: '새 옷 한 벌이 달력까지 왔어요', body: '이제 입으실 날에 달력만 펼쳐 보시면 돼요.' },
@@ -33,6 +33,11 @@ const HINTS: Record<TourHint, string> = {
   date: '날짜는 「내일」을 골라 주세요.',
   plan: '일정은 「친구와 공원 산책」을 골라 주세요.',
   chosen: '「다 골랐어요」를 눌러 주세요.',
+  shotBg: '「촬영 배경」은 「아이보리 스튜디오」를 골라 주세요.',
+  shotFace: '「모델」 탭에서 얼굴 사진 「귀염」을 골라 주세요.',
+  shotBody: '「모델」 탭에서 체형은 「표준 체형」을 골라 주세요.',
+  shotPose: '「포즈」 탭에서 「자연스럽게 서기」를 골라 주세요.',
+  shotDone: '다 고르셨어요. 「이렇게 찍어 주세요」를 눌러 주세요.',
 };
 /** 컨시어지가 묻는 칸마다 다음에 누를 것 하나. 여기 없는 칸은 그 단계의 말을 그대로 둔다 */
 const ASKS: Record<string, string> = {
@@ -43,7 +48,7 @@ const ASKS: Record<string, string> = {
   etc: '따로 요청하실 것이 없으면 「없어요」를 눌러 주세요.',
   confirm: '내용을 확인하시고 「맡기기」를 눌러 주세요.',
 };
-const HINT_AT: Record<TourHint, StoryStep> = { sheet: 'added', date: 'styling', plan: 'styling', chosen: 'styling' };
+const HINT_AT: Record<TourHint, StoryStep> = { sheet: 'added', date: 'styling', plan: 'styling', chosen: 'styling', shotBg: 'shooting', shotFace: 'shooting', shotBody: 'shooting', shotPose: 'shooting', shotDone: 'shooting' };
 /** 이 단계에 닿으면 앞으로 돌아가지 않는다. 사이의 단계는 상담을 그만두면 되돌아간다 */
 const KEEP = new Set<StoryStep>(['added', 'picked', 'look', 'hung', 'opened']);
 const at = (s: StoryStep) => STORY.indexOf(s);

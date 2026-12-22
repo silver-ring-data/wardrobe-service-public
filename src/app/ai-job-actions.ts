@@ -7,7 +7,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
-import { FACE_STYLES, isBackground, isBangs, isBody, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
+import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
@@ -351,13 +351,15 @@ async function sceneOf(jobId: number, background: string, note: string): Promise
 /** 착용컷 요청: 룩북 코디(look_id)나 코디 추천 결과의 옷 + 모델 + 헤어 */
 /** 착용컷 요청. 얼굴 있는 AI 모델은 face(얼굴 보관함의 경로)로 이번 착용컷에 쓸 얼굴을 고르고, 없으면 기본 얼굴을 쓴다 */
 /** fill · extras: 나머지 자리를 채울 방식과 예시 옷 (고른 옷으로만이면 옷이 두 벌 이상이어야 한다) */
-export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; body?: string; hair: string; bangs?: string; side?: string; face?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string; scene_job?: number }): Promise<Result & { id?: number }> {
+export async function requestLookImage(p: { look_id?: string; title: string; item_ids: number[]; model: string; body?: string; hair: string; bangs?: string; side?: string; face?: string; expression?: string; background?: string; background_note?: string; time?: string; memo?: string; consult?: number; fill?: Fill; extras?: Extra[]; pose?: string; scene_job?: number }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   if (!isLookModel(p.model)) return { ok: false, error: '고를 수 없는 모델이에요.' };
   if (!isHair(p.hair)) return { ok: false, error: '고를 수 없는 헤어예요.' };
   // 앞머리: 자동이면 담지 않는다
   const bangs = p.bangs && isBangs(p.bangs) && p.bangs !== 'auto' ? p.bangs : '';
   const side = p.side && isSide(p.side) && p.side !== 'auto' ? p.side : '';
+  // 표정: 얼굴이 보이는 가상 모델에만 담고, 자동이면 담지 않는다
+  const expression = p.model === 'face' && p.expression && isExpression(p.expression) && p.expression !== 'auto' ? p.expression : '';
   // 체형: 내 체형이 기본이라 표준 체형만 담는다. 마네킹은 늘 표준 체형이라 담지 않는다
   const body = p.body && isBody(p.body) && p.body === 'standard' && p.model !== 'mannequin' ? p.body : '';
   const background = p.background && isBackground(p.background) ? p.background : 'studio';
@@ -384,7 +386,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
     const scene = p.scene_job ? await sceneOf(p.scene_job, background, background_note) : undefined;
     const id = await createJob('look_image', {
       ...(scene ? { scene } : {}),
-      ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, ...(body ? { body } : {}), hair: p.hair, ...(bangs ? { bangs } : {}), ...(side ? { side } : {}), background,
+      ...consultOf(p.consult), title: p.title.slice(0, 40), item_ids, model: p.model, ...(body ? { body } : {}), hair: p.hair, ...(bangs ? { bangs } : {}), ...(side ? { side } : {}), ...(expression ? { expression } : {}), background,
       ...(background !== 'studio' ? { date, ...(weather ? { weather: weather.text } : {}) } : {}),
       ...(extras.length ? { extras } : {}), ...(fill !== 'none' ? { fill } : {}), ...(background_note ? { background_note } : {}), ...(time ? { time } : {}), ...(pose ? { pose } : {}), ...(memo ? { memo } : {}), ...(face ? { face } : {}),
       ...(p.look_id && /^[0-9a-f-]{36}$/.test(p.look_id) ? { look_id: p.look_id } : {}),
@@ -394,7 +396,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
 }
 
 /** 착용컷 수정에서 지난 착용컷의 의뢰로부터 이어 쓰는 값 (촬영 조건 · 옷 · 메모) */
-const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'body', 'hair', 'bangs', 'side', 'face', 'background', 'background_note', 'time', 'pose', 'date', 'weather', 'memo'] as const;
+const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'body', 'hair', 'bangs', 'side', 'face', 'expression', 'background', 'background_note', 'time', 'pose', 'date', 'weather', 'memo'] as const;
 
 /**
  * 착용컷 수정 (상담 첫 메뉴의 「착용컷 수정」): 고른 착용컷을 기준(input.base)으로 고칠 점(input.fix)만 반영하는 새 착용컷 의뢰를 넣는다.

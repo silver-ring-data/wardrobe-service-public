@@ -66,6 +66,16 @@ export const SIDES = [
 export type Side = (typeof SIDES)[number]['key'];
 export const isSide = (v: string): v is Side => SIDES.some(s => s.key === v);
 
+/** 표정. 자동이면 담지 않고 얼굴 참고 이미지의 표정을 따른다. 얼굴이 보이는 가상 모델에만 쓴다 (이슈 #447) */
+export const EXPRESSIONS = [
+  { key: 'auto', label: '자동' },
+  { key: 'smile', label: '은은한 미소', prompt: '입을 다물고 입꼬리만 살짝 올린 은은한 미소' },
+  { key: 'bright', label: '활짝 웃음', prompt: '윗니가 보이게 활짝 웃는 밝은 표정. 눈도 함께 웃는다' },
+  { key: 'neutral', label: '무표정', prompt: '웃지 않고 입꼬리와 눈매에 힘을 뺀 차분한 무표정. 화나거나 슬퍼 보이지 않게' },
+] as const;
+export type Expression = (typeof EXPRESSIONS)[number]['key'];
+export const isExpression = (v: string): v is Expression => EXPRESSIONS.some(e => e.key === v);
+
 /** 착용컷 배경. 기본은 룩북 톤의 스튜디오. custom이면 요청할 때 적은 문장을 쓴다 */
 export const BACKGROUNDS = [
   { key: 'studio', label: '아이보리 스튜디오', prompt: '따뜻한 아이보리 스튜디오 배경, 부드러운 조명' },

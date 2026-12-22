@@ -28,7 +28,7 @@ import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGro
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
 import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
-import { roomPath, tellTour, TOUR_SHOTS, type StoryStep } from '@/lib/tour';
+import { isTourShot, roomPath, tellTour, TOUR_SHOTS, type StoryStep } from '@/lib/tour';
 import { tourAdd, tourHang } from './tour-story';
 import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
@@ -2645,7 +2645,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       const shown = tour?.find(l => l.id === d?.fixShot?.look || (d?.pick.look?.ids?.length && l.item_ids.join() === d.pick.look.ids.join()));
       const ids = d?.pick.look?.ids ?? shown?.item_ids ?? [];
       const worn = shown && TOUR_SHOTS[shown.id];
-      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착용컷`, src: d?.fixShot?.src ?? worn ?? shown?.src ?? anyPic(ids[0]), comment: worn ? '(리허설 착용컷) 미리 찍어 둔 예시 룩 사진이에요. 실제로는 고르신 촬영 조건대로 찍어 보내 드려요.' : '(리허설 착용컷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
+      return { type: 'photo', title: d?.fixShot ? d.fixShot.label : `${d?.pick.look?.label ?? '코디'} 착용컷`, src: d?.fixShot?.src ?? worn ?? shown?.src ?? anyPic(ids[0]), comment: worn ? isTourShot(d?.shotOpt) ? '(리허설 착용컷) 고르신 조건대로 미리 찍어 둔 예시 룩 사진이에요.' : '(리허설 착용컷) 미리 찍어 둔 예시 룩 사진이라 고르신 조건과 달라요. 실제로는 고르신 조건대로 찍어 보내 드려요.' : '(리허설 착용컷) 실제로는 모델이 입은 사진이 와요. 지금은 옷 사진으로 대신 보여 드려요.', ids, opt: d?.shotOpt ?? DEFAULT_SHOT.opt, ...(d?.fillNote?.trim() ? { memo: d.fillNote.trim() } : {}) };
     }
     if (dept === 'private') {
       const cands = d?.cands ?? [];
@@ -3078,7 +3078,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       </>;
       // 촬영 조건: 지난 조건(말풍선의 kept) 아래 「지난 조건 그대로 · 새로 정하기」. 새로 정하면 지난 값으로 채운 서식
       case 'shot': return d.shotNew || !pastShot
-        ? <ShotForm init={lastShot.opt} onDone={(v, opt) => answer(v, x => ({ ...x, shot: v, shotOpt: opt, shotNew: false }))} />
+        ? <ShotForm guide={!!tour} init={tour ? pastShot?.opt : lastShot.opt} onDone={(v, opt) => answer(v, x => ({ ...x, shot: v, shotOpt: opt, shotNew: false }))} />
         : <>
           <button type="button" className="strong" onClick={() => answer('지난 조건 그대로 찍어 주세요.', x => ({ ...x, shot: lastShot.sum, shotOpt: lastShot.opt }))}>지난 조건 그대로</button>
           <button type="button" onClick={() => answer('새로 정할게요.', x => ({ ...x, shotNew: true }))}>새로 정하기</button>

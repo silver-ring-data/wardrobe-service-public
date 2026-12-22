@@ -16,8 +16,8 @@ export const roomPath = (path: '/ai' | '/wardrobe' | '/wardrobe#hold' | '/lookbo
  */
 export const STORY = ['start', 'adding', 'made', 'added', 'picked', 'styling', 'look', 'shooting', 'photo', 'hung', 'opened'] as const;
 export type StoryStep = (typeof STORY)[number];
-/** 한 단계 안에서 지금 손대고 있는 곳. 카드가 다음에 누를 것 하나만 말하게 한다: 옷 정보 판(sheet), 입을 자리의 날짜 · 일정 · 다 고름 */
-export type TourHint = 'sheet' | 'date' | 'plan' | 'chosen';
+/** 한 단계 안에서 지금 손대고 있는 곳. 카드가 다음에 누를 것 하나만 말하게 한다: 옷 정보 판(sheet), 입을 자리의 날짜 · 일정 · 다 고름, 촬영 조건의 배경 · 얼굴 · 체형 · 포즈 · 다 고름 */
+export type TourHint = 'sheet' | 'date' | 'plan' | 'chosen' | 'shotBg' | 'shotFace' | 'shotBody' | 'shotPose' | 'shotDone';
 /** 안내 카드(TourGuide)에 알리는 것: Styling room에 담은 옷, 지금 손대는 곳, 이야기의 단계. busy 맡긴 일을 하는 중, day 입을 날을 정했는지, ask 컨시어지가 지금 묻는 칸, browse 날짜 없이 구경하는 코디인지 */
 export type TourNews = { picked: number[] } | { hint: TourHint | null } | { step: StoryStep; busy?: boolean; day?: boolean; ask?: string; browse?: boolean };
 export const TOUR_EVENT = 'maison:tour';
@@ -25,3 +25,10 @@ export const tellTour = (news: TourNews) => { if (inTour()) window.dispatchEvent
 
 /** 예시 룩을 모델이 입은 사진. 그 룩의 옷을 그대로 입었다 */
 export const TOUR_SHOTS: Record<string, string> = { 'demo-tour-weekend': '/interiors/tour-shot-weekend-v3.webp' };
+/** 그 사진의 모델 얼굴. 매장 안내의 촬영 조건에서 얼굴 보관함 대신 보인다 */
+export const TOUR_FACE = { image: 'tour-face-cute', style: 'cute', src: '/interiors/tour-face-cute-v1.webp' };
+/** 그 사진을 찍은 조건. 안내가 이대로 고르도록 짚어, 고른 조건과 받는 사진이 같게 한다 (이슈 #446) */
+export const TOUR_SHOT = { model: 'face', face: TOUR_FACE.image, body: 'standard', background: 'studio', pose: 'stand' } as const;
+/** 고른 조건이 그 사진과 같은지. 사진에서 알아볼 수 있는 칸을 모두 견준다 */
+export const isTourShot = (o?: Record<string, unknown>) => !!o && Object.entries(TOUR_SHOT).every(([k, v]) => (o[k] ?? '') === v)
+  && ['hair', 'bangs', 'side', 'expression', 'time'].every(k => (o[k] ?? 'auto') === 'auto');

@@ -18,7 +18,7 @@ import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
-import { autoHair, backgroundPrompt, BANGS, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
+import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, HAIRS, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
@@ -620,7 +620,7 @@ type Job = {
     /** 새 옷 다시 손질: 고칠 점과 지난 결과(상품컷·분석). 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다 */
     feedback?: { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
     /** 착용컷 다시 만들기: 주인이 다듬은 고칠 점 (줄마다 하나) */
-    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; body?: string; hair?: string; bangs?: string; side?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
+    fix?: string; seg?: string; subtype?: string; option?: string; attrs?: Record<string, string>; request?: string; base_ids?: number[]; title?: string; model?: string; body?: string; hair?: string; bangs?: string; side?: string; expression?: string; background?: string; background_note?: string; time?: string; pose?: string; base?: string; scene?: string;
     styles?: string[];
     candidates?: { name: string; source_url: string; note?: string }[]; images?: string[]; parent_id?: number; question?: string;
     /** 담당 스타일리스트와 상담 번호 (docs/adr/0017) */
@@ -1310,6 +1310,12 @@ const chosenHair = (job: Job): string[] => job.input.model === 'mannequin' ? [] 
   ...(s => s && 'prompt' in s ? [`옆머리 「${s.label}」: ${s.prompt}`] : [])(SIDES.find(x => x.key === job.input.side)),
 ];
 
+/** 주인이 고른 표정 (자동이거나 얼굴이 보이지 않는 모델이면 없다) */
+const chosenExpression = (job: Job): string => {
+  const e = job.input.model === 'face' ? EXPRESSIONS.find(x => x.key === job.input.expression) : undefined;
+  return e && 'prompt' in e ? `「${e.label}」: ${e.prompt}` : '';
+};
+
 function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
@@ -1328,6 +1334,7 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
       (b => b && 'prompt' in b ? `앞머리: ${b.prompt}.` : '')(BANGS.find(x => x.key === job.input.bangs)),
       (s => s && 'prompt' in s ? `옆머리: ${s.prompt}.` : '')(SIDES.find(x => x.key === job.input.side)),
       chosenHair(job).length ? '머리 모양은 여기 적은 것이 기준이다. 얼굴 참고 이미지와 지난 착용컷의 머리 모양이 다르면 따르지 않는다.' : '',
+      chosenExpression(job) ? `표정 ${chosenExpression(job)}. 얼굴 참고 이미지와 지난 착용컷에서는 이목구비만 따르고 표정은 따르지 않는다.` : '',
     ].join(' ');
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
@@ -1494,6 +1501,7 @@ async function processLookImage(job: Job, work: string) {
       job.input.model === 'faceless' ? '- 코 아래부터 신발까지 보이고 신발이 잘리지 않았다. 코 위가 화면 밖인 것은 요청한 구도다' : '- 머리 꼭대기부터 신발까지 잘리지 않고 보인다',
       '- 손·발·자세가 심하게 어색하지 않다',
       ...(hasFace ? [`- 얼굴이 참고 얼굴과 같은 사람으로 보인다${chosenHair(job).length ? ' (머리 모양은 달라도 된다)' : ''}`] : []),
+      ...(chosenExpression(job) ? [`- 표정이 고른 대로다. ${chosenExpression(job)}. 다른 표정으로 보일 만큼 뚜렷이 다를 때만 문제로 본다`] : []),
       ...chosenHair(job).map(h => `- 머리 모양이 고른 대로다. ${h}. 다른 모양으로 보일 만큼 뚜렷이 다를 때만 문제로 보고, 길이 · 숱이 조금 다르거나 헤어 소품에 가려진 것은 문제로 보지 않는다`),
       '- 글자·로고·워터마크가 없다',
       '하나라도 어긋나면 pass=false, problems에 고칠 점을 짧은 한국어 문장으로 적는다. 사소한 조명·주름 차이는 문제로 보지 않는다.',
