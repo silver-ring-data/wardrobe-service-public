@@ -41,13 +41,13 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { appealSaid, CHECKUP_SAID, redoBase, talksFromJobs } from './consult-jobs';
 import { handedIn, lastPast, type Handing } from './handing';
-import { CHECKUP_FOCUS, checkupFocusLabel, checkupFocusSaid, type CheckupFocus } from '@/lib/insights';
+import { CHECKUP_FOCUS, checkupSummary, computeInsights, checkupFocusLabel, checkupFocusSaid, type CheckupFocus } from '@/lib/insights';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
 import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, bestLook, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
+import { AppealForm, bestLook, CheckupCard, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, shotRows, shotSum, shotTabs, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result, type ShotOpt } from './ConsultParts';
 
 export type { ProtoItem } from './ConsultParts';
 
@@ -326,7 +326,6 @@ const filled = (d: Draft, k: StepKind) =>
 const batchim = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 ? c % 28 : 0; };
 const ro = (w: string) => { const b = batchim(w); return b && b !== 8 ? '으로' : '로'; };
 const eul = (w: string) => (batchim(w) ? '을' : '를');
-const eun = (w: string) => (batchim(w) ? '은' : '는');
 const gwa = (w: string) => (batchim(w) ? '과' : '와');
 /** 버튼에 보일 짧은 옷 이름 (전체 이름은 마우스를 올리면 보인다) */
 const short = (name: string) => (name.length > 16 ? name.slice(0, 15) + '…' : name);
@@ -648,7 +647,7 @@ export type Msg =
    * groups는 확인 전표의 단계별 묶음, picIds는 전표에 사진으로 보일 내 옷 번호(저장된 대화에서 의뢰의 옷으로 채운다).
    * stages는 물을 때의 상담 단계 줄: 답한 뒤에도 그 물음 위에 그때의 단계를 남긴다
    */
-  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; kept?: [string, AskRow[]][]; groups?: SlipGroup[]; picIds?: number[]; shot?: [string, AskRow[]][]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
+  | { by: 'stylist'; at: string; text: string; points?: string[]; rows?: AskRow[]; kept?: [string, AskRow[]][]; groups?: SlipGroup[]; picIds?: number[]; shot?: [string, AskRow[]][]; step?: StepKind | 'confirm'; sentAt?: string; job?: number; failed?: string; items?: number[]; pics?: string[]; act?: ResultAct; fromJob?: number; intent?: 'bought' | 'hold'; menu?: string; answer?: boolean; of?: number; checkup?: CheckupTable; sections?: [string, string[]][]; wants?: string[]; suggest?: Suggest[]; picks?: Picks; stages?: StageMark[] }
   /** job은 실제 요청 번호, failed는 결과 없이 실패한 까닭 */
   | { by: 'dept'; at: string; dept: Dept; state: 'sent' | 'working' | 'done'; ask: AskRow[]; viaSlip?: boolean; picked?: boolean; result?: Result; round?: number; sentAt?: string; startAt?: string; doneAt?: string; job?: number; failed?: string; retried?: boolean; repair?: boolean; conflict?: boolean; from?: number; fromJob?: number; letter?: Letter; pics?: string[]; picIds?: number[]; shot?: [string, AskRow[]][] }
   | { by: 'typing'; at: string }
@@ -2578,7 +2577,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const owned = wardrobe.filter(it => it.prepared && !it.hidden && (asked?.text !== CHECKUP_SAID || fits(it)));
     const pick = (segs: string[], skip: number[] = []) => owned.find(it => segs.includes(it.seg) && !skip.includes(it.id));
     const name = (it?: Item) => it?.name ?? '가지신 옷';
-    const nameEun = (it?: Item) => name(it) + eun(name(it)), nameGwa = (it?: Item) => name(it) + gwa(name(it));
+    const nameGwa = (it?: Item) => name(it) + gwa(name(it));
     if (asked?.text === '이 코디를 봐 주세요.') {
       const ids = asked.attach?.find(a => a.kind === 'look')?.ids ?? [];
       const [a, b] = ids.map(id => wardrobe.find(w => w.id === id));
@@ -2590,14 +2589,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (asked?.text === CHECKUP_SAID) {
       const top = pick(['top', 'outer']), bottom = pick(['bottom', 'dress']), idle = pick(['top', 'outer', 'dress', 'bottom'], [top?.id ?? 0, bottom?.id ?? 0]), shoe = pick(['heels', 'casual']);
       const want = '베이지 미디 플리츠스커트';
+      // 옷장 기록 숫자도 예시로 만든다: 앞의 옷 몇 벌이 룩에 쓰인 것으로 치고 실제와 같은 계산을 거친다
+      const used = owned.slice(0, Math.ceil(owned.length * .6)).map(it => it.id), pair = [top, bottom].flatMap(it => it ? [it.id] : []);
+      const looks = [pair, pair, pair, ...Array.from({ length: Math.ceil(used.length / 4) }, (_, k) => used.slice(k * 4, k * 4 + 4))].map(ids => ids.filter(id => id !== idle?.id));
+      const stat = computeInsights(owned, looks), summary = checkupSummary(stat, season ?? '');
+      const countOf = (it?: Item) => looks.filter(ids => it && ids.includes(it.id)).length;
       return {
-        text: `${season ? `${season} 옷장` : focus === 'all' ? '옷장 전체' : focus ? `${target}에 입을 옷` : '이번 계절 옷장'}을 돌아봤어요. 룩북에 한 번도 쓰이지 않은 옷이 ${Math.max(3, Math.round(owned.length / 5))}벌이에요. 잘 입으신 옷부터 정리해 드릴게요.`,
+        text: `${season ? `${season} 옷장` : focus === 'all' ? '옷장 전체' : focus ? `${target}에 입을 옷` : '이번 계절 옷장'}을 돌아봤어요. 아직 룩북에 쓰지 않으신 옷이 ${stat.unused.length}벌이에요.`,
         items: [top, bottom, idle].filter((x): x is Item => !!x).map(it => it.id),
-        sections: [
-          ['잘 입으신 옷', [`${nameEun(top)} 룩북에 네 번 쓰셨어요. 어느 하의와도 잘 맞는 색이라 손이 자주 가요.`, `${nameEun(bottom)} 출근 코디의 기본이 되어 주고 있어요.`]],
-          ['쉬고 있는 옷', [`${nameEun(idle)} 아직 코디에 쓰지 않으셨어요. ${nameGwa(shoe)} 맞추면 주말에 가볍게 입기 좋아요.`]],
-          ['비어 있는 자리', [`${want}: ${season ? `출근 × ${season}` : target}에 맞출 하의가 모자라요. ${nameGwa(top)} 잘 어울려요.`]],
-        ],
+        checkup: {
+          worn: [{ id: top?.id, note: '어느 하의와도 잘 맞는 색이에요.', count: countOf(top) }, { id: bottom?.id, note: '출근 코디의 기본이 되어 줘요.', count: countOf(bottom) }],
+          idle: [{ id: idle?.id, note: '주말에 가볍게 입기 좋아요.', withIds: shoe ? [shoe.id] : [] }],
+          gaps: [{ want, why: `${season ? `출근 × ${season}` : target}에 맞출 하의가 모자라요.` }], summary,
+        },
         wants: [want],
       };
     }
@@ -3342,6 +3346,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                   {/* 답했으면 바로 위 진행 말풍선에 얼굴이 있어 다시 달지 않는다 */}
                   {(x => x && m.failed && <>{roomFace(x)}<p className="from-room">{DEPTS[x.dept].no} {DEPTS[x.dept].ko}</p></>)(staffOf(talk.msgs, i))}
                   <Lines text={speak(m.sentAt ? sentLine(foldRedo(talk.msgs), i) : m.text)} />
+                  {m.checkup && <CheckupCard t={m.checkup} items={items} />}
                   {m.sections && m.sections.length > 0 && <div className="slip-look">{m.sections.map(([k, xs]) => <section key={k} className="slip-step">
                     <div className="shot-side-title">{k}</div><ul>{xs.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul></section>)}</div>}
                   {m.points && <ul>{m.points.map((p, j) => <li key={j}>{speak(p)}</li>)}</ul>}

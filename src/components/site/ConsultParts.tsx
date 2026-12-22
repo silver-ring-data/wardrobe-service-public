@@ -1,9 +1,10 @@
 'use client';
 // 컨시어지 상담 시안의 조각: 부서 · 결과물 카드(코디 · 착용컷 · 판정 · 비교 · 상품컷 · 확인 필요, 모두 같은 틀) · 옵션 서식(착용컷 조건 · 새 옷 정보).
 // 예전 컨시어지 화면(/ai/classic, 2026-12-16 삭제)의 펼친 창과 요청 창에 있던 내용을 대화 안으로 옮겼다. 예시 데이터만 쓴다.
-import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, useContext, useId, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Item } from '@/lib/wardrobe';
+import type { CheckupSummary } from '@/lib/insights';
 import { BACKGROUNDS, BANGS, BODIES, HAIRS, LOOK_MODELS, POSES, FACE_STYLES, SHOT_TIMES, SIDES } from '@/lib/look-options';
 import { getModelFaceView, type ModelFaceView } from '@/app/ai-job-actions';
 import { fittingSlot } from '@/components/wardrobe/StylingRoom';
@@ -433,6 +434,45 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
       </div>
     </Tiles>
   );
+}
+
+/** 옷장 점검의 옷 한 줄. count는 룩북에 쓰인 횟수, withIds는 함께 입을 내 옷. id가 없으면(옷을 가리키지 않은 예전 답) 글만 보인다 */
+export type CheckupRow = { id?: number; note: string; count?: number; withIds?: number[] };
+/** 옷장 점검의 답을 표로 보일 값. summary는 맡길 때 함께 넘긴 옷장 기록 숫자다 (src/lib/insights.ts의 checkupSummary) */
+export type CheckupTable = { worn: CheckupRow[]; idle: CheckupRow[]; gaps: { want: string; why: string }[]; summary?: CheckupSummary };
+
+/** 한 가지 색의 가로 막대. 값은 막대 옆에 늘 적는다 */
+function CheckupBars({ title, unit, bars, on }: { title: string; unit: string; bars: { label: string; count: number }[]; on?: string }) {
+  const max = Math.max(1, ...bars.map(b => b.count));
+  return <section className="ck-chart"><div className="shot-side-title">{title}</div>
+    <ul className="ck-bars">{bars.map(b => <li key={b.label} title={`${b.label} ${b.count}${unit}`} data-rest={(on && b.label !== on) || undefined}>
+      <span>{b.label}</span><i><i style={{ width: `${(b.count / max) * 100}%` }} /></i><b>{b.count}{unit}</b></li>)}</ul></section>;
+}
+
+/** 옷장 점검의 답: 옷장 기록 숫자는 막대로, 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리는 표로 보인다 (이슈 #445) */
+export function CheckupCard({ t, items }: { t: CheckupTable; items: Record<number, ProtoItem> }) {
+  const s = t.summary, most = Math.max(1, ...t.worn.map(r => r.count ?? 0)), rate = Math.round((s?.used_rate ?? 0) * 100);
+  const pic = (id: number, small = false) => items[id] && <img key={id} className={small ? 'ck-with' : undefined} src={items[id].img} alt={small ? items[id].name : ''} title={items[id].name} loading="lazy" />;
+  const row = (r: CheckupRow, k: number, side?: ReactNode) => <tr key={k}>
+    <td className="ck-pic">{r.id != null && pic(r.id)}</td>
+    <td>{r.id != null && <b>{items[r.id]?.name}</b>}<p>{r.note}</p></td>
+    <td className="ck-side">{side}</td></tr>;
+  return <div className="slip-look ck-card">
+    {s && <>
+      {s.looks > 0 && <section className="ck-chart"><div className="shot-side-title">룩북에 쓰인 옷</div>
+        <p className="ck-rate"><b>{rate}%</b><i><i style={{ width: `${rate}%` }} /></i><span>룩 {s.looks}개 기준</span></p></section>}
+      <div className="ck-charts">
+        <CheckupBars title="종류별 옷" unit="벌" bars={s.categories.slice(0, 5)} />
+        <CheckupBars title="계절별로 만들 수 있는 코디" unit="개" bars={s.outfits_by_season.map(o => ({ label: o.season, count: o.outfits }))} on={s.season || undefined} />
+      </div>
+    </>}
+    {t.worn.length > 0 && <section className="slip-step"><div className="shot-side-title">잘 입으신 옷</div>
+      <table className="ck-table"><tbody>{t.worn.map((r, k) => row(r, k, r.count ? <span className="ck-count" title={`룩북에 ${r.count}번`}><i style={{ width: `${(r.count / most) * 100}%` }} />{r.count}번</span> : null))}</tbody></table></section>}
+    {t.idle.length > 0 && <section className="slip-step"><div className="shot-side-title">쉬고 있는 옷</div>
+      <table className="ck-table"><tbody>{t.idle.map((r, k) => row(r, k, r.withIds?.length ? <><small>함께 입을 옷</small>{r.withIds.slice(0, 2).map(id => pic(id, true))}</> : null))}</tbody></table></section>}
+    {t.gaps.length > 0 && <section className="slip-step"><div className="shot-side-title">비어 있는 자리</div>
+      <table className="ck-table"><tbody>{t.gaps.map((g, k) => <tr key={k}><th scope="row">{g.want}</th><td colSpan={2}><p>{g.why}</p></td></tr>)}</tbody></table></section>}
+  </div>;
 }
 
 /** 결과물: 종류마다 칸 몇 개 */

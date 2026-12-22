@@ -4,7 +4,8 @@
 import type { JobView } from '@/app/ai-job-actions';
 import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult, VersusResult, VersusShot } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
-import { plainMarks } from '@/lib/item-marks';
+import { markedIds, plainMarks } from '@/lib/item-marks';
+import type { CheckupSummary } from '@/lib/insights';
 import { attrLabels } from '@/lib/styling-fields';
 import { cat, ITEM_FLOORS, itemGroup, subtypeLabel, type Seg } from '@/lib/wardrobe';
 import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
@@ -13,7 +14,7 @@ import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { Fit } from '@/lib/fits';
 import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
-import { shotRows, shotTabs, type Dept, type Result, type ShotOpt } from './ConsultParts';
+import { shotRows, shotTabs, type CheckupRow, type CheckupTable, type Dept, type Result, type ShotOpt } from './ConsultParts';
 
 /** 상담에 보이지 않는 작업: 매장 모델 얼굴 샘플, 찜 준비(구매 상담 결과에서 이어지는 뒷일) */
 const hidden = (j: JobView) => j.kind === 'model_samples' || (j.kind === 'purchase' && j.input.mode === 'hold');
@@ -261,7 +262,13 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
   return undefined;
 }
 
-/** 의뢰 한 건의 말풍선들 */
+/** 옷장 점검의 한 문장을 표의 한 줄로. 옷 이름은 따로 보이므로 문장 첫머리의 옷 표시와 조사를 뗀다 */
+export function checkupRow(line: string, nameOf: NameOf, summary?: CheckupSummary): CheckupRow {
+  const [id, ...withIds] = markedIds(line);
+  if (id == null) return { note: line };
+  const head = /^\{\{\s*-?\d+\s*\}\}(은|는|이|가|을|를)?[,:]?\s+/;
+  return { id, note: plainMarks(line.replace(head, ''), nameOf), count: summary?.favorites?.find(f => f.id === id)?.count, ...(withIds.length ? { withIds } : {}) };
+}
 /** 저장된 지난 답 버튼 줄인지 (모양이 다르면 버리고 버튼 없이 보인다) */
 const isPicks = (v: unknown): v is Picks => !!v && Array.isArray((v as Picks).opts) && Array.isArray((v as Picks).on);
 /** 저장된 말 한 줄을 말풍선으로 */
@@ -311,17 +318,23 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
     if (j.status === 'done' && j.result) {
       const r = j.result as QuestionResult & { handoff?: { error?: string } };
       // items: 답에 나온 내 옷 (다음 질문에서 「방금 그 옷」 버튼이 된다)
-      // sections: 내 코디 평가의 잘된 점 · 개선할 점 · 그 외, 옷장 점검의 잘 입으신 옷 · 쉬고 있는 옷 · 비어 있는 자리
+      // sections: 내 코디 평가의 잘된 점 · 개선할 점 · 그 외, checkup: 옷장 점검의 표
       // wants: 옷장 점검의 비어 있는 자리에 있으면 좋을 옷 (구매 상담 버튼이 된다), of: 이어 물은 원래 의뢰 (다음 말도 그 결과에 이어진다)
       const ck = r.checkup;
       const parts = r.review ? [['잘된 점', r.review.good], ['개선할 점', r.review.improve], ['그 외', r.review.etc]] as [string, string[]][]
-        : ck ? [['잘 입으신 옷', ck.worn], ['쉬고 있는 옷', ck.idle], ['비어 있는 자리', ck.gaps.map(g => `${g.want}: ${g.why}`)]] as [string, string[]][] : undefined;
+        : undefined;
+      // 옷장 점검은 글 대신 표로 보인다 (CheckupCard)
+      const summary = j.input.summary as CheckupSummary | undefined;
+      const checkup: CheckupTable | undefined = ck && {
+        worn: ck.worn.map(p => checkupRow(p, nameOf, summary)), idle: ck.idle.map(p => checkupRow(p, nameOf)),
+        gaps: ck.gaps.map(g => ({ want: g.want, why: plainMarks(g.why, nameOf) })), ...(summary?.categories ? { summary } : {}),
+      };
       const sections = parts?.filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
       const wants = ck?.gaps.map(g => g.want);
       const of = Number(j.input.parent_id) || undefined;
       // suggest: 새로 사기를 권한 옷 (답 아래 제안 카드, 이슈 #293)
       const suggest = r.suggest?.map(g => ({ ...g, why: plainMarks(g.why, nameOf) }));
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(wants?.length ? { wants } : {}), ...(suggest?.length ? { suggest } : {}), ...(of ? { of } : {}) };
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(checkup ? { checkup } : {}), ...(wants?.length ? { wants } : {}), ...(suggest?.length ? { suggest } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, ...order, answer, ...fail];

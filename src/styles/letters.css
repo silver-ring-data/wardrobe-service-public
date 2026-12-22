@@ -1197,6 +1197,31 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .slip-step dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 /* 코디 평가 · 옷장 점검의 항목 (잘된 점 · 개선할 점 · 그 외) */
 .slip-step ul { margin: 0; padding-left: 16px; display: grid; gap: 4px; font-size: 14px; line-height: 1.7; }
+/* 옷장 점검의 답(CheckupCard): 위는 옷장 기록 숫자(한 가지 색 막대, 값은 글자로 함께), 아래는 옷마다 한 줄인 표 */
+.ck-charts { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.ck-chart { min-width: 0; display: grid; align-content: start; gap: 8px; }
+.consult-final .bubble .ck-bars { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.ck-bars li { display: grid; grid-template-columns: 84px minmax(0, 1fr) 40px; align-items: center; gap: 8px; margin: 0; font-size: 12px; line-height: 1.4; }
+:is(.ck-bars li > i, .ck-rate > i) { height: 10px; background: color-mix(in srgb, var(--line) 45%, transparent); }
+:is(.ck-bars li > i > i, .ck-rate > i > i, .ck-count > i) { display: block; height: 100%; border-radius: 0 4px 4px 0; background: var(--wood-light); }
+.ck-bars li[data-rest] > i > i { opacity: .45; }
+.ck-bars b { font-weight: 400; text-align: right; white-space: nowrap; }
+.consult-final .bubble .ck-rate { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.ck-rate b { font-size: 22px; font-weight: 500; line-height: 1.2; }
+.ck-rate span { font-size: 12px; color: var(--muted); }
+.ck-table { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 1.5; }
+.ck-table tr + tr > * { border-top: 1px solid var(--line); }
+.ck-table :is(td, th) { padding: 8px 12px 8px 0; vertical-align: middle; text-align: left; }
+.ck-table th { width: 190px; font-weight: 500; }
+.ck-table b { font-weight: 500; }
+.consult-final .bubble .ck-table p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ck-table img { width: 52px; height: 52px; object-fit: contain; background: var(--white); }
+.ck-pic { width: 52px; }
+.ck-side { width: 130px; }
+.ck-side small { display: block; font-size: 11px; color: var(--muted); }
+.ck-table img.ck-with { width: 40px; height: 40px; margin-right: 4px; }
+.ck-count { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; white-space: nowrap; }
+.ck-side .ck-count > i { height: 10px; }
 /* 작업실 직원이 하는 답: 스타일리스트 얼굴 대신 직원 얼굴(.dept-avatar) */
 .consult-final .msg-stylist .bubble[data-staff]::before { content: none; }
 /* 새 옷 제안 카드 (이슈 #293): 예시 옷처럼 점선 테두리의 흰 면. 한 줄에 둘까지 놓는다 */
