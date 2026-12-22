@@ -115,7 +115,7 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
     router.push(PATHS[chapter === 'style' ? 'gallery' : next], { transitionTypes: NAV });
   };
   const leave = async () => {
-    const ok = await askConfirm({ title: '매장 안내를 마칠까요?', body: '지금까지 해 보신 것은 예시라 남지 않아요. 안내는 입구의 「매장 안내」에서 처음부터 다시 받으실 수 있어요.', confirm: '안내 마치기', cancel: '계속 보기' });
+    const ok = await askConfirm({ title: '매장 안내를 마칠까요?', body: '지금까지 해 보신 것은 예시라 남지 않아요.\n안내는 입구의 「매장 안내」에서 처음부터 다시 받으실 수 있어요.', confirm: '안내 마치기', cancel: '계속 보기', tour: true });
     if (ok) router.push('/', { transitionTypes: NAV });
   };
   return <>
@@ -125,7 +125,7 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
       <span className="tour-face" aria-hidden />
       <div className="tour-said">
         <div role="status">
-          <small>{CHAPTERS.indexOf(chapter) + 1} / {CHAPTERS.length} · {PLACES[chapter]}</small>
+          <small><span className="tour-mark">Concierge</span>{CHAPTERS.indexOf(chapter) + 1} / {CHAPTERS.length} · {PLACES[chapter]}</small>
           <strong>{said.title}</strong>
           <p>{said.body}</p>
         </div>

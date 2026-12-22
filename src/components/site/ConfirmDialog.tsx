@@ -11,6 +11,8 @@ export type ConfirmOptions = {
   confirm?: string;
   /** 취소 버튼 문구 (기본 「취소」. 확인 문구에 「취소」가 들어 있으면 헷갈리지 않게 「돌아가기」) */
   cancel?: string;
+  /** 매장 안내를 마칠지 묻는 창: 영문 머리글을 두고 가운데로 맞추며, 머무는 버튼을 진하게 둔다. 지우는 동작에는 쓰지 않는다 */
+  tour?: boolean;
 };
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
 
@@ -42,13 +44,14 @@ export function ConfirmHost() {
   };
   return (
     // Esc나 바깥 닫기는 취소로 본다
-    <dialog ref={ref} className="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-body" onClose={() => { if (pending) finish(false); }}>
+    <dialog ref={ref} className="confirm-dialog" data-tour={pending?.tour || undefined} aria-labelledby="confirm-title" aria-describedby="confirm-body" onClose={() => { if (pending) finish(false); }}>
       {pending && <>
+        {pending.tour && <span className="tour-mark">Maison Eun</span>}
         <h2 id="confirm-title">{pending.title}</h2>
         <p id="confirm-body">{pending.body}</p>
         <div className="confirm-actions">
-          <button type="button" className="button" autoFocus onClick={() => finish(false)}>{pending.cancel ?? (pending.confirm?.includes('취소') ? '돌아가기' : '취소')}</button>
-          <button type="button" className="button danger" onClick={() => finish(true)}>{pending.confirm ?? '삭제'}</button>
+          <button type="button" className={pending.tour ? 'button primary' : 'button'} autoFocus onClick={() => finish(false)}>{pending.cancel ?? (pending.confirm?.includes('취소') ? '돌아가기' : '취소')}</button>
+          <button type="button" className={pending.tour ? 'button' : 'button danger'} onClick={() => finish(true)}>{pending.confirm ?? '삭제'}</button>
         </div>
       </>}
     </dialog>

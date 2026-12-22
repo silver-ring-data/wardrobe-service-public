@@ -1,13 +1,15 @@
 /* 매장 안내: 안내 카드와 입구의 권유 (docs/screens/tour.md) */
 /* 옷장 도구 줄 · 컨시어지 문 왼쪽의 빈자리에 둔다. 옷 상세 판이 아래에서 올라오므로 아래에는 두지 않는다 */
-.tour-card { position: fixed; z-index: 200; left: 24px; top: 82px; width: 520px; min-height: 85px; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; padding: 10px 16px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: 0 8px 24px rgb(58 38 20 / .14); }
+.tour-card { position: fixed; z-index: 200; left: 24px; top: 82px; width: 520px; min-height: 104px; box-sizing: border-box; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; padding: 16px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 8px 24px rgb(58 38 20 / .14); }
 .tour-face { width: 48px; height: 48px; background: url(/interiors/consult-stylist-face-e-v1.webp) center / contain no-repeat; }
 /* 작은 그림 버튼은 첫 줄 오른쪽에만 둔다: 본문은 카드 끝까지 쓴다 */
-.tour-said small { display: block; padding-right: 150px; color: var(--muted); font-size: 11px; line-height: 30px; }
-.tour-said strong { display: block; font-size: 14px; font-weight: 500; line-height: 1.5; }
-.tour-said p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 19px; word-break: keep-all; }
+.tour-said small { display: block; padding-right: 150px; color: var(--wood-light); font-size: 12px; line-height: 24px; }
+/* 영문 머리글은 매장 안내의 창에만 쓴다 (안내 카드 · 화면 소개 · 종료 확인) */
+.tour-mark { margin-right: 24px; font: 400 12px/1 'Cormorant Garamond', serif; letter-spacing: 2px; text-transform: uppercase; color: var(--wood-light); }
+.tour-said strong { display: block; font-size: 15px; font-weight: 600; color: var(--wood); line-height: 1.5; }
+.tour-said p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 20px; word-break: keep-all; }
 /* 덜 쓰는 것(다시 보기 · 다음 장 · 종료)은 오른쪽 위에 작은 그림으로만 둔다 */
-.tour-more { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
+.tour-more { position: absolute; right: 16px; top: 13px; display: flex; gap: 6px; }
 .tour-icon { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 .tour-icon:has(span) { display: inline-flex; justify-content: center; align-items: center; gap: 4px; width: 64px; border-radius: 15px; font-size: 11px; letter-spacing: .08em; }
 .tour-icon:is(:hover, :focus-visible) { background: var(--soft); color: var(--ink); }
@@ -36,22 +38,28 @@
 /* 소개하는 동안에는 안내 카드를 감춘다: 읽을 것을 하나만 둔다 */
 body[data-tour=intro] .tour-card { visibility: hidden; }
 .tour-hole { position: absolute; border-radius: 12px; box-shadow: 0 0 0 2px var(--white), 0 0 0 200vmax rgb(30 22 14 / .58); transition: left .3s, top .3s, width .3s, height .3s; }
-.tour-spot-card { position: absolute; width: 380px; padding: 18px 20px 16px; border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: 0 12px 32px rgb(30 22 14 / .3); transition: left .3s, top .3s; }
+.tour-spot-card { position: absolute; box-sizing: border-box; width: 380px; padding: 24px 28px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 12px 32px rgb(30 22 14 / .3); transition: left .3s, top .3s; }
 /* 마지막 한 장: 기능이 많아 넓게 */
-.tour-spot-card[data-wide] { width: 624px; padding: 24px 26px 20px; transition: none; }
-.tour-spot-card small { color: var(--muted); font-size: 11px; }
-.tour-spot-card strong { display: block; margin: 2px 0 6px; font-size: 16px; font-weight: 500; }
+.tour-spot-card[data-wide] { width: 624px; padding: 28px 32px; transition: none; }
+.tour-spot-card small { color: var(--wood-light); font-size: 12px; }
+.tour-spot-card .tour-mark { font-size: 13px; }
+.tour-spot-card strong { display: block; margin: 12px 0 8px; font-size: 18px; font-weight: 600; line-height: 1.45; word-break: keep-all; color: var(--wood); }
 /* 소개하는 기능 이름: 한 치수 크고 굵은 고동색 글자. 누를 수 있는 글로 보이지 않게 밑줄 · 바탕은 두지 않는다 */
-.tour-spot-card strong em { font-size: 17px; font-style: normal; font-weight: 700; color: var(--wood-light); }
-.tour-spot-card p { margin: 0; font-size: 13px; line-height: 1.65; word-break: keep-all; }
+.tour-spot-card strong em { font-size: 19px; font-style: normal; font-weight: 700; color: var(--wood-light); }
+.tour-spot-card p { margin: 0; font-size: 15px; line-height: 25px; word-break: keep-all; }
 .tour-spot-card dl { display: grid; gap: 10px; margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; line-height: 21px; }
 .tour-spot-card dl div { display: grid; grid-template-columns: 84px 1fr; gap: 8px; }
 .tour-spot-card dt { font-weight: 500; }
 .tour-spot-card dd { margin: 0; color: var(--muted); word-break: keep-all; }
 .tour-spot-card footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 16px; }
-.tour-spot-card > .tour-icon { position: absolute; right: 10px; top: 10px; }
-.tour-spot-card footer .button { min-height: 34px; padding: 4px 16px; font-size: 12.5px; }
+.tour-spot-card > .tour-icon { position: absolute; right: 16px; top: 16px; }
+.tour-spot-card footer .button { min-width: 80px; min-height: 40px; padding: 4px 18px; border-radius: 4px; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .tour-hole, .tour-spot-card { transition: none; } }
+/* 안내 종료 확인: 실수로 나가지 않게 「계속 보기」를 진하게 둔다 */
+.confirm-dialog[data-tour] { box-sizing: border-box; width: 472px; max-width: 92vw; padding: 34px 30px 30px; text-align: center; }
+.confirm-dialog .tour-mark { display: block; margin: 0 0 18px; font-size: 14px; letter-spacing: 3px; }
+.confirm-dialog[data-tour] p { font-size: 14px; line-height: 26px; color: var(--ink); white-space: pre-line; }
+.confirm-dialog[data-tour] .confirm-actions { justify-content: center; gap: 10px; }
 /* 안내에서는 로컬 저장 표시를 두지 않는다 */
 body[data-tour] .prototype-note { display: none; }
 /* 펼친 달력 안의 이어 가기 */

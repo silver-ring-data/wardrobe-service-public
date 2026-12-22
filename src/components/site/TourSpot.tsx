@@ -89,7 +89,7 @@ export function TourSpot({ spots, place: where, go = '직접 해 보기', onEnd,
       <div ref={card} className="tour-spot-card" data-wide={!s.at || undefined} style={(place ?? { visibility: 'hidden' }) as CSSProperties}>
         {!last && <TourIcon label="소개 건너뛰기" d="M6 6l12 12M18 6L6 18" onClick={() => ref.current?.close()} />}
         <div aria-live="polite">
-          <small>{s.at ? `${s.place ?? where} 소개` : where}{list.length > 1 && ` ${at + 1} / ${list.length}`}</small>
+          <small><span className="tour-mark">Maison Eun</span>{s.at ? `${s.place ?? where} 소개` : where}{list.length > 1 && ` ${at + 1} / ${list.length}`}</small>
           <strong>{s.title.split('*').map((t, i) => (i % 2 ? <em key={i}>{t}</em> : t))}</strong>
           <p>{s.body}</p>
           {s.list && <dl>{s.list.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}

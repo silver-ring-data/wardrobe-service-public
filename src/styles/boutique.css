@@ -14,7 +14,10 @@
 /* 모달과 룩북 */
 dialog{border:1px solid var(--line);padding:32px;background:var(--paper);color:var(--ink);max-width:min(640px,94vw);width:100%;max-height:90vh;overflow:auto}dialog::backdrop{background:#26231e66}dialog .dialog-top{display:flex;justify-content:space-between;align-items:baseline;gap:20px}dialog h2{font:34px 'Cormorant Garamond',serif;margin:0 0 10px}dialog .close{background:none;border:0;font-size:22px;min-width:40px;min-height:40px}.look-collage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;padding:24px 0}.look-collage img{width:100%;height:150px;object-fit:contain}.look-collage figure{margin:0;text-align:center}.look-collage figcaption{font-size:10px;color:var(--muted)}.look-reason{color:var(--muted);padding:16px 0;border-top:1px solid var(--line)}.lookbook,.profile-page{max-width:1250px;margin:auto;padding:45px 4%}
 /* 삭제 확인 창 (ConfirmDialog): 좁은 창에 무엇이 지워지는지 적고, 오른쪽에 취소·삭제 */
-.confirm-dialog{max-width:min(420px,92vw);padding:28px}.confirm-dialog h2{font-size:20px;line-height:1.45;margin:0 0 10px;word-break:keep-all}.confirm-dialog p{margin:0;font-size:13px;line-height:1.7;color:var(--muted);word-break:keep-all}.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}.confirm-actions .button{min-width:96px}
+
+/* 매장의 작은 창(확인 창 · 매장 안내 카드 · 화면 소개)은 테두리 안쪽에 얇은 선을 한 줄 더 두른다 (2026-12-22, GPT 시안) */
+:is(.confirm-dialog,.tour-card,.tour-spot-card)::after{content:'';position:absolute;inset:7px;border:1px solid var(--line);border-radius:3px;pointer-events:none}
+.confirm-dialog{max-width:min(420px,92vw);padding:30px;border-radius:8px}.confirm-dialog h2{font-size:20px;line-height:1.45;margin:0 0 10px;word-break:keep-all}.confirm-dialog p{margin:0;font-size:13px;line-height:1.7;color:var(--muted);word-break:keep-all}.confirm-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}.confirm-actions .button{min-width:112px;min-height:40px;border-radius:4px}
 /* 화면 전환 (PageFade). 페이지 이동 링크(NAV)일 때만 페이지가 흐려졌다 떠오른다. 브라우저 기본 전체 크로스페이드는 끈다 */
 ::view-transition{pointer-events:none}
 ::view-transition-old(root),::view-transition-new(root){animation:none}
