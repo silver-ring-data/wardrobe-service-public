@@ -375,7 +375,10 @@ function entriesOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): [num
   const againPics = (r: PastRound) => r.error == null && typeof r.result.image === 'string' && (j.kind !== 'pressing' || r.how === 'continue') ? [imgUrl(r.result.image)] : undefined;
   const round = (k: number): [number, Msg[]] => {
     const last = k === past.length;
-    const v: JobView = last ? j : { ...j, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
+    // 진행 시각은 그 차례에 남은 기록만 본다 (log는 다시 맡긴 것까지 한 줄로 쌓인다)
+    const log = Array.isArray(j.input.log) ? (j.input.log as JobLog[]).filter(l => (!k || time(l.at) >= time(past[k - 1].again)) && (last || time(l.at) < time(past[k].again))) : undefined;
+    const own = log ? { ...j, input: { ...j.input, log } } : j;
+    const v: JobView = last ? own : { ...own, status: past[k].failed ? 'failed' : 'done', result: past[k].error != null ? null : past[k].result, error: past[k].error ?? '', updated_at: past[k].at };
     const msgs = msgsOf(v, nameOf, k === 0 ? saved : []).map((m): Msg => {
       if (m.by !== 'dept') return m;
       // 그대로 쓰기로 고른 확인 필요 결과(how: use)는 「다시 맡김」이 아니라 「이 사진으로 정함」으로 남긴다

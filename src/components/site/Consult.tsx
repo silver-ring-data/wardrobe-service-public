@@ -3314,6 +3314,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">{tour ? '매장 안내 중이에요.' : '리허설이에요.'} 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
+        {live && !live.status?.owner && <p className="consult-notice">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">지금은 작업실이 닫혀 있어요. 맡겨 두신 일은 작업실이 열리면 차례대로 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
         {/* 첫 화면에서 사진 · 링크를 붙이면 기능 카드를 거두어 쓰는 말풍선에 자리를 내준다 */}
@@ -3653,7 +3654,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
 
         {/* 사진 · 링크는 입력 말풍선 아래 줄에서 붙인다 */}
         <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" multiple hidden onChange={onFile} />
-        {live && !live.status?.owner && <p className="attach-bar consult-guest">구경 모드에서는 상담을 보기만 하실 수 있어요.</p>}
       </main>
       <aside className="coord-dock" aria-label="Styling room" aria-hidden={!dockOn}><div className="dock-inner">
         <div className="dock-head"><span><button type="button" className="quiet" onClick={() => setDockOpen(false)}>접기</button></span></div>
