@@ -1,6 +1,7 @@
 'use client';
 import { useState, useSyncExternalStore } from 'react';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
+import { startTour } from '@/lib/tour';
 import { PLACES, SPOTS } from './tour-spots';
 import { TourSpot } from './TourSpot';
 
@@ -21,10 +22,9 @@ export function TourInvite() {
     answered();
     // 뒤로 가기로 이 화면이 그대로 되살아나도 소개가 다시 뜨지 않게 닫아 둔다
     setTelling(false);
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 지난 안내의 상태를 비우려고 일부러 새로 연다
-    location.assign('/tour/ai');
+    startTour();
   };
-  if (telling) return <TourSpot spots={SPOTS.door} place={PLACES.door} go="1층으로 가기" onEnd={begin} onLeave={() => { answered(); setTelling(false); }} />;
+  if (telling) return <TourSpot spots={SPOTS.door} place={PLACES.door} go="1층으로 가기" close="매장 안내 닫기" onEnd={begin} onLeave={() => { answered(); setTelling(false); }} />;
   const start = (cls: string, label: string) => <button type="button" className={cls} onClick={() => setTelling(true)}>{label}</button>;
   if (asked) return start('plan-preview-toggle tour-again', '매장 안내');
   return (

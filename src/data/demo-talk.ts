@@ -144,7 +144,7 @@ export function askBuy(cands: { name: string; src: string }[], why: [string, str
 /** 옷 추가. info는 직접 적은 옷 정보 */
 export const askAdd = (name: string, src: string, info: Row[], said: string) => hand('pressing', 'first', [
   { stage: 0, ask: '어떤 옷을 옷장에 걸어 드릴까요?', pick: [['사진', '링크', '샘플 옷에서 고르기'], '사진'], me: '', attach: [{ kind: 'photo', label: name, src }] },
-  { stage: 1, ask: '옷 정보를 넣을까요? 넣지 않으시면 프레싱 룸이 사진을 보고 채워 드려요.', pick: [['정보 넣기', '건너뛰기'], '정보 넣기'], me: '정보를 넣을게요.' },
+  { stage: 1, ask: '옷 정보를 넣을까요? 넣지 않으시면 프레싱 룸이 사진을 보고 채워 드려요.', pick: [['정보 넣기', '정보 입력 건너뛰기'], '정보 넣기'], me: '정보를 넣을게요.' },
   { stage: 1, ask: '옷 정보를 적어 주세요.', me: info.map(([k, v]) => `${k} ${v}`).join(' · ') },
   note(2, '프레싱 룸에 요청하실 점이 있으세요?', said),
 ], [['옷 사진', [['옷 사진', name]]], ['옷 정보', info, [['정보', info]]], noteGroup(said)]);

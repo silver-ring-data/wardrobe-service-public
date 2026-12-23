@@ -6,7 +6,7 @@ import type { Look } from '@/app/actions';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { askConcierge } from '@/lib/consult-return';
 import { todayKst } from '@/lib/look-days';
-import { STORY, TOUR_EVENT, type StoryStep, type TourHint, type TourNews } from '@/lib/tour';
+import { markTour, STORY, tourMark, TOUR_EVENT, type StoryStep, type TourHint, type TourNews } from '@/lib/tour';
 import type { Item } from '@/lib/wardrobe';
 import { NAV } from './PageFade';
 import { askConfirm } from './ConfirmDialog';
@@ -41,7 +41,7 @@ const HINTS: Record<TourHint, string> = {
 };
 /** 컨시어지가 묻는 칸마다 다음에 누를 것 하나. 여기 없는 칸은 그 단계의 말을 그대로 둔다 */
 const ASKS: Record<string, string> = {
-  info: '옷 정보는 사진을 보고 채워 드려요. 「건너뛰기」를 눌러 주세요.',
+  info: '옷 정보는 사진을 보고 채워 드려요. 「정보 입력 건너뛰기」를 눌러 주세요.',
   base: '담아 오신 트렌치코트를 넣을게요. 「이대로 정할게요」를 눌러 주세요.',
   fill: '나머지 옷도 골라 드릴게요. 「채우기」를 눌러 주세요.',
   fillMore: '「옷장 옷으로만」을 누르시면 옷장 안에서 골라 드려요.',
@@ -49,8 +49,6 @@ const ASKS: Record<string, string> = {
   confirm: '내용을 확인하시고 「맡기기」를 눌러 주세요.',
 };
 const HINT_AT: Record<TourHint, StoryStep> = { sheet: 'added', date: 'styling', plan: 'styling', chosen: 'styling', shotBg: 'shooting', shotFace: 'shooting', shotBody: 'shooting', shotPose: 'shooting', shotDone: 'shooting' };
-/** 안내를 마쳤는지. 마친 뒤 뒤로 가기로 안내 화면에 돌아오면 입구로 보낸다. 안내를 새로 시작하면 화면을 새로 열어 비워진다 */
-let over = false;
 /** 이 단계에 닿으면 앞으로 돌아가지 않는다. 사이의 단계는 상담을 그만두면 되돌아간다 */
 const KEEP = new Set<StoryStep>(['added', 'picked', 'look', 'hung', 'opened']);
 const at = (s: StoryStep) => STORY.indexOf(s);
@@ -67,7 +65,11 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
   const [story, setStory] = useState<{ kept: StoryStep; now: StoryStep; busy: boolean; day: boolean; ask?: string; browse: boolean }>({ kept: 'start', now: 'start', busy: false, day: true, browse: false });
   const [hint, setHint] = useState<TourHint | null>(null);
   const [more, setMore] = useState(false);
-  const [told, setTold] = useState<Chapter[]>([]);
+  const [told, setTold] = useState<Chapter[]>(() => {
+    // 이미 본 소개는 새로고침해도 다시 열지 않는다. 소개 창은 처음에 비어 있어 서버가 그린 화면과 어긋나지 않는다
+    const m = tourMark();
+    return m.over ? [...CHAPTERS] : CHAPTERS.filter(c => m.told?.includes(c));
+  });
   useEffect(() => {
     const on = (e: Event) => {
       const n = (e as CustomEvent<TourNews>).detail;
@@ -88,14 +90,15 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
   const step = at(story.now) > at(story.kept) ? story.now : story.kept;
   const chapter = STEPS[step].in, here = path === PATHS[chapter];
   const telling = here && !told.includes(chapter);
-  useEffect(() => { if (over) router.replace('/', { transitionTypes: NAV }); }, [path, router]);
+  // 마친 뒤 뒤로 가기나 새로고침으로 안내 화면에 돌아오면 입구로 보낸다
+  useEffect(() => { if (tourMark().over) router.replace('/', { transitionTypes: NAV }); }, [path, router]);
   // 지금 누를 것을 CSS가 옅게 짚는다 (tour.css)
   useEffect(() => {
     document.body.dataset.tour = telling ? 'intro' : step;
     return () => { delete document.body.dataset.tour; };
   }, [step, telling]);
   const busy = here && story.busy && step === story.now;
-  const said = !here ? MOVE[PATHS[chapter]]
+  const said = !here ? (step === 'start' ? { title: '매장 안내를 이어 드릴게요', body: '1층에서 새 옷을 거는 것부터 해 보세요.' } : MOVE[PATHS[chapter]])
     : busy ? { title: '잘 맡아 두었어요', body: chapter === 'add' ? '지금은 예시라 금방 보여 드려요. 실제로는 작업실이 열려 있을 때 만들어 드려서 시간이 조금 걸려요. 다 되면 위쪽 벨에 숫자가 떠요.' : '곧 예시 결과를 전해 드릴게요.' }
     : hint && HINT_AT[hint] === step ? { title: hint === 'sheet' ? '이 옷으로 코디해 볼까요?' : STEPS[step].title, body: HINTS[hint] }
     : step === 'adding' && story.ask === 'confirm' ? { title: STEPS.adding.title, body: '프레싱 룸은 사진으로 상품컷을 만드는 작업실이에요. 내용을 확인하시고 「맡기기」를 눌러 주세요.' }
@@ -140,13 +143,13 @@ export function TourGuide({ fresh, look }: { fresh: Item; look: Look }) {
     const next = CHAPTERS[CHAPTERS.indexOf(chapter) + 1];
     router.push(PATHS[next], { transitionTypes: NAV });
   };
-  const finish = () => { over = true; router.push('/', { transitionTypes: NAV }); };
+  const finish = () => { markTour({ over: true }); router.push('/', { transitionTypes: NAV }); };
   const leave = async () => {
     const ok = await askConfirm({ title: '매장 안내를 마칠까요?', body: '지금까지 해 보신 것은 예시라 남지 않아요.\n안내는 입구의 「매장 안내」에서 처음부터 다시 받으실 수 있어요.', confirm: '안내 마치기', cancel: '계속 보기', tour: true });
     if (ok) finish();
   };
   return <>
-    {telling && <TourSpot key={chapter} spots={SPOTS[chapter]} place={PLACES[chapter]} onEnd={() => setTold(t => (t.includes(chapter) ? t : [...t, chapter]))} />}
+    {telling && <TourSpot key={chapter} spots={SPOTS[chapter]} place={PLACES[chapter]} onEnd={() => { markTour({ told: [...new Set([...told, chapter])] }); setTold(t => (t.includes(chapter) ? t : [...t, chapter])); }} />}
     {more && <TourSpot spots={MORE} place="안내를 마치며" go="안내 마치기" onEnd={finish} />}
     <aside className="tour-card" aria-label="매장 안내">
       <span className="tour-face" aria-hidden />

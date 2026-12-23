@@ -36,7 +36,7 @@ function useCard(demo?: CardProfile) {
   return { card, setCard, store };
 }
 
-export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: boolean; onEdit: (on: boolean) => void }) {
+export function ClientCard({ demo, readOnly, edit, onEdit }: { demo?: CardProfile; readOnly: boolean; edit: boolean; onEdit: (on: boolean) => void }) {
   const { card, setCard, store } = useCard(demo);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CardProfile>(card);
@@ -60,7 +60,7 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
     paper.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [edit]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const canEdit = store !== 'guest';
+  const canEdit = !readOnly && store !== 'guest';
   const save = async () => {
     const next = cardOf(draft as unknown as Record<string, unknown>);
     if (next.interest.join('\n') !== card.interest.join('\n')) next.interest_at = next.interest.length ? today() : '';
@@ -82,7 +82,7 @@ export function ClientCard({ demo, edit, onEdit }: { demo?: CardProfile; edit: b
           <button type="button" className="row-more" aria-label="고객 카드 메뉴" aria-expanded={menu} onClick={() => setMenu(v => !v)}>⋯</button>
           {menu && <span className="row-pop" role="menu">
             {canEdit && !edit && <button type="button" role="menuitem" onClick={() => { setMenu(false); onEdit(true); }}>바로 고치기</button>}
-            <a role="menuitem" href="/profile?tab=style">내 정보에서 고치기</a>
+            <a role="menuitem" href="/profile?tab=style">{canEdit ? '내 정보에서 고치기' : '내 정보에서 보기'}</a>
           </span>}
         </span>
         {edit ? <>

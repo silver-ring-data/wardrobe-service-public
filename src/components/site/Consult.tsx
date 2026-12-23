@@ -3129,7 +3129,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           <button type="button" onClick={() => answer('고칠 곳이 있어요.', x => ({ ...x, infoNew: true }))}>있어요</button>
         </> : <>
           <button type="button" onClick={() => answer('정보를 넣을게요.', x => ({ ...x, infoNew: true }))}>정보 넣기</button>
-          <button type="button" onClick={() => answer('정보는 넣지 않을게요.', x => ({ ...x, infoSkip: true }))}>건너뛰기</button>
+          <button type="button" onClick={() => answer('정보는 넣지 않을게요.', x => ({ ...x, infoSkip: true }))}>정보 입력 건너뛰기</button>
         </>;
       default: return null;
     }
@@ -3347,7 +3347,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         <button type="button" className="drawer-tab drawer-dock" aria-expanded={dockOn} onClick={() => setDockOpen(!dockOn)}>Styling room</button>
       </nav>
       {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장(ClientCard.tsx). 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
-      <ClientCard demo={cardDemo || !live ? demoCard : undefined} edit={cardEdit} onEdit={setCardEdit} />
+      <ClientCard demo={cardDemo || !live ? demoCard : undefined} readOnly={guest} edit={cardEdit} onEdit={setCardEdit} />
       <main className="consult-chat" onClickCapture={stopGuest}>
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 

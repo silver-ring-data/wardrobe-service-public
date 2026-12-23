@@ -23,6 +23,23 @@ export type TourNews = { picked: number[] } | { hint: TourHint | null } | { step
 export const TOUR_EVENT = 'maison:tour';
 export const tellTour = (news: TourNews) => { if (inTour()) window.dispatchEvent(new CustomEvent<TourNews>(TOUR_EVENT, { detail: news })); };
 
+// 안내를 마쳤는지, 어느 장의 소개를 보았는지. 새로고침이나 뒤로 가기로 안내가 되살아나지 않게 탭이 닫힐 때까지 남긴다.
+// 안내 중의 저장은 메모리로 돌려지므로(storage.ts) sessionStorage를 바로 쓴다
+const MARK = 'maison-tour-mark-v1';
+type Mark = { over?: boolean; told?: string[] };
+export const tourMark = (): Mark => {
+  try { return JSON.parse(sessionStorage.getItem(MARK) ?? '{}') as Mark; } catch { return {}; }
+};
+export const markTour = (m: Mark) => {
+  try { sessionStorage.setItem(MARK, JSON.stringify({ ...tourMark(), ...m })); } catch { /* 저장소를 못 쓰면 남기지 않는다 */ }
+};
+/** 안내를 처음부터 시작한다. 지난 안내의 상태를 비우려고 화면을 새로 연다 */
+export const startTour = () => {
+  try { sessionStorage.removeItem(MARK); } catch { /* 저장소를 못 쓰면 남은 것도 없다 */ }
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 지난 안내의 상태를 비우려고 일부러 새로 연다
+  location.assign('/tour/ai');
+};
+
 /** 공원 산책 예시 룩을 모델이 입은 사진. 그 룩의 옷을 그대로 입었고, 고른 배경의 사진을 보인다 */
 const TOUR_SHOTS = {
   park: '/interiors/tour-shot-weekend-park-v6.webp', street: '/interiors/tour-shot-weekend-street-v6.webp', cafe: '/interiors/tour-shot-weekend-cafe-v6.webp',

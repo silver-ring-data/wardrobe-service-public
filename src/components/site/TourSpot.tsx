@@ -32,8 +32,8 @@ export const TourIcon = ({ label, d, word, onClick }: { label: string; d: string
 );
 
 /** 화면 소개: 둘레를 어둡게 덮고 한 곳씩 밝혀 설명한다. 모달 창이라 소개하는 동안 뒤의 화면은 눌리지 않는다.
- * onLeave: 끝까지 보지 않고 닫았을 때 (없으면 onEnd와 같다) */
-export function TourSpot({ spots, place: where, go = '직접 해 보기', onEnd, onLeave = onEnd }: { spots: Spot[]; place: string; go?: string; onEnd: () => void; onLeave?: () => void }) {
+ * close: ×의 이름. onLeave: 끝까지 보지 않고 닫았을 때 (없으면 onEnd와 같다) */
+export function TourSpot({ spots, place: where, go = '직접 해 보기', close = '소개 건너뛰기', onEnd, onLeave = onEnd }: { spots: Spot[]; place: string; go?: string; close?: string; onEnd: () => void; onLeave?: () => void }) {
   const ref = useRef<HTMLDialogElement>(null), card = useRef<HTMLDivElement>(null);
   const [list, setList] = useState<Spot[]>([]);
   const [at, setAt] = useState(0);
@@ -87,7 +87,7 @@ export function TourSpot({ spots, place: where, go = '직접 해 보기', onEnd,
       onKeyDown={e => { if (e.key === 'ArrowRight' && !last) setAt(at + 1); if (e.key === 'ArrowLeft' && at) setAt(at - 1); }}>
       {box && <span className="tour-hole" aria-hidden style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
       <div ref={card} className="tour-spot-card" data-wide={!s.at || undefined} style={(place ?? { visibility: 'hidden' }) as CSSProperties}>
-        {!last && <TourIcon label="소개 건너뛰기" d="M6 6l12 12M18 6L6 18" onClick={() => ref.current?.close()} />}
+        {!last && <TourIcon label={close} d="M6 6l12 12M18 6L6 18" onClick={() => ref.current?.close()} />}
         <div aria-live="polite">
           <small><span className="tour-mark">Maison Eun</span>{s.at ? `${s.place ?? where} 소개` : where}{list.length > 1 && ` ${at + 1} / ${list.length}`}</small>
           <strong>{s.title.split('*').map((t, i) => (i % 2 ? <em key={i}>{t}</em> : t))}</strong>

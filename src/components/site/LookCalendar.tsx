@@ -80,11 +80,16 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
     if (wants) void previewDiaryWeather(date, region).catch(() => null).then(w => setWeather(x => ({ ...x, [wkey]: w })));
   }, [wants, date, region, wkey]);
   const [touring, setTouring] = useState(false);
+  /** 매장 안내에서 날짜 없이 저장한 룩: 달력에 직접 걸기 전에는 안내를 마친 것으로 치지 않는다 */
+  const [tourHung, setTourHung] = useState(false);
   const pick = (d: string) => { setDate(d); setPicking(false); setChoosing(false); setWhy(null); setFailed(''); };
   const turn = (m: string) => { setMonth(m); loadMonth(m); pick(today.startsWith(m) ? today : m + '-01'); };
+  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
   const open = () => {
-    const hung = tourHungDate() ?? today; // 매장 안내에서는 방금 착용컷을 건 날로 펼친다
-    turn(hung.slice(0, 7)); pick(hung); ref.current?.showModal(); tellTour({ step: 'opened' }); setTouring(inTour());
+    const hung = tourHungDate(), tour = inTour(); // 매장 안내에서는 방금 착용컷을 건 날로 펼친다. 아직 걸지 않았으면 내일이 있는 달을 편다
+    if (hung || !tour) { turn((hung ?? today).slice(0, 7)); pick(hung ?? today); } else turn(tomorrow.slice(0, 7));
+    ref.current?.showModal(); setTouring(tour);
+    if (hung || tourHung) { setTourHung(true); tellTour({ step: 'opened' }); }
   };
 
   const put = async (d: string, pick: DayPick | null) => {
@@ -99,8 +104,8 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
     setDays(next); setBusy(false); setPicking(false); setChoosing(false); setWhy(null);
     return true;
   };
-  /** 룩을 걸면 이어서 이유를 적을 수 있게 칸을 연다 */
-  const hang = async (id: string) => { if (await put(date, { look: id, plan: days[date]?.plan })) setWhy(''); };
+  /** 룩을 걸면 이어서 이유를 적을 수 있게 칸을 연다. 매장 안내에서는 그 칸이 다음으로 가는 버튼을 가려 열지 않는다 */
+  const hang = async (id: string) => { if (await put(date, { look: id, plan: days[date]?.plan })) { if (inTour()) { setTourHung(true); tellTour({ step: 'opened' }); } else setWhy(''); } };
   const clear = async (d: string, look: L) => {
     if (await askConfirm({ title: `${dayLabel(d)}의 룩을 내릴까요?`, body: `「${look.title}」을 이날에서만 내려요. 룩은 갤러리에 그대로 있어요.`, confirm: '내리기' })) await put(d, days[d]?.plan ? { plan: days[d].plan } : null);
   };
@@ -166,6 +171,7 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
           <span>{sky.kind === 'usual' ? '예년 이맘때' : sky.sky} {sky.min}~{sky.max}°</span><small>{sky.place.split(' ')[0]}{sky.rain > 0 && ` · 강수 ${sky.rain}%`}</small>
         </p>}
         {sky === null && list.length > 0 && <p className="diary-note">날씨를 가져오지 못했어요.</p>}
+        {touring && !tourHung && <p className="diary-note tour-note" role="status">{date === tomorrow ? '' : `내일(${dayLabel(tomorrow)}) 날짜를 누르고, `}「갤러리에서 고르기」에서 방금 저장한 룩을 골라 주세요.</p>}
         {failed && <p className="diary-note" role="alert">{failed}</p>}
         {picking ? <>
           <ul className="diary-picks">{looks.map(l => <li key={l.id}><button type="button" disabled={busy} aria-pressed={l.id === days[date]?.look} onClick={() => hang(l.id)} title={l.title} aria-label={l.title}><img src={l.src} alt="" loading="lazy" /></button></li>)}</ul>
@@ -208,7 +214,7 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
           </>}
         </>}
       {/* 매장 안내: 펼친 달력이 안내 카드를 가리므로 여기서 다음으로 이어 준다 */}
-        {touring && <button type="button" className="button primary tour-next" onClick={() => ref.current?.close()}>달력 닫고 안내 이어 가기</button>}
+        {touring && tourHung && <button type="button" className="button primary tour-next" onClick={() => ref.current?.close()}>달력 닫고 안내 이어 가기</button>}
       </section>
     </dialog>
   </>;
