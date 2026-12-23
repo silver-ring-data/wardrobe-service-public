@@ -82,6 +82,7 @@
 | 데이터의 주인 | `src/lib/supabase/owned.ts`의 `ownedDb()` · `readState` · `writeState`. 로그인한 계정, 작업자 토큰의 주인, ChatGPT 연결은 관리자 (`runAs`) | 옷 · 룩북 · 상담 · 의뢰 · 내 정보 · 상태 · 사진을 읽고 쓰는 모든 코드 | `adminClient`를 바로 부르면 주인 조건이 빠진다(ESLint가 막는다). 사람마다 있는 표를 더하면 `owner` 칸을 두고 `OwnedTable`에 더한다 |
 | 쓰기 서버 액션의 권한 | 각 액션의 `isOwner()` 확인 | 시연용 계정(`src/lib/auth.ts`의 `roleOf`) | 쓰기 액션을 더할 때 확인을 빼먹지 않는다 |
 | 시연용 계정이 보는 것 | `src/data/demo-story.ts`의 이야기(옷 · 룩 · 권 · 달력 · 고객 카드 · 상담 · 의뢰)를 `src/lib/demo.ts`의 `demo()`가 내보낸다. 관리자의 「시연용으로 보기」는 쿠키 `maison-preview`(`src/lib/auth.ts`)로 같은 길을 탄다 | `data.ts` · `actions.ts` · `ai-job-actions.ts` · `settings-actions.ts`(고객 카드) · `calendar.ts`(일정) · `/img`(샘플 옷 사진만) | 누구의 행도 읽지 않는다. 의뢰의 `input` · `result` 모양(`src/lib/ai-jobs.ts`)이나 샘플 옷의 key를 바꾸면 이야기도 고친다(`src/data/demo-story.test.ts`가 옷 · 룩 번호를 확인한다). 착용컷이 오면 `SHOTS`에 주소를 적는다. DB의 `in_demo` 칸은 더 읽지 않는다 |
+| 핸드폰 판별 `isPhone` · `html[data-phone]` | `src/lib/phone.ts`(서버는 `phone-server.ts`의 `getPhone()`) | 화면마다의 `phone` 값, `src/styles/phone.css`의 모든 규칙, `src/proxy.ts`(입구 · 매장 안내를 `/ai`로 보냄) | 서버와 브라우저가 같은 규칙으로 갈라야 한다. 다르면 화면이 어긋난다 (`docs/screens/phone.md`) |
 | 매장 안내의 요청 표시 `x-maison-tour` | `src/proxy.ts`가 `/tour`의 요청에 붙인다(`src/lib/tour.ts`의 `TOUR_HEADER`) | `getAccount()`(`src/lib/auth-server.ts`)가 보기만 하는 계정으로 다룬다. 달력(`src/lib/calendar.ts`)은 `isTouring()`이면 예시 일정만 돌려준다. 브라우저 저장은 `src/components/wardrobe/storage.ts`가 메모리로 돌린다 | 안내에 새 화면을 더하면 주소를 `/tour` 아래에 두고, 저장은 `readLS` · `writeLS`로만 한다 (`docs/screens/tour.md`) |
 
 ## 마이그레이션 적용 기록

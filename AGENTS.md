@@ -47,7 +47,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 - 심플하게. 화면이 그림 한 장처럼 보이면 서비스 흐름이 묻힌다. 소품 수는 정해 두지 않고 화면에 놓아 보며 조율한다.
 - 주인이 보고 누르는 곳은 흰 면, 지켜보기만 하는 곳은 한 톤 어둡게.
-- 화면은 PC 1920×1080 이상 기준(2026-12-10부터, 예전엔 1440×900). **모바일은 당분간 고려하지 않는다** (`docs/adr/0003`).
+- 화면은 PC 1920×1080 이상 기준(2026-12-10부터, 예전엔 1440×900). **핸드폰에는 따로 만든 간단한 화면을 보인다** (`docs/adr/0003`). PC 화면을 고치면 핸드폰(390×844, 기기 모드)도 함께 본다.
 - 테마(아이보리·월넛 / 화이트 / 누아르 월넛)는 CSS 변수만 바꾼다(`src/components/site/theme.ts`). 그림 속 색은 테마를 따라가지 않으므로 선화 + 투명 배경으로 만든다.
 
 ## 실행과 확인
@@ -81,6 +81,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 시연용 계정이 보는 예시 이야기 (상담 하나에 기능 하나, 제목은 「[기능] 무엇」. 설정의 「시연용으로 보기」로 확인, 로컬 모드에서도 된다) | `src/data/demo-story.ts`(옷 · 상담 · 룩 · 달력 · 고객 카드), 맡기는 과정의 말풍선 `src/data/demo-talk.ts`, 내보내는 곳 `src/lib/demo.ts`, `src/components/site/PreviewBar.tsx`·`preview.ts` | `docs/contracts.md` |
 | 매장 안내 `/tour` (처음 온 사람의 튜토리얼, 입구에서 시작) | `src/app/tour/`, `src/components/site/TourGuide.tsx`·`TourInvite.tsx`, `src/lib/tour.ts`·`tour-items.ts`, `src/styles/tour.css` | `docs/screens/tour.md` |
 | ChatGPT 연결 (MCP·OAuth) | `src/app/mcp/`, `src/lib/mcp/`, `src/app/oauth/`, `src/app/.well-known/` | `docs/contracts.md` |
+| 핸드폰 화면 (창 너비가 아니라 기기로 가른다) | `src/lib/phone.ts`·`phone-server.ts`, `src/components/site/PhoneNav.tsx`·`PhoneIcon.tsx`, `src/components/wardrobe/PhoneWardrobe.tsx`, `src/styles/phone.css`(핸드폰 스타일은 여기에만), 홈 화면 아이콘 `src/app/manifest.ts`·`app-icon/` | `docs/screens/phone.md` |
 | 예전 CSS의 색을 테마 변수로 덮기 | `src/styles/theme-bind.css` (가장 나중에 불러온다) | |
 | 화면 확인 도구 | `scripts/screens/` | `docs/workflow.md` |
 
