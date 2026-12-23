@@ -218,7 +218,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const r = j.result as PurchaseResult;
       return {
         type: 'verdict', name: r.name || str(i.name) || '보내 주신 옷', src: j.src ?? (r.candidate ? imgUrl(r.candidate.image) : ''), verdict: r.verdict,
-        headline: r.headline, reason: plainMarks(r.reason, nameOf), dups: (r.duplicates ?? []).map(d => ({ id: d.id, why: d.why })),
+        headline: r.headline, reason: plainMarks(r.reason, nameOf), dups: (r.duplicates ?? []).map(d => ({ id: d.id, why: d.why, level: d.level })),
         url: str(i.source_url) || undefined, ...seedOf(r.seg, r.subtype, r.option, r.attrs ?? r.candidate?.attrs), ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }
@@ -226,7 +226,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       const r = j.result as CompareResult;
       return {
         type: 'compare', headline: r.headline, reason: plainMarks(r.reason, nameOf), pick: r.pick,
-        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id), dupWhy: (o.duplicates ?? []).map(d => d.why), ...seedOf(o.seg, o.subtype) })),
+        options: r.options.map((o, k) => ({ name: o.name, src: srcsOf(j)[k] ?? '', verdict: o.verdict, why: plainMarks(o.why, nameOf), dups: (o.duplicates ?? []).map(d => d.id), dupWhy: (o.duplicates ?? []).map(d => d.why), dupLevel: (o.duplicates ?? []).map(d => d.level), ...seedOf(o.seg, o.subtype) })),
         ...(r.checks?.length ? { checks: r.checks } : {}),
       };
     }

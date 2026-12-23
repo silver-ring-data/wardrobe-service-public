@@ -734,12 +734,15 @@ const refLines = (job: Job) => (job.input.refs ?? []).map(u => `- 참고 링크 
 const VERDICT_RULES = [
   '- 판정은 참고 의견이다. 살지 말지는 주인이 정하므로, 사지 말라고 막지 말고 주인이 정할 수 있게 사실을 보여 준다',
   // 겹침의 정도 (12-16 주인: 모양이 같아도 색이 다르면 다른 옷이다. 그 전에는 구매 상담 11건 중 8건이 think였다)
-  '- 겹침은 세 단계로 본다. same(거의 같음): 종류 · 색 계열 · 모양(핏 · 기장)이 모두 같다. similar(비슷함): 종류와 색 계열이 같고 소재 · 기장 · 디테일 중 하나만 다르다. 그 밖은 겹치지 않는다',
+  '- 겹침은 세 단계로 본다. same(거의 같음): 종류 · 색 계열 · 모양(핏 · 기장)이 모두 같다. similar(비슷함): 종류와 색 계열이 같고 핏 · 기장 · 소재 · 디테일 중 한두 가지가 다르다. 그 밖은 겹치지 않는다',
   '- 색 계열이 다르면(예: 검정과 레드, 아이보리와 네이비) 종류 · 핏 · 소재가 같아도 겹치지 않는 옷이다. duplicates에 넣지 않고, 필요하면 reason에서 「같은 모양의 검정이 있어 색만 다르게 갖추는 셈이에요」처럼 한 번만 짚는다. 무늬(체크 · 스트라이프 등)가 다른 것도 같다',
-  '- verdict는 겹침과 걸리는 점으로 정한다: skip 같은 옷(same)이 있다 / think 비슷한 옷(similar)이 있거나, 주인이 고른 걸리는 점 · 구매 목적에 맞지 않는 점이 실제로 있다 / buy 그 밖. 확인되지 않은 점(보온성 · 실측 등)만으로는 think로 내리지 않고 checks에 판매자에게 물을 것으로 적는다',
+  '- verdict는 겹침과 걸리는 점으로 정한다: skip 같은 옷(same)이 있다 / think 비슷한 옷(similar) 가운데 한 가지만 다른 옷이 있거나, 주인이 고른 걸리는 점 · 구매 목적에 맞지 않는 점이 실제로 있다 / buy 그 밖. 확인되지 않은 점(보온성 · 실측 등)만으로는 think로 내리지 않고 checks에 판매자에게 물을 것으로 적는다',
   '- duplicates의 why에는 후보와 같은 점과 다른 점(계절·소재·길이·쓰임)을 함께 적는다. 옷장에 적히지 않은 계절·소재는 짐작하지 말고 「소재는 적혀 있지 않아요」처럼 말한다',
   '- headline은 명령이나 권유(「패스를 권해요」) 대신 무엇이 어떤지 말한다 (예: 「비슷한 검정 미니가 한 벌 있어요」). reason에는 사면 좋은 점도 하나 넣는다',
 ];
+/** 화면이 두 묶음으로 나눠 보이므로 비슷한 옷도 빠짐없이 적게 한다 (12-24 주인) */
+const DUPLICATES_RULE = '- duplicates에는 same을 모두 적고, 이어서 similar를 후보와 가까운 순서로 5벌까지 적는다. 판정에 영향이 없어도 해당하면 적는다';
+
 /** 주인의 이의: 앞 판정을 다시 본다 */
 function appealLines(job: Job, wardrobe: Brief[]): string[] {
   const a = job.input.appeal;
@@ -772,6 +775,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     '[판단 기준]',
     ...VERDICT_RULES,
     '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
+    DUPLICATES_RULE,
     ...CANDIDATE_LOOK_RULES,
     '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
     STYLE_ORDER_RULE,
@@ -830,6 +834,7 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '',
     '[판단]',
     `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
+    DUPLICATES_RULE,
     '- verdict 기준:', ...VERDICT_RULES.map(r => '  ' + r),
     '- 분류:',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),

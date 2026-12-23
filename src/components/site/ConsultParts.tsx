@@ -45,6 +45,8 @@ const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
 /** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
 /** extras: 예시 옷(옷장에 없는 옷, 글자만, src/lib/example-items.ts) */
 export type Look = { title: string; ids: number[]; reason: string; base?: number[]; extras?: Extra[]; fits?: Fit[]; best?: boolean };
+/** 내 옷과 겹치는 정도: 거의 같음 · 비슷함 (ai-jobs.ts의 Duplicate) */
+export type DupLevel = 'same' | 'similar';
 /** 결과물. 한 번에 하나의 답만 준다: 판정은 판정만, 코디는 사용자가 이어서 부탁할 때 따로 만든다 */
 export type Result =
   | { type: 'look'; looks: Look[] }
@@ -54,8 +56,8 @@ export type Result =
   /** 착용컷 비교: 이미 찍은 착용컷을 나란히 견준다. pick은 아틀리에가 권하는 장, job · look은 그 착용컷의 의뢰 · 갤러리 코디 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[]; extras?: Extra[]; fits?: Fit[]; job?: number; look?: string }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string }[]; url?: string; checks?: string[]; info?: InfoSeed }
-  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; info?: InfoSeed }[]; checks?: string[] }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string; level?: DupLevel }[]; url?: string; checks?: string[]; info?: InfoSeed }
+  | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; dupLevel?: DupLevel[]; info?: InfoSeed }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
   /** ended: 작업 그만두기로 마친 결과. redone: 더는 고를 수 없는 지난 결과. used가 함께 있으면 다시 맡긴 것이 아니라 사진을 그대로 쓰기로 고른 것이다 */
@@ -291,11 +293,11 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
  * 이유가 없으면(살까 말까) 겹치는 옷이 왼쪽으로 당겨진다. 겹치는 옷은 세 벌까지 다 보이고, 넘으면 그 안에서 스크롤한다.
  * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다.
  */
-type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string }[] };
+type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string; level?: DupLevel }[] };
 /** 겹치는 옷 목록에 스크롤 없이 보이는 수 */
 const DUPS_SHOWN = 3;
-/** 겹치는 옷: 한 벌 한 행. 글 길이에 따라 행 높이가 달라 셋째 행까지의 높이를 재서 그만큼만 보인다 */
-function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, ProtoItem> }) {
+/** 겹치는 옷 한 묶음: 한 벌 한 행. 글 길이에 따라 행 높이가 달라 셋째 행까지의 높이를 재서 그만큼만 보인다 */
+function DupGroup({ name, dups, items }: { name: string; dups: Cand['dups']; items: Record<number, ProtoItem> }) {
   const ref = useRef<HTMLUListElement>(null);
   const more = dups.length > DUPS_SHOWN;
   useLayoutEffect(() => {
@@ -310,13 +312,23 @@ function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, Pr
     Array.from(el.children).forEach(c => ro.observe(c));
     return () => ro.disconnect();
   }, [more, dups.length]);
-  if (!dups.length) return <div className="fact-block" data-by="ai"><p className="fact-head">겹치는 옷</p><p className="dup-none">옷장에서 겹치는 옷을 찾지 못했어요.</p></div>;
+  if (!dups.length) return null;
   return (
-    <div className="fact-block" data-by="ai">
-      <p className="fact-head">겹치는 옷 {dups.length}벌</p>
-      <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label="겹치는 옷">{dups.map(d => (
+    <div className="dup-group">
+      <p className="fact-head">{name} {dups.length}벌</p>
+      <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
         <li key={d.id}>{items[d.id] ? <img src={items[d.id].img} alt="" /> : <i />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
       ))}</ul>
+    </div>
+  );
+}
+/** 옷장에서 겹치는 옷: 거의 같은 옷과 비슷한 옷을 나눠 보인다. 정도가 없는 예시 결과는 비슷한 옷으로 본다 */
+function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, ProtoItem> }) {
+  return (
+    <div className="fact-block" data-by="ai">
+      {!dups.length && <><p className="fact-head">겹치는 옷</p><p className="dup-none">옷장에서 겹치는 옷을 찾지 못했어요.</p></>}
+      <DupGroup name="거의 같은 옷" dups={dups.filter(d => d.level === 'same')} items={items} />
+      <DupGroup name="비슷한 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
     </div>
   );
 }
@@ -377,7 +389,7 @@ function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'comp
       <ol className="cand-rows cand-lines">
         {r.options.map((o, i) => (
           <li key={i} data-sel={i === at || undefined} data-v={o.verdict} onClick={() => setAt(i)}>
-            <CandLine c={{ ...o, dups: o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k] })) }} items={items} />
+            <CandLine c={{ ...o, dups: o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k], level: o.dupLevel?.[k] })) }} items={items} />
           </li>
         ))}
       </ol>
