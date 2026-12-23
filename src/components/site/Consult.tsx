@@ -47,7 +47,7 @@ import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, bestLook, CheckupCard, DeepForm, type DeepAsk, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result } from './ConsultParts';
+import { AppealForm, bestLook, CheckupCard, DEEP_LABELS, deepChecks, OPINION, OVERLAP, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result } from './ConsultParts';
 import { shotRows, shotSum, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
 export type { ProtoItem } from './ConsultParts';
@@ -196,6 +196,17 @@ function ChipPick({ options, onDone, pickedRef }: { options: string[]; onDone: (
     {options.map(v => <button key={v} type="button" aria-pressed={on.includes(v)} onClick={() => setOn(x => x.includes(v) ? x.filter(y => y !== v) : [...x, v])}>{v}</button>)}
     <button type="button" className="strong" disabled={!on.length} onClick={() => onDone(on)}>다 골랐어요</button>
   </>;
+}
+/** 심층 분석에서 여러 개 고르는 줄. none이 있으면 고르지 않고 넘어가는 버튼 */
+function DeepPick({ options, none, onDone }: { options: { label: string; img?: string }[]; none?: string; onDone: (at: number[]) => void }) {
+  const [on, setOn] = useState<number[]>([]);
+  return (
+    <div className="quick" data-act="deep">
+      {options.map((o, k) => <button key={k} type="button" aria-pressed={on.includes(k)} onClick={() => setOn(xs => xs.includes(k) ? xs.filter(x => x !== k) : [...xs, k])}>{o.img && <img src={o.img} alt="" />}{o.label}</button>)}
+      {none && <button type="button" onClick={() => onDone([])}>{none}</button>}
+      <button type="button" className="strong" disabled={!on.length} onClick={() => onDone([...on].sort((a, b) => a - b))}>다 골랐어요</button>
+    </div>
+  );
 }
 /** 후보마다 가격 · 특이사항 한 줄 (구매 상담의 후보 비교). 적어 둔 메모로 채워 열고, 비운 칸은 메모를 지운다 */
 function CandNotes({ cands, onDone }: { cands: Attach[]; onDone: (notes: string[]) => void }) {
@@ -643,7 +654,10 @@ function swayQuill(pen: HTMLElement | null | undefined, amp: number) {
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
-type ResultAct = { kind: 'register' | 'edit' | 'again' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'deep' | 'hold'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
+/** 심층 분석을 여쭤 모은 것 (kind가 deep인 말풍선). ask는 지금 묻는 것이고, 말풍선 하나에 하나씩 묻는다. k는 확인할 것을 몇 번째까지 물었는지 */
+type DeepDraft = { ask: 'topic' | 'check' | 'dups' | 'more'; topics: string[]; k: number; q?: string; answers: { q: string; a: string }[]; not_dup: number[]; dupsAsked?: boolean; pics: Attach[] };
+type DeepAsk = Pick<DeepDraft, 'topics' | 'answers' | 'not_dup' | 'pics'> & { text: string };
+type ResultAct = { deep?: DeepDraft; kind: 'register' | 'edit' | 'again' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'deep' | 'hold'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -906,9 +920,11 @@ function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
 
 /** 사진 · 링크 예시 (후보를 더할 때마다 다음 것을 쓴다) */
 /** 시연용 계정에서 막는 버튼: 기능 메뉴 · 물음의 답 · 결과 아래의 다음 일 */
-const GUEST_LOCKED = ':is(.flow-menu, .quick, .quick-links, .deep-form, .compose-bubble) :is(button, input), .keep-btn, .next-chip';
+const GUEST_LOCKED = ':is(.flow-menu, .quick, .quick-links, .compose-bubble) :is(button, input), .keep-btn, .next-chip';
 /** 한 번에 보낼 수 있는 사진 · 링크 · 옷의 수 */
 const ATTACH_MAX = 5;
+/** 심층 분석에 더할 수 있는 참고 사진 (서버의 REF_PHOTO_MAX와 같다) */
+const DEEP_PHOTOS = 4;
 const SOURCES: Attach[] = [
   { kind: 'photo', label: '카키 울 벨트 재킷', src: JACKETS.wool },
   { kind: 'link', label: '브라운 레더 퍼 재킷', src: JACKETS.leather, site: 'shop.example.com' },
@@ -1860,6 +1876,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if ((step === 'source' || step === 'cand') && att.length) return answer('이 옷이에요.', d => ({ ...d, cands: [...d.cands, ...att] }), att);
     // 「더 넣으실 정보가 있으세요?」에 글로 답하면 추가 정보로 받고 다시 묻는다
     if (step === 'pinfo' && said && !att.length) return answer(said, d => ({ ...d, product: [d.product, said].filter(Boolean).join(' · ') }));
+    // 심층 분석을 여쭤 보는 중이면 글과 사진을 그 물음의 답으로 받는다
+    if (lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'deep' && !lastMsg.act.done && ['check', 'more'].includes(lastMsg.act.deep?.ask ?? '') && (said || att.length)) return void deepSay(talk.msgs.length - 1, lastMsg.act, said, att);
     // 고객 카드 자동 기록은 2단계(작업자가 답장과 함께 찾는다)라 실제 연결에서는 하지 않는다
     const changes = consent && !live ? findChanges(said, profile) : [];
     if (changes.length) saveProfile(changes);
@@ -1993,34 +2011,65 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   };
   /**
    * 구매 의견의 심층 분석(deep) · 착용컷 비교의 이의(글만)를 맡긴다. 앞 의견은 그대로 두고 새 의견이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다).
-   * option은 비교에서 고른 후보
+   * option은 비교에서 고른 후보, added는 이 말풍선에 함께 보일 첨부. 맡기지 못하면 false
    */
-  const sendAppeal = async (i: number, at: number, job: number | undefined, ask: string | DeepAsk, option?: number) => {
+  const sendAppeal = async (i: number, at: number, job: number | undefined, ask: string | DeepAsk, option?: number, added?: Attach[]): Promise<boolean> => {
     const deep = typeof ask === 'string' ? undefined : ask, text = typeof ask === 'string' ? ask : ask.text;
-    const said = appealSaid({ text, not_dup: deep?.not_dup ?? [], answers: deep?.answers, focus: deep?.focus }, id => items[id]?.name, deep && DEEP_SAID), time = now();
-    const attach = deep?.photos.length ? deep.photos.map((f): Attach => ({ kind: 'photo', label: f.name.replace(/\.[a-z0-9]+$/i, '') || '참고 사진', src: URL.createObjectURL(f) })) : undefined;
+    const focus = deep?.topics.filter(t => t !== OPINION);
+    const said = appealSaid({ text, not_dup: [], focus }, id => items[id]?.name, deep && DEEP_SAID), time = now();
+    const attach = added?.length ? added : undefined;
     const res = talk.msgs[at], versus = res?.by === 'dept' && res.result?.type === 'shots' ? res.result : undefined;
     if (!live || !job) {
       closeAct(i, said, attach);
-      return patch(t => ({ ...t, msgs: [...t.msgs, versus
+      patch(t => ({ ...t, msgs: [...t.msgs, versus
         ? { by: 'dept', at: time, dept: 'atelier', letter: 'versus', state: 'sent', from: at, ask: [['이전 의견', `「${versus.shots[versus.pick].title}」을 권해 드렸어요`], ['비교할 착용컷', versus.shots.map(s => s.title).join(' · ')]], pics: versus.shots.map(s => s.src) }
-        : { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['이전 의견', '앞서 드린 구매 의견']] }] }));
+        : { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['이전 의견', '앞서 드린 구매 의견'], ...(focus?.length ? [['더 깊이 볼 점', focus.join(', ')] as AskRow] : [])] }] }));
+      return true;
     }
     const consult = openId > 0 ? openId : undefined;
     const base = serverTalks.find(t => t.id === openId);
     const mine = talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing');
     setHanding({});
     const photos = new FormData();
-    for (const [k, f] of (deep?.photos ?? []).entries()) photos.set(`photo_${k + 1}`, await shrink(f, 1024));
-    const r = await call(versus || !deep ? appealVersus(job, text, consult) : appealPurchase(job, { text, focus: deep.focus, not_dup: deep.not_dup, answers: deep.answers, option }, consult, photos), undefined, true);
+    for (const [k, a] of (deep?.pics ?? []).entries()) if (a.file) photos.set(`photo_${k + 1}`, await shrink(a.file, 1024));
+    const r = await call(versus || !deep ? appealVersus(job, text, consult) : appealPurchase(job, { text, focus: focus ?? [], not_dup: deep.not_dup, answers: deep.answers, option }, consult, photos), undefined, true);
     // 맡기지 못했으면 서식을 그대로 두어 다시 보낼 수 있게 한다 (까닭은 위쪽 알림)
-    if (!r.ok || !r.id) return setHanding(undefined);
+    if (!r.ok || !r.id) { setHanding(undefined); return false; }
     setHanding({ job: r.id });
     closeAct(i, said, attach);
     // 그때까지의 말과 이의를 새 의뢰와 함께 저장한다 (다시 만든 내 말 대신 이 말이 보인다)
     const s = consult ? await saveConsultMessages(consult, toStore([...mine, { by: 'me', at: time, text: said, attach }]), r.id).catch(() => null) : null;
     settle(consult ?? r.id, { job: r.id, saved: s?.ok ? s.last : undefined });
     reread();
+    return true;
+  };
+  /** 심층 분석이 가리키는 옷: 살까 말까의 그 옷, 비교면 고른 후보. 비교의 확인할 것은 권한 후보에 관한 것이다 */
+  const deepOf = (a: ResultAct) => {
+    const m = talk.msgs[resAt(a)], r = m?.by === 'dept' ? m.result : undefined;
+    if (r?.type === 'verdict') return { name: r.name, src: r.src, url: r.url, dups: r.dups.map(d => d.id), checks: r.checks, single: true };
+    if (r?.type !== 'compare') return undefined;
+    const o = r.options[a.option ?? r.pick];
+    return { name: o.name, src: o.src, url: undefined, dups: o.dups, checks: a.option == null || a.option === r.pick ? r.checks : undefined, single: false };
+  };
+  /** 심층 분석의 답을 내 말풍선으로 남기고 다음 물음을 새 말풍선으로 잇는다: 볼 점 → 확인할 것(하나씩) → 겹치지 않는 옷 → 더 알려 주실 점 */
+  const deepGo = (i: number, a: ResultAct, d: DeepDraft, said: string, attach?: Attach[]) => {
+    const v = deepOf(a);
+    if (!v) return;
+    closeAct(i, said, attach);
+    const q = deepChecks(d.topics, v.checks)[d.k];
+    const next: DeepDraft = q ? { ...d, ask: 'check', q } : d.topics.includes(OVERLAP) && !d.dupsAsked && v.dups.some(id => items[id]) ? { ...d, ask: 'dups' } : { ...d, ask: 'more' };
+    askAfter({ kind: 'deep', job: a.job, at: a.at, option: a.option, deep: next },
+      next.ask === 'check' ? `${d.k ? '이것도 여쭤볼게요.' : '구매 전에 확인하신 것이 있으면 알려 주세요.'} ${q}`
+        : next.ask === 'dups' ? '가지고 계신 옷 가운데 겹치지 않는다고 보시는 옷이 있으세요?'
+        : d.topics.includes(OPINION) ? '어떤 점이 다르게 느껴지셨어요? 참고할 사진을 함께 붙이셔도 돼요.' : '더 알려 주실 점이 있으세요? 참고할 사진을 붙이셔도 돼요.');
+  };
+  /** 심층 분석의 물음에 글 · 사진으로 답한 것. 마지막 물음이면 바로 맡기고, 맡기지 못하면 쓰던 말을 되돌려 둔다 */
+  const deepSay = async (i: number, a: ResultAct, said: string, att: Attach[] = []) => {
+    const d = a.deep!, links = att.flatMap(x => (x.url ? [x.url] : []));
+    const pics = [...d.pics, ...att.filter(x => x.file)].slice(-DEEP_PHOTOS), text = [said, ...links].filter(Boolean).join('\n');
+    if (d.ask === 'check') return deepGo(i, a, { ...d, k: d.k + 1, answers: text ? [...d.answers, { q: d.q!, a: text }] : d.answers, pics }, said || '이 사진을 봐 주세요.', att.length ? att : undefined);
+    if (await sendAppeal(i, resAt(a), a.job, { ...d, pics, text }, a.option, att)) return;
+    setText(said); setAttach(att); openChat();
   };
   // 결과물 카드에서 하는 일
   const act: CardActions = {
@@ -2289,7 +2338,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   };
   /** 구매 의견의 첫째 일: 확인할 것의 답 · 다른 의견을 받아 처음부터 다시 본다. 다른 후보와 비교 · 대안 묻기도 그 안에 있다 */
   const deepNext = (at: number, job?: number, option?: number): Next[] => !live || job ? [{ label: DEEP,
-    run: () => askAfter({ kind: 'deep', job, at, option }, '어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요. 고르신 점에 필요한 것만 여쭤볼게요.', '심층 분석해 주세요.') }] : [];
+    run: () => askDeep(at, job, option, '심층 분석해 주세요.') }] : [];
+  const askDeep = (at: number, job?: number, option?: number, said?: string) =>
+    askAfter({ kind: 'deep', job, at, option, deep: { ask: 'topic', topics: [], k: 0, answers: [], not_dup: [], pics: [] } }, '어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요.', said);
   const DEEP = '심층 분석하기', BOUGHT = '구매한 옷으로 등록';
   /** 구매한 옷으로 등록: 찜한 옷이면 그 상품컷으로 바로 진열하고, 아니면 새 옷 맡기기를 시작한다 */
   const buyCand = async (name: string, src: string, url: string | undefined, job?: number, option?: number, info?: InfoSeed) => {
@@ -3368,7 +3419,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       <p className="free-guess" aria-live="polite">{(() => {
         if (step || fixAt >= 0) return '';
         const g = text.trim() || attach.length ? guessFlow(text, attach) : null;
-        return g ? `「${FLOWS[g].label}」${ro(FLOWS[g].label)} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
+        return g ? `「${FLOWS[g].label}」${ro(FLOWS[g].label)} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() && !(lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'deep' && !lastMsg.act.done && lastMsg.act.deep?.ask !== 'topic') ? '스타일리스트가 말로 답해 드려요' : '';
       })()}</p>
       <div className="compose-actions">
         <span className="compose-attach">
@@ -3530,16 +3581,37 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                         {last && <p className="quick-links"><button type="button" className="quit" onClick={() => closeAct(i, QUIT_SAID)}>작업 그만두기</button></p>}
                       </>;
                     }
-                    if (a.kind === 'deep') {
-                      const r = res?.by === 'dept' ? res.result : undefined;
-                      const o = r?.type === 'compare' ? r.options[a.option ?? r.pick] : undefined;
-                      const v = r?.type === 'verdict' ? r : o && r?.type === 'compare' ? { name: o.name, src: o.src, url: undefined, dups: o.dups.map(id => ({ id })), checks: a.option == null || a.option === r.pick ? r.checks : undefined } : undefined;
+                    if (a.kind === 'deep' && a.deep) {
+                      const d = a.deep, v = deepOf(a);
                       if (!v) return null;
                       const ask = (q: string) => live ? void freeTalk(q) : askPlain(q);
-                      return <DeepForm checks={v.checks ?? []} dups={v.dups} items={items} onSend={x => sendAppeal(i, at, a.job, x, a.option)}
-                        onCompare={r?.type === 'compare' ? undefined : () => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '구매 목적' || k === '사려는 까닭')); begin('private', '다른 후보와 비교해 주세요.', [], { pics: refPhotosOf(liveJobs?.find(j => j.id === a.job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}
-                        onAlt={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}
-                        onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} />;
+                      const shown = v.dups.filter(id => items[id]);
+                      return <>
+                        {d.ask === 'topic' && <DeepPick options={DEEP_LABELS.map(label => ({ label }))} onDone={on => {
+                          const topics = on.map(k => DEEP_LABELS[k]), see = topics.filter(t => t !== OPINION);
+                          deepGo(i, a, { ...d, topics }, [see.length ? `${see.join(', ')} 쪽을 봐 주세요.` : '', topics.includes(OPINION) ? '제 의견은 달라요.' : ''].filter(Boolean).join(' '));
+                        }} />}
+                        {d.ask === 'check' && <div className="quick" data-act="deep">
+                          <button type="button" onClick={openChat}>적어 드릴게요</button>
+                          <button type="button" onClick={() => deepGo(i, a, { ...d, k: d.k + 1, answers: [...d.answers, { q: d.q!, a: '모르겠어요' }] }, '모르겠어요.')}>모르겠어요</button>
+                        </div>}
+                        {d.ask === 'dups' && <DeepPick none="없어요. 겹치는 것 같아요" options={shown.map(id => ({ label: nm(id), img: items[id].img }))} onDone={on => {
+                          const ids = on.map(k => shown[k]);
+                          deepGo(i, a, { ...d, dupsAsked: true, not_dup: ids }, ids.length ? `겹치지 않는 옷은 ${ids.map(nm).join(', ')}${batchim(nm(ids.at(-1)!)) ? '이에요' : '예요'}.` : '모두 겹치는 것 같아요.');
+                        }} />}
+                        {d.ask === 'more' && <div className="quick" data-act="deep">
+                          <button type="button" onClick={openChat}>{d.topics.includes(OPINION) ? '적어 드릴게요' : '있어요'}</button>
+                          {(d.topics.some(t => t !== OPINION) || d.pics.length > 0) && <button type="button" disabled={!!handing} onClick={() => void sendAppeal(i, at, a.job, { ...d, text: '' }, a.option)}>없어요. 이대로 맡길게요</button>}
+                        </div>}
+                        {d.ask === 'topic' && <p className="quick-links deep-links">
+                          {v.single && <button type="button" onClick={() => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '구매 목적' || k === '사려는 까닭')); begin('private', '다른 후보와 비교해 주세요.', [], { pics: refPhotosOf(liveJobs?.find(j => j.id === a.job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>다른 후보와 비교하기</button>}
+                          <button type="button" onClick={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}>겹치지 않는 대안 묻기</button>
+                        </p>}
+                        <p className="quick-links">
+                          {d.ask !== 'topic' && <button type="button" className="back" onClick={() => { closeAct(i, '볼 점을 다시 고를게요.'); askDeep(a.at, a.job, a.option); }}>← 볼 점 다시 고르기</button>}
+                          <button type="button" className="quit" onClick={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }}>작업 그만두기</button>
+                        </p>
+                      </>;
                     }
                     if (a.kind === 'appeal') return res?.by === 'dept' && res.result?.type === 'shots'
                       ? <AppealForm onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} onSend={text => sendAppeal(i, at, a.job, text)} /> : null;

@@ -522,7 +522,7 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
   .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
 
 /** 판정 · 착용컷 비교에 대한 주인의 이의 (purchase · question의 input.appeal). 비교는 headline이 권한 착용컷의 이름, reason이 그 까닭이다. of는 앞 판정의 작업, earlier는 그 전에 한 이의 */
-export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; /** 심층 분석에서 더 깊이 볼 점 */ focus?: string[]; answers?: CheckAnswer[]; earlier?: { text: string; not_dup: number[]; answers?: CheckAnswer[] }[] };
+export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; /** 심층 분석에서 더 깊이 볼 점 (다른 의견만 있으면 빈 목록. 없으면 예전 의뢰) */ focus?: string[]; answers?: CheckAnswer[]; earlier?: { text: string; not_dup: number[]; answers?: CheckAnswer[] }[] };
 /** 심층 분석에서 구매 전 확인할 것(q)에 주인이 적은 답(a) */
 export type CheckAnswer = { q: string; a: string };
 export const cleanAnswers = (raw: unknown): CheckAnswer[] => (Array.isArray(raw) ? raw : []).map(x => ({ q: str((x as CheckAnswer | null)?.q, 120), a: str((x as CheckAnswer | null)?.a, 80) })).filter(x => x.q && x.a).slice(0, 4);

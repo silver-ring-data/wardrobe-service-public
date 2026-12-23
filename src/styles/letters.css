@@ -821,32 +821,6 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .cand-rows p { margin: 0; }
 .cand-name { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .cand-name b { font-weight: 500; }
-/* 심층 분석하기: 구매 전 확인할 것 한 줄에 답 칸 하나, 아래에 다른 의견과 참고 사진 */
-.deep-form { margin-top: 10px; }
-.deep-topics { display: grid; justify-items: start; gap: 6px; margin-bottom: 10px; counter-reset: answer; }
-.deep-topics button { border: 1px solid var(--line); background: var(--white); padding: 7px 14px; font-size: 13px; border-radius: 3px; color: var(--ink); }
-.deep-topics button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
-.deep-topics button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
-.deep-form .slip-primary:disabled { opacity: .45; }
-.deep-form .quick-links { flex-wrap: wrap; gap: 4px 16px; justify-content: flex-start; }
-.deep-form .quick-links button { white-space: nowrap; }
-.deep-form .quick-links button:not(.quit) { border: 0; background: none; padding: 0; font-size: 12px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-.deep-picked { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: 14px; }
-.deep-picked b { font-weight: 500; }
-.deep-picked button { flex: none; border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
-.deep-form .deep-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
-.deep-checks li { display: grid; gap: 4px; }
-.check-answers { display: flex; gap: 6px; }
-.check-answers input { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 4px; font-size: 13px; }
-.deep-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
-.deep-pics > button { position: relative; border: 1px solid var(--line); background: var(--white); padding: 2px; }
-.deep-pics > button i { position: absolute; right: 2px; top: 0; font-style: normal; color: var(--muted); }
-.deep-pics img { display: block; width: 52px; height: 52px; object-fit: contain; }
-.appeal-form .deep-add { border: 1px dashed var(--wood-light); background: var(--white); padding: 5px 12px; font-size: 12px; }
-.deep-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.deep-add:focus-within { outline: 2px solid var(--wood); outline-offset: 2px; }
-.check-answers button { border: 1px solid var(--line); background: var(--white); padding: 2px 9px; font-size: 11px; border-radius: 3px; color: var(--ink); }
-.check-answers button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
 
 /* 후보 행: 코디 여러 벌 · 비교 후보. 행을 누르면 그 후보가 골라지고, 아래 다음에 할 일이 그 후보에 적용된다 */
 .cand-rows > li { cursor: pointer; }
@@ -901,6 +875,10 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 칸이 좁으면 보드를 칸 너비에 맞춘다 (높이 기준이면 너비가 넘쳐 옷이 잘린다) */
 .cand-cols > li > .cand-board .look-board.is-full { width: 100%; height: auto; margin: 0; }
 .hold-wait-line { margin: 8px 0 0 !important; font-size: 13px !important; color: var(--muted); }
+/* 심층 분석의 물음: 옷을 고르는 버튼에는 상품컷을 함께 두고, 다른 길(비교 · 대안)은 버튼 줄 아래에 글자로 둔다 */
+.quick[data-act=deep] button img { width: 32px; height: 32px; margin: -2px 8px -2px 4px; object-fit: contain; vertical-align: middle; }
+.quick-links.deep-links { flex-wrap: wrap; justify-content: flex-start; gap: 4px 16px; margin-top: 14px; }
+.deep-links button { border: 0; background: none; padding: 0; font-size: 12px; white-space: nowrap; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 /* 구매 의견의 글 칸: 이유 아래에 옷장과 비교를 두고, 거의 같은 옷 · 조금 다른 옷을 한 행씩 적는다. 후보가 하나뿐이어도 글이 좁아지지 않게 너비를 정해 둔다 */
 .tiles-set:has(> .buy-story) { min-width: 560px; }
 .tiles-set:has(> .buy-story[data-one]) { min-width: 640px; }
@@ -911,11 +889,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .buy-one .cand-name { margin: 0; font-size: 15px; line-height: 1.5; align-items: flex-start; }
 .cand-cols[data-many] { overflow-x: auto; grid-auto-columns: 200px; max-width: 820px; }
 .buy-story .buy-why { margin: 0; font-size: 14px; line-height: 1.7; }
-.slip-step .dup-rows > div { grid-template-columns: 128px minmax(0, 1fr); align-items: start; padding: 8px 0; }
+.slip-step .dup-rows > div { grid-template-columns: 104px minmax(0, 1fr); align-items: start; padding: 8px 0; }
 .slip-step .dup-rows > div + div { border-top: 1px solid var(--line); }
-.dup-rows dt { display: flex; align-items: center; gap: 8px; }
-/* 겹치는 정도의 기호: 거의 같은 옷 = · 조금 다른 옷 ≒ */
-.dup-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--wood-light); border-radius: 50%; font-style: normal; font-size: 17px; line-height: 1; color: var(--wood); }
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착용컷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착용컷 비율」) */
 /* 착용컷 결과는 갤러리 지면처럼 [착용컷 | 입은 옷 크레딧], 아래 줄에 요청 사항(촬영 조건 · 전할 말)을 둔다 (2026-12-17 주인) */

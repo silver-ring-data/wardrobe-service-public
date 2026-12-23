@@ -110,7 +110,10 @@ export const CHECKUP_SAID = '옷장을 봐 주세요.';
 /** 구매 상담의 심층 분석을 맡기는 말 */
 export const DEEP_SAID = '이대로 심층 분석해 주세요.';
 /** 판정에 이의를 내거나 심층 분석을 맡긴 말 (내 말풍선) */
-export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup' | 'answers' | 'focus'>, nameOf: NameOf, head = '다시 봐 주세요.') => [head, a.focus?.length ? `더 깊이 볼 점: ${a.focus.join(', ')}` : '', ...(a.answers ?? []).map(x => `${x.q}\n→ ${x.a}`), a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
+export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup' | 'answers' | 'focus'>, nameOf: NameOf, head = '다시 봐 주세요.') => a.focus
+  // 말풍선으로 하나씩 여쭤 모은 심층 분석: 앞의 답은 그 말풍선과 의뢰서에 있어 마지막 말만 적는다
+  ? [a.text, head].filter(Boolean).join('\n')
+  : [head, ...(a.answers ?? []).map(x => `${x.q}\n→ ${x.a}`), a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
 const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
@@ -135,7 +138,8 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['요청 사항', str(i.memo)],
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),
       ];
-      case 'purchase': if (i.appeal) return [['이전 의견', (i.appeal as Appeal).headline], ['더 깊이 볼 점', (i.appeal as Appeal).focus?.join(', ') ?? ''], ['상담할 옷', str(i.name)]];
+      case 'purchase': if (i.appeal) return [['이전 의견', (i.appeal as Appeal).headline], ['더 깊이 볼 점', (i.appeal as Appeal).focus?.join(', ') ?? ''], ['상담할 옷', str(i.name)],
+        ...((i.appeal as Appeal).focus ? [['확인한 것', ((i.appeal as Appeal).answers ?? []).map(x => `${x.q} → ${x.a}`).join('\n')], ['겹치지 않는 옷', (i.appeal as Appeal).not_dup.map(nameOf).filter(Boolean).join(' · ')], refPhotoRow(j)] as AskRow[] : [])];
         return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)], refPhotoRow(j)];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];

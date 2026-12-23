@@ -148,7 +148,7 @@ export async function appealPurchase(jobId: number, ask: { focus?: string[]; tex
     const blob = await jobImage(job.id, at);
     const prev = i.appeal as Appeal | undefined;
     const appeal: Appeal = {
-      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup, ...(focus.length ? { focus } : {}), ...(answers.length ? { answers } : {}),
+      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup, focus, ...(answers.length ? { answers } : {}),
       ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup, ...(prev.answers ? { answers: prev.answers } : {}) }].slice(-3) } : {}),
     };
     // 새로 올린 사진을 먼저 담고, 남는 자리에 앞서 올린 참고 사진을 잇는다 (저장 순서는 앞서 올린 것부터)
