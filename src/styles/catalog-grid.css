@@ -70,8 +70,8 @@ html:has(body[data-mode=list]) { scroll-snap-type: none; }
    빛은 앞 왼쪽에서 와서 그림자는 오른쪽 아래로 진다. 바닥은 두지 않고, 소품은 벽에 거는 것만 둔다(화면에서 조율한다) */
 /* --held · --misfit: 찜한 옷 · 수거함(받아 보니 맞지 않는 옷)의 액자 물들임 색 (찜은 세이지 초록, 수거함은 컨시어지의 --alert와 같은 붉은빛. 2026-12-10 찜을 세이지 초록빛에서 바꿈).
    서랍 위 「찜」 · 「수거함」 버튼의 점도 같은 색이라 옷장 전체(.building-layout)에 둔다 */
-.building-layout { --held: #5f7d5c; --misfit: #a5402f; }
-html[data-theme=noir] .building-layout { --held: #9dbb99; --misfit: #dc7b68; }
+:is(.building-layout, .phone-wardrobe) { --held: #5f7d5c; --misfit: #a5402f; }
+html[data-theme=noir] :is(.building-layout, .phone-wardrobe) { --held: #9dbb99; --misfit: #dc7b68; }
 .wall-store { --wall-ink: rgb(58 38 20 / .28); position: relative; overflow: hidden; }
 /* 면 탭 묶음만 상단 메뉴와 같은 종이색으로 칠해, 상단 메뉴 아래에 딸린 탭으로 읽히게 한다.
    메뉴 아래 경계선은 끊지 않고(2026-12-09 주인 결정), 지금 층은 메뉴의 밑줄로 가리킨다 */

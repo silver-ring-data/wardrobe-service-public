@@ -212,4 +212,171 @@ html[data-phone] {
   .consult.consult-final > .coord-dock .dock-inner { width: 100%; padding: 12px 16px calc(16px + env(safe-area-inset-bottom)); }
   .consult.consult-final > .coord-dock .dock-head { display: none; }
   .consult.consult-final > .coord-dock .ref-go { min-height: 48px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); font-size: 15px; }
+
+  /* ── 화면을 채우는 쪽 (옷 한 벌 · 룩 한 장) ── */
+  .phone-page { position: fixed; z-index: 35; inset: 0; display: flex; flex-direction: column; box-sizing: border-box; padding-top: var(--phone-top); background: var(--paper); }
+  .phone-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px 28px; }
+  .phone-foot { flex: none; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
+  .phone-text { min-height: 44px; padding: 0 4px; border: 0; background: none; font-size: 13px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+  .phone-text.danger { color: var(--alert); }
+  .phone-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .phone-pair .phone-pill { min-height: 46px; }
+  .phone-round { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--wood); }
+  .phone-round b { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--wood); color: var(--white); font: 500 11px/18px 'Noto Sans KR', sans-serif; text-align: center; }
+  .phone-empty { margin: 40px 24px; font-size: 14px; line-height: 1.7; color: var(--muted); text-align: center; }
+  .phone-sub { margin: 28px 16px 0; font: 500 16px/1.5 'Noto Sans KR', sans-serif; }
+  .phone-find { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--white); color: var(--muted); }
+  .phone-find:focus-within { border-color: var(--wood); }
+  .phone-find input { flex: 1; min-width: 0; height: 42px; padding: 0; border: 0; outline: 0; background: none; font-size: 16px; color: var(--ink); }
+
+  /* 위 탭: 옷장 | Styling room, 룩북 | 달력 */
+  .phone-tabs { position: sticky; z-index: 6; top: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding-top: var(--phone-top); border-bottom: 1px solid var(--line); background: var(--white); }
+  .phone-tabs button { min-height: 50px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 15px; color: var(--muted); }
+  .phone-tabs button[aria-selected=true] { border-color: var(--wood); font-weight: 500; color: var(--ink); }
+
+  /* 아래에서 올라오는 판 */
+  .phone-sheet { position: fixed; z-index: 45; inset: 0; display: flex; align-items: flex-end; background: color-mix(in srgb, #000 45%, transparent); }
+  .phone-sheet > div { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; max-height: 84dvh; padding: 18px 20px calc(16px + env(safe-area-inset-bottom)); border-radius: 16px 16px 0 0; background: var(--white); }
+  .phone-sheet header { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+  .phone-sheet h2 { margin: 0; font: 500 18px/1.4 'Noto Sans KR', sans-serif; }
+  .phone-sheet-body { flex: 1; min-height: 0; overflow-y: auto; margin-bottom: 14px; }
+  .phone-sheet fieldset { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; padding: 0; border: 0; }
+  .phone-sheet legend { margin-bottom: 8px; padding: 0; font-size: 13px; color: var(--muted); }
+  .phone-sheet fieldset button { display: inline-flex; align-items: center; gap: 7px; min-height: 42px; padding: 0 14px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); font-size: 14px; color: var(--ink); }
+  .phone-sheet fieldset button[aria-pressed=true] { border-color: var(--wood); background: var(--wood); color: var(--white); }
+  .phone-sheet fieldset i { width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 50%; }
+
+  /* ── 옷장 ── */
+  .phone-wardrobe { min-height: calc(100dvh - var(--phone-nav)); background: var(--paper); }
+  .phone-shelf { display: flex; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  .phone-shelf .phone-pill { flex: 1 1 auto; min-width: 0; padding: 0 8px; gap: 5px; }
+  .phone-shelf b { font-weight: 500; }
+  .phone-shelf [data-kind=held] :is(svg, b) { color: var(--held); }
+  .phone-shelf [data-kind=bin] :is(svg, b) { color: var(--alert); }
+  .phone-floors { display: grid; grid-template-columns: repeat(4, 1fr); margin: 4px 16px 0; border-bottom: 1px solid var(--line); }
+  .phone-floors button { min-height: 46px; margin-bottom: -1px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .phone-floors button[aria-pressed=true] { border-color: var(--wood); font-weight: 500; color: var(--ink); }
+  .phone-faces { display: flex; align-items: center; gap: 8px; padding: 4px 16px 0 10px; font-size: 13px; color: var(--muted); }
+  .phone-faces > div { flex: 1; min-width: 0; display: flex; overflow-x: auto; scrollbar-width: none; }
+  .phone-faces button { flex: none; min-height: 44px; padding: 0 9px; border: 0; background: none; font-size: 14px; color: var(--muted); }
+  .phone-faces button[aria-pressed=true] { font-weight: 600; color: var(--ink); }
+  .phone-subs { display: flex; gap: 6px; padding: 2px 16px 8px; overflow-x: auto; scrollbar-width: none; }
+  .phone-subs button { flex: none; min-height: 38px; padding: 0 13px; border: 1px solid var(--line); border-radius: 4px; background: var(--white); font-size: 13px; color: var(--ink); }
+  .phone-subs button[aria-pressed=true] { border-color: var(--wood); background: var(--wood); color: var(--white); }
+  .phone-tools { display: flex; gap: 8px; padding: 2px 16px 10px; }
+  .phone-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; margin: 0; padding: 0 16px 24px; list-style: none; }
+  .phone-grid li { position: relative; min-width: 0; }
+  .phone-card { display: block; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
+  .phone-shot { position: relative; display: block; aspect-ratio: 1 / 1.25; overflow: hidden; border-radius: 4px; background: var(--white); }
+  .phone-shot img { position: absolute; max-width: none; }
+  .phone-shot em { position: absolute; left: 10px; top: 10px; padding: 2px 8px; border-radius: 3px; background: var(--held); color: var(--white); font-size: 11px; font-style: normal; }
+  .phone-shot em[data-kind=misfit] { background: var(--alert); }
+  .phone-name { display: block; margin-top: 7px; overflow: hidden; font-size: 13px; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+  .phone-put { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; background: none; color: var(--wood); }
+  .phone-put i { display: grid; place-items: center; box-sizing: border-box; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; background: var(--paper); }
+  .phone-put[aria-pressed=true] i { border-color: var(--wood); background: var(--wood); color: var(--white); }
+
+  /* 찜 · 수거함: 한 벌에 한 칸 */
+  .phone-rows { margin: 0; padding: 0 16px 24px; list-style: none; }
+  .phone-rows > li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+  .phone-row-photo { position: relative; width: 84px; height: 105px; padding: 0; overflow: hidden; border: 0; border-radius: 4px; background: var(--white); }
+  .phone-row-photo img { position: absolute; max-width: none; }
+  span.phone-row-photo > img:not([style]) { inset: 8%; width: 84%; height: 84%; object-fit: contain; }
+  .phone-row-text { display: grid; justify-items: start; align-content: start; gap: 3px; font-size: 14px; line-height: 1.5; }
+  .phone-row-text b { font-size: 16px; font-weight: 500; }
+  .phone-row-text small { font-size: 13px; color: var(--muted); }
+  .phone-row-text p { margin: 0; color: var(--muted); white-space: pre-line; }
+  .phone-row-text select { min-height: 40px; margin: 2px 0; padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 16px; color: var(--ink); }
+  .phone-row-acts { grid-column: 1 / -1; display: flex; gap: 8px; }
+  .phone-row-acts .phone-pill { flex: 1; padding: 0 8px; }
+  .phone-stats { padding: 4px 16px 32px; }
+
+  /* 옷 한 벌 */
+  .phone-item h2 { margin: 4px 0 0; font: 500 20px/1.45 'Noto Sans KR', sans-serif; word-break: keep-all; }
+  .phone-item .eyebrow { font-size: 12px; letter-spacing: 0; color: var(--muted); }
+  .phone-item-photo { display: grid; place-items: center; height: min(46dvh, 380px); margin: 0 0 18px; padding: 20px; box-sizing: border-box; border-radius: 4px; background: var(--white); }
+  .phone-item-img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+  .phone-item .detail-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+  .phone-acts { display: flex; justify-content: space-around; margin: 14px 0 6px; padding: 16px 0; border: solid var(--line); border-width: 1px 0; }
+  .phone-acts button { flex: 1; display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; font-size: 13px; color: var(--ink); }
+  .phone-acts i { display: grid; place-items: center; width: 50px; height: 50px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 50%; background: var(--white); color: var(--wood); }
+  .phone-item .detail-facts { margin: 0; padding: 12px 0; border: 0; border-bottom: 1px solid var(--line); }
+  .phone-item .detail-facts .facts-title { margin: 0 0 6px; font-size: 12px; font-weight: 400; color: var(--muted); }
+  .phone-item .detail-facts dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0; }
+  .phone-item .detail-facts dl > div { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 0; margin: 0; font-size: 14px; line-height: 1.6; }
+  .phone-item .detail-facts dt { font-size: 14px; color: var(--muted); }
+  .phone-item .detail-facts dd { margin: 0; font-size: 14px; color: var(--ink); }
+
+  /* 정보 수정 서식 */
+  .phone-item .edit-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .phone-item .edit-form .edit-col { display: grid; gap: 14px; min-width: 0; padding: 0; border: 0; }
+  .phone-item .edit-form :is(.detail-edit-grid, .edit-purchase, .edit-measures) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; min-width: 0; margin: 0; }
+  .phone-item .edit-measures { padding: 0; border: 0; }
+  .phone-item .edit-form :is(.field, .coord-row) { display: grid; gap: 4px; margin: 0; min-width: 0; font-size: 13px; color: var(--muted); }
+  .phone-item .edit-form :is(input:not([type=checkbox], [type=radio], [type=hidden]), select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 44px; padding: 6px 2px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; font-size: 16px; color: var(--ink); }
+  .phone-item .edit-fit-ref { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+  .phone-item .edit-form .edit-col:has(> .edit-actions) { display: contents; }
+  .phone-item .coord-edit :is(.color-palette, .coord-chips fieldset, .icon-picker, .coord-row) { grid-template-columns: minmax(0, 1fr); }
+  .phone-item .coord-edit legend { padding: 0; }
+  /* 저장 · 취소는 늘 화면 아래에 */
+  .phone-item .edit-actions { position: sticky; z-index: 3; bottom: -28px; order: 9; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 -20px -28px; padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--paper); }
+  .phone-item .edit-actions .button { min-height: 48px; border-radius: 999px; font-size: 15px; }
+
+  /* Styling room */
+  .phone-room { display: flex; flex-direction: column; box-sizing: border-box; height: calc(100dvh - 53px - var(--phone-top) - var(--phone-nav)); padding: 0 16px 12px; background: var(--white); }
+  .phone-room-stage { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; }
+  .phone-room-stage .phone-text { position: absolute; z-index: 11; top: 0; right: 0; }
+  .fitting-room { position: relative; isolation: isolate; container-type: size; }
+  .phone-room .fitting-room { width: min(100cqw, 100cqh * var(--ratio)); }
+  .phone-room .fitting-room:has(> .fitting-empty) { display: grid; place-items: center; height: 100%; aspect-ratio: auto !important; }
+  .fitting-empty { font-size: 14px; color: var(--muted); }
+  .fitting-slot .selected-remove { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; background: var(--surface); font-size: 16px; opacity: 1; }
+  .fitting-slot .selected-remove::after { content: ''; position: absolute; inset: -7px; }
+  .phone-room .phone-pair { flex: none; padding-top: 12px; border-top: 1px solid var(--line); }
+
+  /* 상담 중에 옷을 고르러 온 동안의 띠 */
+  .consult-return { z-index: 32; left: 12px; right: 12px; bottom: calc(10px + var(--phone-nav)); translate: none; justify-content: space-between; gap: 8px; padding: 7px 7px 7px 18px; }
+  .consult-return .button { min-height: 44px; padding: 0 16px; font-size: 14px; white-space: nowrap; }
+  .phone-wardrobe:has(~ .consult-return) :is(.phone-grid, .phone-rows) { padding-bottom: 90px; }
+  .phone-item > .phone-text { margin-top: 10px; }
+  .phone-wardrobe:has(~ .consult-return) .phone-room { padding-bottom: 80px; }
+  .toast { z-index: 70; }
+
+  /* 창 */
+  dialog { box-sizing: border-box; max-width: calc(100vw - 24px); }
+  dialog :is(.button, .close) { min-height: 46px; }
+  #look-dialog { width: calc(100vw - 24px); max-height: 88dvh; padding: 18px 18px 0; border-radius: 8px; }
+  #look-dialog h2 { font-size: 24px; }
+  #look-dialog input { min-height: 44px; font-size: 16px; }
+  .look-collage { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+  .look-collage :is(figcaption, .quiet) { font-size: 12px; }
+  #look-dialog .button-row { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; padding: 12px 0; background: var(--white); }
+  #look-dialog .button-row .button { margin: 0; border-radius: 999px; font-size: 14px; }
+  .hold-dialog-body { grid-template-columns: minmax(0, 1fr); }
+  .hold-dialog-photo { height: 180px; }
+
+  /* ── 옷장 기록 ── */
+  .insights { max-width: none; padding: 0; }
+  main.insights { padding: calc(16px + var(--phone-top)) 16px 28px; }
+  .phone-stats .ins-head { display: none; }
+  .ins-head h1 { font-size: 26px; }
+  :is(.ins-head p, .ins-note) { font-size: 13px; line-height: 1.6; }
+  .ins-card { padding: 18px 16px; border: 0; border-radius: 4px; }
+  .ins-card h2, .ins-style h3 { font-size: 15px; }
+  .ins-card :is(h2, h3) small { font-size: 12px; }
+  .ins-style { display: block; }
+  .ins-style-side { margin-top: 22px; }
+  .ins-grid, .ins-grid.is-two { grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 12px 0; }
+  .ins-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+  .ins-stats > div { padding: 14px 16px; border: 0; border-radius: 4px; }
+  :is(.ins-stats dt, .ins-stats p, .ins-empty, .ins-points, .radar-legend, .radar-table, .ins-season thead th) { font-size: 12px; }
+  .ins-bars { gap: 8px; }
+  .ins-bars li { font-size: 13px; }
+  .ins-season { font-size: 13px; }
+  .ins-season :is(th, td) { padding: 9px 4px; }
+  .ins-season td small { display: block; }
+  .ins-chips { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ins-chips button { width: 100%; }
+  .ins-chips span { font-size: 13px; }
+  .ins-chips small { font-size: 12px; }
 }

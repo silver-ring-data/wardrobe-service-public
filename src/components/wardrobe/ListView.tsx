@@ -56,7 +56,7 @@ export function ListFilterBar({ api, open, onOpen }: { api: Api; open: boolean; 
   return <FilterBar open={open} onOpen={onOpen} fields={b.fields} active={b.active} summary={b.summary} onReset={b.reset} />;
 }
 
-function listFields(api: Api) {
+export function listFields(api: Api) {
   const f = api.listFilter;
   const set = (k: Exclude<keyof ListFilter, 'sort'>) => (v: string[]) => {
     const patch: Partial<ListFilter> = { [k]: v };
@@ -167,21 +167,21 @@ export function ListView({ api }: { api: Api }) {
  * 진열 벽의 면(탭)은 층의 중분류(`groupsOfFloor`)다. 4 · 5층은 저장된 소분류로 중분류를 정한다(`ACC_GROUPS`).
  * 상품명으로 짐작하지 않는다: 4 · 5층에서 소분류가 비어 있으면 「미분류」 면에 두고, 옷 상세에서 분류를 고르면 제자리로 간다.
  */
-function wallOf(it: Item): { key: string; label: string; order: number } {
+export function wallOf(it: Item): { key: string; label: string; order: number } {
   const groups = groupsOfFloor(floorOf(it));
   const g = itemGroup(it), at = groups.findIndex(x => x.key === g.key);
   if (at < 0) return { key: 'unsorted-' + floorOf(it), label: '미분류', order: 20000 };
   return { key: g.key, label: groups[at].label, order: at };
 }
 /** 층의 모든 옷을 한 벽에 거는 면. 층에 들어서면 먼저 보인다 */
-const ALL_FACE = 'all';
+export const ALL_FACE = 'all';
 /** 층의 면 전체. 맨 앞은 「전체」. 옷이 없어도 탭은 둔다(「미분류」는 그런 옷이 있을 때만) */
-function wallsOfFloor(floor: number): { key: string; label: string; order: number }[] {
+export function wallsOfFloor(floor: number): { key: string; label: string; order: number }[] {
   return [{ key: ALL_FACE, label: '전체', order: -1 }, ...groupsOfFloor(floor).map(({ key, label }, order) => ({ key, label, order }))];
 }
 
 /** 지금 보고 있는 면의 키 (고른 면이 이 층에 없으면 첫 면) */
-function currentFace(api: Api) {
+export function currentFace(api: Api) {
   const walls = wallsOfFloor(api.floor);
   return walls.some(w => w.key === api.face) || api.face.startsWith('unsorted-') ? api.face : walls[0]?.key ?? '';
 }
@@ -189,7 +189,7 @@ function currentFace(api: Api) {
  * 면 안에서 고를 수 있는 소분류. 4 · 5층 면은 그 중분류의 소분류(중분류만 정한 값은 「미분류」), 2 · 3층 면은 소분류에 「미분류」(빈 값)를 더한다.
  * 「전체」 면은 층의 소분류 전부. 고를 것이 하나뿐이면 두지 않는다. 「미분류」 면은 없다
  */
-function faceSubtypes(floor: number, key: string): [string, string][] {
+export function faceSubtypes(floor: number, key: string): [string, string][] {
   const groups = groupsOfFloor(floor).filter(g => key === ALL_FACE || g.key === key);
   const acc = groups.some(g => g.acc);
   const options: [string, string][] = acc
@@ -312,9 +312,9 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
 }
 
 type Kind = 'held' | 'misfit';
-const kindOf = (api: Api, it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
+export const kindOf = (api: Api, it: Item): Kind | undefined => (isCandidate(it) ? 'held' : api.misfitIds.has(it.id) ? 'misfit' : undefined);
 /** 화면 읽기 프로그램에 읽어 줄 구분 (화면에는 글자 없이 액자 색으로만 보인다) */
-const KIND_LABEL: Record<Kind, string> = { held: '찜한 옷', misfit: '수거함' };
+export const KIND_LABEL: Record<Kind, string> = { held: '찜한 옷', misfit: '수거함' };
 
 /** 액자 안의 옷: 투명 여백을 잘라 옷 영역만 액자 안쪽에 맞춘다 (옷장 상세 판의 사진도 같이 쓴다) */
 export function FramedPhoto({ it, className = 'wall-photo' }: { it: Item; className?: string }) {

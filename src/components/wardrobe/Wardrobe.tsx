@@ -13,6 +13,7 @@ import { BinDialog, HoldNoteDialog, MisfitDialog, type BinReport, type MisfitRep
 import { announceJobs } from '@/components/site/ConciergeBell';
 import type { Item } from '@/lib/wardrobe';
 import { DetailPanel } from './DetailPanel';
+import { PhoneWardrobe } from './PhoneWardrobe';
 import { ListView, ListFilterBar } from './ListView';
 import { FLOOR_EVENT, FLOOR_NOW_EVENT } from '@/components/site/SiteHeader';
 import { getSettings } from '@/components/site/settings';
@@ -49,7 +50,7 @@ type Pane = 'wall' | 'held' | 'bin' | 'stats';
 /** 화면을 바꿀 때 지금 화면을 흐리게 지우는 시간(ms). building.css의 .wardrobe-main[data-leaving]과 맞춘다 */
 const PANE_OUT = 180;
 
-export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean }) {
+export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], initialFloor, dataMode, readOnly = false, phone = false }: { initialItems: Item[]; initialHeld?: Item[]; initialMisfits?: MisfitView[]; initialFloor: number; dataMode: 'supabase' | 'local'; readOnly?: boolean; phone?: boolean }) {
   const [items, setItems] = useState(initialItems);
   // 찜한 옷: 살까 고민하는 옷. Styling room 손잡이 아래 「찜」 손잡이를 누르면 진열 자리에 보인다
   const [held, setHeld] = useState(initialHeld);
@@ -220,10 +221,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     const b = document.body;
     // data-mode=list: 예전 진열 보기와 구분하던 값. 목록 CSS가 아직 이 값으로 고른다
     if (b.dataset.page !== 'wardrobe') arrived.current = performance.now();
+    // 핸드폰은 다른 이름을 붙여 PC 옷장의 CSS가 걸리지 않게 한다
+    if (phone) { b.dataset.page = 'phone-wardrobe'; return; }
     b.dataset.page = 'wardrobe'; b.dataset.floor = String(floor); b.dataset.mode = 'list';
     b.classList.remove('is-showwindow');
     b.classList.toggle('detail-open', detail != null);
-  }, [floor, detail]);
+  }, [floor, detail, phone]);
   useEffect(() => () => {
     const b = document.body;
     for (const k of ['page', 'floor', 'mode']) delete b.dataset[k];
@@ -281,7 +284,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     wearAgain: id => { const m = binRecord(id); if (m) void wearAgain(m); },
     discard: id => { const m = binRecord(id); if (m) void discard(m); },
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
-    listFilter, listEdit, listView, picked, dataMode, readOnly, face,
+    listFilter, listEdit, listView: phone ? 'grid' : listView, picked, dataMode, readOnly, face,
     setFace: k => { setFaceState(k); setListFilterState(x => ({ ...x, subtype: [] })); },
     changeCount: dataMode === 'local' ? items.filter(x => x.hidden).length + Object.keys(edits).length : 0,
     isSelected: id => selection.includes(id),
@@ -477,6 +480,32 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     toast('갤러리에 보관해 드렸어요.');
   };
 
+  const holdHandlers = { onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: (it: Item) => setHoldDialog({ kind: 'note', it }), onMisfit: (it: Item) => setHoldDialog({ kind: 'misfit', it }) };
+  const binHandlers = { onWear: wearAgain, onDiscard: discard, onForget: forgetMisfit };
+  const overlays = <>
+    <DetailPanel api={api} toast={toast} sheet={wide} phone={phone} />
+    {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
+    {holdDialog?.kind === 'bin' && <BinDialog it={holdDialog.it} mode="add" onClose={() => setHoldDialog(null)} onSubmit={r => putInBin(holdDialog.it, r)} />}
+    {holdDialog?.kind === 'discard' && holdDialog.m && <BinDialog it={holdDialog.it} mode="discard" init={{ bin: binOf(holdDialog.m), reasons: holdDialog.m.reasons, note: holdDialog.m.note }} onClose={() => setHoldDialog(null)} onSubmit={r => finishDiscard(holdDialog.m!, holdDialog.it, r)} />}
+    {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
+    {fromConsult && <div className="consult-return" role="region" aria-label="상담 중">
+      <span>상담 중이에요 · Styling room {selection.length}벌</span>
+      <button type="button" className="button primary" onClick={() => router.push(roomPath('/ai'))}>상담으로 돌아가기</button>
+    </div>}
+    <div className="toast" id="toast" role="status" aria-live="polite">
+      {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
+    </div>
+  </>;
+
+  if (phone) return <>
+    <InlineScript html="document.body.dataset.page='phone-wardrobe'" />
+    <PhoneWardrobe api={api} pane={pane} onPane={togglePane} onFloor={changeFloor} onQuery={setQuery} onSort={setSort} onAdd={() => addViaConcierge()}
+      misfits={misfits} hold={holdHandlers} bin={binHandlers}
+      stats={lookIds && <Insights data={computeInsights(items, lookIds, misfits)} embedded />}
+      room={pick => <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} onPick={pick} />} />
+    {overlays}
+  </>;
+
   return <>
     <InlineScript html={`document.body.dataset.page='wardrobe';document.body.dataset.floor='${Number(initialFloor)}';document.body.dataset.mode='list'`} />
     <main className="wardrobe-layout interior-layout building-layout" data-styling-open={stylingOpen && !isWindow}>
@@ -515,8 +544,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       </section>
       <section key={drawn} className="wardrobe-main interior-room" aria-label="옷 목록" data-pane={drawn} data-leaving={pane !== drawn || undefined}>
         <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-        {drawn === 'held' ? <HoldShelf api={api} on={{ onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: it => setHoldDialog({ kind: 'note', it }), onMisfit: it => setHoldDialog({ kind: 'misfit', it }) }} />
-          : drawn === 'bin' ? <BinShelf api={api} misfits={misfits} on={{ onWear: wearAgain, onDiscard: discard, onForget: forgetMisfit }} />
+        {drawn === 'held' ? <HoldShelf api={api} on={holdHandlers} />
+          : drawn === 'bin' ? <BinShelf api={api} misfits={misfits} on={binHandlers} />
           : drawn === 'stats' ? <div className="hold-shelf stats-shelf">{lookIds ? <Insights data={computeInsights(items, lookIds, misfits)} embedded /> : <p className="route-loading" role="status">옷장 기록을 정리하는 중…</p>}</div>
           : <ListView api={api} />}
         <p id="display-count" className="sr-only" aria-live="polite">
@@ -550,17 +579,6 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       )}
       <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} inert={isWindow || !stylingOpen} />
     </main>
-    <DetailPanel api={api} toast={toast} sheet={wide} />
-    {holdDialog?.kind === 'note' && holdOf(holdDialog.it) && <HoldNoteDialog it={holdDialog.it} info={holdOf(holdDialog.it)!} onClose={() => setHoldDialog(null)} onSave={(v, again) => saveHoldNote(holdDialog.it, v, again)} />}
-    {holdDialog?.kind === 'bin' && <BinDialog it={holdDialog.it} mode="add" onClose={() => setHoldDialog(null)} onSubmit={r => putInBin(holdDialog.it, r)} />}
-    {holdDialog?.kind === 'discard' && holdDialog.m && <BinDialog it={holdDialog.it} mode="discard" init={{ bin: binOf(holdDialog.m), reasons: holdDialog.m.reasons, note: holdDialog.m.note }} onClose={() => setHoldDialog(null)} onSubmit={r => finishDiscard(holdDialog.m!, holdDialog.it, r)} />}
-    {holdDialog?.kind === 'misfit' && <MisfitDialog it={holdDialog.it} from={isCandidate(holdDialog.it) ? 'held' : 'wardrobe'} onClose={() => setHoldDialog(null)} onSubmit={r => reportMisfit(holdDialog.it, r)} />}
-    {fromConsult && <div className="consult-return" role="region" aria-label="상담 중">
-      <span>상담 중이에요 · Styling room {selection.length}벌</span>
-      <button type="button" className="button primary" onClick={() => router.push(roomPath('/ai'))}>상담으로 돌아가기</button>
-    </div>}
-    <div className="toast" id="toast" role="status" aria-live="polite">
-      {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
-    </div>
+    {overlays}
   </>;
 }

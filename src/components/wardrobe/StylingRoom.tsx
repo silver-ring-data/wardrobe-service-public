@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom';
 import { FitPhoto, Photo } from './ProductImage';
 import { useRouter } from 'next/navigation';
 import { askConcierge } from '@/lib/consult-return';
+import { PhoneIcon } from '@/components/site/PhoneIcon';
 import type { Api } from './types';
 
 // [이름, x%, y, 너비%, 높이, 겹침 순서]. 상의·하의·원피스의 가운데가 50%에 오도록 잡는다 (Styling room·크게 보기·컨시어지 배치 공통).
@@ -108,8 +109,10 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * 옷 상세는 서랍이 아니라 진열 벽 아래에서 올라오는 판(DetailPanel의 sheet)에 보인다.
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
-export function StylingRoom({ api, onSave, inert, onMessage }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert: boolean; onMessage?: (msg: string) => void;
+export function StylingRoom({ api, onSave, inert = false, onMessage, onPick }: {
+  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert?: boolean; onMessage?: (msg: string) => void;
+  /** 핸드폰 화면(PhoneWardrobe)의 「옷장에서 고르기」. 있으면 핸드폰 모양으로 그린다 */
+  onPick?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
@@ -149,18 +152,32 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
   // 서랍 아래: 담은 옷으로 할 수 있는 일(갤러리에 저장 · 컨시어지에 코디 추천 · 착용컷 부탁). 고르고 → 보고 → 맡기는 순서라 무대 아래에 둔다.
   // 요청 창은 컨시어지와 같은 것을 이 자리에서 열고, 요청과 제안은 컨시어지에 모인다
   const canAsk = !api.readOnly;
+  const clear = () => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); };
+  const room = <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />;
   return <>
+    {onPick ? <section className="phone-room" aria-label="Styling room">
+      <div className="phone-room-stage">
+        {chosen.length > 0 && !api.readOnly && <button type="button" className="phone-text" onClick={clear}>비우기</button>}
+        {room}
+      </div>
+      <div className="phone-pair">
+        <button type="button" className="phone-pill" onClick={onPick}><PhoneIcon name="plus" />옷장에서 고르기</button>
+        <button type="button" className="phone-pill" disabled={chosen.length < 2} onClick={makeLook}><PhoneIcon name="book" />갤러리에 저장</button>
+        {canAsk && <button type="button" className="phone-pill" disabled={!chosen.length} onClick={() => ask('atelier')}><PhoneIcon name="hanger" />코디 추천</button>}
+        {canAsk && <button type="button" className="phone-pill" disabled={chosen.length < 2} onClick={() => ask('studio')}><PhoneIcon name="camera" />착용컷</button>}
+      </div>
+    </section> : <>
     {/* 컨시어지 Styling room 서랍과 같은 모양: 린넨 판 전체를 담은 옷 무대로 쓴다.
         서랍 이름은 손잡이 탭에 있으므로 머리에는 비우기 · 크게 보기만 둔다(서랍은 손잡이로 넣고 뺀다) */}
     <section className="styling-panel styling-bar wardrobe-dock" id="styling-panel" aria-label="Styling room" inert={inert} aria-hidden={inert}>
       <div className="dock-head">
         <span>
-          {chosen.length > 0 && !api.readOnly && <button type="button" className="quiet" onClick={() => { api.clearSelection(); onMessage?.('Styling room을 정리해 두었어요.'); }}>비우기</button>}
+          {chosen.length > 0 && !api.readOnly && <button type="button" className="quiet" onClick={clear}>비우기</button>}
           {occupied.length > 0 && <button type="button" className="quiet" onClick={() => setBoard(true)}>크게 보기</button>}
         </span>
       </div>
       <div className="board-stage">
-        <FittingRoom api={api} occupied={occupied} top={fixedTop} heightPercent={fixedHeight} id="selected-list" />
+        {room}
       </div>
       <div className="dock-actions">
         <button type="button" className="dock-tag" id="make-look" disabled={chosen.length < 2} onClick={makeLook}>갤러리에 저장</button>
@@ -168,7 +185,7 @@ export function StylingRoom({ api, onSave, inert, onMessage }: {
         {canAsk && <button type="button" className="dock-tag" disabled={chosen.length < 2} title="컨시어지에서 이 옷으로 착용컷을 시작해요" onClick={() => ask('studio')}>착용컷</button>}
       </div>
       {board && occupied.length > 0 && <FlatLay api={api} occupied={occupied} top={top} heightPercent={heightPercent} onClose={() => setBoard(false)} />}
-    </section>
+    </section></>}
     <dialog ref={dialog} id="look-dialog" aria-labelledby="look-dialog-title">
       <div className="dialog-top"><div><span className="eyebrow">THE OUTFIT</span><h2 id="look-dialog-title">Your next look</h2></div>
         <button className="close" aria-label="닫기" onClick={() => dialog.current?.close()}>×</button></div>
@@ -190,7 +207,7 @@ type Occupied = { slot: FittingSlot; items: Item[] }[];
 
 /** 담은 옷을 몸의 위치대로 겹쳐 놓는 피팅 영역. 패널과 크게 보기 화면이 함께 쓴다. */
 function FittingRoom({ api, occupied, top, heightPercent, id, readOnly }: { api: Api; occupied: Occupied; top: number; heightPercent: number; id?: string; readOnly?: boolean }) {
-  return <div className="fitting-room" id={id} style={{ aspectRatio: 106 / (150 * heightPercent / 100) } as CSSProperties}>
+  return <div className="fitting-room" id={id} style={{ aspectRatio: 106 / (150 * heightPercent / 100), '--ratio': 106 / (150 * heightPercent / 100) } as CSSProperties}>
     {!occupied.length && <p className="muted fitting-empty">코디에 담으신 아이템을 이곳에 놓아 드려요.</p>}
     {occupied.map(({ slot, items }) => {
       const [label, x, y, width, height, layer] = zoneOf(slot, occupied);

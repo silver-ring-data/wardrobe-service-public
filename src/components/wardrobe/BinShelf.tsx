@@ -8,11 +8,11 @@ import type { Api } from './types';
 
 export type BinHandlers = { onWear: (m: MisfitView) => void; onDiscard: (m: MisfitView) => void; onForget: (m: MisfitView) => void };
 
-const STATE_LABEL = { bin: '수거', discarded: '폐기', returned: '반품' } as const;
+export const STATE_LABEL = { bin: '수거', discarded: '폐기', returned: '반품' } as const;
 const day = (iso?: string) => (iso ? iso.slice(0, 10).replaceAll('-', '.') : '');
 /** 수거한 날 · 폐기한 날 (반품은 기록한 날) */
-const dateOf = (m: MisfitView) => day(m.discarded_at ?? m.at);
-const kindOf = (m: MisfitView) => [cat(m.seg)?.[1], m.subtype].filter(Boolean).join(' · ');
+export const dateOf = (m: MisfitView) => day(m.discarded_at ?? m.at);
+export const kindOf = (m: MisfitView) => [cat(m.seg)?.[1], m.subtype].filter(Boolean).join(' · ');
 
 export function BinShelf({ api, misfits, on }: { api: Api; misfits: MisfitView[]; on: BinHandlers }) {
   const taken = misfits.filter(m => stateOf(m) === 'bin' && m.clothes_id != null);

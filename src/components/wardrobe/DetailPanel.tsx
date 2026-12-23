@@ -15,6 +15,7 @@ import { FramedPhoto } from './ListView';
 import { useRouter } from 'next/navigation';
 import { askConcierge } from '@/lib/consult-return';
 import { isCandidate } from '@/lib/candidate';
+import { PhoneIcon, type PhoneIconName } from '@/components/site/PhoneIcon';
 import type { Api } from './types';
 
 
@@ -33,8 +34,9 @@ function Facts({ title, rows, columns = false }: { title: string; columns?: bool
 }
 
 /** 상품 상세: PC 오른쪽 패널 / 모바일 아래 시트. 열고 닫는 것만으로는 담긴 상태가 바뀌지 않는다 */
+/** phone: 핸드폰에서 화면을 가득 채운다 (docs/screens/phone.md) */
 /** sheet: PC에서 진열 벽 아래에서 올라오는 판에 핵심 정보만 넣는다. 전체 정보·수정은 넓은 창으로 띄운다 */
-export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m: string) => void; sheet?: boolean }) {
+export function DetailPanel({ api, toast, sheet = false, phone = false }: { api: Api; toast: (m: string) => void; sheet?: boolean; phone?: boolean }) {
   const it = api.detail == null ? undefined : api.find(api.detail);
   const close = useRef<HTMLButtonElement>(null);
   const [collapsedItem, setCollapsedItem] = useState<number | null>(null);
@@ -155,6 +157,39 @@ export function DetailPanel({ api, toast, sheet = false }: { api: Api; toast: (m
             </>}
             {manage}
   </>;
+
+  if (phone) {
+    const toAi = (flow: 'atelier' | 'repair') => { askConcierge(flow === 'repair' ? { flow, id: it.id } : { flow, ids: [it.id] }); router.push(roomPath('/ai')); };
+    const acts: [label: string, icon: PhoneIconName, act: () => void][] = api.readOnly ? [] : [
+      ['코디 추천', 'hanger', () => toAi('atelier')],
+      ...(held ? [] : [['정보 수정', 'pen', () => api.setEditing(it.id)]] as [string, PhoneIconName, () => void][]),
+      ...(canAskRepair ? [['수선 맡기기', 'iron', () => toAi('repair')]] as [string, PhoneIconName, () => void][] : []),
+      ...(!canRepair ? [] : api.misfitIds.has(it.id)
+        ? [['다시 입기', 'box', () => api.wearAgain(it.id)], ['폐기', 'trash', () => api.discard(it.id)]] as [string, PhoneIconName, () => void][]
+        : [['수거함', 'box', () => api.toBin(it)]] as [string, PhoneIconName, () => void][]),
+    ];
+    return (
+      <section className="phone-page" role="dialog" aria-label={it.name}>
+        <header className="phone-head">
+          <button ref={close} type="button" className="phone-icon" aria-label="뒤로" onClick={() => (editing ? api.setEditing(null) : api.closeDetail())}><PhoneIcon name="back" size={22} /></button>
+          <h1>{editing ? '정보 수정' : ''}</h1>
+        </header>
+        <div className="phone-body phone-item" id="detail-body">
+          {editing ? form : <>
+            <figure className="phone-item-photo"><FramedPhoto it={it} className="phone-item-img" /></figure>
+            {title}
+            {link}
+            {acts.length > 0 && <div className="phone-acts">{acts.map(([label, icon, act]) => <button key={label} type="button" onClick={act}><i><PhoneIcon name={icon} /></i>{label}</button>)}</div>}
+            {factList}
+            {!api.readOnly && !held && (it.hidden
+              ? <button type="button" className="phone-text" onClick={() => api.restoreItems([it.id])}>복원</button>
+              : <button type="button" className="phone-text danger" onClick={() => api.removeItems([it.id])}>목록에서 삭제</button>)}
+          </>}
+        </div>
+        {!editing && !it.hidden && <footer className="phone-foot"><button type="button" className="phone-main" onClick={() => api.toggleSelection(it.id)}>{sel ? 'Styling room에서 빼기' : 'Styling room에 담기'}</button></footer>}
+      </section>
+    );
+  }
 
   if (sheet) {
     // 판 왼쪽에 사진(판 높이에 맞춘다), 가운데에 옷 정보를 모두 둔다. 정보는 가로로 긴 판에 맞춰 묶음 제목 아래 이름 위 · 값 아래로 옆으로 잇는다.

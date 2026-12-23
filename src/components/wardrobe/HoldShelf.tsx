@@ -16,16 +16,18 @@ const ROWS = [
   { key: 'tray', label: '소품 · 주얼리', floors: [4, 5] },
 ] as const;
 /** 판정은 컨시어지와 같은 말과 기호로 보인다 (ConsultParts.tsx의 VERDICT · MARK) */
-const VERDICT = { buy: ['○', '사셔도 좋아요'], think: ['△', '한 번 더 생각해요'], skip: ['✕', '이번엔 넘겨요'] } as const;
+export const VERDICT = { buy: ['○', '사셔도 좋아요'], think: ['△', '한 번 더 생각해요'], skip: ['✕', '이번엔 넘겨요'] } as const;
 
 export type HoldHandlers = {
   onBuy: (it: Item) => void; onRelease: (it: Item) => void;
   onStage: (it: Item, stage: HoldStage) => void; onNote: (it: Item) => void; onMisfit: (it: Item) => void;
 };
 
+/** 「아우터 · 코트」 */
+export const kindOf = (it: Item) => [cat(it.seg)?.[1], it.attrs?.subtype].filter(Boolean).join(' · ');
+
 export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
   const rows = ROWS.map(r => ({ ...r, items: api.held.filter(it => (r.floors as readonly number[]).includes(floorOf(it))) })).filter(r => r.items.length);
-  const kindOf = (it: Item) => [cat(it.seg)?.[1], it.attrs?.subtype].filter(Boolean).join(' · ');
   const table = (items: Item[], title: string) => (
     <table className="shelf-table hold-table">
       <caption className="sr-only">{title}</caption>
