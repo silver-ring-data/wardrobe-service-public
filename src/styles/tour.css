@@ -1,6 +1,6 @@
 /* 매장 안내: 안내 카드와 입구의 권유 (docs/screens/tour.md) */
 /* 옷장 도구 줄 · 컨시어지 문 왼쪽의 빈자리에 둔다. 옷 상세 판이 아래에서 올라오므로 아래에는 두지 않는다 */
-.tour-card { position: fixed; z-index: 200; left: 24px; top: 82px; width: 520px; min-height: 104px; box-sizing: border-box; display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 14px; padding: 16px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 8px 24px rgb(58 38 20 / .14); }
+.tour-card { position: fixed; z-index: 200; left: 24px; top: 82px; width: 520px; min-height: 104px; box-sizing: border-box; display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 24px; border: 1px solid var(--line); border-radius: 8px; background: var(--white); color: var(--ink); box-shadow: 0 8px 24px rgb(58 38 20 / .14); }
 .tour-face { width: 48px; height: 48px; background: url(/interiors/consult-stylist-face-e-v1.webp) center / contain no-repeat; }
 /* 작은 그림 버튼은 첫 줄 오른쪽에만 둔다: 본문은 카드 끝까지 쓴다 */
 .tour-said small { display: block; padding-right: 150px; color: var(--wood-light); font-size: 12px; line-height: 24px; white-space: nowrap; }
@@ -22,7 +22,7 @@
 .tour-go .button { min-height: 32px; padding: 4px 14px; font-size: 12px; white-space: nowrap; text-align: center; }
 /* 좁은 화면: 작업실 문을 가리지 않게 카드를 줄이고, 이동 버튼은 글 아래에 둔다 */
 @media (max-width: 1799px) {
-  .tour-card:not(.tour-invite) { width: 352px; grid-template-columns: 40px 1fr; gap: 12px; padding: 14px 18px; }
+  .tour-card:not(.tour-invite) { width: 352px; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; padding: 14px 18px; }
   .tour-card:not(.tour-invite) .tour-face { width: 40px; height: 40px; }
   .tour-card:not(.tour-invite) .tour-mark { display: none; }
   .tour-card:not(.tour-invite) .tour-go { grid-column: 2; justify-self: start; padding-top: 0; }
