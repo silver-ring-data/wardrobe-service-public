@@ -821,19 +821,20 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .cand-rows p { margin: 0; }
 .cand-name { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .cand-name b { font-weight: 500; }
-.cand-why { margin-top: 4px !important; font-size: 12px; line-height: 1.6; }
-/* 구매 전 확인할 것 (이슈 #152): 후보 열 아래 짧은 목록. 판매자에게 그대로 물을 수 있는 문장 */
-.buy-checks { margin-top: 8px; padding: 8px 12px; background: var(--paper); font-size: 12px; line-height: 1.6; }
-.buy-checks b { font-weight: 500; font-size: 11px; color: var(--wood); }
-.buy-checks ul { margin: 2px 0 0; padding-left: 18px; }
-/* 구매 전 확인: 항목마다 답 버튼 (작게), 아래에 답 보내기 */
-.buy-checks li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 0; }
-.check-answers { display: inline-flex; gap: 4px; margin-left: auto; }
-.check-answers input { width: 150px; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 2px 4px; font-size: 11.5px; }
-.check-answers button, .buy-checks .check-send { border: 1px solid var(--line); background: var(--white); padding: 2px 9px; font-size: 11px; border-radius: 3px; color: var(--ink); }
+/* 심층 분석하기: 구매 전 확인할 것 한 줄에 답 칸 하나, 아래에 다른 의견과 참고 사진 */
+.deep-form .deep-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.deep-checks li { display: grid; gap: 4px; }
+.check-answers { display: flex; gap: 6px; }
+.check-answers input { flex: 1; min-width: 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; padding: 4px; font-size: 13px; }
+.deep-pics { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.deep-pics > button { position: relative; border: 1px solid var(--line); background: var(--white); padding: 2px; }
+.deep-pics > button i { position: absolute; right: 2px; top: 0; font-style: normal; color: var(--muted); }
+.deep-pics img { display: block; width: 52px; height: 52px; object-fit: contain; }
+.appeal-form .deep-add { border: 1px dashed var(--wood-light); background: var(--white); padding: 5px 12px; font-size: 12px; }
+.deep-add input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.deep-add:focus-within { outline: 2px solid var(--wood); outline-offset: 2px; }
+.check-answers button { border: 1px solid var(--line); background: var(--white); padding: 2px 9px; font-size: 11px; border-radius: 3px; color: var(--ink); }
 .check-answers button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
-.buy-checks .check-send { margin-top: 6px; border-color: var(--wood-light); color: var(--wood); }
-.buy-checks .check-send:disabled { opacity: .55; }
 
 /* 후보 행: 코디 여러 벌 · 비교 후보. 행을 누르면 그 후보가 골라지고, 아래 다음에 할 일이 그 후보에 적용된다 */
 .cand-rows > li { cursor: pointer; }
@@ -884,21 +885,14 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .cand-cols > li > .cand-board { width: 100%; flex: 1; padding: 4px 8px; place-items: end center; }
 /* 칸이 좁으면 보드를 칸 너비에 맞춘다 (높이 기준이면 너비가 넘쳐 옷이 잘린다) */
 .cand-cols > li > .cand-board .look-board.is-full { width: 100%; height: auto; margin: 0; }
-/* 구매 후보(판정 · 비교): 한 벌 한 행. 사진 | 이름(줄 전체) 아래 이유 · 겹치는 옷. 이유가 없으면 겹치는 옷이 왼쪽부터 채운다 */
-.cand-lines { width: 100%; max-width: 740px; }
-/* Styling room 곁칸이 열려 대화가 좁으면 겹치는 옷을 이름 아래로 */
-.cand-lines > li { grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 10px; }
-.cand-lines > li > img, .cand-lines > li > .cand-noimg { display: block; width: 150px; height: 190px; object-fit: contain; background: var(--white); }
-.cand-lines .cand-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 16px; }
-.cand-lines .cand-name { flex: 1 0 100%; }
-.cand-lines .cand-info { flex: 1 1 180px; display: grid; gap: 6px; }
-.cand-lines .fact-block { flex: 1.5 1 260px; min-width: 0; }
-.cand-lines .cand-name { align-items: flex-start; }
-.cand-lines .cand-why { font-size: 13px; }
-.cand-lines[data-single] > li, .cand-lines[data-single] > li:hover { cursor: default; border-color: transparent; }
-.reply-say .cand-lines .fact-block { margin-top: 0; }
 .hold-wait-line { margin: 8px 0 0 !important; font-size: 13px !important; color: var(--muted); }
-.reply-say .dup-none { margin: 0; font-size: 12px; color: var(--ink); }
+/* 구매 의견의 글 칸: 이유 아래에 옷장과 비교를 두고, 거의 같은 옷 · 조금 다른 옷을 한 행씩 적는다. 후보가 하나뿐이어도 글이 좁아지지 않게 너비를 정해 둔다 */
+.tiles-set:has(> .buy-story) { min-width: 560px; }
+.cand-cols[data-many] { overflow-x: auto; grid-auto-columns: 200px; max-width: 820px; }
+.buy-story .buy-why { margin: 0; font-size: 14px; line-height: 1.7; }
+.slip-step .dup-rows > div { grid-template-columns: 104px minmax(0, 1fr); align-items: start; padding: 8px 0; }
+.slip-step .dup-rows > div + div { border-top: 1px solid var(--line); }
+.dup-rows dt small { margin-left: 6px; font-size: 11px; }
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착용컷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착용컷 비율」) */
 /* 착용컷 결과는 갤러리 지면처럼 [착용컷 | 입은 옷 크레딧], 아래 줄에 요청 사항(촬영 조건 · 전할 말)을 둔다 (2026-12-17 주인) */
@@ -965,17 +959,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .vc .hand-off-rows dd { line-height: 1.6; }
 /* 후보 열의 세부: 가격 · 소재 한 줄, 상담실이 찾은 겹치는 옷 블록 */
 .reply-say .cand-spec { margin: 0; font-size: 12px; color: var(--muted); }
-.reply-say .fact-block { margin-top: 4px; padding: 8px 12px; border-radius: 3px; display: grid; gap: 6px; font-size: 12px; }
-.reply-say .fact-block[data-by=ai] { background: color-mix(in srgb, var(--surface) 60%, transparent); }
-.reply-say .fact-head { margin: 0; line-height: 1.4; font-size: 11px; letter-spacing: .06em; color: var(--muted); }
-.reply-say .fact-block dl { margin: 0; display: grid; gap: 2px; }
-.reply-say .fact-block dl div { display: grid; grid-template-columns: 40px 1fr; gap: 8px; }
-.reply-say .fact-block dt { color: var(--muted); }
-.reply-say .fact-block dd { margin: 0; color: var(--ink); }
 .reply-say .dup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.reply-say .dup-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
-.reply-say .dup-group { display: grid; gap: 6px; }
-.reply-say .dup-group + .dup-group { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reply-say .dup-list li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; }
 .reply-say .dup-list img { width: 44px; height: 44px; object-fit: contain; background: var(--white); }
 .reply-say .dup-list span { display: grid; gap: 1px; }

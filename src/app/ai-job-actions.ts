@@ -5,7 +5,7 @@ import { dataRole, getRole, isOwner, isTouring } from '@/lib/auth-server';
 import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, refPhotoInput, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, readRefPhotos, refPhotoInput, REF_PHOTO_MAX, cleanAnswers, type CheckAnswer, type CompareResult, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -125,29 +125,37 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
 }
 
 /**
- * 판정에 이의 제기: 같은 사진으로 살까 말까를 다시 맡긴다. 앞 판정은 그대로 남고 새 판정이 아래에 온다.
- * text는 주인의 까닭, notDup은 겹치지 않는다고 한 내 옷. 앞 판정과 함께 input.appeal로 작업자에게 넘긴다
+ * 심층 분석: 같은 사진으로 살까 말까를 다시 맡긴다. 앞 판정은 그대로 남고 새 판정이 아래에 온다.
+ * text는 다른 의견, not_dup은 겹치지 않는다고 한 내 옷, answers는 구매 전 확인할 것의 답이다. 앞 판정과 함께 input.appeal로 작업자에게 넘긴다.
+ * 비교 결과면 고른 후보(option) 하나를 살까 말까로 맡긴다. photos(photo_1 …)는 함께 볼 참고 사진
  */
-export async function appealPurchase(jobId: number, text: string, notDup: number[], consult?: number): Promise<Result & { id?: number }> {
+export async function appealPurchase(jobId: number, ask: { text: string; not_dup: number[]; answers: CheckAnswer[]; option?: number }, consult?: number, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const said = text.trim().slice(0, 300);
+  const said = String(ask?.text ?? '').trim().slice(0, 300), answers = cleanAnswers(ask?.answers);
   try {
     const job = await getJob(Number(jobId));
-    const r = job.result as PurchaseResult | null;
-    if (job.kind !== 'purchase' || job.status !== 'done' || !r?.verdict || !job.image) return { ok: false, error: '이 구매 상담은 다시 봐 드리기 어려워요.' };
+    const i = job.input, at = job.kind === 'compare' ? Number(ask.option ?? (job.result as CompareResult | null)?.pick) : undefined;
+    const opt = at == null ? undefined : (job.result as CompareResult | null)?.options?.[at];
+    const cand = at == null ? undefined : (i.candidates as { name?: string; source_url?: string; note?: string }[] | undefined)?.[at];
+    const p = job.kind === 'purchase' ? job.result as PurchaseResult | null : null;
+    const r = p ?? (opt ? { name: opt.name, verdict: opt.verdict, headline: opt.name, reason: opt.why, duplicates: opt.duplicates } : null);
+    if (job.status !== 'done' || !r?.verdict || !job.image) return { ok: false, error: '이 구매 상담은 다시 봐 드리기 어려워요.' };
     const dups = new Set((r.duplicates ?? []).map(d => d.id));
-    const not_dup = [...new Set((Array.isArray(notDup) ? notDup : []).map(Number))].filter(id => dups.has(id));
-    if (!said && !not_dup.length) return { ok: false, error: '다르게 생각하신 이유를 적거나 겹치지 않는 옷을 골라 주세요.' };
-    const blob = await jobImage(job.id);
-    const i = job.input;
+    const not_dup = [...new Set((Array.isArray(ask.not_dup) ? ask.not_dup : []).map(Number))].filter(id => dups.has(id));
+    const added = formPhotos(photos instanceof FormData ? photos : undefined);
+    if (!said && !not_dup.length && !answers.length && !added.length) return { ok: false, error: '확인하신 점이나 다르게 보시는 점을 하나만 알려 주세요.' };
+    const blob = await jobImage(job.id, at);
     const prev = i.appeal as Appeal | undefined;
     const appeal: Appeal = {
-      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup,
-      ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup }].slice(-3) } : {}),
+      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup, ...(answers.length ? { answers } : {}),
+      ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup, ...(prev.answers ? { answers: prev.answers } : {}) }].slice(-3) } : {}),
     };
+    // 새로 올린 사진을 먼저 담고, 남는 자리에 앞서 올린 참고 사진을 잇는다 (저장 순서는 앞서 올린 것부터)
+    const before = (await readRefPhotos(i.photos)).slice(0, Math.max(0, REF_PHOTO_MAX - added.length));
+    const memo = [cand?.note ? `가격·특이사항: ${cand.note}` : '', String(i.memo ?? '')].filter(Boolean).join(' / ');
     const id = await createJob('purchase', {
-      ...consultOf(consult ?? i.consult), name: String(i.name || r.name || '').slice(0, 100), memo: String(i.memo ?? ''), source_url: String(i.source_url ?? ''),
-      ...(Array.isArray(i.refs) ? { refs: i.refs } : {}), ...(i.held_from ? { held_from: i.held_from } : {}), appeal,
+      ...consultOf(consult ?? i.consult), name: String((cand ? cand.name : i.name) || r.name || '').slice(0, 100), memo, source_url: String((cand ? cand.source_url : i.source_url) ?? ''),
+      ...(Array.isArray(i.refs) ? { refs: i.refs } : {}), ...(await refPhotoInput([...before, ...added])), ...(i.held_from ? { held_from: i.held_from } : {}), appeal,
     }, { buf: blob, type: blob.type || 'image/webp' });
     return { ok: true, id };
   } catch (e) { return failure(e); }

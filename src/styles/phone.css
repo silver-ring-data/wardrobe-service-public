@@ -116,14 +116,11 @@ html[data-phone] {
   .info-view, .suggest-cards, .ck-charts { grid-template-columns: minmax(0, 1fr); }
   .slip-step .slip-pics { flex-wrap: wrap; }
   .slip-step .slip-pics img { width: 84px; height: 84px; }
-  .slip-step .fit-rows > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .tiles-set:has(> .buy-story) { min-width: 0; }
+  .slip-step :is(.fit-rows, .dup-rows) > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .slip-step .fit-rows dd { padding-left: 20px; }
-  .cand-lines > li { grid-template-columns: 96px minmax(0, 1fr); gap: 10px; }
-  .cand-lines > li > img, .cand-lines > li > .cand-noimg { width: 96px; height: 124px; }
-  .cand-lines .cand-body { display: contents; }
-  .cand-lines .cand-info { flex: none; min-width: 0; }
-  .cand-lines .fact-block { grid-column: 1 / -1; }
   /* 견주는 후보는 옆으로 밀어 본다 */
+  .cand-cols .cand-name { flex-wrap: nowrap; }
   .cand-cols, .cand-cols:has(> .shot-cand) { grid-auto-columns: min(200px, 70%); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
   .reply-say .cand-cols > li[data-sel] { margin-bottom: 0; padding-bottom: var(--cand-pad); border-bottom: 1px solid var(--wood); }
   .ck-table th { width: auto; }

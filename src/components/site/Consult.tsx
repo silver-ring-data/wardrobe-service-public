@@ -39,7 +39,7 @@ import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
-import { appealSaid, CHECKUP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
+import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
 import { handedIn, lastPast, type Handing } from './handing';
 import { CHECKUP_FOCUS, checkupSummary, computeInsights, checkupFocusLabel, checkupFocusSaid, type CheckupFocus } from '@/lib/insights';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
@@ -47,7 +47,7 @@ import { ConsultTabs, type TabStep, type TaskTab } from './ConsultTabs';
 import { ClientCard } from './ClientCard';
 import type { CardProfile } from '@/lib/card-profile';
 import type { DayPlans, Plan } from '@/lib/calendar';
-import { AppealForm, bestLook, CheckupCard, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result } from './ConsultParts';
+import { AppealForm, bestLook, CheckupCard, DeepForm, type DeepAsk, type CheckupTable, DEPTS, ExtraChip, InfoForm, infoSum, infoTabRows, withInfoRows, Lines, ResultCard, SHORT, ShotForm, TabSummary, resultPic, resultSay, resultTitle, type CardActions, type Dept, type InfoSeed, type InfoValues, type Next, type ProductForm, type Chosen, type ProtoItem, type Result } from './ConsultParts';
 import { shotRows, shotSum, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
 export type { ProtoItem } from './ConsultParts';
@@ -643,7 +643,7 @@ function swayQuill(pen: HTMLElement | null | undefined, amp: number) {
 /** 결과 뒤 이어 묻는 일. redo: 다시 작업의 기준 사진 고르기, fix: 그 고칠 점을 글로 받기(how = 기준), redoOk: 다시 맡기기 전 확인(fix = 고칠 점) */
 /** resume: 받은 결과를 대화 끝으로 다시 꺼내 이어 말하기 (카드와 다음 일 버튼을 그대로 보인다) */
 /** item: 정보 수정 서식(edit가 있으면 그 값으로 다시 연다), itemOk: 바꿀 정보 확인 */
-type ResultAct = { kind: 'register' | 'edit' | 'again' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'hold' | 'more'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
+type ResultAct = { kind: 'register' | 'edit' | 'again' | 'redo' | 'fix' | 'redoOk' | 'item' | 'itemOk' | 'resume' | 'appeal' | 'deep' | 'hold'; option?: number; job?: number; item?: number; edit?: PressEdit; at: number; done?: boolean; how?: 'fresh' | 'continue'; fix?: string };
 export type Msg =
   | { by: 'me'; at: string; text: string; attach?: Attach[] }
   /**
@@ -906,7 +906,7 @@ function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
 
 /** 사진 · 링크 예시 (후보를 더할 때마다 다음 것을 쓴다) */
 /** 시연용 계정에서 막는 버튼: 기능 메뉴 · 물음의 답 · 결과 아래의 다음 일 */
-const GUEST_LOCKED = ':is(.flow-menu, .quick, .quick-links, .check-answers, .compose-bubble) :is(button, input), .check-send, .keep-btn, .next-chip';
+const GUEST_LOCKED = ':is(.flow-menu, .quick, .quick-links, .deep-form, .compose-bubble) :is(button, input), .keep-btn, .next-chip';
 /** 한 번에 보낼 수 있는 사진 · 링크 · 옷의 수 */
 const ATTACH_MAX = 5;
 const SOURCES: Attach[] = [
@@ -1726,7 +1726,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   /** 이 말이 이어지는 결과: 다시 꺼낸 결과 → 방금 답이 이어진 결과 → 마지막으로 도착한 결과 (결과와 상관없는 답이면 없음) */
   const topicJob = (): number | null => {
     for (const m of [...talk.msgs].reverse()) {
-      if (m.by === 'stylist' && (m.act?.kind === 'resume' || m.act?.kind === 'more') && !m.act.done) return canAsk(m.act.job) ? m.act.job! : null;
+      if (m.by === 'stylist' && (m.act?.kind === 'resume' || m.act?.kind === 'deep') && !m.act.done) return canAsk(m.act.job) ? m.act.job! : null;
       if (m.by === 'stylist' && m.answer) return m.of ?? null;
       // 착용컷 비교에는 이어 물을 원래 의뢰가 없다 (상담의 대화로 묻고, 작업자는 비교 결과를 앞선 답으로 함께 본다)
       if (m.by === 'dept' && m.result?.type === 'shots') return null;
@@ -1872,7 +1872,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       return void freeTalk(said, att, `${said}\n(지금 「${flowLabel(d)}」을 맡기려고 조건을 묻는 중이었다. 처음 말: ${d.said ?? ''}. 정한 조건: ${rows || '아직 없음'})`);
     }
     // 결과를 다시 꺼내 놓고 하는 말은 낱말 규칙으로 새 일을 고르지 않고 그 결과에 이어 묻는다
-    if (live && said && !att.length && lastMsg?.by === 'stylist' && (lastMsg.act?.kind === 'resume' || lastMsg.act?.kind === 'more') && !lastMsg.act.done) return void freeTalk(said);
+    if (live && said && !att.length && lastMsg?.by === 'stylist' && (lastMsg.act?.kind === 'resume' || lastMsg.act?.kind === 'deep') && !lastMsg.act.done) return void freeTalk(said);
     const flow = guessFlow(said, att);
     if (flow) return begin(flow, said || '이 옷이에요.', att, undefined, memo);
     if (live) return void freeTalk(said, att);
@@ -1991,12 +1991,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (s?.ok) settle(s.consult ?? openId, { saved: s.last });
     if (r.ok || s?.ok) reread();
   };
-  /** 판정에 이의를 내 다시 맡긴다. 앞 판정은 그대로 두고 새 판정이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다) */
-  const sendAppeal = async (i: number, at: number, job: number | undefined, text: string, no: number[]) => {
-    const said = appealSaid({ text, not_dup: no }, id => items[id]?.name), time = now();
+  /**
+   * 구매 의견의 심층 분석(deep) · 착용컷 비교의 이의(글만)를 맡긴다. 앞 의견은 그대로 두고 새 의견이 아래에 온다 (저장되는 내 말은 새 의뢰가 다시 만든다).
+   * option은 비교에서 고른 후보
+   */
+  const sendAppeal = async (i: number, at: number, job: number | undefined, ask: string | DeepAsk, option?: number) => {
+    const deep = typeof ask === 'string' ? undefined : ask, text = typeof ask === 'string' ? ask : ask.text;
+    const said = appealSaid({ text, not_dup: deep?.not_dup ?? [], answers: deep?.answers }, id => items[id]?.name, deep && DEEP_SAID), time = now();
+    const attach = deep?.photos.length ? deep.photos.map((f): Attach => ({ kind: 'photo', label: f.name.replace(/\.[a-z0-9]+$/i, '') || '참고 사진', src: URL.createObjectURL(f) })) : undefined;
     const res = talk.msgs[at], versus = res?.by === 'dept' && res.result?.type === 'shots' ? res.result : undefined;
     if (!live || !job) {
-      closeAct(i, said);
+      closeAct(i, said, attach);
       return patch(t => ({ ...t, msgs: [...t.msgs, versus
         ? { by: 'dept', at: time, dept: 'atelier', letter: 'versus', state: 'sent', from: at, ask: [['이전 의견', `「${versus.shots[versus.pick].title}」을 권해 드렸어요`], ['비교할 착용컷', versus.shots.map(s => s.title).join(' · ')]], pics: versus.shots.map(s => s.src) }
         : { by: 'dept', at: time, dept: 'private', state: 'sent', from: at, ask: [['이전 의견', '앞서 드린 구매 의견']] }] }));
@@ -2005,13 +2010,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const base = serverTalks.find(t => t.id === openId);
     const mine = talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing');
     setHanding({});
-    const r = await call(versus ? appealVersus(job, text, consult) : appealPurchase(job, text, no, consult), undefined, true);
+    const photos = new FormData();
+    for (const [k, f] of (deep?.photos ?? []).entries()) photos.set(`photo_${k + 1}`, await shrink(f, 1024));
+    const r = await call(versus || !deep ? appealVersus(job, text, consult) : appealPurchase(job, { text, not_dup: deep.not_dup, answers: deep.answers, option }, consult, photos), undefined, true);
     // 맡기지 못했으면 서식을 그대로 두어 다시 보낼 수 있게 한다 (까닭은 위쪽 알림)
     if (!r.ok || !r.id) return setHanding(undefined);
     setHanding({ job: r.id });
-    closeAct(i, said);
+    closeAct(i, said, attach);
     // 그때까지의 말과 이의를 새 의뢰와 함께 저장한다 (다시 만든 내 말 대신 이 말이 보인다)
-    const s = consult ? await saveConsultMessages(consult, toStore([...mine, { by: 'me', at: time, text: said }]), r.id).catch(() => null) : null;
+    const s = consult ? await saveConsultMessages(consult, toStore([...mine, { by: 'me', at: time, text: said, attach }]), r.id).catch(() => null) : null;
     settle(consult ?? r.id, { job: r.id, saved: s?.ok ? s.last : undefined });
     reread();
   };
@@ -2026,7 +2033,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     edit: ids => void editInRoom(ids),
     reshoot: ids => reshootWith(ids),
     say: stylistSays,
-    checks: lines => { const q = `구매 전 확인할 것에 답할게요.\n${lines}`; if (live) void freeTalk(q); else askPlain(q); },
     redo: (how, fix, of, word) => {
       const at = now();
       const dept: Dept = of === 'photo' ? 'studio' : 'pressing';
@@ -2182,7 +2188,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const heldItems = wardrobe.filter(isCandidate);
   /** 결과 뒤 이어 묻는 말풍선을 띄운다 (같은 일을 묻는 중이면 다시 띄우지 않는다) */
   /** slip은 함께 보일 내용이다. 버튼(act)과 따로 두어 답한 뒤에도 남는다. said가 있으면 누른 버튼을 내 말풍선으로 먼저 남긴다 (고른 것이 대화에 보이게) */
-  const askAfter = (act: ResultAct, text: string, said?: string, stages?: StageMark[], slip?: { rows: AskRow[]; pics?: string[] }) => patch(t => t.msgs.some(x => x.by === 'stylist' && x.act && !x.act.done && x.act.at === act.at && x.act.kind === act.kind) ? t
+  const askAfter = (act: ResultAct, text: string, said?: string, stages?: StageMark[], slip?: { rows: AskRow[]; pics?: string[] }) => patch(t => t.msgs.some(x => x.by === 'stylist' && x.act && !x.act.done && x.act.at === act.at && x.act.kind === act.kind && x.act.option === act.option) ? t
     : { ...t, msgs: [...t.msgs, ...(said ? [{ by: 'me' as const, at: now(), text: said }] : []), { by: 'stylist', at: now(), text, act, ...slip, ...(stages ? { stages } : {}) }] });
   /** 이어 묻는 일이 가리키는 결과의 자리 (의뢰 번호가 있으면 그 의뢰의 마지막 결과) */
   /** 결과 말풍선의 자리. 다시 맡긴 의뢰는 화면에 그릴 때 사본으로 바뀌므로(foldRedo) 같은 결과를 가진 말풍선을 찾는다 */
@@ -2201,7 +2207,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   /** 버튼을 누른 것을 내 말풍선으로 남긴다 */
   const iSaid = (said: string) => patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: said }] }));
   /** 이어 묻는 말풍선을 거두고 결과를 말풍선으로 알린다 */
-  const closeAct = (i: number, said?: string) => patch(t => ({ ...t, msgs: [...t.msgs.map((x, j) => (j === i && x.by === 'stylist' && x.act ? { ...x, act: { ...x.act, done: true } } : x)), ...(said ? [{ by: 'me' as const, at: now(), text: said }] : [])] }));
+  const closeAct = (i: number, said?: string, attach?: Attach[]) => patch(t => ({ ...t, msgs: [...t.msgs.map((x, j) => (j === i && x.by === 'stylist' && x.act ? { ...x, act: { ...x.act, done: true } } : x)), ...(said ? [{ by: 'me' as const, at: now(), text: said, attach }] : [])] }));
   /**
    * 상품컷 결과 처리: apply 구매한 옷으로 진열(구매함 · 수선 바꾸기) · hold 찜한 옷으로 진열(구매 안 함).
    * 처리하면 버튼을 바꾸지 않고 말풍선을 하나 더 띄운다. 리허설 · 예시는 결과만 바꾼다
@@ -2258,7 +2264,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
    */
   const holdNext = (at: number, c: { name: string; src: string; url?: string; info?: InfoSeed }, job?: number, option?: number): Next => {
     const h = holdState(job, option);
-    const label = h.id ? '찜한 옷으로 이어가기' : h.waiting ? '찜 준비 중' : HOLD;
+    const label = h.id ? '찜한 옷으로 이어가기' : h.waiting ? '찜 준비 중' : '찜한 옷으로 등록';
     return { label, run: () => !h.id && !h.waiting && !hasCut(job, option) ? toPressing(c.name, c.src, c.url, 'hold', c.info) : void startHold(at, job, option) };
   };
   const startHold = async (at: number, job?: number, option?: number) => {
@@ -2281,9 +2287,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (i != null) closeAct(i);
     void sayQuit('알겠어요. 구매 의견은 「받은 결과」에서 다시 보실 수 있어요.', NO_BUY_SAID);
   };
-  /** 이미 산 옷을 들이는 버튼: 찜한 옷은 바로 진열되고, 아니면 새 옷 맡기기로 이어진다 */
-  const boughtLabel = (job?: number, option?: number) => live && holdState(job, option).id ? '샀어요. 진열해 주세요' : '샀어요. 등록할게요';
-  /** 샀어요: 찜한 옷이면 그 상품컷으로 바로 진열하고, 아니면 새 옷 맡기기를 시작한다 */
+  /** 구매 의견의 첫째 일: 확인할 것의 답 · 다른 의견을 받아 처음부터 다시 본다. 다른 후보와 비교 · 대안 묻기도 그 안에 있다 */
+  const deepNext = (at: number, job?: number, option?: number): Next[] => !live || job ? [{ label: DEEP,
+    run: () => askAfter({ kind: 'deep', job, at, option }, '더 꼼꼼히 봐 드릴게요. 확인하신 점이나 다르게 보시는 점을 알려 주시면 처음부터 다시 살펴볼게요. 아시는 것만 적어 주셔도 돼요.', '심층 분석해 주세요.') }] : [];
+  const DEEP = '심층 분석하기', BOUGHT = '구매한 옷으로 등록';
+  /** 구매한 옷으로 등록: 찜한 옷이면 그 상품컷으로 바로 진열하고, 아니면 새 옷 맡기기를 시작한다 */
   const buyCand = async (name: string, src: string, url: string | undefined, job?: number, option?: number, info?: InfoSeed) => {
     const h = live ? holdState(job, option) : {};
     if (!h.id) return bought(name, src, url, info);
@@ -2304,7 +2312,6 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     [url || !live ? { kind: 'link', label: name, src, site: url ? hostOf(url) : 'shop.example.com', url } : { kind: 'photo', label: name, src }], { intent, photoSet: true,
       ...(info ? { infoSeed: withInfoRows({ name, option: info.option ?? '', memo: '', shop: url ? hostOf(url) : '', bought: '', seg: info.seg, subtype: info.subtype, attrs: info.attrs ?? {} }) } : {}) });
   const bought = (name: string, src: string, url?: string, info?: InfoSeed) => toPressing(name, src, url, 'bought', info);
-  const HOLD = '찜하기';
   /** 매장 안내의 갤러리에 실을 착용컷 */
   const shotLook = (r: Extract<Result, { type: 'photo' }>) => ({ title: r.title.replace(/\s*착용컷$/, ''), item_ids: r.ids ?? [], src: r.src, reason: tour?.find(l => l.item_ids.join() === r.ids?.join())?.reason ?? '' });
   /** 이 결과(i) 뒤, 다음 일을 맡기기 전에 스타일리스트가 그 답을 했는지 */
@@ -2359,14 +2366,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       case 'verdict': {
         // 링크가 없으면 판정에 쓴 사진으로 다시 맡긴다 (photoFile)
         const canRelink = !live || !!r.url || !!r.src;
-        // 판정은 참고 의견이고 결정은 주인이 한다: 어떤 판정이든 샀어요 · 찜하기 · 더 살펴보기 · 이의 넷을 같은 순서로 둔다.
-        // 코디 · 착용컷은 찜해 둔 다음 단계, 비교 · 대안은 더 살펴보기 안에 있다
+        // 판정은 참고 의견이고 결정은 주인이 한다: 어떤 판정이든 심층 분석 · 구매한 옷 · 찜한 옷 셋을 같은 순서로 둔다 (2026-12-24 주인).
+        // 코디 · 착용컷은 찜해 둔 다음 단계에 있다
         const at = posOf(m);
         return [
-          ...(canRelink ? [{ label: boughtLabel(job), run: () => void buyCand(r.name, r.src, r.url, job, undefined, r.info) }] : []),
+          ...deepNext(at, job),
+          ...(canRelink ? [{ label: BOUGHT, run: () => void buyCand(r.name, r.src, r.url, job, undefined, r.info) }] : []),
           holdNext(at, r, job),
-          { label: '더 살펴볼게요', run: () => askAfter({ kind: 'more', job, at }, '어떻게 더 살펴볼까요?', '더 살펴볼게요.') },
-          ...(!live || job ? [{ label: '제 의견은 달라요', run: () => askAfter({ kind: 'appeal', job, at }, '어떤 점이 다르게 느껴지셨나요? 말씀해 주신 점을 반영해 처음부터 다시 봐 드릴게요.', '제 의견은 달라요.') }] : []),
         ];
       }
       case 'shots': {
@@ -2381,7 +2387,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         const o = r.options[sel?.index ?? r.pick];
         const opt = sel?.index ?? r.pick;
         return [
-          ...(o.src ? [{ label: boughtLabel(job, opt), run: () => void buyCand(o.name, o.src, undefined, job, opt, o.info) }] : []),
+          ...deepNext(posOf(m), job, opt),
+          ...(o.src ? [{ label: BOUGHT, run: () => void buyCand(o.name, o.src, undefined, job, opt, o.info) }] : []),
           holdNext(posOf(m), { name: o.name, src: o.src ?? '', info: o.info }, job, opt),
         ];
       }
@@ -2431,7 +2438,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
    * 「다시 맡길게요」: 받은 결과를 다시 작업하는 흐름으로 바로 잇는다. 그 결과의 다음 일 가운데 다시 작업하는 버튼과 같은 일을 한다
    * (코디 · 상품컷 · 착용컷은 다시 맡기기, 진열한 옷은 수선 맡기기, 찜한 옷은 코디 추천받기, 판정 · 착용컷 비교는 제 의견은 달라요). 다시 작업할 길이 없는 결과에는 두지 않는다 (2026-12-18 주인)
    */
-  const REWORK = ['다시 맡기기', '수선 맡기기', '코디 추천받기', '제 의견은 달라요'];
+  const REWORK = ['다시 맡기기', '수선 맡기기', '코디 추천받기', '심층 분석하기', '제 의견은 달라요'];
   const reworkOf = (m: Msg, i: number) => m.by === 'dept' && m.result
     ? nextCard(m, i)(m.result.type === 'look' ? { look: bestLook(m.result.looks) } : undefined).find(n => REWORK.includes(n.label) && !n.disabled)
     : undefined;
@@ -3523,23 +3530,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                         {last && <p className="quick-links"><button type="button" className="quit" onClick={() => closeAct(i, QUIT_SAID)}>작업 그만두기</button></p>}
                       </>;
                     }
-                    if (a.kind === 'more') {
-                      const v = res?.by === 'dept' && res.result?.type === 'verdict' ? res.result : undefined;
+                    if (a.kind === 'deep') {
+                      const r = res?.by === 'dept' ? res.result : undefined;
+                      const o = r?.type === 'compare' ? r.options[a.option ?? r.pick] : undefined;
+                      const v = r?.type === 'verdict' ? r : o && r?.type === 'compare' ? { name: o.name, src: o.src, url: undefined, dups: o.dups.map(id => ({ id })), checks: a.option == null || a.option === r.pick ? r.checks : undefined } : undefined;
                       if (!v) return null;
                       const ask = (q: string) => live ? void freeTalk(q) : askPlain(q);
-                      return <>
-                        <div className="quick" data-act={a.kind}>
-                          <button type="button" onClick={() => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '구매 목적' || k === '사려는 까닭')); begin('private', '다른 후보와 비교해 주세요.', [], { pics: refPhotosOf(liveJobs?.find(j => j.id === a.job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>후보 비교</button>
-                          <button type="button" onClick={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}>대안 묻기</button>
-                          <button type="button" onClick={openChat}>직접 묻기</button>
-                        </div>
-                        <p className="quick-links"><button type="button" className="quit" onClick={() => noBuy(i)}>안 살게요</button></p>
-                      </>;
+                      return <DeepForm checks={v.checks ?? []} dups={v.dups} items={items} onSend={x => sendAppeal(i, at, a.job, x, a.option)}
+                        onCompare={r?.type === 'compare' ? undefined : () => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && x.rows?.some(([k]) => k === '구매 목적' || k === '사려는 까닭')); begin('private', '다른 후보와 비교해 주세요.', [], { pics: refPhotosOf(liveJobs?.find(j => j.id === a.job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}
+                        onAlt={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}
+                        onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} />;
                     }
-                    if (a.kind === 'appeal') {
-                      const v = res?.by === 'dept' && (res.result?.type === 'verdict' || res.result?.type === 'shots') ? res.result : undefined;
-                      return v ? <AppealForm dups={v.type === 'verdict' ? v.dups : []} example={v.type === 'shots' ? '저는 편하게 걸을 수 있는 쪽이 더 중요해요' : undefined} items={items} onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} onSend={(text, no) => sendAppeal(i, at, a.job, text, no)} /> : null;
-                    }
+                    if (a.kind === 'appeal') return res?.by === 'dept' && res.result?.type === 'shots'
+                      ? <AppealForm onCancel={() => { closeAct(i); resume(at, '이전 의견 그대로 둘게요.'); }} onSend={text => sendAppeal(i, at, a.job, text)} /> : null;
                     if (a.kind === 'item') {
                       const it = wardrobe.find(w => w.id === a.item);
                       if (!it) return <p className="failed-why">옷을 찾지 못했어요.</p>;
@@ -3691,7 +3694,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                     {
                       <div className="bubble reply-say" data-attn={(r.type === 'review' && !r.redone && !r.ended) || undefined}>
                         <p className="letter-text">{sayOf(r, i).map((l, k) => <span key={k} className="line" data-warn={(r.type === 'review' && !r.redone && !r.ended && k === 0) || undefined}>{speak(l)}</span>)}</p>
-                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={ended(m, i) ? { ...cardAct(m, i), checks: undefined } : cardAct(m, i)} next={settled(m, i) || ended(m, i) ? () => [] : nextCard(m, i)} /></div>
+                        <div className="inline-detail"><ResultCard r={r} round={m.round} items={items} wardrobe={wardrobe} act={cardAct(m, i)} next={settled(m, i) || ended(m, i) ? () => [] : nextCard(m, i)} /></div>
                         {/* 착용컷 비교는 「이 착용컷으로 할게요」가 마치는 버튼이다 */}
                         {openRes(m, i) && r.type !== 'shots' && !(r.type === 'review' && r.of === 'product') && i > talk.msgs.findLastIndex(x => x.by === 'me') && <p className="quick-links"><button type="button" className="quit" onClick={() => { if (r.type === 'verdict' || r.type === 'compare') { setClosedRes(xs => [...xs, resKey(m, i)]); noBuy(); } else void quitResult(m, i); }}>{r.type === 'verdict' || r.type === 'compare' ? '안 살게요' : '작업 그만두기'}</button></p>}
                         {ended(m, i) && <button type="button" className="keep-btn" onClick={() => setReopened(xs => [...xs, resKey(m, i)])}>다시 맡길게요</button>}

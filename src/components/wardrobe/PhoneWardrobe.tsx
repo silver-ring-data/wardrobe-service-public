@@ -132,7 +132,7 @@ export function PhoneWardrobe({ api, pane, onPane, onFloor, onQuery, onSort, onA
 
 /** 찜한 옷: 한 벌에 한 칸. 할 일은 PC의 표(HoldShelf)와 같다 */
 function HeldList({ api, on }: { api: Api; on: HoldHandlers }) {
-  if (!api.held.length) return <p className="phone-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과나 새 옷 맡기기의 상품컷에서 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>;
+  if (!api.held.length) return <p className="phone-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과의 「찜한 옷으로 등록」이나 새 옷 상품컷의 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>;
   return <ul className="phone-rows">{api.held.map(it => {
     const info = holdOf(it), sel = api.isSelected(it.id), v = info?.verdict && VERDICT[info.verdict.verdict];
     return (

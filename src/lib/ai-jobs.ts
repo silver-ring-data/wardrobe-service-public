@@ -103,6 +103,16 @@ export async function refPhotoInput(photos: JobPhoto[]): Promise<{ photos?: stri
   return { photos: paths };
 }
 
+/** 앞 의뢰에 올린 참고 사진을 다시 맡길 수 있게 읽는다. 경로를 같이 쓰면 앞 의뢰를 지울 때 사라지므로 새로 저장한다 */
+export async function readRefPhotos(raw: unknown): Promise<JobPhoto[]> {
+  const client = await db(), out: JobPhoto[] = [];
+  for (const p of (Array.isArray(raw) ? raw : []).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX)).slice(0, REF_PHOTO_MAX)) {
+    const { data } = await client.files.download(p);
+    if (data) out.push({ buf: data, type: data.type || 'image/webp' });
+  }
+  return out;
+}
+
 /** 작업을 넣는다. 사진이 여러 장이면(비교 후보) 첫 장을 image에, 전부를 input.images에 순서대로 둔다 */
 export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: JobPhoto | JobPhoto[]): Promise<number> {
   const client = await db();
@@ -222,10 +232,12 @@ export async function getJob(id: number): Promise<AiJob> {
   return data as AiJob;
 }
 
-export async function jobImage(id: number): Promise<Blob> {
+/** at: 비교 의뢰의 몇 번째 후보 사진인지 (없으면 첫 사진) */
+export async function jobImage(id: number, at?: number): Promise<Blob> {
   const job = await getJob(id);
-  if (!job.image) throw new JobError('이 의뢰에는 사진이 없어요.');
-  const { data, error } = await (await db()).files.download(job.image);
+  const path = at == null ? job.image : (job.input.images as string[] | undefined)?.[at];
+  if (!path) throw new JobError('이 의뢰에는 사진이 없어요.');
+  const { data, error } = await (await db()).files.download(path);
   if (error || !data) throw new JobError('아카이브에서 사진을 꺼내 오지 못했어요. 잠시 뒤에 다시 부탁드려요.');
   return data;
 }
@@ -510,7 +522,10 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
   .map(d => ({ id: Number(d.id), level: d.level === 'same' ? 'same' as const : 'similar' as const, why: str(d.why, 120) }));
 
 /** 판정 · 착용컷 비교에 대한 주인의 이의 (purchase · question의 input.appeal). 비교는 headline이 권한 착용컷의 이름, reason이 그 까닭이다. of는 앞 판정의 작업, earlier는 그 전에 한 이의 */
-export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
+export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; answers?: CheckAnswer[]; earlier?: { text: string; not_dup: number[]; answers?: CheckAnswer[] }[] };
+/** 심층 분석에서 구매 전 확인할 것(q)에 주인이 적은 답(a) */
+export type CheckAnswer = { q: string; a: string };
+export const cleanAnswers = (raw: unknown): CheckAnswer[] => (Array.isArray(raw) ? raw : []).map(x => ({ q: str((x as CheckAnswer | null)?.q, 120), a: str((x as CheckAnswer | null)?.a, 80) })).filter(x => x.q && x.a).slice(0, 4);
 /**
  * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.
  * candidate는 예전 상담과 찜 준비의 결과에만 있다(2026-12-19부터 구매 상담은 상품컷을 만들지 않는다).

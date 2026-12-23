@@ -56,7 +56,7 @@ export type Result =
   /** 착용컷 비교: 이미 찍은 착용컷을 나란히 견준다. pick은 아틀리에가 권하는 장, job · look은 그 착용컷의 의뢰 · 갤러리 코디 */
   | { type: 'shots'; title: string; comment: string; pick: number; shots: { src: string; title: string; note: string; ids?: number[]; extras?: Extra[]; fits?: Fit[]; job?: number; look?: string }[] }
   /** url: 판정을 맡길 때 붙인 상품 링크 (샀을 때 그 링크로 새 옷을 맡긴다) */
-  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string; level?: DupLevel }[]; url?: string; checks?: string[]; info?: InfoSeed }
+  | { type: 'verdict'; name: string; src: string; verdict: Verdict; price?: string; material?: string; headline: string; reason: string; dups: { id: number; why: string; level?: DupLevel }[]; url?: string; checks?: string[]; deep?: boolean; info?: InfoSeed }
   | { type: 'compare'; headline: string; reason: string; pick: number; options: { name: string; src: string; verdict: Verdict; why: string; price?: string; material?: string; note?: string; dups: number[]; dupWhy?: string[]; dupLevel?: DupLevel[]; info?: InfoSeed }[]; checks?: string[] }
   /** applied: 이미 진열에 건 상품컷 (false면 확인 대기), id: 그 옷의 번호 (수선을 맡길 때 쓴다). held: 아직 사지 않아 찜한 옷으로 옮김, repair: 수선 결과 */
   | { type: 'product'; title: string; src: string; before?: string; shelf: string; attrs: [string, string, 'ai' | 'me'][]; notes?: [string, string][]; form?: ProductForm; applied?: boolean; id?: number; held?: boolean; repair?: boolean; discarded?: boolean; redone?: boolean }
@@ -82,8 +82,6 @@ export type CardActions = {
   discard?: { label: string; run: () => void };
   /** 착용컷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
-  /** 구매 전 확인할 것에 답한 줄들을 스타일리스트에게 보낸다 */
-  checks?: (lines: string) => void;
 };
 
 /** 문장마다 줄을 바꿔 보인다 */
@@ -103,7 +101,8 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
-  : r.type === 'verdict' ? [`${r.headline}.`, ...sentences(r.reason)]
+  // 구매 의견은 결론만 말하고 이유는 사진 아래 글 칸에 둔다
+  : r.type === 'verdict' ? [`${r.headline}.`]
   : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.repair ? (r.applied ? ['수선한 상품컷으로 바꿔 두었어요.'] : ['상품컷을 수선했어요.', '원본과 견주어 보시고 마음에 드시면 바꿔 드릴게요.']) : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
   : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : r.ended ? ['아쉬운 점이 있어 여기까지 하신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
 
@@ -288,9 +287,8 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
 }
 
 /**
- * 구매 후보 한 행. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 행을 쓰고, 후보 수만큼 행이 늘어난다.
- * 사진 옆 맨 위에 판정 기호(○ △ ✕)와 이름이 줄 전체를 쓰고, 그 아래에 가격 · 소재 · 이유와 겹치는 옷 목록을 나란히 둔다.
- * 이유가 없으면(살까 말까) 겹치는 옷이 왼쪽으로 당겨진다. 겹치는 옷은 세 벌까지 다 보이고, 넘으면 그 안에서 스크롤한다.
+ * 구매 후보. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 서식을 쓴다: 코디 추천처럼 사진 줄 아래에 고른 후보의 글 칸을 두고,
+ * 이유 → 옷장과 비교(거의 같은 옷 · 조금 다른 옷) 순서로 적는다 (2026-12-24 주인).
  * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다.
  */
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string; level?: DupLevel }[] };
@@ -312,89 +310,105 @@ function DupGroup({ name, dups, items }: { name: string; dups: Cand['dups']; ite
     Array.from(el.children).forEach(c => ro.observe(c));
     return () => ro.disconnect();
   }, [more, dups.length]);
-  if (!dups.length) return null;
   return (
-    <div className="dup-group">
-      <p className="fact-head">{name} {dups.length}벌</p>
-      <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
+    <div>
+      <dt>{name}{dups.length > 0 && <small>{dups.length}벌</small>}</dt>
+      <dd>{!dups.length ? <span className="dup-none">옷장에 없어요.</span> : <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
         <li key={d.id}>{items[d.id] ? <img src={items[d.id].img} alt="" /> : <i />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
-      ))}</ul>
+      ))}</ul>}</dd>
     </div>
   );
 }
-/** 옷장에서 겹치는 옷: 거의 같은 옷(same)과 조금 다른 옷(similar)을 나눠 보인다. 정도가 없는 예시 결과는 조금 다른 옷으로 본다 */
-function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, ProtoItem> }) {
+/** 고른 후보의 글 칸. 옷장과 비교는 옷이 없는 묶음도 제목을 두고 없다고 적는다. 정도가 없는 예시 결과는 조금 다른 옷으로 본다 */
+function BuyStory({ why, dups, checks, items }: { why?: string; dups: Cand['dups']; checks?: string[]; items: Record<number, ProtoItem> }) {
   return (
-    <div className="fact-block" data-by="ai">
-      <p className="dup-title">옷장에 있는 겹치는 옷</p>
-      {!dups.length && <p className="dup-none">겹치는 옷을 찾지 못했어요.</p>}
-      <DupGroup name="거의 같은 옷" dups={dups.filter(d => d.level === 'same')} items={items} />
-      <DupGroup name="조금 다른 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
+    <div className="slip-look cand-story buy-story">
+      {why && <section className="slip-step"><h4 className="shot-side-title">이유</h4><Lines text={why} className="buy-why" /></section>}
+      <section className="slip-step"><h4 className="shot-side-title">옷장과 비교</h4>
+        <dl className="dup-rows">
+          <DupGroup name="거의 같은 옷" dups={dups.filter(d => d.level === 'same')} items={items} />
+          <DupGroup name="조금 다른 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
+        </dl></section>
+      {/* 심층 분석을 마치고도 남은 것만. 첫 결과에는 두지 않고 심층 분석하기에서 묻는다 */}
+      {checks && checks.length > 0 && <section className="slip-step"><h4 className="shot-side-title">구매 전 확인할 것</h4><ul>{checks.map(c => <li key={c}>{c}</li>)}</ul></section>}
     </div>
   );
 }
-function CandLine({ c, items }: { c: Cand; items: Record<number, ProtoItem> }) {
+/** 후보 사진 칸: 사진 → 판정 기호 · 이름 → 가격 · 소재 */
+function CandPhoto({ c }: { c: Pick<Cand, 'name' | 'src' | 'verdict' | 'price' | 'material'> }) {
   const spec = [c.price, c.material].filter(Boolean).join(' · ');
   return <>
     {c.src ? <img src={c.src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />}
-    <div className="cand-body">
-      <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
-      {(spec || c.why) && <div className="cand-info">
-        {spec && <p className="cand-spec">{spec}</p>}
-        {c.why && <p className="cand-why">{c.why}</p>}
-      </div>}
-      <DupList dups={c.dups} items={items} />
-    </div>
+    <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
+    {spec && <p className="cand-spec">{spec}</p>}
   </>;
 }
 
-/** 구매 전 확인할 것 (이슈 #152): 판매자에게 그대로 물을 수 있는 문장. 없으면 그리지 않는다 */
-/** 구매 전 확인할 것: 항목마다 짧게 답을 적거나 「모르겠어요」를 누르고, 답한 것을 스타일리스트에게 보내 다시 봐 달라고 한다 */
-function BuyChecks({ checks, onSend }: { checks?: string[]; onSend?: (lines: string) => void }) {
+/** 심층 분석에 함께 보내는 것: 확인할 것의 답 · 다른 의견 · 겹치지 않는 옷 · 참고 사진 */
+export type DeepAsk = { text: string; not_dup: number[]; answers: { q: string; a: string }[]; photos: File[] };
+const UNKNOWN = '모르겠어요';
+/** 한 번에 더할 수 있는 참고 사진 (서버의 REF_PHOTO_MAX와 같다) */
+const DEEP_PHOTOS = 4;
+/** 심층 분석하기: 구매 전 확인할 것에 답하고, 다르게 보는 점과 사진을 더해 처음부터 다시 봐 달라고 한다. 하나만 적어도 된다 */
+export function DeepForm({ checks, dups, items, onSend, onCompare, onAlt, onCancel }: {
+  checks: string[]; dups: { id: number }[]; items: Record<number, ProtoItem>; onSend: (ask: DeepAsk) => Promise<unknown>; onCompare?: () => void; onAlt: () => void; onCancel: () => void;
+}) {
   const [ans, setAns] = useState<Record<number, string>>({});
-  const [sent, setSent] = useState(false);
-  if (!checks?.length) return null;
-  const n = Object.values(ans).filter(v => v.trim()).length;
-  return <div className="buy-checks"><b>구매 전 확인할 것</b>
-    <ul>{checks.map((c, i) => <li key={i}><span>{c}</span>
-      {onSend && <span className="check-answers"><input value={ans[i] === '모르겠어요' ? '' : ans[i] ?? ''} maxLength={80} disabled={sent} placeholder="답 적기" aria-label={c + ' 답'} onChange={e => setAns(x => { const v = e.target.value; const { [i]: _drop, ...rest } = x; void _drop; return v.trim() ? { ...x, [i]: v } : rest; })} />
-        <button type="button" aria-pressed={ans[i] === '모르겠어요'} disabled={sent} onClick={() => setAns(x => ({ ...x, [i]: '모르겠어요' }))}>모르겠어요</button></span>}
-    </li>)}</ul>
-    {onSend && <button type="button" className="check-send" disabled={!n || sent} onClick={() => { setSent(true); onSend(checks.flatMap((c, i) => ans[i] ? [`${c}\n→ ${ans[i]}`] : []).join('\n')); }}>{sent ? '보냈어요' : `답변을 보낼게요${n ? ` (${n})` : ''}`}</button>}
-  </div>;
-}
-
-/** 판정 · 착용컷 비교에 이의: 겹친다고 한 옷 가운데 아닌 것을 고르고 까닭을 적는다 (둘 중 하나는 있어야 한다) */
-export function AppealForm({ dups, items, example = '겨울에 입을 짧은 검정 치마가 없어요', onSend, onCancel }: { example?: string; dups: { id: number; why: string }[]; items: Record<number, ProtoItem>; onSend: (text: string, notDup: number[]) => Promise<unknown>; onCancel: () => void }) {
   const [no, setNo] = useState<number[]>([]);
   const [text, setText] = useState('');
+  const [pics, setPics] = useState<{ file: File; src: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const shown = dups.filter(d => items[d.id]);
+  const answers = checks.flatMap((q, i) => (ans[i]?.trim() ? [{ q, a: ans[i].trim() }] : []));
+  const empty = !text.trim() && !no.length && !answers.length && !pics.length;
   return (
-    <form className="retry-form appeal-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend(text.trim(), no); setBusy(false); }}>
+    <form className="retry-form appeal-form deep-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend({ text: text.trim(), not_dup: no, answers, photos: pics.map(p => p.file) }); setBusy(false); }}>
+      {checks.length > 0 && <fieldset><legend>구매 전 확인할 것</legend>
+        <ul className="deep-checks">{checks.map((c, i) => <li key={c}><span>{c}</span>
+          <span className="check-answers"><input value={ans[i] === UNKNOWN ? '' : ans[i] ?? ''} maxLength={80} placeholder="답 적기" aria-label={`${c} 답`} onChange={e => setAns(x => ({ ...x, [i]: e.target.value }))} />
+            <button type="button" aria-pressed={ans[i] === UNKNOWN} onClick={() => setAns(x => ({ ...x, [i]: x[i] === UNKNOWN ? '' : UNKNOWN }))}>{UNKNOWN}</button></span></li>)}</ul>
+      </fieldset>}
       {shown.length > 0 && <fieldset><legend>겹치지 않는 옷이 있으면 골라 주세요</legend>
         {shown.map(d => <label key={d.id}><input type="checkbox" checked={no.includes(d.id)} onChange={() => setNo(xs => xs.includes(d.id) ? xs.filter(x => x !== d.id) : [...xs, d.id])} />
           <img src={items[d.id].img} alt="" /><span>{nameOf(d.id, items)}</span></label>)}
       </fieldset>}
-      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder={`다르게 보시는 점 (예: ${example})`} />
-      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || (!text.trim() && !no.length)}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button>
+      <fieldset><legend>다른 의견</legend>
+        <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다른 의견" placeholder="다르게 보시는 점이나 더 궁금한 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
+        <span className="deep-pics">
+          {pics.map((p, k) => <button key={p.src} type="button" aria-label={`사진 ${k + 1} 빼기`} onClick={() => setPics(xs => xs.filter(x => x !== p))}><img src={p.src} alt="" /><i aria-hidden="true">×</i></button>)}
+          {pics.length < DEEP_PHOTOS && <label className="deep-add">사진 더하기<input type="file" accept="image/*" multiple onChange={e => { const got = [...(e.target.files ?? [])].map(file => ({ file, src: URL.createObjectURL(file) })); e.target.value = ''; setPics(xs => [...xs, ...got].slice(0, DEEP_PHOTOS)); }} /></label>}
+        </span>
+      </fieldset>
+      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || empty}>{busy ? '맡기는 중…' : '심층 분석 맡기기'}</button>
+        {onCompare && <button type="button" className="appeal-cancel" onClick={onCompare}>다른 후보와 비교하기</button>}
+        <button type="button" className="appeal-cancel" onClick={onAlt}>겹치지 않는 대안 묻기</button>
         <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
     </form>
   );
 }
 
-function CompareCard({ r, items, next, act }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[]; act?: CardActions }) {
+/** 착용컷 비교에 이의: 다르게 보는 까닭을 적는다 */
+export function AppealForm({ onSend, onCancel }: { onSend: (text: string) => Promise<unknown>; onCancel: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <form className="retry-form appeal-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend(text.trim()); setBusy(false); }}>
+      <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder="다르게 보시는 점 (예: 저는 편하게 걸을 수 있는 쪽이 더 중요해요)" />
+      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || !text.trim()}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button>
+        <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
+    </form>
+  );
+}
+
+function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' }>; items: Record<number, ProtoItem>; next: (sel?: Chosen) => Next[] }) {
   const [at, setAt] = useState(r.pick);
+  const o = r.options[at] ?? r.options[0];
   return (
     <Tiles title={<b>후보 {r.options.length}개 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
-      <ol className="cand-rows cand-lines">
-        {r.options.map((o, i) => (
-          <li key={i} data-sel={i === at || undefined} data-v={o.verdict} onClick={() => setAt(i)}>
-            <CandLine c={{ ...o, dups: o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k], level: o.dupLevel?.[k] })) }} items={items} />
-          </li>
-        ))}
+      <ol className="cand-rows cand-cols" data-many={r.options.length > 3 || undefined}>
+        {r.options.map((x, i) => <li key={i} data-sel={i === at || undefined} onClick={() => setAt(i)}>{i === r.pick && <em className="cand-best">추천</em>}<CandPhoto c={x} /></li>)}
       </ol>
-      <BuyChecks checks={r.checks} onSend={act?.checks} />
+      <BuyStory why={o.why} dups={o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k], level: o.dupLevel?.[k] }))} items={items} />
     </Tiles>
   );
 }
@@ -524,16 +538,14 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         </Tiles>
       );
     }
-    // 살까 말까: 비교와 같은 후보 행 하나 (이유는 말풍선이 이미 말하므로 행에는 두지 않는다)
+    // 살까 말까: 비교와 같은 서식에 후보 하나
     case 'verdict': return (
       <Tiles title={<b>{r.name}</b>} next={<NextRow next={next()} />}>
-        <ol className="cand-rows cand-lines" data-single>
-          <li data-v={r.verdict}><CandLine c={{ name: r.name, src: r.src, verdict: r.verdict, price: r.price, material: r.material, dups: r.dups }} items={items} /></li>
-        </ol>
-        <BuyChecks checks={r.checks} onSend={act.checks} />
+        <ol className="cand-rows cand-cols" data-single><li data-sel><CandPhoto c={r} /></li></ol>
+        <BuyStory why={r.reason} dups={r.dups} checks={r.deep ? r.checks : undefined} items={items} />
       </Tiles>
     );
-    case 'compare': return <CompareCard r={r} items={items} next={next} act={act} />;
+    case 'compare': return <CompareCard r={r} items={items} next={next} />;
     case 'product': return <ProductCard r={r} next={next} />;
   }
 }

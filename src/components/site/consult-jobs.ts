@@ -83,7 +83,7 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
       return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
     // 착용컷 수정(input.base + fix, 다시 맡긴 지난 결과 없이 처음부터 기준 사진이 있는 의뢰)은 고쳐 달라는 말로
     case 'look_image': return { text: i.base && i.fix && !Array.isArray(i.past) ? `「${str(i.title) || '코디'}」 착용컷을 고쳐 주세요.` : `「${str(i.title) || '코디'}」 착용컷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
-    case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf) };
+    case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf, DEEP_SAID) };
       return { text: i.held_from ? `찜해 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
 ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
     case 'compare': {
@@ -107,8 +107,10 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
 const versusOf = (i: JobView['input']) => (Array.isArray(i.shots) ? i.shots : []) as VersusShot[];
 /** 옷장 점검을 맡기는 내 말 (리허설은 이 말로 예시 답을 고른다) */
 export const CHECKUP_SAID = '옷장을 봐 주세요.';
-/** 판정에 이의를 낸 말 (내 말풍선) */
-export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup'>, nameOf: NameOf) => ['다시 봐 주세요.', a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
+/** 구매 상담의 심층 분석을 맡기는 말 */
+export const DEEP_SAID = '이대로 심층 분석해 주세요.';
+/** 판정에 이의를 내거나 심층 분석을 맡긴 말 (내 말풍선) */
+export const appealSaid = (a: Pick<Appeal, 'text' | 'not_dup' | 'answers'>, nameOf: NameOf, head = '다시 봐 주세요.') => [head, ...(a.answers ?? []).map(x => `${x.q}\n→ ${x.a}`), a.text, a.not_dup.length ? `겹치지 않는 옷: ${a.not_dup.map(nameOf).filter(Boolean).join(' · ')}` : ''].filter(Boolean).join('\n');
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 참고 링크(input.refs)를 주소 이름만 모아 한 줄로 */
 const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u))).join(' · ') : '');
@@ -222,7 +224,7 @@ function resultOf(j: JobView, nameOf: NameOf): Result | undefined {
       return {
         type: 'verdict', name: r.name || str(i.name) || '보내 주신 옷', src: j.src ?? (r.candidate ? imgUrl(r.candidate.image) : ''), verdict: r.verdict,
         headline: r.headline, reason: plainMarks(r.reason, nameOf), dups: (r.duplicates ?? []).map(d => ({ id: d.id, why: d.why, level: d.level })),
-        url: str(i.source_url) || undefined, ...seedOf(r.seg, r.subtype, r.option, r.attrs ?? r.candidate?.attrs), ...(r.checks?.length ? { checks: r.checks } : {}),
+        url: str(i.source_url) || undefined, ...seedOf(r.seg, r.subtype, r.option, r.attrs ?? r.candidate?.attrs), ...(r.checks?.length ? { checks: r.checks } : {}), ...(i.appeal ? { deep: true } : {}),
       };
     }
     case 'compare': {

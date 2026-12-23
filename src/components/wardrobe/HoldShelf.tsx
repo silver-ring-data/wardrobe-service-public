@@ -78,7 +78,7 @@ export function HoldShelf({ api, on }: { api: Api; on: HoldHandlers }) {
         <h2>찜한 옷</h2>
         <p>아직 사지 않은 옷을 잠시 맡아 두었어요. 「담기」로 Styling room에 담으시면 착용컷이나 코디 추천을 받아 보실 수 있어요.</p>
       </header>
-      {rows.length === 0 && <p className="hold-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과나 새 옷 맡기기의 상품컷에서 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>}
+      {rows.length === 0 && <p className="hold-empty">맡아 둔 옷이 없어요. 컨시어지 구매 상담 결과의 「찜한 옷으로 등록」이나 새 옷 상품컷의 「찜하기」를 누르시면 이곳에 보관해 드려요.</p>}
       {rows.map(r => (
         <div key={r.key} className="hold-row" data-row={r.key}>
           <h3>{r.label} <small>{r.items.length}벌</small></h3>

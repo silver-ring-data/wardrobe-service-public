@@ -633,7 +633,7 @@ type Job = {
     /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). 찜한 옷에서 다시 맡긴 판정이면 held_from에 그 찜한 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
     /** 앞 판정에 대한 주인의 이의 (src/lib/ai-jobs.ts의 Appeal) */
-    appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; earlier?: { text: string; not_dup: number[] }[] };
+    appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; answers?: { q: string; a: string }[]; earlier?: { text: string; not_dup: number[]; answers?: { q: string; a: string }[] }[] };
     /** 새 옷 맡기기 · 구매 상담에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도 · 견줄 옷, Storage 경로) */
     photos?: string[];
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
@@ -756,20 +756,22 @@ const VERDICT_RULES = [
 /** 화면이 두 묶음으로 나눠 보이므로 비슷한 옷도 빠짐없이 적게 한다 (12-24 주인) */
 const DUPLICATES_RULE = '- duplicates에는 same을 모두 적고, 이어서 similar를 후보와 가까운 순서로 5벌까지 적는다. 판정에 영향이 없어도 해당하면 적는다';
 
-/** 주인의 이의: 앞 판정을 다시 본다 */
+/** 심층 분석: 구매 전 확인할 것의 답과 주인의 다른 의견으로 앞 판정을 다시 본다 */
 function appealLines(job: Job, wardrobe: Brief[]): string[] {
   const a = job.input.appeal;
   if (!a) return [];
   const no = [...new Set([...a.not_dup, ...(a.earlier ?? []).flatMap(e => e.not_dup)])];
   return [
-    '', '[앞선 판정과 주인의 이의 (메모보다 우선한다)]',
+    '', '[심층 분석: 앞선 판정과 주인이 더한 말 (메모보다 우선한다)]',
     `- 앞선 판정: ${a.verdict} · ${a.headline} · ${a.reason}`,
     ...(a.earlier ?? []).filter(e => e.text).map(e => `- 그 전의 이의: ${e.text}`),
-    `- 주인의 이의: ${a.text || '(글 없음)'}`,
+    ...[...(a.earlier ?? []).flatMap(e => e.answers ?? []), ...(a.answers ?? [])].map(x => `- 확인할 것에 주인이 한 답: ${x.q} → ${x.a}`),
+    `- 주인의 다른 의견: ${a.text || '(글 없음)'}`,
     ...(no.length ? ['- 주인이 겹치지 않는다고 한 옷 (duplicates에 넣지 않고 판정에서 세지 않는다):', ...pickLines(no, wardrobe)] : []),
     '- 무엇을 갖고 있는지, 어떤 옷을 언제 어떻게 입는지는 주인 말이 맞다. 옷장 목록과 다르면 주인 말을 따라 처음부터 다시 판단한다',
     '- 앞선 판정을 지키려 하지도, 무조건 맞춰 주지도 않는다. 이의로 근거가 바뀌면 판정을 바꾸고, 바뀌지 않으면 유지하되 무엇이 남았는지 말한다',
-    '- reason 첫 문장에서 이의의 어느 점을 받아들였는지(또는 왜 남는지) 짚는다',
+    '- 확인할 것의 답은 사실로 믿고 판단에 쓴다. 이미 답한 것은 checks에 다시 적지 않는다. 답이 「모르겠어요」면 다시 묻지 말고, 모르는 채로 어디까지 말할 수 있는지 reason에 적는다',
+    '- 앞의 분량 규칙 대신 reason은 5문장까지 쓴다. 첫 문장에서 주인이 더한 말의 어느 점을 받아들였는지(또는 왜 남는지) 짚고, 이어서 확인한 답이 판단을 어떻게 바꾸는지, 옷장과 겹치는 정도, 얼마나 자주 입을 수 있는지를 앞선 판정보다 구체적으로 말한다',
   ];
 }
 
