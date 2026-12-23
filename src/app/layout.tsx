@@ -11,10 +11,14 @@ import '@/styles/lookbook.css';
 import '@/styles/insights.css';
 import '@/styles/concierge-bell.css';
 import '@/styles/theme-bind.css';
+import '@/styles/phone.css';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { PreviewBar } from '@/components/site/PreviewBar';
 import { ConfirmHost } from '@/components/site/ConfirmDialog';
 import { ImageFade } from '@/components/site/ImageFade';
+import { InlineScript } from '@/components/site/InlineScript';
+import { PhoneNav } from '@/components/site/PhoneNav';
+import { PHONE_SCRIPT } from '@/lib/phone';
 
 export const metadata: Metadata = {
   title: { default: 'Maison Eun', template: '%s · Maison Eun' },
@@ -23,15 +27,15 @@ export const metadata: Metadata = {
   other: { 'darkreader-lock': 'true' },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', interactiveWidget: 'resizes-content' };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
       {/* 상단 메뉴는 페이지를 옮겨도 그대로 둔다 */}
       {/* 삭제 확인 창 · 사진 페이드인은 한 번만 두고 어디서든 쓴다 */}
       {/* body의 data-page 등은 화면이 첫 칠 전에 붙이므로(InlineScript) 하이드레이션 비교에서 뺀다 */}
-      <body suppressHydrationWarning><SiteHeader />{children}<ConfirmHost /><ImageFade /><PreviewBar /></body>
+      <body suppressHydrationWarning><InlineScript html={PHONE_SCRIPT} /><SiteHeader />{children}<PhoneNav /><ConfirmHost /><ImageFade /><PreviewBar /></body>
     </html>
   );
 }

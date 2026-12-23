@@ -7,6 +7,7 @@ import { SAMPLE_PREFIX } from '@/lib/samples';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { Consult, type ProtoItem } from '@/components/site/Consult';
 import { PageArrive, PageFade } from '@/components/site/PageFade';
+import { getPhone } from '@/lib/phone-server';
 import '@/styles/letters.css';
 
 export const metadata: Metadata = { title: '컨시어지' };
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: '컨시어지' };
 // ?open=<요청 번호>: 그 요청이 든 상담을 연다 (상단바 컨시어지 벨)
 async function AiData({ scene, open }: { scene: Promise<string | undefined>; open: Promise<string | undefined> }) {
   await connection();
-  const openId = Number(await open) || undefined;
+  const openId = Number(await open) || undefined, phone = await getPhone();
   // 찜해 둔 옷도 결과에 나오면 사진으로 보이게 함께 넘긴다
   const [status, jobs, consults, { items: owned }, held, shelf] = await Promise.all([getAiStatus(), listAiJobs(), listConsultViews(), getItems(), getHeld(), getConsultShelf()]);
   const wardrobe = [...owned, ...held];
@@ -28,9 +29,9 @@ async function AiData({ scene, open }: { scene: Promise<string | undefined>; ope
   if (!supabaseEnabled() && process.env.NODE_ENV === 'development' && status?.owner !== false) {
     const demo = await import('@/data/demo-jobs');
     const name = await scene;
-    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} cardDemo />;
+    return <Consult items={items} wardrobe={wardrobe} live={{ jobs: demo.demoJobs(name), status: demo.demoStatus(name), open: openId }} cardDemo phone={phone} />;
   }
-  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} sampleBase={imgUrl(SAMPLE_PREFIX)} />;
+  return <Consult items={items} wardrobe={wardrobe} live={{ jobs, status, open: openId, consults, shelf }} sampleBase={imgUrl(SAMPLE_PREFIX)} phone={phone} />;
 }
 
 export default function AiPage({ searchParams }: { searchParams: Promise<{ demo?: string; open?: string }> }) {
