@@ -37,6 +37,8 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 
 보고할 때는 무엇을 화면으로 봤고 무엇을 못 봤는지 나눠 적는다.
 
+
+
 ## 화면 확인 도구 (`scripts/screens/`)
 
 개발 서버가 떠 있어야 한다. 주소가 3000번이 아니면 `SCREENS_URL=http://localhost:3111`을 앞에 붙인다. 결과는 `.screens/`(git 제외)에 쌓인다.
