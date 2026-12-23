@@ -4,6 +4,7 @@
 import { isOwner } from '@/lib/auth-server';
 import { ownedDb } from '@/lib/supabase/owned';
 import { imgUrl } from '@/lib/img-url';
+import { formPhotos } from '@/lib/ai-jobs';
 import { HoldError, holdFromPressing, rejudgeHeld, updateHeld } from '@/lib/holding';
 import { discardMisfit, MisfitError, misfitFromClothes, misfitFromHeld, removeMisfit } from '@/lib/misfits';
 import type { HoldStage } from '@/lib/candidate';
@@ -29,9 +30,9 @@ export async function updateHeldItem(jobId: number, patch: { stage?: HoldStage; 
 
 /** 찜한 옷의 판정을 다시 맡긴다. 새 요청 번호를 돌려준다 */
 /** consult: 상담 화면에서 맡기면 지금 상담 번호 (없으면 처음 의뢰의 상담), memo: 상담에서 더한 구매 목적 등 */
-export async function rejudgeHeldItem(jobId: number, consult?: number, memo?: string): Promise<Result & { id?: number }> {
+export async function rejudgeHeldItem(jobId: number, consult?: number, memo?: string, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { return { ok: true, id: await rejudgeHeld(id(jobId), Number(consult) > 0 ? Number(consult) : undefined, typeof memo === 'string' ? memo : undefined) }; } catch (e) { return fail(e); }
+  try { return { ok: true, id: await rejudgeHeld(id(jobId), Number(consult) > 0 ? Number(consult) : undefined, typeof memo === 'string' ? memo : undefined, photos instanceof FormData ? formPhotos(photos) : []) }; } catch (e) { return fail(e); }
 }
 
 /** 새 옷 맡기기의 확인 대기 상품컷을 찜해 둔다 (아직 사지 않은 옷) */

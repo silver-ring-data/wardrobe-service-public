@@ -116,6 +116,9 @@ const refsLine = (v: unknown) => (Array.isArray(v) ? v.map(u => hostOf(String(u)
 /** 상담에서 파악한 옷 정보 (분류를 모르면 두지 않는다) */
 const seedOf = (seg?: string, subtype?: string, option?: string, attrs?: Record<string, string | undefined>) => seg && subtype
   ? { info: { seg, subtype, ...(option ? { option } : {}), ...(attrs ? { attrs: Object.fromEntries(Object.entries(attrs).filter((e): e is [string, string] => !!e[1] && e[0] !== 'notes' && e[0] !== 'subtype')) } : {}) } } : {};
+/** 구매 상담에 함께 올린 참고 사진의 주소 (input.photos) */
+export const refPhotosOf = (j?: JobView): string[] => j && (j.kind === 'purchase' || j.kind === 'compare') && Array.isArray(j.input.photos) ? (j.input.photos as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : [];
+const refPhotoRow = (j: JobView): AskRow => ['참고 사진', refPhotosOf(j).length ? `${refPhotosOf(j).length}장` : ''];
 const srcsOf = (j: JobView) => j.srcs ?? (Array.isArray(j.input.images) ? (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : []);
 
 /** 맡긴 조건 (의뢰서의 행) */
@@ -131,10 +134,10 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),
       ];
       case 'purchase': if (i.appeal) return [['이전 의견', (i.appeal as Appeal).headline], ['상담할 옷', str(i.name)]];
-        return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+        return [['상담할 옷', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)], refPhotoRow(j)];
       case 'compare': {
         const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string }[]) : [];
-        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)]];
+        return [['후보', `${cands.length}개${cands.some(c => c.name) ? ' · ' + cands.map((c, k) => str(c.name) || `후보 ${k + 1}`).join(' · ') : ''}`], ['요청 사항', str(i.memo)], ['참고 링크', refsLine(i.refs)], refPhotoRow(j)];
       }
       case 'pressing': return i.mode === 'repair' ? [['고칠 옷', str(i.name)], ['고칠 점', str(i.memo)]] : [['옷 사진', str(i.name) || '보내 주신 옷'], ['요청 사항', str(i.memo)]];
       default: return i.mode === 'checkup'
@@ -300,7 +303,10 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   // 상담에 묻기: 묻기 전까지 저장한 대화가 있으면 다시 만든 「내 말」 대신 그 대화
   if (saved.length && j.kind === 'question') return [...withPics(saved.map(storedMsg), j), ...talkOf(j, nameOf, []).slice(1).map(m => (m.by === 'dept' ? { ...m, viaSlip: true } : m))];
   if (saved.length) {
-    const photos = [...(j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [])];
+    // 후보 사진 다음에 함께 올린 참고 사진이 온다. 후보를 링크로 준 상담은 사진이 빠진 자리가 참고 사진뿐이다
+    const cands = j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [], refs = refPhotosOf(j);
+    const blank = saved.map(storedMsg).flatMap(m => m.by === 'me' ? (m.attach ?? []).filter(a => (a.kind === 'photo' || a.pic) && !a.src) : []).length;
+    const photos = blank > refs.length ? [...cands, ...refs] : refs.slice(refs.length - blank);
     const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
       ? { ...m, attach: m.attach.map(a => (a.kind === 'photo' || a.pic) && !a.src ? { ...a, src: photos.shift() } : a) } : m);
     const [, dispatch] = talkOf(j, nameOf, []);

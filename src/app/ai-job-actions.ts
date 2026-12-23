@@ -5,7 +5,7 @@ import { dataRole, getRole, isOwner, isTouring } from '@/lib/auth-server';
 import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, refPhotoInput, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -118,7 +118,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
       ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
-      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form),
+      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form), ...(await refPhotoInput(formPhotos(form))),
     }, image);
     return { ok: true, id };
   } catch (e) { return failure(e); }
@@ -202,7 +202,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
       ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, 300),
-      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form),
+      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form), ...(await refPhotoInput(formPhotos(form))),
     }, picked.map(p => p.image));
     return { ok: true, id };
   } catch (e) { return failure(e); }

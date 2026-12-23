@@ -77,7 +77,31 @@ export const setAiEnabled = (enabled: boolean) => patchAiState({ enabled });
 export const touchWorker = () => patchAiState({ worker_seen_at: new Date().toISOString() });
 
 // ── 작업 ─────────────────────────────────────────────
-type JobPhoto = { buf: Blob | Buffer; type: string };
+export type JobPhoto = { buf: Blob | Buffer; type: string };
+
+/** 올린 사진을 줄여 작업 사진 자리에 두고 경로를 돌려준다 (원본은 저장하기 전에 줄인다, src/lib/cut.ts의 shrinkOriginal) */
+async function saveJobPhoto(client: Awaited<ReturnType<typeof db>>, p: JobPhoto, name: string): Promise<string> {
+  if (!IMAGE_TYPE.test(p.type)) throw new JobError('PNG · JPG · WebP 사진만 올릴 수 있어요.');
+  let small: Awaited<ReturnType<typeof shrinkOriginal>>;
+  try { small = await shrinkOriginal(p.buf); } catch { throw new JobError('사진을 읽지 못했어요. 다른 사진으로 넣어 주세요.'); }
+  const path = client.path(JOB_IMAGE_PREFIX, name);
+  const up = await client.files.upload(path, small.buf, { contentType: small.type });
+  if (up.error) throw new JobError(archiveMessage('save', '사진', up.error));
+  return path;
+}
+
+/** 구매 상담에 함께 올릴 수 있는 참고 사진 수 (input.photos) */
+export const REF_PHOTO_MAX = 4;
+/** 화면이 photo_1 … photo_4로 넘긴 참고 사진 */
+export const formPhotos = (form?: FormData): JobPhoto[] => !form ? [] : Array.from({ length: REF_PHOTO_MAX }, (_, i) => form.get(`photo_${i + 1}`))
+  .filter((f): f is File => f instanceof File && f.size > 0).map(f => ({ buf: f, type: f.type }));
+/** 참고 사진을 저장하고 input에 더할 칸을 돌려준다. 하나라도 저장하지 못하면 알리고 맡기지 않는다 (올린 사진이 말없이 빠지지 않게) */
+export async function refPhotoInput(photos: JobPhoto[]): Promise<{ photos?: string[] }> {
+  if (!photos.length) return {};
+  const client = await db(), at = Date.now(), paths: string[] = [];
+  for (const [i, p] of photos.slice(0, REF_PHOTO_MAX).entries()) paths.push(await saveJobPhoto(client, p, `${at}-p${i + 1}.webp`));
+  return { photos: paths };
+}
 
 /** 작업을 넣는다. 사진이 여러 장이면(비교 후보) 첫 장을 image에, 전부를 input.images에 순서대로 둔다 */
 export async function createJob(kind: JobKind, input: Record<string, unknown>, image?: JobPhoto | JobPhoto[]): Promise<number> {
@@ -85,16 +109,7 @@ export async function createJob(kind: JobKind, input: Record<string, unknown>, i
   input = await withConsult(kind, input);
   const photos = image ? (Array.isArray(image) ? image : [image]) : [];
   const paths: string[] = [];
-  for (const [i, p] of photos.entries()) {
-    if (!IMAGE_TYPE.test(p.type)) throw new JobError('PNG · JPG · WebP 사진만 올릴 수 있어요.');
-    // 원본은 저장하기 전에 줄인다 (src/lib/cut.ts의 shrinkOriginal)
-    let small: Awaited<ReturnType<typeof shrinkOriginal>>;
-    try { small = await shrinkOriginal(p.buf); } catch { throw new JobError('사진을 읽지 못했어요. 다른 사진으로 넣어 주세요.'); }
-    const path = client.path(JOB_IMAGE_PREFIX, `${Date.now()}-${i}.webp`);
-    const up = await client.files.upload(path, small.buf, { contentType: small.type });
-    if (up.error) throw new JobError(archiveMessage('save', '사진', up.error));
-    paths.push(path);
-  }
+  for (const [i, p] of photos.entries()) paths.push(await saveJobPhoto(client, p, `${Date.now()}-${i}.webp`));
   const { data, error } = await client.from('ai_jobs')
     .insert({ kind, input: withLog(paths.length > 1 ? { ...input, images: paths } : input, 'received'), image: paths[0] ?? null }).select('id').single();
   if (error) throw new JobError(archiveMessage('save', '의뢰', error));
@@ -460,7 +475,7 @@ export async function deleteJob(id: number) {
       if (error) throw new JobError(archiveMessage('remove', '맡긴 옷', error));
     }
   }
-  // 비교 후보 사진(images)과 새 옷 맡기기의 참고 사진(photos)
+  // 비교 후보 사진(images)과 새 옷 맡기기 · 구매 상담의 참고 사진(photos)
   const images = ['images', 'photos'].flatMap(k => Array.isArray(job.input[k]) ? (job.input[k] as unknown[]).map(String) : []);
   // 찜한 옷으로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
   const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;

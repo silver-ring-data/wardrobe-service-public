@@ -11,7 +11,7 @@ import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
 import { CANDIDATE_PREFIX, candidateItem, candidateItemId, cleanRefs, HOLD_NOTE_MAX, isCandidateId, isHoldStage, swapCandidate, type Candidate, type HeldItem, type HoldInfo, type HoldStage } from '@/lib/candidate';
 import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
-import { appendLog, createJob, getJob, setJobResult, withLog, type PressingResult } from '@/lib/ai-jobs';
+import { appendLog, createJob, getJob, refPhotoInput, setJobResult, withLog, type JobPhoto, type PressingResult } from '@/lib/ai-jobs';
 import { readAll, swapInMessages } from '@/lib/consults';
 import { dropStaged } from '@/lib/inbox';
 import { shrinkOriginal } from '@/lib/cut';
@@ -117,7 +117,8 @@ export async function holdFromPressing(jobId: number): Promise<void> {
  */
 /** consult: 지금 상담에 붙이고 싶을 때 (없으면 처음 의뢰의 상담) */
 /** memo: 이번에 더한 말(구매 목적 등). 찜한 옷 메모 앞에 붙인다 */
-export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: string): Promise<number> {
+/** photos: 상담에서 함께 올린 참고 사진 */
+export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: string, photos: JobPhoto[] = []): Promise<number> {
   const list = await read();
   const h = list.find(x => x.job_id === jobId);
   if (!h) throw new HoldError('찜한 옷에 없는 옷입니다.');
@@ -129,7 +130,7 @@ export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: st
   const id = await createJob('purchase', {
     ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 상담`,
     memo: [memo?.trim(), h.notes].filter(Boolean).join(' / ').slice(0, HOLD_NOTE_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
-    ...(refs.length ? { refs } : {}), held_from: jobId,
+    ...(refs.length ? { refs } : {}), ...(await refPhotoInput(photos)), held_from: jobId,
   }, { buf: blob, type: blob.type || 'image/webp' });
   h.judging = id;
   await write(list);
