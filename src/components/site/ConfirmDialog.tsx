@@ -13,6 +13,8 @@ export type ConfirmOptions = {
   cancel?: string;
   /** 매장 안내를 마칠지 묻는 창: 영문 머리글을 두고 가운데로 맞추며, 머무는 버튼을 진하게 둔다. 지우는 동작에는 쓰지 않는다 */
   tour?: boolean;
+  /** 지우는 동작이 아니라 다른 곳으로 모시는 창: 옮겨 가는 버튼을 진하게 둔다 */
+  go?: boolean;
 };
 type Pending = ConfirmOptions & { resolve: (ok: boolean) => void };
 
@@ -50,8 +52,8 @@ export function ConfirmHost() {
         <h2 id="confirm-title">{pending.title}</h2>
         <p id="confirm-body">{pending.body}</p>
         <div className="confirm-actions">
-          <button type="button" className={pending.tour ? 'button primary' : 'button'} autoFocus onClick={() => finish(false)}>{pending.cancel ?? (pending.confirm?.includes('취소') ? '돌아가기' : '취소')}</button>
-          <button type="button" className={pending.tour ? 'button' : 'button danger'} onClick={() => finish(true)}>{pending.confirm ?? '삭제'}</button>
+          <button type="button" className={pending.tour ? 'button primary' : 'button'} autoFocus={!pending.go} onClick={() => finish(false)}>{pending.cancel ?? (pending.confirm?.includes('취소') ? '돌아가기' : '취소')}</button>
+          <button type="button" className={pending.go ? 'button primary' : pending.tour ? 'button' : 'button danger'} autoFocus={pending.go} onClick={() => finish(true)}>{pending.confirm ?? '삭제'}</button>
         </div>
       </>}
     </dialog>

@@ -28,7 +28,7 @@ import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGro
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
 import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
-import { isTourShot, roomPath, tellTour, tourShot, type StoryStep } from '@/lib/tour';
+import { TOUR, isTourShot, roomPath, tellTour, tourShot, type StoryStep } from '@/lib/tour';
 import { tourAdd, tourHang } from './tour-story';
 import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
@@ -899,6 +899,8 @@ function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
 }
 
 /** 사진 · 링크 예시 (후보를 더할 때마다 다음 것을 쓴다) */
+/** 시연용 계정에서 막는 버튼: 기능 메뉴 · 물음의 답 · 결과 아래의 다음 일 */
+const GUEST_LOCKED = ':is(.flow-menu, .quick, .quick-links, .check-answers, .compose-bubble) :is(button, input), .check-send, .keep-btn, .next-chip';
 /** 한 번에 보낼 수 있는 사진 · 링크 · 옷의 수 */
 const ATTACH_MAX = 5;
 const SOURCES: Attach[] = [
@@ -1211,6 +1213,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const landAt = useRef<number | null>(null);
   /** 시연용으로 보는 상담은 새 답장이 오지 않으므로, 맡기는 과정을 처음부터 읽게 첫 말에서 연다 */
   const fromTop = !!live && !live.status?.owner;
+  /** 시연용 계정: 상담을 보기만 한다. 일을 시작하거나 답하는 버튼(GUEST_LOCKED)은 누르면 매장 안내를 권한다 */
+  const guest = !!live?.status && !live.status.owner;
+  const stopGuest = (e: React.MouseEvent) => {
+    if (!guest || !(e.target as Element).closest(GUEST_LOCKED)) return;
+    e.preventDefault(); e.stopPropagation();
+    void askConfirm({ title: '구경 모드에서는 맡기실 수 없어요', body: '왼쪽 목록에서 지난 상담과 결과를 보실 수 있어요. 직접 해 보고 싶으시면 매장 안내에서 예시 옷으로 체험해 보세요.', confirm: '매장 안내 받기', cancel: '계속 구경하기', go: true })
+      // 앞서 하던 안내가 남지 않게 새로 연다
+      .then(ok => { if (ok) location.assign(TOUR + '/ai'); });
+  };
   useLayoutEffect(() => {
     const el = feed.current;
     if (!el) return;
@@ -2784,7 +2795,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           {busy && !t.unread && !attn && <i className="dot dot-busy" aria-hidden />}
         </button>
         {/* 상담 설정: 마우스를 올리면 ⋯이 보이고, 누르면 보관 · 그룹 · 지우기를 고른다 */}
-        {(t.id > 0 || t.msgs.length > 0) && <div className="row-menu">
+        {!guest && (t.id > 0 || t.msgs.length > 0) && <div className="row-menu">
           <button type="button" className="row-more" aria-label={`「${t.title}」 설정`} aria-expanded={rowMenu === t.id} onClick={() => setRowMenu(m => m === t.id ? null : t.id)}>⋯</button>
           {rowMenu === t.id && <div className="row-pop" role="menu">
             {t.id > 0 && <button type="button" role="menuitem" onClick={() => { setRowMenu(null); toggleArchive(t.id); }}>{kept ? '보관 풀기' : '보관'}</button>}
@@ -2812,7 +2823,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
               <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 2l4 3-4 3" fill="none" stroke="currentColor" strokeWidth="1.2" /></svg>
               <span>{name}</span><small>{list.length}</small>
             </button>
-            {group && <div className="row-menu">
+            {group && !guest && <div className="row-menu">
               <button type="button" className="row-more" aria-label={`「${name}」 그룹 설정`} aria-expanded={rowMenu === key} onClick={() => setRowMenu(m => m === key ? null : key)}>⋯</button>
               {rowMenu === key && <div className="row-pop" role="menu">
                 <button type="button" role="menuitem" onClick={() => { setRowMenu(null); setNaming({ group: key }); }}>이름 바꾸기</button>
@@ -3337,7 +3348,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       </nav>
       {/* 고객 카드: 편지지 오른쪽 위 책상에 놓인 종이 한 장(ClientCard.tsx). 예시 화면에서는 예시 고객 카드 값을 쓴다 */}
       <ClientCard demo={cardDemo || !live ? demoCard : undefined} edit={cardEdit} onEdit={setCardEdit} />
-      <main className="consult-chat">
+      <main className="consult-chat" onClickCapture={stopGuest}>
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
         {rehearsal && <p className="consult-notice">{tour ? '매장 안내 중이에요.' : '리허설이에요.'} 결과는 예시이고 저장되지 않아요.</p>}
