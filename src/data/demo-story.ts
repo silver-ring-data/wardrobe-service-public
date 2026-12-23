@@ -225,7 +225,7 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
   {
     const c = open('[구매 상담] 검정 발레 플랫', -10, '20:20');
     const flat = { name: '검정 발레 플랫', seg: 'heels', subtype: '플랫' };
-    const first = { verdict: 'think', headline: '조금 더 생각해 보셔도 좋아요', reason: `굽이 낮은 검정 가죽 신발로는 ${it('shoes-loafer-black')}가 이미 있어요. 입으실 옷도 많이 겹쳐요.` };
+    const first = { verdict: 'think', headline: '가지고 계신 로퍼와 쓰임이 겹쳐요', reason: `굽이 낮은 검정 가죽 신발로는 ${it('shoes-loafer-black')}가 이미 있어요. 입으실 옷도 많이 겹쳐요.` };
     const check = '발볼이 보통인가요, 좁게 나왔나요?';
     const memo = '데이트할 때 신고 싶어요. 많이 걷는 날이 많아요';
     const no = c.job('purchase', 0, 5, { name: flat.name, memo }, {
@@ -234,7 +234,7 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
     c.talk(8, [mine('심층 분석해 주세요.'), stylist('더 꼼꼼히 봐 드릴게요. 확인하신 점이나 다르게 보시는 점을 알려 주시면 처음부터 다시 살펴볼게요. 아시는 것만 적어 주셔도 돼요.')]);
     const text = '로퍼와는 느낌이 달라요. 발등이 보여서 훨씬 가벼워 보여요.';
     c.job('purchase', 9, 4, { name: flat.name, appeal: { of: no, ...first, reason: '굽이 낮은 검정 가죽 신발로는 로퍼가 이미 있어요.', text, not_dup: [id('shoes-loafer-black')], answers: [{ q: check, a: '보통이래요' }] } }, {
-      ...flat, verdict: 'think', headline: '있는 스니커즈부터 신어 보시는 것을 권해 드려요', reason: `말씀대로 발등이 보여 로퍼보다 한결 가벼워 보여요. 발볼이 보통이면 크기도 무난하실 거예요. 다만 데이트 때 많이 걸으신다고 하셨죠. 이번에는 ${it('shoes-sneakers-white')}를 신어 보시고, 그래도 플랫이 아쉬우시면 다시 살펴봐요.`,
+      ...flat, verdict: 'think', headline: '많이 걷는 날에는 스니커즈가 편해요', reason: `말씀대로 발등이 보여 로퍼보다 한결 가벼워 보여요. 발볼이 보통이면 크기도 무난하실 거예요. 다만 데이트 때 많이 걸으신다고 하셨죠. 이번에는 ${it('shoes-sneakers-white')}를 신어 보시고, 그래도 플랫이 아쉬우시면 다시 살펴봐요.`,
       duplicates: [], pair_ids: ['dress-shirt-sky'].map(id),
     }, { image: cut('shoes-flat-black') });
     c.talk(16, [mine('이번에는 안 살게요.'), stylist('알겠어요. 구매 의견은 「받은 결과」에서 다시 보실 수 있어요.')]);

@@ -792,7 +792,8 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유를 짧게. 목록에 있는 id만 쓴다',
     DUPLICATES_RULE,
     ...CANDIDATE_LOOK_RULES,
-    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
+    // 12-24 주인: 요약 한 줄에 추천 여부가 보이게 한다. 추천 여부는 verdict로 화면이 붙인다
+    '- headline: 결론 한 줄 (20자 이내, 해요체). 화면이 앞에 「추천해 드려요 · 」 「조금 애매해요 · 」 「추천하지 않아요 · 」를 붙이므로 추천 여부는 다시 적지 않고 가장 큰 까닭 하나만 적는다. reason: 근거 3문장 이내 한국어 해요체. 내 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다. 목록에 없는 옷을 지어내지 않는다',
     STYLE_ORDER_RULE,
     ...BUY_CONTEXT_RULES,
     ...FIT_RULES,
@@ -855,7 +856,7 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '- 분류:',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
     '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다. 후보마다 적은 가격·특이사항(가격 차이, 소재, 할인, 사이즈 등)도 판단과 why에 반영한다',
-    '- headline: 결론 한 줄 (20자 이내, 해요체). reason: 왜 이 후보인지 3문장 이내 해요체',
+    '- headline: 고른 후보의 이름과 「추천해 드려요」를 넣은 결론 한 줄 (30자 이내, 해요체, 예: 「브라운 레더 재킷을 추천해 드려요」). 고른 후보도 verdict가 buy가 아니면 「그중에서는」을 앞에 붙인다. reason: 왜 이 후보인지 3문장 이내 해요체',
     '- looks: 고른 후보 옷에 내 옷을 더한 코디',
     ...CANDIDATE_LOOK_RULES,
     STYLE_ORDER_RULE,

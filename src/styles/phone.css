@@ -116,7 +116,9 @@ html[data-phone] {
   .info-view, .suggest-cards, .ck-charts { grid-template-columns: minmax(0, 1fr); }
   .slip-step .slip-pics { flex-wrap: wrap; }
   .slip-step .slip-pics img { width: 84px; height: 84px; }
-  .tiles-set:has(> .buy-story) { min-width: 0; }
+  .tiles-set:has(> .buy-story), .tiles-set:has(> .buy-story[data-one]) { min-width: 0; }
+  .buy-one { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .buy-one > :is(img, .cand-noimg) { height: 220px; }
   .slip-step :is(.fit-rows, .dup-rows) > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .slip-step .fit-rows dd { padding-left: 20px; }
   /* 견주는 후보는 옆으로 밀어 본다 */

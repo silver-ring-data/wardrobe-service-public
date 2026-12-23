@@ -41,6 +41,8 @@ export type Verdict = 'buy' | 'think' | 'skip';
 const VERDICT: Record<Verdict, string> = { buy: '겹치는 옷이 거의 없어요', think: '따져 볼 점이 있어요', skip: '대신할 만한 옷이 있어요' };
 /** 판정 기호: ○ 겹침이 거의 없음 · △ 따져 볼 점 · ✕ 대신할 옷이 있음 (참고 의견, 결정은 주인) */
 const MARK: Record<Verdict, string> = { buy: '○', think: '△', skip: '✕' };
+/** 구매 의견의 요약 한 줄 앞에 붙이는 말: 추천하는지부터 알린다 (2026-12-24 주인) */
+const ADVICE: Record<Verdict, string> = { buy: '추천해 드려요', think: '조금 애매해요', skip: '추천하지 않아요' };
 
 /** 코디 한 벌. base가 있으면 그 코디를 고쳐 만든 것이라 바뀐 옷을 표시한다 */
 /** extras: 예시 옷(옷장에 없는 옷, 글자만, src/lib/example-items.ts) */
@@ -101,8 +103,8 @@ export const resultSay = (r: Result): string[] =>
   : r.type === 'photo' ? (r.comment ? sentences(r.comment) : ['착용컷을 찍었어요.'])
   : r.type === 'shots' ? (r.comment ? sentences(r.comment) : [`착용컷 ${r.shots.length}장을 견주어 봤어요.`])
   : r.type === 'compare' ? [`${r.headline}.`, ...sentences(r.reason)]
-  // 구매 의견은 결론만 말하고 이유는 사진 아래 글 칸에 둔다
-  : r.type === 'verdict' ? [`${r.headline}.`]
+  // 구매 의견은 요약 한 줄만 말하고 이유는 사진 옆 글 칸에 둔다
+  : r.type === 'verdict' ? [`${ADVICE[r.verdict]} · ${r.headline}.`]
   : r.type === 'product' ? (r.redone ? ['다시 맡기시기 전의 상품컷이에요.'] : r.held ? ['상품컷을 만들어 옷장의 「찜한 옷」에 담아 두었어요.'] : r.repair ? (r.applied ? ['수선한 상품컷으로 바꿔 두었어요.'] : ['상품컷을 수선했어요.', '원본과 견주어 보시고 마음에 드시면 바꿔 드릴게요.']) : r.applied ? ['상품컷을 만들어 진열해 두었어요.', `${r.shelf}에서 보실 수 있어요.`] : ['상품컷을 만들었어요.', `${r.shelf}에 걸 예정이에요.`, `정보를 확인해 주시면 진열해 드릴게요.${r.attrs.some(x => x[2] === 'ai') ? ' 색이 다른 칸은 프레싱 룸에서 사진을 보고 채운 칸이에요.' : ''}`])
   : r.used ? ['아쉬운 점이 있지만 그대로 쓰기로 하신 사진이에요.'] : r.redone ? ['아쉬운 점이 있어 다시 맡기신 사진이에요.'] : r.ended ? ['아쉬운 점이 있어 여기까지 하신 사진이에요.'] : ['사진에서 아쉬운 점을 찾았어요.', '이대로 쓰시거나 다시 맡기실 수 있어요.'];
 
@@ -287,15 +289,22 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
 }
 
 /**
- * 구매 후보. 살까 말까(후보 하나)와 비교(후보 여럿)가 같은 서식을 쓴다: 코디 추천처럼 사진 줄 아래에 고른 후보의 글 칸을 두고,
- * 이유 → 옷장과 비교(거의 같은 옷 · 조금 다른 옷) 순서로 적는다 (2026-12-24 주인).
+ * 구매 후보. 비교(후보 여럿)는 코디 추천처럼 사진 줄 아래에 고른 후보의 글 칸을 두고, 살까 말까(후보 하나)는 사진 오른쪽에 이름과 이유를 둔다.
+ * 어느 쪽이든 그 아래에 옷장과 비교(거의 같은 옷 · 조금 다른 옷)를 적는다 (2026-12-24 주인).
  * 사용자가 적은 메모는 판정에만 쓰고 다시 보이지 않는다.
  */
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string; level?: DupLevel }[] };
 /** 겹치는 옷 목록에 스크롤 없이 보이는 수 */
 const DUPS_SHOWN = 3;
+/** 겹치는 정도의 그림: 거의 같은 옷은 똑같이 칠한 셔츠 두 장, 조금 다른 옷은 한 장만 칠한 셔츠 두 장 */
+const SHIRT = 'M5 1.5 1 4l1.5 3L4 6.3V14h8V6.3l1.5.7L15 4l-4-2.5C10.3 3 5.7 3 5 1.5Z';
+const DupIcon = ({ same }: { same?: boolean }) => (
+  <svg className="dup-icon" viewBox="0 0 33 16" width="33" height="16" aria-hidden="true" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
+    <path d={SHIRT} fill="currentColor" /><path d={SHIRT} transform="translate(17 0)" fill={same ? 'currentColor' : 'none'} />
+  </svg>
+);
 /** 겹치는 옷 한 묶음: 한 벌 한 행. 글 길이에 따라 행 높이가 달라 셋째 행까지의 높이를 재서 그만큼만 보인다 */
-function DupGroup({ name, dups, items }: { name: string; dups: Cand['dups']; items: Record<number, ProtoItem> }) {
+function DupGroup({ name, same, dups, items }: { name: string; same?: boolean; dups: Cand['dups']; items: Record<number, ProtoItem> }) {
   const ref = useRef<HTMLUListElement>(null);
   const more = dups.length > DUPS_SHOWN;
   useLayoutEffect(() => {
@@ -312,21 +321,22 @@ function DupGroup({ name, dups, items }: { name: string; dups: Cand['dups']; ite
   }, [more, dups.length]);
   return (
     <div>
-      <dt>{name}{dups.length > 0 && <small>{dups.length}벌</small>}</dt>
-      <dd>{!dups.length ? <span className="dup-none">옷장에 없어요.</span> : <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
+      <dt><DupIcon same={same} />{name}</dt>
+      <dd>{!dups.length ? <span role="img" aria-label="옷장에 없어요">-</span> : <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
         <li key={d.id}>{items[d.id] ? <img src={items[d.id].img} alt="" /> : <i />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
       ))}</ul>}</dd>
     </div>
   );
 }
-/** 고른 후보의 글 칸. 옷장과 비교는 옷이 없는 묶음도 제목을 두고 없다고 적는다. 정도가 없는 예시 결과는 조금 다른 옷으로 본다 */
-function BuyStory({ why, dups, checks, items }: { why?: string; dups: Cand['dups']; checks?: string[]; items: Record<number, ProtoItem> }) {
+/** 고른 후보의 글 칸. photo가 있으면(살까 말까) 사진 오른쪽에 이름과 이유를 둔다. 옷장과 비교는 옷이 없는 묶음도 제목을 두고 「-」로 적는다. 정도가 없는 예시 결과는 조금 다른 옷으로 본다 */
+function BuyStory({ why, dups, checks, items, photo }: { photo?: CandHead; why?: string; dups: Cand['dups']; checks?: string[]; items: Record<number, ProtoItem> }) {
+  const reason = why && <section className="slip-step"><h4 className="shot-side-title">이유</h4><Lines text={why} className="buy-why" /></section>;
   return (
-    <div className="slip-look cand-story buy-story">
-      {why && <section className="slip-step"><h4 className="shot-side-title">이유</h4><Lines text={why} className="buy-why" /></section>}
+    <div className="slip-look cand-story buy-story" data-one={photo ? true : undefined}>
+      {photo ? <div className="buy-one"><CandImg src={photo.src} /><div><CandName c={photo} />{reason}</div></div> : reason}
       <section className="slip-step"><h4 className="shot-side-title">옷장과 비교</h4>
         <dl className="dup-rows">
-          <DupGroup name="거의 같은 옷" dups={dups.filter(d => d.level === 'same')} items={items} />
+          <DupGroup name="거의 같은 옷" same dups={dups.filter(d => d.level === 'same')} items={items} />
           <DupGroup name="조금 다른 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
         </dl></section>
       {/* 심층 분석을 마치고도 남은 것만. 첫 결과에는 두지 않고 심층 분석하기에서 묻는다 */}
@@ -334,11 +344,12 @@ function BuyStory({ why, dups, checks, items }: { why?: string; dups: Cand['dups
     </div>
   );
 }
-/** 후보 사진 칸: 사진 → 판정 기호 · 이름 → 가격 · 소재 */
-function CandPhoto({ c }: { c: Pick<Cand, 'name' | 'src' | 'verdict' | 'price' | 'material'> }) {
+type CandHead = Pick<Cand, 'name' | 'src' | 'verdict' | 'price' | 'material'>;
+const CandImg = ({ src }: { src: string }) => src ? <img src={src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />;
+/** 판정 기호 · 이름 → 가격 · 소재 */
+function CandName({ c }: { c: CandHead }) {
   const spec = [c.price, c.material].filter(Boolean).join(' · ');
   return <>
-    {c.src ? <img src={c.src} alt="" /> : <span className="cand-noimg" aria-hidden="true" />}
     <p className="cand-name"><i className="v-mark" data-v={c.verdict} title={VERDICT[c.verdict]} aria-label={VERDICT[c.verdict]}>{MARK[c.verdict]}</i><b>{c.name}</b></p>
     {spec && <p className="cand-spec">{spec}</p>}
   </>;
@@ -406,7 +417,7 @@ function CompareCard({ r, items, next }: { r: Extract<Result, { type: 'compare' 
   return (
     <Tiles title={<b>후보 {r.options.length}개 비교</b>} next={<NextRow key={at} next={next({ index: at })} />}>
       <ol className="cand-rows cand-cols" data-many={r.options.length > 3 || undefined}>
-        {r.options.map((x, i) => <li key={i} data-sel={i === at || undefined} onClick={() => setAt(i)}>{i === r.pick && <em className="cand-best">추천</em>}<CandPhoto c={x} /></li>)}
+        {r.options.map((x, i) => <li key={i} data-sel={i === at || undefined} onClick={() => setAt(i)}>{i === r.pick && <em className="cand-best">추천</em>}<CandImg src={x.src} /><CandName c={x} /></li>)}
       </ol>
       <BuyStory why={o.why} dups={o.dups.map((id, k) => ({ id, why: o.dupWhy?.[k], level: o.dupLevel?.[k] }))} items={items} />
     </Tiles>
@@ -538,11 +549,10 @@ export function ResultCard({ r, round, items, wardrobe, act, next }: { r: Result
         </Tiles>
       );
     }
-    // 살까 말까: 비교와 같은 서식에 후보 하나
+    // 살까 말까: 사진 옆에 이름과 이유, 아래에 옷장과 비교
     case 'verdict': return (
       <Tiles title={<b>{r.name}</b>} next={<NextRow next={next()} />}>
-        <ol className="cand-rows cand-cols" data-single><li data-sel><CandPhoto c={r} /></li></ol>
-        <BuyStory why={r.reason} dups={r.dups} checks={r.deep ? r.checks : undefined} items={items} />
+        <BuyStory photo={r} why={r.reason} dups={r.dups} checks={r.deep ? r.checks : undefined} items={items} />
       </Tiles>
     );
     case 'compare': return <CompareCard r={r} items={items} next={next} />;
