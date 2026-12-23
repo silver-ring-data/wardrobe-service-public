@@ -859,9 +859,10 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 /* 그림 줄 아래의 글: 서식은 확인 전표 · 코디 평가(.slip-look)와 같다. 고른 그림 칸은 서류철 탭처럼 아래 글 칸과 한 테두리로 이어진다.
    너비는 그림 줄을 따르고(글이 말풍선을 넓히지 않는다), 고르지 않은 칸은 바탕을 비운다 */
 .reply-say .cand-cols > li:not([data-sel]) { background: none; }
-/* 고르지 않은 칸은 그림과 이름을 흐리게 해 아래 글이 어느 칸의 것인지 바로 보이게 한다. 추천 딱지는 그대로 두고, 마우스를 올리면 또렷해진다 (2026-12-24 주인) */
+/* 고르지 않은 칸은 그림을 흐리게, 이름은 읽히도록 조금만 흐리게 해 아래 글이 어느 칸의 것인지 바로 보이게 한다. 추천 딱지는 그대로 두고, 마우스를 올리면 또렷해진다 (2026-12-24 주인) */
 .cand-cols > li > :not(.cand-best) { transition: opacity .2s; }
 .cand-cols > li:not([data-sel], :hover, :focus-within) > :not(.cand-best) { opacity: .55; }
+.cand-cols > li:not([data-sel], :hover, :focus-within) > .cand-name { opacity: .8; }
 .reply-say .cand-cols > li[data-sel] { position: relative; z-index: 1; margin-bottom: -9px; padding-bottom: calc(var(--cand-pad) + 10px); border-bottom: 0; }
 .cand-cols > li[data-sel] .cand-no { background: var(--wood); border-color: var(--wood); color: var(--white); }
 .slip-look.cand-story { width: 0; min-width: 100%; margin: 8px 0 0; padding: 12px 14px; border: 1px solid var(--wood); }

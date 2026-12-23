@@ -23,7 +23,7 @@ import { SHOT_MEMO_MAX } from '@/lib/look-options';
 import { regionOf } from '@/lib/region';
 import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
-import { CATS } from '@/lib/wardrobe';
+import { CATS, colorOf } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
@@ -2060,13 +2060,19 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const next: DeepDraft = q ? { ...d, ask: 'check', q } : d.topics.includes(OVERLAP) && !d.dupsAsked && v.dups.some(id => items[id]) ? { ...d, ask: 'dups' } : { ...d, ask: 'more' };
     askAfter({ kind: 'deep', job: a.job, at: a.at, option: a.option, deep: next },
       next.ask === 'check' ? `${d.k ? '이것도 여쭤볼게요.' : '구매 전에 확인하신 것이 있으면 알려 주세요.'} ${q}`
-        : next.ask === 'dups' ? '가지고 계신 옷 가운데 겹치지 않는다고 보시는 옷이 있으세요?'
+        : next.ask === 'dups' ? '이 중에서 쓰임이 다르다고 생각하시는 옷이 있으세요?'
         : d.topics.includes(OPINION) ? '어떤 점이 다르게 느껴지셨어요? 참고할 사진을 함께 붙이셔도 돼요.' : '더 알려 주실 점이 있으세요? 참고할 사진을 붙이셔도 돼요.');
   };
   /** 심층 분석의 물음에 글 · 사진으로 답한 것. 마지막 물음이면 바로 맡기고, 맡기지 못하면 쓰던 말을 되돌려 둔다 */
   const deepSay = async (i: number, a: ResultAct, said: string, att: Attach[] = []) => {
     const d = a.deep!, links = att.flatMap(x => (x.url ? [x.url] : []));
-    const pics = [...d.pics, ...att.filter(x => x.file)].slice(-DEEP_PHOTOS), text = [said, ...links].filter(Boolean).join('\n');
+    const pics = [...d.pics, ...att.filter(x => x.file)];
+    // 넘친 사진을 말없이 빼지 않는다. 쓰던 말을 되돌려 두고 줄여 달라고 한다
+    if (pics.length > DEEP_PHOTOS) {
+      setNotice(d.pics.length ? `참고 사진은 모두 ${DEEP_PHOTOS}장까지 볼 수 있어요. 앞서 ${d.pics.length}장을 주셔서 ${DEEP_PHOTOS - d.pics.length}장까지 더 붙이실 수 있어요.` : `참고 사진은 ${DEEP_PHOTOS}장까지 볼 수 있어요. 몇 장만 골라 주세요.`);
+      setText(said); setAttach(att); return openChat();
+    }
+    const text = [said, ...links].filter(Boolean).join('\n');
     if (d.ask === 'check') return deepGo(i, a, { ...d, k: d.k + 1, answers: text ? [...d.answers, { q: d.q!, a: text }] : d.answers, pics }, said || '이 사진을 봐 주세요.', att.length ? att : undefined);
     if (await sendAppeal(i, resAt(a), a.job, { ...d, pics, text }, a.option, att)) return;
     setText(said); setAttach(att); openChat();
@@ -2512,7 +2518,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   };
   /** 정보 수정에서 바뀌는 칸: [칸, 이전 → 새 값] */
   const itemChanges = (it: Pick<Item, 'seg' | 'name' | 'option' | 'attrs'>, e: PressEdit): [string, string][] => {
-    const a = (it.attrs ?? {}) as Record<string, string>;
+    // 색이 비어 있으면 서식은 이름 · 옵션에서 읽은 색으로 열린다. 같은 기준으로 견주어 직접 고친 칸만 적는다
+    const a = { ...it.attrs, color: colorOf({ ...it, attrs: it.attrs ?? {} } as Item) } as Record<string, string>;
     const cat = (seg: string, sub: string) => [CATS.find(([k]) => k === seg)?.[1] ?? seg, sub].filter(Boolean).join(' · ');
     const rows: [string, string][] = [];
     const add = (k: string, was: string, now: string) => { if ((was ?? '') !== (now ?? '')) rows.push([k, `${was || '없음'} → ${now || '없음'}`]); };
@@ -2773,7 +2780,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     }
     if (dept === 'private') {
       const cands = d?.cands ?? [];
-      const dup = pickSeg(['outer', 'top']);
+      // 찜한 옷처럼 종류를 알면 같은 종류에서 고른다 (가방 상담에 상의가 나오지 않게)
+      const kind = wardrobe.find(w => w.id === cands[0]?.id)?.seg;
+      const dup = kind ? pickSeg([kind], [cands[0].id!]) : pickSeg(['outer', 'top']);
       if (cands.length > 1) return {
         type: 'compare', headline: '(리허설) 후보 1이 나아요', reason: '실제로는 상담실이 옷장과 견줘 한 벌을 골라 드려요.', pick: 0,
         options: cands.map((c, k) => ({ name: c.label, src: c.src ?? anyPic(c.id), verdict: k === 0 ? 'buy' as const : 'think' as const, why: '(리허설) 이 후보를 고른 이유가 여기에 와요.', dups: k === 0 || !dup ? [] : [dup], info: { seg: 'outer', subtype: '재킷' } })),
@@ -3418,8 +3427,10 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }} />}
       <p className="free-guess" aria-live="polite">{(() => {
         if (step || fixAt >= 0) return '';
+        // 심층 분석의 물음에 답하는 중이면 새 일로 알아듣지 않는다
+        if (lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'deep' && !lastMsg.act.done && lastMsg.act.deep?.ask !== 'topic') return '';
         const g = text.trim() || attach.length ? guessFlow(text, attach) : null;
-        return g ? `「${FLOWS[g].label}」${ro(FLOWS[g].label)} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() && !(lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'deep' && !lastMsg.act.done && lastMsg.act.deep?.ask !== 'topic') ? '스타일리스트가 말로 답해 드려요' : '';
+        return g ? `「${FLOWS[g].label}」${ro(FLOWS[g].label)} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
       })()}</p>
       <div className="compose-actions">
         <span className="compose-attach">
@@ -3588,8 +3599,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                       const shown = v.dups.filter(id => items[id]);
                       return <>
                         {d.ask === 'topic' && <DeepPick options={DEEP_LABELS.map(label => ({ label }))} onDone={on => {
-                          const topics = on.map(k => DEEP_LABELS[k]), see = topics.filter(t => t !== OPINION);
-                          deepGo(i, a, { ...d, topics }, [see.length ? `${see.join(', ')} 쪽을 봐 주세요.` : '', topics.includes(OPINION) ? '제 의견은 달라요.' : ''].filter(Boolean).join(' '));
+                          const topics = on.map(k => DEEP_LABELS[k]), see = topics.filter(t => t !== OPINION && t !== OVERLAP), over = topics.includes(OVERLAP);
+                          deepGo(i, a, { ...d, topics }, [over ? '제가 가진 옷과 겹치는지 봐 주세요.' : '', see.length ? `${see.join(', ')} ${over ? '쪽도' : '쪽을'} 봐 주세요.` : '', topics.includes(OPINION) ? '제 의견은 달라요.' : ''].filter(Boolean).join(' '));
                         }} />}
                         {d.ask === 'check' && <div className="quick" data-act="deep">
                           <button type="button" onClick={openChat}>적어 드릴게요</button>
@@ -3597,7 +3608,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                         </div>}
                         {d.ask === 'dups' && <DeepPick none="없어요. 겹치는 것 같아요" options={shown.map(id => ({ label: nm(id), img: items[id].img }))} onDone={on => {
                           const ids = on.map(k => shown[k]);
-                          deepGo(i, a, { ...d, dupsAsked: true, not_dup: ids }, ids.length ? `겹치지 않는 옷은 ${ids.map(nm).join(', ')}${batchim(nm(ids.at(-1)!)) ? '이에요' : '예요'}.` : '모두 겹치는 것 같아요.');
+                          deepGo(i, a, { ...d, dupsAsked: true, not_dup: ids }, ids.length ? `쓰임이 다른 옷은 ${ids.map(nm).join(', ')}${batchim(nm(ids.at(-1)!)) ? '이에요' : '예요'}.` : '모두 겹치는 것 같아요.');
                         }} />}
                         {d.ask === 'more' && <div className="quick" data-act="deep">
                           <button type="button" onClick={openChat}>{d.topics.includes(OPINION) ? '적어 드릴게요' : '있어요'}</button>

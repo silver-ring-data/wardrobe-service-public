@@ -232,9 +232,9 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
       ...flat, ...first, duplicates: [{ id: id('shoes-loafer-black'), level: 'similar', why: '검정 가죽에 굽이 낮은 점이 같아요.' }], pair_ids: ['dress-shirt-sky', 'bottom-denim-mid'].map(id), checks: [check],
     }, { image: cut('shoes-flat-black'), said: askBuy([{ name: flat.name, src: cut('shoes-flat-black') }], ['입을 자리가 있어서', '입을 자리가 있어서요.'], ['비슷한 옷이 있어서', '비슷한 옷이 이미 있어요.'], memo) });
     c.talk(8, [mine('심층 분석해 주세요.'), stylist('어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요.'),
-      mine('옷장과 겹치는지, 사이즈 · 체형 쪽을 봐 주세요.'), stylist(`구매 전에 확인하신 것이 있으면 알려 주세요. ${check}`),
-      mine('보통이래요'), stylist('가지고 계신 옷 가운데 겹치지 않는다고 보시는 옷이 있으세요?'),
-      mine('겹치지 않는 옷은 검정 페니 로퍼예요.'), stylist('더 알려 주실 점이 있으세요? 참고할 사진을 붙이셔도 돼요.')]);
+      mine('제가 가진 옷과 겹치는지 봐 주세요. 사이즈 · 체형 쪽도 봐 주세요.'), stylist(`구매 전에 확인하신 것이 있으면 알려 주세요. ${check}`),
+      mine('보통이래요'), stylist('이 중에서 쓰임이 다르다고 생각하시는 옷이 있으세요?'),
+      mine('쓰임이 다른 옷은 검정 페니 로퍼예요.'), stylist('더 알려 주실 점이 있으세요? 참고할 사진을 붙이셔도 돼요.')]);
     const text = '로퍼와는 느낌이 달라요. 발등이 보여서 훨씬 가벼워 보여요.';
     c.job('purchase', 9, 4, { name: flat.name, appeal: { of: no, ...first, reason: '굽이 낮은 검정 가죽 신발로는 로퍼가 이미 있어요.', text, not_dup: [id('shoes-loafer-black')], focus: ['옷장과 겹치는지', '사이즈 · 체형'], answers: [{ q: check, a: '보통이래요' }] } }, {
       ...flat, verdict: 'think', headline: '많이 걷는 날에는 스니커즈가 편해요', reason: `말씀대로 발등이 보여 로퍼보다 한결 가벼워 보여요. 발볼이 보통이면 크기도 무난하실 거예요. 다만 데이트 때 많이 걸으신다고 하셨죠. 이번에는 ${it('shoes-sneakers-white')}를 신어 보시고, 그래도 플랫이 아쉬우시면 다시 살펴봐요.`,

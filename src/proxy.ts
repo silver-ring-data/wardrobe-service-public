@@ -2,13 +2,21 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { lockEnabled } from '@/lib/auth';
 import { sessionClient } from '@/lib/supabase/session';
 import { isTourPath, TOUR_HEADER } from '@/lib/tour';
-import { isPhone } from '@/lib/phone';
+import { isPhone, PHONE_TRY } from '@/lib/phone';
 
 // 로그인했는지만 본다. 무엇을 볼 수 있는지는 페이지 · 서버 액션 · route가 각자 다시 확인한다 (src/lib/auth-server.ts).
 export async function proxy(req: NextRequest) {
   // 핸드폰은 입구와 매장 안내(둘 다 PC 화면)를 건너뛰고 컨시어지에서 시작한다 (docs/screens/phone.md)
-  const { pathname } = req.nextUrl;
-  if (req.method === 'GET' && (pathname === '/' || isTourPath(pathname)) && isPhone(req.headers.get('user-agent'))) return NextResponse.redirect(new URL('/ai', req.url));
+  const { pathname, searchParams } = req.nextUrl;
+  if (PHONE_TRY && searchParams.has('phone')) {
+    const url = new URL(req.url), on = searchParams.get('phone') === '1';
+    url.searchParams.delete('phone');
+    const back = NextResponse.redirect(url);
+    back.cookies.set(PHONE_TRY, on ? '1' : '0', { path: '/', sameSite: 'lax' });
+    return back;
+  }
+  const phone = isPhone(req.headers.get('user-agent')) || (!!PHONE_TRY && req.cookies.get(PHONE_TRY)?.value === '1');
+  if (req.method === 'GET' && (pathname === '/' || isTourPath(pathname)) && phone) return NextResponse.redirect(new URL('/ai', req.url));
   // 매장 안내에서 온 요청(화면 · 서버 액션)은 보기만 하는 계정으로 다룬다 (auth-server.ts의 getAccount)
   if (isTourPath(req.nextUrl.pathname)) req.headers.set(TOUR_HEADER, '1');
   if (!lockEnabled()) return NextResponse.next({ request: req });

@@ -352,16 +352,16 @@ function CandName({ c }: { c: CandHead }) {
 export const OVERLAP = '옷장과 겹치는지', OPINION = '제 의견은 달라요';
 const DEEP_TOPICS: [string, RegExp | null][] = [
   [OVERLAP, null],
-  ['사이즈 · 체형', /cm|총장|기장|실측|사이즈|치수|어깨|가슴|허리|소매|발볼|굽|길이|핏|키/],
-  ['소재 · 품질', /소재|혼용|안감|두께|비침|보풀|세탁|상태|사진|질감|마감|하자|신축|가죽|충전/],
+  ['사이즈 · 체형', /cm|총장|기장|실측|사이즈|치수|어깨|가슴|허리|소매|발볼|굽|길이|핏|키|몸무게|체형/],
+  ['소재 · 품질', /소재|혼용|안감|두께|비침|보풀|세탁|상태|사진|질감|마감|하자|신축|가죽|충전|드라이|클리닝|물빨래|다림질|구김|오염|얼룩|정품|사용감|착용 횟수/],
   ['가격', /가격|할인|배송|환불|교환|반품|수수료/],
   ['코디 활용', null],
   [OPINION, null],
 ];
 export const DEEP_LABELS = DEEP_TOPICS.map(([t]) => t);
-/** 고른 점에 드는 구매 전 확인할 것. 어느 점에도 들지 않는 물음은 함께 묻되, 다른 의견만 있으면 묻지 않는다 */
-export const deepChecks = (topics: string[], checks: string[] = []) => topics.every(t => t === OPINION) ? [] : checks.filter(q =>
-  DEEP_TOPICS.some(([t, re]) => topics.includes(t) && re?.test(q)) || !DEEP_TOPICS.some(([, re]) => re?.test(q)));
+/** 고른 점에 드는 구매 전 확인할 것. 어느 점에도 들지 않는 물음은 옷 자체에 관한 것이라 소재 · 품질을 골랐을 때만 묻는다 */
+export const deepChecks = (topics: string[], checks: string[] = []) => checks.filter(q =>
+  DEEP_TOPICS.some(([t, re]) => topics.includes(t) && re?.test(q)) || (topics.includes('소재 · 품질') && !DEEP_TOPICS.some(([, re]) => re?.test(q))));
 
 /** 착용컷 비교에 이의: 다르게 보는 까닭을 적는다 */
 export function AppealForm({ onSend, onCancel }: { onSend: (text: string) => Promise<unknown>; onCancel: () => void }) {
