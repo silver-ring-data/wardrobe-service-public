@@ -973,6 +973,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .reply-say .fact-block dt { color: var(--muted); }
 .reply-say .fact-block dd { margin: 0; color: var(--ink); }
 .reply-say .dup-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.reply-say .dup-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--ink); }
 .reply-say .dup-group { display: grid; gap: 6px; }
 .reply-say .dup-group + .dup-group { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .reply-say .dup-list li { display: grid; grid-template-columns: 44px 1fr; gap: 8px; align-items: center; }

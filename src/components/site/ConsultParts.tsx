@@ -322,13 +322,14 @@ function DupGroup({ name, dups, items }: { name: string; dups: Cand['dups']; ite
     </div>
   );
 }
-/** 옷장에서 겹치는 옷: 거의 같은 옷과 비슷한 옷을 나눠 보인다. 정도가 없는 예시 결과는 비슷한 옷으로 본다 */
+/** 옷장에서 겹치는 옷: 거의 같은 옷(same)과 조금 다른 옷(similar)을 나눠 보인다. 정도가 없는 예시 결과는 조금 다른 옷으로 본다 */
 function DupList({ dups, items }: { dups: Cand['dups']; items: Record<number, ProtoItem> }) {
   return (
     <div className="fact-block" data-by="ai">
-      {!dups.length && <><p className="fact-head">겹치는 옷</p><p className="dup-none">옷장에서 겹치는 옷을 찾지 못했어요.</p></>}
+      <p className="dup-title">옷장에 있는 겹치는 옷</p>
+      {!dups.length && <p className="dup-none">겹치는 옷을 찾지 못했어요.</p>}
       <DupGroup name="거의 같은 옷" dups={dups.filter(d => d.level === 'same')} items={items} />
-      <DupGroup name="비슷한 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
+      <DupGroup name="조금 다른 옷" dups={dups.filter(d => d.level !== 'same')} items={items} />
     </div>
   );
 }
