@@ -60,7 +60,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 확인 | `npx tsc --noEmit` · `npx eslint src scripts` · `npm test`(코디 규칙 · 색만 옮기기) · `npx next build`. PR마다 타입·린트·테스트는 CI(`.github/workflows/check.yml`)가 다시 돈다 |
 | 화면 확인 | `npm run screens:shoot` · `screens:styles` · `screens:css-clean` (`docs/workflow.md`) |
 
-보고할 때는 화면으로 본 것과 못 본 것을 나눠 적는다.
+보고할 때는 화면으로 본 것과 못 본 것을 나눠 적는다. 화면이나 흐름을 바꾼 묶음이 끝나면 `../wardrobe-handoff/gpt.md`에 QA를 요청한다(`docs/qa.md`).
 
 ## 어디에 뭐가
 
@@ -92,12 +92,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | 주인 | 방향 결정, 운영 DB 적용, 설정 |
 | Claude | 화면 구조·기능·문구, 서버·데이터, 정리·배포, 문서 |
-| GPT | 그림 생성 (`docs/adr/0004`) |
+| GPT | 그림 생성, **QA**: 기능 버그 · 화면 깨짐 · 한국어 문구 · 흐름을 써 보고 알린다. 코드는 고치지 않는다 (`docs/qa.md`, `docs/adr/0004`) |
 
 | 파일 | 쓰는 쪽 → 읽는 쪽 | 내용 |
 |---|---|---|
-| `../wardrobe-handoff/gpt.md` | Claude → GPT | 그림 요청서: 놓일 자리, 표시 크기, 결, 파일 이름 |
-| `../wardrobe-handoff/claude.md` | GPT → Claude | 그림 전달서: 만든 파일, 조각 나눔, 표시 px |
+| `../wardrobe-handoff/gpt.md` | Claude → GPT | 그림 요청서: 놓일 자리, 표시 크기, 결, 파일 이름. QA 요청: 볼 범위, 주소, 바뀐 것 |
+| `../wardrobe-handoff/claude.md` | GPT → Claude | 그림 전달서: 만든 파일, 조각 나눔, 표시 px. QA 결과 (`docs/qa.md`의 표) |
 
 - 두 파일은 앱 코드와 분리한 `handoff` 브랜치에 있고, 작업 폴더 옆 `../wardrobe-handoff/` 폴더에 늘 꺼내 둔다. 지금 어느 브랜치에서 작업하든 이 한 곳만 읽고 쓴다. 참고 사진은 그 폴더의 `refs/`(git 제외).
 - 넘길 일은 채팅이 아니라 이 파일에 적고 `handoff` 브랜치에 바로 커밋한다(PR 없음). 끝낸 항목은 지우고 「마지막 갱신」 날짜를 고친다.
