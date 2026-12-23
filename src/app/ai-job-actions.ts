@@ -126,12 +126,13 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
 
 /**
  * 심층 분석: 같은 사진으로 살까 말까를 다시 맡긴다. 앞 판정은 그대로 남고 새 판정이 아래에 온다.
- * text는 다른 의견, not_dup은 겹치지 않는다고 한 내 옷, answers는 구매 전 확인할 것의 답이다. 앞 판정과 함께 input.appeal로 작업자에게 넘긴다.
+ * focus는 더 깊이 볼 점, text는 다른 의견, not_dup은 겹치지 않는다고 한 내 옷, answers는 구매 전 확인할 것의 답이다. 앞 판정과 함께 input.appeal로 작업자에게 넘긴다.
  * 비교 결과면 고른 후보(option) 하나를 살까 말까로 맡긴다. photos(photo_1 …)는 함께 볼 참고 사진
  */
-export async function appealPurchase(jobId: number, ask: { text: string; not_dup: number[]; answers: CheckAnswer[]; option?: number }, consult?: number, photos?: FormData): Promise<Result & { id?: number }> {
+export async function appealPurchase(jobId: number, ask: { focus?: string[]; text: string; not_dup: number[]; answers: CheckAnswer[]; option?: number }, consult?: number, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const said = String(ask?.text ?? '').trim().slice(0, 300), answers = cleanAnswers(ask?.answers);
+  const focus = (Array.isArray(ask?.focus) ? ask.focus : []).map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, 6);
   try {
     const job = await getJob(Number(jobId));
     const i = job.input, at = job.kind === 'compare' ? Number(ask.option ?? (job.result as CompareResult | null)?.pick) : undefined;
@@ -143,11 +144,11 @@ export async function appealPurchase(jobId: number, ask: { text: string; not_dup
     const dups = new Set((r.duplicates ?? []).map(d => d.id));
     const not_dup = [...new Set((Array.isArray(ask.not_dup) ? ask.not_dup : []).map(Number))].filter(id => dups.has(id));
     const added = formPhotos(photos instanceof FormData ? photos : undefined);
-    if (!said && !not_dup.length && !answers.length && !added.length) return { ok: false, error: '확인하신 점이나 다르게 보시는 점을 하나만 알려 주세요.' };
+    if (!focus.length && !said && !not_dup.length && !answers.length && !added.length) return { ok: false, error: '더 깊이 볼 점을 하나만 골라 주세요.' };
     const blob = await jobImage(job.id, at);
     const prev = i.appeal as Appeal | undefined;
     const appeal: Appeal = {
-      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup, ...(answers.length ? { answers } : {}),
+      of: job.id, verdict: r.verdict, headline: r.headline, reason: r.reason, text: said, not_dup, ...(focus.length ? { focus } : {}), ...(answers.length ? { answers } : {}),
       ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup, ...(prev.answers ? { answers: prev.answers } : {}) }].slice(-3) } : {}),
     };
     // 새로 올린 사진을 먼저 담고, 남는 자리에 앞서 올린 참고 사진을 잇는다 (저장 순서는 앞서 올린 것부터)

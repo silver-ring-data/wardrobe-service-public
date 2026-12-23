@@ -822,6 +822,18 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .cand-name { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .cand-name b { font-weight: 500; }
 /* 심층 분석하기: 구매 전 확인할 것 한 줄에 답 칸 하나, 아래에 다른 의견과 참고 사진 */
+.deep-form { margin-top: 10px; }
+.deep-topics { display: grid; justify-items: start; gap: 6px; margin-bottom: 10px; counter-reset: answer; }
+.deep-topics button { border: 1px solid var(--line); background: var(--white); padding: 7px 14px; font-size: 13px; border-radius: 3px; color: var(--ink); }
+.deep-topics button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
+.deep-topics button[aria-pressed=true] { border-color: var(--wood); background: var(--soft); }
+.deep-form .slip-primary:disabled { opacity: .45; }
+.deep-form .quick-links { flex-wrap: wrap; gap: 4px 16px; justify-content: flex-start; }
+.deep-form .quick-links button { white-space: nowrap; }
+.deep-form .quick-links button:not(.quit) { border: 0; background: none; padding: 0; font-size: 12px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.deep-picked { display: flex; align-items: baseline; gap: 12px; margin: 0; font-size: 14px; }
+.deep-picked b { font-weight: 500; }
+.deep-picked button { flex: none; border: 0; background: none; padding: 0; font-size: 12px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .deep-form .deep-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
 .deep-checks li { display: grid; gap: 4px; }
 .check-answers { display: flex; gap: 6px; }
@@ -902,7 +914,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .slip-step .dup-rows > div { grid-template-columns: 128px minmax(0, 1fr); align-items: start; padding: 8px 0; }
 .slip-step .dup-rows > div + div { border-top: 1px solid var(--line); }
 .dup-rows dt { display: flex; align-items: center; gap: 8px; }
-.dup-icon { flex: none; color: var(--wood); }
+/* 겹치는 정도의 기호: 거의 같은 옷 = · 조금 다른 옷 ≒ */
+.dup-mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 1px solid var(--wood-light); border-radius: 50%; font-style: normal; font-size: 17px; line-height: 1; color: var(--wood); }
 .reply-say .dup-list[data-more] { position: relative; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; }
 /* 착용컷은 룩북 지면과 같은 세로 3:4 틀에 전신을 다 넣고 발끝에 맞춘다 (docs/screens/lookbook.md 「착용컷 비율」) */
 /* 착용컷 결과는 갤러리 지면처럼 [착용컷 | 입은 옷 크레딧], 아래 줄에 요청 사항(촬영 조건 · 전할 말)을 둔다 (2026-12-17 주인) */

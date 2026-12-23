@@ -633,7 +633,7 @@ type Job = {
     /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). 찜한 옷에서 다시 맡긴 판정이면 held_from에 그 찜한 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
     /** 앞 판정에 대한 주인의 이의 (src/lib/ai-jobs.ts의 Appeal) */
-    appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; answers?: { q: string; a: string }[]; earlier?: { text: string; not_dup: number[]; answers?: { q: string; a: string }[] }[] };
+    appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; focus?: string[]; answers?: { q: string; a: string }[]; earlier?: { text: string; not_dup: number[]; answers?: { q: string; a: string }[] }[] };
     /** 새 옷 맡기기 · 구매 상담에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도 · 견줄 옷, Storage 경로) */
     photos?: string[];
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
@@ -764,6 +764,7 @@ function appealLines(job: Job, wardrobe: Brief[]): string[] {
   return [
     '', '[심층 분석: 앞선 판정과 주인이 더한 말 (메모보다 우선한다)]',
     `- 앞선 판정: ${a.verdict} · ${a.headline} · ${a.reason}`,
+    ...(a.focus?.length ? [`- 주인이 더 깊이 봐 달라고 고른 점: ${a.focus.join(', ')}. reason은 이 점부터 차례로 하나씩 자세히 말하고, 고르지 않은 점은 판단이 바뀔 때만 짧게 덧붙인다`] : []),
     ...(a.earlier ?? []).filter(e => e.text).map(e => `- 그 전의 이의: ${e.text}`),
     ...[...(a.earlier ?? []).flatMap(e => e.answers ?? []), ...(a.answers ?? [])].map(x => `- 확인할 것에 주인이 한 답: ${x.q} → ${x.a}`),
     `- 주인의 다른 의견: ${a.text || '(글 없음)'}`,

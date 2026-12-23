@@ -296,13 +296,6 @@ function LookCard({ r, round, items, wardrobe, act, next }: { r: Extract<Result,
 type Cand = { name: string; src: string; verdict: Verdict; why?: string; price?: string; material?: string; dups: { id: number; why?: string; level?: DupLevel }[] };
 /** 겹치는 옷 목록에 스크롤 없이 보이는 수 */
 const DUPS_SHOWN = 3;
-/** 겹치는 정도의 그림: 거의 같은 옷은 똑같이 칠한 셔츠 두 장, 조금 다른 옷은 한 장만 칠한 셔츠 두 장 */
-const SHIRT = 'M5 1.5 1 4l1.5 3L4 6.3V14h8V6.3l1.5.7L15 4l-4-2.5C10.3 3 5.7 3 5 1.5Z';
-const DupIcon = ({ same }: { same?: boolean }) => (
-  <svg className="dup-icon" viewBox="0 0 33 16" width="33" height="16" aria-hidden="true" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round">
-    <path d={SHIRT} fill="currentColor" /><path d={SHIRT} transform="translate(17 0)" fill={same ? 'currentColor' : 'none'} />
-  </svg>
-);
 /** 겹치는 옷 한 묶음: 한 벌 한 행. 글 길이에 따라 행 높이가 달라 셋째 행까지의 높이를 재서 그만큼만 보인다 */
 function DupGroup({ name, same, dups, items }: { name: string; same?: boolean; dups: Cand['dups']; items: Record<number, ProtoItem> }) {
   const ref = useRef<HTMLUListElement>(null);
@@ -321,7 +314,7 @@ function DupGroup({ name, same, dups, items }: { name: string; same?: boolean; d
   }, [more, dups.length]);
   return (
     <div>
-      <dt><DupIcon same={same} />{name}</dt>
+      <dt><i className="dup-mark" aria-hidden="true">{same ? '=' : '≒'}</i>{name}</dt>
       <dd>{!dups.length ? <span role="img" aria-label="옷장에 없어요">-</span> : <ul ref={ref} className="dup-list" data-more={more || undefined} tabIndex={more ? 0 : undefined} aria-label={name}>{dups.map(d => (
         <li key={d.id}>{items[d.id] ? <img src={items[d.id].img} alt="" /> : <i />}<span><b>{nameOf(d.id, items)}</b>{d.why && <small>{d.why}</small>}</span></li>
       ))}</ul>}</dd>
@@ -355,44 +348,74 @@ function CandName({ c }: { c: CandHead }) {
   </>;
 }
 
-/** 심층 분석에 함께 보내는 것: 확인할 것의 답 · 다른 의견 · 겹치지 않는 옷 · 참고 사진 */
-export type DeepAsk = { text: string; not_dup: number[]; answers: { q: string; a: string }[]; photos: File[] };
+/** 심층 분석에 함께 보내는 것: 더 깊이 볼 점 · 확인할 것의 답 · 다른 의견 · 겹치지 않는 옷 · 참고 사진 */
+export type DeepAsk = { focus: string[]; text: string; not_dup: number[]; answers: { q: string; a: string }[]; photos: File[] };
 const UNKNOWN = '모르겠어요';
 /** 한 번에 더할 수 있는 참고 사진 (서버의 REF_PHOTO_MAX와 같다) */
 const DEEP_PHOTOS = 4;
-/** 심층 분석하기: 구매 전 확인할 것에 답하고, 다르게 보는 점과 사진을 더해 처음부터 다시 봐 달라고 한다. 하나만 적어도 된다 */
+const OVERLAP = '옷장과 겹치는지', OPINION = '제 의견은 달라요';
+/** 더 깊이 볼 점과, 구매 전 확인할 것 가운데 그 점에 드는 물음을 가리는 말 */
+const DEEP_TOPICS: [string, RegExp | null][] = [
+  [OVERLAP, null],
+  ['사이즈 · 체형', /cm|총장|기장|실측|사이즈|치수|어깨|가슴|허리|소매|발볼|굽|길이|핏|키/],
+  ['소재 · 품질', /소재|혼용|안감|두께|비침|보풀|세탁|상태|사진|질감|마감|하자|신축|가죽|충전/],
+  ['가격', /가격|할인|배송|환불|교환|반품|수수료/],
+  ['코디 활용', null],
+  [OPINION, null],
+];
+/**
+ * 심층 분석하기: 어떤 점을 더 깊이 볼지 먼저 고르고, 고른 점에 필요한 칸만 채운다 (2026-12-24 주인, 한 번에 다 물으면 내용이 많다).
+ * 칸은 비워도 맡길 수 있고, 「제 의견은 달라요」만 골랐을 때는 의견이나 사진이 있어야 한다
+ */
 export function DeepForm({ checks, dups, items, onSend, onCompare, onAlt, onCancel }: {
   checks: string[]; dups: { id: number }[]; items: Record<number, ProtoItem>; onSend: (ask: DeepAsk) => Promise<unknown>; onCompare?: () => void; onAlt: () => void; onCancel: () => void;
 }) {
-  const [ans, setAns] = useState<Record<number, string>>({});
+  const [on, setOn] = useState<string[]>([]);
+  const [picked, setPicked] = useState(false);
+  const [ans, setAns] = useState<Record<string, string>>({});
   const [no, setNo] = useState<number[]>([]);
   const [text, setText] = useState('');
   const [pics, setPics] = useState<{ file: File; src: string }[]>([]);
   const [busy, setBusy] = useState(false);
-  const shown = dups.filter(d => items[d.id]);
-  const answers = checks.flatMap((q, i) => (ans[i]?.trim() ? [{ q, a: ans[i].trim() }] : []));
-  const empty = !text.trim() && !no.length && !answers.length && !pics.length;
+  if (!picked) return (
+    <div className="deep-form">
+      <div className="deep-topics">
+        {DEEP_TOPICS.map(([t]) => <button key={t} type="button" aria-pressed={on.includes(t)} onClick={() => setOn(xs => xs.includes(t) ? xs.filter(x => x !== t) : [...xs, t])}>{t}</button>)}
+      </div>
+      <button type="button" className="slip-primary" disabled={!on.length} onClick={() => setPicked(true)}>다 골랐어요</button>
+      <p className="quick-links">
+        {onCompare && <button type="button" onClick={onCompare}>다른 후보와 비교하기</button>}
+        <button type="button" onClick={onAlt}>겹치지 않는 대안 묻기</button>
+        <button type="button" className="quit" onClick={onCancel}>작업 그만두기</button>
+      </p>
+    </div>
+  );
+  // 고른 점은 목록의 순서대로. 어느 점에도 들지 않는 물음은 무엇을 골랐든 함께 묻는다
+  const topics = DEEP_TOPICS.filter(([t]) => on.includes(t)), focus = topics.map(([t]) => t).filter(t => t !== OPINION);
+  const asks = checks.filter(q => topics.some(([, re]) => re?.test(q)) || !DEEP_TOPICS.some(([, re]) => re?.test(q)));
+  const shown = on.includes(OVERLAP) ? dups.filter(d => items[d.id]) : [];
+  const answers = asks.flatMap(q => (ans[q]?.trim() ? [{ q, a: ans[q].trim() }] : []));
+  const empty = !focus.length && !text.trim() && !pics.length && !answers.length;
   return (
-    <form className="retry-form appeal-form deep-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend({ text: text.trim(), not_dup: no, answers, photos: pics.map(p => p.file) }); setBusy(false); }}>
-      {checks.length > 0 && <fieldset><legend>구매 전 확인할 것</legend>
-        <ul className="deep-checks">{checks.map((c, i) => <li key={c}><span>{c}</span>
-          <span className="check-answers"><input value={ans[i] === UNKNOWN ? '' : ans[i] ?? ''} maxLength={80} placeholder="답 적기" aria-label={`${c} 답`} onChange={e => setAns(x => ({ ...x, [i]: e.target.value }))} />
-            <button type="button" aria-pressed={ans[i] === UNKNOWN} onClick={() => setAns(x => ({ ...x, [i]: x[i] === UNKNOWN ? '' : UNKNOWN }))}>{UNKNOWN}</button></span></li>)}</ul>
+    <form className="retry-form appeal-form deep-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend({ focus, text: text.trim(), not_dup: shown.length ? no : [], answers, photos: pics.map(p => p.file) }); setBusy(false); }}>
+      <p className="deep-picked"><b>{topics.map(([t]) => t).join(', ')}</b><button type="button" onClick={() => setPicked(false)}>다시 고르기</button></p>
+      {asks.length > 0 && <fieldset><legend>구매 전 확인할 것</legend>
+        <ul className="deep-checks">{asks.map(c => <li key={c}><span>{c}</span>
+          <span className="check-answers"><input value={ans[c] === UNKNOWN ? '' : ans[c] ?? ''} maxLength={80} placeholder="답 적기" aria-label={`${c} 답`} onChange={e => setAns(x => ({ ...x, [c]: e.target.value }))} />
+            <button type="button" aria-pressed={ans[c] === UNKNOWN} onClick={() => setAns(x => ({ ...x, [c]: x[c] === UNKNOWN ? '' : UNKNOWN }))}>{UNKNOWN}</button></span></li>)}</ul>
       </fieldset>}
       {shown.length > 0 && <fieldset><legend>겹치지 않는 옷이 있으면 골라 주세요</legend>
         {shown.map(d => <label key={d.id}><input type="checkbox" checked={no.includes(d.id)} onChange={() => setNo(xs => xs.includes(d.id) ? xs.filter(x => x !== d.id) : [...xs, d.id])} />
           <img src={items[d.id].img} alt="" /><span>{nameOf(d.id, items)}</span></label>)}
       </fieldset>}
-      <fieldset><legend>다른 의견</legend>
-        <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다른 의견" placeholder="다르게 보시는 점이나 더 궁금한 점 (예: 겨울에 입을 짧은 검정 치마가 없어요)" />
+      <fieldset><legend>{on.includes(OPINION) ? '다르게 보시는 점' : '더 알려 주실 점이 있으면 적어 주세요'}</legend>
+        <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label={on.includes(OPINION) ? '다르게 보시는 점' : '더 알려 주실 점'} placeholder="예: 겨울에 입을 짧은 검정 치마가 없어요" />
         <span className="deep-pics">
           {pics.map((p, k) => <button key={p.src} type="button" aria-label={`사진 ${k + 1} 빼기`} onClick={() => setPics(xs => xs.filter(x => x !== p))}><img src={p.src} alt="" /><i aria-hidden="true">×</i></button>)}
           {pics.length < DEEP_PHOTOS && <label className="deep-add">사진 더하기<input type="file" accept="image/*" multiple onChange={e => { const got = [...(e.target.files ?? [])].map(file => ({ file, src: URL.createObjectURL(file) })); e.target.value = ''; setPics(xs => [...xs, ...got].slice(0, DEEP_PHOTOS)); }} /></label>}
         </span>
       </fieldset>
       <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || empty}>{busy ? '맡기는 중…' : '심층 분석 맡기기'}</button>
-        {onCompare && <button type="button" className="appeal-cancel" onClick={onCompare}>다른 후보와 비교하기</button>}
-        <button type="button" className="appeal-cancel" onClick={onAlt}>겹치지 않는 대안 묻기</button>
         <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
     </form>
   );

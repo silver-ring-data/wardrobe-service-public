@@ -1997,7 +1997,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
    */
   const sendAppeal = async (i: number, at: number, job: number | undefined, ask: string | DeepAsk, option?: number) => {
     const deep = typeof ask === 'string' ? undefined : ask, text = typeof ask === 'string' ? ask : ask.text;
-    const said = appealSaid({ text, not_dup: deep?.not_dup ?? [], answers: deep?.answers }, id => items[id]?.name, deep && DEEP_SAID), time = now();
+    const said = appealSaid({ text, not_dup: deep?.not_dup ?? [], answers: deep?.answers, focus: deep?.focus }, id => items[id]?.name, deep && DEEP_SAID), time = now();
     const attach = deep?.photos.length ? deep.photos.map((f): Attach => ({ kind: 'photo', label: f.name.replace(/\.[a-z0-9]+$/i, '') || '참고 사진', src: URL.createObjectURL(f) })) : undefined;
     const res = talk.msgs[at], versus = res?.by === 'dept' && res.result?.type === 'shots' ? res.result : undefined;
     if (!live || !job) {
@@ -2012,7 +2012,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     setHanding({});
     const photos = new FormData();
     for (const [k, f] of (deep?.photos ?? []).entries()) photos.set(`photo_${k + 1}`, await shrink(f, 1024));
-    const r = await call(versus || !deep ? appealVersus(job, text, consult) : appealPurchase(job, { text, not_dup: deep.not_dup, answers: deep.answers, option }, consult, photos), undefined, true);
+    const r = await call(versus || !deep ? appealVersus(job, text, consult) : appealPurchase(job, { text, focus: deep.focus, not_dup: deep.not_dup, answers: deep.answers, option }, consult, photos), undefined, true);
     // 맡기지 못했으면 서식을 그대로 두어 다시 보낼 수 있게 한다 (까닭은 위쪽 알림)
     if (!r.ok || !r.id) return setHanding(undefined);
     setHanding({ job: r.id });
@@ -2289,7 +2289,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   };
   /** 구매 의견의 첫째 일: 확인할 것의 답 · 다른 의견을 받아 처음부터 다시 본다. 다른 후보와 비교 · 대안 묻기도 그 안에 있다 */
   const deepNext = (at: number, job?: number, option?: number): Next[] => !live || job ? [{ label: DEEP,
-    run: () => askAfter({ kind: 'deep', job, at, option }, '더 꼼꼼히 봐 드릴게요. 확인하신 점이나 다르게 보시는 점을 알려 주시면 처음부터 다시 살펴볼게요. 아시는 것만 적어 주셔도 돼요.', '심층 분석해 주세요.') }] : [];
+    run: () => askAfter({ kind: 'deep', job, at, option }, '어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요. 고르신 점에 필요한 것만 여쭤볼게요.', '심층 분석해 주세요.') }] : [];
   const DEEP = '심층 분석하기', BOUGHT = '구매한 옷으로 등록';
   /** 구매한 옷으로 등록: 찜한 옷이면 그 상품컷으로 바로 진열하고, 아니면 새 옷 맡기기를 시작한다 */
   const buyCand = async (name: string, src: string, url: string | undefined, job?: number, option?: number, info?: InfoSeed) => {
@@ -3466,7 +3466,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
               )}
               {/* 물음 위(말풍선 밖)에 물을 때의 단계 줄. 답한 물음에도 남기고 흐리게 보인다 */}
               {m.by === 'stylist' && m.stages && (
-                <ol className="step-line" aria-label="상담 단계" data-past={!(i === lastStylistIdx && i === talk.msgs.length - 1 && (step || (m.act && !m.act.done))) || undefined}>{m.stages.map(([l, st], n) => (x => <li key={n} aria-current={x === 'now' ? 'step' : undefined} data-state={x}>{CIRCLED[n]} {l}</li>)(st === 'now' && m.sentAt ? 'done' : st))}</ol>
+                <ol className="step-line" aria-label="상담 단계" data-past={!(i === lastStylistIdx && i === talk.msgs.length - 1 && (step || (m.act && !m.act.done))) || undefined}>{m.stages.map(([l, st], n) => <li key={n} aria-current={st === 'now' ? 'step' : undefined} data-state={st}>{CIRCLED[n]} {l}</li>)}</ol>
               )}
               {/* 고른 기능 메뉴는 말풍선으로 바꾸지 않고 그대로 남긴다 */}
               {m.by === 'stylist' && m.menu && menuSaid(m.text, <FlowMenu chosen={m.menu} pick={() => {}} ask={() => {}} />)}
