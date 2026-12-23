@@ -11,7 +11,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 # Maison Eun · 옷장 서비스 (작업 안내)
 
 내 옷을 명품 매장처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
-배포: https://wardrobe-service.vercel.app (계정 로그인으로 잠김). 실행 방법·스크립트는 `README.md`.
+배포: https://wardrobe-service.vercel.app (계정 로그인으로 잠김). 소개와 실행 방법은 `README.md`, 데이터 스크립트는 `docs/workflow.md`.
 
 이 파일은 매 세션 읽힌다. 규칙과 길잡이만 두고, 자세한 내용은 `docs/`에 둔다.
 
@@ -34,7 +34,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 지우는 동작(삭제·취소·기록 지우기·숨기기)은 버튼을 누른 뒤 `askConfirm()`(`src/components/site/ConfirmDialog.tsx`) 확인 창을 거치기. 문구에 무엇이 지워지는지, 되돌릴 수 있는지 적기 | 사진·결과는 되돌릴 수 없다. 새로 만드는 삭제도 같은 창을 쓴다 |
 | 화면 작업·자동 확인은 로컬 모드(키 없음)로 | 운영 키로 띄우면 Supabase 무료 전송량(월 5GB)을 쓴다 (`docs/adr/0002`). Storage 경로는 덮어쓰지 않는다 |
 | 계약을 바꾸기 전에 `docs/contracts.md`와 `grep`으로 참조처를 찾고 영향 표를 보여 주기 | DB·PC 작업자·ChatGPT 연결처럼 앱 밖에서 도는 것이 같이 바뀌어야 한다 |
-| 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본만. 시안은 `../wardrobe-handoff/art/`에 둔다 |
+| 이미지 파일은 git에 넣지 않기 | 상품컷은 Supabase Storage. 레포엔 `public/interiors/`의 그림 최종본과 `docs/images/`의 README 화면 사진(예시 옷만)만. 시안은 `../wardrobe-handoff/art/`에 둔다 |
 | 그림은 압축해서 넣기: 실사·사진은 손실 WebP 품질 85, 선화·마스크만 무손실. 한 장 300KB·반복 타일 100KB 이하. 넣기 전 `npm run art:optimize -- <파일>` | 그림은 파일 그대로 전송되고 CSS 배경은 Next가 줄여 주지 않는다. 무료 호스팅 전송량 한도를 아낀다 |
 | 유료 API·로컬 LLM 쓰지 않기. 앱 안에서는 AI를 부르지 않기 | 무료 운영 (`docs/adr/0001`) |
 | CSS는 덧붙이지 말고 그 자리를 고치기. 색은 테마 변수만 | `docs/workflow.md`의 「CSS 규칙」 |

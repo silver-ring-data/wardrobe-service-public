@@ -1,63 +1,114 @@
 # Maison Eun · 옷장 서비스
 
-내 옷을 부티크처럼 층별로 진열하고, 골라 담아 코디를 만드는 개인 옷장 웹앱.
-지금은 **비공개 개발 중**이다. 앞으로 할 일은 [GitHub 이슈](https://github.com/silver-ring-data/wardrobe-service/issues)에 둔다.
+내 옷을 명품 매장처럼 층별로 진열하고, 스타일리스트에게 상담하듯 코디 · 착용컷 · 구매 의견을 받는 개인 옷장 웹앱입니다.
 
-| 화면 | 경로 | 내용 |
+![건물 정면 모양의 입구 화면. 층 명패를 눌러 각 층으로 들어간다](docs/images/entrance.webp)
+
+- **옷을 살 때와 입을 때의 고민을 한곳에서 풉니다.** 비슷한 옷이 이미 있는지, 이 옷에 무엇을 입을지, 입으면 어떤 모습일지를 내 옷장을 바탕으로 답합니다.
+- **AI 사용료 없이 운영합니다.** 웹앱은 요청만 저장하고, PC에서 도는 작업자가 가져가 이미 쓰고 있는 ChatGPT 구독으로 처리합니다.
+- **실제로 쓰고 있습니다.** 한 사람의 옷장으로 운영하면서 불편한 점을 고쳐 왔고, 큰 결정은 까닭과 버린 안을 함께 기록했습니다.
+
+이 문서의 화면은 모두 예시 옷과 가상 모델로 찍었습니다. 배포된 사이트는 계정이 있어야 들어갈 수 있지만, 아래 [실행](#실행)대로 하면 키 없이 같은 화면을 볼 수 있습니다.
+
+## 화면
+
+매장 건물 하나를 돌아다니는 구조입니다.
+
+| 층 | 화면 | 하는 일 |
 |---|---|---|
-| 쇼윈도 | `/` | 1F 마네킹 쇼윈도. 층 버튼으로 2–4F 이동 |
-| 옷장 | `/wardrobe` | 2F 의류 · 3F 슈즈·백 · 4F 액세서리. Boutique / List 보기, 상세, Styling room |
-| 룩북 | `/lookbook` | 저장한 코디 |
-| 내 정보 | `/profile` | 사이즈·취향·테마·손글씨 메모 표시. `profile` 테이블에 저장 (기기끼리 같음) |
+| 1F | 컨시어지 `/ai` | 옷 등록 · 코디 추천 · 착용컷 · 구매 상담을 맡깁니다 |
+| 2~5F | 옷장 `/wardrobe` | 의류 · 슈즈와 백 · 패션 소품 · 주얼리를 보고, Styling room에 담아 맞춰 봅니다 |
+| RF | 갤러리 `/lookbook` | 마음에 든 코디를 룩북과 달력으로 남깁니다 |
 
-## 기술
+### 옷장
+
+![액자에 걸린 옷이 진열된 의류 층](docs/images/wardrobe.webp)
+
+### 컨시어지
+
+상담을 맡은 스타일리스트가 필요한 것을 차례로 묻고, 일의 종류에 맞는 작업실로 넘깁니다. AI 작업에는 몇 분이 걸리므로, 기다리는 시간을 「맡기고, 진행을 보고, 결과를 받는」 흐름으로 보여 줍니다.
+
+![코디 두 벌을 추천받은 상담 화면](docs/images/concierge.webp)
+
+| 구매 상담 | 착용컷 | 착용컷 비교 |
+|---|---|---|
+| ![검정 플랫슈즈가 가진 로퍼와 겹친다고 알려 주는 답장](docs/images/purchase.webp) | ![코디를 가상 모델에게 입힌 사진과 입은 옷 목록](docs/images/photo.webp) | ![착용컷 두 장 가운데 하나를 권하는 답장](docs/images/compare.webp) |
+| 가진 옷과 겹치는지 살피고, 의견이 다르면 다시 봅니다 | 고른 코디를 입은 모습을 만듭니다 | 입을 자리에 어울리는 쪽과 까닭을 알려 줍니다 |
+
+### 갤러리
+
+![표지 사진이 놓인 룩북과 벽 달력](docs/images/gallery.webp)
+
+## 구조
+
+```mermaid
+flowchart LR
+  U[브라우저] --> A[Next.js 앱<br/>Vercel]
+  A --> D[(Supabase<br/>Postgres · Storage · Auth)]
+  W[PC 작업자<br/>Node.js] -- 요청 가져가기 · 결과 돌려주기 --> A
+  W --> C[Codex CLI<br/>ChatGPT 구독]
+```
+
+1. 상담을 마치면 앱이 `ai_jobs` 표에 요청을 넣습니다. 앱 안에서는 AI를 부르지 않습니다.
+2. PC 작업자가 요청을 가져가 옷장 목록과 규칙을 붙여 Codex CLI에 맡깁니다.
+3. 결과가 나오면 코디는 규칙에 맞는지 코드로 검사한 뒤 저장합니다. 화면에는 대기 · 작업 · 완료가 차례로 나타납니다.
 
 | 영역 | 사용 |
 |---|---|
-| 앱 | Next.js 16 (App Router, Cache Components) · React 19 · TypeScript |
-| 데이터 | Supabase Postgres (`clothes`, `outfits`, `profile`) |
-| 이미지 | Supabase Storage 비공개 버킷 `wardrobe` (WebP, 긴 변 900px). 앱은 고정 주소 `/img/products/…`로 내보내고 브라우저가 30일 캐시 |
-| 스타일 | 시안 CSS 그대로 이식 (`src/styles/boutique.css`) |
+| 앱 | Next.js 16 (App Router) · React 19 · TypeScript |
+| 데이터 | Supabase Postgres · Storage(비공개 버킷) · Auth |
+| 작업자 | Node.js · Codex CLI |
+| 배포 · 확인 | Vercel · GitHub Actions(타입 · 린트 · 테스트) |
 
-서버에서만 secret 키로 DB에 접근해. 배포본은 이메일 로그인(Supabase Auth)으로 잠근다. 관리자와 개인 사용자는 자기 것만 보고 고치며 시연용 계정은 보기만 한다 (`src/proxy.ts` + 서버 액션마다 확인, `docs/adr/0023`). 설정 화면의 `로그아웃`으로 이 기기의 로그인을 지운다.
+## 만들면서 정한 것
 
-### ChatGPT 연결 (MCP)
+| 문제 | 정한 것 | 까닭 |
+|---|---|---|
+| AI 비용 | API 대신 PC 작업자가 구독으로 처리합니다 ([0001](docs/adr/0001-free-operation.md)) | 달마다 나가는 비용을 만들지 않습니다. 대신 PC가 켜져 있어야 하고 결과가 바로 나오지 않습니다 |
+| 옷장을 AI에 넘기는 법 | 검색(RAG) 없이 한 벌을 한 줄로 줄여 전부 넘깁니다 ([0021](docs/adr/0021-no-rag.md)) | 181벌이 몇천 토큰이라 다 들어갑니다. 일부만 찾아 넘기면 놓친 옷 때문에 「비슷한 옷이 있는지」를 잘못 답합니다 |
+| 규칙을 어기는 추천 | 계절 · 구성처럼 답이 정해진 것은 코드로 검사하고, 색과 분위기는 프롬프트에 둡니다 ([outfit-rules.ts](src/lib/ai/outfit-rules.ts)) | 프롬프트 문장과 검사 코드를 한 파일에 두어 서로 어긋나지 않게 합니다 |
+| 마음에 들지 않는 이미지 | 한 번만 만들고, 쓸지 고칠지는 사람이 고릅니다 ([0015](docs/adr/0015-generate-once.md)) | 자동으로 다시 만들면 사용량이 크게 늘고, 괜찮은 사진이 버려지기도 했습니다 |
+| 여러 사람의 데이터 | 옷 · 코디 · 상담은 주인을 확인하는 함수 하나로만 읽고 씁니다 ([0023](docs/adr/0023-account-types.md)) | 서버 키에는 DB의 행 단위 보안(RLS)이 걸리지 않습니다 |
+| 무료 전송량 초과 | 화면 작업은 DB 없이 도는 로컬 모드로 합니다 ([0002](docs/adr/0002-local-mode-for-screen-work.md)) | 개발 중에 사진을 거듭 내려받아 한 달 한도 5GB를 넘긴 적이 있습니다 |
 
-ChatGPT에서 옷장을 조회하고 옷·코디를 등록할 수 있도록 `/mcp`에 MCP 서버를 둔다.
+## 함께 만든 방식
 
-- 연결: ChatGPT → 플러그인 → `+` → 사용자 지정 MCP 서버 추가. 서버 URL은 `https://<배포 주소>/mcp`, 인증은 OAuth.
-- 연결할 때 사이트의 연결 허용 화면에서 관리자 계정의 이메일과 비밀번호를 확인한다. 다른 계정으로는 연결할 수 없다.
-- 토큰은 DB에 저장하지 않는 서명 토큰이다. 서명 키인 `APP_PASSWORD`를 바꾸면 발급된 토큰이 모두 무효가 되어 다시 연결해야 한다.
-- 도구: 읽기(`get_wardrobe_schema`, `search_items`, `get_item`, `list_looks`, `read_product_link`), 쓰기(`register_item`, `update_item`, `save_look`). 삭제 도구는 두지 않는다.
+기획과 결정은 사람이 하고, 코드와 그림은 AI 도구와 나누어 만들었습니다.
+
+| 담당 | 맡은 일 |
+|---|---|
+| 주인 | 문제 정의, 화면과 흐름의 방향, 결과 확인과 결정, 운영 |
+| Claude | 화면 · 서버 코드, 문서 |
+| GPT | 매장 그림과 예시 옷 사진, 만든 화면의 검토 |
+
+AI가 작업마다 같은 규칙을 따르도록 [AGENTS.md](AGENTS.md)에 규칙과 까닭을, [docs/adr](docs/adr/)에 결정과 버린 안을 적어 두었습니다.
 
 ## 실행
 
+Node.js 24에서 확인합니다. 화면은 PC(1920×1080 이상)를 기준으로 만들었고, 모바일은 지원하지 않습니다.
+
 ```bash
 npm install
-cp .env.local.example .env.local   # 키를 넣으면 Supabase 모드
 npm run dev
 ```
 
-`.env.local`을 비워두면 **로컬 모드**로 돌아:
-옷 목록은 `src/data/seed-items.json`, 이미지는 `public/local-assets/`(git 제외)에서 읽고, 편집·삭제는 브라우저에 저장돼.
-`public/local-assets/`에는 고해상도 상품컷·원본 사진·매장 배경 원본이 있어 (PC에만, 418MB). Storage엔 압축본만 있으니 지우지 마.
+`http://localhost:3000`을 엽니다. 키가 없으면 **로컬 모드**로 켜져 예시 옷을 보여 주고, 바꾼 내용은 브라우저에만 저장합니다. 설정에서 「시연용으로 보기」를 누르면 상담과 코디가 채워진 예시를 볼 수 있습니다. AI 작업은 로컬 모드에서 돌지 않습니다.
 
-## 데이터 작업
+내 데이터로 쓰려면 Supabase 프로젝트를 만들어 `supabase/migrations/`를 차례로 적용하고, `.env.local.example`을 `.env.local`로 복사해 값을 채웁니다.
 
-| 스크립트 | 하는 일 |
-|---|---|
-| `node --env-file=.env.local scripts/upload-images.mjs <assets 폴더>` | 상품컷을 WebP로 변환해 Storage에 업로드 (`--dry`로 미리 확인) |
-
-스키마는 `supabase/migrations/`에 있어.
+```bash
+npx tsc --noEmit
+npx eslint src scripts
+npm test
+```
 
 ## 폴더
 
-```
-src/app/              페이지, 서버 액션(actions.ts), MCP(mcp/)·OAuth(oauth/, .well-known/)
-src/components/wardrobe/  옷장 화면 (ListView, DetailPanel, StylingRoom …)
-src/components/site/      헤더, 룩북, 내 정보
-src/lib/              타입·분류(wardrobe.ts), 데이터 읽기(data.ts), Supabase 클라이언트
-public/interiors/     매장 벽·선반 이미지
-docs/                 목표·작업 방식·계약·화면별 구조·결정 기록 (docs/README.md)
-scripts/screens/      화면 확인 도구 (스크린샷, 스타일 전후 비교, CSS 정리)
-```
+| 위치 | 내용 |
+|---|---|
+| `src/app/` | 페이지, 서버 액션, API |
+| `src/components/` | 화면 (`wardrobe/` 옷장, `site/` 그 밖) |
+| `src/lib/` | 데이터 읽기 · 권한 · 코디 규칙 |
+| `scripts/auto-register/` | PC 작업자 |
+| `supabase/migrations/` | DB 구조 |
+| `docs/` | 화면별 구조, 계약, 결정 기록 ([안내](docs/README.md)) |

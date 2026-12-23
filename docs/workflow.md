@@ -39,6 +39,21 @@ SUPABASE_URL= SUPABASE_SERVICE_ROLE_KEY= npx next dev -p 3111
 
 
 
+## 데이터 작업
+
+- `node --env-file=.env.local scripts/upload-images.mjs <폴더>`: 상품컷을 WebP로 바꿔 Storage에 올린다 (`--dry`로 미리 확인).
+- `public/local-assets/`(git 제외)에는 고해상도 상품컷 · 원본 사진이 있다. Storage에는 압축본만 있으므로 지우지 않는다.
+
+## ChatGPT 연결 (`/mcp`)
+
+- ChatGPT의 플러그인에서 사용자 지정 MCP 서버를 더한다. 주소는 `https://<배포 주소>/mcp`, 인증은 OAuth이며, 허용 화면에서 관리자 계정으로 확인한다.
+- 토큰은 DB에 저장하지 않는 서명 토큰이다. 서명 키 `APP_PASSWORD`를 바꾸면 다시 연결해야 한다.
+- 삭제 도구는 두지 않는다. 도구 목록은 [`contracts.md`](contracts.md)에 있다.
+
+## README 화면 사진 (`docs/images/`)
+
+- `README.md`에 쓰는 화면만 둔다. 로컬 모드의 「시연용으로 보기」에서 찍어 예시 옷과 가상 모델만 나오게 하고, WebP 한 장 300KB 이하로 넣는다.
+
 ## 화면 확인 도구 (`scripts/screens/`)
 
 개발 서버가 떠 있어야 한다. 주소가 3000번이 아니면 `SCREENS_URL=http://localhost:3111`을 앞에 붙인다. 결과는 `.screens/`(git 제외)에 쌓인다.
