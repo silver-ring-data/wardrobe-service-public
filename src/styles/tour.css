@@ -20,16 +20,23 @@
 .tour-go { display: grid; align-self: start; gap: 6px; }
 .tour-more + .tour-go { align-self: end; padding-top: 40px; }
 .tour-go .button { min-height: 32px; padding: 4px 14px; font-size: 12px; white-space: nowrap; text-align: center; }
+/* 좁은 화면: 작업실 문을 가리지 않게 카드를 줄이고, 이동 버튼은 글 아래에 둔다 */
+@media (max-width: 1799px) {
+  .tour-card:not(.tour-invite) { width: 352px; grid-template-columns: 40px 1fr; gap: 12px; padding: 14px 18px; }
+  .tour-card:not(.tour-invite) .tour-face { width: 40px; height: 40px; }
+  .tour-card:not(.tour-invite) .tour-mark { display: none; }
+  .tour-card:not(.tour-invite) .tour-go { grid-column: 2; justify-self: start; padding-top: 0; }
+}
 /* 입구: 건물 · 날씨 안내판을 가리지 않게 문 앞 돌바닥에 둔다 */
 .tour-invite { top: auto; bottom: 10px; left: 50%; translate: -50% 0; width: 560px; }
 .tour-invite .tour-said p { font-size: 12px; line-height: 1.5; }
 .tour-again { position: absolute; left: 24px; bottom: 24px; z-index: 30; }
 
 /* 지금 누를 것을 옅게 짚는다 */
-:is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar, body[data-tour=shooting] .shot-opt [data-here]) { animation: tour-here 1.8s ease-in-out infinite; }
+:is([data-tour-here], .tour-go a.button, body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar, body[data-tour=shooting] .shot-opt [data-here]) { animation: tour-here 1.8s ease-in-out infinite; }
 @keyframes tour-here { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--wood-light) 45%, transparent); } }
 @media (prefers-reduced-motion: reduce) {
-  :is(body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar, body[data-tour=shooting] .shot-opt [data-here]) { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--wood-light) 45%, transparent); }
+  :is([data-tour-here], .tour-go a.button, body[data-tour=start] .flow-group:first-child .board-dept + button, .tour-sample, body[data-tour=made] [data-next='구매한 옷으로 진열'], body[data-tour=added] .sheet-add:not([aria-pressed=true]), body[data-tour=picked] .wardrobe-dock .dock-tag[data-ask=atelier], body[data-tour=look] [data-next='착용컷 만들기'], body[data-tour=photo] [data-next]:is([data-next$='달력에 걸기'], [data-next='갤러리에 저장']):first-child, body[data-tour=hung] .wall-calendar, body[data-tour=shooting] .shot-opt [data-here]) { animation: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--wood-light) 45%, transparent); }
 }
 
 /* 화면 소개: 구멍 둘레의 그림자로 나머지를 어둡게 덮는다 */

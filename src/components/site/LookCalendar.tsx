@@ -22,6 +22,8 @@ type DayLook = { id: string; title: string; src?: string; reason?: string; extra
 /** 자주 쓰는 이유. 옷을 바꿔 달라고 할 때 컨시어지에도 전해진다 */
 const WHYS = ['많이 걸어요', '활동적인 날이에요', '격식 있는 자리예요', '사진을 찍어요', '비가 와요', '추워요'];
 const WHY_SEP = ' · ';
+/** 달력은 오늘에서 앞뒤로 한 해까지만 넘긴다 */
+const MONTHS_AWAY = 12;
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
 const monthName = (month: string) => new Date(month + '-01T00:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 const dayLabel = (date: string) => new Date(date + 'T00:00:00Z').toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long', timeZone: 'UTC' });
@@ -137,8 +139,8 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
       <div className="diary-month">
         <header>
           <h2>{monthName(month)} <small>{month.slice(0, 4)}</small></h2>
-          <button type="button" aria-label="이전 달" onClick={() => turn(monthAfter(month, -1))}>‹</button>
-          <button type="button" aria-label="다음 달" onClick={() => turn(monthAfter(month, 1))}>›</button>
+          <button type="button" aria-label="이전 달" disabled={month <= monthAfter(today.slice(0, 7), -MONTHS_AWAY)} onClick={() => turn(monthAfter(month, -1))}>‹</button>
+          <button type="button" aria-label="다음 달" disabled={month >= monthAfter(today.slice(0, 7), MONTHS_AWAY)} onClick={() => turn(monthAfter(month, 1))}>›</button>
         </header>
         <ol className="diary-grid">
           {WEEK.map(w => <li key={w} className="is-week">{w}</li>)}

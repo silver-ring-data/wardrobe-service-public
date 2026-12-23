@@ -33,5 +33,7 @@ export type ConciergeAsk =
   | { flow: 'repair'; id: number }
   | { flow: 'pressing'; clip?: Clip };
 let conciergeAsk: ConciergeAsk | null = null;
-export const askConcierge = (a: ConciergeAsk) => { conciergeAsk = a; };
+/** 이미 컨시어지 화면에 있을 때 맡겨 둔 요청을 바로 보게 알리는 이벤트 */
+export const ASKED = 'maison:asked';
+export const askConcierge = (a: ConciergeAsk) => { conciergeAsk = a; window.dispatchEvent(new Event(ASKED)); };
 export const takeConciergeAsk = () => { const a = conciergeAsk; conciergeAsk = null; return a; };

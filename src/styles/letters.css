@@ -216,7 +216,7 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 .consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
 .held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
 /* 기능 메뉴: 작업실마다 무대의 문과 같은 표식을 단 아치 카드 한 장(문 순서), 안은 세로 목록. 첫 화면 · 대화 속이 같은 모양이다 */
-.flow-menu { display: grid; grid-template-columns: repeat(4, 148px); gap: 20px 12px; width: max-content; margin: 18px auto 0; }
+.flow-menu { display: grid; grid-template-columns: repeat(4, minmax(0, 148px)); gap: 20px 12px; width: min(100%, 628px); margin: 18px auto 0; }
 .flow-menu .flow-group { position: relative; display: grid; align-content: start; padding: 20px 0 16px; border: 1px solid var(--line); border-radius: 100px 100px 4px 4px; background: var(--white); transition: border-color .3s, box-shadow .3s; }
 .flow-menu .flow-group::before { content: ''; position: absolute; inset: 5px; border: 1px solid var(--line); border-radius: 95px 95px 2px 2px; opacity: .6; pointer-events: none; }
 .board-dept { display: grid; justify-items: center; margin-bottom: 8px; color: var(--wood); }
@@ -554,6 +554,8 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-pics { display: flex; flex-wrap: wrap; gap: 4px; }
 .consult-final .quick .shot-pics button { display: grid; gap: 1px; justify-items: center; padding: 4px 2px 3px; border: 1px solid var(--line); border-radius: 0; background: var(--white); color: var(--ink); }
 .consult-final .quick :is(.shot-pics button[aria-checked=true], .shot-faces-row button[aria-pressed=true]) { border-color: var(--wood); background: var(--soft); }
+/* 고른 뒤에는 고르지 않은 것을 옅게 두어 고른 것이 먼저 보이게 한다 */
+.consult-final .quick :is(.shot-pics:has([aria-checked=true]) button[aria-checked=false], .shot-faces-row:has([aria-pressed=true]) button[aria-pressed=false]):not(:hover, :focus-visible, [data-here]) { opacity: .5; }
 .shot-pics .pic { display: block; width: 44px; height: 44px; background: var(--ink); mask: center / contain no-repeat; -webkit-mask: center / contain no-repeat; }
 .shot-pics img.pic { background: var(--paper); object-fit: cover; }
 .shot-pics .pic[data-empty] { display: grid; place-items: center; background: none; color: var(--muted); font-size: 12px; }
@@ -987,6 +989,12 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .consult.consult-final { grid-template-columns: var(--list-w) minmax(0, 1fr); --list-w: 260px; --chat-w: min(100% - 2 * (var(--list-w) + 84px), 880px); --alert: #a5402f; --ready: #3c6a52; --hold: #9a7426; --col: 880px; }
 /* 칸은 목록 | 대화 둘뿐이다. 대화 편지지는 가운데 고정 폭이고, 흐름 지도 · Styling room은 대화 위로 덮이는 서랍이라 열고 닫아도 대화가 움직이지 않는다 */
 .consult.consult-final { grid-template-rows: auto minmax(0, 1fr); }
+/* 노트북 화면: 수첩을 줄여 편지지의 메뉴 네 칸이 모두 보이게 한다 */
+@media (max-width: 1439px) {
+  .consult.consult-final { --list-w: 232px; }
+  .consult-final .flow-menu .flow-group button { font-size: 15px; }
+  .consult-final .flow-menu .board-dept b { font-size: 11px; letter-spacing: -.02em; white-space: nowrap; }
+}
 .consult.consult-final > .desk-left { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; }
 .desk-left > .consult-list { flex: 1; }
 /* 대화 편지지는 화면 가운데(무대의 스타일리스트 바로 아래)에 둔다: 두 칸에 걸쳐 놓고 폭을 수첩과 겹치지 않게 줄인다 */
@@ -1017,6 +1025,12 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
    누르면 반듯해지며 뒤의 상담 메모지가 아래로 나온다. 고치는 중에는 요약 대신 고치기 칸을 보인다.
    Styling room 서랍이 열리면 서랍 아래로 들어간다(옷을 고르는 동안은 서랍을 본다) */
 .client-desk { position: absolute; z-index: 4; left: calc(50% + var(--chat-w) / 2 + 56px); top: calc(var(--stage-h) + 40px); width: 280px; rotate: 1.5deg; transition: rotate .25s; }
+/* 창을 더 줄이면 편지지를 먼저 남긴다: 양옆의 장식과 고객 카드 · 진행 꼬리표는 감추고 편지지를 수첩 옆에 채운다 */
+@media (max-width: 1199px) {
+  .consult.consult-final { --chat-w: calc(100% - 40px); }
+  .consult.consult-final > .consult-chat { grid-column: 2; }
+  .consult-final :is(.client-desk, .task-tabs, .desk-pen) { display: none; }
+}
 .client-desk:is(:hover, [data-open], [data-edit]) { rotate: 0deg; }
 .client-paper { position: relative; z-index: 2; box-sizing: border-box; max-height: calc(100vh - var(--stage-h) - 160px); overflow-y: auto; scrollbar-width: thin; padding: 16px 20px; background: linear-gradient(var(--wall-tint), var(--wall-tint)), url(/interiors/consult-letter-tile-v1.webp) 0 0 / 256px 256px, var(--white); box-shadow: 0 8px 16px -8px rgb(60 40 20 / .35), 0 1px 2px rgb(60 40 20 / .12); }
 .client-face { display: grid; gap: 10px; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: inherit; cursor: pointer; }

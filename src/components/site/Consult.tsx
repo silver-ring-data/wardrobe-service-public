@@ -21,7 +21,7 @@ import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
 import { SHOT_MEMO_MAX } from '@/lib/look-options';
 import { regionOf } from '@/lib/region';
-import { clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
+import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
 import { CATS } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
@@ -899,6 +899,8 @@ function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
 }
 
 /** 사진 · 링크 예시 (후보를 더할 때마다 다음 것을 쓴다) */
+/** 한 번에 보낼 수 있는 사진 · 링크 · 옷의 수 */
+const ATTACH_MAX = 5;
 const SOURCES: Attach[] = [
   { kind: 'photo', label: '카키 울 벨트 재킷', src: JACKETS.wool },
   { kind: 'link', label: '브라운 레더 퍼 재킷', src: JACKETS.leather, site: 'shop.example.com' },
@@ -1832,6 +1834,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const at = now();
     patch(t => ({ ...t, updated: '방금', title: titled(t, said), draft: undefined, started: since(t), msgs: [...greet(t, at), ...t.msgs.filter(m => m.by !== 'typing'), { by: 'me', at, text: said, attach: att.length ? att : undefined }, ...memo, { by: 'typing', at }] }));
   };
+  /** 입력 칸에 붙인다. 한 번에 보낼 수 있는 만큼만 담고, 넘치면 알린다 */
+  const addAttach = (as: Attach[], asked = as.length) => {
+    if (attach.length + asked > ATTACH_MAX) setNotice(`사진 · 링크 · 옷은 한 번에 ${ATTACH_MAX}개까지 담으실 수 있어요.`);
+    setAttach(xs => [...xs, ...as].slice(0, ATTACH_MAX));
+  };
   /** 고른 사진: 묻는 중인 칸(판정할 옷 · 후보)의 답이거나 입력 칸 첨부 */
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -1844,7 +1851,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       const take = talk.draft?.flow === 'private' && step === 'source' ? as.slice(0, 1) : as.slice(0, Math.max(0, 5 - (talk.draft?.cands.length ?? 0)));
       return answer(step === 'more' ? '참고 사진이에요.' : '', x => ({ ...x, cands: [...x.cands, ...take] }), take);
     }
-    setAttach(xs => [...xs, ...as]);
+    addAttach(as, files.length);
     openChat();
   };
   const pickPhoto = (forAnswer: boolean) => { fileFor.current = forAnswer ? 'answer' : 'attach'; fileRef.current?.click(); };
@@ -1858,7 +1865,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       if (isOwnPage(c, location.origin)) return setNotice(OWN_PAGE_MSG);
       setNotice('');
       const choices = c.images.map(x => x.src);
-      setAttach(xs => [...xs, { kind: 'link', label: c.title || hostOf(c.url), url: c.url, site: c.shop || hostOf(c.url), src: choices[0], choices }]);
+      const got: Attach = { kind: 'link', label: c.title || hostOf(c.url), url: c.url, site: c.shop || hostOf(c.url), src: choices[0], choices };
+      setAttach(xs => [...xs, got].slice(-ATTACH_MAX));
       setLinkHint(false); setChatOpen(true);
       if (document.hidden) document.title = CLIP_TITLE + document.title.replace(CLIP_TITLE, '');
     });
@@ -2833,8 +2841,16 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   }, [dayAsk, openId]);
   // 옷장(Styling room · 옷 상세 · 옷 추가) · 갤러리의 요청 버튼으로 왔으면 빈 새 상담을 열고 그 흐름을 고른 옷과 함께 시작한다
   const [wardAsk, setWardAsk] = useState<ConciergeAsk | null>(null);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면에 들어올 때마다 맡겨 둔 요청이 있는지 한 번 본다
-  useEffect(() => { const a = takeConciergeAsk(); if (a) { setWardAsk(a); newTalk(); } }, []);
+  useEffect(() => {
+    const a = takeConciergeAsk();
+    if (a) { setWardAsk(a); newTalk(); }
+    // 매장 안내의 건너뛰기는 이 화면에 있는 채로 다음 일을 맡긴다. 다른 화면에서 온 요청은 들어올 때 본다
+    if (!tour) return;
+    const take = () => { const x = takeConciergeAsk(); if (x) { setWardAsk(x); setOpenId(HOME); } };
+    window.addEventListener(ASKED, take);
+    return () => window.removeEventListener(ASKED, take);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면에 들어올 때마다 맡겨 둔 요청이 있는지 한 번 본다
+  }, []);
   useEffect(() => {
     if (!wardAsk || openId === HOME || talk.msgs.length || talk.draft) return;
     setWardAsk(null);
@@ -3324,7 +3340,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       <main className="consult-chat">
         {/* 대화 편지지 위에는 아무것도 두지 않는다: 상담 제목은 목록, 담당 · 새 상담은 위 무대에 있다 */}
 
-        {rehearsal && <p className="consult-notice">{tour ? '매장 안내 중이에요.' : '리허설이에요.'} 맡기면 몇 초 뒤 예시 결과가 도착하고, 아무것도 저장하거나 만들지 않아요.</p>}
+        {rehearsal && <p className="consult-notice">{tour ? '매장 안내 중이에요.' : '리허설이에요.'} 결과는 예시이고 저장되지 않아요.</p>}
         {live && !live.status?.owner && <p className="consult-notice">왼쪽 목록의 상담을 눌러 보세요. 구경 모드에서는 보기만 하실 수 있어요.</p>}
         {live?.status && !live.status.enabled && <p className="consult-notice">지금은 작업실이 닫혀 있어요. 맡겨 두신 일은 작업실이 열리면 차례대로 시작해요.</p>}
         {notice && <p className="consult-notice" role="status">{notice}<button type="button" className="quiet" aria-label="알림 닫기" onClick={() => setNotice('')}>×</button></p>}
@@ -3659,7 +3675,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         {picker && picker !== 'sample' && <ListPicker wardrobe={wardrobe} items={items} onClose={() => setPicker(null)}
           onPick={it => {
             const a: Attach = { kind: 'item', label: nm(it.id) || it.name, src: items[it.id]?.img, id: it.id };
-            if (picker === 'attach') { setAttach(xs => [...xs, a]); return setPicker(null); }
+            if (picker === 'attach') { addAttach([a]); return setPicker(null); }
             answer('', x => ({ ...x, pick: { ...x.pick, [picker]: a } }), [a]);
           }} />}
 

@@ -19,6 +19,8 @@ import { ImageFade } from '@/components/site/ImageFade';
 export const metadata: Metadata = {
   title: { default: 'Maison Eun', template: '%s · Maison Eun' },
   description: '내 옷을 부티크처럼 진열하고 코디를 만드는 개인 옷장',
+  // 다크 모드 확장 프로그램(Dark Reader)이 색을 뒤집지 않게 한다
+  other: { 'darkreader-lock': 'true' },
   robots: { index: false, follow: false },
 };
 export const viewport: Viewport = { width: 'device-width', initialScale: 1 };

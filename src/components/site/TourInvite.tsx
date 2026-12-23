@@ -19,6 +19,8 @@ export function TourInvite() {
   if (asked === null) return null;
   const begin = () => {
     answered();
+    // 뒤로 가기로 이 화면이 그대로 되살아나도 소개가 다시 뜨지 않게 닫아 둔다
+    setTelling(false);
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 지난 안내의 상태를 비우려고 일부러 새로 연다
     location.assign('/tour/ai');
   };
