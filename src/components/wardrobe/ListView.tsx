@@ -67,6 +67,8 @@ function listFields(api: Api) {
   };
   const field = (k: Exclude<keyof ListFilter, 'sort'>, label: string, options: [string, string][]): FilterField =>
     ({ key: k, label, value: f[k], options, onChange: set(k) });
+  // 초기화해도 보고 있는 층은 그대로 둔다. 비우면 모든 층의 옷이 한 화면에 섞인다
+  const reset = (seg: string[] = []) => api.setListFilter({ ...EMPTY_LIST_FILTER, floor: [String(api.floor)], seg });
   const list = (values: readonly string[]): [string, string][] => values.map(v => [v, v]);
   const floors = (floor: number) => !f.floor.length || f.floor.includes(String(floor));
   const attrs: FilterField[] = [
@@ -79,7 +81,7 @@ function listFields(api: Api) {
   if (api.listView !== 'table') {
     const subs = faceSubtypes(api.floor, currentFace(api));
     const fields = subs.length ? [field('subtype', '소분류', subs), ...attrs] : attrs;
-    return { fields, active: fields.filter(x => x.value.length).length, summary: '', reset: () => api.setListFilter(EMPTY_LIST_FILTER) };
+    return { fields, active: fields.filter(x => x.value.length).length, summary: '', reset: () => reset(f.seg) };
   }
   const fields: FilterField[] = [
     field('status', '상태', Object.entries(STATUS).filter(([k]) => k !== 'all')),
@@ -94,7 +96,7 @@ function listFields(api: Api) {
     // 층은 상단 메뉴가 정하므로 걸린 필터 수에 넣지 않는다
     fields, active: fields.filter(x => !x.single && x.key !== 'floor' && x.value.length).length,
     summary: `${listItems(api).length}개`,
-    reset: () => api.setListFilter(EMPTY_LIST_FILTER),
+    reset: () => reset(),
   };
 }
 
