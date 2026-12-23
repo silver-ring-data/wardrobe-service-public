@@ -2790,7 +2790,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       };
       const c = cands[0];
       return { type: 'verdict', name: c?.label ?? '상담할 옷', src: c?.src ?? anyPic(c?.id), verdict: 'think', headline: '(리허설) 한 번 더 생각해요', reason: '실제로는 상담실이 겹치는 옷과 같이 입을 옷 수로 판단해요.',
-        dups: dup ? [{ id: dup, why: '(리허설) 비슷한 옷이 이미 있어요.' }] : [], url: c?.url, checks: ['(리허설) 어깨 가장 높은 점부터 밑단까지 총장이 몇 cm인가요?', '(리허설) 자연광에서 가까이 찍은 사진을 받을 수 있을까요?'],
+        dups: dup ? [{ id: dup, why: '(리허설) 다른 점이 먼저 와요. 이어서 같은 점과 겹치는 쓰임을 적어 드려요.' }] : [], url: c?.url, checks: ['(리허설) 어깨 가장 높은 점부터 밑단까지 총장이 몇 cm인가요?', '(리허설) 자연광에서 가까이 찍은 사진을 받을 수 있을까요?'],
         info: { seg: 'outer', subtype: '재킷', option: '아이보리', attrs: { color: '아이보리', material: '울', pattern: '무지', season: '가을·겨울', mood: '캐주얼' } } };
     }
     // 프레싱 룸: 새 옷 맡기기는 확인 대기 상품컷, 수선은 지금 상품컷과 나란히

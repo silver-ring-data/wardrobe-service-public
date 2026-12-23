@@ -229,7 +229,7 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
     const check = '발볼이 보통인가요, 좁게 나왔나요?';
     const memo = '데이트할 때 신고 싶어요. 많이 걷는 날이 많아요';
     const no = c.job('purchase', 0, 5, { name: flat.name, memo }, {
-      ...flat, ...first, duplicates: [{ id: id('shoes-loafer-black'), level: 'similar', why: '검정 가죽에 굽이 낮은 점이 같아요.' }], pair_ids: ['dress-shirt-sky', 'bottom-denim-mid'].map(id), checks: [check],
+      ...flat, ...first, duplicates: [{ id: id('shoes-loafer-black'), level: 'similar', why: '발등을 더 덮어요. 검정 가죽에 굽이 낮은 점은 같아요.' }], pair_ids: ['dress-shirt-sky', 'bottom-denim-mid'].map(id), checks: [check],
     }, { image: cut('shoes-flat-black'), said: askBuy([{ name: flat.name, src: cut('shoes-flat-black') }], ['입을 자리가 있어서', '입을 자리가 있어서요.'], ['비슷한 옷이 있어서', '비슷한 옷이 이미 있어요.'], memo) });
     c.talk(8, [mine('심층 분석해 주세요.'), stylist('어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요.'),
       mine('제가 가진 옷과 겹치는지 봐 주세요. 사이즈 · 체형 쪽도 봐 주세요.'), stylist(`구매 전에 확인하신 것이 있으면 알려 주세요. ${check}`),

@@ -67,7 +67,7 @@ export function demoJobs(scene?: string): JobView[] {
       name: '핑크 체크 플레어 미니스커트', seg: 'bottom', subtype: '', verdict: 'think', headline: '예쁘지만 겹침은 있어요',
       reason: '밝은 색 미니스커트가 이미 한 벌 있어요. 아이보리 상의와는 잘 어울려서 코디는 충분해요. 지금 가진 것보다 도톰한 겨울용이 필요할 때만 사는 걸 추천해요.',
       duplicates: [
-        { id: -1013, level: 'similar', why: '밝은 아이보리 계열의 미니스커트라 쓰임이 겹쳐요. 체크 무늬가 없는 점은 달라요.' },
+        { id: -1013, level: 'similar', why: '주름이 잡히고 금장이 달려 있어요. 밝은 색 미니스커트라 쓰임은 겹쳐요.' },
       ], pair_ids: [2, 29, 3],
     } }),
     job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
