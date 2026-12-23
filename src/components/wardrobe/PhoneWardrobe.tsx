@@ -1,6 +1,6 @@
 'use client';
 // 핸드폰의 옷장 (docs/screens/phone.md). 상태와 동작은 PC와 같은 것(Wardrobe.tsx의 api)을 쓰고 모양만 따로 둔다.
-import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { roomPath } from '@/lib/tour';
 import { useRouter } from 'next/navigation';
 import { askConcierge } from '@/lib/consult-return';
@@ -38,6 +38,13 @@ export function PhoneWardrobe({ api, pane, onPane, onFloor, onQuery, onSort, onA
 }) {
   const [inRoom, setInRoom] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // 갤러리에서 룩을 담고 오면(#room) Styling room부터 보인다
+  useEffect(() => {
+    if (location.hash !== '#room') return;
+    history.replaceState(null, '', location.pathname);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 주소로 받은 탭을 연다
+    setInRoom(true);
+  }, []);
   const wall = pane === 'wall', finding = wall && !!api.query;
   const face = currentFace(api);
   // 찾는 동안에는 층 · 중분류와 상관없이 옷장 전체에서 찾는다

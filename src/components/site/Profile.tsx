@@ -6,17 +6,22 @@ import { MEMORY_MODES, STYLISTS, STYLIST_AXES, axisLabel, readMemory, readStylis
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { Footer } from './SiteHeader';
 import { getSettings, putSettings } from './settings';
+import Link from 'next/link';
+import { PhoneIcon, type PhoneIconName } from './PhoneIcon';
 
 type ProfileData = Record<string, unknown> & { moods?: string[]; avoid?: string[]; stylist?: unknown; consult_memory?: unknown };
 
 /** 내 정보 탭. 주소의 ?tab= 으로 바로 열 수 있다(컨시어지의 「내 정보에서 기본 담당 정하기」 등) */
 const TABS = [['size', '사이즈 · 체형'], ['style', '취향'], ['stylist', '담당 스타일리스트'], ['consult', '상담 기록']] as const;
 type Tab = typeof TABS[number][0];
+const TAB_ICON: Record<Tab, PhoneIconName> = { size: 'person', style: 'heart', stylist: 'bell', consult: 'list' };
 
 // 사이즈·취향·담당 스타일리스트·상담 기록 설정. Supabase 모드의 주인은 DB(profile)에 저장해 기기끼리 같게, 그 외엔 이 브라우저에 저장
 export function Profile() {
   const form = useRef<HTMLFormElement>(null);
   const [tab, setTab] = useState<Tab>('size');
+  /** 핸드폰: 메뉴에서 한 칸을 열었는지. PC는 늘 탭으로 보인다 */
+  const [opened, setOpened] = useState(false);
   const [moods, setMoods] = useState<string[]>(['로맨틱']);
   const [avoid, setAvoid] = useState<string[]>([]);
   const [stylist, setStylist] = useState<Stylist>(STYLISTS[0]);
@@ -37,7 +42,7 @@ export function Profile() {
     /* eslint-disable react-hooks/set-state-in-effect -- 마운트 후 저장값 · 주소의 탭 복원 */
     fill(readLS<ProfileData>(KEYS.profile, {}));
     const t = new URLSearchParams(location.search).get('tab');
-    if (TABS.some(([k]) => k === t)) setTab(t as Tab);
+    if (TABS.some(([k]) => k === t)) { setTab(t as Tab); setOpened(true); }
     /* eslint-enable react-hooks/set-state-in-effect */
     getSettings().then(s => {
       if (!s) return;
@@ -63,7 +68,20 @@ export function Profile() {
   };
 
   return <>
-    <main className="profile-page">
+    <main className="profile-page" data-opened={opened || undefined}>
+      {/* 핸드폰: 메뉴를 먼저 보이고, 누른 칸만 연다 (phone.css) */}
+      <nav className="phone-menu phone-only" aria-label="내 정보">
+        <h1>내 정보</h1>
+        <ul>
+          {TABS.map(([k, label]) => <li key={k}><button type="button" onClick={() => { open(k); setOpened(true); window.scrollTo(0, 0); }}><i><PhoneIcon name={TAB_ICON[k]} /></i>{label}<PhoneIcon name="go" size={16} /></button></li>)}
+          <li><Link href="/insights"><i><PhoneIcon name="stats" /></i>옷장 기록<PhoneIcon name="go" size={16} /></Link></li>
+          <li><Link href="/settings"><i><PhoneIcon name="palette" /></i>설정<small>분위기 · 작업실 · 로그아웃</small><PhoneIcon name="go" size={16} /></Link></li>
+        </ul>
+      </nav>
+      <header className="phone-head phone-only">
+        <button type="button" className="phone-icon" aria-label="뒤로" onClick={() => { setOpened(false); history.replaceState(null, '', location.pathname); }}><PhoneIcon name="back" size={22} /></button>
+        <h1>{TABS.find(([k]) => k === tab)![1]}</h1>
+      </header>
       <div className="page-head"><div><span className="eyebrow">A FEW THINGS ABOUT YOU</span><h1>Personal notes</h1><p>내 사이즈와 좋아하는 스타일을 남겨두세요.</p></div></div>
       <div className="profile-layout">
         <form ref={form} onSubmit={submit}>

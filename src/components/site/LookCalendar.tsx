@@ -34,7 +34,7 @@ const glyph = (d: string) => <svg viewBox="0 0 16 16" width={14} height={14} fil
 const planRow = (p: Plan) => <><b>{p.time}</b><span>{p.title}</span>{p.place && <small title={p.place}>{p.place}</small>}</>;
 
 /** today: 달력의 오늘 (없으면 실제 오늘), itemIds: 그 룩에 입은 내 옷, onShot: 컨시어지 새 상담에서 그 룩의 착용컷을 다시 만든다 */
-export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds }: { today?: string; looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[] }) {
+export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, initialDays, dataMode, readOnly, onOpenLook, onShot, itemIds, flat = false }: { today?: string; looks: L[]; initialDays: LookDays; dataMode: 'supabase' | 'local'; readOnly: boolean; onOpenLook: (id: string) => void; onShot: (l: L) => void; itemIds: (id: string) => number[]; /** 핸드폰: 벽 달력 대신 화면에 바로 펼쳐 둔다 */ flat?: boolean }) {
   const router = useRouter();
   const ref = useRef<HTMLDialogElement>(null);
   const [days, setDays] = useState<LookDays>(initialDays);
@@ -92,6 +92,9 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
     if (hung || tourHung) { setTourHung(true); tellTour({ step: 'opened' }); }
   };
 
+  // 펼쳐 둔 달력은 누르지 않아도 이번 달 일정을 받는다
+  useEffect(() => { if (flat) loadMonth(today.slice(0, 7)); }, [flat]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const put = async (d: string, pick: DayPick | null) => {
     setBusy(true); setFailed('');
     const next = { ...days };
@@ -130,17 +133,7 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
   const wall = today.slice(0, 7);
   const blanks = (m: string) => Array.from({ length: weekdayOf(m + '-01') }, (_, i) => <li key={'b' + i} aria-hidden="true" />);
 
-  return <>
-    <button type="button" className="wall-calendar" onClick={open} aria-label={`${Number(wall.slice(5))}월 달력 펼치기`}>
-      <span className="wall-month">{monthName(wall)}</span>
-      <ol aria-hidden="true">
-        {WEEK.map(w => <li key={w} className="is-week">{w}</li>)}
-        {blanks(wall)}
-        {datesIn(wall).map(d => <li key={d} data-today={d === today || undefined} data-look={lookOn(d) ? '' : undefined}>{Number(d.slice(8))}</li>)}
-      </ol>
-    </button>
-
-    <dialog ref={ref} className="diary" aria-label="달력">
+  const content = <>
       <div className="diary-month">
         <header>
           <h2>{monthName(month)} <small>{month.slice(0, 4)}</small></h2>
@@ -216,6 +209,21 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
       {/* 매장 안내: 펼친 달력이 안내 카드를 가리므로 여기서 다음으로 이어 준다 */}
         {touring && tourHung && <button type="button" className="button primary tour-next" onClick={() => ref.current?.close()}>달력 닫고 안내 이어 가기</button>}
       </section>
+  </>;
+  if (flat) return <div className="diary phone-diary">{content}</div>;
+
+  return <>
+    <button type="button" className="wall-calendar" onClick={open} aria-label={`${Number(wall.slice(5))}월 달력 펼치기`}>
+      <span className="wall-month">{monthName(wall)}</span>
+      <ol aria-hidden="true">
+        {WEEK.map(w => <li key={w} className="is-week">{w}</li>)}
+        {blanks(wall)}
+        {datesIn(wall).map(d => <li key={d} data-today={d === today || undefined} data-look={lookOn(d) ? '' : undefined}>{Number(d.slice(8))}</li>)}
+      </ol>
+    </button>
+
+    <dialog ref={ref} className="diary" aria-label="달력">
+      {content}
     </dialog>
   </>;
 }

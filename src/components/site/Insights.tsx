@@ -10,6 +10,8 @@ import { COLOR_SWATCH } from '@/lib/attr-options';
 import type { Bar, Insights as Data } from '@/lib/insights';
 import type { Item } from '@/lib/wardrobe';
 import { useItemPeek } from './LookBoard';
+import Link from 'next/link';
+import { PhoneIcon } from './PhoneIcon';
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
@@ -90,6 +92,7 @@ export function Insights({ data, embedded = false }: { data: Data; embedded?: bo
   const Root = embedded ? 'section' : 'main';
   return (
     <Root className="insights">
+      {!embedded && <header className="phone-head phone-only"><Link href="/profile" className="phone-icon" aria-label="뒤로"><PhoneIcon name="back" size={22} /></Link><h1>옷장 기록</h1></header>}
       <header className="ins-head">
         <span className="eyebrow">INSIGHTS</span>
         <h1>옷장 기록</h1>

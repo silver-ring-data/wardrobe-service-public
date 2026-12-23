@@ -12,6 +12,7 @@ import { LookCalendar } from './LookCalendar';
 import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
 import { roomPath } from '@/lib/tour';
+import { PhoneIcon } from './PhoneIcon';
 
 // 살롱 = 6층. 브랜드 월 앞 책상의 독서대에 룩북 한 권이 펼쳐져 있고, 그 옆 상판에 다른 권이 서 있다 (docs/screens/lookbook.md)
 // 권: 「All Looks」(착용컷이 있는 룩 전부) + 주인이 착용컷을 골라 엮은 권(계절, 분위기 등).
@@ -43,7 +44,7 @@ function season(now = new Date()) {
   return `${aw ? 'Autumn–Winter' : 'Spring–Summer'} ${m === 1 ? now.getFullYear() - 1 : now.getFullYear()}`;
 }
 
-export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, initialDays = NO_DAYS, openLook, dataMode, readOnly = false, today }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; initialDays?: LookDays; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean; /** 벽 달력의 오늘. 시연용은 이야기의 날짜로 고정한다 */ today?: string }) {
+export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initialVolumes = NO_VOLUMES, initialDays = NO_DAYS, openLook, dataMode, readOnly = false, today, phone = false }: { items: Item[]; initialLooks: Look[] | null; initialShowcase?: string[]; initialVolumes?: Volume[]; initialDays?: LookDays; openLook?: string; dataMode: 'supabase' | 'local'; readOnly?: boolean; /** 벽 달력의 오늘. 시연용은 이야기의 날짜로 고정한다 */ today?: string; phone?: boolean }) {
   const router = useRouter();
   const [looks, setLooks] = useState<StoredLook[]>(initialLooks ?? []);
   const [volumes, setVolumes] = useState<Volume[]>(initialVolumes);
@@ -51,6 +52,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const [spread, setSpread] = useState(COVER);
   // 검색어: 있으면 독서대의 책이 검색 결과 권이 되고 인덱스 면이 펼쳐진다. 지우면 보던 권으로 돌아간다
   const [query, setQuery] = useState('');
+  /** 핸드폰의 위 탭: 달력을 보고 있는지 */
+  const [onCalendar, setOnCalendar] = useState(false);
   // 이름을 고치는 중인 룩 (룩 면 제목이 입력 칸으로 바뀐다)
   const [renaming, setRenaming] = useState<string | null>(null);
   /** ⋯ 메뉴를 연 룩. 메뉴 밖을 누르거나 Esc면 닫는다 */
@@ -144,7 +147,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   /** 벽 달력에서 룩을 누르면 All Looks에서 그 룩의 쪽을 펼친다 */
   const openAt = (id: string) => { setQuery(''); setBookId(ALL); setSpread(CONTENTS + indexSpreads(shown.length) + shown.findIndex(l => l.id === id)); setTurn(null); };
 
-  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push(roomPath('/wardrobe')); };
+  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push(roomPath('/wardrobe') + (phone ? '#room' : '')); };
   const toggleWindow = async (l: StoredLook) => {
     const on = !inWindow(l);
     if (dataMode === 'local') {
@@ -248,6 +251,15 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     </div>;
   };
 
+  /** 룩 이름. 고치는 중이면 입력 칸 */
+  const lookTitle = (l: StoredLook) => renaming === l.id
+            ? <form className="mag-rename" onSubmit={e => { e.preventDefault(); rename(l, String(new FormData(e.currentTarget).get('title') || '')); }}>
+              <input name="title" defaultValue={l.title} maxLength={60} autoFocus aria-label="룩 이름" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
+              <button type="submit" className="mag-action is-primary">저장</button>
+              <button type="button" className="mag-action" onClick={() => setRenaming(null)}>취소</button>
+            </form>
+            : <h2>{l.title}</h2>;
+
   // 룩 펼친 면. 입은 옷이 있으면 크레딧 면(credits), 없으면 풀블리드(bleed)와 크롭 대비(crop)를 번갈아 쓴다
   const lookSpread = (l: StoredLook, i: number) => {
     const list = itemsOf(l);
@@ -266,13 +278,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         {layout === 'crop' && <div className="mag-detail" aria-hidden="true"><img src={l.src!} alt="" /></div>}
         <div className="mag-copy">
           <span className="mag-kicker">Look {numberOf(l)}</span>
-          {renaming === l.id
-            ? <form className="mag-rename" onSubmit={e => { e.preventDefault(); rename(l, String(new FormData(e.currentTarget).get('title') || '')); }}>
-              <input name="title" defaultValue={l.title} maxLength={60} autoFocus aria-label="룩 이름" onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); setRenaming(null); } }} />
-              <button type="submit" className="mag-action is-primary">저장</button>
-              <button type="button" className="mag-action" onClick={() => setRenaming(null)}>취소</button>
-            </form>
-            : <h2>{l.title}</h2>}
+          {lookTitle(l)}
           {/* 옷장에 없는 옷(예시 옷)이 든 룩: 딱지와 예시 옷 이름 */}
           {l.extras?.length ? <p className="mag-example"><em>예시 옷 포함</em>{l.extras.map(e => e.name).join(' · ')}</p> : null}
           {l.reason?.trim() && <p className="mag-standfirst">{l.reason}</p>}
@@ -343,6 +349,90 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     window.setTimeout(() => { setShelfPage(next); setShelfMotion('in'); }, 260 + SHELF_SIZE * 50);
   };
 
+  const calendar = <LookCalendar flat={phone} today={today} looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
+          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => toConcierge('studio', l, itemsOf(l).map(it => it.id))} />;
+
+  // 권 엮기: 이름을 적고 실을 착용컷을 고른다. 누른 순서대로 실린다
+  const editor = <dialog ref={editorRef} className="volume-editor" aria-label="권 엮기" onClose={() => setDraft(null)}>
+        {draft && <form method="dialog" onSubmit={e => { e.preventDefault(); saveDraft(); }}>
+          <div className="dialog-top">
+            <h2>{volumes.some(v => v.id === draft.id) ? '권 고치기' : '새 권 엮기'}</h2>
+            <button type="button" className="close" aria-label="닫기" onClick={() => editorRef.current?.close()}>×</button>
+          </div>
+          <label className="field">권 이름
+            <input value={draft.title} maxLength={40} placeholder="예: 로맨틱 모음, 2026 겨울" onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus />
+          </label>
+          <p className="volume-editor-hint">실을 착용컷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
+          <ul className="volume-picks">
+            {shown.map(l => {
+              const order = draft.look_ids.indexOf(l.id);
+              return <li key={l.id}><button type="button" aria-pressed={order >= 0} onClick={() => toggleDraft(l.id)} aria-label={l.title}>
+                <img src={l.src!} alt="" loading="lazy" />
+                {order >= 0 && <span className="volume-pick-no">{order + 1}</span>}
+                <span className="volume-pick-title">{l.title}</span>
+              </button></li>;
+            })}
+          </ul>
+          <div className="volume-editor-actions">
+            {volumes.some(v => v.id === draft.id) && <button type="button" className="quiet danger" onClick={() => dropVolume(draft)}>책꽂이에서 빼기</button>}
+            <button type="submit" className="button primary">{volumes.some(v => v.id === draft.id) ? '고친 대로 두기' : '엮어서 꽂기'}</button>
+          </div>
+        </form>}
+      </dialog>;
+  if (phone) {
+    const i = current ? at - firstLook : -1, list = current ? itemsOf(current) : [];
+    const books = [{ id: ALL, title: 'All Looks', cover: shown.find(inWindow) ?? shown[0] }, ...volumes.map(v => ({ id: v.id, title: v.title, cover: v.look_ids.map(id => lookById.get(id)).find(Boolean) }))];
+    return <>
+      <main className="phone-gallery">
+        <h1 className="sr-only">갤러리</h1>
+        <div className="phone-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={!onCalendar} onClick={() => setOnCalendar(false)}>룩북</button>
+          <button type="button" role="tab" aria-selected={onCalendar} onClick={() => setOnCalendar(true)}>달력</button>
+        </div>
+        {onCalendar ? calendar : shown.length ? <>
+          <div className="phone-tools"><label className="phone-find"><PhoneIcon name="search" size={17} />
+            <input type="search" enterKeyHint="search" aria-label="룩 검색" value={query} placeholder="룩 · 입은 옷 검색" maxLength={40} onChange={e => { setQuery(e.target.value); setSpread(COVER); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+          </label></div>
+          {!searchBook && <ul className="phone-books" aria-label="책꽂이">
+            {books.map(v => <li key={v.id}><button type="button" aria-pressed={v.id === (book?.id ?? ALL)} onClick={() => openBook(v.id)}><i>{v.cover && <img src={v.cover.src!} alt="" loading="lazy" />}</i><span>{v.title}</span></button></li>)}
+            {!readOnly && <li><button type="button" className="is-new" onClick={() => editVolume(null)}><i><PhoneIcon name="plus" /></i><span>새 권 엮기</span></button></li>}
+          </ul>}
+          {!searchBook && cover && <button type="button" className="phone-cover" onClick={() => goTo(firstLook + inBook.indexOf(cover))} aria-label={`${cover.title} 보기`}>
+            <span><b>Maison Eun</b><small>{bookTitle} · {season()}</small></span>
+            <img src={cover.src!} alt="" />
+          </button>}
+          <div className="phone-index-head"><h2>Index</h2><span>{inBook.length} Looks</span>{book && !searchBook && !readOnly && <button type="button" className="phone-text" onClick={() => editVolume(book)}>이 권 고치기</button>}</div>
+          {inBook.length ? <ul className="phone-looks">{inBook.map((l, n) => <li key={l.id}><button type="button" onClick={() => goTo(firstLook + n)}><img src={l.src!} alt="" loading="lazy" /><span><em>{numberOf(l)}</em>{l.title}</span></button></li>)}</ul>
+            : <p className="phone-empty">{searchBook ? '찾으시는 룩이 없어요. 룩 이름이나 입은 옷의 이름 · 색으로 찾아 주세요.' : '아직 실린 착용컷이 없어요.'}</p>}
+        </> : <div className="phone-empty"><p>갤러리에는 착용컷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착용컷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link className="phone-main" href="/ai">컨시어지로 가기</Link>}</div>}
+        {current && <section className="phone-page" role="dialog" aria-label={current.title} key={current.id}>
+          <header className="phone-head">
+            <button type="button" className="phone-icon" aria-label="뒤로" onClick={() => setSpread(COVER)}><PhoneIcon name="back" size={22} /></button>
+            <h1>LOOK {numberOf(current)}</h1>
+            {(list.length > 0 || !readOnly) && lookMenu(current, list)}
+          </header>
+          <div className="phone-body phone-look">
+            <img src={current.src!} alt={current.title + ' 착용컷'} />
+            <div className="phone-look-text">
+              {lookTitle(current)}
+              {current.extras?.length ? <p className="mag-example"><em>예시 옷 포함</em>{current.extras.map(e => e.name).join(' · ')}</p> : null}
+              {current.reason?.trim() && <p>{current.reason}</p>}
+              {list.length > 0 ? <><h3>Credits</h3>{credits(list)}</> : <p className="mag-credit-note">착용컷만 있는 참고 룩이에요.</p>}
+              <nav className="phone-turn" aria-label="룩 넘기기">
+                <button type="button" className="phone-text" disabled={i <= 0} onClick={() => goTo(at - 1)}>이전 룩</button>
+                <button type="button" className="phone-text" disabled={i >= inBook.length - 1} onClick={() => goTo(at + 1)}>다음 룩</button>
+              </nav>
+            </div>
+          </div>
+          {list.length > 0 && <footer className="phone-foot"><button type="button" className="phone-main" onClick={() => reuse(current)}>Styling room에 담기</button></footer>}
+        </section>}
+        {editor}
+        {peek.dialog}
+      </main>
+      <div className="toast" role="status" aria-live="polite">{msg}</div>
+    </>;
+  }
+
   return <>
     <main className="salon">
       <h1 className="sr-only">갤러리</h1>
@@ -356,8 +446,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
         </label>}
         {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
-        <LookCalendar today={today} looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
-          itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => toConcierge('studio', l, itemsOf(l).map(it => it.id))} />
+        {calendar}
         {shown.length ? <div className="mag-stage">
           {/* 독서대 왼쪽 상판 위의 오브제: 화병(뒤)과 디퓨저(앞 오른쪽) */}
           <div className="salon-objet" aria-hidden="true">
@@ -395,33 +484,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       <div className="salon-desk" aria-hidden="true" />
       {dataMode === 'local' && <p className="prototype-note">이 브라우저에 저장한 코디예요.</p>}
 
-      {/* 권 엮기: 이름을 적고 실을 착용컷을 고른다. 누른 순서대로 실린다 */}
-      <dialog ref={editorRef} className="volume-editor" aria-label="권 엮기" onClose={() => setDraft(null)}>
-        {draft && <form method="dialog" onSubmit={e => { e.preventDefault(); saveDraft(); }}>
-          <div className="dialog-top">
-            <h2>{volumes.some(v => v.id === draft.id) ? '권 고치기' : '새 권 엮기'}</h2>
-            <button type="button" className="close" aria-label="닫기" onClick={() => editorRef.current?.close()}>×</button>
-          </div>
-          <label className="field">권 이름
-            <input value={draft.title} maxLength={40} placeholder="예: 로맨틱 모음, 2026 겨울" onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus />
-          </label>
-          <p className="volume-editor-hint">실을 착용컷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
-          <ul className="volume-picks">
-            {shown.map(l => {
-              const order = draft.look_ids.indexOf(l.id);
-              return <li key={l.id}><button type="button" aria-pressed={order >= 0} onClick={() => toggleDraft(l.id)} aria-label={l.title}>
-                <img src={l.src!} alt="" loading="lazy" />
-                {order >= 0 && <span className="volume-pick-no">{order + 1}</span>}
-                <span className="volume-pick-title">{l.title}</span>
-              </button></li>;
-            })}
-          </ul>
-          <div className="volume-editor-actions">
-            {volumes.some(v => v.id === draft.id) && <button type="button" className="quiet danger" onClick={() => dropVolume(draft)}>책꽂이에서 빼기</button>}
-            <button type="submit" className="button primary">{volumes.some(v => v.id === draft.id) ? '고친 대로 두기' : '엮어서 꽂기'}</button>
-          </div>
-        </form>}
-      </dialog>
+      {editor}
       {peek.dialog}
     </main>
     <div className="toast" role="status" aria-live="polite">{msg}</div>
