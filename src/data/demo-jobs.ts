@@ -40,7 +40,7 @@ export function demoJobs(scene?: string): JobView[] {
     ] } }),
     // 찜 준비: 비교에서 고르지 않은 후보(카키 울 벨트 재킷)를 상품컷으로 만드는 중
     job({ id: 63, kind: 'purchase', status: 'pending', created_at: ago(2), src: local('demo/jacket-wool.jpg'), input: { mode: 'hold', name: '카키 울 벨트 재킷', from_job: 29, from_option: 0 } }),
-    // 다시 요청 필요
+    // 다시 맡기기 필요
     job({ id: 36, kind: 'look_image', status: 'failed', created_at: ago(60), updated_at: ago(45), error: '착용컷 생성 시간이 초과되었습니다.', input: { past: [{ at: ago(55), again: ago(50), failed: true, how: 'fresh', fix: '소매를 걷은 모습으로', result: {}, error: '준비하던 중 작업이 멈춰 마치지 못했어요. 다시 맡겨 주세요.' }], title: '스트라이프 셔츠와 와이드 팬츠', item_ids: [7, 10, 3] } }),
     // 완료
     // 완료된 착용컷: 인화한 사진 모양을 확인하는 용도 (사진은 public/local-assets/demo, git에 넣지 않는다)

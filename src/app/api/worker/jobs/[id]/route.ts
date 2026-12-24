@@ -104,7 +104,7 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
       if (!result.looks.length) {
         // 규칙에 어긋나 남은 코디가 없으면 까닭을 돌려주고 한 번만 다시 고르게 한다. 다시 고를 수 있는 작업자만 again을 보낸다
         if (body.again && why.length) return NextResponse.json({ ok: true, again: why });
-        await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 요청해 주세요.', undefined, broken);
+        await failJob(id, '옷장에 있는 옷으로는 어울리는 코디를 찾지 못했어요. 원하시는 내용을 조금 바꿔 다시 맡겨 주세요.', undefined, broken);
         return NextResponse.json({ ok: true });
       }
       // 새 옷을 제안하라고 했는데 한 벌도 없으면 한 번만 다시 고르게 한다. 다시 고른 뒤에도 없으면 있는 코디로 끝낸다

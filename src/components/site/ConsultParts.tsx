@@ -80,8 +80,6 @@ export type CardActions = {
   say: (text: string) => void;
   /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
   redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product', said?: string) => void;
-  /** 맡김 · 수선을 취소한다 (상품컷 결과에만, 확인 창을 거친다). label은 버튼 문구 */
-  discard?: { label: string; run: () => void };
   /** 착용컷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
 };
@@ -364,14 +362,13 @@ export const deepChecks = (topics: string[], checks: string[] = []) => checks.fi
   DEEP_TOPICS.some(([t, re]) => topics.includes(t) && re?.test(q)) || (topics.includes('소재 · 품질') && !DEEP_TOPICS.some(([, re]) => re?.test(q))));
 
 /** 착용컷 비교에 이의: 다르게 보는 까닭을 적는다 */
-export function AppealForm({ onSend, onCancel }: { onSend: (text: string) => Promise<unknown>; onCancel: () => void }) {
+export function AppealForm({ onSend }: { onSend: (text: string) => Promise<unknown> }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   return (
     <form className="retry-form appeal-form" onSubmit={async e => { e.preventDefault(); setBusy(true); await onSend(text.trim()); setBusy(false); }}>
       <textarea rows={2} maxLength={300} value={text} onChange={e => setText(e.target.value)} aria-label="다르게 보시는 이유" placeholder="다르게 보시는 점 (예: 저는 편하게 걸을 수 있는 쪽이 더 중요해요)" />
-      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || !text.trim()}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button>
-        <button type="button" className="appeal-cancel" onClick={onCancel}>작업 그만두기</button></span>
+      <span className="appeal-act"><button type="submit" className="slip-primary" disabled={busy || !text.trim()}>{busy ? '맡기는 중…' : '다시 봐 주세요'}</button></span>
     </form>
   );
 }
@@ -423,7 +420,6 @@ function ReviewCard({ r, act }: { r: Extract<Result, { type: 'review' }>; act: C
         <button type="button" className="slip-primary" disabled={!fix} onClick={() => act.redo('continue', fix, r.of)}>고칠 점만 다듬어 주세요</button>
         <button type="button" onClick={() => act.redo('use', '', r.of)}>이 사진으로 할게요</button>
         <button type="button" onClick={() => act.redo('fresh', fix, r.of)}>{r.of === 'photo' ? '새로 찍어 주세요' : '새로 만들어 주세요'}</button>
-        {act.discard && <button type="button" className="danger" onClick={act.discard.run}>{act.discard.label}</button>}
       </div>}>
       <div className={r.of === 'photo' ? 'photo-look' : 'press-look'}>
         {r.of === 'photo' ? <img className="shot-img" src={last.src} alt="" /> : <figure className="press-step"><figcaption className="shot-side-title">만든 사진</figcaption><img src={last.src} alt="" /></figure>}

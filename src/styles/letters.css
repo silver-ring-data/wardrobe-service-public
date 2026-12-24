@@ -578,7 +578,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .press-edit.edit-3col .detail-edit-categories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
 .press-edit.edit-3col .detail-edit-categories > :first-child { grid-column: auto; }
 .press-edit.edit-3col .edit-purchase { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.press-edit .attr-body > .edit-actions { justify-self: end; }
+.press-edit .attr-body > .edit-actions { grid-template-columns: auto; justify-self: end; }
 .info-block { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; margin: 0; border: 1px solid var(--line); background: var(--white); padding: 10px 14px 12px; min-width: 0; }
 .info-block > legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0; margin-bottom: 2px; font-size: 12px; color: var(--ink); }
 .info-block > legend small { margin-left: 8px; font-size: 10px; color: var(--muted); }
@@ -1141,7 +1141,6 @@ html[data-theme=noir] .consult.consult-final { --alert: #dc7b68; --ready: #86b89
 .appeal-act { display: flex; flex-direction: column; align-items: stretch; gap: 8px; counter-reset: answer; }
 .appeal-act > button { text-align: left; }
 .appeal-act > button::before { counter-increment: answer; content: counter(answer, answer-circled); margin-right: 2px; }
-.appeal-cancel { border: 1px solid var(--line); background: var(--white); color: var(--ink); padding: 6px 14px; font-size: 13px; border-radius: 3px; }
 
 /* 버튼 모서리는 살짝만 (알약형 대신) */
 .consult-final .quick button, .consult-final .chips button, .consult-final .next-chip { border-radius: 3px; }
