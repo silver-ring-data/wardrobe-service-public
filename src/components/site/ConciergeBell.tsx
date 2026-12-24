@@ -13,7 +13,7 @@ import { NAV } from './PageFade';
 /**
  * 상단바 알림 벨. 이 사이트에서 기다리는 일(코디 추천 · 착용컷 · 살까 말까 · 옷 등록)의 알림을 어느 화면에서든 본다.
  * 담당과 주고받는 말(question)은 상담 안에서 보이므로 알리지 않는다.
- * 탭 셋: 할 일(확인 전 · 보류 · 다시 요청) / 진행 중(준비 · 대기, 자리 비움 경고) / 최근 기록(날짜별).
+ * 탭 셋: 할 일(확인 전 · 보류 · 다시 맡기기) / 진행 중(준비 · 대기, 자리 비움 경고) / 최근 기록(날짜별).
  * 줄마다 그 아이템의 사진(착용컷 · 상품컷 · 후보 사진 · 기준 옷)을 두고, 오른쪽 아래 배지의 아이콘이 종류, 색이 상태다. 줄을 누르면 컨시어지에서 그 요청을 연다(/ai?open=번호).
  * 「확인 전」은 컨시어지와 같은 브라우저 저장값(KEYS.seen)을 쓰고, 바뀌면 SEEN_EVENT로 서로 알린다.
  */
@@ -65,7 +65,7 @@ const finished = (j: JobSummary) => j.status === 'done' || j.status === 'failed'
 const titleOf = (j: JobSummary): string => j.title || j.request || j.name || (j.kind === 'compare' ? '후보 비교' : j.kind === 'model_samples' ? '매장 모델 얼굴' : '요청');
 // 끝난 상태의 이름과 색
 const outcome = (j: JobSummary): { text: string; tone: Tone } => {
-  if (j.status === 'failed') return { text: j.try0 ? '확인 필요' : j.kind === 'pressing' ? '보류' : '다시 요청 필요', tone: 'alert' };
+  if (j.status === 'failed') return { text: j.try0 ? '확인 필요' : j.kind === 'pressing' ? '보류' : '다시 맡기기 필요', tone: 'alert' };
   if (j.kind === 'pressing' && j.applied === 'false') return { text: '확인 대기', tone: 'reply' };
   return { text: j.kind === 'pressing' ? '진열 완료' : '도착', tone: 'ready' };
 };
