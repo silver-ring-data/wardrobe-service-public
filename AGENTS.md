@@ -20,6 +20,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 1. 자기 앞 인수인계 파일을 읽는다: Claude는 `../wardrobe-handoff/claude.md`, GPT는 `../wardrobe-handoff/gpt.md`.
 2. `gh issue list`로 할 일을 본다. 새 계획은 문서가 아니라 이슈로 만든다.
 3. 고칠 화면의 `docs/screens/` 문서를 읽고, 구조나 디자인을 제안하기 전에 `docs/adr/`에서 이미 버린 안인지 본다.
+4. 이슈 #504(그림 작업을 Cloudflare로 옮기는 시험)이 열려 있고 오늘 댓글이 없으면, 그날 첫 답에서 주인에게 오늘 시험할 것 하나를 먼저 알린다. 시험한 결과는 그 이슈에 댓글로 남긴다. 이슈를 닫으면 이 줄도 지운다.
 
 ## 꼭 지킬 것
 
