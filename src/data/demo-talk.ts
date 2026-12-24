@@ -105,8 +105,9 @@ export const askShotFix = (title: string, src: string, fix: string) => hand('sho
 /** 코디 평가: Styling room에 직접 담은 옷을 보인다 */
 export const askCritique = (ids: number[], said: string) => hand('critique', 'first', [
   { stage: 0, ask: '어떤 코디를 봐 드릴까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요.', pick: [['갤러리에서 고르기', 'Styling room에서 가져오기', '코디 만들기'], 'Styling room에서 가져오기'], me: 'Styling room에 담아 둔 옷으로 봐 주세요.', attach: [{ kind: 'look', label: 'Styling room', ids }] },
-  { stage: 1, ask: '어떤 점이 궁금하세요? 여러 개 고르셔도 돼요. 입을 자리처럼 따로 전하실 말은 「다른 요청」으로 적어 주세요.', pick: [['전체 조화', '색 조합', '핏 · 비율', '자리에 맞는지', '계절 · 날씨', '포인트 · 소품', '전체적으로 봐 주세요', '다른 요청'], '다른 요청'], me: said },
-], [['옷 구성', [['평가할 코디', 'Styling room']]], ['궁금한 점', [['궁금한 점', said]]]]);
+  { stage: 1, ask: '어떤 점이 궁금하세요?', pick: [['전체적으로 봐 주세요', '이 옷이 어울리는지', '어울리는 아이템 찾기', '때와 장소에 맞는지', '다른 요청'], '때와 장소에 맞는지'], me: '때와 장소에 맞는지 봐 주세요.' },
+  { stage: 1, ask: '언제, 어디에 입으시나요?', pick: [['출근', '데이트', '하객', '모임', '여행', '면접', '직접 적기'], '직접 적기'], me: said },
+], [['옷 구성', [['평가할 코디', 'Styling room']]], ['궁금한 점', [['궁금한 점', `때와 장소에 맞는지: ${said}`]]]]);
 
 /** 착용컷 비교 */
 export const askVersus = (titles: string[], said: string) => hand('versus', 'first', [

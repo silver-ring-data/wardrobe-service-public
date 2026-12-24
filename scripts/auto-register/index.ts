@@ -23,6 +23,7 @@ import { outerLines } from '../../src/lib/outer-length';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
+import type { CritiqueAsk, CritiqueKind } from '../../src/lib/critique-ask';
 import { shiftTone } from './tone';
 
 // ── 설정 ─────────────────────────────────────────────
@@ -638,6 +639,8 @@ type Job = {
     photos?: string[];
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
     season?: string; use?: string; now_season?: string; summary?: Record<string, unknown>;
+    /** 코디 평가(question, mode 'critique')에서 주인이 고른 물음 (src/lib/critique-ask.ts). 예전 의뢰에는 없다 */
+    ask?: CritiqueAsk;
     /** 착용컷 비교(question, mode 'shots'): 맡긴 착용컷들. 사진은 같은 순서의 images (src/lib/ai-jobs.ts의 VersusShot) */
     shots?: { title: string; item_ids: number[]; extras?: Extra[] }[];
   };
@@ -911,26 +914,38 @@ const PARENT_LABEL: Record<string, string> = { outfit: '코디 추천', look_ima
 
 /** 내 코디 평가 (question, input.mode = 'critique'): 맡기기 없이 잘된 점 · 개선할 점 · 그 외로 나눠 답한다 */
 const CRITIQUE_SCHEMA = {
-  type: 'object', additionalProperties: false, required: ['answer', 'review', 'item_ids', 'profile_changes'],
+  type: 'object', additionalProperties: false, required: ['answer', 'review', 'picks', 'item_ids', 'profile_changes'],
   properties: {
     answer: { type: 'string' }, item_ids: { type: 'array', items: { type: 'integer' } }, profile_changes: PROFILE_CHANGES_SCHEMA,
     review: {
       type: 'object', additionalProperties: false, required: ['good', 'improve', 'etc'],
       properties: Object.fromEntries(['good', 'improve', 'etc'].map(k => [k, { type: 'array', items: { type: 'string' } }])),
     },
+    picks: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['item_id', 'why'], properties: { item_id: { type: 'integer' }, why: { type: 'string' } } } },
   },
 };
+/** 고른 물음마다 다르게 답하는 규칙. 물음이 없는 예전 의뢰와 글로 물은 의뢰는 전체를 보되 주인의 말을 먼저 다룬다 */
+const CRITIQUE_RULES: Record<CritiqueKind, string[]> = {
+  all: ['- 이번 물음은 「전체」다. 색 · 분위기 · 조합이 만드는 비율(길이 · 부피의 균형)을 함께 본다', '- picks: 바꾸면 분명히 나아지는 내 옷이 있을 때만 1~2벌, 없으면 빈 배열. 주인이 글로 어느 자리의 옷을 찾아 달라고 했으면 그 자리의 내 옷을 1~3벌 넣는다'],
+  fit: ['- 이번 물음은 「물어본 옷이 어울리는지」다. answer에서 물어본 옷이 나머지와 어울리는지부터 분명히 말한다', '- review는 물어본 옷과 나머지의 관계만 다룬다. 어울리면 improve는 빈 배열로 둔다', '- picks: 어울리지 않을 때만 물어본 옷 대신 넣을 같은 자리의 내 옷 1~3벌. 어울리면 빈 배열'],
+  find: ['- 이번 물음은 「한 자리에 어울리는 옷 찾기」다. 코디의 다른 옷은 그대로 두고 물어본 자리의 내 옷만 고른다. 새 코디를 짜지 않는다', '- picks: 물어본 자리의 내 옷 1~3벌을 가장 어울리는 것부터. 이미 코디에 든 옷은 넣지 않는다. 맞는 옷이 없으면 억지로 고르지 말고 빈 배열로 두고 answer에서 없다고 솔직하게 말한다', '- answer: 첫 번째로 고른 옷과 까닭. review.good과 review.improve는 빈 배열, review.etc는 고를 때 도움이 되는 말이 있을 때만 1개'],
+  scene: ['- 이번 물음은 「때와 장소에 맞는지」다. answer에서 주인이 말한 자리와 지금 계절에 괜찮은지부터 분명히 말한다', '- review는 그 자리의 격식 · 활동 · 계절에 맞는 점과 아쉬운 점만 다룬다', '- picks: 그 자리에 맞지 않는 옷이 있을 때만 대신 넣을 내 옷 1~3벌. 없으면 빈 배열'],
+};
 function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>): string {
+  const ask = job.input.ask, kind = ask?.kind ?? 'all';
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 주인이 직접 정한 코디를 봐 달라고 했다. 새 코디를 짜지 말고 이 조합을 평가해 JSON으로만 답한다.',
     toneOf(job),
     '',
     '[규칙]',
+    ...CRITIQUE_RULES[kind],
+    '- 위의 물음 규칙이 아래 규칙보다 우선한다',
     '- answer: 총평 1문장 (해요체). 칭찬만 하지 말고 솔직하게 말한다',
     '- review.good: 잘된 점 1~3개. review.improve: 개선할 점 1~3개(고칠 것이 없으면 빈 배열). 무엇이 왜 아쉬운지와 바꾸는 방법을 함께 말한다. review.etc: 그 외(입기 좋은 자리 · 계절 · 관리 · 대안) 0~2개',
     '- 항목마다 한 문장(50자 안팎). 셋에 같은 말을 되풀이하지 않는다. 주인이 궁금한 점을 적었으면 그것부터 다룬다',
     `- 옷을 가리킬 때는 ${MARK_RULE}. 목록에 없는 옷을 지어내지 않는다`,
-    '- item_ids: 개선할 점에서 바꿔 넣자고 한 내 옷 id (없으면 빈 배열)',
+    '- picks의 why: 이 코디의 어느 옷과 무엇이(색 · 소재 · 크기 · 분위기) 맞는지 한 문장, 50자 안팎. held · resting 옷은 picks에 넣지 않는다',
+    '- item_ids: 개선할 점과 picks에서 넣자고 한 내 옷 id (없으면 빈 배열)',
     '- 바꿔 넣자고 권하는 옷은 남는 옷과 함께 입을 수 있어야 한다. 주인이 정한 코디에 이미 든 옷은 아래 규칙으로 탓하지 않되, 계절이 맞지 않으면 개선할 점에서 말한다',
     USABLE_RULE, SEASON_RULE, AVOID_RULE,
     CARD_RULE,
@@ -943,6 +958,8 @@ function critiquePrompt(job: Job, wardrobe: Brief[], style: Record<string, unkno
     ...pickLines(job.input.item_ids, wardrobe),
     ...(job.input.extras ?? []).map(e => `- (옷장에 없는 옷) ${e.slot}: ${e.name}`),
     '',
+    ...(ask?.item_ids?.length ? ['[물어본 옷]', ...pickLines(ask.item_ids, wardrobe), ''] : []),
+    ...(ask?.slot ? [`[물어본 자리] ${ask.slot}`, ''] : []),
     '[주인의 말]',
     job.input.question || '(따로 없음)',
   ].join('\n');

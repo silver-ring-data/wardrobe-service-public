@@ -5,6 +5,7 @@ import { isFill } from '@/lib/example-items';
 import { cleanConflict } from '@/lib/attr-conflict';
 import { addToModelLibrary, cleanAttempts, cleanCandidate, dropBase, cleanCompare, cleanLookImage, cleanModelSamples, cleanOutfit, cleanPurchase, cleanQuestion, cleanVersus, failJob, finishJob, getJob, JobError, jobImage, startJob } from '@/lib/ai-jobs';
 import { isCandidateId } from '@/lib/candidate';
+import { cleanCritiqueAsk } from '@/lib/critique-ask';
 import { holdFromJob, HoldError, setHeldVerdict } from '@/lib/holding';
 import { asWorker, inboxFailure } from '@/lib/inbox-auth';
 import { getAllItems, getAllItemsWithHeld, restingIds } from '@/lib/worker-wardrobe';
@@ -81,7 +82,8 @@ export const POST = asWorker(async (req: Request, ctx: RouteContext<'/api/worker
       return NextResponse.json({ ok: true });
     }
     if (body.action === 'done' && body.kind === 'question') {
-      const result = await withCard(cleanQuestion(body.result, await getAllItemsWithHeld()), body.result);
+      const worn = asked?.mode === 'critique' && Array.isArray(asked.item_ids) ? (asked.item_ids as unknown[]).map(Number) : undefined;
+      const result = await withCard(cleanQuestion(body.result, await getAllItemsWithHeld(), worn && { worn, ask: cleanCritiqueAsk(asked?.ask, worn) }), body.result);
       // 주인이 대화 중에 맡겨 달라고 했으면 같은 상담에 바로 맡긴다 (src/lib/handoff.ts)
       const h = cleanHandoff((body.result as { handoff?: unknown } | null)?.handoff);
       const handoff = h ? await runHandoff(await getJob(id), h, await getAllItems()) : undefined;

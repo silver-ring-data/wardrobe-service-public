@@ -272,7 +272,7 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
   {
     const c = open('[코디 평가] 전시 데이트', -4, '20:30');
     const question = '전시 데이트에 입으려고 골라 봤어요. 너무 어둡지 않나요?';
-    c.job('question', 0, 4, { mode: 'critique', item_ids: wear('walk'), question }, {
+    c.job('question', 0, 4, { mode: 'critique', item_ids: wear('walk'), question: `때와 장소에 맞는지: ${question}`, ask: { kind: 'scene' } }, {
       answer: '차분한 전시장에 잘 어울려요. 위가 어둡지만 스커트의 브라운 체크가 풀어 줘서 무겁지 않아요.',
       review: { good: [`${it('bottom-skirt-check-brown')}와 ${it('bag-suede-brown')}이 같은 갈색으로 이어져요`, '스커트의 길이가 걸을 때 예뻐요'], improve: [`${it('outer-coat-black')}는 앞을 열어 입으시면 스커트가 보여 한결 가벼워요`], etc: ['앞머리를 가볍게 내리시면 얼굴이 더 환해 보여요'] },
       item_ids: ['bottom-skirt-check-brown', 'bag-suede-brown'].map(id),

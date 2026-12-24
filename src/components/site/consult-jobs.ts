@@ -13,7 +13,8 @@ import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
 import type { Fit } from '@/lib/fits';
-import type { AskRow, Attach, Letter, Msg, Picks, StageMark, Talk } from './Consult';
+import type { CritiqueAsk } from '@/lib/critique-ask';
+import type { AskRow, Attach, Letter, Msg, Offer, Picks, StageMark, Talk } from './Consult';
 import type { CheckupRow, CheckupTable, Dept, Result } from './ConsultParts';
 import { shotRows, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
@@ -346,11 +347,13 @@ function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
         gaps: ck.gaps.map(g => ({ want: g.want, why: plainMarks(g.why, nameOf) })), ...(summary?.categories ? { summary } : {}),
       };
       const sections = parts?.filter(([, xs]) => xs.length).map(([k, xs]): [string, string[]] => [k, xs.map(p => plainMarks(p, nameOf))]);
+      const ask = j.input.ask as CritiqueAsk | undefined;
+      const offer: Offer | undefined = r.picks?.length ? { picks: r.picks.map(p => ({ ...p, why: plainMarks(p.why, nameOf) })), ...(ask?.item_ids ? { asked: ask.item_ids } : {}), ...(ask?.slot ? { slot: ask.slot } : {}) } : undefined;
       const wants = ck?.gaps.map(g => g.want);
       const of = Number(j.input.parent_id) || undefined;
       // suggest: 새로 사기를 권한 옷 (답 아래 제안 카드, 이슈 #293)
       const suggest = r.suggest?.map(g => ({ ...g, why: plainMarks(g.why, nameOf) }));
-      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length ? { sections } : {}), ...(checkup ? { checkup } : {}), ...(wants?.length ? { wants } : {}), ...(suggest?.length ? { suggest } : {}), ...(of ? { of } : {}) };
+      const answer: Msg = { by: 'stylist', at: hm(j.updated_at), text: plainMarks(r.answer, nameOf), points: r.points?.map(p => plainMarks(p, nameOf)), job: j.id, answer: true, items: r.item_ids, ...(sections?.length || j.input.mode === 'critique' ? { sections: sections ?? [] } : {}), ...(offer ? { offer } : {}), ...(checkup ? { checkup } : {}), ...(wants?.length ? { wants } : {}), ...(suggest?.length ? { suggest } : {}), ...(of ? { of } : {}) };
       // 대화 중 맡기기가 안 됐으면 까닭을 덧붙인다 (맡긴 의뢰는 같은 상담에 따로 보인다)
       const fail: Msg[] = r.handoff?.error ? [{ by: 'stylist', at: hm(j.updated_at), text: `맡기지 못했어요. ${r.handoff.error}`, answer: true, ...(of ? { of } : {}) }] : [];
       return [me, ...order, answer, ...fail];

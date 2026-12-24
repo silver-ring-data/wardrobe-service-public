@@ -18,6 +18,7 @@ import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather, diaryWeather, type DiaryWeather } from '@/lib/weather';
 import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
+import { cleanCritiqueAsk, type CritiqueAsk } from '@/lib/critique-ask';
 import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
@@ -220,10 +221,10 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
 /**
  * 담당 스타일리스트에게 묻기. parentId가 있으면 받은 제안에 이어 묻고(원래 요청에 붙는다),
  * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다.
- * mode가 코디(item_ids)면 내 코디 평가다: 그 코디를 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외로 온다.
+ * mode가 코디(item_ids)면 내 코디 평가다: 그 코디와 고른 물음(ask)을 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외와 권한 옷(picks)으로 온다.
  * mode가 { checkup }이면 옷장 점검이다: 점검 목적(계절 · 쓰임 · 전체)과 옷장 기록 요약(src/lib/insights.ts)을 함께 넘기고 답은 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리로 온다
  */
-export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[] } | { checkup: CheckupFocus }): Promise<Result & { id?: number }> {
+export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[]; ask?: CritiqueAsk } | { checkup: CheckupFocus }): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = question.trim().slice(0, 600);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
@@ -239,7 +240,8 @@ export async function askConcierge(parentId: number | null, question: string, co
         return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, mode: 'checkup', season, ...(use ? { use } : {}), now_season: checkupSeason('now'), summary }) };
       }
       const extras = cleanExtras(mode?.extras);
-      const look = mode ? { mode: 'critique', item_ids: await wardrobeOrHeldIds(mode.item_ids, 10), ...(extras.length ? { extras } : {}) } : {};
+      const worn = mode ? await wardrobeOrHeldIds(mode.item_ids, 10) : [], ask = cleanCritiqueAsk(mode?.ask, worn);
+      const look = mode ? { mode: 'critique', item_ids: worn, ...(extras.length ? { extras } : {}), ...(ask ? { ask } : {}) } : {};
       return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look }) };
     }
     const parent = await getJob(parentId);
