@@ -3365,6 +3365,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       at: i, from: (f => f !== undefined ? startOf(f) : talk.msgs[i - 1]?.by === 'me' ? startOf(i - 1) : undefined)(askedFrom(i)), steps: pastSteps(i), key: `d${i}`, icon: TAB_ICON[m.dept], label: tabKind(m), sub: tabTitle(m),
       state: m.letter && m.letter !== 'versus' ? (r => (r?.by === 'stylist' ? (r.failed ? 'fail' : 'done') : 'work'))(talk.msgs.slice(i + 1).find(x => x.by === 'stylist')) : m.failed ? 'fail' : (m.result?.type === 'product' && m.result.discarded) || stoppedRes.includes(resKey(m, i)) && !reopened.includes(resKey(m, i)) || endSaid(m, i) === QUIT_SAID ? 'stop' : m.state === 'done' ? 'done' : 'work',
       title: `${tabKind(m)} · ${m.ask.map(([, v]) => v).filter(Boolean).slice(0, 2).join(' · ') || DEPTS[m.dept].ko}`,
+      // 답이 다른 말로 오는 일은 탭을 누르면 그 답으로 간다
+      res: m.letter && m.letter !== 'versus' ? (k => (k < 0 ? undefined : k))(talk.msgs.findIndex((x, j) => j > i && x.by === 'stylist')) : undefined,
     }]),
     ...(talk.draft ? [{ at: draftAt >= 0 ? draftAt : null, from: draftAt >= 0 ? startOf(draftAt) : undefined, key: 'draft', icon: TAB_ICON[FLOWS[talk.draft.flow].dept], label: FLOWS[talk.draft.flow].label, sub: '작성 중', state: 'draft' as const, title: `${FLOWS[talk.draft.flow].label} · 맡기기 전에 고르는 중`,
       // 단계 지도: 단계마다 그 단계를 마지막으로 물은 말풍선으로 간다 (아직 묻지 않은 단계는 누를 수 없다)
