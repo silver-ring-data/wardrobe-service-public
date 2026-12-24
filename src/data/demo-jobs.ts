@@ -90,8 +90,8 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 61, kind: 'question', status: 'done', created_at: ago(10), updated_at: ago(4), input: { parent_id: 27, question: '날이 추우면 뭘 더 걸치면 좋을까요?' },
       result: { answer: '{{106}}을 더하시면 출근 차림이 단정하게 유지돼요.', points: ['허리선이 보이는 길이라 와이드 팬츠와 비율이 맞아요', '{{90}}처럼 금장 단추가 있는 크롭도 잘 어울려요', '실내에서는 벗어 어깨에 두르셔도 좋아요'], item_ids: [106, 90] } }),
     // 내 코디 평가의 답: 잘된 점 · 개선할 점 · 그 외
-    job({ id: 68, kind: 'question', status: 'done', created_at: ago(14), updated_at: ago(13), input: { mode: 'critique', item_ids: [13, 1, 3], question: '궁금한 점: 전체 조화' },
-      result: { answer: '단정하고 안정적인 조합이에요.', review: { good: ['{{13}}와 {{1}}의 흑백 대비가 또렷해요'], improve: ['{{3}} 대신 낮은 굽을 신으면 롱스커트의 무게가 덜해요'], etc: ['출근이나 전시회처럼 차분한 자리에 잘 맞아요'] }, item_ids: [13, 1] } }),
+    job({ id: 68, kind: 'question', status: 'done', created_at: ago(14), updated_at: ago(13), input: { mode: 'critique', item_ids: [13, 1, 3], question: '이 옷이 어울리는지: 신발', ask: { kind: 'fit', item_ids: [3] } },
+      result: { answer: '단정하고 안정적인 조합이에요.', review: { good: ['{{13}}와 {{1}}의 흑백 대비가 또렷해요'], improve: ['{{3}} 대신 낮은 굽을 신으면 롱스커트의 무게가 덜해요'], etc: ['출근이나 전시회처럼 차분한 자리에 잘 맞아요'] }, picks: [{ id: 89, why: '굽이 낮고 금장이 있어 롱스커트와 단정하게 맞아요' }, { id: -1004, why: '토프색이라 흑백 대비가 한결 부드러워져요' }], item_ids: [13, 1, 89, -1004] } }),
     // 착용컷 비교: 이미 찍은 착용컷 두 장 (사진은 images와 같은 순서의 srcs)
     job({ id: 69, kind: 'question', status: 'done', created_at: ago(12), updated_at: ago(11), srcs: [local('demo/recent-duffle.jpg'), local('demo/recent-khaki.jpg'), local('demo/look-mustang.jpg')],
       input: { mode: 'shots', question: '토요일 전시회에 입을 거예요. 오래 걸어요', shots: [{ title: '더플코트 산책 코디', item_ids: [13, 1, 3] }, { title: '카키 재킷 전시회 코디', item_ids: [106, 90] }, { title: '무스탕 겨울 코디', item_ids: [-1024, -1044, 37] }] },

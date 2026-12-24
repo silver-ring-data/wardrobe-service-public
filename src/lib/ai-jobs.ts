@@ -19,6 +19,7 @@ import { defaultStylist } from '@/lib/customer-card';
 import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 import { cleanFits, type Fit } from '@/lib/fits';
+import { cleanCritiquePicks, type CritiqueAsk, type CritiquePick } from '@/lib/critique-ask';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
 //   옷 수선은 같은 pressing에 mode: 'repair'(진열된 옷의 상품컷 다시 만들기, input에 고칠 점 memo와 지금 상품컷 current·분류를 담는다)
@@ -648,8 +649,8 @@ export function cleanCompare(raw: unknown, owned: Item[], count: number, broken:
  * 상담 화면이 답 아래에 제안 카드로 보이고, 구매 상담 · 예시 옷으로 착용컷 · 코디 추천으로 잇는다
  */
 export type Suggest = { slot: string; name: string; why: string };
-export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; checkup?: CheckupReview; suggest?: Suggest[] };
-/** 내 코디 평가(input.mode = 'critique')의 잘된 점 · 개선할 점 · 그 외. 이때 points는 없다 */
+export type QuestionResult = { answer: string; points?: string[]; item_ids: number[]; review?: CritiqueReview; picks?: CritiquePick[]; checkup?: CheckupReview; suggest?: Suggest[] };
+/** 내 코디 평가(input.mode = 'critique')의 잘된 점 · 개선할 점 · 그 외. 이때 points는 없다. picks는 코디에 넣자고 권한 내 옷이다(src/lib/critique-ask.ts) */
 export type CritiqueReview = { good: string[]; improve: string[]; etc: string[] };
 /**
  * 옷장 점검(input.mode = 'checkup')의 잘 입으신 옷 · 쉬고 있는 옷 · 비어 있는 자리. 이때 points는 없다.
@@ -657,7 +658,8 @@ export type CritiqueReview = { good: string[]; improve: string[]; etc: string[] 
  */
 export type CheckupReview = { worn: string[]; idle: string[]; gaps: { want: string; why: string }[] };
 
-export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
+/** critique: 코디 평가면 평가한 옷과 주인이 고른 물음 (권한 옷을 거르는 데 쓴다) */
+export function cleanQuestion(raw: unknown, owned: Item[], critique?: { worn: number[]; ask?: CritiqueAsk }): QuestionResult {
   const o = (raw ?? {}) as Record<string, unknown>;
   const ids = new Set(owned.filter(it => it.prepared).map(it => it.id));
   const answer = keepMarks(str(o.answer, 400), ids);
@@ -672,13 +674,14 @@ export function cleanQuestion(raw: unknown, owned: Item[]): QuestionResult {
     gaps: (Array.isArray(ck?.gaps) ? ck.gaps : []).map(g => (g ?? {}) as Record<string, unknown>)
       .map(g => ({ want: str(g.want, 40), why: keepMarks(str(g.why, 200), ids) })).filter(g => g.want).slice(0, 3),
   };
+  const picks = critique ? cleanCritiquePicks(o.picks, owned.filter(it => ids.has(it.id)), critique.worn, critique.ask).map(p => ({ ...p, why: keepMarks(p.why, ids) })) : [];
   const said = [...review.good, ...review.improve, ...review.etc, ...checkup.worn, ...checkup.idle, ...checkup.gaps.map(g => g.why)];
   const item_ids = [...new Set([...(Array.isArray(o.item_ids) ? o.item_ids : []).map(Number), ...[answer, ...points, ...said].flatMap(markedIds)].filter(id => ids.has(id)))].slice(0, 8);
   const hasReview = review.good.length + review.improve.length + review.etc.length > 0;
   const hasCheckup = checkup.worn.length + checkup.idle.length + checkup.gaps.length > 0;
   const suggest = (Array.isArray(o.suggest) ? o.suggest : []).map(g => (g ?? {}) as Record<string, unknown>)
     .map(g => ({ slot: str(g.slot, 12) || '소품', name: str(g.name, 40), why: keepMarks(str(g.why, 160), ids) })).filter(g => g.name).slice(0, 3);
-  return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(hasCheckup ? { checkup } : {}), ...(suggest.length ? { suggest } : {}) };
+  return { answer, ...(points.length ? { points } : {}), item_ids, ...(hasReview ? { review } : {}), ...(picks.length ? { picks } : {}), ...(hasCheckup ? { checkup } : {}), ...(suggest.length ? { suggest } : {}) };
 }
 
 /** 한 번에 비교하는 착용컷 수 */
