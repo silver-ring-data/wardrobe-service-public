@@ -211,15 +211,17 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
 /* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* 색 조합 서식 (TintForm): 테마 탭 아래 흰 면에 견본을 다섯 칸씩 세 줄로 */
-.tint-grid { display: grid; grid-template-columns: repeat(5, 92px); gap: 10px; padding: 14px; border: 1px solid var(--line); background: var(--white); }
+/* 색 조합 서식 (TintForm): 중심 색 탭 아래 흰 면에 세 줄, 줄마다 이름과 견본 세 개 */
+.tint-form .attr-tabs { justify-content: space-between; gap: 8px; }
+.tint-grid { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); background: var(--white); }
+.tint-row { display: grid; grid-template-columns: 84px repeat(3, 124px); align-items: center; gap: 10px; }
+.tint-row small { font-size: 11.5px; color: var(--muted); }
 .tint-grid button { padding: 4px; border: 1px solid transparent; border-radius: 4px; background: none; }
 .tint-grid button:hover { border-color: var(--line); }
 .tint-grid button[aria-checked=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 .tints { display: inline-flex; width: 60px; height: 18px; vertical-align: middle; overflow: hidden; border-radius: 3px; box-shadow: 0 0 0 1px var(--line); }
 .tints i { flex: 1; }
 .tint-grid .tints { display: flex; width: 100%; height: 38px; }
-.tint-value { display: inline-flex; align-items: center; gap: 8px; }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
 /* 후보 더하기: 지금 후보의 사진 · 이름, 오른쪽 위 ×로 뺀다 */
 .cand-now { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }

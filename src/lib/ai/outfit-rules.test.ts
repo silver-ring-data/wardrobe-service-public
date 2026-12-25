@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkLook, dropSentences, headOf, moodMix, needsInner, paletteRule, type Piece } from './outfit-rules';
-import { paletteByLabel, paletteLabel, PALETTE_THEMES, PALETTES, type PaletteTheme } from '../palettes';
+import { PALETTE_GROUPS, PALETTES } from '../palettes';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -88,12 +88,9 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
 });
 
-test('팔레트를 고른 때만 규칙을 붙이고, 테마마다 세 색 조합을 셋 이상 둔다', () => {
+test('팔레트를 고른 때만 규칙을 붙이고, 세 색 묶음은 겹치지 않는다', () => {
   assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
-  assert.match(paletteRule('wine-navy-ivory')[0], /클래식 \(버건디 · 네이비 · 아이보리\)/);
-  assert.equal(paletteByLabel('지난 시즌 (퍼플 · 그레이 · 블랙)'), 'purple-gray-black');   // 시즌 이름이 바뀐 예전 전표
-  assert.ok((Object.keys(PALETTE_THEMES) as PaletteTheme[]).every(t => PALETTES.filter(p => p.theme === t).length >= 3));
-  assert.ok(PALETTES.every(p => p.colors.length === 3));
-  assert.ok(PALETTES.every(p => paletteByLabel(paletteLabel(p.key)) === p.key));
+  assert.match(paletteRule('버건디 · 네이비 · 아이보리')[0], /버건디 · 네이비 · 아이보리 조합/);
+  assert.ok(PALETTE_GROUPS.every(g => PALETTES.filter(p => p.group === g).length === 9));
   assert.equal(new Set(PALETTES.map(p => [...p.colors].sort().join())).size, PALETTES.length);
 });

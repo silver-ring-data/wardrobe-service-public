@@ -4,7 +4,7 @@
 import type { Extra } from '../example-items';
 import type { Item, Role } from '../wardrobe';
 import { styleTilt, type StyleKey } from '../styles';
-import { paletteLabel } from '../palettes';
+import { paletteOf } from '../palettes';
 import { outOfMonth, seasonClash } from './rules';
 export { needsInner } from './rules';
 
@@ -28,9 +28,9 @@ export const AVOID_RULE = '- 주인의 스타일 정보에서 avoid(비선호)�
 export const FRESH_RULE = '- 주인이 안 쓰던 옷을 살리고 싶어 한다: 코디마다 unused인 옷(상의 · 하의 · 원피스 · 아우터 · 신발 먼저)을 한 벌 이상 중심에 두고, often인 옷은 되도록 쓰지 않는다. 그래도 어울림이 먼저다. 요청 · 계절 · 날씨 · 취향에 맞는 unused가 없으면 억지로 넣지 말고 reason에 그렇다고 알린다. 안 쓰던 옷이라는 말은 세 코디를 통틀어 한 번만 하고, 안 입었다고 단정하지 않는다';
 /** 주인이 고른 색 조합 (input.palette, src/lib/palettes.ts). 고르지 않았으면 빈 목록 */
 export const paletteRule = (key?: string): string[] => {
-  const label = paletteLabel(key);
+  const label = paletteOf(key)?.key;
   return label ? [
-    `- 팔레트: 주인이 ${label} 조합을 골랐다. 분위기도 이 테마에 가깝게 하되 주인의 요청과 입을 자리가 먼저다. 상의 · 하의 · 원피스 · 아우터는 color가 괄호 안의 색인 옷(예시 옷도 이 색)으로 고르고, 한 코디에 이 가운데 두 색 이상을 쓴다. 남은 한 색은 이너나 소품의 작은 포인트로 써도 된다. 신발 · 가방 · 주얼리 · 소품은 이 색들과 어울리면 된다. 기준 옷은 색이 달라도 그대로 넣는다`,
+    `- 팔레트: 주인이 ${label} 조합을 골랐다. 첫 색이 중심 색이다. 상의 · 하의 · 원피스 · 아우터는 color가 이 색인 옷(예시 옷도 이 색)으로 고르고, 한 코디에 이 가운데 두 색 이상을 쓴다. 남은 한 색은 이너나 소품의 작은 포인트로 써도 된다. 신발 · 가방 · 주얼리 · 소품은 이 색들과 어울리면 된다. 기준 옷은 색이 달라도 그대로 넣는다`,
     '- 세 코디는 같은 팔레트 안에서 색을 두는 자리와 조합을 바꿔 서로 다르게 만든다',
     '- 맞는 색의 옷이 모자라면 계절 · 구성 · 분위기를 어기면서 색을 맞추지 않는다. 그 자리는 가장 잘 어울리는 다른 색으로 채우고, reason에 어느 자리가 고른 색이 아닌지 짧게 알린다',
   ] : [];

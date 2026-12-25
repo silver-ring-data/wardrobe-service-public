@@ -40,7 +40,7 @@ import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
-import { PALETTE_THEMES, paletteByLabel, paletteLabel, paletteOf } from '@/lib/palettes';
+import { paletteOf } from '@/lib/palettes';
 import { Tints, TintForm } from './TintForm';
 import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
 import { handedIn, lastPast, type Handing } from './handing';
@@ -184,7 +184,7 @@ const QUESTION: Record<StepKind, string> = {
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
   fill: '나머지 자리는 무엇으로 채울까요?',
   base: '꼭 입고 싶은 옷을 옷장에서 Styling room에 담아 오세요. 담아 오시면 이 상담에서 바로 보여 드려요.',
-  tint: '원하시는 색 조합이 있으세요? 테마를 넘겨 보시고 마음에 드는 색을 하나 골라 주세요.',
+  tint: '원하시는 색 조합이 있으세요? 색을 넘겨 보시고 마음에 드는 조합을 하나 골라 주세요.',
   combo: '옷 구성에서 무엇을 바꿀까요?',
   buy: '구매 목적이나 고민되는 점이 있으세요? 적어 주시면 그 점을 중심으로 봐 드릴게요. 가격이나 입을 자리를 함께 적으셔도 돼요.',
   pinfo: '더 알려 주실 정보가 있으세요? 가격 · 예산 같은 추가 정보나 같은 옷의 후기 링크, 비교할 후보를 주시면 함께 봐 드려요.',
@@ -325,7 +325,7 @@ const rawRows = (d: Draft): AskRow[] => ([
   // 넣을 옷은 이름 대신 벌 수만 (옷 사진은 전표의 사진 줄에 보인다)
   ...Object.entries(d.pick).map(([k, a]) => [k === 'look' && d.flow === 'critique' ? '평가할 코디' : PICK_LABEL[k] ?? k, k === 'base' && a?.ids?.length ? `Styling room ${a.ids.length}벌` : a?.label ?? ''] as AskRow),
   d.flow === 'pressing' && d.cands.length > 1 ? ['옷 사진', `${candName(d.cands[0])} · 참고 사진 ${d.cands.length - 1}장`] : d.cands.length > 1 ? ['후보', `${d.cands.length}개 · ${d.cands.map(candName).join(' · ')}`] : [d.flow === 'private' ? '상담할 옷' : d.flow === 'repair' ? '새 사진' : '옷 사진', d.cands[0] ? candName(d.cands[0]) : ''],
-  ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? fillLabel(d.fill) : ''], ['색 조합', d.fill === 'none' ? '' : paletteLabel(d.palette) || (d.flow === 'atelier' && d.tintDone ? '알아서' : '')], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ...etcRow(d), ['점검 목적', d.focus ? (d.focusBy ? `${FOCUS_BY[d.focusBy]} → ` : '') + checkupFocusLabel(d.focus) : ''],
+  ['예시 옷', d.pick.look?.extras?.map(e => e.name).join(' · ') ?? ''], ['채우기', d.fill ? fillLabel(d.fill) : ''], ['색 조합', d.fill === 'none' ? '' : d.palette || (d.flow === 'atelier' && d.tintDone ? '알아서' : '')], ['없는 옷', d.extras?.map(e => `${e.slot} ${e.name}`).join(' · ') ?? ''], ...etcRow(d), ['점검 목적', d.focus ? (d.focusBy ? `${FOCUS_BY[d.focusBy]} → ` : '') + checkupFocusLabel(d.focus) : ''],
   ...buyRows(d.buy),
   ...d.cands.map((c, i): AskRow => [d.cands.length > 1 ? `후보 ${i + 1} 메모` : '옷 메모', d.flow === 'private' ? c.note ?? '' : '']),
   ['고칠 착용컷', d.fixShot?.label ?? ''], ['비교할 착용컷', d.shots?.map(s => s.label).join(' · ') ?? ''],
@@ -444,10 +444,10 @@ function SlipLook({ groups: given, rows: all, pics, shot }: { groups?: SlipGroup
     </section>)}</div>}
   </>;
 }
-/** 전표의 색 조합 값: 테마 이름과 견본 */
+/** 전표의 색 조합 값: 견본만 보이고 색 이름은 읽어 주기에 둔다 (「알아서」는 글자 그대로) */
 const PaletteValue = ({ label }: { label: string }) => {
-  const p = paletteOf(paletteByLabel(label));
-  return p ? <span className="tint-value">{PALETTE_THEMES[p.theme]}<Tints colors={p.colors} /><span className="sr-only">{p.colors.join(' · ')}</span></span> : label;
+  const p = paletteOf(label);
+  return p ? <><Tints colors={p.colors} /><span className="sr-only">{label}</span></> : label;
 };
 /** 새 옷 맡기기에서 프레싱 룸에 전할 메모: 옷 정보를 글로 적은 것과 마지막 물음의 요청 사항을 잇는다 (서버가 300자까지 받는다) */
 const pressMemo = (d: Draft) => [...new Set([d.infoOpt?.memo, d.fillNote].filter(Boolean))].join(' / ').slice(0, 300);
@@ -2549,7 +2549,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const memo = [rows.get('날짜') && `날짜 ${rows.get('날짜')}`, rows.get('메모')].filter(Boolean).join(' · ');
     const keep: Partial<Draft> = sample ? { purpose: 'sample' } : { purpose: 'real', scene: rows.get('행사')?.split(' · ').filter(Boolean) ?? [], place: rows.get('장소'), sceneMemo: memo || undefined, weather: rows.get('날씨'), plans: rows.get('일정')?.split(PLAN_SEP), ...(!rows.get('행사') && !memo ? { sceneSkip: true } : {}) };
     const fillLabel2 = rows.get('채우기') ?? rows.get('나머지');
-    return { keep, fill: FILLS.find(([, l]) => l === fillLabel2)?.[0] ?? OLD_FILLS[fillLabel2 ?? ''], note: rows.get('요청 사항') ?? rows.get('원하는 옷'), palette: paletteByLabel(rows.get('색 조합')) };
+    return { keep, fill: FILLS.find(([, l]) => l === fillLabel2)?.[0] ?? OLD_FILLS[fillLabel2 ?? ''], note: rows.get('요청 사항') ?? rows.get('원하는 옷'), palette: paletteOf(rows.get('색 조합'))?.key };
   };
   /** 코디를 같은 조건으로 다시 추천받는다: 맡길 때의 전표에서 날 · 자리 · 넣을 옷 · 채우기를 되살리고, 받은 코디와 다르게 해 달라고 적어 확인 전표로 간다 */
   const sameAgain = (m: Msg, at: number) => {
@@ -3171,7 +3171,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         </div>
       );
       // 색 조합: 고르지 않으면 스타일리스트가 알아서 고른다
-      case 'tint': return <TintForm init={d.palette} onDone={key => answer(key ? `${PALETTE_THEMES[paletteOf(key)!.theme]} 색 조합으로 맞춰 주세요.` : '색은 알아서 골라 주세요.', x => ({ ...x, palette: key, tintDone: true }))} />;
+      case 'tint': return <TintForm init={d.palette} onDone={key => answer(key ? '이 색 조합으로 맞춰 주세요.' : '색은 알아서 골라 주세요.', x => ({ ...x, palette: key, tintDone: true }))} />;
       // 나머지 자리: 먼저 채울지만 묻고(채우지 않아도 코디가 될 때), 채우기를 고르면 무엇으로 채울지 묻는다
       case 'fill': {
         if (fillNone(d) && !d.fillMore) return <>
