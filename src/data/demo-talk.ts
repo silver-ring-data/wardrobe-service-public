@@ -17,7 +17,7 @@ const FLOWS = {
   versus: { label: '착용컷 비교', room: '101 스타일링 아틀리에', stages: ['비교할 착용컷', '요청 사항'] },
   studio: { label: '착용컷', room: '102 포토 스튜디오', stages: ['옷 구성', '촬영 조건', '요청 사항'] },
   shotfix: { label: '착용컷 수정', room: '102 포토 스튜디오', stages: ['고칠 착용컷', '고칠 점'] },
-  private: { label: '구매 상담', room: '103 프라이빗 상담실', stages: ['옷', '목적 · 고민', '요청 사항'] },
+  private: { label: '구매 상담', room: '103 프라이빗 상담실', stages: ['옷', '목적 · 고민'] },
   checkup: { label: '옷장 점검', room: '103 프라이빗 상담실', stages: ['점검 목적', '요청 사항'] },
   pressing: { label: '옷 추가', room: '100 프레싱 룸', stages: ['옷 사진', '옷 정보', '요청 사항'] },
   repair: { label: '옷 수선', room: '100 프레싱 룸', stages: ['고칠 옷', '고칠 점'] },
@@ -39,12 +39,12 @@ export const greeting = (menu?: Flow) => stylist('어서 오세요. 오늘은 �
 
 /**
  * 일 하나를 맡기기까지의 대화. from: 처음 메뉴(first) · 결과의 버튼을 눌러 이어 온 말.
- * change는 확인 전표를 한 번 고친 말들(고치기 전 전표의 묶음과 함께), what은 전표에 적을 일의 이름
+ * more는 확인 전표에서 후보를 더한 말들(더하기 전 전표의 묶음과 함께), what은 전표에 적을 일의 이름
  */
-export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], groups: Group[], more: { change?: [Group[], Turn[]]; what?: string } = {}): NewMessage[] {
+export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], groups: Group[], { more, what }: { more?: [Group[], Turn[]]; what?: string } = {}): NewMessage[] {
   const f = FLOWS[flow], stages = [...f.stages, '확인'], last = stages.length - 1;
-  const slip = (what: string, gs: Group[], on: '맡기기' | '변경') => stylist(`${f.room}에 ${eul(what)} 맡겨 드릴게요. 이대로 괜찮으세요?`, {
-    rows: gs.flatMap(g => g[1]), groups: gs, step: 'confirm', stages: marks(stages, last), picks: { opts: ['맡기기', '변경'], on: [on] },
+  const slip = (name: string, gs: Group[], on: '맡기기' | '후보 추가') => stylist(`${f.room}에 ${eul(name)} 맡겨 드릴게요. 이대로 괜찮으세요?`, {
+    rows: gs.flatMap(g => g[1]), groups: gs, step: 'confirm', stages: marks(stages, last), picks: { opts: flow === 'private' ? ['맡기기', '후보 추가', '변경'] : ['맡기기', '변경'], on: [on] },
   });
   const talk = (ts: Turn[]) => ts.flatMap(t => [
     stylist(t.ask, { stages: marks(stages, t.stage), ...(t.pick ? { picks: { opts: t.pick[0], on: [t.pick[1]] } } : {}) }), mine(t.me, t.attach),
@@ -54,8 +54,8 @@ export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], gr
     // 물을 단계가 셋 이상 남았을 때만 단계를 미리 알린다
     ...(turns.length && stages.length - turns[0].stage > 2 ? [stylist(`${f.label}${closed(f.label) ? '은' : '는'} ${stages.length}단계로 여쭤볼게요.\n${stages.map((s, k) => `${NO[k]} ${s}`).join(' → ')} 순서예요.`)] : []),
     ...talk(turns),
-    ...(more.change ? [slip(f.label, more.change[0], '변경'), mine('변경할게요.'), ...talk(more.change[1])] : []),
-    slip(more.what ?? f.label, groups, '맡기기'),
+    ...(more ? [slip(f.label, more[0], '후보 추가'), mine('다른 후보도 있어요.'), ...talk(more[1])] : []),
+    slip(what ?? f.label, groups, '맡기기'),
   ];
 }
 
@@ -122,22 +122,21 @@ export const askCheckup = (said: string) => hand('checkup', 'first', [
   note(1, '프라이빗 상담실에 요청하실 점이 있으세요?', said),
 ], [['점검 목적', [['점검 목적', '쓰임별 점검 → 출근 · 일']]], noteGroup(said)]);
 
-/** 구매 상담. 옷이 둘이면 확인 전표에서 후보를 더한다 */
-export function askBuy(cands: { name: string; src: string }[], why: [string, string], worry: [string, string], said: string): NewMessage[] {
+/** 구매 상담. said는 목적 · 고민에 적은 글. 옷이 둘이면 확인 전표에서 후보를 더한다 */
+export function askBuy(cands: { name: string; src: string }[], said: string): NewMessage[] {
   const photo = (c: { name: string; src: string }): Attach[] => [{ kind: 'photo', label: c.name, src: c.src }];
-  const wants: Group = ['목적 · 고민', [['구매 목적', why[0]], ['걸리는 점', worry[0]]]];
+  const wants: Group = ['목적 · 고민', [['목적 · 고민', said]]];
   const turns: Turn[] = [
-    { stage: 0, ask: '어떤 옷인지 사진이나 링크로 보여 주세요.', pick: [['사진', '링크'], '사진'], me: '', attach: photo(cands[0]) },
-    { stage: 1, ask: '어떤 이유로 사려고 하세요? 이유에 맞는지부터 봐 드릴게요. 목록에 없으면 「다른 이유」로 적어 주세요.', pick: [['없는 옷이라서', '있는 옷을 바꾸려고', '입을 자리가 있어서', '마음에 들어서', '다른 이유', '딱히 없어요'], why[0]], me: why[1] },
-    { stage: 1, ask: '어떤 점이 고민되세요? 고르신 점을 중심으로 봐 드릴게요. 여러 개 고르셔도 돼요. 목록에 없으면 「다른 이유」로 적어 주세요.', pick: [['가격', '비슷한 옷이 있어서', '체형에 맞을지', '품질 · 소재', '코디하기 어려울지', '다른 이유', '딱히 없어요'], worry[0]], me: worry[1] },
-    note(2, '프라이빗 상담실에 요청하실 점이 있으세요? 입을 자리나 옷 정보, 지금 상황을 적어 주셔도 돼요.', said),
+    { stage: 0, ask: '어떤 옷인지 사진이나 링크로 보여 주세요. 여러 벌을 견주시려면 한 번에 붙이셔도 돼요.', pick: [['사진', '링크'], '사진'], me: '', attach: photo(cands[0]) },
+    { stage: 1, ask: '구매 목적이나 고민되는 점이 있으세요? 적어 주시면 그 점을 중심으로 봐 드릴게요. 가격이나 입을 자리를 함께 적으셔도 돼요.', pick: [['따로 없어요', '직접 적을게요'], '직접 적을게요'], me: said },
   ];
-  const one: Group[] = [['옷', [['상담할 옷', cands[0].name]]], wants, noteGroup(said)];
+  const one: Group[] = [['옷', [['상담할 옷', cands[0].name]]], wants];
   if (cands.length < 2) return hand('private', 'first', turns, one);
-  return hand('private', 'first', turns, [['옷', [['후보', `${cands.length}개 · ${cands.map(c => c.name).join(' · ')}`]]], wants, noteGroup(said)], {
-    what: `구매 상담(후보 ${cands.length}개 비교)`, change: [one, [
-      { stage: 3, ask: '무엇을 바꾸거나 더할까요?', pick: [['상담할 옷', '구매 목적', '걸리는 점', '요청 사항', '후보 추가', '추가 정보 적기', '참고 링크 추가', '변경 없음'], '후보 추가'], me: '다른 후보도 있어요.' },
-      ...cands.slice(1).map((c): Turn => ({ stage: 2, ask: '함께 견줄 후보도 사진이나 링크로 보여 주세요. 최대 10개까지 받을게요.', pick: [['사진', '링크', '건너뛰기'], '사진'], me: '', attach: photo(c) })),
+  const board = (n: number) => ['사진', '링크', n > 1 ? `${n}벌 비교하기` : '이 옷만 상담하기'], ask = '견줄 옷을 더하거나 빼 주세요. 10개까지 함께 봐 드릴게요.';
+  return hand('private', 'first', turns, [['옷', [['후보', `${cands.length}개 · ${cands.map(c => c.name).join(' · ')}`]]], wants], {
+    what: `구매 상담(후보 ${cands.length}개 비교)`, more: [one, [
+      ...cands.slice(1).map((c, k): Turn => ({ stage: 0, ask, pick: [board(k + 1), '사진'], me: '', attach: photo(c) })),
+      { stage: 0, ask, pick: [board(cands.length), `${cands.length}벌 비교하기`], me: `${cands.length}벌을 비교해 주세요.` },
     ]],
   });
 }
