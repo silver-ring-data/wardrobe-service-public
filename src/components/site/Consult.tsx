@@ -281,7 +281,7 @@ function SceneForm({ day: asked, plan, memo = '', onDone }: { day?: string; plan
 /** date · plans · place · sceneMemo · weather: 입을 날 · 고른 달력 일정 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** askDay · askPlan · askMemo: 갤러리 달력에서 정해 온 날 · 옷을 맞출 일정과 그 룩을 고른 이유. 「자리」 물음에 미리 채워 둔다 */
 /** want: 추천받은 찾는 옷의 이름(구매 상담), baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; ask?: CritiqueAsk; askOn?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean; pics?: (Attach & { at?: StepKind })[] };
+type Draft = { flow: FlowKey; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; heldOn?: number[]; ask?: CritiqueAsk; askOn?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean; pics?: (Attach & { at?: StepKind })[] };
 /** 구매 상담에 함께 올리는 참고 사진 수 (서버의 REF_PHOTO_MAX와 같다). Draft의 pics에 어느 물음(at)에서 붙였는지와 함께 둔다 */
 const PICS_MAX = 4;
 /** 고른 착용컷: 상담에서 받은 의뢰(job) 또는 갤러리의 코디(look) */
@@ -1490,7 +1490,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (k === 'source' && d.want) return `「${d.want}」 같은 옷을 찾으셨나요? 그 상품의 사진이나 링크를 보내 주시면 구매할지 말지 함께 봐 드릴게요.`;
     if (k === 'look' && d.lookVia === 'book') return '갤러리에서 코디를 골라 주세요.';
     if (k === 'look' && d.lookVia === 'make') return '코디를 어떻게 만들까요? 직접 맞추시거나 스타일리스트에게 추천받으실 수 있어요.';
-    if ((k === 'source' || k === 'cand') && d.heldPick) return '찜해 두신 것 중에 상담받고 싶은 것을 골라 주세요.';
+    if ((k === 'source' || k === 'cand') && d.heldPick) return '찜해 두신 것 중에 상담받고 싶은 것을 골라 주세요. 여러 벌을 고르셔도 돼요.';
     if (k === 'look' && d.lookVia === 'own') return '옷장에서 Styling room에 옷을 담아 오시면 이 상담에서 바로 보여 드려요. 다 맞추시면 아래 버튼을 눌러 주세요.';
     if (k === 'look' && d.flow === 'critique') return '어떤 코디를 봐 드릴까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요.';
     if (k === 'source' && d.flow === 'pressing') return '어떤 옷을 옷장에 걸어 드릴까요?';
@@ -2109,7 +2109,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     // 그 물음에서 붙인 참고 사진도 함께 비운다 (다시 답하면 두 번 담기지 않게)
     const x = was.pics?.some(p => p.at === k) ? { ...was, pics: was.pics.filter(p => p.at !== k) } : was;
     // 찜한 옷 목록에서 돌아가면 목록만 닫고 사진 · 링크 고르기로 간다 (받아 둔 후보는 그대로 둔다)
-    if ((k === 'source' || k === 'cand') && x.heldPick) return { ...x, heldPick: false };
+    if ((k === 'source' || k === 'cand') && x.heldPick) return { ...x, heldPick: false, heldOn: undefined };
     if (k === 'purpose') return { ...x, purpose: undefined };
     if (k === 'buy') return { ...x, buy: undefined };
     if (k === 'scene') return { ...x, scene: [], date: undefined, plans: undefined, place: undefined, sceneMemo: undefined, weather: undefined, sceneSkip: false };
@@ -3070,11 +3070,17 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         const candDone = step === 'cand' && <button type="button" className="strong" onClick={() => answer(d.cands.length > 1 ? `${d.cands.length}벌을 비교해 주세요.` : '이 옷만 봐 주세요.', x => x)}>{d.cands.length > 1 ? `${d.cands.length}벌 비교하기` : '이 옷만 상담하기'}</button>;
         return live || rehearsal ? <>
         {/* 사진 · 링크는 쓰는 중인 내 말풍선에 붙여 보낸다. 찜한 옷에서 고르기는 다음 말풍선에서 고른다 */}
-        {d.heldPick ? <>
-          {heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => (
-            <button key={h.id} type="button" className="held-pick" title={h.name} onClick={() => { const a: Attach = { kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }; answer(`찜한 옷 「${short(h.name)}」이에요.`, x => addCands({ ...x, heldPick: false }, [a], step), [a]); }}>
-              {(items[h.id]?.img ?? h.src) && <img src={items[h.id]?.img ?? h.src} alt="" />}{short(h.name)}</button>))}
-        </> : <>
+        {d.heldPick ? (() => {
+          // 여러 벌을 한 번에 고른다 (2026-12-25 주인). 두 벌부터는 후보 비교가 된다
+          const on = d.heldOn ?? [], left = CAND_MAX - d.cands.length;
+          const picked = heldItems.filter(h => on.includes(h.id)).map((h): Attach => ({ kind: 'item', id: h.id, label: h.name, src: items[h.id]?.img ?? h.src }));
+          return <div className="base-form">
+            <div className="book-pick">{heldItems.filter(h => !d.cands.some(c => c.id === h.id)).map(h => { const src = items[h.id]?.img ?? h.src; return (
+              <button key={h.id} type="button" title={h.name} aria-pressed={on.includes(h.id)} disabled={!on.includes(h.id) && on.length >= left}
+                onClick={() => patchDraft(x => ({ ...x, heldOn: on.includes(h.id) ? on.filter(k => k !== h.id) : [...on, h.id] }))}>{src ? <img src={src} alt="" /> : <span />}<small>{h.name}</small></button>); })}</div>
+            <span className="base-done"><button type="button" className="strong" disabled={!picked.length} onClick={() => answer(picked.length > 1 ? `찜한 옷 ${picked.length}벌이에요.` : `찜한 옷 「${short(picked[0].label)}」이에요.`, x => addCands({ ...x, heldPick: false, heldOn: undefined }, picked, step), picked)}>{picked.length ? `${picked.length}벌 고르기` : '옷을 골라 주세요'}</button></span>
+          </div>;
+        })() : <>
           {/* 매장 안내: 올릴 사진이 없어도 새로 산 예시 옷으로 해 본다 */}
           {fresh && d.flow === 'pressing' && !d.cands.length && !wardrobe.some(w => w.id === fresh.id) && <button type="button" className="tour-sample" onClick={() => { const a: Attach = { kind: 'photo', label: fresh.name, src: fresh.src }; answer(`새로 산 ${fresh.name}예요.`, x => ({ ...x, cands: [a] }), [a]); }}>예시 · {fresh.name}</button>}
           {candNow}

@@ -212,9 +212,6 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
-/* 찜한 옷에서 고르기: 상품컷 작은 사진 + 이름 */
-.consult-final .quick > button.held-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; }
-.held-pick img { width: 28px; height: 28px; object-fit: contain; background: var(--paper); }
 /* 후보 더하기: 지금 후보의 사진 · 이름, 오른쪽 위 ×로 뺀다 */
 .cand-now { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
 .cand-one { position: relative; display: grid; gap: 4px; width: 84px; font-size: 11px; color: var(--muted); }
