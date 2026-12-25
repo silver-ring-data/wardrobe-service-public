@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkLook, dropSentences, headOf, moodMix, needsInner, paletteRule, type Piece } from './outfit-rules';
-import { paletteByLabel, paletteLabel, PALETTES, palettesFor } from '../palettes';
+import { paletteByLabel, paletteLabel, PALETTE_THEMES, PALETTES, type PaletteTheme } from '../palettes';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -88,16 +88,12 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
 });
 
-test('팔레트를 고른 때만 규칙을 붙이고, 한 벌이 되는 조합만 권한다', () => {
+test('팔레트를 고른 때만 규칙을 붙이고, 테마마다 세 색 조합을 셋 이상 둔다', () => {
   assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
-  assert.match(paletteRule('wine-black')[0], /클래식 \(버건디 · 블랙\)/);
-  const w = (id: number, seg: 'top' | 'bottom' | 'heels', color: string, season = '사계절') => ({ id, seg, name: '', option: '', attrs: { color, season } });
-  const closet = [w(1, 'top', '아이보리'), w(2, 'bottom', '블랙'), w(3, 'top', '버건디'), w(4, 'bottom', '네이비', '여름'), w(5, 'heels', '핑크')];
-  const keys = (o: Parameters<typeof palettesFor>[1]) => palettesFor(closet, o).flatMap(g => g.list.map(x => x.key)).sort();
-  assert.deepEqual(keys({ month: 12 }), ['wine-black']);                    // 여름 하의(네이비)와 신발의 핑크는 세지 않는다
-  assert.equal(keys({ month: 7 }).length, 2);                               // 클래식 셋이 맞아도 한 테마에 두 개까지
-  assert.deepEqual(keys({ month: 12, chosen: [1] }), []);                   // 넣을 옷의 색으로 한 벌이 되는 조합이 없다
-  assert.deepEqual(keys({ month: 12, picked: 'pink-ivory' }), ['pink-ivory', 'wine-black']);
+  assert.match(paletteRule('wine-navy-ivory')[0], /클래식 \(버건디 · 네이비 · 아이보리\)/);
+  assert.equal(paletteByLabel('지난 시즌 (퍼플 · 그레이 · 블랙)'), 'purple-gray-black');   // 시즌 이름이 바뀐 예전 전표
+  assert.ok((Object.keys(PALETTE_THEMES) as PaletteTheme[]).every(t => PALETTES.filter(p => p.theme === t).length >= 3));
+  assert.ok(PALETTES.every(p => p.colors.length === 3));
   assert.ok(PALETTES.every(p => paletteByLabel(paletteLabel(p.key)) === p.key));
   assert.equal(new Set(PALETTES.map(p => [...p.colors].sort().join())).size, PALETTES.length);
 });

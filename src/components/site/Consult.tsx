@@ -40,7 +40,7 @@ import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
-import { PALETTE_THEMES, paletteByLabel, paletteLabel, paletteOf, palettesFor } from '@/lib/palettes';
+import { PALETTE_THEMES, paletteByLabel, paletteLabel, paletteOf, PALETTES, type PaletteTheme } from '@/lib/palettes';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
 import { handedIn, lastPast, type Handing } from './handing';
@@ -3121,16 +3121,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         // 답은 옷 이름을 늘어놓지 않고 Styling room 배치를 그대로 붙인다 (없는 옷은 배치 아래 딱지)
         const room = chosen.length ? [{ kind: 'look' as const, label: 'Styling room', ids: chosen, extras: d.extras }] : undefined;
         const tone = d.palette ? ' 색은 고른 팔레트로 맞춰 주세요.' : '';
-        const tints = palettesFor(wardrobe.filter(w => !isCandidateId(w.id) || chosen.includes(w.id)), { chosen, month: Number((d.date ?? todayKst()).slice(5, 7)), picked: d.palette });
         const done = () => answer((!has ? '넣을 옷은 없어요.' : room ? 'Styling room에 담은 옷을 넣어 주세요.' : `넣을 옷: ${(d.extras ?? []).map(e => `${e.name}(없는 옷)`).join(' · ') || d.pick.base?.label}`) + tone,
           x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length }), room);
         return <div className="base-form">
           {/* 옷은 옷장에서 Styling room에 담는다. 말풍선에는 옷장에서 고르기와 곁칸 열기만 */}
           <span className="base-dock"><button type="button" onClick={goWardrobe}>옷장에서 고르기</button>{!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
-          {/* 색 조합: 테마마다 넣을 옷 · 입을 달 · 옷장에 맞는 것만 보인다. 색 이름은 적지 않고 읽어 주기에만 둔다 */}
+          {/* 색 조합: 테마마다 모두 보인다. 색 이름은 적지 않고 읽어 주기에만 둔다 */}
           <div className="palette-pick" role="group" aria-label="원하는 색 조합">
             <button type="button" aria-pressed={!d.palette} onClick={() => patchDraft(x => ({ ...x, palette: undefined }))}>알아서 골라 주세요</button>
-            {tints.map(({ theme, list }) => <div key={theme}><small>{PALETTE_THEMES[theme]}</small>{list.map(p => <button key={p.key} type="button" title={p.colors.join(' · ')} aria-label={paletteLabel(p.key)} aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
+            {(Object.keys(PALETTE_THEMES) as PaletteTheme[]).map(theme => <div key={theme}><small>{PALETTE_THEMES[theme]}</small>{PALETTES.filter(p => p.theme === theme).map(p => <button key={p.key} type="button" title={p.colors.join(' · ')} aria-label={paletteLabel(p.key)} aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
               <Tints colors={p.colors} />
             </button>)}</div>)}
           </div>
