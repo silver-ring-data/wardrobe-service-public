@@ -184,7 +184,7 @@ const QUESTION: Record<StepKind, string> = {
   more: '사이즈표나 다른 각도에서 찍은 사진을 붙여 주세요. 첫 사진으로 상품컷을 만들고, 나머지는 정보를 채우는 데 참고할게요. 4장까지 받을게요.',
   fill: '나머지 자리는 무엇으로 채울까요?',
   base: '꼭 입고 싶은 옷을 옷장에서 Styling room에 담아 오세요. 담아 오시면 이 상담에서 바로 보여 드려요.',
-  tint: '원하시는 색 조합이 있으세요? 색을 넘겨 보시고 마음에 드는 조합을 하나 골라 주세요.',
+  tint: '원하시는 색 조합이 있으세요?',
   combo: '옷 구성에서 무엇을 바꿀까요?',
   buy: '구매 목적이나 고민되는 점이 있으세요? 적어 주시면 그 점을 중심으로 봐 드릴게요. 가격이나 입을 자리를 함께 적으셔도 돼요.',
   pinfo: '더 알려 주실 정보가 있으세요? 가격 · 예산 같은 추가 정보나 같은 옷의 후기 링크, 비교할 후보를 주시면 함께 봐 드려요.',
@@ -283,9 +283,9 @@ function SceneForm({ day: asked, plan, memo = '', onDone }: { day?: string; plan
 /** fill: 나머지 자리 채우기 (코디 추천 기본 옷장에서, 착용컷 기본 고른 옷으로만, src/lib/example-items.ts) */
 /** date · plans · place · sceneMemo · weather: 입을 날 · 고른 달력 일정 · 장소 · 메모와 앱이 찾은 그날 날씨 (코디 추천) */
 /** askDay · askPlan · askMemo: 갤러리 달력에서 정해 온 날 · 옷을 맞출 일정과 그 룩을 고른 이유. 「자리」 물음에 미리 채워 둔다 */
-/** palette: 코디 추천에서 고른 색 조합의 key (src/lib/palettes.ts). 없으면 스타일리스트가 알아서 고른다. tintDone: 색 조합 물음에 답함 */
+/** palette: 코디 추천에서 고른 색 조합의 key (src/lib/palettes.ts). 없으면 스타일리스트가 알아서 고른다. tintMore: 「예」를 눌러 견본을 보는 중 · tintDone: 색 조합 물음에 답함 */
 /** want: 추천받은 찾는 옷의 이름(구매 상담), baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
-type Draft = { flow: FlowKey; palette?: string; tintDone?: boolean; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; heldOn?: number[]; ask?: CritiqueAsk; askOn?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean; pics?: (Attach & { at?: StepKind })[] };
+type Draft = { flow: FlowKey; palette?: string; tintMore?: boolean; tintDone?: boolean; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; heldOn?: number[]; ask?: CritiqueAsk; askOn?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean; pics?: (Attach & { at?: StepKind })[] };
 /** 구매 상담에 함께 올리는 참고 사진 수 (서버의 REF_PHOTO_MAX와 같다). Draft의 pics에 어느 물음(at)에서 붙였는지와 함께 둔다 */
 const PICS_MAX = 4;
 /** 고른 착용컷: 상담에서 받은 의뢰(job) 또는 갤러리의 코디(look) */
@@ -1494,6 +1494,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         ? '나머지 자리는 무엇으로 채울까요? 「안 입던 옷」은 갤러리에도 최근 추천에도 없던 옷부터 골라 드리고, 「없는 옷」은 옷장에 없는 옷을 글자로 제안해 드려요.'
         : '나머지 자리는 무엇으로 채울까요? 「없는 옷」은 옷장에 없는 옷을 예시로 입혀 드려요.';
     }
+    if (k === 'tint' && d.tintMore) return '색을 넘겨 보시고 마음에 드는 조합을 하나 골라 주세요.';
     if (d.flow === 'shotfix' && k === 'note') return '어떤 점을 고쳐 드릴까요? 고칠 점만 반영하고 자세 · 배경 · 옷은 그대로 둘게요.';
     if (k === 'pinfo' && (d.product || d.refs?.length || d.cands.length > 1)) return '더 넣으실 정보가 있으세요?';
     if (k === 'focus' && d.focusBy) return d.focusBy === 'season' ? '어느 계절에 입을 옷을 살펴볼까요?' : '어떤 자리에 입을 옷을 살펴볼까요?';
@@ -2132,7 +2133,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (k === 'shots') return { ...x, shotsDone: false };
     if (k === 'fill') return { ...x, fill: undefined, fillMore: undefined };
     // 고른 색은 남겨 두어 서식에 다시 보인다
-    if (k === 'tint') return { ...x, tintDone: false };
+    if (k === 'tint') return { ...x, tintMore: false, tintDone: false };
     if (k === 'shot') return { ...x, shot: undefined, shotOpt: undefined };
     if (k === 'etc') return { ...x, etcDone: false, fillNote: undefined, ask: undefined, askOn: undefined };
     if (k === 'focus') return { ...x, focus: undefined, focusBy: undefined };
@@ -2629,7 +2630,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     : got?.type === 'product' ? (got.applied || got.repair ? 'start' : 'made') : got?.type === 'look' ? 'look' : got?.type === 'photo' ? 'photo'
     : tourDept === 'pressing' ? 'adding' : tourDept === 'atelier' ? 'styling' : tourDept === 'studio' ? 'shooting' : 'start';
   const tourBusy = !tourFlow && !!lastJob && !got, tourDay = got?.type === 'photo' && !!lastJob && !!wearDay(lastJob), tourBrowse = talk.draft?.purpose === 'sample';
-  const tourAsk = step === 'fill' && talk.draft && !(fillNone(talk.draft) && !talk.draft.fillMore) ? 'fillMore' : step;
+  const tourAsk = step === 'fill' && talk.draft && !(fillNone(talk.draft) && !talk.draft.fillMore) ? 'fillMore' : step === 'tint' && talk.draft?.tintMore ? 'tintMore' : step;
   useEffect(() => { if (touring) tellTour({ step: tourStep, busy: tourBusy, day: tourDay, ask: tourAsk, browse: tourBrowse }); }, [touring, tourStep, tourBusy, tourDay, tourAsk, tourBrowse]);
   /** 처음 온 손님에게는 리허설이라는 말 대신 예시라고 적는다 */
   const shownResult = (r: Result): Result => (tour ? JSON.parse(JSON.stringify(r).replaceAll('리허설', '예시')) : r);
@@ -3170,8 +3171,13 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           {skip}
         </div>
       );
-      // 색 조합: 고르지 않으면 스타일리스트가 알아서 고른다
-      case 'tint': return <TintForm init={d.palette} onDone={key => answer(key ? '이 색 조합으로 맞춰 주세요.' : '색은 알아서 골라 주세요.', x => ({ ...x, palette: key, tintDone: true }))} />;
+      // 색 조합: 먼저 원하는 색이 있는지만 묻고, 「예」면 다음 말풍선에 견본을 보인다. 없으면 스타일리스트가 알아서 고른다
+      case 'tint': return d.tintMore
+        ? <TintForm init={d.palette} onDone={key => answer('이 색 조합으로 맞춰 주세요.', x => ({ ...x, palette: key, tintDone: true }))} />
+        : <>
+          <button type="button" onClick={() => answer('예', x => ({ ...x, tintMore: true }))}>예</button>
+          <button type="button" onClick={() => answer('색은 알아서 골라 주세요.', x => ({ ...x, palette: undefined, tintDone: true }))}>알아서 골라 주세요</button>
+        </>;
       // 나머지 자리: 먼저 채울지만 묻고(채우지 않아도 코디가 될 때), 채우기를 고르면 무엇으로 채울지 묻는다
       case 'fill': {
         if (fillNone(d) && !d.fillMore) return <>

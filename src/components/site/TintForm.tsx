@@ -9,8 +9,8 @@ export const Tints = ({ colors }: { colors: readonly string[] }) => (
   <span className="tints" aria-hidden="true">{colors.map(c => <i key={c} style={{ background: (COLOR_SWATCH as Record<string, string>)[c] }} />)}</span>
 );
 
-/** onDone에 고른 key를 넘긴다. 알아서 골라 달라고 하면 비운다 */
-export function TintForm({ init, onDone }: { init?: string; onDone: (key?: string) => void }) {
+/** onDone에 고른 key를 넘긴다 */
+export function TintForm({ init, onDone }: { init?: string; onDone: (key: string) => void }) {
   const [tab, setTab] = useState<PaletteGroup>(paletteOf(init)?.group ?? PALETTE_GROUPS[0]);
   const [sel, setSel] = useState(init);
   return (
@@ -29,8 +29,7 @@ export function TintForm({ init, onDone }: { init?: string; onDone: (key?: strin
         ))}
       </div>
       <span className="base-done">
-        <button type="button" className="strong" disabled={!sel} onClick={() => onDone(sel)}>이 색으로 할게요</button>
-        <button type="button" onClick={() => onDone()}>알아서 골라 주세요</button>
+        <button type="button" className="strong" disabled={!sel} onClick={() => sel && onDone(sel)}>이 색으로 할게요</button>
       </span>
     </div>
   );
