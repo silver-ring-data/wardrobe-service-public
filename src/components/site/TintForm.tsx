@@ -1,5 +1,5 @@
 'use client';
-// 코디 추천의 색 조합 서식: 위에 중심 색 탭, 아래 그 색의 조합을 세 줄로 나눠 세 개씩. 색 이름은 적지 않고 읽어 주기와 마우스를 올릴 때만 둔다.
+// 코디 추천의 색 조합 서식: 위에 중심 색 탭(색 동그라미), 아래 그 색의 조합을 세 줄로 나눠 네 개씩. 색 이름은 적지 않고 읽어 주기와 마우스를 올릴 때만 둔다.
 import { useState } from 'react';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import { PALETTE_GROUPS, PALETTE_ROWS, paletteOf, PALETTES, type PaletteGroup } from '@/lib/palettes';
@@ -15,8 +15,8 @@ export function TintForm({ init, onDone }: { init?: string; onDone: (key?: strin
   const [sel, setSel] = useState(init);
   return (
     <div className="base-form tint-form">
-      <div className="attr-tabs" role="tablist" aria-label="중심 색">
-        {PALETTE_GROUPS.map(k => <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>{k}</button>)}
+      <div className="tint-tabs" role="tablist" aria-label="중심 색">
+        {PALETTE_GROUPS.map(k => <button key={k} type="button" role="tab" aria-selected={tab === k} aria-label={k} title={k} onClick={() => setTab(k)}><i style={{ background: COLOR_SWATCH[k === '데님' ? '중청' : k] }} /></button>)}
       </div>
       <div className="tint-grid" role="radiogroup" aria-label={`${tab} 색 조합`}>
         {PALETTE_ROWS.map(row => (

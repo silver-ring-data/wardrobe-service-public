@@ -88,9 +88,9 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
 });
 
-test('팔레트를 고른 때만 규칙을 붙이고, 세 색 묶음은 겹치지 않는다', () => {
+test('팔레트를 고른 때만 규칙을 붙이고, 한 탭 안에서 세 색 묶음은 겹치지 않는다', () => {
   assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
   assert.match(paletteRule('버건디 · 네이비 · 아이보리')[0], /버건디 · 네이비 · 아이보리 조합/);
-  assert.ok(PALETTE_GROUPS.every(g => PALETTES.filter(p => p.group === g).length === 9));
-  assert.equal(new Set(PALETTES.map(p => [...p.colors].sort().join())).size, PALETTES.length);
+  assert.ok(PALETTE_GROUPS.every(g => new Set(PALETTES.filter(p => p.group === g).map(p => [...p.colors].sort().join())).size === 12));
+  assert.equal(new Set(PALETTES.map(p => p.key)).size, PALETTES.length);
 });

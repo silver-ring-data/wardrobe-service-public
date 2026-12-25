@@ -211,10 +211,14 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
 /* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* 색 조합 서식 (TintForm): 중심 색 탭 아래 흰 면에 세 줄, 줄마다 이름과 견본 세 개 */
-.tint-form .attr-tabs { justify-content: space-between; gap: 8px; }
+/* 색 조합 서식 (TintForm): 중심 색 탭 아래 흰 면에 세 줄, 줄마다 이름과 견본 네 개 */
+.tint-tabs { display: flex; justify-content: space-between; }
+.consult-final .quick .tint-tabs button { display: grid; place-items: center; width: 25px; height: 32px; padding: 0; border: 0; background: none; }
+.tint-tabs i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.tint-tabs button:hover i { box-shadow: 0 0 0 1px var(--muted); }
+.tint-tabs button[aria-selected=true] i { box-shadow: 0 0 0 2px var(--white), 0 0 0 3.5px var(--ink); }
 .tint-grid { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); background: var(--white); }
-.tint-row { display: grid; grid-template-columns: 84px repeat(3, 124px); align-items: center; gap: 10px; }
+.tint-row { display: grid; grid-template-columns: 78px repeat(4, 92px); align-items: center; gap: 10px; }
 .tint-row small { font-size: 11.5px; color: var(--muted); }
 .tint-grid button { padding: 4px; border: 1px solid transparent; border-radius: 4px; background: none; }
 .tint-grid button:hover { border-color: var(--line); }
@@ -556,7 +560,7 @@ html[data-theme=noir] .consult-final .consult-chat { border-image: none; border-
 .shot-panes { display: grid; border: 1px solid var(--line); background: var(--white); padding: 14px; }
 .shot-panes > .shot-pane { grid-area: 1 / 1; align-self: start; display: grid; gap: 10px; }
 .shot-panes:not([data-tab=bg]) > [data-pane=bg], .shot-panes:not([data-tab=model]) > [data-pane=model], .shot-panes:not([data-tab=hair]) > [data-pane=hair], .shot-panes:not([data-tab=pose]) > [data-pane=pose] { visibility: hidden; }
-.consult-final .quick :is(.shot-opt, .tint-form) .attr-tabs button { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
+.consult-final .quick .shot-opt .attr-tabs button { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
 .shot-opt .attr-tabs button:disabled { opacity: .4; cursor: default; }
 .shot-row { display: grid; grid-template-columns: 124px minmax(0, 1fr); align-items: start; gap: 8px; border: 0; margin: 0; padding: 0; min-width: 0; }
 .shot-row > legend { float: left; padding: 6px 0 0; font-size: 11px; color: var(--muted); }

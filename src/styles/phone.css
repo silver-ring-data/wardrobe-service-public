@@ -87,9 +87,11 @@ html[data-phone] {
   .consult-final .quick:not([data-past]):has(> :is(.base-form, .prod-quick)) > button,
   .consult-final .quick:not([data-past]) :is(.base-dock, .base-done, .prod-quick) > button { width: 100%; min-height: 46px; padding: 6px 14px; border-color: var(--wood-light); font-size: 15px; text-align: left; }
   .tint-form { min-width: 0; }
-  .tint-form .attr-tabs { gap: 16px; overflow-x: auto; scrollbar-width: none; }
+  .tint-tabs { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .consult-final .quick .tint-tabs button { width: 100%; height: 40px; min-height: 0; }
+  .tint-tabs i { width: 24px; height: 24px; }
   .tint-grid { padding: 8px; }
-  .tint-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tint-row { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .tint-row small { grid-column: 1 / -1; }
   .tint-grid button { min-height: 44px; }
   .tint-grid .tints { height: 34px; }
