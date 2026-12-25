@@ -12,6 +12,7 @@ import type { ConsultMessageRow, ConsultView } from '@/lib/consults';
 import type { CardState } from '@/lib/customer-card';
 import { readStylist } from '@/lib/stylist';
 import { cleanExtras, fillLabel } from '@/lib/example-items';
+import { paletteOf } from '@/lib/palettes';
 import type { Fit } from '@/lib/fits';
 import type { CritiqueAsk } from '@/lib/critique-ask';
 import type { AskRow, Attach, Letter, Msg, Offer, Picks, StageMark, Talk } from './Consult';
@@ -134,7 +135,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
     switch (j.kind) {
       case 'outfit': return i.mode === 'review'
         ? [['코디', str(i.title)], ['요청 사항', str(i.request)]]
-        : [['넣을 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ['요청 사항', str(i.request)]];
+        : [['넣을 옷', ids(i.base_ids).map(nameOf).filter(Boolean).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ['색 조합', paletteOf(i.palette)?.key ?? ''], ['요청 사항', str(i.request)]];
       case 'look_image': return [
         ['입힐 코디', str(i.title)], ['예시 옷', cleanExtras(i.extras).map(e => e.name).join(' · ')], ['채우기', i.fill ? fillLabel(String(i.fill)) : ''], ...shotRows(shotOptOf(i)), ['요청 사항', str(i.memo)],
         ...(i.base && i.fix && !Array.isArray(i.past) ? [['고칠 점', str(i.fix)] as AskRow] : []),

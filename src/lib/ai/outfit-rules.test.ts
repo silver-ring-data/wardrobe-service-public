@@ -1,7 +1,8 @@
 // 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkLook, dropSentences, headOf, moodMix, needsInner, type Piece } from './outfit-rules';
+import { checkLook, dropSentences, headOf, moodMix, needsInner, paletteRule, type Piece } from './outfit-rules';
+import { PALETTE_GROUPS, PALETTES } from '../palettes';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -85,4 +86,11 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   const c = checkLook([KNIT, SKIRT, BOOTS, hat, band, pin]);
   assert.deepEqual(c.dropped, [{ id: 8, rule: 'head' }]);
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
+});
+
+test('팔레트를 고른 때만 규칙을 붙이고, 한 탭 안에서 세 색 묶음은 겹치지 않는다', () => {
+  assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
+  assert.match(paletteRule('버건디 · 네이비 · 아이보리')[0], /버건디 · 네이비 · 아이보리 조합/);
+  assert.ok(PALETTE_GROUPS.every(g => new Set(PALETTES.filter(p => p.group === g).map(p => [...p.colors].sort().join())).size === 12));
+  assert.equal(new Set(PALETTES.map(p => p.key)).size, PALETTES.length);
 });

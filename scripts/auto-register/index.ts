@@ -16,7 +16,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
-import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
+import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, paletteRule, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, hairLines, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { outerLines } from '../../src/lib/outer-length';
@@ -631,6 +631,8 @@ type Job = {
     fill?: string; extras?: Extra[];
     /** 코디 추천: 입을 날짜 · 장소와 앱이 찾은 그날 날씨 한 줄 (src/lib/weather.ts) */
     date?: string; place?: string; weather?: string; plans?: string[];
+    /** 코디 추천: 고른 색 조합의 key (src/lib/palettes.ts) */
+    palette?: string;
     /** 구매 상담 · 비교: 같은 옷으로 보이는 다른 글 링크(후보가 아니다). 찜한 옷에서 다시 맡긴 판정이면 held_from에 그 찜한 옷의 요청 번호 (이슈 #160) */
     refs?: string[]; held_from?: number;
     /** 앞 판정에 대한 주인의 이의 (src/lib/ai-jobs.ts의 Appeal) */
@@ -1152,6 +1154,7 @@ function outfitPrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown
     '- 세 코디는 분위기나 조합이 서로 겹치지 않게 한다',
     ...(job.input.fill === 'fresh' ? [FRESH_RULE] : []),
     ...fillRule(job.input.fill),
+    ...paletteRule(job.input.palette),
     EXTRA_RULE,
     CARD_RULE,
     '',
