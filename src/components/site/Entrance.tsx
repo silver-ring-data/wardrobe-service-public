@@ -5,6 +5,7 @@ import { getAiStatus } from '@/app/ai-job-actions';
 import { ParkClock, WeatherBoard, WeatherPreview, WeatherScene } from './EntranceWeather';
 import { StaffWalk } from './EntranceStaff';
 import { NAV } from './PageFade';
+import { NightStars } from './NightStars';
 import { TourInvite } from './TourInvite';
 import '@/styles/tour.css';
 
@@ -86,6 +87,7 @@ function Tree({ side }: { side: 'left' | 'right' }) {
 export function Entrance() {
   return (
     <main className="entrance-plan" aria-label="매장 입구">
+      <NightStars />
       {CLOUDS.map((c, i) => (
         <span key={i} className={`plan-cloud is-${c.kind}${c.flip ? ' is-flip' : ''}`} data-on={c.on} aria-hidden
           style={{ '--top': `${c.top}cqh`, '--base-size': `${c.size}cqh`, animationDuration: `${c.sec}s`, animationDelay: `-${c.at}s` } as CSSProperties} />
