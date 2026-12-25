@@ -88,10 +88,15 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
 });
 
-test('팔레트를 고른 때만 규칙을 붙이고, 넣을 옷의 색이 든 조합을 앞에 둔다', () => {
+test('팔레트를 고른 때만 규칙을 붙이고, 한 벌이 되는 조합만 권한다', () => {
   assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
   assert.match(paletteRule('wine')[0], /버건디 · 블랙/);
-  assert.equal(palettesFor(['네이비'])[0].key, 'marine');
-  assert.deepEqual(palettesFor([]), PALETTES);
+  const w = (id: number, seg: 'top' | 'bottom' | 'heels', color: string, season = '사계절') => ({ id, seg, name: '', option: '', attrs: { color, season } });
+  const closet = [w(1, 'top', '아이보리'), w(2, 'bottom', '블랙'), w(3, 'top', '버건디'), w(4, 'bottom', '네이비', '여름'), w(5, 'heels', '핑크')];
+  const keys = (o: Parameters<typeof palettesFor>[1]) => palettesFor(closet, o).map(x => x.key).sort();
+  assert.deepEqual(keys({ month: 12 }), ['mono', 'wine']);                  // 여름 하의(네이비)와 신발의 핑크는 세지 않는다
+  assert.deepEqual(keys({ month: 7 }), ['mono', 'navycream', 'wine']);
+  assert.deepEqual(keys({ month: 12, chosen: [3] }), ['wine']);             // 넣을 옷의 색이 든 조합만
+  assert.deepEqual(keys({ month: 12, chosen: [3], picked: 'mono' }), ['mono', 'wine']);
   assert.ok(PALETTES.every(p => paletteByLabel(paletteLabel(p.key)) === p.key));
 });

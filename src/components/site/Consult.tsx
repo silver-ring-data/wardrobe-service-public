@@ -437,10 +437,12 @@ function SlipLook({ groups: given, rows: all, pics, shot }: { groups?: SlipGroup
       <div className="shot-side-title">{label}</div>
       {k === at && photos}
       {tabs?.length ? <TabSummary tabs={tabs} />
-        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}>{key !== label && <dt>{key}</dt>}<dd>{v}</dd></div>)}</dl>}
+        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}>{key !== label && <dt>{key}</dt>}<dd>{key === '팔레트' ? <><Tints colors={v.split(' · ')} /><span className="sr-only">{v}</span></> : v}</dd></div>)}</dl>}
     </section>)}</div>}
   </>;
 }
+/** 팔레트의 색 견본. 색 이름은 부르는 쪽이 읽어 주기용으로 둔다 */
+const Tints = ({ colors }: { colors: readonly string[] }) => <span className="tints" aria-hidden="true">{colors.map(c => <i key={c} title={c} style={{ background: (COLOR_SWATCH as Record<string, string>)[c] }} />)}</span>;
 /** 새 옷 맡기기에서 프레싱 룸에 전할 메모: 옷 정보를 글로 적은 것과 마지막 물음의 요청 사항을 잇는다 (서버가 300자까지 받는다) */
 const pressMemo = (d: Draft) => [...new Set([d.infoOpt?.memo, d.fillNote].filter(Boolean))].join(' / ').slice(0, 300);
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
@@ -3113,18 +3115,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         const has = chosen.length || d.pick.base || d.extras?.length;
         // 답은 옷 이름을 늘어놓지 않고 Styling room 배치를 그대로 붙인다 (없는 옷은 배치 아래 딱지)
         const room = chosen.length ? [{ kind: 'look' as const, label: 'Styling room', ids: chosen, extras: d.extras }] : undefined;
-        const tone = d.palette ? ` 색은 ${paletteLabel(d.palette)}${ro(paletteLabel(d.palette))} 맞춰 주세요.` : '';
-        const tints = palettesFor(wardrobe.filter(w => chosen.includes(w.id)).flatMap(w => w.attrs?.color?.split(/\s*,\s*/) ?? []));
+        const tone = d.palette ? ' 색은 고른 팔레트로 맞춰 주세요.' : '';
+        const tints = palettesFor(wardrobe.filter(w => !isCandidateId(w.id) || chosen.includes(w.id)), { chosen, month: Number((d.date ?? todayKst()).slice(5, 7)), picked: d.palette });
         const done = () => answer((!has ? '넣을 옷은 없어요.' : room ? 'Styling room에 담은 옷을 넣어 주세요.' : `넣을 옷: ${(d.extras ?? []).map(e => `${e.name}(없는 옷)`).join(' · ') || d.pick.base?.label}`) + tone,
           x => ({ ...x, baseDone: true, baseSkip: !baseIds(x).length && !x.pick.base && !x.extras?.length }), room);
         return <div className="base-form">
           {/* 옷은 옷장에서 Styling room에 담는다. 말풍선에는 옷장에서 고르기와 곁칸 열기만 */}
           <span className="base-dock"><button type="button" onClick={goWardrobe}>옷장에서 고르기</button>{!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
-          {/* 색 조합: 꼭 넣을 옷이 있으면 그 색이 든 조합부터 보인다 */}
+          {/* 색 조합: 넣을 옷 · 입을 달 · 옷장에 맞는 것만 보인다. 색 이름은 적지 않고 읽어 주기에만 둔다 */}
           <div className="palette-pick" role="group" aria-label="원하는 색 조합">
-            <button type="button" aria-pressed={!d.palette} onClick={() => patchDraft(x => ({ ...x, palette: undefined }))}>색은 알아서 골라 주세요</button>
-            {tints.map(p => <button key={p.key} type="button" aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
-              <span aria-hidden="true">{p.colors.map(c => <i key={c} style={{ background: COLOR_SWATCH[c] }} />)}</span>{paletteLabel(p.key)}
+            <button type="button" aria-pressed={!d.palette} onClick={() => patchDraft(x => ({ ...x, palette: undefined }))}>알아서</button>
+            {tints.map(p => <button key={p.key} type="button" title={paletteLabel(p.key)} aria-label={paletteLabel(p.key)} aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
+              <Tints colors={p.colors} />
             </button>)}
           </div>
           <span className="base-done"><button type="button" className="strong" onClick={done}>{has || d.palette ? '이대로 정할게요' : '없이 넘어갈게요'}</button></span>
