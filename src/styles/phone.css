@@ -86,10 +86,11 @@ html[data-phone] {
   .consult-final .quick:not([data-past]):is(:not(:has(> :not(button))), [data-act]) > button,
   .consult-final .quick:not([data-past]):has(> :is(.base-form, .prod-quick)) > button,
   .consult-final .quick:not([data-past]) :is(.base-dock, .base-done, .prod-quick) > button { width: 100%; min-height: 46px; padding: 6px 14px; border-color: var(--wood-light); font-size: 15px; text-align: left; }
-  .palette-pick { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-  .palette-pick small { width: 58px; font-size: 13px; }
-  .palette-pick div > button { flex: 1; }
-  .palette-pick button { min-height: 44px; padding: 5px 8px; font-size: 14px; }
+  .tint-form { min-width: 0; }
+  .tint-form .attr-tabs { gap: 16px; overflow-x: auto; scrollbar-width: none; }
+  .tint-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 8px; }
+  .tint-grid button { min-height: 44px; }
+  .tint-grid .tints { height: 34px; }
   .consult-final .quick .slip-primary { min-height: 46px; font-size: 15px; }
   .consult-final .quick[data-past] { flex-flow: row wrap; gap: 4px; }
   .consult-final .quick[data-past] > button { padding: 2px 9px; font-size: 12px; }

@@ -12,7 +12,7 @@ type Group = [string, Row[], [string, Row[]][]?];
 export type Turn = { stage: number; ask: string; pick?: [string[], string]; me: string; attach?: Attach[] };
 
 const FLOWS = {
-  atelier: { label: '코디 추천', room: '101 스타일링 아틀리에', stages: ['조건', '옷 구성', '요청 사항'] },
+  atelier: { label: '코디 추천', room: '101 스타일링 아틀리에', stages: ['조건', '옷 구성', '색 조합', '요청 사항'] },
   critique: { label: '코디 평가', room: '101 스타일링 아틀리에', stages: ['옷 구성', '궁금한 점'] },
   versus: { label: '착용컷 비교', room: '101 스타일링 아틀리에', stages: ['비교할 착용컷', '요청 사항'] },
   studio: { label: '착용컷', room: '102 포토 스튜디오', stages: ['옷 구성', '촬영 조건', '요청 사항'] },
@@ -67,14 +67,15 @@ export function askOutfit(from: 'first' | NewMessage[], o: { day: { date: string
   const turns: Turn[] = [
     { stage: 0, ask: '어떤 코디인가요? 그냥 구경하시면 날짜 · 자리를 묻지 않고 어울리는 조합만 보여 드려요.', pick: [['그냥 구경', '입을 날이 있어요'], '입을 날이 있어요'], me: '입을 날이 있어요.' },
     { stage: 0, ask: '어떤 자리에 입으세요? 여러 개 고르셔도 돼요.', me: `${o.day.date} · 달력 일정 1개 · ${o.day.place}` },
-    { stage: 1, ask: '담아 두신 옷이 Styling room에 있어요. 이 옷을 꼭 넣으시려면 「이대로 정할게요」를 눌러 주세요. 다른 옷은 옷장에서 더 담거나 빼실 수 있어요. 원하시는 색 조합도 함께 골라 주세요.', pick: [['옷장에서 고르기', '이대로 정할게요'], '이대로 정할게요'], me: 'Styling room에 담은 옷을 넣어 주세요.', attach: [{ kind: 'look', label: 'Styling room', ids: o.base }] },
+    { stage: 1, ask: '담아 두신 옷이 Styling room에 있어요. 이 옷을 꼭 넣으시려면 「이대로 정할게요」를 눌러 주세요. 다른 옷은 옷장에서 더 담거나 빼실 수 있어요.', pick: [['옷장에서 고르기', '이대로 정할게요'], '이대로 정할게요'], me: 'Styling room에 담은 옷을 넣어 주세요.', attach: [{ kind: 'look', label: 'Styling room', ids: o.base }] },
     { stage: 1, ask: '넣을 옷 말고 나머지 자리도 채워 드릴까요?', pick: [['채우지 않기', '채우기'], '채우기'], me: '채우기' },
     { stage: 1, ask: '나머지 자리는 무엇으로 채울까요? 「안 입던 옷」은 갤러리에도 최근 추천에도 없던 옷부터 골라 드리고, 「없는 옷」은 옷장에 없는 옷을 글자로 제안해 드려요.', pick: [(['wardrobe', 'fresh', 'mixed'] as const).map(fillLabel), fillLabel(o.fill)], me: fillLabel(o.fill) },
-    note(2, '스타일링 아틀리에에 요청하실 점이 있으세요?', o.note),
+    { stage: 2, ask: '원하시는 색 조합이 있으세요? 테마를 넘겨 보시고 마음에 드는 색을 하나 골라 주세요.', me: '색은 알아서 골라 주세요.' },
+    note(3, '스타일링 아틀리에에 요청하실 점이 있으세요?', o.note),
   ];
   return hand('atelier', from, o.again ? [] : turns, [
     ['조건', [['용도', '입을 날 있음'], ['날짜', o.day.date], ['일정', o.day.plan], ['장소', o.day.place]]],
-    ['옷 구성', [['넣을 옷', `Styling room ${o.base.length}벌`], ['채우기', fillLabel(o.fill)]]], noteGroup(o.note),
+    ['옷 구성', [['넣을 옷', `Styling room ${o.base.length}벌`], ['채우기', fillLabel(o.fill)]]], ['색 조합', [['색 조합', '알아서']]], noteGroup(o.note),
   ]);
 }
 /** 받은 코디 아래의 「다시 맡기기」: 같은 조건 · 다른 조건 */
