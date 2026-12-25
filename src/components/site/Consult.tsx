@@ -40,7 +40,7 @@ import { attrLabels } from '@/lib/styling-fields';
 import { measureFields } from '@/lib/measures';
 import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
-import { paletteByLabel, paletteLabel, palettesFor } from '@/lib/palettes';
+import { PALETTE_THEMES, paletteByLabel, paletteLabel, paletteOf, palettesFor } from '@/lib/palettes';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
 import { handedIn, lastPast, type Handing } from './handing';
@@ -437,12 +437,17 @@ function SlipLook({ groups: given, rows: all, pics, shot }: { groups?: SlipGroup
       <div className="shot-side-title">{label}</div>
       {k === at && photos}
       {tabs?.length ? <TabSummary tabs={tabs} />
-        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}>{key !== label && <dt>{key}</dt>}<dd>{key === '팔레트' ? <><Tints colors={v.split(' · ')} /><span className="sr-only">{v}</span></> : v}</dd></div>)}</dl>}
+        : rows.length === 1 && rows[0][0] === label ? <div className="slip-value">{rows[0][1]}</div> : <dl>{rows.map(([key, v]) => <div key={key}>{key !== label && <dt>{key}</dt>}<dd>{key === '팔레트' ? <PaletteValue label={v} /> : v}</dd></div>)}</dl>}
     </section>)}</div>}
   </>;
 }
 /** 팔레트의 색 견본. 색 이름은 부르는 쪽이 읽어 주기용으로 둔다 */
 const Tints = ({ colors }: { colors: readonly string[] }) => <span className="tints" aria-hidden="true">{colors.map(c => <i key={c} title={c} style={{ background: (COLOR_SWATCH as Record<string, string>)[c] }} />)}</span>;
+/** 전표의 팔레트 값: 테마 이름과 견본 */
+const PaletteValue = ({ label }: { label: string }) => {
+  const p = paletteOf(paletteByLabel(label));
+  return p ? <span className="tint-value">{PALETTE_THEMES[p.theme]}<Tints colors={p.colors} /><span className="sr-only">{p.colors.join(' · ')}</span></span> : label;
+};
 /** 새 옷 맡기기에서 프레싱 룸에 전할 메모: 옷 정보를 글로 적은 것과 마지막 물음의 요청 사항을 잇는다 (서버가 300자까지 받는다) */
 const pressMemo = (d: Draft) => [...new Set([d.infoOpt?.memo, d.fillNote].filter(Boolean))].join(' / ').slice(0, 300);
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
@@ -3122,12 +3127,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         return <div className="base-form">
           {/* 옷은 옷장에서 Styling room에 담는다. 말풍선에는 옷장에서 고르기와 곁칸 열기만 */}
           <span className="base-dock"><button type="button" onClick={goWardrobe}>옷장에서 고르기</button>{!dockOpen && <button type="button" onClick={() => setDockOpen(true)}>Styling room 열기</button>}</span>
-          {/* 색 조합: 넣을 옷 · 입을 달 · 옷장에 맞는 것만 보인다. 색 이름은 적지 않고 읽어 주기에만 둔다 */}
+          {/* 색 조합: 테마마다 넣을 옷 · 입을 달 · 옷장에 맞는 것만 보인다. 색 이름은 적지 않고 읽어 주기에만 둔다 */}
           <div className="palette-pick" role="group" aria-label="원하는 색 조합">
-            <button type="button" aria-pressed={!d.palette} onClick={() => patchDraft(x => ({ ...x, palette: undefined }))}>알아서</button>
-            {tints.map(p => <button key={p.key} type="button" title={paletteLabel(p.key)} aria-label={paletteLabel(p.key)} aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
+            <button type="button" aria-pressed={!d.palette} onClick={() => patchDraft(x => ({ ...x, palette: undefined }))}>알아서 골라 주세요</button>
+            {tints.map(({ theme, list }) => <div key={theme}><small>{PALETTE_THEMES[theme]}</small>{list.map(p => <button key={p.key} type="button" title={p.colors.join(' · ')} aria-label={paletteLabel(p.key)} aria-pressed={d.palette === p.key} onClick={() => patchDraft(x => ({ ...x, palette: x.palette === p.key ? undefined : p.key }))}>
               <Tints colors={p.colors} />
-            </button>)}
+            </button>)}</div>)}
           </div>
           <span className="base-done"><button type="button" className="strong" onClick={done}>{has || d.palette ? '이대로 정할게요' : '없이 넘어갈게요'}</button></span>
         </div>;

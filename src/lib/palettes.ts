@@ -5,54 +5,80 @@ import { seasonClash, seasonSet } from './ai/rules';
 import { colorOf, role, type Item } from './wardrobe';
 
 type Color = (typeof COLORS)[number];
-export type Palette = { key: string; colors: readonly Color[] };
-/** 함께 입기 좋은 색 조합 전체. 이 가운데 지금 옷장으로 한 벌이 되는 것만 골라 보인다 (palettesFor) */
+/** 테마 순서와 이름. 옷의 스타일 분류(src/lib/styles.ts)와 같은 말을 쓴다 */
+export const PALETTE_THEMES = { modern: '모던', classic: '클래식', romantic: '로맨틱', elegance: '엘레강스', natural: '내추럴', casual: '캐주얼' } as const;
+export type PaletteTheme = keyof typeof PALETTE_THEMES;
+export type Palette = { key: string; theme: PaletteTheme; colors: readonly Color[] };
+/**
+ * 테마별 대표 색. 테마마다 어떤 색을 쓰는지는 의류학 문헌 13권의 이미지별 색을 센 연구를 따른다:
+ * 박숙현 외, 「패션 이미지별 평가용어, 색상 및 분류체계」, 한국생활과학회지 12(4), 2003 (표 6과 본문의 부적절한 색 정리).
+ * 그 색을 COLORS의 이름으로 옮기고 두세 색씩 묶은 것은 이 서비스에서 정했다. 색 묶음은 전체에서 겹치지 않게 둔다 (paletteByLabel)
+ */
 export const PALETTES: readonly Palette[] = [
-  { key: 'mono', colors: ['블랙', '아이보리'] },
-  { key: 'rose', colors: ['핑크', '아이보리'] },
-  { key: 'earth', colors: ['브라운', '베이지', '아이보리'] },
-  { key: 'marine', colors: ['네이비', '스카이블루', '화이트'] },
-  { key: 'wine', colors: ['버건디', '블랙'] },
-  { key: 'ash', colors: ['그레이', '차콜', '핑크'] },
-  { key: 'stone', colors: ['블랙', '그레이', '화이트'] },
-  { key: 'blush', colors: ['블랙', '핑크'] },
-  { key: 'winecream', colors: ['버건디', '아이보리', '그레이'] },
-  { key: 'navycream', colors: ['네이비', '아이보리'] },
-  { key: 'navygray', colors: ['네이비', '그레이', '화이트'] },
-  { key: 'mocha', colors: ['브라운', '블랙'] },
-  { key: 'mocharose', colors: ['브라운', '핑크', '아이보리'] },
-  { key: 'sky', colors: ['스카이블루', '아이보리'] },
-  { key: 'skygray', colors: ['스카이블루', '그레이', '차콜'] },
-  { key: 'camel', colors: ['베이지', '블랙'] },
-  { key: 'bluemono', colors: ['블루', '블랙', '화이트'] },
-  { key: 'khaki', colors: ['카키', '아이보리', '브라운'] },
-  { key: 'red', colors: ['레드', '블랙', '아이보리'] },
-  { key: 'lavender', colors: ['라벤더', '그레이', '화이트'] },
-  { key: 'purple', colors: ['퍼플', '블랙'] },
-  { key: 'butter', colors: ['옐로', '아이보리', '브라운'] },
-  { key: 'mint', colors: ['민트', '화이트'] },
-  { key: 'forest', colors: ['그린', '아이보리', '브라운'] },
-  { key: 'lightdenim', colors: ['연청', '아이보리', '핑크'] },
-  { key: 'denim', colors: ['중청', '화이트', '블랙'] },
-  { key: 'deepdenim', colors: ['진청', '아이보리', '브라운'] },
-  { key: 'winerose', colors: ['버건디', '핑크', '아이보리'] },
-  { key: 'winebeige', colors: ['버건디', '베이지'] },
-  { key: 'navyrose', colors: ['네이비', '핑크'] },
-  { key: 'navybeige', colors: ['네이비', '베이지'] },
-  { key: 'bluecream', colors: ['블루', '아이보리'] },
-  { key: 'bluegray', colors: ['블루', '그레이'] },
-  { key: 'khakiblack', colors: ['카키', '블랙'] },
-  { key: 'denimcream', colors: ['중청', '아이보리'] },
-  { key: 'denimnavy', colors: ['중청', '네이비'] },
-  { key: 'greenblack', colors: ['그린', '블랙'] },
-  { key: 'blackdenim', colors: ['흑청', '그레이', '블랙'] },
+  // 모던: 무채색과 차가운 색
+  { key: 'black-white', theme: 'modern', colors: ['블랙', '화이트'] },
+  { key: 'black-gray-white', theme: 'modern', colors: ['블랙', '그레이', '화이트'] },
+  { key: 'charcoal-gray', theme: 'modern', colors: ['차콜', '그레이'] },
+  { key: 'black-gray-blue', theme: 'modern', colors: ['블랙', '그레이', '블루'] },
+  { key: 'navy-gray-white', theme: 'modern', colors: ['네이비', '그레이', '화이트'] },
+  { key: 'charcoal-sky', theme: 'modern', colors: ['차콜', '스카이블루'] },
+  { key: 'blackdenim-gray', theme: 'modern', colors: ['흑청', '그레이'] },
+  // 클래식: 갈색 · 와인 · 겨자 · 짙은 초록 · 감색
+  { key: 'wine-black', theme: 'classic', colors: ['버건디', '블랙'] },
+  { key: 'brown-black', theme: 'classic', colors: ['브라운', '블랙'] },
+  { key: 'wine-navy', theme: 'classic', colors: ['버건디', '네이비'] },
+  { key: 'wine-brown', theme: 'classic', colors: ['버건디', '브라운'] },
+  { key: 'navy-brown', theme: 'classic', colors: ['네이비', '브라운'] },
+  { key: 'green-brown', theme: 'classic', colors: ['그린', '브라운'] },
+  { key: 'yellow-brown', theme: 'classic', colors: ['옐로', '브라운'] },
+  { key: 'navy-ivory', theme: 'classic', colors: ['네이비', '아이보리'] },
+  // 로맨틱: 흰색 · 분홍 · 파스텔
+  { key: 'pink-ivory', theme: 'romantic', colors: ['핑크', '아이보리'] },
+  { key: 'pink-white', theme: 'romantic', colors: ['핑크', '화이트'] },
+  { key: 'pink-sky', theme: 'romantic', colors: ['핑크', '스카이블루'] },
+  { key: 'sky-ivory', theme: 'romantic', colors: ['스카이블루', '아이보리'] },
+  { key: 'pink-lavender', theme: 'romantic', colors: ['핑크', '라벤더'] },
+  { key: 'lightdenim-pink', theme: 'romantic', colors: ['연청', '핑크'] },
+  { key: 'lavender-ivory', theme: 'romantic', colors: ['라벤더', '아이보리'] },
+  // 엘레강스: 회색 기운의 색 · 옅은 색 · 자주
+  { key: 'gray-pink', theme: 'elegance', colors: ['그레이', '핑크'] },
+  { key: 'gray-beige', theme: 'elegance', colors: ['그레이', '베이지'] },
+  { key: 'wine-gray', theme: 'elegance', colors: ['버건디', '그레이'] },
+  { key: 'wine-beige', theme: 'elegance', colors: ['버건디', '베이지'] },
+  { key: 'lavender-gray', theme: 'elegance', colors: ['라벤더', '그레이'] },
+  { key: 'brown-gray', theme: 'elegance', colors: ['브라운', '그레이'] },
+  { key: 'mint-gray', theme: 'elegance', colors: ['민트', '그레이'] },
+  { key: 'navy-beige', theme: 'elegance', colors: ['네이비', '베이지'] },
+  // 내추럴: 흙빛: 갈색 · 베이지 · 아이보리 · 카키
+  { key: 'brown-beige-ivory', theme: 'natural', colors: ['브라운', '베이지', '아이보리'] },
+  { key: 'beige-ivory', theme: 'natural', colors: ['베이지', '아이보리'] },
+  { key: 'brown-ivory', theme: 'natural', colors: ['브라운', '아이보리'] },
+  { key: 'khaki-ivory', theme: 'natural', colors: ['카키', '아이보리'] },
+  { key: 'khaki-beige', theme: 'natural', colors: ['카키', '베이지'] },
+  { key: 'khaki-brown', theme: 'natural', colors: ['카키', '브라운'] },
+  { key: 'green-ivory', theme: 'natural', colors: ['그린', '아이보리'] },
+  // 캐주얼: 빨강 · 노랑 · 초록 · 보라 · 푸른색과 데님
+  { key: 'blue-white', theme: 'casual', colors: ['블루', '화이트'] },
+  { key: 'blue-black', theme: 'casual', colors: ['블루', '블랙'] },
+  { key: 'red-black', theme: 'casual', colors: ['레드', '블랙'] },
+  { key: 'denim-white', theme: 'casual', colors: ['중청', '화이트'] },
+  { key: 'denim-ivory', theme: 'casual', colors: ['중청', '아이보리'] },
+  { key: 'deepdenim-black', theme: 'casual', colors: ['진청', '블랙'] },
+  { key: 'lightdenim-white', theme: 'casual', colors: ['연청', '화이트'] },
+  { key: 'purple-black', theme: 'casual', colors: ['퍼플', '블랙'] },
+  { key: 'khaki-black', theme: 'casual', colors: ['카키', '블랙'] },
+  { key: 'green-black', theme: 'casual', colors: ['그린', '블랙'] },
+  { key: 'red-deepdenim', theme: 'casual', colors: ['레드', '진청'] },
+  { key: 'yellow-blue', theme: 'casual', colors: ['옐로', '블루'] },
 ];
-/** 한 번에 보이는 조합 수 */
-export const PALETTE_SHOW = 6;
+/** 한 테마에 보이는 조합 수 */
+export const PALETTE_SHOW = 2;
 export const paletteOf = (key: unknown): Palette | undefined => PALETTES.find(p => p.key === key);
-export const paletteLabel = (key: unknown): string => paletteOf(key)?.colors.join(' · ') ?? '';
-/** 전표에 적힌 이름으로 되찾는다 (같은 조건으로 다시 맡길 때) */
-export const paletteByLabel = (label?: string): string | undefined => PALETTES.find(p => p.colors.join(' · ') === label)?.key;
+const labelOf = (p: Palette) => `${PALETTE_THEMES[p.theme]} (${p.colors.join(' · ')})`;
+/** 전표 · 의뢰서에 적는 이름: 「로맨틱 (핑크 · 아이보리)」 */
+export const paletteLabel = (key: unknown): string => { const p = paletteOf(key); return p ? labelOf(p) : ''; };
+/** 전표에 적힌 이름으로 되찾는다 (같은 조건으로 다시 맡길 때, 전표의 견본) */
+export const paletteByLabel = (label?: string): string | undefined => PALETTES.find(p => labelOf(p) === label)?.key;
 
 type Wear = Pick<Item, 'id' | 'seg' | 'name' | 'option' | 'attrs'> & { hidden?: boolean };
 const colorsOf = (it: Wear) => colorOf(it as Item).split(',').map(c => c.trim()).filter(Boolean);
@@ -62,9 +88,9 @@ const seasonOf = (month: number) => (month >= 3 && month <= 5 ? '봄' : month <=
 
 /**
  * 이번 코디에 권할 색 조합. 넣을 옷의 색이 들고, 그 달에 입을 옷장 옷으로 한 벌(상의+하의 또는 원피스)이 되고 보이는 색의 옷이 모두 있는 것만,
- * 세 코디가 같은 옷으로 몰리지 않게 가장 적은 색의 옷도 넉넉한 순서로 고르되 비슷한 조합이 몰리지 않게 한다. 이미 고른 조합(picked)은 늘 함께 보인다
+ * 테마마다 세 코디가 같은 옷으로 몰리지 않게 가장 적은 색의 옷도 넉넉한 순서로 고른다. 맞는 조합이 없는 테마는 뺀다. 이미 고른 조합(picked)은 늘 함께 보인다
  */
-export function palettesFor(closet: Wear[], o: { chosen?: number[]; month: number; picked?: string }): Palette[] {
+export function palettesFor(closet: Wear[], o: { chosen?: number[]; month: number; picked?: string }): { theme: PaletteTheme; list: Palette[] }[] {
   const base = closet.filter(it => o.chosen?.includes(it.id) && isMain(it));
   const baseColors = new Set(base.flatMap(colorsOf));
   const rest = closet.filter(it => {
@@ -86,12 +112,11 @@ export function palettesFor(closet: Wear[], o: { chosen?: number[]; month: numbe
     // 옷 수가 많은 무채색만 앞서지 않게 벌 수는 완만하게 더한다
     return [{ p, score: hit * 2 + Math.log2(1 + least) * 2 + Math.log2(1 + sets + n('outer')) / 2 }];
   });
-  const out: Palette[] = [];
-  while (out.length < PALETTE_SHOW && scored.length) {
-    const near = (p: Palette) => Math.max(0, ...out.map(q => q.colors.filter(c => p.colors.includes(c) && !baseColors.has(c)).length));
-    scored.sort((a, b) => b.score - near(b.p) * 1.5 - (a.score - near(a.p) * 1.5));
-    out.push(scored.shift()!.p);
-  }
+  scored.sort((a, b) => b.score - a.score);
   const picked = paletteOf(o.picked);
-  return picked && !out.includes(picked) ? [...out.slice(0, PALETTE_SHOW - 1), picked] : out;
+  return (Object.keys(PALETTE_THEMES) as PaletteTheme[]).flatMap(theme => {
+    const top = scored.filter(x => x.p.theme === theme).slice(0, PALETTE_SHOW).map(x => x.p);
+    const list = picked?.theme === theme && !top.includes(picked) ? [...top.slice(0, PALETTE_SHOW - 1), picked] : top;
+    return list.length ? [{ theme, list }] : [];
+  });
 }

@@ -211,13 +211,17 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
 /* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-/* 색 조합 고르기: 색 이름 없이 동그란 견본만 */
-.palette-pick { display: flex; flex-wrap: wrap; gap: 6px; max-width: 434px; }
-.palette-pick button { display: flex; align-items: center; justify-content: center; min-height: 42px; padding: 5px 12px; font-size: 12px; }
+/* 색 조합 고르기: 테마마다 한 칸, 색 이름 없이 동그란 견본만 */
+.palette-pick { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 22px; }
+.palette-pick > button { grid-column: 1 / -1; justify-self: start; }
+.palette-pick > div { display: flex; align-items: center; gap: 6px; }
+.palette-pick small { width: 50px; font-size: 12px; color: var(--muted); }
+.tint-value { display: inline-flex; align-items: center; gap: 8px; }
+.palette-pick button { display: flex; align-items: center; justify-content: center; min-height: 36px; padding: 5px 12px; font-size: 12px; }
 .tints { display: inline-flex; vertical-align: middle; }
 .tints i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
 .tints i + i { margin-left: -4px; }
-.palette-pick .tints i { width: 26px; height: 26px; }
+.palette-pick .tints i { width: 22px; height: 22px; }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
 /* 후보 더하기: 지금 후보의 사진 · 이름, 오른쪽 위 ×로 뺀다 */
 .cand-now { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
