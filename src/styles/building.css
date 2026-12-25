@@ -369,10 +369,14 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 .entrance-plan[data-sky=cloudy] { --stars-see: .3; }
 .entrance-plan:is([data-sky=rain], [data-sky=snow]) { --stars-see: 0; }
 .plan-star { position: absolute; width: var(--d); height: var(--d); translate: -50% -50%; border-radius: 50%; background: rgb(255 248 228); opacity: var(--a); }
-.plan-star.is-bright { border-radius: 0; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
-.plan-star.is-twinkle { animation: plan-twinkle var(--t) ease-in-out infinite alternate; }
+/* 빛나는 별: 평소에는 둥근 별이고, 이따금 가운데에서 빛줄기가 십자로 길어졌다가 다시 줄어든다 */
+.plan-star.is-bright { box-shadow: 0 0 .5cqh .1cqh rgb(255 240 205 / .55); }
+.plan-star.is-bright::before, .plan-star.is-bright::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4.4cqh; height: .2cqh; margin: -.1cqh 0 0 -2.2cqh; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 250 236), rgb(255 244 216 / .45) 45%, transparent); animation: plan-flare var(--t) ease-in-out var(--at) infinite; }
+.plan-star.is-bright::after { --turn: 90deg; }
+@keyframes plan-flare { 0%, 45%, 100% { transform: rotate(var(--turn, 0deg)) scaleX(.1); opacity: 0; } 72% { transform: rotate(var(--turn, 0deg)) scaleX(1); opacity: 1; } }
+.plan-star.is-twinkle { animation: plan-twinkle var(--t) ease-in-out var(--at) infinite alternate; }
 @keyframes plan-twinkle { from { opacity: var(--a); } to { opacity: calc(var(--a) * .25); } }
-@media (prefers-reduced-motion: reduce) { .plan-star.is-twinkle { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .plan-star.is-twinkle, .plan-star.is-bright::before, .plan-star.is-bright::after { animation: none; opacity: var(--a); } .plan-star.is-bright::before, .plan-star.is-bright::after { opacity: 0; } }
 /* 구름: 두 모양(entrance-cloud-{a,b}-v2, --ratio는 그림의 가로 ÷ 세로).
    하나마다 크기(--base-size, 구름 높이. 흐린 날은 --cloud배) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다.
    밤하늘에서는 흰 구름이 더 도드라져 한 단계 옅게 둔다 */
