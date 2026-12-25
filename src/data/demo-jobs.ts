@@ -73,11 +73,11 @@ export function demoJobs(scene?: string): JobView[] {
     job({ id: 29, kind: 'compare', status: 'done', created_at: ago(900), updated_at: ago(880), src: local('demo/jacket-leather.jpg'),
       input: { candidates: [{ name: '카키 울 벨트 재킷', source_url: '' }, { name: '브라운 레더 퍼 재킷', source_url: '', note: '32만 원 · 시즌오프 30% 할인 중' }, { name: '카키 코튼 필드 재킷', source_url: '' }],
         images: [local('demo/jacket-wool.jpg'), local('demo/jacket-leather.jpg'), local('demo/jacket-cotton.jpg')] }, result: {
-      pick: 1, headline: '브라운 레더 퍼 재킷을 추천해요', reason: '카키 계열 겉옷은 이미 있어 브라운 레더가 새 조합을 만듭니다.',
+      pick: 1, headline: '브라운 레더 퍼 재킷을 추천해요', reason: '카키 계열 겉옷은 이미 있으니, 브라운 레더 재킷으로 새로운 코디를 시도해 보세요.',
       options: [
-        { name: '카키 울 벨트 재킷', seg: 'outer', subtype: '', verdict: 'think', why: '단정하지만 가진 코트와 쓰임이 겹칩니다.', duplicates: [] },
-        { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디의 폭이 넓어집니다.', duplicates: [] },
-        { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧습니다.', duplicates: [] },
+        { name: '카키 울 벨트 재킷', seg: 'outer', subtype: '', verdict: 'think', why: '단정하지만 이미 가진 코트와 쓰임이 겹쳐요.', duplicates: [] },
+        { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '', verdict: 'buy', why: '소재가 달라 겨울 코디에 변화를 줄 수 있어요.', duplicates: [] },
+        { name: '카키 코튼 필드 재킷', seg: 'outer', subtype: '', verdict: 'skip', why: '두께가 얇아 입을 수 있는 기간이 짧아요.', duplicates: [] },
       ],
       // 고른 후보의 상품컷 (찜한 옷에 둘 수 있다). 예시는 비슷한 옷장 사진을 빌려 쓴다
       candidate: { name: '브라운 레더 퍼 재킷', seg: 'outer', subtype: '재킷', image: local('products/jacket-black-v1.png'), bounds: { x: 0.1515, y: 0.0463, w: 0.6962, h: 0.9338, aspect: 1 }, attrs: {} },

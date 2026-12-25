@@ -9,6 +9,10 @@ html[data-phone] {
   -webkit-tap-highlight-color: transparent;
 
   body { min-width: 0; padding-bottom: var(--phone-nav); }
+  /* 시연용으로 보는 띠: 아래 메뉴 · 입력창을 덮지 않게 맨 위에 자리를 내준다 */
+  &:has(.preview-bar) { --phone-top: calc(48px + env(safe-area-inset-top)); }
+  .preview-bar { left: 0; right: 0; top: 0; bottom: auto; transform: none; justify-content: space-between; gap: 8px; box-sizing: border-box; height: var(--phone-top); padding: env(safe-area-inset-top) 8px 0 14px; border-width: 0 0 1px; font-size: 12px; line-height: 1.35; word-break: keep-all; box-shadow: none; }
+  .preview-bar button { flex: none; min-height: 36px; padding: 0 12px; font-size: 12px; white-space: nowrap; }
   :is(button, a, label) { touch-action: manipulation; }
 
   /* 아래 메뉴 */

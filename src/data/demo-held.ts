@@ -22,13 +22,17 @@ export function demoHeld(items: Item[]): HeldItem[] {
 
 /** 안 입는 옷 기록 예시: 받아 보니 맞지 않아 반품한 것 · 가지고 있는 것(수거함), 입다가 수거함에 넣은 것, 폐기한 것 */
 export function demoMisfits(items: Item[]): MisfitView[] {
-  const pick = (id: number) => items.find(x => x.id === id);
-  // 입다가 수거함에 넣은 옷 · 폐기한 옷은 진열 옷에서 차례로 고른다 (예시 옷 번호가 비어 있어도 보이게)
-  const rest = items.filter(x => x.prepared && x.id !== 8 && x.id !== 13);
-  const a = pick(8), b = pick(13), c = rest[10], d = rest[30];
+  // 사유가 그 옷에 맞도록 번호가 아니라 종류로 고른다. 진열의 뒤쪽 옷부터 겹치지 않게 쓴다
+  const rest = items.filter(x => x.prepared).reverse(), used = new Set<number>();
+  const pick = (seg: string, has?: RegExp) => {
+    const it = rest.find(x => x.seg === seg && !used.has(x.id) && (!has || has.test(`${x.name} ${x.attrs.material ?? ''}`)));
+    if (it) used.add(it.id);
+    return it;
+  };
+  const a = pick('outer'), b = pick('top'), c = pick('bottom'), d = pick('top', /니트|울/);
   const list: (MisfitView | undefined)[] = [
     a && { id: 'demo-a', name: a.name, seg: a.seg, subtype: String(a.attrs.subtype ?? ''), image: a.image ?? null, src: a.src, reasons: ['기장', '소재'] as MisfitView['reasons'],
-      note: '퍼가 사진보다 빈약하고 밑단이 골반 아래로 내려와요', returned: true, at: '2026-11-27T10:00:00.000Z' },
+      note: '원단이 사진보다 얇고 소매가 손등까지 내려와요', returned: true, at: '2026-11-27T10:00:00.000Z' },
     b && { id: 'demo-b', name: b.name, seg: b.seg, subtype: String(b.attrs.subtype ?? ''), image: b.image ?? null, src: b.src, reasons: ['품'] as MisfitView['reasons'],
       note: '', returned: false, at: '2026-11-20T10:00:00.000Z', clothes_id: b.id, bin: ['사이즈'] },
     c && { id: 'demo-c', name: c.name, seg: c.seg, subtype: String(c.attrs.subtype ?? ''), image: c.image ?? null, src: c.src, reasons: [],
