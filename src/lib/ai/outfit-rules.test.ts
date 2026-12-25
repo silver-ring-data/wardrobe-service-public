@@ -1,7 +1,8 @@
 // 코디 규칙 검사의 테스트 (npm test). 옷장 자료 없이 자리와 계절만으로 확인한다.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkLook, dropSentences, headOf, moodMix, needsInner, type Piece } from './outfit-rules';
+import { checkLook, dropSentences, headOf, moodMix, needsInner, paletteRule, type Piece } from './outfit-rules';
+import { paletteByLabel, paletteLabel, PALETTES, palettesFor } from '../palettes';
 
 const p = (id: number, role: Piece['role'], season = ''): Piece => ({ id, role, season });
 const KNIT = p(1, 'top', '겨울'), SKIRT = p(2, 'bottom', '가을·겨울'), BOOTS = p(3, 'shoes', '가을·겨울'), SANDALS = p(4, 'shoes', '여름'), TEE = p(5, 'top', '여름');
@@ -85,4 +86,12 @@ test('모자와 머리띠는 함께 두지 않고, 헤어핀은 모자와 함께
   const c = checkLook([KNIT, SKIRT, BOOTS, hat, band, pin]);
   assert.deepEqual(c.dropped, [{ id: 8, rule: 'head' }]);
   assert.deepEqual(checkLook([KNIT, SKIRT, BOOTS, hat, band], { keep: [8] }).dropped, [{ id: 7, rule: 'head' }]);
+});
+
+test('팔레트를 고른 때만 규칙을 붙이고, 넣을 옷의 색이 든 조합을 앞에 둔다', () => {
+  assert.deepEqual([paletteRule(), paletteRule('없는 값')], [[], []]);
+  assert.match(paletteRule('wine')[0], /버건디 · 블랙/);
+  assert.equal(palettesFor(['네이비'])[0].key, 'marine');
+  assert.deepEqual(palettesFor([]), PALETTES);
+  assert.ok(PALETTES.every(p => paletteByLabel(paletteLabel(p.key)) === p.key));
 });

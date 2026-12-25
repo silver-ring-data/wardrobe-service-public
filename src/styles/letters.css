@@ -211,6 +211,13 @@ span.chip img { width: 18px; height: 18px; object-fit: contain; }
 /* 찾기: 위에 대분류 · 중분류 · 소분류 세 칸, 아래에 이름 찾기(옷장 검색창 .toolbar-search와 같은 모양). 분류 칸도 같은 둥근 칸이다 */
 /* 없는 옷: 분류 세 칸 아래에 모습 칸과 담기. 모습 칸은 분류 칸과 같은 둥근 칸이다 */
 .base-form > span { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* 색 조합 고르기: 동그란 견본과 색 이름을 두 줄로 */
+.palette-pick { display: grid; grid-template-columns: repeat(2, max-content); gap: 6px; }
+.palette-pick button { display: flex; align-items: center; gap: 8px; padding: 5px 12px; font-size: 12px; text-align: left; }
+.palette-pick button:first-child { grid-column: 1 / -1; justify-self: start; }
+.palette-pick span { display: flex; }
+.palette-pick i { width: 18px; height: 18px; border-radius: 50%; box-shadow: 0 0 0 1px var(--line); }
+.palette-pick i + i { margin-left: -5px; }
 .base-dock small { margin-right: 4px; font-size: 11px; color: var(--muted); }
 /* 후보 더하기: 지금 후보의 사진 · 이름, 오른쪽 위 ×로 뺀다 */
 .cand-now { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }

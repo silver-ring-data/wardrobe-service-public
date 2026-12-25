@@ -14,6 +14,7 @@ import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
 import type { Item } from '@/lib/wardrobe';
 import { cleanExtras, isFill, type Extra, type Fill } from '@/lib/example-items';
+import { paletteOf } from '@/lib/palettes';
 import { homeRegion, settleCard, type CardState } from '@/lib/customer-card';
 import { dayWeather, diaryWeather, type DiaryWeather } from '@/lib/weather';
 import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
@@ -335,19 +336,21 @@ export async function previewMonth(month: string): Promise<MonthPlans> {
 
 /**
  * fill: 꼭 넣을 옷(base_ids) 밖의 자리를 무엇으로 채울지 (src/lib/example-items.ts, 기본 옷장에서).
+ * when.palette: 고른 색 조합의 key (src/lib/palettes.ts). 목록에 없는 값은 버린다
  * when: 입을 날짜 · 장소와 그날 날씨 한 줄(previewWeather), 고른 달력 일정(previewPlans). 작업자가 기온 · 비와 일정의 자리에 맞춰 고른다
  */
-export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string; plans?: string[] } = {}): Promise<Result & { id?: number }> {
+export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string; plans?: string[]; palette?: string } = {}): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = request.trim().slice(0, 300);
   const base_ids = await wardrobeOrHeldIds(baseIds, 10);
   if (!text && !base_ids.length && fill === 'wardrobe') return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
+  const palette = paletteOf(when.palette)?.key;
   const date = /^\d{4}-\d{2}-\d{2}$/.test(when.date ?? '') ? when.date : undefined;
   const place = (when.place ?? '').trim().slice(0, 40), weather = (when.weather ?? '').trim().slice(0, 120);
   const plans = (Array.isArray(when.plans) ? when.plans : []).map(p => String(p).replace(/\s+/g, ' ').trim().slice(0, 140)).filter(Boolean).slice(0, 5);
   try {
-    return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}), ...(date ? { date } : {}), ...(place ? { place } : {}), ...(weather ? { weather } : {}), ...(plans.length ? { plans } : {}) }) };
+    return { ok: true, id: await createJob('outfit', { ...consultOf(consult), request: text, base_ids, ...(f !== 'wardrobe' ? { fill: f } : {}), ...(date ? { date } : {}), ...(place ? { place } : {}), ...(weather ? { weather } : {}), ...(plans.length ? { plans } : {}), ...(palette ? { palette } : {}) }) };
   } catch (e) { return failure(e); }
 }
 
