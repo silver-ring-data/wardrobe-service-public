@@ -110,7 +110,7 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
   /** 룩을 걸면 이어서 이유를 적을 수 있게 칸을 연다. 매장 안내에서는 그 칸이 다음으로 가는 버튼을 가려 열지 않는다 */
   const hang = async (id: string) => { if (await put(date, { look: id, plan: days[date]?.plan })) { if (inTour()) { setTourHung(true); tellTour({ step: 'opened' }); } else setWhy(''); } };
   const clear = async (d: string, look: L) => {
-    if (await askConfirm({ title: `${dayLabel(d)}의 룩을 내릴까요?`, body: `「${look.title}」을 이날에서만 내려요. 룩은 갤러리에 그대로 있어요.`, confirm: '내리기' })) await put(d, days[d]?.plan ? { plan: days[d].plan } : null);
+    if (await askConfirm({ title: `${dayLabel(d)}의 룩을 내릴까요?`, body: `「${look.title}」 룩을 이날 달력에서만 내려요. 갤러리에는 그대로 있어요.`, confirm: '내리기' })) await put(d, days[d]?.plan ? { plan: days[d].plan } : null);
   };
   /** 컨시어지에 부탁한다. 옷을 바꿀 룩이면 그 옷을 Styling room에 담아 가서, 바꿀 옷만 빼면 되게 한다 */
   const ask = async (l?: L) => {
