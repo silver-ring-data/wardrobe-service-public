@@ -1,5 +1,5 @@
 import 'server-only';
-// PC 작업자에게 넘기는 옷장 요약. 사진 경로·구매 정보는 넣지 않는다.
+// PC 작업자에게 넘기는 옷장 요약. 구매 정보는 넣지 않는다. 상품컷 경로(image)는 구매 상담에서 같은 옷인지 사진으로 견줄 때만 쓴다.
 import { ownedDb } from '@/lib/supabase/owned';
 import { brief } from '@/lib/ai/rules';
 import { role, type Item } from '@/lib/wardrobe';
@@ -59,7 +59,7 @@ export async function wardrobeBriefs() {
   // resting: 수거함에 둔 옷의 까닭 (src/lib/misfits.ts, 이슈 #180)
   const withFit = (it: Item) => {
     const m = measuresOf(it);
-    return { ...brief(it), ...(Object.keys(m).length ? { measures: m } : {}), ...(isFitRef(it) ? { fit_ref: true } : {}), ...(resting.has(it.id) ? { resting: resting.get(it.id) } : markOf(it) ? { use: markOf(it) } : {}) };
+    return { ...brief(it), ...(it.image ? { image: it.image } : {}), ...(Object.keys(m).length ? { measures: m } : {}), ...(isFitRef(it) ? { fit_ref: true } : {}), ...(resting.has(it.id) ? { resting: resting.get(it.id) } : markOf(it) ? { use: markOf(it) } : {}) };
   };
   return [...owned.filter(it => it.prepared).map(withFit), ...held.map(it => ({ ...brief(it), held: true }))];
 }

@@ -61,7 +61,7 @@ export function guessSubtype(it: Item) {
 const INNER_WORDS = /뷔스티에|부스티에|bustier|코르셋|받쳐\s?입|이너\s?(필수|필요)|레이어드용/i;
 export const needsInner = (name: string, notes?: string) => INNER_WORDS.test(`${name} ${notes ?? ''}`);
 
-const ROLE_LABEL: Record<Role, string> = { outer: '아우터', dress: '원피스', top: '상의', bottom: '하의', shoes: '신발', bag: '가방', acc: '소품' };
+export const ROLE_LABEL: Record<Role, string> = { outer: '아우터', dress: '원피스', top: '상의', bottom: '하의', shoes: '신발', bag: '가방', acc: '소품' };
 
 /** AI에 넘길 짧은 옷 설명 (이름·색·종류·계절 등). 사진 경로·구매 정보는 넣지 않는다 */
 export function brief(it: Item) {

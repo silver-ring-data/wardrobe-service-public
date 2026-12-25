@@ -11,16 +11,19 @@
 //    다시 하려면 컨시어지에서 「다시 맡기기」를 누른다.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { spawn, execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { ATTR_OPTIONS, isMulti } from '../../src/lib/attr-options';
+import { ATTR_OPTIONS, COLORS, isMulti } from '../../src/lib/attr-options';
 import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, paletteRule, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
+import { ROLE_LABEL } from '../../src/lib/ai/rules';
+import { nearItems, type NearTarget } from '../../src/lib/ai/near-items';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, hairLines, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { outerLines } from '../../src/lib/outer-length';
-import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, type Role, type Seg } from '../../src/lib/wardrobe';
+import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, role as roleOf, type Role, type Seg } from '../../src/lib/wardrobe';
 import { MEASURE_KEYS } from '../../src/lib/measures';
 import { cleanConflict, conflictKeys, conflictMessage, type AttrConflict } from '../../src/lib/attr-conflict';
 import type { CritiqueAsk, CritiqueKind } from '../../src/lib/critique-ask';
@@ -63,8 +66,8 @@ const ROOM_OF: Record<string, string> = { pressing: '100 프레싱 룸', outfit:
 const ROOMS = [...new Set(Object.values(ROOM_OF))];
 const ONCE = process.argv.includes('--once');
 const sub = (name: string) => { const p = path.join(DIR, name); mkdirSync(p, { recursive: true }); return p; };
-const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록');
-/** 실패/ · 기록/ 을 남겨 두는 기간. 작업자가 켜질 때 이보다 오래된 것을 지운다 */
+const UPLOADED = sub('올림'), WORK = sub('작업'), FAILED = sub('실패'), RECORDS = sub('기록'), PHOTOS = sub('옷사진');
+/** 실패/ · 기록/ · 옷사진/ 을 남겨 두는 기간. 작업자가 켜질 때 이보다 오래된 것을 지운다 */
 const KEEP_DAYS = 30;
 const IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 const MIME: Record<string, string> = { '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' };
@@ -90,15 +93,15 @@ const log = (...a: unknown[]) => {
 };
 /** 걸린 시간을 「3분 12초」처럼 */
 const took = (ms: number) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}분 ${s % 60}초` : `${s}초`; };
-/** 실패/ · 기록/ 에서 KEEP_DAYS보다 오래된 것을 지운다 */
+/** 실패/ · 기록/ · 옷사진/ 에서 KEEP_DAYS보다 오래된 것을 지운다 */
 function pruneOld() {
   const limit = Date.now() - KEEP_DAYS * 86_400_000;
   let n = 0;
-  for (const dir of [FAILED, RECORDS]) for (const f of readdirSync(dir)) {
+  for (const dir of [FAILED, RECORDS, PHOTOS]) for (const f of readdirSync(dir)) {
     const p = path.join(dir, f);
     try { if (statSync(p).mtimeMs < limit) { rmSync(p, { recursive: true, force: true }); n++; } } catch { /* 다음 것 */ }
   }
-  if (n) log(`${KEEP_DAYS}일이 지난 실패·작업 기록 ${n}개를 지웠습니다.`);
+  if (n) log(`${KEEP_DAYS}일이 지난 실패·작업 기록·옷 사진 ${n}개를 지웠습니다.`);
 }
 // sharp는 읽은 파일을 캐시로 열어 둔다. Windows에서는 열린 파일을 지울 수 없어 작업 폴더가 남으므로 캐시를 끈다
 sharp.cache(false);
@@ -208,7 +211,7 @@ function codexOnce(args: string[], prompt: string, cwd: string, sandbox: string,
 }
 
 /** codexJson의 name → 기록에 보일 단계 이름 */
-const STEP_NAME: Record<string, string> = { analysis: '분석', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착용컷 검수', route: '고칠 점 판단', pick: '색 고르기', conflict: '옷 정보 대조' };
+const STEP_NAME: Record<string, string> = { analysis: '분석', kinds: '후보 종류', review: '검수', purchase: '판단', compare: '비교', outfit: '코디', question: '답장', fill: '채우기', 'shot-review': '착용컷 검수', route: '고칠 점 판단', pick: '색 고르기', conflict: '옷 정보 대조' };
 
 /** 정해진 JSON 형식으로 답을 받는다 */
 async function codexJson<T>(prompt: string, images: string[], schema: object, cwd: string, name: string): Promise<T> {
@@ -748,6 +751,48 @@ async function refPhotos(job: Job, work: string): Promise<string[]> {
   return out;
 }
 
+/** 내 옷 사진 모음 한 장의 칸 수(가로 · 세로)와 최대 장수 */
+const NEAR = { cols: 4, rows: 3, sheets: 2, cell: 380, label: 44 };
+/**
+ * 후보와 같은 자리의 내 옷 사진을 번호와 함께 판으로 모은다. 글자 정보만으로는 같은 옷도 기장 · 계절이 다르게 적혀 다른 옷으로 보인다 (2026-12-26 주인).
+ * 줄인 사진은 옷사진/ 에 두고 다시 쓴다(Storage 경로는 덮어쓰지 않으므로 같은 경로는 같은 사진이다). 사진을 받지 못한 옷은 건너뛴다
+ */
+async function nearSheets(items: Brief[], targets: NearTarget[], work: string): Promise<string[]> {
+  const per = NEAR.cols * NEAR.rows, { cell, label } = NEAR;
+  const got: { id: number; file: string }[] = [];
+  for (const it of nearItems(items, targets, per * NEAR.sheets)) {
+    const file = path.join(PHOTOS, createHash('sha1').update(String(it.image)).digest('hex') + '.png');
+    try {
+      if (!existsSync(file)) {
+        const raw = await download(String(it.image), path.join(work, `near-${it.id}`));
+        writeFileSync(file, await sharp(raw).trim().resize(cell - 20, cell - 20, { fit: 'inside' }).png().toBuffer());
+      }
+      got.push({ id: it.id, file });
+    } catch (e) { log(`  내 옷 사진 ${it.id}을 받지 못해 건너뜁니다: ${e instanceof Error ? e.message : e}`); }
+  }
+  const out: string[] = [];
+  for (let n = 0; n * per < got.length; n++) {
+    const part = got.slice(n * per, (n + 1) * per), file = path.join(work, `near-sheet-${n + 1}.png`);
+    const layers = await Promise.all(part.map(async (x, i) => {
+      const left = (i % NEAR.cols) * cell, top = Math.floor(i / NEAR.cols) * (cell + label);
+      return [
+        { input: await sharp(x.file).resize(cell - 20, cell - 20, { fit: 'contain', background: '#e4e4e4' }).flatten({ background: '#e4e4e4' }).png().toBuffer(), left: left + 10, top: top + 10 },
+        { input: Buffer.from(`<svg width="${cell}" height="${label}"><text x="${cell / 2}" y="30" font-family="Arial" font-size="28" font-weight="700" text-anchor="middle">${x.id}</text></svg>`), left, top: top + cell },
+      ];
+    }));
+    await sharp({ create: { width: NEAR.cols * cell, height: Math.ceil(part.length / NEAR.cols) * (cell + label), channels: 3, background: '#ffffff' } }).composite(layers.flat()).png().toFile(file);
+    out.push(file);
+  }
+  return out;
+}
+const nearLines = (n: number) => n ? [`- 첨부 사진의 마지막 ${n}장은 후보와 같은 자리의 내 옷 상품컷을 모은 판이다. 사진 아래 숫자가 그 옷의 id다. 후보로 세지 않는다`] : [];
+/** 사진으로 같은 상품인지 먼저 본다 (2026-12-26 주인: 완전히 같은 옷을 기장이 다르게 적혀 있다고 비슷한 옷으로 봤다) */
+const NEAR_RULES = [
+  '- 내 옷 상품컷 판이 있으면 후보 사진과 하나씩 먼저 견준다. 무늬의 모양과 배색 · 칼라 · 여밈 · 주머니 · 단추 · 절개가 모두 같으면 같은 상품이다. 이때는 옷장 목록과 후보 분석에 기장 · 계절 · 핏 · 색 이름이 다르게 적혀 있어도 same으로 적고 duplicates 맨 앞에 둔다. why는 「지금 갖고 계신 재킷과 같은 상품으로 보여요」처럼 그 옷의 종류를 넣어 시작하고, headline도 같은 옷을 이미 갖고 있다는 말로 적는다',
+  '- 상품컷은 옷을 반듯하게 다시 그린 사진이다. 조명 · 구김 · 놓인 모양 · 배경 · 잘린 자리의 차이는 다른 점으로 세지 않는다. 목록의 글자와 사진이 어긋나면 사진을 따른다',
+  '- 색이나 무늬만 닮고 칼라 · 여밈 · 주머니 같은 디자인이 다르면 같은 상품이라고 말하지 않는다. 그때는 아래의 겹침 단계로 정한다. 판에 있다는 까닭만으로 duplicates에 넣지 않는다. 색 계열이 다른 옷(예: 브라운 후보와 네이비 · 핑크 · 검정 옷)은 털 칼라나 짧은 기장이 닮았어도 넣지 않고 글에서도 견주지 않는다',
+];
+
 /** 살까 말까 · 비교의 의견 (결정은 주인이 한다. 판정은 참고용이라 기준을 잘게 나누지 않는다) */
 const VERDICT_RULES = [
   '- 판정은 참고 의견이다. 살지 말지는 주인이 정하므로, 사지 말라고 막지 말고 주인이 정할 수 있게 사실을 보여 준다',
@@ -764,7 +809,7 @@ const VERDICT_RULES = [
 /** 화면이 두 묶음으로 나눠 보이므로 비슷한 옷도 빠짐없이 적게 한다 (12-24 주인) */
 const DUPLICATES_RULE = '- duplicates에는 same을 모두 적고, 이어서 similar를 후보와 가까운 순서로 5벌까지 적는다. 판정에 영향이 없어도 해당하면 적는다';
 /** 글에는 나오는데 「조금 다른 옷」 목록에는 없는 옷이 생기지 않게 한다 (12-25 주인) */
-const NAMED_RULE = '- 글과 목록을 맞춘다: headline · reason · why에서 후보와 견준 내 옷은 다르다고 말한 옷이라도 그 후보의 duplicates에 반드시 넣는다. 세 가지 이상 다르거나 종류 · 색 계열이 다른 옷이면 level은 similar로 적되 verdict에서는 세지 않는다. 목록에 넣을 만큼 가깝지 않으면 글에서도 견주지 않는다. 함께 입을 옷으로 말한 것, resting인 옷, misfits는 넣지 않는다. 글에서도 옷장 목록의 이름으로 부른다. 답하기 전에 글에 나온 내 옷을 하나씩 목록과 맞춰 본다';
+const NAMED_RULE = '- 글과 목록을 맞춘다: headline · reason · why에서 후보와 견준 내 옷은 다르다고 말한 옷이라도 그 후보의 duplicates에 반드시 넣는다. 세 가지 이상 다르거나 종류 · 색 계열이 다른 옷이면 level은 similar로 적되 verdict에서는 세지 않는다. 목록에 넣을 만큼 가깝지 않으면 글에서도 견주지 않는다. 함께 입을 옷으로 말한 것, resting인 옷, misfits는 넣지 않는다. 글에서도 옷장 목록의 이름으로 부른다. 판정에 세는지 아닌지는 안쪽 규칙이므로 글에 적지 않는다. 답하기 전에 글에 나온 내 옷을 하나씩 목록과 맞춰 본다';
 
 /** 심층 분석: 구매 전 확인할 것의 답과 주인의 다른 의견으로 앞 판정을 다시 본다 */
 function appealLines(job: Job, wardrobe: Brief[]): string[] {
@@ -793,12 +838,13 @@ const CANDIDATE_LOOK_RULES = [
   '- title: 짧은 한국어 코디 이름. reason: 왜 어울리는지 2문장 이내 해요체. 옷을 가리킬 때는 id 대신 이름(짧게)으로 말한다',
 ];
 
-function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>, extras = 0): string {
+function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>, extras = 0, near = 0): string {
   return [
     '너는 Maison Eun 부티크의 담당 스타일리스트다. 첫 번째 첨부 사진은 주인이 사려고 고민하는 옷(또는 잡화)이다. 아래 내 옷장 목록과 비교해 살지 말지 판단하고, 이 옷을 넣은 코디를 만들어 JSON으로만 답한다.',
     toneOf(job),
     '',
     '[판단 기준]',
+    ...NEAR_RULES,
     ...VERDICT_RULES,
     '- duplicates: 겹치는 옷의 id와 정도(same 거의 같음 / similar 비슷함), 이유(why). 목록에 있는 id만 쓴다',
     DUPLICATES_RULE, NAMED_RULE,
@@ -824,6 +870,7 @@ function purchasePrompt(job: Job, a: Analysis, wardrobe: Brief[], style: Record<
     ...(job.input.source_url ? [`- 상품 페이지: ${job.input.source_url}`] : []),
     ...refLines(job),
     ...extraPhotoLines(extras, 1),
+    ...nearLines(near),
     ...appealLines(job, wardrobe),
   ].join('\n');
 }
@@ -854,7 +901,28 @@ const COMPARE_SCHEMA = {
   },
 };
 
-function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>, extras = 0): string {
+/** 비교는 후보를 따로 분석하지 않으므로, 견줄 내 옷을 고르기 위해 종류와 색만 먼저 본다. 실패하면 사진 없이 비교한다 */
+const KINDS_SCHEMA = {
+  type: 'object', additionalProperties: false, required: ['kinds'],
+  properties: { kinds: { type: 'array', items: {
+    type: 'object', additionalProperties: false, required: ['seg', 'subtype', 'color'],
+    properties: { seg: { type: 'string', enum: SEG_KEYS }, subtype: { type: 'string' }, color: { type: 'string' } },
+  } } },
+};
+async function candidateKinds(job: Job, photos: string[], work: string): Promise<NearTarget[]> {
+  const prompt = [
+    `첨부 사진 ${photos.length}장은 옷 또는 잡화 후보다. 사진 순서대로 정확히 ${photos.length}개의 kinds를 JSON으로만 답한다.`,
+    `- seg · subtype은 아래 분류에서, color는 가장 넓은 색 하나를 다음에서 고른다: ${COLORS.join(', ')}`,
+    ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
+    ...(job.input.candidates ?? []).map((c, i) => `- 후보 ${i + 1} 이름: ${c.name || '(없음)'}`),
+  ].join('\n');
+  try {
+    const { kinds } = await codexJson<{ kinds: { seg: Seg; subtype: string; color: string }[] }>(prompt, photos, KINDS_SCHEMA, work, 'kinds');
+    return kinds.map(k => ({ role: ROLE_LABEL[roleOf({ seg: k.seg })], subtype: k.subtype, color: k.color }));
+  } catch (e) { log(`  후보 종류를 정하지 못해 내 옷 사진 없이 비교합니다: ${e instanceof Error ? e.message : e}`); return []; }
+}
+
+function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknown>, body?: Record<string, unknown>, extras = 0, near = 0): string {
   const cands = job.input.candidates ?? [];
   return [
     `너는 Maison Eun 부티크의 담당 스타일리스트다. 첨부 사진 가운데 처음 ${cands.length}장은 주인이 그중 하나만 사려고 고민하는 후보(순서대로 후보 1~${cands.length})다. 내 옷장과 비교해 하나를 고르고 JSON으로만 답한다.`,
@@ -863,7 +931,7 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '[판단]',
     `- options: 후보 순서대로 정확히 ${cands.length}개. name(짧은 한국어 이름, 주인이 적은 이름이 있으면 그대로), seg·subtype(아래 분류 중 하나), verdict, why(2문장 이내 해요체), duplicates(겹치는 내 옷)`,
     DUPLICATES_RULE, NAMED_RULE,
-    '- verdict 기준:', ...VERDICT_RULES.map(r => '  ' + r),
+    '- verdict 기준:', ...[...NEAR_RULES, ...VERDICT_RULES].map(r => '  ' + r),
     '- 분류:',
     ...CATS.map(([seg, label]) => `  - ${seg} (${label}): ${SUBTYPES[seg].join(' / ')}`),
     '- pick: 고른 후보의 번호 (0부터. 후보 1이면 0). 옷장과 겹치지 않고 코디가 가장 많이 나오는 후보를 고른다. 주인 메모가 있으면 가장 우선한다. 후보마다 적은 가격·특이사항(가격 차이, 소재, 할인, 사이즈 등)도 판단과 why에 반영한다',
@@ -882,6 +950,7 @@ function comparePrompt(job: Job, wardrobe: Brief[], style: Record<string, unknow
     '[주인이 남긴 정보]',
     ...refLines(job),
     ...extraPhotoLines(extras, cands.length),
+    ...nearLines(near),
     ...cands.map((c, i) => `- 후보 ${i + 1}: ${c.name || '(이름 없음)'}${c.source_url ? ` · ${c.source_url}` : ''}${c.note ? ` · 가격·특이사항: ${c.note}` : ''}`),
     ...(job.input.memo ? [`- 메모 (가장 우선한다): ${job.input.memo}`] : []),
   ].join('\n');
@@ -1667,7 +1736,8 @@ async function runJob(job: Job) {
       const photos: string[] = [];
       for (const [i, p] of paths.entries()) photos.push(await savePhoto(await api('/api/worker/file?path=' + encodeURIComponent(p)), path.join(work, `candidate-${i}`)));
       const { items, style, body } = await wardrobe(true), refs = await refPhotos(job, work);
-      const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style, body, refs.length), [...photos, ...refs], COMPARE_SCHEMA, work, 'compare');
+      const near = await nearSheets(items, await candidateKinds(job, photos, work), work);
+      const result = await codexJson<{ pick: number; headline: string } & Record<string, unknown>>(comparePrompt(job, items, style, body, refs.length, near.length), [...photos, ...refs, ...near], COMPARE_SCHEMA, work, 'compare');
       await post({ action: 'done', kind: 'compare', result });
       log(`작업 #${job.id} 완료: ${result.headline}`);
       return;
@@ -1699,8 +1769,9 @@ async function runJob(job: Job) {
       [photo], ANALYSIS_SCHEMA, work, 'analysis');
     if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 봐 드릴지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 요청해 주세요.`);
     const { items, style, body } = await wardrobe(true), refs = await refPhotos(job, work);
+    const near = await nearSheets(items, [{ role: ROLE_LABEL[roleOf({ seg: a.seg })], subtype: a.subtype, color: a.attrs.color }], work);
     log('  판단·코디');
-    const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body, refs.length), [photo, ...refs], PURCHASE_SCHEMA, work, 'purchase');
+    const judged = await codexJson<Record<string, unknown>>(purchasePrompt(job, a, items, style, body, refs.length, near.length), [photo, ...refs, ...near], PURCHASE_SCHEMA, work, 'purchase');
     const result = { ...judged, name: job.input.name || a.name, seg: a.seg, subtype: a.subtype, option: a.option, attrs: Object.fromEntries(Object.entries(a.attrs).filter(([k, v]) => v && k !== 'notes')) };
     await post({ action: 'done', kind: 'purchase', result });
     log(`작업 #${job.id} 완료: ${judged.headline}`);
