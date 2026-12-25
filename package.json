@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/ai/outfit-rules.test.ts src/lib/item-sort.test.ts src/lib/fits.test.ts src/lib/outer-length.test.ts src/lib/look-options.test.ts src/lib/candidate.test.ts src/lib/critique-ask.test.ts src/data/demo-story.test.ts src/components/site/handing.test.ts scripts/auto-register/tone.test.ts",
+    "test": "tsx --test src/lib/ai/outfit-rules.test.ts src/lib/ai/near-items.test.ts src/lib/item-sort.test.ts src/lib/fits.test.ts src/lib/outer-length.test.ts src/lib/look-options.test.ts src/lib/candidate.test.ts src/lib/critique-ask.test.ts src/data/demo-story.test.ts src/components/site/handing.test.ts scripts/auto-register/tone.test.ts",
     "dev:phone": "next dev -H 0.0.0.0",
     "auto-register": "tsx scripts/auto-register/index.ts",
     "screens:shoot": "node scripts/screens/shoot.mjs",
