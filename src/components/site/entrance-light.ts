@@ -50,6 +50,8 @@ export function lightAt(now: number, rise: number | null, set: number | null) {
       '--tint-top': css(light.top),
       '--tint-bottom': css(light.bottom),
       '--dark': `brightness(${light.dim.toFixed(3)}) saturate(${mix(0.8, 1, (light.dim - 0.74) / 0.26).toFixed(3)}) sepia(${light.warm.toFixed(3)})`,
+      // 별: 노을이 걷힐 무렵(어둡기 0.8)부터 하나둘 보이고 밤에 다 뜬다
+      '--stars': Math.min(1, Math.max(0, (0.8 - light.dim) / 0.06)).toFixed(2),
       '--dark-soft': `brightness(${soft.toFixed(3)}) sepia(${(light.warm * 0.6).toFixed(3)})`,
     },
     lamps: now < sun.rise + 10 * MIN || now > sun.set - 10 * MIN,

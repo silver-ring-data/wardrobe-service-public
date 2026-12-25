@@ -363,6 +363,16 @@ html[data-theme=gallery] .entrance-plan { --scene: saturate(.55) brightness(1.05
 /* 건물이 땅에 닿은 자리의 그림자 */
 .plan-building::after { content: ""; position: absolute; z-index: -1; left: -4%; right: -4%; bottom: -1.2cqh; height: 3cqh; background: radial-gradient(closest-side, rgb(50 35 20 / .3), transparent); }
 .plan-building > img:first-child { display: block; height: 100%; width: auto; }
+/* 밤하늘의 별(NightStars.tsx): 벽 바로 앞, 구름 · 나무 · 건물 뒤. 밝기는 하늘빛에 따라 --stars(entrance-light.ts)로 서서히 켜지고,
+   구름 낀 밤에는 옅게, 비 · 눈 오는 밤에는 보이지 않는다. 그림 필터를 받지 않아 어두운 하늘에서도 밝다 */
+.plan-stars { position: absolute; inset: 0; opacity: calc(var(--stars, 0) * var(--stars-see, 1)); transition: opacity 1.2s ease; pointer-events: none; }
+.entrance-plan[data-sky=cloudy] { --stars-see: .3; }
+.entrance-plan:is([data-sky=rain], [data-sky=snow]) { --stars-see: 0; }
+.plan-star { position: absolute; width: var(--d); height: var(--d); translate: -50% -50%; border-radius: 50%; background: rgb(255 248 228); opacity: var(--a); }
+.plan-star.is-bright { border-radius: 0; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
+.plan-star.is-twinkle { animation: plan-twinkle var(--t) ease-in-out infinite alternate; }
+@keyframes plan-twinkle { from { opacity: var(--a); } to { opacity: calc(var(--a) * .25); } }
+@media (prefers-reduced-motion: reduce) { .plan-star.is-twinkle { animation: none; } }
 /* 구름: 두 모양(entrance-cloud-{a,b}-v2, --ratio는 그림의 가로 ÷ 세로).
    하나마다 크기(--base-size, 구름 높이. 흐린 날은 --cloud배) · 높이(--top) · 빠르기가 다르고, 모두 오른쪽으로 화면을 건너 다시 왼쪽에서 나온다.
    밤하늘에서는 흰 구름이 더 도드라져 한 단계 옅게 둔다 */
