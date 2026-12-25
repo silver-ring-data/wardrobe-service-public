@@ -160,7 +160,7 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
         { name: '연회색 크롭 가디건', seg: 'outer', subtype: '가디건', verdict: 'think', why: '길이가 짧아 와이드 데님과 잘 어울려요. 다만 첫 출근의 겉옷으로는 조금 가벼워요.', duplicates: [] },
       ],
       checks: ['어깨와 소매 길이가 맞는지 치수표를 확인해 주세요'],
-    }, { said: askBuy(['outer-trench-beige', 'outer-cardigan-crop-gray'].map(k => ({ name: of(k).name, src: cut(k) })), ['없는 옷이라서', '갖고 있지 않은 옷이라서 사려고 해요.'], ['코디하기 어려울지', '코디하기 어려울까 봐 걱정돼요.'], memo) });
+    }, { said: askBuy(['outer-trench-beige', 'outer-cardigan-crop-gray'].map(k => ({ name: of(k).name, src: cut(k) })), memo) });
     c.job('question', 14, 1, { parent_id: no, question: '사이즈는 S가 맞을까요? 상의는 늘 S를 입고 키는 162예요.' }, {
       answer: '평소 입으시는 S부터 살펴보시길 권해 드려요. 잘 맞는 겉옷과 어깨너비 · 가슴 단면 · 소매 길이를 비교해 보세요.', points: ['소매가 손등을 덮으면 수선보다 교환이 나아요'], item_ids: [],
       ...card({ key: 'top_size', to: 'S', from: '' }, { key: 'height', to: '162', from: '' }),
@@ -227,10 +227,10 @@ export function demoStory(base: string, today = DEMO_TODAY, shots: Record<keyof 
     const flat = { name: '검정 발레 플랫', seg: 'heels', subtype: '플랫' };
     const first = { verdict: 'think', headline: '가지고 계신 로퍼와 쓰임이 겹쳐요', reason: `굽이 낮은 검정 가죽 신발로는 ${it('shoes-loafer-black')}가 이미 있어요. 입으실 옷도 많이 겹쳐요.` };
     const check = '발볼이 보통인가요, 좁게 나왔나요?';
-    const memo = '데이트할 때 신고 싶어요. 많이 걷는 날이 많아요';
+    const memo = '데이트할 때 신고 싶어요. 비슷한 로퍼가 있고 많이 걷는 날이 많아 고민돼요';
     const no = c.job('purchase', 0, 5, { name: flat.name, memo }, {
       ...flat, ...first, duplicates: [{ id: id('shoes-loafer-black'), level: 'similar', why: '발등을 더 덮어요. 검정 가죽에 굽이 낮은 점은 같아요.' }], pair_ids: ['dress-shirt-sky', 'bottom-denim-mid'].map(id), checks: [check],
-    }, { image: cut('shoes-flat-black'), said: askBuy([{ name: flat.name, src: cut('shoes-flat-black') }], ['입을 자리가 있어서', '입을 자리가 있어서요.'], ['비슷한 옷이 있어서', '비슷한 옷이 이미 있어요.'], memo) });
+    }, { image: cut('shoes-flat-black'), said: askBuy([{ name: flat.name, src: cut('shoes-flat-black') }], memo) });
     c.talk(8, [mine('심층 분석해 주세요.'), stylist('어떤 점을 더 깊이 봐 드릴까요? 여러 개 고르셔도 돼요.'),
       mine('제가 가진 옷과 겹치는지 봐 주세요. 사이즈 · 체형 쪽도 봐 주세요.'), stylist(`구매 전에 확인하신 것이 있으면 알려 주세요. ${check}`),
       mine('보통이래요'), stylist('이 중에서 쓰임이 다르다고 생각하시는 옷이 있으세요?'),
