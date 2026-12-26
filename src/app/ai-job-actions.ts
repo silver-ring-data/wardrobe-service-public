@@ -5,7 +5,7 @@ import { dataRole, getRole, isOwner, isTouring } from '@/lib/auth-server';
 import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
-import { acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, readRefPhotos, refPhotoInput, REF_PHOTO_MAX, cleanAnswers, type CheckAnswer, type CompareResult, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { saveChatPhotos, acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, readRefPhotos, refPhotoInput, REF_PHOTO_MAX, cleanAnswers, type CheckAnswer, type CompareResult, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -616,6 +616,13 @@ export async function listConsultViews(): Promise<ConsultView[]> {
   const role = await dataRole();
   if (!role) return [];
   try { return role === 'guest' ? demo().consults : await listConsults(); } catch (e) { console.error('[consults]', e); return []; }
+}
+
+/** 대화에 올린 사진(photo_1 … photo_4)을 저장하고 화면에서 쓸 주소를 같은 순서로 돌려준다 */
+export async function saveConsultPhotos(form: FormData): Promise<{ ok: true; srcs: string[] } | { ok: false; error: string }> {
+  if (!(await isOwner())) return { ok: false, error: GUEST };
+  if (!supabaseEnabled()) return { ok: false, error: '아카이브에 연결되지 않아 사진을 남기지 못했어요.' };
+  try { return { ok: true, srcs: (await saveChatPhotos(formPhotos(form))).map(imgUrl) }; } catch (e) { return failure(e); }
 }
 
 /**

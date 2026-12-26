@@ -8,7 +8,8 @@ import 'server-only';
 // 아직 끝나지 않은 의뢰(맡김 · 준비 중 · 진열 전 확인 대기)가 있으면 지우지 않는다: 새 옷 맡김을 지우면 대기 중인 옷이 숨겨지기 때문이다.
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { ownedDb, readState, writeState } from '@/lib/supabase/owned';
-import { awaitingReview, deleteJob, JobError, type AiJob } from '@/lib/ai-jobs';
+import { readAll } from '@/lib/consults';
+import { awaitingReview, chatPhotoPath, deleteJob, JobError, type AiJob } from '@/lib/ai-jobs';
 
 const KEY = 'concierge_shelf';
 export type ConsultGroup = { id: string; name: string; ids: number[] };
@@ -117,6 +118,12 @@ export async function deleteConsult(id: number) {
   for (const j of jobs.sort((x, y) => (x.kind === 'question' ? 1 : 0) - (y.kind === 'question' ? 1 : 0))) {
     try { await deleteJob(j.id); } catch (e) { if (!(e instanceof JobError) || !/찾지 못/.test(e.message)) throw e; }
   }
+  // 대화에 올린 사진은 의뢰가 아니라 대화에만 남아 있어 여기서 지운다
+  const db = await ownedDb();
+  const { data: msgs, error: e2 } = await readAll<{ data: { attach?: { src?: unknown }[] } | null }>((from, to) => db.messages('data', [id]).order('id').range(from, to));
+  if (e2) throw new JobError(archiveMessage('remove', '상담', e2));
+  const photos = [...new Set(msgs.flatMap(m => m.data?.attach ?? []).map(a => chatPhotoPath(a.src)).filter((p): p is string => !!p))];
+  if (photos.length) await db.files.remove(photos);
   const { error } = await (await ownedDb()).from('consults').delete().eq('id', id);
   if (error) throw new JobError(archiveMessage('remove', '상담', error));
   const s = await readShelf();

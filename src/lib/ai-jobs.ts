@@ -104,6 +104,18 @@ export async function refPhotoInput(photos: JobPhoto[]): Promise<{ photos?: stri
   return { photos: paths };
 }
 
+/** 대화에 올린 사진을 저장하고 경로를 돌려준다. 상담을 지울 때 함께 지운다 (consult-shelf.ts의 deleteConsult) */
+export async function saveChatPhotos(photos: JobPhoto[]): Promise<string[]> {
+  const client = await db(), at = Date.now(), paths: string[] = [];
+  for (const [i, p] of photos.entries()) paths.push(await saveJobPhoto(client, p, `${at}-chat${i + 1}.webp`));
+  return paths;
+}
+/** 대화 첨부의 주소가 대화용으로 저장한 사진이면 그 경로 (의뢰의 사진 · 상품컷은 빼고) */
+export const chatPhotoPath = (src: unknown) => {
+  const path = typeof src === 'string' && src.startsWith('/img/') ? decodeURIComponent(src.slice(5)) : '';
+  return path.startsWith(JOB_IMAGE_PREFIX) && /-chat\d+\.webp$/.test(path) ? path : null;
+};
+
 /** 앞 의뢰에 올린 참고 사진을 다시 맡길 수 있게 읽는다. 경로를 같이 쓰면 앞 의뢰를 지울 때 사라지므로 새로 저장한다 */
 export async function readRefPhotos(raw: unknown): Promise<JobPhoto[]> {
   const client = await db(), out: JobPhoto[] = [];

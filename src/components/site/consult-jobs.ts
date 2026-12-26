@@ -75,6 +75,8 @@ function titleOf(j: JobView): string {
   }
 }
 
+/** 맡길 때 보낸 사진. 새 옷 맡기기의 원본은 의뢰의 image가 아니라 input.image에 있다 (inbox.ts의 addToInbox) */
+const sentSrc = (j: JobView) => j.src ?? (j.kind === 'pressing' && typeof j.input.image === 'string' && j.input.image ? imgUrl(j.input.image) : undefined);
 /** 내가 한 말: 의뢰의 요청 글. 글이 없는 의뢰는 무엇을 맡겼는지 한 문장으로 */
 function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] } {
   const i = j.input;
@@ -98,8 +100,8 @@ ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: 
       };
     }
     case 'pressing':
-      if (i.mode === 'repair') return { text: `「${str(i.name)}」 상품컷을 다시 손질해 주세요.${str(i.memo) ? `\n${str(i.memo)}` : ''}`, attach: photo(j.src, '새 사진') };
-      return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(j.src, '원본 사진') };
+      if (i.mode === 'repair') return { text: `「${str(i.name)}」 상품컷을 다시 손질해 주세요.${str(i.memo) ? `\n${str(i.memo)}` : ''}`, attach: photo(sentSrc(j), '새 사진') };
+      return { text: '새로 산 옷 옷장에 넣어 주세요.', attach: photo(sentSrc(j), '원본 사진') };
     default: return i.mode === 'critique'
       ? { text: '이 코디를 봐 주세요.', attach: [{ kind: 'look', label: '내 코디', ids: ids(i.item_ids), extras: cleanExtras(i.extras) }] }
       : i.mode === 'checkup' ? { text: CHECKUP_SAID } : i.mode === 'shots' ? { text: i.appeal ? appealSaid(i.appeal as Appeal, nameOf) : `착용컷 ${versusOf(i).length}장을 비교해 주세요.` } : { text: str(i.question) };
@@ -305,18 +307,40 @@ function msgsOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[] = []): Ms
   const cardMsg: Msg[] = card ? [{ by: 'card', at: hm(j.updated_at), changes: card.changes as Extract<Msg, { by: 'card' }>['changes'], job: j.id, state: card.state }] : [];
   return [...talkOf(j, nameOf, saved), ...cardMsg];
 }
+/**
+ * 사진 주소 없이 저장된 첨부에 의뢰의 사진을 채운다. 2026-12-26부터 올린 사진은 대화에 함께 저장하므로(Consult.tsx의 storeMsgs),
+ * 링크의 사진과 그 전의 대화에만 쓴다. 링크는 주소가 같은 후보의 사진을, 올린 사진은 차례대로(후보 다음에 참고 사진) 채운다.
+ * 사진을 바꿔 올려 빈자리가 더 많으면 마지막에 올린 것이 맡긴 사진이다
+ */
+export function fillPhotos(msgs: Msg[], j: JobView): Msg[] {
+  const sent = sentSrc(j), cands = j.kind === 'compare' ? srcsOf(j) : sent ? [sent] : [], refs = refPhotosOf(j);
+  const urls = j.kind === 'compare' ? (Array.isArray(j.input.candidates) ? j.input.candidates as { source_url?: string }[] : []).map(c => c.source_url) : [j.input.source_url as string | undefined];
+  const blank = msgs.flatMap(m => (m.by === 'me' ? m.attach ?? [] : []).filter(a => (a.kind === 'photo' || a.pic) && !a.src));
+  const src = new Map<Attach, string | undefined>(), used = new Set<number>();
+  for (const a of blank) if (a.pic && a.url) { const k = urls.indexOf(a.url); if (k >= 0 && cands[k]) { src.set(a, cands[k]); used.add(k); } }
+  const free = cands.filter((_, k) => !used.has(k)), photos = blank.filter(a => !a.pic);
+  // 후보를 링크로 준 상담은 사진이 빠진 자리가 참고 사진뿐이다
+  const fromRefs = photos.length <= refs.length;
+  const rest = blank.filter(a => !src.has(a) && (a.pic || !fromRefs)), pool = fromRefs ? free : [...free, ...refs];
+  if (fromRefs) photos.forEach((a, k) => src.set(a, refs[refs.length - photos.length + k]));
+  rest.slice(Math.max(0, rest.length - pool.length)).forEach((a, k) => src.set(a, pool[k]));
+  return msgs.map(m => (m.by === 'me' && m.attach ? { ...m, attach: m.attach.map(a => (src.get(a) ? { ...a, src: src.get(a) } : a)) } : m));
+}
+/** 그래도 빈 첨부는 다른 말에 남은 같은 사진으로 채운다: 같은 링크, 또는 찍은 때가 이름에 든 같은 파일 (「image」 같은 이름은 다른 사진일 수 있어 뺀다) */
+const photoKey = (a: Attach) => a.kind === 'link' ? a.url : a.kind === 'photo' && /\d{6}/.test(a.label) ? a.label : undefined;
+export function sharePhotos(talks: Talk[]): Talk[] {
+  const all = talks.flatMap(t => t.msgs).flatMap(m => (m.by === 'me' ? m.attach ?? [] : [])), found = new Map<string, string>();
+  for (const a of all) { const k = photoKey(a); if (k && a.src) found.set(k, a.src); }
+  const fill = (a: Attach): Attach => { const s = a.src ? undefined : found.get(photoKey(a) ?? ''); return s ? { ...a, src: s } : a; };
+  return talks.map(t => ({ ...t, msgs: t.msgs.map(m => (m.by === 'me' && m.attach?.some(a => fill(a) !== a) ? { ...m, attach: m.attach.map(fill) } : m)) }));
+}
 function talkOf(j: JobView, nameOf: NameOf, saved: ConsultMessageRow[]): Msg[] {
   const said = saidOf(j, nameOf);
   const me: Msg = { by: 'me', at: hm(j.created_at), text: said.text, attach: said.attach };
   // 상담에 묻기: 묻기 전까지 저장한 대화가 있으면 다시 만든 「내 말」 대신 그 대화
   if (saved.length && j.kind === 'question') return [...withPics(saved.map(storedMsg), j), ...talkOf(j, nameOf, []).slice(1).map(m => (m.by === 'dept' ? { ...m, viaSlip: true } : m))];
   if (saved.length) {
-    // 후보 사진 다음에 함께 올린 참고 사진이 온다. 후보를 링크로 준 상담은 사진이 빠진 자리가 참고 사진뿐이다
-    const cands = j.kind === 'compare' ? srcsOf(j) : j.src ? [j.src] : [], refs = refPhotosOf(j);
-    const blank = saved.map(storedMsg).flatMap(m => m.by === 'me' ? (m.attach ?? []).filter(a => (a.kind === 'photo' || a.pic) && !a.src) : []).length;
-    const photos = blank > refs.length ? [...cands, ...refs] : refs.slice(refs.length - blank);
-    const talk = saved.map(storedMsg).map(m => m.by === 'me' && m.attach
-      ? { ...m, attach: m.attach.map(a => (a.kind === 'photo' || a.pic) && !a.src ? { ...a, src: photos.shift() } : a) } : m);
+    const talk = fillPhotos(saved.map(storedMsg), j);
     const [, dispatch] = talkOf(j, nameOf, []);
     return [...withPics(talk, j), { ...dispatch, viaSlip: true } as Msg];
   }
@@ -459,5 +483,5 @@ export function talksFromJobs(jobs: JobView[], nameOf: NameOf, consults: Consult
       stylist: c?.stylist ? readStylist(c.stylist) : undefined, saved: msgs.length ? Math.max(...msgs.map(m => m.id)) : 0, last,
     };
   });
-  return talks.sort((a, b) => b.last - a.last).map(t => { const { last, ...talk } = t; void last; return talk; });
+  return sharePhotos(talks.sort((a, b) => b.last - a.last).map(t => { const { last, ...talk } = t; void last; return talk; }));
 }
