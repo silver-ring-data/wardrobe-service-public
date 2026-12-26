@@ -20,6 +20,7 @@ import { FREE_KEYS, OPTION_KEYS } from '../../src/lib/clean-attrs';
 import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, paletteRule, PARTS_RULE, SEASON_RULE, USABLE_RULE, USE_NOTE, whyBroken, type Piece } from '../../src/lib/ai/outfit-rules';
 import { ROLE_LABEL } from '../../src/lib/ai/rules';
 import { nearItems, type NearTarget } from '../../src/lib/ai/near-items';
+import { COLOR_GROUP_TEXT } from '../../src/lib/ai/color-groups';
 import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, hairLines, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { outerLines } from '../../src/lib/outer-length';
@@ -797,9 +798,11 @@ const NEAR_RULES = [
 const VERDICT_RULES = [
   '- 판정은 참고 의견이다. 살지 말지는 주인이 정하므로, 사지 말라고 막지 말고 주인이 정할 수 있게 사실을 보여 준다',
   // 겹침의 정도 (12-16 주인: 모양이 같아도 색이 다르면 다른 옷이다. 그 전에는 구매 상담 11건 중 8건이 think였다)
-  '- 겹침은 세 단계로 본다. same(거의 같음): 종류 · 색 계열 · 모양(핏 · 기장 · 디테일) · 입는 계절이 모두 같다. 소재만 다르고 입는 계절이 같으면 same이다. similar(비슷함): 종류와 색 계열이 같고 핏 · 기장 · 디테일 · 입는 계절 중 한두 가지가 다르다(예: 모양이 같은 검정 슬랙스라도 여름 린넨과 겨울 울은 similar). 그 밖은 겹치지 않는다',
+  '- 겹침은 세 단계로 본다. same(거의 같음): 종류 · 색 · 모양(핏 · 기장 · 디테일) · 입는 계절이 모두 같다. 소재만 다르고 입는 계절이 같으면 same이다. similar(비슷함): 종류와 색 계열이 같고 핏 · 기장 · 디테일 · 입는 계절 중 한두 가지가 다르다(예: 모양이 같은 검정 슬랙스라도 여름 린넨과 겨울 울은 similar). 그 밖은 겹치지 않는다',
   // 12-24 주인: 소재가 달라도 같은 옷으로 보되, 계절감이 다르면 비슷한 옷이다
   '- 입는 계절은 옷장 목록과 후보 분석에 적힌 계절로 본다. 겹치는 계절이 있으면 같은 것으로 본다(예: 봄·가을과 가을·겨울). 한쪽이 비어 있어 계절을 알 수 없고 소재가 다르면 same으로 올리지 않고 similar로 둔다',
+  // 12-26 주인: 색 묶음이 비슷하면 비슷한 옷으로 본다
+  `- 색 계열은 색 이름이 아니라 묶음으로 본다. 이름이 같거나 다음 한 묶음에 함께 들면 같은 계열이다: ${COLOR_GROUP_TEXT}. 상품컷 판이 있으면 사진의 실제 색으로 정한다. 무채색과 옅은 색(화이트 · 아이보리 · 베이지 · 그레이 · 차콜 · 블랙)은 서로 가까워 보이기 쉬우므로 밝기와 따뜻함 · 차가움까지 견주고, 한쪽이 뚜렷이 밝거나 어두우면 다른 계열로 본다. 묶음은 같지만 색이 다르면 same으로 올리지 않고 similar로 보며, 색 차이도 다른 점 한 가지로 센다. 이때 큰 칼라 · 여밈 · 퍼지는 밑단처럼 눈에 띄는 모양이 두 가지 이상 닮고 입는 자리가 겹치면, 다른 점이 세 가지 이상이어도 duplicates에 similar로 넣는다. why의 첫 문장은 색이나 모양의 다른 점으로 적는다(예: 「핑크빛이 돌아요」)`,
   '- 색 계열이 다르면(예: 검정과 레드, 아이보리와 네이비) 종류 · 핏 · 소재가 같아도 겹치지 않는 옷이다. verdict에서 세지 않고, 필요하면 reason에서 「같은 모양의 검정이 있어 색만 다르게 갖추는 셈이에요」처럼 한 번만 짚는다. 무늬(체크 · 스트라이프 등)가 다른 것도 같다',
   '- verdict는 겹침과 걸리는 점으로 정한다: skip 같은 옷(same)이 있다 / think 비슷한 옷(similar) 가운데 한 가지만 다른 옷이 있거나, 주인의 걸리는 점 · 사려는 까닭에 맞지 않는 점이 실제로 있다 / buy 그 밖. 확인되지 않은 점(보온성 · 실측 등)만으로는 think로 내리지 않고 checks에 판매자에게 물을 것으로 적는다',
   // 12-24 주인: 설명 첫머리만 읽어도 무엇이 다른지 알게 한다
