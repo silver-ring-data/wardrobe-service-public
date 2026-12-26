@@ -10,6 +10,11 @@ test('같은 자리의 옷만, 색과 소분류가 가까운 순서로 고른다
   assert.deepEqual(ids(nearItems(items, [{ role: '아우터', subtype: '재킷', color: '스카이블루' }], 10)), [5, 4, 3, 1]);
 });
 
+test('색 이름이 달라도 색 묶음이 같으면 먼저 고른다', () => {
+  const items = [it(1, '아우터', '코트', '네이비'), it(2, '아우터', '코트', '핑크'), it(3, '아우터', '코트', '아이보리')];
+  assert.deepEqual(ids(nearItems(items, [{ role: '아우터', subtype: '코트', color: '아이보리' }], 10)), [3, 2, 1]);
+});
+
 test('사진이 없는 옷은 빼고 정한 수까지만 고른다', () => {
   const items = [it(1, '상의', '니트', '블랙', null), it(2, '상의', '니트', '블랙'), it(3, '상의', '니트', '블랙')];
   assert.deepEqual(ids(nearItems(items, [{ role: '상의' }], 1)), [2]);
