@@ -18,6 +18,7 @@ import { attrLabels, stylingFields } from '@/lib/styling-fields';
 import { ATTR_OPTIONS, type OptionKey } from '@/lib/attr-options';
 import { ICON_KEYS } from '@/lib/attr-icons';
 import { cat, type Seg } from '@/lib/wardrobe';
+import type { Attach } from './Consult';
 import { TOUR_BACKGROUNDS, TOUR_FACE, TOUR_SHOT, tellTour, type TourHint } from '@/lib/tour';
 
 export type ProtoItem = { name: string; img: string };
@@ -79,7 +80,7 @@ export type CardActions = {
   edit: (ids: number[]) => void;
   say: (text: string) => void;
   /** 검수에서 떨어진 결과: 이 사진 쓰기 · 이 사진으로 이어서 · 처음부터 다시 */
-  redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product', said?: string) => void;
+  redo: (how: 'use' | 'continue' | 'fresh', fix: string, of: 'photo' | 'product', said?: string, /** 고칠 점에 붙인 사진 */ shown?: Attach[]) => void;
   /** 착용컷의 옷을 Styling room에서 바꿔 다시 찍는다 */
   reshoot: (ids: number[]) => void;
 };

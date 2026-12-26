@@ -21,7 +21,7 @@ import { AVOID_RULE, checkLook, DAY_RULE, FRESH_RULE, headOf, MOOD_RULE, palette
 import { ROLE_LABEL } from '../../src/lib/ai/rules';
 import { nearItems, type NearTarget } from '../../src/lib/ai/near-items';
 import { COLOR_GROUP_TEXT } from '../../src/lib/ai/color-groups';
-import { buildImagePrompt, buildReviewPrompt, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
+import { buildImagePrompt, buildReviewPrompt, FIX_PHOTO_RULE, isOpenNecklace, type PieceForImage } from '../../src/lib/image-rules';
 import { autoHair, backgroundPrompt, BANGS, EXPRESSIONS, FACE_STYLES, hairLines, needsShotTitle, posePrompt, SIDES, timePrompt } from '../../src/lib/look-options';
 import { outerLines } from '../../src/lib/outer-length';
 import { ACC_GROUPS, ACC_SEGS, CATS, SEG_KEYS, SUBTYPES, isBagSeg, role as roleOf, type Role, type Seg } from '../../src/lib/wardrobe';
@@ -248,7 +248,7 @@ const ANALYSIS_SCHEMA = {
 };
 
 /** fix: 다시 손질에서 주인이 적은 이번 고칠 점 */
-type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg; fix?: string; extra?: number };
+type AnalysisInput = Pick<Pending, 'name' | 'option' | 'attrs' | 'source_url'> & { seg?: Seg; fix?: string; extra?: number; fixPhotos?: number };
 
 function analysisPrompt(p: AnalysisInput): string {
   const memo = p.attrs.notes || '';
@@ -290,6 +290,7 @@ function analysisPrompt(p: AnalysisInput): string {
     ...(p.fix ? [`- 이번에 다시 맡기며 적은 고칠 점 (가장 우선한다): ${p.fix}`] : []),
     ...(p.source_url ? [`- 상품 페이지: ${p.source_url}`] : []),
     ...(p.extra ? [`- 첨부 사진 중 첫 장이 등록할 상품이고, 나머지 ${p.extra}장은 주인이 함께 맡긴 참고 사진(사이즈표 · 다른 각도 · 디테일)이다. 분류 · 속성 · 디테일 · 실측에 참고하고, 참고 사진 속 다른 상품은 등록하지 않는다`] : []),
+    ...(p.fixPhotos ? [`- 첨부 사진의 마지막 ${p.fixPhotos}장은 주인이 고칠 점을 보여 주려고 붙인 사진이다. ${FIX_PHOTO_RULE}. 등록할 상품은 첫 장이다`] : []),
   ].join('\n');
 }
 
@@ -365,21 +366,23 @@ type Attempt = { file: string; problems: string[] };
  */
 const IMAGE_TRIES = 1;
 
-async function makeCut(piece: PieceForImage, original: string, work: string): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
+/** shown: 주인이 고칠 점에 붙인 사진 (편집할 사진 뒤에 붙인다) */
+async function makeCut(piece: PieceForImage, original: string, work: string, shown: string[] = []): Promise<{ cut: string; problems: string[]; attempts: Attempt[] }> {
+  if (shown.length) piece = { ...piece, fixPhotos: shown.length };
   let fix: string[] = [];
   const attempts: Attempt[] = [];
   // 결과 파일을 저장하지 않은 경우만 한 번 더 시킨다 (생성 결과를 받지 못해 검수할 사진이 없다)
   for (let attempt = 1, saved = 0; saved < IMAGE_TRIES && attempt <= IMAGE_TRIES + 1; attempt++) {
     const out = path.join(work, `cut-${attempt}.png`);
     log(`  상품컷 생성 ${attempt}차`);
-    await codex(['-i', original], buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work, 'workspace-write', '상품컷 생성');
+    await codex([original, ...shown].flatMap(f => ['-i', f]), buildImagePrompt(piece, out.replace(/\\/g, '/'), fix), work, 'workspace-write', '상품컷 생성');
     if (!existsSync(out)) { fix = ['결과 이미지를 지정한 경로에 저장하지 않았다.']; continue; }
     saved++;
     await padCut(out, isOpenNecklace(piece));
     const local = await localCheck(out);
     if (!local.length && isOpenNecklace(piece)) await fadeTop(out);
     const review = local.length ? { pass: false, problems: local }
-      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [await onGray(original), await onGray(out)], {
+      : await codexJson<{ pass: boolean; problems: string[] }>(buildReviewPrompt(piece), [await onGray(original), await onGray(out), ...shown], {
         type: 'object', additionalProperties: false, required: ['pass', 'problems'],
         properties: { pass: { type: 'boolean' }, problems: { type: 'array', items: { type: 'string' } } },
       }, work, `review-${attempt}`);
@@ -460,7 +463,7 @@ function archiveFailure(name: number | string, reason: string, work: string) {
  * 맡긴 옷 하나: 분석 → 상품컷 → 검수 → 저장(확인 대기, 진열은 주인이 컨시어지에서). 실패하면 사유를 담아 던진다 (작업이 보류로 바뀐다)
  * feedback: 다시 손질. 분석에 고칠 점을 넘기고, 지난 상품컷이 있으면 그것을 참고 사진으로 고칠 점만 반영한다
  */
-async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedback'], photos: string[] = []) {
+async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedback'], photos: string[] = [], shown: string[] = []) {
   const res = await api(`/api/inbox/${p.id}`);
   const ext = ({ 'image/png': '.png', 'image/webp': '.webp' } as Record<string, string>)[res.headers.get('content-type') || ''] || '.jpg';
   const original = path.join(work, 'original' + ext);
@@ -469,7 +472,8 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   // 다시 손질: 색감만 고치는 요청이면 지난 상품컷의 색만 옮기고 분류·이름도 지난 결과를 그대로 쓴다
   const before = feedback?.previous;
   const previous = before ? await download(before.image, path.join(work, 'previous')) : '';
-  const toned = before && feedback.fix ? await toneCut(previous, original, feedback.fix, work) : '';
+  // 사진을 붙였으면 색만 옮기는 판단이 그 사진을 보지 못하므로 다시 만든다
+  const toned = before && feedback.fix && !shown.length ? await toneCut(previous, original, feedback.fix, work) : '';
   if (before && toned) return sendCut(p.id, toned, before);
 
   // 분석에는 앞서 적은 고칠 점까지 모두 넘긴다 (원본 사진에서 다시 분석하므로 앞의 고칠 점이 되돌아가지 않게)
@@ -478,14 +482,14 @@ async function pressOne(p: Pending, work: string, feedback?: Job['input']['feedb
   // 함께 맡긴 참고 사진(사이즈표 · 다른 각도)은 분석에만 함께 본다. 상품컷은 첫 사진으로 만든다
   const extras: string[] = [];
   for (const [i, ph] of photos.slice(0, 4).entries()) { try { extras.push(await download(ph, path.join(work, `extra-${i + 1}`))); } catch { log(`  참고 사진 ${i + 1}을 받지 못해 건너뜁니다.`); } }
-  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined, extra: extras.length }), [original, ...extras], ANALYSIS_SCHEMA, work, 'analysis');
+  const a = await codexJson<Analysis>(analysisPrompt({ ...p, fix: fixes.join(' / ') || undefined, extra: extras.length, fixPhotos: shown.length }), [original, ...extras, ...shown], ANALYSIS_SCHEMA, work, 'analysis');
   if (a.review_reason.trim()) throw new Error(`사진에서 어떤 옷을 손질할지 정하지 못했어요(${a.review_reason}). 메모에 대상 상품을 적어 다시 맡겨 주세요.`);
 
   // 다시 손질: 지난 상품컷을 참고 사진으로 두고 고칠 점만 바꾼다 (수선과 같은 방식). 지난 상품컷이 없으면 원본에서 고칠 점을 따른다
   // 지난 상품컷에는 앞의 고칠 점이 이미 반영돼 있으므로 이번 고칠 점만, 원본에서 만들면 모든 고칠 점을 따른다
   const repair = (previous ? [feedback!.fix, '참고 사진은 지난번에 만든 상품컷이다. 고칠 점만 바꾸고 나머지는 그대로 둔다.'] : fixes).filter(Boolean).join(' ');
   const piece: PieceForImage = { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs, details: a.details, unseen: a.unseen, memo: p.attrs.notes, ...(repair ? { repair } : {}) };
-  const { cut, problems, attempts } = await makeCut(piece, previous || original, work);
+  const { cut, problems, attempts } = await makeCut(piece, previous || original, work, shown);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts, { analysis: { seg: a.seg, subtype: a.subtype, name: a.name, option: a.option, attrs: a.attrs } });
 
   await sendCut(p.id, cut, a);
@@ -526,7 +530,8 @@ async function repairOne(job: Job, work: string) {
     throw new AttrConflictError(conflict);
   }
   // 색감만 고치는 요청이면 지금 상품컷의 색만 옮긴다. 새 사진을 받은 첫 수선은 그 사진으로 다시 만들어야 하므로 제외한다
-  const ask = fb ? (fb.previous ? fb.fix : '') : job.has_image ? '' : i.memo;
+  const shown = await fixPhotos(job, work);
+  const ask = shown.length ? '' : fb ? (fb.previous ? fb.fix : '') : job.has_image ? '' : i.memo;
   const toned = ask ? await toneCut(ref, fb?.previous && job.has_image ? await savePhoto(await api(`/api/worker/jobs/${job.id}`), path.join(work, 'photo')) : '', ask, work) : '';
   if (toned) {
     await uploadFile(job.id, toned, 'repair');
@@ -534,7 +539,7 @@ async function repairOne(job: Job, work: string) {
     return;
   }
   const piece: PieceForImage = { seg: (i.seg || 'top') as Seg, subtype: i.subtype, name: i.name || '수선할 옷', option: i.option, attrs: i.attrs ?? {}, details: [], repair };
-  const { cut, problems, attempts } = await makeCut(piece, ref, work);
+  const { cut, problems, attempts } = await makeCut(piece, ref, work, shown);
   if (!cut) throw new ReviewFailed(`상품컷 검수 불통과: ${problems.join(' / ')}`, attempts);
   await uploadFile(job.id, cut, 'repair');
   log(`  옷 #${i.clothes_id} 수선 상품컷 완성(확인 대기)`);
@@ -643,6 +648,10 @@ type Job = {
     appeal?: { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; focus?: string[]; answers?: { q: string; a: string }[]; earlier?: { text: string; not_dup: number[]; answers?: { q: string; a: string }[] }[] };
     /** 새 옷 맡기기 · 구매 상담에 함께 맡긴 참고 사진 (사이즈표 · 다른 각도 · 견줄 옷, Storage 경로) */
     photos?: string[];
+    /** 고칠 점에 붙인 사진. 앞의 fix_photos_new장이 이번에 붙인 것이고, 나머지는 앞서 적은 고칠 점에 붙인 것이다 (상품컷만) */
+    fix_photos?: string[]; fix_photos_new?: number;
+    /** 묻는 말에 붙인 것: 올린 사진 수 · 상품 링크 · 옷장 옷 (사진은 photos) */
+    attached?: string;
     /** 옷장 점검(question, mode 'checkup'): 볼 계절과 옷장 기록 요약 (src/lib/insights.ts의 CheckupSummary) */
     season?: string; use?: string; now_season?: string; summary?: Record<string, unknown>;
     /** 코디 평가(question, mode 'critique')에서 주인이 고른 물음 (src/lib/critique-ask.ts). 예전 의뢰에는 없다 */
@@ -688,7 +697,7 @@ function styleLines(style: Record<string, unknown>, misfits = false): string[] {
 /** 이미 옷장 목록에 있는 옷은 id와 이름만 적는다 */
 const pickLines = (ids: number[] | undefined, items: Brief[]) => (ids ?? []).map(id => items.find(w => w.id === id)).filter((w): w is Brief => !!w).map(w => `- ${w.id} ${cell(w.name)}`);
 /** 요청 · 결과에서 판단에 쓰지 않는 값(사진 경로 · 영역 · 기록 · 담당 · 지난 결과)을 뺀다 */
-const DROP_KEYS = new Set(['image', 'images', 'photos', 'bounds', 'face', 'log', 'stylist', 'consult', 'card', 'past', 'feedback', 'base', 'current', 'before', 'look_id', 'owner_keys', 'candidate', 'applied', 'handoff', 'parent_id']);
+const DROP_KEYS = new Set(['image', 'images', 'photos', 'fix_photos', 'fix_photos_new', 'bounds', 'face', 'log', 'stylist', 'consult', 'card', 'past', 'feedback', 'base', 'current', 'before', 'look_id', 'owner_keys', 'candidate', 'applied', 'handoff', 'parent_id']);
 function lean(v: unknown): unknown {
   if (Array.isArray(v)) return v.map(lean);
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k, x]) => !DROP_KEYS.has(k) && x !== '' && x !== null && !(Array.isArray(x) && !x.length)).map(([k, x]) => [k, lean(x)]));
@@ -749,6 +758,17 @@ async function refPhotos(job: Job, work: string): Promise<string[]> {
     const file = await downloadIfAny(p, path.join(work, `ref-${i + 1}`));
     if (file) out.push(file); else log(`  참고 사진 ${i + 1}을 받지 못해 건너뜁니다.`);
   }
+  return out;
+}
+
+/** 고칠 점에 붙인 사진. 지난 상품컷에서 이어 고치면 앞의 고칠 점은 이미 반영돼 있으므로 이번에 붙인 사진만 본다 */
+async function fixPhotos(job: Job, work: string): Promise<string[]> {
+  const all = job.input.fix_photos ?? [], out: string[] = [];
+  for (const [i, p] of (job.input.feedback?.previous ? all.slice(0, job.input.fix_photos_new ?? all.length) : all).slice(0, 4).entries()) {
+    const file = await downloadIfAny(p, path.join(work, `fix-photo-${i + 1}`));
+    if (file) out.push(file); else log(`  고칠 점에 붙인 사진 ${i + 1}을 받지 못해 건너뜁니다.`);
+  }
+  if (out.length) log(`  고칠 점에 붙인 사진 ${out.length}장`);
   return out;
 }
 
@@ -1154,7 +1174,7 @@ type QuestionContext = {
 };
 const SPEAKER: Record<string, string> = { me: '주인', stylist: '스타일리스트', card: '고객 카드' };
 
-function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style: Record<string, unknown>): string {
+function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style: Record<string, unknown>, photos = 0): string {
   const p = ctx.parent;
   // 원래 요청은 따로 적으므로 맡긴 일 목록에서는 서버가 뺀다. 대화는 최근 것만, 지금 질문과 같은 말은 빼고 넘긴다
   const asked = (job.input.question ?? '').trim();
@@ -1175,6 +1195,10 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '- 옷을 새로 권하거나 바꿔 넣자고 할 때, 맡길 옷(handoff)을 고를 때는 아래 규칙을 따른다. 주인이 직접 말한 옷은 그대로 쓰되 계절이 맞지 않으면 answer에서 알린다',
     USABLE_RULE, SEASON_RULE, AVOID_RULE,
     HANDOFF_RULE,
+    ...(photos ? [
+      `- 첨부 사진 ${photos}장은 주인이 이번 질문과 함께 붙인 것이다. 사진을 직접 보고 답하고, 사진에서 확인되지 않는 것은 짐작하지 않는다. 사진 속 옷이 내 옷장의 옷과 같다고 확신할 때만 옷 id로 가리킨다`,
+      '- 맡길 때(handoff) 첨부 사진은 부서에 전해지지 않는다. 사진에서 봐야 할 것은 request에 글로 풀어 적는다',
+    ] : []),
     CARD_RULE,
     '',
     ...styleLines(style),
@@ -1187,6 +1211,7 @@ function questionPrompt(job: Job, ctx: QuestionContext, wardrobe: Brief[], style
     '',
     '[이번 질문]',
     job.input.question || '',
+    ...(job.input.attached ? ['', '[질문에 붙인 것]', job.input.attached] : []),
   ].join('\n');
 }
 
@@ -1278,8 +1303,9 @@ const EXT: Record<string, string> = { 'image/png': '.png', 'image/webp': '.webp'
 /** Storage 파일을 참고 이미지로 받아 둔다 */
 /** 있으면 받아 오는 사진 (지운 착용컷처럼 없을 수 있는 것). 없으면 빈 문자열 */
 async function downloadIfAny(storagePath: string, dest: string): Promise<string> {
-  const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath));
-  if (!res.ok) return '';
+  // api는 실패하면 예외를 던지므로, 파일이 없다는 답(404)만 빈 값으로 바꾼다
+  const res = await api('/api/worker/file?path=' + encodeURIComponent(storagePath)).catch((e: Error) => { if (/ 404: /.test(e.message)) return null; throw e; });
+  if (!res) return '';
   const file = dest + (EXT[res.headers.get('content-type') || ''] || '.png');
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));
   return file;
@@ -1414,6 +1440,15 @@ async function itemSheets(items: ShotContext['items'], files: string[], slots: n
   }));
 }
 
+/** 사진 여러 장을 한 장으로 모은다. 한 장이면 그대로, 없으면 빈 값 */
+async function photoSheet(files: string[], work: string): Promise<string> {
+  if (files.length < 2) return files[0] ?? '';
+  const size = 900, rows = Math.ceil(files.length / 2), out = path.join(work, 'fix-photos.png');
+  const cells = await Promise.all(files.map(async (f, i) => ({ input: await sharp(f).rotate().resize(size - 40, size - 40, { fit: 'contain', background: '#ffffff' }).png().toBuffer(), left: (i % 2) * size + 20, top: Math.floor(i / 2) * size + 20 })));
+  await sharp({ create: { width: size * 2, height: rows * size, channels: 3, background: '#ffffff' } }).composite(cells).png().toFile(out);
+  return out;
+}
+
 /** 목걸이 · 초커가 있는 착용컷. 상품컷은 펜던트를 확대해 찍은 컷이라 착용컷에서 펜던트가 커지기 쉽다 (이슈 #289) */
 const hasPendant = (ctx: ShotContext) => ctx.items.some(it => /목걸이|초커/.test(String(it.subtype ?? '')));
 /** 가방 크기(bag_size)마다 몸에 견준 실제 크기. 상품컷은 가방만 화면 가득 찍어 착용컷에서 가방이 커지기 쉽다 */
@@ -1440,7 +1475,7 @@ const chosenExpression = (job: Job): string => {
 /** 아우터의 총장 · 소매가 끝나는 자리. 표준 체형이면 내 정보의 키를 쓰지 않는다 */
 const outerRules = (job: Job, ctx: ShotContext) => outerLines(ctx.items, job.input.body === 'standard' || job.input.model === 'mannequin' ? undefined : ctx.body.height);
 
-function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false): string {
+function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], hasFace: boolean, fix: string[], hasBase = false, hasScene = false, hasShown = false): string {
   const extras = job.input.extras ?? [];
   const b = ctx.body;
   // 표준 체형을 고른 의뢰는 내 정보의 체형을 쓰지 않는다
@@ -1461,11 +1496,12 @@ function lookPrompt(job: Job, ctx: ShotContext, out: string, sheets: Sheet[], ha
   return [
     `$imagegen 스킬로 첨부한 참고 이미지들을 써서 새 이미지를 만들어. 최종 이미지를 반드시 이 절대 경로에 저장해: ${out}  저장 후 파일 경로만 답해.`,
     '', '[참고 이미지]',
-    `모두 ${sheets.length + Number(hasFace) + Number(hasBase) + Number(hasScene)}장이다. 빠뜨리지 말고 전부 이미지 도구의 참고 이미지로 넘긴다.`,
+    `모두 ${sheets.length + Number(hasFace) + Number(hasBase) + Number(hasScene) + Number(hasShown)}장이다. 빠뜨리지 말고 전부 이미지 도구의 참고 이미지로 넘긴다.`,
     ...sheets.map((sh, i) => `${i + 1}번: 입힐 상품 ${sh.items.map((it, j) => [cellsOf(sh.items.length)[j], shotItem(it)].filter(Boolean).join(' ')).join(' / ')}`),
     ...(hasFace ? [`${sheets.length + 1}번: 매장 모델 얼굴`] : []),
     ...(hasBase ? [`${sheets.length + (hasFace ? 2 : 1)}번: 지난 착용컷. 주인이 이 사진을 기준으로 골랐다. 자세·배경·분위기는 그대로 두고 아래 「이전 결과에서 고칠 점」만 고친다. 머리나 신발이 잘렸거나 가장자리에 붙어 있으면 아래 구도에 맞춘다`] : []),
     ...(hasScene ? [`${sheets.length + Number(hasFace) + 1}번: 지난 착용컷. 배경 · 장소 · 빛만 이 사진과 같게 한다(같은 곳에서 다시 찍은 사진). 모델 · 옷 · 자세는 따르지 않는다`] : []),
+    ...(hasShown ? [`${sheets.length + Number(hasFace) + Number(hasBase) + Number(hasScene) + 1}번: 주인이 아래 「이전 결과에서 고칠 점」을 보여 주려고 붙인 사진. ${FIX_PHOTO_RULE}. 입힐 상품이 아니다`] : []),
     '', '[만들 사진]', `Maison Eun 룩북 착용컷 「${job.input.title || '코디'}」. ${shotScene(job)} 사진처럼 사실적으로.`,
     '', '[구도]', `${framing(job)}.`,
     ...(job.input.memo ? ['', '[주인 메모 (위 규칙과 부딪히지 않는 한 따른다)]', job.input.memo] : []),
@@ -1586,10 +1622,15 @@ async function processLookImage(job: Job, work: string) {
   // 처음부터 다시 · 옷만 바꿔 다시 찍기: 지난 착용컷의 배경 · 장소를 이어 쓴다 (이슈 #289). 사진이 지워졌으면 장면 설명만 쓴다
   const scene = !base && job.input.scene ? await downloadIfAny(job.input.scene, path.join(work, 'scene')) : '';
   if (job.input.scene && !base && !scene) log('  배경을 이어 쓸 지난 착용컷을 찾지 못해 장면 설명으로 찍습니다');
-  const sheets = await itemSheets(ctx.items, refs, MAX_REFS - Number(hasFace) - Number(!!base) - Number(!!scene), work);
+  // 고칠 점에 붙인 사진은 참고 사진 자리를 하나만 쓰도록 한 장으로 모은다
+  const shown = await photoSheet(await fixPhotos(job, work), work);
+  // 한 판에는 네 벌까지만 놓을 수 있으므로, 옷이 많으면 자리를 넘기더라도 판을 더 만든다
+  const slots = Math.max(MAX_REFS - Number(hasFace) - Number(!!base) - Number(!!scene) - Number(!!shown), Math.ceil(ctx.items.length / 4));
+  const sheets = await itemSheets(ctx.items, refs, slots, work);
   // 검수에는 투명 배경을 회색 바탕에 얹은 상품컷을 준다
   const seen: string[] = [];
   for (const r of base ? [...refs, base] : refs) seen.push(await onGray(r));
+  if (shown) seen.push(shown);
   const attempts: Attempt[] = [];
   let comment = '', named = '';
   // 주인이 이름을 정하지 않은 착용컷(기본 이름)은 검수하며 코디 이름도 짓는다. 다시 맡긴 착용컷은 지난번에 지은 이름을 그대로 쓴다
@@ -1599,11 +1640,11 @@ async function processLookImage(job: Job, work: string) {
   for (let attempt = 1; attempt <= IMAGE_TRIES; attempt++) {
     const out = path.join(work, `shot-${attempt}.png`).replace(/\\/g, '/');
     log(`  착용컷 생성 ${attempt}차`);
-    await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base, !!scene), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : []), ...(scene ? [scene] : [])], out, work);
+    await imagegen(lookPrompt(job, ctx, out, sheets, hasFace, fix, !!base, !!scene, !!shown), [...sheets.map(s => s.file), ...refs.slice(ctx.items.length), ...(base ? [base] : []), ...(scene ? [scene] : []), ...(shown ? [shown] : [])], out, work);
     // 검수도 주인이 받을 사진 그대로 한다
     const shot = await fitToGallery(out);
     const review = await codexJson<{ pass: boolean; problems: string[]; comment: string; title?: string }>([
-      `앞의 ${seen.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 그다음은 매장 모델 얼굴' : ''}${base ? ', 그다음은 지난 착용컷' : ''}), 마지막 한 장은 그것으로 만든 착용컷이다. 착용컷을 검수해 JSON으로만 답한다.`,
+      `앞의 ${seen.length}장은 참고 이미지(${ctx.items.length}장은 상품컷${hasFace ? ', 그다음은 매장 모델 얼굴' : ''}${base ? ', 그다음은 지난 착용컷' : ''}${shown ? ', 그다음은 주인이 고칠 점을 보여 주려고 붙인 사진' : ''}), 마지막 한 장은 그것으로 만든 착용컷이다. 착용컷을 검수해 JSON으로만 답한다.`,
       ...(job.input.memo ? ['', `[주인 메모] ${job.input.memo}`, '메모에 따라 상품컷과 달라진 점은 문제로 보지 않는다.'] : []),
       ...(asked.length ? ['', '[주인이 고치라고 한 점]', ...asked.map(f => `- ${f}`), '이 점이 반영되었는지 본다. 이에 따라 상품컷과 달라지거나 가려진 점은 문제로 보지 않는다.'] : []),
       '', `[요청한 장면] ${shotScene(job)} 이 장면에 있는 가구 · 소품은 추가한 것으로 보지 않는다.`,
@@ -1686,7 +1727,7 @@ async function runJob(job: Job) {
       const { items } = await (await api('/api/inbox')).json() as { items: Pending[] };
       const p = items.find(i => i.id === clothesId);
       if (!p) throw new Error('맡기신 옷을 대기열에서 찾지 못했어요. 이미 진열됐거나 맡김이 취소됐을 수 있어요.');
-      try { await pressOne(p, work, job.input.feedback, job.input.photos ?? []); }
+      try { await pressOne(p, work, job.input.feedback, job.input.photos ?? [], await fixPhotos(job, work)); }
       catch (e) { archiveFailure(clothesId, e instanceof Error ? e.message : String(e), work); throw e; }
       await post({ action: 'done', kind: 'pressing' });
       log(`작업 #${job.id} 완료`);
@@ -1726,7 +1767,9 @@ async function runJob(job: Job) {
         if (!file) throw new Error(`${k + 1}번 착용컷 사진을 찾지 못했습니다. 착용컷을 다시 골라 맡겨 주세요.`);
         photos.push(file);
       }
-      const [prompt, schema] = mode === 'shots' ? [versusPrompt(job, items, style), VERSUS_SCHEMA] : mode === 'critique' ? [critiquePrompt(job, items, style), CRITIQUE_SCHEMA] : mode === 'checkup' ? [checkupPrompt(job, items, style), CHECKUP_SCHEMA] : [questionPrompt(job, ctx, items, style), QUESTION_SCHEMA];
+      // 묻는 말에 붙인 사진. 받은 만큼만 붙인다
+      else if (!mode) photos.push(...await refPhotos(job, work));
+      const [prompt, schema] = mode === 'shots' ? [versusPrompt(job, items, style), VERSUS_SCHEMA] : mode === 'critique' ? [critiquePrompt(job, items, style), CRITIQUE_SCHEMA] : mode === 'checkup' ? [checkupPrompt(job, items, style), CHECKUP_SCHEMA] : [questionPrompt(job, ctx, items, style, photos.length), QUESTION_SCHEMA];
       const result = await codexJson<{ answer: string }>(prompt, photos, schema, work, 'question');
       await post({ action: 'done', kind: 'question', result });
       log(`작업 #${job.id} 완료`);

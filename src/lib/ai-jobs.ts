@@ -116,6 +116,18 @@ export const chatPhotoPath = (src: unknown) => {
   return path.startsWith(JOB_IMAGE_PREFIX) && /-chat\d+\.webp$/.test(path) ? path : null;
 };
 
+/** 다시 맡기며 고칠 점에 붙인 사진 (input.fix_photos). 이번에 붙인 것이 앞에 온다 */
+const fixPhotosOf = (job: Pick<AiJob, 'input'>): string[] => (Array.isArray(job.input.fix_photos) ? job.input.fix_photos as unknown[] : []).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX));
+/**
+ * 고칠 점에 붙인 사진을 저장하고 input에 둘 칸과 지울 사진을 돌려준다. 하나라도 저장하지 못하면 다시 맡기지 않는다.
+ * keepOld: 앞서 적은 고칠 점도 함께 따르는 일(상품컷)은 그때 붙인 사진도 이어 둔다. fix_photos_new는 이번에 붙인 장수다
+ */
+async function fixPhotoInput(job: Pick<AiJob, 'input'>, photos: JobPhoto[], keepOld: boolean): Promise<{ add: { fix_photos?: string[]; fix_photos_new?: number }; drop: string[] }> {
+  const old = fixPhotosOf(job), now = (await refPhotoInput(photos)).photos ?? [];
+  const all = [...now, ...(keepOld ? old : [])].slice(0, REF_PHOTO_MAX);
+  return { add: all.length ? { fix_photos: all, fix_photos_new: now.length } : {}, drop: old.filter(p => !all.includes(p)) };
+}
+
 /** 앞 의뢰에 올린 참고 사진을 다시 맡길 수 있게 읽는다. 경로를 같이 쓰면 앞 의뢰를 지울 때 사라지므로 새로 저장한다 */
 export async function readRefPhotos(raw: unknown): Promise<JobPhoto[]> {
   const client = await db(), out: JobPhoto[] = [];
@@ -412,9 +424,10 @@ export async function acceptAttempt(id: number, index: number) {
 /**
  * 착용컷 다시 만들기: 주인이 다듬은 고칠 점(줄마다 하나)을 남기고 다시 대기로 돌린다.
  * baseIndex가 있으면 그 시도 사진을 기준(input.base)으로 남겨, 작업자가 그 사진에서 고칠 점만 반영한다(「이 사진으로 이어서」).
+ * photos는 고칠 점에 붙인 사진이다(input.fix_photos, 지난번에 붙인 사진은 지운다).
  * 없으면 처음부터 새로 만든다. 검수를 통과한 착용컷도 갤러리에 싣기 전(확인 대기)이면 같은 방법으로 다시 맡긴다(baseIndex는 그 착용컷)
  */
-export async function retryWithFix(id: number, fix: string, baseIndex?: number) {
+export async function retryWithFix(id: number, fix: string, baseIndex?: number, photos: JobPhoto[] = []) {
   const job = await getJob(id);
   const shot = job.status === 'done' ? job.result as LookImageResult | null : null;
   if (job.kind !== 'look_image' || !(job.status === 'failed' || (shot?.image && !shot.look_id))) throw new JobError('다시 만들 수 있는 착용컷이 아니에요. 갤러리에 실은 착용컷은 갤러리에서 다시 만들어 주세요.');
@@ -422,14 +435,15 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number) 
   if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없어요.');
   // 지금 결과는 지난 결과로 남기고 사진도 그대로 둔다 (상담에서 앞 말풍선이 사라지지 않게)
   const { past, gone } = keepRound(job, base ? 'continue' : 'fresh', fix.trim().slice(0, 600));
-  const { base: _old, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { base: _old, fix_photos: _p, fix_photos_new: _n, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const shown = await fixPhotoInput(job, photos, false);
   // 처음부터 다시 찍어도 배경 · 장소는 지난 착용컷을 따른다(input.scene, 이슈 #289). 지난 사진은 past에 남아 있는 동안 지우지 않는다
   const scene = base ? undefined : shot?.image ?? attemptsOf(job).at(-1)?.image;
-  const input = withLog({ ...rest, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
+  const input = withLog({ ...rest, ...shown.add, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
   // 목록에서 밀려난 사진과, 지난 결과에 없는 예전 기준 사진을 지운다
-  if (gone.length) await (await db()).files.remove(gone);
+  if (gone.length + shown.drop.length) await (await db()).files.remove([...gone, ...shown.drop]);
   await dropBase({ input: { ...job.input, past } }, base);
 }
 
@@ -500,8 +514,8 @@ export async function deleteJob(id: number) {
       if (error) throw new JobError(archiveMessage('remove', '맡긴 옷', error));
     }
   }
-  // 비교 후보 사진(images)과 새 옷 맡기기 · 구매 상담의 참고 사진(photos)
-  const images = ['images', 'photos'].flatMap(k => Array.isArray(job.input[k]) ? (job.input[k] as unknown[]).map(String) : []);
+  // 비교 후보 사진(images), 새 옷 맡기기 · 구매 상담 · 묻기에 붙인 사진(photos), 고칠 점에 붙인 사진(fix_photos)
+  const images = ['images', 'photos', 'fix_photos'].flatMap(k => Array.isArray(job.input[k]) ? (job.input[k] as unknown[]).map(String) : []);
   // 찜한 옷으로 옮긴 새 옷 맡김(result.held)은 결과의 image가 후보 경로의 상품컷이다
   const res = job.result as { candidate?: { image?: unknown }; held?: boolean; image?: unknown } | null;
   const cut = res?.held ? res.image : res?.candidate?.image;
@@ -518,6 +532,9 @@ export async function deleteJob(id: number) {
   const past = [...pastImages(job)].filter(p => !held.has(p));
   if (past.length) await (await db()).files.remove(past);
   if (job.kind !== 'question') {
+    // 이어 물은 말에 붙인 사진도 함께 지운다
+    const asked = (await listQuestions(id)).flatMap(q => (Array.isArray(q.input.photos) ? q.input.photos as unknown[] : []).map(String)).filter(p => p.startsWith(JOB_IMAGE_PREFIX));
+    if (asked.length) await (await db()).files.remove(asked);
     const { error } = await (await db()).from('ai_jobs').delete().eq('kind', 'question').eq('input->>parent_id', String(id));
     if (error) throw new JobError(archiveMessage('remove', '의뢰 기록', error));
   }
@@ -860,8 +877,8 @@ export async function applyPressing(id: number) {
   const job = await getJob(id);
   if (!awaitingReview(job)) throw new JobError('진열에 걸 상품컷이 없어요.');
   const r = job.result as PressingResult;
-  // 참고 사진(사이즈표 · 다른 각도)은 진열하면 더 쓰지 않으므로 지운다
-  const photos = Array.isArray(job.input.photos) ? (job.input.photos as unknown[]).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX)) : [];
+  // 참고 사진(사이즈표 · 다른 각도)과 고칠 점에 붙인 사진은 진열하면 더 쓰지 않으므로 지운다
+  const photos = [...(Array.isArray(job.input.photos) ? (job.input.photos as unknown[]).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX)) : []), ...fixPhotosOf(job)];
   if (photos.length) await (await db()).files.remove(photos);
   if (r.mode === 'repair') {
     // 수선: 상품컷만 새 경로로 바꿔 건다. 예전 상품컷은 지우지 않는다(결과의 before에 남는다)
@@ -916,8 +933,8 @@ export async function editPressing(id: number, e: PressEdit) {
 export type PressFeedback = { fix: string; earlier?: string[]; previous?: { image: string; seg: string; subtype: string; name: string; option: string; attrs: Record<string, string> } };
 const feedbackOf = (job: Pick<AiJob, 'input'>) => (job.input.feedback ?? null) as PressFeedback | null;
 
-/** fresh: 고칠 점은 남기되 지난 사진을 기준으로 삼지 않고 처음부터 다시 만든다 (「처음부터 다시」) */
-export async function repressJob(id: number, memo: string, fresh = false) {
+/** fresh: 고칠 점은 남기되 지난 사진을 기준으로 삼지 않고 처음부터 다시 만든다 (「처음부터 다시」). photos: 고칠 점에 붙인 사진 */
+export async function repressJob(id: number, memo: string, fresh = false, photos: JobPhoto[] = []) {
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('지금은 다시 손질할 수 없어요. 화면을 새로 고쳐 주세요.');
   const r = job.result as PressingResult | null;
@@ -939,7 +956,9 @@ export async function repressJob(id: number, memo: string, fresh = false) {
   const { past, gone } = keepRound(job, fresh ? 'fresh' : 'continue', note);
   const keep = new Set(past.flatMap(roundImages));
   const old = feedbackOf(job)?.previous?.image;
-  const { feedback: _old, ...rest } = now; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const { feedback: _old, fix_photos: _p, fix_photos_new: _n, ...bare } = now; // eslint-disable-line @typescript-eslint/no-unused-vars
+  const shown = await fixPhotoInput(job, photos, true);
+  const rest = { ...bare, ...shown.add };
   const was = feedbackOf(job);
   const earlier = [...(was?.earlier ?? []), ...(was?.fix ? [was.fix] : [])].slice(-5);
   const input = withLog(note || earlier.length
@@ -947,7 +966,7 @@ export async function repressJob(id: number, memo: string, fresh = false) {
     : { ...rest, past }, previous ? 'continue' : 'retry', note);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
-  const drop = [...new Set([...gone, ...(old && !keep.has(old) && old.startsWith('products/user/') ? [old] : [])])].filter(p => p !== previous?.image);
+  const drop = [...new Set([...gone, ...shown.drop, ...(old && !keep.has(old) && old.startsWith('products/user/') ? [old] : [])])].filter(p => p !== previous?.image);
   if (drop.length) await (await db()).files.remove(drop);
 }
 

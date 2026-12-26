@@ -28,7 +28,7 @@ export const GET = asWorker(async (req: Request, ctx: RouteContext<'/api/worker/
         return { question: q.input.mode === 'shots' ? [`착용컷 ${shots.length}장 비교.`, String(q.input.question ?? ''), String((q.input.appeal as { text?: unknown } | undefined)?.text ?? '')].filter(Boolean).join(' ') : String(q.input.question ?? ''), answer: [String(r?.answer ?? ''), ...points.map(p => '- ' + p)].join('\n') };
       };
       // 판단에 쓰지 않는 값(사진 경로 · 기록 · 담당 · 고객 카드)은 뺀다
-      const slim = (o: Record<string, unknown> | null) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !['images', 'face', 'log', 'stylist', 'card', 'consult', 'past'].includes(k)));
+      const slim = (o: Record<string, unknown> | null) => o && Object.fromEntries(Object.entries(o).filter(([k]) => !['images', 'photos', 'fix_photos', 'fix_photos_new', 'face', 'log', 'stylist', 'card', 'consult', 'past'].includes(k)));
       const consultId = Number(job.input.consult) || 0;
       const ctxt = consultId ? await consultContext(consultId, id).catch(() => null) : null;
       const consult = ctxt && {
