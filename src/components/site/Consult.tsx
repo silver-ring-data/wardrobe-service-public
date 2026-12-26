@@ -42,7 +42,8 @@ import { askConfirm } from './ConfirmDialog';
 import { FILLS, fillLabel, type Extra, type Fill } from '@/lib/example-items';
 import { paletteOf } from '@/lib/palettes';
 import { Tints, TintForm } from './TintForm';
-import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, refPhotosOf, talksFromJobs } from './consult-jobs';
+import { appealSaid, CHECKUP_SAID, DEEP_SAID, redoBase, candPhotosOf, talksFromJobs } from './consult-jobs';
+import { BUY_PHOTO_MAX, CAND_PHOTO_MAX } from '@/lib/ref-photos';
 import { handedIn, lastPast, type Handing } from './handing';
 import { CHECKUP_FOCUS, checkupSummary, computeInsights, checkupFocusLabel, checkupFocusSaid, type CheckupFocus } from '@/lib/insights';
 import { ConsultStage, type ShelfItem, type StageLog } from './ConsultStage';
@@ -60,7 +61,7 @@ export type { ProtoItem } from './ConsultParts';
  * 실제 의뢰에 쓰는 값: 내 옷 id(id · ids), 올린 사진(file), 상품 링크(url).
  * choices는 「옷장에 담기」가 가져온 사진 후보(보내기 전에 대표를 고른다), pic은 저장할 때 바깥 사진 주소를 빼고 의뢰의 사진으로 채운다는 표시
  */
-export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[]; choices?: string[]; pic?: boolean; note?: string };
+export type Attach = { kind: 'photo' | 'link' | 'item' | 'look'; label: string; src?: string; site?: string; ids?: number[]; id?: number; file?: File; url?: string; extras?: Extra[]; choices?: string[]; pic?: boolean; note?: string; /** 구매 상담 후보의 다른 사진 (다른 각도 · 사이즈표 · 상품 정보 캡처) */ pics?: Attach[] };
 
 type FlowKey = 'atelier' | 'studio' | 'shotfix' | 'critique' | 'versus' | 'private' | 'pressing' | 'repair' | 'details' | 'checkup';
 type StepKind = 'scene' | 'base' | 'look' | 'source' | 'cand' | 'product' | 'shot' | 'info' | 'mine' | 'note' | 'fill' | 'ref' | 'purpose' | 'more' | 'add' | 'change' | 'etc' | 'combo' | 'pinfo' | 'buy' | 'focus' | 'pickshot' | 'shots' | 'tint';
@@ -186,7 +187,7 @@ const QUESTION: Record<StepKind, string> = {
   base: '꼭 입고 싶은 옷을 옷장에서 Styling room에 담아 오세요. 담아 오시면 이 상담에서 바로 보여 드려요.',
   tint: '원하시는 색 조합이 있으세요?',
   combo: '옷 구성에서 무엇을 바꿀까요?',
-  buy: '구매 목적이나 고민되는 점이 있으세요? 적어 주시면 그 점을 중심으로 봐 드릴게요. 가격이나 입을 자리를 함께 적으셔도 돼요.',
+  buy: '구매 목적이나 고민되는 점이 있으세요? 적어 주시면 그 점을 중심으로 봐 드릴게요. 가격이나 입을 자리를 함께 적으셔도 되고, 사이즈표나 상품 정보를 캡처한 사진을 붙이셔도 돼요.',
   pinfo: '더 알려 주실 정보가 있으세요? 가격 · 예산 같은 추가 정보나 같은 옷의 후기 링크, 비교할 후보를 주시면 함께 봐 드려요.',
   etc: '스타일링 아틀리에에 요청하실 점이 있으세요?',
   look: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.',
@@ -286,8 +287,20 @@ function SceneForm({ day: asked, plan, memo = '', onDone }: { day?: string; plan
 /** palette: 코디 추천에서 고른 색 조합의 key (src/lib/palettes.ts). 없으면 스타일리스트가 알아서 고른다. tintMore: 「예」를 눌러 견본을 보는 중 · tintDone: 색 조합 물음에 답함 */
 /** want: 추천받은 찾는 옷의 이름(구매 상담), baseSkip: 꼭 넣을 옷 없이 알아서, baseDone: 꼭 넣을 옷 · 나머지 자리를 정함, purpose: 구경용 샘플(sample) · 실제로 입을 코디(real) */
 type Draft = { flow: FlowKey; palette?: string; tintMore?: boolean; tintDone?: boolean; want?: string; scene: string[]; date?: string; askDay?: string; askPlan?: Plan; askMemo?: string; plans?: string[]; place?: string; sceneMemo?: string; weather?: string; sceneSkip?: boolean; baseSkip?: boolean; pick: Partial<Record<'look' | 'base' | 'mine', Attach>>; cands: Attach[]; product?: string; shot?: string; info?: string; note?: string; asking?: StepKind; said?: string; shotOpt?: ShotOpt; infoOpt?: InfoValues; fill?: Fill; fillMore?: boolean; refs?: Attach[]; baseDone?: boolean; purpose?: 'sample' | 'real'; fillNote?: string; extras?: Extra[]; sceneJob?: number; infoSkip?: boolean; from?: number; etcDone?: boolean; stepsTold?: boolean; lookVia?: 'book' | 'own' | 'make'; shotNew?: boolean; infoNew?: boolean; infoSeed?: InfoValues; photoSet?: boolean; pinfoDone?: boolean; intent?: 'bought' | 'hold'; heldPick?: boolean; heldOn?: number[]; ask?: CritiqueAsk; askOn?: string[]; buy?: BuyNeed; focus?: CheckupFocus; focusBy?: 'season' | 'use'; fixShot?: ShotPick; shots?: ShotPick[]; shotsDone?: boolean; pics?: (Attach & { at?: StepKind })[] };
-/** 구매 상담에 함께 올리는 참고 사진 수 (서버의 REF_PHOTO_MAX와 같다). Draft의 pics에 어느 물음(at)에서 붙였는지와 함께 둔다 */
+/** 물음에 붙이는 참고 사진 수 (서버의 REF_PHOTO_MAX와 같다). Draft의 pics에 어느 물음(at)에서 붙였는지와 함께 둔다 */
 const PICS_MAX = 4;
+/** 후보마다 더한 사진 수의 합, 후보 k에 · 상담 전체에 더 붙일 수 있는 사진 수 (모두 합쳐 BUY_PHOTO_MAX) */
+const candPicCount = (d: Draft) => d.cands.reduce((n, c) => n + (c.pics?.length ?? 0), 0);
+const picsRoom = (d: Draft) => Math.max(0, Math.min(PICS_MAX - (d.pics?.length ?? 0), BUY_PHOTO_MAX - candPicCount(d) - (d.pics?.length ?? 0)));
+const candPicsRoom = (d: Draft, k: number) => Math.max(0, Math.min(CAND_PHOTO_MAX - (d.cands[k]?.pics?.length ?? 0), BUY_PHOTO_MAX - candPicCount(d) - (d.pics?.length ?? 0)));
+/** 올린 사진뿐인 후보를 한 벌로 묶을 수 있는지: 첫 사진이 대표, 나머지는 그 옷의 다른 사진 */
+const canMerge = (d: Draft) => d.flow === 'private' && d.cands.length > 1 && d.cands.length <= CAND_PHOTO_MAX + 1 && d.cands.every(c => c.file && !c.url && !c.pics?.length);
+const mergeCands = (d: Draft): Draft => ({ ...d, cands: [{ ...d.cands[0], pics: d.cands.slice(1) }] });
+/** 확인 전표의 참고 사진: 후보마다 더한 수와 전체에 붙인 수 */
+const picsLine = (d: Draft): string => {
+  const own = d.cands.flatMap((c, k) => (c.pics?.length ? [`${d.cands.length > 1 ? `후보 ${k + 1}에 ` : ''}${c.pics.length}장`] : []));
+  return [...own, d.pics?.length ? (own.length ? `그 밖에 ${d.pics.length}장` : `${d.pics.length}장`) : ''].filter(Boolean).join(' · ');
+};
 /** 고른 착용컷: 상담에서 받은 의뢰(job) 또는 갤러리의 코디(look) */
 type ShotPick = { job?: number; look?: string; label: string; src?: string };
 /** 한 번에 비교하는 착용컷 수 (서버 requestShotVersus와 같다) */
@@ -329,7 +342,7 @@ const rawRows = (d: Draft): AskRow[] => ([
   ...buyRows(d.buy),
   ...d.cands.map((c, i): AskRow => [d.cands.length > 1 ? `후보 ${i + 1} 메모` : '옷 메모', d.flow === 'private' ? c.note ?? '' : '']),
   ['고칠 착용컷', d.fixShot?.label ?? ''], ['비교할 착용컷', d.shots?.map(s => s.label).join(' · ') ?? ''],
-  ['구매', d.intent === 'bought' ? '구매함 · 구매한 옷으로 진열' : d.intent === 'hold' ? '아직 안 삼 · 찜한 옷으로 진열' : ''], ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ['참고 사진', d.pics?.length ? `${d.pics.length}장` : ''], ...(d.shotOpt ? shotRows(d.shotOpt) : [['촬영 조건', d.shot ?? ''] as AskRow]), ...infoRows(d), ['고칠 점', d.note ?? ''],
+  ['구매', d.intent === 'bought' ? '구매함 · 구매한 옷으로 진열' : d.intent === 'hold' ? '아직 안 삼 · 찜한 옷으로 진열' : ''], ['상품 정보', d.product ?? ''], ['참고 링크', d.refs?.map(a => a.site ?? a.label).join(' · ') ?? ''], ['참고 사진', picsLine(d)], ...(d.shotOpt ? shotRows(d.shotOpt) : [['촬영 조건', d.shot ?? ''] as AskRow]), ...infoRows(d), ['고칠 점', d.note ?? ''],
 ] as AskRow[]).filter(([, v]) => v);
 /** 점검 목적의 첫 물음에서 고른 갈래 (확인 전표에 「계절 옷 정리 → 이번 계절 · 겨울」처럼 고른 순서대로 적는다) */
 const FOCUS_BY = { season: '계절 옷 정리', use: '쓰임별 점검' } as const;
@@ -893,7 +906,8 @@ const ATTACH_MAX = 5;
 /** 구매 상담 한 번에 견주는 옷 수 (서버 requestCompare와 같다) */
 const CAND_MAX = 10;
 /** 받은 옷을 초안에 더한다. 후보를 더하는 중이면 그 물음에 머문다 */
-const addCands = (d: Draft, more: Attach[], step?: string): Draft => ({ ...d, cands: d.flow === 'private' ? [...d.cands, ...more].slice(0, CAND_MAX) : [...d.cands, ...more], ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) });
+/** 처음에 사진을 여러 장 주면 여러 벌인지 한 벌의 여러 사진인지 알 수 없으므로 후보 물음에서 확인한다 */
+const addCands = (d: Draft, more: Attach[], step?: string): Draft => ({ ...d, cands: d.flow === 'private' ? [...d.cands, ...more].slice(0, CAND_MAX) : [...d.cands, ...more], ...(step === 'cand' || (d.flow === 'private' && step === 'source' && more.filter(a => a.file).length > 1) ? { asking: 'cand' as StepKind } : {}) });
 /** 심층 분석에 더할 수 있는 참고 사진 (서버의 REF_PHOTO_MAX와 같다) */
 const DEEP_PHOTOS = 4;
 const SOURCES: Attach[] = [
@@ -1020,12 +1034,22 @@ const photoFile = async (c: Attach): Promise<File | undefined> => {
   if (c.file || !c.src?.startsWith('/')) return c.file;
   try { const b = await (await fetch(c.src)).blob(); return b.type.startsWith('image/') ? new File([b], 'photo', { type: b.type }) : undefined; } catch { return undefined; }
 };
+/** 앞 의뢰의 참고 사진을 다시 맡길 수 있게 붙인다 (k번째 후보의 것, -1이면 전체에 붙인 것) */
+const jobPics = (j: Parameters<typeof candPhotosOf>[0], k: number): Attach[] => candPhotosOf(j, k).map((src, n) => ({ kind: 'photo', label: `참고 사진 ${n + 1}`, src }));
 /** 주소의 끝부분: 같은 사이트의 링크를 견줄 때 가른다 */
 const linkTail = (u: string) => { try { const { pathname, search } = new URL(u); const t = pathname + search; return t.length > 13 ? `…${t.slice(-12)}` : t; } catch { return ''; } };
 const hostOf = (u: string) => { try { return new URL(u).host; } catch { return u; } };
 /** 사진은 긴 변 2048px로 줄여 보낸다(서버 액션 본문 한도 4MB). 비교 후보가 많으면 더 줄인다 */
 const shrink = async (f: File, side = 2048) => (await import('@/components/wardrobe/shrink')).shrinkPhoto(f, side);
 
+/** 사진 여러 장을 서버 액션 한도(4MB) 안에 담는다. 모두 합쳐 넘치면 긴 변을 함께 줄여 다시 담는다 (사이즈표 글자가 읽히도록 처음부터 작게 줄이지 않는다) */
+const packPhotos = async (form: FormData, list: { key: string; file: File; side: number }[]) => {
+  for (const scale of [1, .8, .64, .5, .4]) {
+    let total = 0;
+    for (const x of list) { const f = await shrink(x.file, Math.round(x.side * scale)); total += f.size; form.set(x.key, f); }
+    if (total < 3.6e6) return;
+  }
+};
 /** 올린 사진을 photo_1 … photo_4로 담는다. 없으면 undefined */
 const photoForm = async (as: Attach[]): Promise<FormData | undefined> => {
   const files = as.flatMap(a => (a.file ? [a.file] : [])).slice(0, PICS_MAX), form = new FormData();
@@ -1112,7 +1136,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   const fileRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   // 사진 고르기를 연 자리: 묻는 중인 칸의 답(answer)이거나 입력 칸 첨부(attach)
-  const fileFor = useRef<'answer' | 'attach'>('attach');
+  const fileFor = useRef<'answer' | 'attach' | number>('attach');
   const [linkHint, setLinkHint] = useState(false);
   // Styling room은 옷장의 것 하나다. 컨시어지에서는 담긴 옷을 보기만 하고, 담고 빼는 것은 옷장에서 한다
   const [room, setRoom] = useState<number[]>(live ? [] : [13, 1, 33, 8]);
@@ -1509,7 +1533,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const dept = DEPTS[FLOWS[d.flow].dept];
     const label = d.flow === 'private' && d.cands.length > 1 ? `후보 ${d.cands.length}개 비교` : flowLabel(d);
     // 맡길 옷 · 상담할 옷 · 기준 옷 · 입힐 코디 · 고칠 착용컷은 글자 대신 사진으로도 보인다
-    const pics = [...d.cands.map(c => c.src), ...(d.pick.base?.ids ?? []).map(id => items[id]?.img), ...(d.pick.look?.ids ?? []).map(id => items[id]?.img), d.pick.mine?.src, d.fixShot?.src, ...(d.shots ?? []).map(s => s.src)].filter((x): x is string => !!x).slice(0, 8);
+    const pics = [...d.cands.flatMap(c => [c.src, ...(c.pics ?? []).map(p => p.src)]), ...(d.pick.base?.ids ?? []).map(id => items[id]?.img), ...(d.pick.look?.ids ?? []).map(id => items[id]?.img), d.pick.mine?.src, d.fixShot?.src, ...(d.shots ?? []).map(s => s.src)].filter((x): x is string => !!x).slice(0, 8);
     return { by: 'stylist', at, text: `${dept.no} ${dept.ko}에 ${label}${eul(label)} 맡겨 드릴게요. 이대로 괜찮으세요?`, rows: askRows(d), groups: askGroups(d), step: 'confirm', ...(pics.length ? { pics } : {}) };
   };
   /**
@@ -1563,11 +1587,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if ((k === 'source' || k === 'cand') && d.heldPick) return '찜해 두신 것 중에 상담받고 싶은 것을 골라 주세요. 여러 벌을 고르셔도 돼요.';
     if (k === 'look' && d.lookVia === 'own') return '옷장에서 Styling room에 옷을 담아 오시면 이 상담에서 바로 보여 드려요. 다 맞추시면 아래 버튼을 눌러 주세요.';
     if (k === 'look' && d.flow === 'critique') return '어떤 코디를 봐 드릴까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요.';
+    if (k === 'cand' && canMerge(d)) return `사진 ${d.cands.length}장을 받았어요. 서로 다른 옷이면 이대로 비교해 드리고, 한 벌을 여러 장 찍으신 거라면 한 벌로 묶어 드릴게요.`;
+    if (k === 'cand' && d.cands.length === 1 && d.cands[0].pics?.length) return '이 옷은 사진을 모두 함께 볼게요. 견줄 옷이 있으시면 더해 주세요.';
+    if (k === 'info' && d.flow === 'pressing' && !d.infoSeed && !d.infoNew) return '옷 정보를 알려 주시겠어요? 사이즈표나 상품 정보를 캡처한 사진을 주시면 프레싱 룸이 읽어서 채워 드려요.';
     if (k === 'source' && d.flow === 'pressing') return '어떤 옷을 옷장에 걸어 드릴까요?';
     if (k === 'etc' && d.flow === 'pressing') return '프레싱 룸에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'studio') return '포토 스튜디오에 요청하실 점이 있으세요?';
     if (k === 'etc' && d.flow === 'checkup') return '프라이빗 상담실에 요청하실 점이 있으세요?';
-    if (k === 'source' && d.flow === 'private') return '어떤 옷인지 사진이나 링크로 보여 주세요. 여러 벌을 견주시려면 한 번에 붙이셔도 돼요.';
+    if (k === 'source' && d.flow === 'private') return '어떤 옷인지 사진이나 링크로 보여 주세요. 여러 벌을 견주시거나 한 벌을 여러 장 찍으셨으면 한 번에 붙이셔도 돼요.';
     if (k === 'etc' && d.flow === 'critique') return d.ask?.kind === 'fit' ? `어떤 옷이 고민되세요? ${FIT_MAX}개까지 고르실 수 있어요.`
       : d.ask?.kind === 'find' ? '어느 자리의 아이템을 찾아 드릴까요? 지금 코디는 그대로 두고 옷장에서 골라 드릴게요.'
       : d.ask?.kind === 'scene' ? '언제, 어디에 입으시나요?' : '어떤 점이 궁금하세요?';
@@ -1640,20 +1667,23 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         const f = withConsult(new FormData());
         f.set('memo', memo);
         if (d.refs?.length) f.set('refs', JSON.stringify(d.refs.map(a => a.url).filter(Boolean)));
-        // 목적 · 고민에 붙인 참고 사진은 photo_1 … photo_4
-        for (const [i, p] of (d.pics ?? []).entries()) {
-          const file = await photoFile(p);
-          if (!file) return { ok: false, error: `「${p.label}」 사진을 읽지 못했어요. 사진을 다시 붙여 주세요.` };
-          f.set(`photo_${i + 1}`, await shrink(file, 1024));
+        // 후보마다 더한 사진(photo_of에 후보 번호)을 먼저, 목적 · 고민에 붙인 참고 사진을 뒤에 photo_1 …로 담는다
+        const pack: { key: string; file: File; side: number }[] = [];
+        for (const [i, p] of [...d.cands.flatMap((c, of) => (c.pics ?? []).map(a => ({ a, of }))), ...(d.pics ?? []).map(a => ({ a, of: -1 }))].slice(0, BUY_PHOTO_MAX).entries()) {
+          const file = await photoFile(p.a);
+          if (!file) return { ok: false, error: `「${p.a.label}」 사진을 읽지 못했어요. 사진을 다시 붙여 주세요.` };
+          pack.push({ key: `photo_${i + 1}`, file, side: 1600 });
+          if (p.of >= 0) f.set(`photo_of_${i + 1}`, String(p.of));
         }
         if (d.cands.length === 1) {
           const c = d.cands[0];
           // 찜해 둔 옷 하나면 그 옷의 판정을 지금 상담에서 다시 맡긴다 (찜한 옷의 메모 · 참고 링크를 함께 본다)
-          if (c.id && isCandidateId(c.id)) return rejudgeHeldItem(jobOfCandidate(c.id), consult, memo, f);
+          if (c.id && isCandidateId(c.id)) { await packPhotos(f, pack); return rejudgeHeldItem(jobOfCandidate(c.id), consult, memo, f); }
           const file = await photoFile(c);
-          if (file) f.set('image', await shrink(file)); else if (isOutside(c.src)) f.set('image_url', c.src); else if (!c.url) return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
+          if (file) pack.push({ key: 'image', file, side: 2048 }); else if (isOutside(c.src)) f.set('image_url', c.src); else if (!c.url) return { ok: false, error: '사진이나 링크를 넣어 주세요.' };
           if (c.url) f.set('source_url', c.url);
           if (!c.file && c.src) f.set('name', c.label);
+          await packPhotos(f, pack);
           return requestPurchase(f);
         }
         const side = d.cands.length > 6 ? 1024 : 1280;
@@ -1662,10 +1692,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           if (c.note) f.set(`note_${i}`, c.note);
           if (c.id && isCandidateId(c.id)) { f.set(`held_${i}`, String(jobOfCandidate(c.id))); continue; }
           const file = await photoFile(c);
-          if (file) f.set(`image_${i}`, await shrink(file, side)); else if (isOutside(c.src)) f.set(`src_${i}`, c.src);
+          if (file) pack.push({ key: `image_${i}`, file, side }); else if (isOutside(c.src)) f.set(`src_${i}`, c.src);
           if (c.url) f.set(`link_${i}`, c.url);
           if (!c.file && c.src) f.set(`name_${i}`, c.label);
         }
+        await packPhotos(f, pack);
         return requestCompare(f);
       }
       // 정보 수정 · 내 코디 평가는 작업실에 맡기지 않는다 (서식에서 바로 저장 · 스타일리스트에게 묻는 말)
@@ -1689,9 +1720,9 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       case 'pressing': {
         const c = d.cands[0], v = d.infoOpt;
         const f = new FormData();
-        const file = c && await photoFile(c);
+        const file = c && await photoFile(c), pack: { key: string; file: File; side: number }[] = [];
         if (c && (file || isOutside(c.src))) {
-          if (file) f.set('image', await shrink(file)); else f.set('image_url', c.src!);
+          if (file) pack.push({ key: 'image', file, side: 2048 }); else f.set('image_url', c.src!);
           if (c.url) f.set('source_url', c.url);
           if (!c.file && c.src) f.set('name', c.label);
         } else if (c?.url) {
@@ -1708,7 +1739,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         }
         f.set('memo', pressMemo(d));
         // 더한 사진(사이즈표 · 다른 각도)은 photo_1 … photo_4
-        for (const [i, x] of d.cands.slice(1, 5).entries()) if (x.file) f.set(`photo_${i + 1}`, await shrink(x.file));
+        for (const [i, x] of d.cands.slice(1, 5).entries()) if (x.file) pack.push({ key: `photo_${i + 1}`, file: x.file, side: 2048 });
+        await packPhotos(f, pack);
         if (consult) f.set('consult', String(consult));
         const r = await registerItem(f);
         return r.ok ? { ok: true, id: r.job } : { ok: false, error: ('error' in r && r.error) || '의뢰를 전하지 못했어요. 잠시 뒤에 다시 부탁드려요.' };
@@ -1875,13 +1907,18 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       if (!att.length) return d;
       if (buyAsk) {
         const pics = att.filter(a => !a.url).map(a => ({ ...a, src: a.src ?? (a.id ? items[a.id]?.img : undefined), at: step as StepKind }));
-        return { ...d, pics: [...(d.pics ?? []), ...pics].slice(0, PICS_MAX), refs: [...(d.refs ?? []), ...att.filter(a => a.url)] };
+        return { ...d, pics: [...(d.pics ?? []), ...pics.slice(0, picsRoom(d))], refs: [...(d.refs ?? []), ...att.filter(a => a.url)] };
       }
       return d.flow === 'pressing' ? { ...d, cands: [...d.cands, ...att].slice(0, 5) } : d;
     };
-    if (buyAsk && att.filter(a => !a.url).length + (talk.draft?.pics?.length ?? 0) > PICS_MAX) setNotice(`참고 사진은 ${PICS_MAX}장까지 함께 봐 드려요. 넘치는 사진은 빼 두었어요.`);
+    if (buyAsk && talk.draft && att.filter(a => !a.url).length > picsRoom(talk.draft)) setNotice(`참고 사진은 ${PICS_MAX}장, 옷마다 더하신 사진까지 모두 ${BUY_PHOTO_MAX}장까지 함께 봐 드려요. 넘치는 사진은 빼 두었어요.`);
     if (buyAsk && !said && att.length) return answer('이것도 함께 봐 주세요.', keep, att);
     // 붙인 것을 받을 자리가 없는 물음이면 말없이 버리지 않고 알린다
+    // 새 옷의 정보는 글 대신 사진(사이즈표 · 상품 정보 캡처)으로도 받는다. 링크 · 옷장 옷은 읽을 사진이 아니라 받지 않는다
+    if (step === 'info' && talk.draft?.flow === 'pressing' && att.some(a => a.file)) {
+      if (att.some(a => !a.file)) setNotice('옷 정보에는 올리신 사진과 글만 함께 전해 드려요. 링크 · 옷장의 옷은 빼 두었어요.');
+      return infoPhotos(att.filter(a => a.file), said);
+    }
     const kept = buyAsk || (talk.draft?.flow === 'pressing' && step === 'etc') ? (att.length ? att : undefined) : undefined;
     if (att.length && !kept && said && ['etc', 'focus', 'scene', 'product', 'info'].includes(step ?? '')) setNotice('이 물음에는 사진 · 링크를 함께 받지 못해 글만 전해 드려요.');
     if (step === 'note' && talk.draft?.flow === 'shotfix' && att.some(a => !a.file)) setNotice('고칠 점에는 올리신 사진만 함께 전해 드려요. 링크 · 옷장의 옷은 글로 적어 주세요.');
@@ -1929,6 +1966,15 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (attach.length + asked > ATTACH_MAX) setNotice(`사진 · 링크 · 옷은 한 번에 ${ATTACH_MAX}개까지 담으실 수 있어요.`);
     setAttach(xs => [...xs, ...as].slice(0, ATTACH_MAX));
   };
+  /** 옷 정보를 사진으로 받는다: 참고 사진(cands의 둘째부터)으로 담고, 프레싱 룸이 읽어 채운다. 함께 적은 글은 메모로 전한다 */
+  const infoPhotos = (as: Attach[], said = '') => {
+    const take = as.slice(0, Math.max(0, 5 - (talk.draft?.cands.length ?? 0)));
+    if (take.length < as.length) setNotice(`옷 사진과 정보 사진은 모두 5장까지 받아요. ${as.length}장 가운데 앞의 ${take.length}장만 담았어요.`);
+    if (!take.length && !said) return;
+    return answer(said || '이 사진에서 읽어 주세요.', d => ({ ...d, cands: [...d.cands, ...take], infoNew: false,
+      ...(said ? { info: said, infoOpt: d.infoSeed ? { ...d.infoSeed, memo: said } : { name: '', option: '', shop: '', bought: '', memo: said, seg: '', subtype: '', attrs: {}, rows: [] } }
+        : d.infoSeed ? { info: infoSum(d.infoSeed), infoOpt: d.infoSeed } : { info: '올리신 사진에서 읽어 채워 드려요' }) }), take.length ? take : undefined);
+  };
   /** 고른 사진: 묻는 중인 칸(판정할 옷 · 후보)의 답이거나 입력 칸 첨부 */
   const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = [...(e.target.files ?? [])];
@@ -1936,6 +1982,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (!files.length) return;
     // 올린 사진은 파일 이름으로 보인다
     const as = files.slice(0, 5).map((f): Attach => ({ kind: 'photo', label: f.name.replace(/\.[a-z0-9]+$/i, '') || '올린 사진', src: URL.createObjectURL(f), file: f }));
+    if (fileFor.current === 'answer' && step === 'info') return infoPhotos(files.map((f, k) => as[k] ?? { kind: 'photo', label: f.name }));
+    if (typeof fileFor.current === 'number') {
+      const k = fileFor.current, d = talk.draft, take = d && step === 'cand' ? as.slice(0, candPicsRoom(d, k)) : [];
+      if (take.length < files.length) setNotice(`${files.length}장 가운데 앞의 ${take.length}장만 담았어요. 사진은 옷마다 ${CAND_PHOTO_MAX}장, 모두 ${BUY_PHOTO_MAX}장까지 더하실 수 있어요.`);
+      return take.length ? answer(d!.cands.length > 1 ? `후보 ${k + 1}의 사진이에요.` : '이 옷의 다른 사진이에요.', x => ({ ...x, asking: 'cand', cands: x.cands.map((c, j) => (j === k ? { ...c, pics: [...(c.pics ?? []), ...take] } : c)) }), take) : undefined;
+    }
     if (fileFor.current === 'answer' && (step === 'source' || step === 'cand' || step === 'more')) {
       // 구매 상담은 여러 장이면 후보 비교가 된다. 새 옷 맡기기는 첫 장 + 참고 사진
       const take = as.slice(0, Math.max(0, (step === 'cand' ? CAND_MAX : 5) - (talk.draft?.cands.length ?? 0)));
@@ -1945,7 +1997,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     addAttach(as, files.length);
     openChat();
   };
-  const pickPhoto = (forAnswer: boolean) => { fileFor.current = forAnswer ? 'answer' : 'attach'; fileRef.current?.click(); };
+  /** forAnswer가 숫자면 그 번호의 후보에 더할 사진 */
+  const pickPhoto = (forAnswer: boolean | number) => { fileFor.current = typeof forAnswer === 'number' ? forAnswer : forAnswer ? 'answer' : 'attach'; fileRef.current?.click(); };
   // 「옷장에 담기」로 가져온 상품을 상담에서 받는다: 링크를 기다리거나 글을 쓰는 중일 때만 (src/lib/clip-relay.ts)
   const waitsClip = openId !== HOME && (chatOpen || linkHint || step === 'source' || step === 'cand' || step === 'ref');
   useEffect(() => { if (window.name === CLIP_TAB) window.name = ''; }, []); // 버튼이 쓰던 탭에서 상담하면 다음 버튼이 이 탭을 덮어쓰지 않게
@@ -2380,8 +2433,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   /** 구매 의견의 「다시 맡기기」: 같은 옷(후보)과 참고 사진으로 목적 · 고민을 처음부터 다시 정해 맡긴다. 앞 의견을 두고 더 묻는 심층 분석과 다르다 */
   const buyAgain = (at: number, job: number | undefined, cands: { name: string; src?: string; url?: string; price?: string; material?: string; note?: string }[]): Next[] =>
     cands.some(c => !c.src && !c.url) ? [] : [{ label: AGAIN, run: () => begin('private', '구매 상담을 다시 받고 싶어요.', [], {
-      cands: cands.map(c => ({ kind: c.url || !live ? 'link' : 'photo', label: c.name, src: c.src, url: c.url, site: c.url ? hostOf(c.url) : undefined, note: c.note || [c.price, c.material].filter(Boolean).join(' · ') || undefined })),
-      pics: refPhotosOf(liveJobs?.find(j => j.id === job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), from: at }) }];
+      cands: cands.map((c, k) => ({ pics: jobPics(liveJobs?.find(j => j.id === job), k), kind: c.url || !live ? 'link' : 'photo', label: c.name, src: c.src, url: c.url, site: c.url ? hostOf(c.url) : undefined, note: c.note || [c.price, c.material].filter(Boolean).join(' · ') || undefined })),
+      pics: jobPics(liveJobs?.find(j => j.id === job), -1), from: at }) }];
   const AGAIN = '다시 맡기기';
   const DEEP = '심층 분석하기', BOUGHT = '구매한 옷으로 등록';
   /** 구매한 옷으로 등록: 찜한 옷이면 그 상품컷으로 바로 진열하고, 아니면 새 옷 맡기기를 시작한다 */
@@ -3151,6 +3204,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         // 후보 더하기: 지금 후보를 늘어놓고 ×로 뺀다. 더해도 이 물음에 머물러 여러 벌을 이어서 더한다 (2026-12-25 주인)
         const candNow = step === 'cand' && <span className="cand-now">{d.cands.map((c, k) => <span key={k} className="cand-one">
           {c.src ? <img src={c.src} alt="" /> : <i>링크</i>}<small title={candName(c)}>{short(c.label)}</small>{c.url && c.label === hostOf(c.url) && <small title={c.url}>{linkTail(c.url)}</small>}
+          {candPicsRoom(d, k) > 0 && (live || rehearsal) && <button type="button" className="cand-more" aria-label={`「${c.label}」 사진 더하기`} onClick={() => pickPhoto(k)}>{c.pics?.length ? `사진 +${c.pics.length}` : '사진 더하기'}</button>}
           {d.cands.length > 1 && <button type="button" aria-label={`후보 「${c.label}」 빼기`} onClick={() => patchDraft(x => ({ ...x, cands: x.cands.filter((_, j) => j !== k) }))}>×</button>}
         </span>)}</span>;
         const candDone = step === 'cand' && <button type="button" className="strong" onClick={() => answer(d.cands.length > 1 ? `${d.cands.length}벌을 비교해 주세요.` : '이 옷만 봐 주세요.', x => x)}>{d.cands.length > 1 ? `${d.cands.length}벌 비교하기` : '이 옷만 상담하기'}</button>;
@@ -3172,8 +3226,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           {candNow}
           {d.cands.length < CAND_MAX && <>
             {/* 후보는 고른 사진을 바로 더한다 (보내기를 한 번 더 누르지 않게) */}
-            <button type="button" onClick={() => pickPhoto(step === 'cand')}>사진</button>
-            <button type="button" onClick={askLink}>링크</button>
+            <button type="button" onClick={() => pickPhoto(step === 'cand')}>{step === 'cand' ? '다른 옷 사진' : '사진'}</button>
+            <button type="button" onClick={askLink}>{step === 'cand' ? '다른 옷 링크' : '링크'}</button>
           </>}
           {sampleButton}
           {/* 매장 안내: 올릴 사진이 없어도 상담을 받아 보게 샘플 옷으로 대신한다 */}
@@ -3181,6 +3235,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
             <button key={w!.id} type="button" onClick={() => { const a: Attach = { kind: 'photo', label: w!.name, src: w!.src }; answer('예시 옷으로 해 볼게요.', x => addCands(x, [a], step), [a]); }}>예시 · {w!.name}</button>))}
           {/* 구매 상담은 찜해 둔 옷도 판정할 옷 · 후보로 넣는다 */}
           {d.flow === 'private' && d.cands.length < CAND_MAX && heldItems.some(h => !d.cands.some(c => c.id === h.id)) && <button type="button" onClick={() => answer('찜한 옷에서 고를게요.', x => ({ ...x, heldPick: true, ...(step === 'cand' ? { asking: 'cand' as StepKind } : {}) }))}>찜한 옷에서 고르기</button>}
+          {step === 'cand' && canMerge(d) && <button type="button" onClick={() => answer('모두 같은 옷이에요. 한 벌로 봐 주세요.', x => ({ ...mergeCands(x), asking: 'cand' }))}>한 벌로 묶기</button>}
           {candDone}
         </>}
       </> : <>
@@ -3322,7 +3377,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           <button type="button" onClick={() => answer('고칠 곳은 없어요.', x => ({ ...x, info: infoSum(x.infoSeed!), infoOpt: x.infoSeed }))}>없어요</button>
           <button type="button" onClick={() => answer('고칠 곳이 있어요.', x => ({ ...x, infoNew: true }))}>있어요</button>
         </> : <>
-          <button type="button" onClick={() => answer('정보를 넣을게요.', x => ({ ...x, infoNew: true }))}>정보 넣기</button>
+          {d.flow === 'pressing' && d.cands.length < 5 && (live || rehearsal) && <button type="button" onClick={() => pickPhoto(true)}>사진으로 넣기</button>}
+          <button type="button" onClick={() => answer('정보를 넣을게요.', x => ({ ...x, infoNew: true }))}>직접 적기</button>
           <button type="button" onClick={() => answer('정보는 넣지 않을게요.', x => ({ ...x, infoSkip: true }))}>정보 입력 건너뛰기</button>
         </>;
       default: return null;
@@ -3731,7 +3787,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
                           {(d.topics.some(t => t !== OPINION) || d.pics.length > 0) && <button type="button" disabled={!!handing} onClick={() => void sendAppeal(i, at, a.job, { ...d, text: '' }, a.option)}>없어요. 이대로 맡길게요</button>}
                         </div>}
                         {d.ask === 'topic' && <p className="quick-links deep-links">
-                          {v.single && <button type="button" onClick={() => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && buyFrom(x.rows ?? [])); begin('private', '다른 후보와 비교해 주세요.', [], { pics: refPhotosOf(liveJobs?.find(j => j.id === a.job)).map((src, k) => ({ kind: 'photo' as const, label: `참고 사진 ${k + 1}`, src })), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>다른 후보와 비교하기</button>}
+                          {v.single && <button type="button" onClick={() => { closeAct(i); const slip = talk.msgs.slice(0, Math.max(at, 0)).findLast(x => x.by === 'stylist' && buyFrom(x.rows ?? [])); begin('private', '다른 후보와 비교해 주세요.', [], { pics: jobPics(liveJobs?.find(j => j.id === a.job), -1), buy: slip?.by === 'stylist' ? buyFrom(slip.rows ?? []) : undefined, cands: [{ pics: jobPics(liveJobs?.find(j => j.id === a.job), 0), kind: v.url || !live ? 'link' : 'photo', label: v.name, src: v.src, url: v.url, site: v.url ? hostOf(v.url) : undefined }], asking: 'cand', from: at }); }}>다른 후보와 비교하기</button>}
                           <button type="button" onClick={() => { closeAct(i); ask(`「${v.name}」${gwa(v.name)} 비슷하지만 가진 옷과 겹치지 않는 대안이 있을까요?`); }}>겹치지 않는 대안 묻기</button>
                         </p>}
                         <p className="quick-links">

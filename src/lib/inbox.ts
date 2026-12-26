@@ -62,6 +62,12 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   // 원본은 저장하기 전에 줄인다 (전송량). 읽을 수 없는 사진이면 여기서 알린다
   let small: Awaited<ReturnType<typeof shrinkOriginal>>;
   try { small = await shrinkOriginal(p.image.buf); } catch { throw new InboxError('사진을 읽지 못했어요. 다른 사진으로 넣어 주세요.'); }
+  // 참고 사진도 옷을 추가하기 전에 읽어 본다. 읽지 못한 사진을 말없이 빼지 않고 알린다
+  const refs: Awaited<ReturnType<typeof shrinkOriginal>>[] = [];
+  for (const [i, ph] of (p.photos ?? []).slice(0, 4).entries()) {
+    if (!IMAGE_TYPE.test(ph.type)) throw new InboxError('PNG · JPG · WebP 사진만 올릴 수 있어요.');
+    try { refs.push(await shrinkOriginal(ph.buf)); } catch { throw new InboxError(`함께 올리신 사진 가운데 ${i + 1}번째를 읽지 못했어요. 그 사진을 빼거나 다른 사진으로 넣어 주세요.`); }
+  }
   const path = client.path(INBOX_PREFIX, `${Date.now()}.webp`);
   const up = await client.files.upload(path, small.buf, { contentType: small.type });
   if (up.error) throw new InboxError(archiveMessage('save', '사진', up.error));
@@ -75,15 +81,17 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   // 컨시어지 100 프레싱 룸에 맡김 작업을 만든다. 진행·실패는 컨시어지에서 보인다
   // 등록 메모는 작업에도 담아 컨시어지의 요청 조건에 보인다 (작업자는 옷의 메모를 읽는다)
   const consult = Number.isInteger(p.consult) && p.consult! > 0 ? { consult: p.consult } : {};
-  // 참고 사진은 줄여서 작업 사진 자리(products/jobs/)에 둔다. 읽을 수 없는 사진은 건너뛴다
+  // 참고 사진은 작업 사진 자리(products/jobs/)에 둔다. 하나라도 저장하지 못하면 맡기지 않고 알린다
   const photos: string[] = [];
-  for (const [i, ph] of (p.photos ?? []).slice(0, 4).entries()) {
-    if (!IMAGE_TYPE.test(ph.type)) continue;
-    try {
-      const s = await shrinkOriginal(ph.buf);
-      const at = client.path('products/jobs/', `${Date.now()}-p${i + 1}.webp`);
-      if (!(await client.files.upload(at, s.buf, { contentType: s.type })).error) photos.push(at);
-    } catch { /* 다음 사진 */ }
+  for (const [i, s] of refs.entries()) {
+    const at = client.path('products/jobs/', `${Date.now()}-p${i + 1}.webp`);
+    const saved = await client.files.upload(at, s.buf, { contentType: s.type });
+    if (saved.error) {
+      if (photos.length) await client.files.remove(photos);
+      await client.from('clothes').update({ hidden: true }).eq('id', data.id);
+      throw new InboxError(archiveMessage('save', '함께 올리신 사진', saved.error));
+    }
+    photos.push(at);
   }
   let job: number;
   try { job = await createJob('pressing', { ...consult, clothes_id: data.id, name, image: path, ...(memo ? { memo } : {}), ...(photos.length ? { photos } : {}) }); }
