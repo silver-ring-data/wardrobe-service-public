@@ -61,7 +61,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 | 확인 | `npx tsc --noEmit` · `npx eslint src scripts` · `npm test`(코디 규칙 · 색만 옮기기) · `npx next build`. PR마다 타입·린트·테스트는 CI(`.github/workflows/check.yml`)가 다시 돈다 |
 | 화면 확인 | `npm run screens:shoot` · `screens:styles` · `screens:css-clean` (`docs/workflow.md`) |
 
-보고할 때는 화면으로 본 것과 못 본 것을 나눠 적는다. 화면이나 흐름을 바꾼 묶음이 끝나면 `../wardrobe-handoff/gpt.md`에 QA를 요청한다(`docs/qa.md`).
+보고할 때는 화면으로 본 것과 못 본 것을 나눠 적는다. 화면이나 흐름을 바꾼 묶음이 끝나면 `../wardrobe-handoff/gpt.md`에 QA를 요청하고, 이번에 정한 판단도 함께 적는다(`docs/qa.md`).
 
 ## 어디에 뭐가
 
@@ -94,7 +94,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 |---|---|
 | 주인 | 방향 결정, 운영 DB 적용, 설정 |
 | Claude | 화면 구조·기능·문구, 서버·데이터, 정리·배포, 문서 |
-| GPT | 그림 생성, **QA**: 기능 버그 · 화면 깨짐 · 한국어 문구 · 흐름을 써 보고 알린다. 코드는 고치지 않는다 (`docs/qa.md`, `docs/adr/0004`) |
+| GPT | 그림 생성, **QA**: 기능 버그 · 화면 깨짐 · 한국어 문구 · 흐름, 주인과 정한 판단이 지켜지고 지금도 맞는지를 써 보고 알린다. 코드는 고치지 않는다 (`docs/qa.md`, `docs/adr/0004`) |
 
 | 파일 | 쓰는 쪽 → 읽는 쪽 | 내용 |
 |---|---|---|
