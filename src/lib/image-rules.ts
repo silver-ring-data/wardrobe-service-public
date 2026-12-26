@@ -126,7 +126,11 @@ function attrPhrases(a: Record<string, string | undefined>): { must: string[]; s
 }
 
 /** details: 사진에서 직접 보이는 디테일(필수). unseen: 상품명 · 메모로만 아는, 사진에 보이지 않는 것(그리지 않는다). repair: 옷 수선의 고칠 점. 참고 사진(새 사진 또는 지금 상품컷)과 다르면 이것을 따른다 */
-export type PieceForImage = { seg: Seg; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined>; details: string[]; unseen?: string[]; memo?: string; repair?: string };
+export type PieceForImage = { seg: Seg; subtype?: string; name: string; option?: string; attrs: Record<string, string | undefined>; details: string[]; unseen?: string[]; memo?: string; repair?: string; /** 고칠 점에 붙인 사진 수. 만들 때는 상품 사진 뒤에, 검수할 때는 상품컷 뒤에 붙인다 */ fixPhotos?: number };
+
+/** 고칠 점에 붙인 사진을 읽는 법. 착용컷도 같은 문구를 쓴다 */
+export const FIX_PHOTO_RULE = '고칠 점이 가리키는 부분(색 · 길이 · 모양 · 디테일 · 위치)만 참고한다. 사진 속 다른 옷 · 사람 · 배경 · 글자와 주인이 그은 화살표 · 동그라미는 옮기지 않는다';
+const photoRange = (from: number, n: number) => (n > 1 ? `${from}~${from + n - 1}` : `${from}`) + '번째';
 
 /** 앞부분만 V자로 담는 목걸이 · 초커. 줄의 위 끝은 작업자가 흐리게 한다 (scripts/auto-register의 fadeTop) */
 export const isOpenNecklace = (p: Pick<PieceForImage, 'seg' | 'subtype'>) => p.seg === 'jewel' && (p.subtype === '목걸이' || p.subtype === '초커');
@@ -148,6 +152,7 @@ export function buildImagePrompt(p: PieceForImage, outPath: string, fix: string[
     ...(p.unseen?.length ? ['', '[사진에 보이지 않는 것: 짐작해 그리지 않는다]', ...p.unseen.map(d => `- ${d}`)] : []),
     ...(p.memo ? ['', '[주인 메모]', p.memo] : []),
     ...(p.repair ? ['', '[수선: 고칠 점]', p.repair, '참고 사진과 고칠 점이 다르면(예: 색·소재) 고칠 점을 따른다. 고칠 점에 없는 디자인은 참고 사진 그대로 둔다.'] : []),
+    ...(p.fixPhotos ? [`첫 번째 첨부가 편집할 참고 사진이다. ${photoRange(2, p.fixPhotos)} 첨부는 주인이 고칠 점을 보여 주려고 붙인 사진이며 편집할 대상이 아니다. ${FIX_PHOTO_RULE}.`] : []),
     ...(fix.length ? ['', '[이전 결과에서 고칠 점]', ...fix.map(d => `- ${d}`)] : []),
     '', '[출력 규격]', `정사각형, 진짜 투명 알파 PNG 배경. ${isOpenNecklace(p) ? '소분류 규칙의 앞부분이 다 보이고' : '상품 전체가 보이고'} 가운데. 상품의 긴 변이 캔버스의 80%를 넘지 않게 해서 상하좌우에 빈 여백을 둔다. 상품 사이 실제 크기 비율은 맞추지 않는다.`,
   ];
@@ -161,6 +166,7 @@ export function buildReviewPrompt(p: PieceForImage): string {
     '첫 번째 이미지는 원본 사진, 두 번째 이미지는 그것으로 만든 상품컷이다. 아래 기준으로 상품컷을 검수해 JSON으로만 답한다.',
     `대상 상품: ${p.name}${p.subtype ? ` (${p.subtype})` : ''}`,
     ...(p.repair ? [`수선 지시: ${p.repair}. 이 지시에 따라 원본과 달라진 색·소재는 문제로 보지 않고, 지시가 반영됐는지 본다.`] : []),
+    ...(p.fixPhotos ? [`${photoRange(3, p.fixPhotos)} 이미지는 주인이 수선 지시를 보여 주려고 붙인 사진이다. 상품컷과 같은 상품인지 견주지 말고, 지시한 부분이 이 사진에 맞게 반영됐는지만 본다.`] : []),
     `상품컷은 표준 규격으로 정돈한 것이다: ${[floorRule(p.seg), SEG_RULE[p.seg], subRule(p.subtype)].filter(Boolean).join(' ')}`,
     ...(p.memo ? [`주인 메모: ${p.memo}. 이 메모에 따라 원본과 달라진 점은 문제로 보지 않는다.`] : []),
     // 투명 배경은 코드로 확인하고, 검수에는 회색 바탕에 얹은 사진을 준다 (투명한 픽셀에 남은 색을 테두리로 잘못 보지 않게)

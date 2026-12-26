@@ -220,12 +220,32 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
 }
 
 /**
+ * 묻는 말에 붙인 것을 작업 입력으로 바꾼다. 링크는 상품 사진을 받아 올린 사진 뒤에 두고, 받지 못하면 그렇다고 글(attached)에 적어 담당이 짐작하지 않게 한다
+ */
+async function attachedInput(form?: FormData): Promise<{ photos?: string[]; attached?: string }> {
+  if (!(form instanceof FormData)) return {};
+  const photos = formPhotos(form), lines = [String(form.get('attached') || '').trim()];
+  if (photos.length) lines.unshift(`올린 사진 ${photos.length}장`);
+  let links: { url?: unknown; src?: unknown; name?: unknown }[] = [];
+  try { const raw: unknown = JSON.parse(String(form.get('links') || '[]')); if (Array.isArray(raw)) links = raw.filter(l => l && typeof l === 'object').slice(0, 5); } catch { /* 형식이 틀리면 없는 것으로 본다 */ }
+  for (const [i, l] of links.entries()) {
+    const url = String(l.url ?? ''), name = String(l.name ?? '').slice(0, 100);
+    const got = photos.length < REF_PHOTO_MAX ? await candidatePhoto(null, url, i + 1, String(l.src ?? ''), name).catch(() => null) : null;
+    if (got) photos.push(got.image);
+    lines.push(`상품 링크 「${got?.name || name}」 ${url.slice(0, 300)} (${got ? `첨부 사진 ${photos.length}번째` : '상품 사진은 받지 못했다'})`);
+  }
+  const attached = lines.filter(Boolean).join('\n').slice(0, 1500);
+  return { ...(await refPhotoInput(photos)), ...(attached ? { attached } : {}) };
+}
+
+/**
  * 담당 스타일리스트에게 묻기. parentId가 있으면 받은 제안에 이어 묻고(원래 요청에 붙는다),
  * 없으면 상담(consult)에 바로 묻는다 (docs/adr/0017). 작업자가 앞의 대화와 함께 답한다.
  * mode가 코디(item_ids)면 내 코디 평가다: 그 코디와 고른 물음(ask)을 함께 넘기고 답은 잘된 점 · 개선할 점 · 그 외와 권한 옷(picks)으로 온다.
+ * form은 말에 붙인 사진(photo_1 … photo_4)과 상품 링크(links, [{ url, src, name }]의 JSON), 옷장 옷 · 코디를 적은 글(attached)이다. 사진과 링크의 상품 사진은 input.photos에 담는다.
  * mode가 { checkup }이면 옷장 점검이다: 점검 목적(계절 · 쓰임 · 전체)과 옷장 기록 요약(src/lib/insights.ts)을 함께 넘기고 답은 잘 입은 옷 · 쉬는 옷 · 비어 있는 자리로 온다
  */
-export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[]; ask?: CritiqueAsk } | { checkup: CheckupFocus }): Promise<Result & { id?: number }> {
+export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[]; ask?: CritiqueAsk } | { checkup: CheckupFocus }, form?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const text = question.trim().slice(0, 600);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
@@ -243,11 +263,11 @@ export async function askConcierge(parentId: number | null, question: string, co
       const extras = cleanExtras(mode?.extras);
       const worn = mode ? await wardrobeOrHeldIds(mode.item_ids, 10) : [], ask = cleanCritiqueAsk(mode?.ask, worn);
       const look = mode ? { mode: 'critique', item_ids: worn, ...(extras.length ? { extras } : {}), ...(ask ? { ask } : {}) } : {};
-      return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look }) };
+      return { ok: true, id: await createJob('question', { ...consultOf(consult), question: text, ...look, ...(await attachedInput(form)) }) };
     }
     const parent = await getJob(parentId);
     if (parent.status !== 'done' || !['purchase', 'outfit', 'look_image', 'compare', 'pressing'].includes(parent.kind)) return { ok: false, error: '결과를 받으신 뒤에 이어서 물어보실 수 있어요.' };
-    return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult) }) };
+    return { ok: true, id: await createJob('question', { parent_id: parentId, question: text, ...consultOf(consult), ...(await attachedInput(form)) }) };
   } catch (e) { return failure(e); }
 }
 
@@ -420,7 +440,7 @@ const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'body', 'hair
  * 기준 사진은 복사해 쓴다: 의뢰를 지우거나 다시 맡길 때 기준 사진을 지우므로(dropBase) 원래 착용컷 · 갤러리 사진이 지워지지 않게 한다.
  * 갤러리 코디이거나 이미 갤러리에 실린 착용컷이면 look_id를 남겨, 새 착용컷을 저장할 때 그 코디의 착용컷을 바꾼다
  */
-export async function requestShotFix(p: { job?: number; look_id?: string; fix: string; consult?: number }): Promise<Result & { id?: number }> {
+export async function requestShotFix(p: { job?: number; look_id?: string; fix: string; consult?: number }, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
   const fix = String(p.fix ?? '').trim().slice(0, 600);
   if (!fix) return { ok: false, error: '고칠 점을 적어 주세요.' };
@@ -452,7 +472,8 @@ export async function requestShotFix(p: { job?: number; look_id?: string; fix: s
       const extras = cleanExtras(look?.extras);
       shot = { title: look?.title || '갤러리 코디', item_ids: look?.item_ids ?? [], ...(extras.length ? { extras } : {}), model: face ? 'face' : 'faceless', hair: 'auto', background: 'studio', ...(face ? { face } : {}) };
     }
-    const id = await createJob('look_image', { ...shot, ...consultOf(p.consult), base, fix, ...(lookId ? { look_id: lookId } : {}) });
+    const shown = (await refPhotoInput(formPhotos(photos instanceof FormData ? photos : undefined))).photos;
+    const id = await createJob('look_image', { ...shot, ...consultOf(p.consult), base, fix, ...(shown ? { fix_photos: shown, fix_photos_new: shown.length } : {}), ...(lookId ? { look_id: lookId } : {}) });
     return { ok: true, id };
   } catch (e) { return failure(e); }
 }
@@ -551,10 +572,10 @@ export async function acceptAttemptJob(id: number, index: number): Promise<Resul
   try { await acceptAttempt(id, Number(index)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 검수 불통과 착용컷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다 */
-export async function retryWithFixJob(id: number, fix: string, baseIndex?: number): Promise<Result> {
+/** 검수 불통과 착용컷: 고칠 점을 다듬어 다시 만든다. baseIndex가 있으면 그 사진을 기준으로 이어서 고친다. photos는 고칠 점에 붙인 사진(photo_1 … photo_4) */
+export async function retryWithFixJob(id: number, fix: string, baseIndex?: number, photos?: FormData): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await retryWithFix(id, String(fix || ''), baseIndex == null ? undefined : Number(baseIndex)); return { ok: true }; } catch (e) { return failure(e); }
+  try { await retryWithFix(id, String(fix || ''), baseIndex == null ? undefined : Number(baseIndex), formPhotos(photos instanceof FormData ? photos : undefined)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 /** 프레싱 룸: 확인한 상품컷을 진열에 건다 */
@@ -569,10 +590,10 @@ export async function editPressingJob(id: number, e: PressEdit): Promise<Result>
   try { await editPressing(id, e); return { ok: true }; } catch (e) { return failure(e); }
 }
 
-/** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다 */
-export async function repressAiJob(id: number, memo: string, fresh = false): Promise<Result> {
+/** 프레싱 룸: 만든 상품컷을 버리고 고칠 점을 남겨 다시 맡긴다. photos는 고칠 점에 붙인 사진(photo_1 … photo_4) */
+export async function repressAiJob(id: number, memo: string, fresh = false, photos?: FormData): Promise<Result> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  try { await repressJob(id, String(memo || ''), !!fresh); return { ok: true }; } catch (e) { return failure(e); }
+  try { await repressJob(id, String(memo || ''), !!fresh, formPhotos(photos instanceof FormData ? photos : undefined)); return { ok: true }; } catch (e) { return failure(e); }
 }
 
 export async function deleteAiJob(id: number): Promise<Result> {
