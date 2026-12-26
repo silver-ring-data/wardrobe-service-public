@@ -19,6 +19,7 @@ import { defaultStylist } from '@/lib/customer-card';
 import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 import { cleanFits, type Fit } from '@/lib/fits';
+import { BUY_PHOTO_MAX, photoOf } from '@/lib/ref-photos';
 import { cleanCritiquePicks, type CritiqueAsk, type CritiquePick } from '@/lib/critique-ask';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -78,7 +79,8 @@ export const setAiEnabled = (enabled: boolean) => patchAiState({ enabled });
 export const touchWorker = () => patchAiState({ worker_seen_at: new Date().toISOString() });
 
 // ── 작업 ─────────────────────────────────────────────
-export type JobPhoto = { buf: Blob | Buffer; type: string };
+/** of: 구매 상담에서 이 사진이 속한 후보 번호 (0부터, 전체에 붙인 사진은 비워 둔다. src/lib/ref-photos.ts) */
+export type JobPhoto = { buf: Blob | Buffer; type: string; of?: number };
 
 /** 올린 사진을 줄여 작업 사진 자리에 두고 경로를 돌려준다 (원본은 저장하기 전에 줄인다, src/lib/cut.ts의 shrinkOriginal) */
 async function saveJobPhoto(client: Awaited<ReturnType<typeof db>>, p: JobPhoto, name: string): Promise<string> {
@@ -91,17 +93,20 @@ async function saveJobPhoto(client: Awaited<ReturnType<typeof db>>, p: JobPhoto,
   return path;
 }
 
-/** 구매 상담에 함께 올릴 수 있는 참고 사진 수 (input.photos) */
+/** 말 · 고칠 점에 함께 올릴 수 있는 사진 수. 구매 상담은 후보마다 더할 수 있어 BUY_PHOTO_MAX까지 받는다 */
 export const REF_PHOTO_MAX = 4;
-/** 화면이 photo_1 … photo_4로 넘긴 참고 사진 */
-export const formPhotos = (form?: FormData): JobPhoto[] => !form ? [] : Array.from({ length: REF_PHOTO_MAX }, (_, i) => form.get(`photo_${i + 1}`))
-  .filter((f): f is File => f instanceof File && f.size > 0).map(f => ({ buf: f, type: f.type }));
+/** 화면이 photo_1 …로 넘긴 참고 사진. 어느 후보의 사진인지는 photo_of_1 …에 온다 */
+export const formPhotos = (form?: FormData, max = REF_PHOTO_MAX): JobPhoto[] => !form ? [] : Array.from({ length: max }, (_, i) => i + 1).flatMap(n => {
+  const f = form.get(`photo_${n}`), of = form.get(`photo_of_${n}`);
+  return f instanceof File && f.size > 0 ? [{ buf: f, type: f.type, ...(typeof of === 'string' && /^\d$/.test(of) ? { of: Number(of) } : {}) }] : [];
+});
 /** 참고 사진을 저장하고 input에 더할 칸을 돌려준다. 하나라도 저장하지 못하면 알리고 맡기지 않는다 (올린 사진이 말없이 빠지지 않게) */
-export async function refPhotoInput(photos: JobPhoto[]): Promise<{ photos?: string[] }> {
+export async function refPhotoInput(photos: JobPhoto[], max = REF_PHOTO_MAX): Promise<{ photos?: string[]; photo_of?: number[] }> {
   if (!photos.length) return {};
+  const kept = photos.slice(0, max);
   const client = await db(), at = Date.now(), paths: string[] = [];
-  for (const [i, p] of photos.slice(0, REF_PHOTO_MAX).entries()) paths.push(await saveJobPhoto(client, p, `${at}-p${i + 1}.webp`));
-  return { photos: paths };
+  for (const [i, p] of kept.entries()) paths.push(await saveJobPhoto(client, p, `${at}-p${i + 1}.webp`));
+  return { photos: paths, ...(kept.some(p => p.of != null) ? { photo_of: kept.map(p => p.of ?? -1) } : {}) };
 }
 
 /** 대화에 올린 사진을 저장하고 경로를 돌려준다. 상담을 지울 때 함께 지운다 (consult-shelf.ts의 deleteConsult) */
@@ -129,11 +134,14 @@ async function fixPhotoInput(job: Pick<AiJob, 'input'>, photos: JobPhoto[], keep
 }
 
 /** 앞 의뢰에 올린 참고 사진을 다시 맡길 수 있게 읽는다. 경로를 같이 쓰면 앞 의뢰를 지울 때 사라지므로 새로 저장한다 */
-export async function readRefPhotos(raw: unknown): Promise<JobPhoto[]> {
+/** cand: 비교 결과에서 한 후보만 이어 보면 그 후보 번호. 다른 후보의 사진은 빼고, 남은 옷이 하나이므로 0번으로 적는다 */
+export async function readRefPhotos(raw: unknown, ofs?: unknown, cand = 0): Promise<JobPhoto[]> {
   const client = await db(), out: JobPhoto[] = [];
-  for (const p of (Array.isArray(raw) ? raw : []).map(String).filter(p => p.startsWith(JOB_IMAGE_PREFIX)).slice(0, REF_PHOTO_MAX)) {
+  for (const [i, x] of (Array.isArray(raw) ? raw : []).slice(0, BUY_PHOTO_MAX).entries()) {
+    const p = String(x), of = photoOf(ofs, i);
+    if (!p.startsWith(JOB_IMAGE_PREFIX) || (of >= 0 && of !== cand)) continue;
     const { data } = await client.files.download(p);
-    if (data) out.push({ buf: data, type: data.type || 'image/webp' });
+    if (data) out.push({ buf: data, type: data.type || 'image/webp', ...(of >= 0 ? { of: 0 } : {}) });
   }
   return out;
 }

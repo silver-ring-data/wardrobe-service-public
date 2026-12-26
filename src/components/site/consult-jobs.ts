@@ -1,6 +1,7 @@
 // 컨시어지 요청(ai_jobs)을 상담 대화로 바꾼다. 한 상담은 input.consult가 같은 의뢰들이고(첫 의뢰는 자기 번호),
 // 이어 묻기(question)는 원래 의뢰(parent_id)의 상담에 들어간다. 대화 자체는 저장하지 않으므로 의뢰마다
 // 「내 말 → 맡긴 의뢰서 → 준비 중 · 결과」를 입력과 결과에서 다시 만든다.
+import { photoOf } from '@/lib/ref-photos';
 import type { JobView } from '@/app/ai-job-actions';
 import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult, VersusResult, VersusShot } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
@@ -127,6 +128,8 @@ const seedOf = (seg?: string, subtype?: string, option?: string, attrs?: Record<
   ? { info: { seg, subtype, ...(option ? { option } : {}), ...(attrs ? { attrs: Object.fromEntries(Object.entries(attrs).filter((e): e is [string, string] => !!e[1] && e[0] !== 'notes' && e[0] !== 'subtype')) } : {}) } } : {};
 /** 구매 상담에 함께 올린 참고 사진의 주소 (input.photos) */
 export const refPhotosOf = (j?: JobView): string[] => j && (j.kind === 'purchase' || j.kind === 'compare') && Array.isArray(j.input.photos) ? (j.input.photos as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : [];
+/** 참고 사진 가운데 k번째 후보의 것. k가 -1이면 상담 전체에 붙인 사진 (input.photo_of) */
+export const candPhotosOf = (j: JobView | undefined, k: number): string[] => refPhotosOf(j).filter((_, i) => photoOf(j?.input.photo_of, i) === k);
 const refPhotoRow = (j: JobView): AskRow => ['참고 사진', refPhotosOf(j).length ? `${refPhotosOf(j).length}장` : ''];
 const srcsOf = (j: JobView) => j.srcs ?? (Array.isArray(j.input.images) ? (j.input.images as unknown[]).filter((x): x is string => typeof x === 'string').map(imgUrl) : []);
 

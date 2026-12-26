@@ -9,6 +9,7 @@ import { saveChatPhotos, acceptAttempt, applyPressing, attachLookImage, createJo
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
+import { BUY_PHOTO_MAX } from '@/lib/ref-photos';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
 import { cleanRefs, isCandidateId, MAX_CANDIDATES } from '@/lib/candidate';
 import { buyHeld, heldByIds, heldPhoto, HoldError, holdFromJob, releaseHeld } from '@/lib/holding';
@@ -120,7 +121,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
       ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
-      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form), ...(await refPhotoInput(formPhotos(form))),
+      source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form), ...(await refPhotoInput(formPhotos(form, BUY_PHOTO_MAX), BUY_PHOTO_MAX)),
     }, image);
     return { ok: true, id };
   } catch (e) { return failure(e); }
@@ -154,11 +155,11 @@ export async function appealPurchase(jobId: number, ask: { focus?: string[]; tex
       ...(prev ? { earlier: [...(prev.earlier ?? []), { text: prev.text, not_dup: prev.not_dup, ...(prev.answers ? { answers: prev.answers } : {}) }].slice(-3) } : {}),
     };
     // 새로 올린 사진을 먼저 담고, 남는 자리에 앞서 올린 참고 사진을 잇는다 (저장 순서는 앞서 올린 것부터)
-    const before = (await readRefPhotos(i.photos)).slice(0, Math.max(0, REF_PHOTO_MAX - added.length));
+    const before = (await readRefPhotos(i.photos, i.photo_of, at)).slice(0, Math.max(0, BUY_PHOTO_MAX - added.length));
     const memo = [cand?.note ? `가격·특이사항: ${cand.note}` : '', String(i.memo ?? '')].filter(Boolean).join(' / ');
     const id = await createJob('purchase', {
       ...consultOf(consult ?? i.consult), name: String((cand ? cand.name : i.name) || r.name || '').slice(0, 100), memo, source_url: String((cand ? cand.source_url : i.source_url) ?? ''),
-      ...(Array.isArray(i.refs) ? { refs: i.refs } : {}), ...(await refPhotoInput([...before, ...added])), ...(i.held_from ? { held_from: i.held_from } : {}), appeal,
+      ...(Array.isArray(i.refs) ? { refs: i.refs } : {}), ...(await refPhotoInput([...before, ...added], BUY_PHOTO_MAX)), ...(i.held_from ? { held_from: i.held_from } : {}), appeal,
     }, { buf: blob, type: blob.type || 'image/webp' });
     return { ok: true, id };
   } catch (e) { return failure(e); }
@@ -213,7 +214,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
       ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, 300),
-      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form), ...(await refPhotoInput(formPhotos(form))),
+      candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form), ...(await refPhotoInput(formPhotos(form, BUY_PHOTO_MAX), BUY_PHOTO_MAX)),
     }, picked.map(p => p.image));
     return { ok: true, id };
   } catch (e) { return failure(e); }
