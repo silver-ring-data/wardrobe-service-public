@@ -31,7 +31,7 @@ import { addSampleClothes } from '@/app/sample-actions';
 import { SAMPLES, sampleKeyOf, type Sample } from '@/lib/samples';
 import { TOUR, isTourShot, roomPath, tellTour, tourShot, type StoryStep } from '@/lib/tour';
 import { tourAdd, tourHang } from './tour-story';
-import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
+import { acceptAttemptJob, requestShotFix, requestShotVersus, appealPurchase, appealVersus, buyHeldItem, applyPressingJob, askConcierge, deleteAiJob, holdCandidateJob, repressAiJob, resolveConflictJob, requestCompare, requestLookImage, requestOutfit, requestPurchase, requestRepair, retryAiJob, retryWithFixJob, saveConsultMessages, saveConsultPhotos, saveShotToLookbook, setConsultStylistAction, settleCardAction, type AiStatus, type JobView } from '@/app/ai-job-actions';
 import type { ConsultView, NewMessage } from '@/lib/consults';
 import { announceJobs, SEEN_EVENT } from './ConciergeBell';
 import { awaitClip, CLIP_TAB } from '@/lib/clip-relay';
@@ -546,6 +546,9 @@ const anchorTop = (el: HTMLElement) => {
   // 이번 차례의 내 말부터 새 말풍선 끝까지 한 화면에 들어가면 내 말을 위에 두어 함께 보인다
   const me = Array.from(el.querySelectorAll<HTMLElement>(':scope > li.msg-me[data-i]')).at(-1);
   const end = a.offsetTop + a.offsetHeight, fits = (top: number) => end - top + 2 * ANCHOR_GAP <= el.clientHeight;
+  // 물음이 칸보다 조금 길면 머리 대신 아래 끝을 맞춰 선택지가 잘리지 않게 한다. 많이 길면(긴 확인 전표) 머리부터 읽게 둔다
+  const over = a.offsetHeight + 2 * ANCHOR_GAP - el.clientHeight;
+  if (over > 0 && over <= el.clientHeight * .4 && a.matches('.msg-stylist') && a.querySelector('.quick:not([data-past])')) return Math.max(0, Math.min(max, end + ANCHOR_GAP - el.offsetTop - el.clientHeight));
   const head = me && fits(me.offsetTop) ? me.offsetTop : fits(a.offsetTop) ? a.offsetTop : a.offsetTop + resultTop(a);
   return Math.max(0, Math.min(max, head - el.offsetTop - ANCHOR_GAP));
 };
@@ -910,7 +913,7 @@ function AttachView({ a, onRemove, wardrobe }: { a: Attach; onRemove?: () => voi
   // 사진이 있는 첨부(사진 · 내 옷 · 상품 링크)는 사진을 크게, 이름은 그 아래 작게
   if (a.src && a.kind !== 'look') return <span className="attach-card" data-kind={a.kind}><em className="attach-kind">{ATTACH_KIND[a.kind]}</em><img src={a.src} alt="" referrerPolicy="no-referrer" /><span className="attach-name">{a.label}</span>{a.kind === 'link' && <small>↗ {a.site ?? a.label}</small>}{x}</span>;
   if (a.kind === 'link') return <span className="rich-link"><span><b>{a.label}</b><small>↗ {a.site ?? a.label}</small></span>{x}</span>;
-  return <span className={`tag tag-${a.kind}`}>{a.src && <img src={a.src} alt="" />}{a.label}{x}</span>;
+  return <span className={`tag tag-${a.kind}`}>{a.src && <img src={a.src} alt="" />}{a.label}{a.kind === 'photo' && !a.src && ' · 사진이 남아 있지 않아요'}{x}</span>;
 }
 
 /** 결과 없이 실패한 의뢰를 다시 맡긴다. 까닭에 답하는 메모를 함께 적을 수 있다 (비우면 그대로 다시). others는 같은 줄에 이어 놓는 다른 선택지 */
@@ -1224,8 +1227,22 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     landAt.current = null;
     const at = land === null ? null : el.querySelector<HTMLElement>(`:scope > [data-i="${land}"]`);
     if (at) { pinned.current = false; el.scrollTop = at.offsetTop - el.offsetTop - ANCHOR_GAP; }
+    // 마지막 말풍선 안을 누른 뒤 그 자리에서 내용이 늘거나 대화 칸이 줄면, 가려진 만큼만 따라 내린다. 누른 자리는 화면에 남긴다
+    let tap: { at: number; li: HTMLElement; on: HTMLElement; h: number; ch: number } | null = null;
+    const lastLi = () => Array.from(el.querySelectorAll<HTMLElement>(':scope > li:is([data-i], .composing)')).at(-1);
+    const follow = () => {
+      if (!tap || performance.now() - tap.at > 1200 || lastLi() !== tap.li) return;
+      const grew = tap.li.offsetHeight - tap.h + (tap.ch - el.clientHeight);
+      if (grew <= 0) return;
+      const box = el.getBoundingClientRect(), over = tap.li.getBoundingClientRect().bottom + ANCHOR_GAP - box.bottom;
+      const room = tap.on.isConnected ? tap.on.getBoundingClientRect().top - box.top - ANCHOR_GAP : over;
+      const by = Math.min(grew, over, room);
+      if (by < 1) return;
+      tap = { ...tap, h: tap.li.offsetHeight, ch: el.clientHeight };
+      slideTo(el, el.scrollTop + by);
+    };
     const stick = () => {
-      if (!pinned.current) return;
+      if (!pinned.current) return follow();
       const top = anchorTop(el);
       if (Math.abs(top - goal.current) < 1) return;
       if (performance.now() < slideEnd.current) slideTo(el, top);
@@ -1235,7 +1252,12 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     // 답장 자리 근처에서 다시 붙이면 아래로 내려 보던 중에 사진이 떠 그 자리로 끌려 올라가므로 맨 아래만 본다.
     // scroll 이벤트만으로 풀지 않는 것은 높이가 늘어난 직후의 이벤트에 잘못 풀리기 때문이다
     const onScroll = () => { if (el.scrollHeight - el.scrollTop - el.clientHeight < 40) pinned.current = !fromTop; };
-    const unpin = () => { pinned.current = false; };
+    const unpin = () => { pinned.current = false; tap = null; };
+    const onPress = (e: PointerEvent) => {
+      unpin();
+      const on = e.target as HTMLElement, li = on.closest<HTMLElement>('.chat-feed > li');
+      if (li && li === lastLi()) tap = { at: performance.now(), li, on, h: li.offsetHeight, ch: el.clientHeight };
+    };
     const onWheel = (e: WheelEvent) => { if (e.deltaY !== 0) unpin(); };
     const onKey = (e: KeyboardEvent) => { if (!(e.target as HTMLElement).closest('input, textarea, select') && ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(e.key)) unpin(); };
     // 사진이 뜨거나 버튼 줄이 늦게 그려져 말 높이가 바뀌어도 그 자리에 붙여 둔다. 상담을 연 뒤에 붙은 말도 함께 본다
@@ -1250,11 +1272,11 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     el.addEventListener('wheel', onWheel, { passive: true });
     el.addEventListener('keydown', onKey);
     el.addEventListener('touchmove', unpin, { passive: true });
-    // 말풍선 안의 버튼 · 서식을 누르면 길이가 바뀔 수 있다. 보던 자리를 그대로 둔다 (새 말이 붙으면 다시 맞춘다)
-    el.addEventListener('pointerdown', unpin);
+    // 말풍선 안의 버튼 · 서식을 누르면 길이가 바뀔 수 있다. 보던 자리를 두고, 마지막 말풍선에서 새로 가려진 만큼만 따라간다 (새 말이 붙으면 다시 맞춘다)
+    el.addEventListener('pointerdown', onPress);
     return () => {
       ro.disconnect(); kids.disconnect(); el.removeEventListener('load', stick, true); el.removeEventListener('scroll', onScroll); el.removeEventListener('wheel', onWheel);
-      el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', unpin);
+      el.removeEventListener('keydown', onKey); el.removeEventListener('touchmove', unpin); el.removeEventListener('pointerdown', onPress);
     };
   }, [openId, slideTo, fromTop]);
   // 같은 상담에 새 말이 붙으면 부드럽게 옮긴다 (상담을 바꾼 것은 위에서 바로 맞춘다).
@@ -1382,7 +1404,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     justPicked.current = { i, of: openId, picks };
     patch(t => ({ ...t, msgs: t.msgs.map((x, j) => (j === i && x.by === 'stylist' ? { ...x, picks } : x)) }));
   };
-  /** 화면에 붙여 둔 말(아직 저장 안 한 말)을 저장할 모양으로. 올린 사진의 파일 · 임시 주소는 저장하지 않는다 */
+  /** 화면에 붙여 둔 말(아직 저장 안 한 말)을 저장할 모양으로. 올린 사진의 파일 · 임시 주소는 저장하지 않는다 (storeMsgs가 저장한 주소로 바꿔 넘긴다) */
   const toStore = (msgs: Msg[]): NewMessage[] => msgs.flatMap((m): NewMessage[] => {
     if (m.by === 'me') return [{ by: 'me', text: m.text, data: m.attach?.length ? { attach: m.attach.map(a => ({ kind: a.kind, label: a.label, ...(a.src?.startsWith('https://') ? { pic: true } : a.src && !a.src.startsWith('blob:') ? { src: a.src } : {}), ...(a.extras?.length ? { extras: a.extras } : {}), ...(a.site ? { site: a.site } : {}), ...(a.ids ? { ids: a.ids } : {}), ...(a.id ? { id: a.id } : {}), ...(a.url ? { url: a.url } : {}) })) } : {} }];
     const just = justPicked.current, picks = m.by === 'stylist' ? (just?.of === openId && talk.msgs[just.i] === m ? just.picks : m.picks) : undefined;
@@ -1390,6 +1412,24 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (m.by === 'card') return [{ by: 'card', text: '', data: { changes: m.changes, ...(m.undone ? { undone: true } : {}) } }];
     return [];
   });
+  /** 대화에 이미 저장한 사진 (파일 → 주소). 같은 사진을 두 번 올리지 않는다 */
+  const keptPhotos = useRef(new WeakMap<File, string>());
+  /** 말을 저장한다. 올린 사진은 먼저 저장해, 새로 고쳐도 이름만 남지 않고 사진이 보이게 한다 (2026-12-26 주인) */
+  const storeMsgs = async (consult: number | null, msgs: Msg[], jobId?: number) => {
+    const kept = keptPhotos.current;
+    const files = [...new Set(msgs.flatMap(m => (m.by === 'me' ? m.attach ?? [] : []).flatMap(a => (a.kind === 'photo' && a.file && !kept.has(a.file) ? [a.file] : []))))];
+    try {
+      for (let n = 0; n < files.length; n += 4) {
+        const part = files.slice(n, n + 4), form = new FormData();
+        for (const [k, f] of part.entries()) form.set(`photo_${k + 1}`, await shrink(f, 1024));
+        const r = await saveConsultPhotos(form);
+        if (!r.ok) throw new Error(r.error);
+        r.srcs.forEach((src, k) => kept.set(part[k], src));
+      }
+    } catch { setNotice('올리신 사진을 대화에 남기지 못했어요. 새로 고치시면 사진 대신 이름만 보일 수 있어요.'); }
+    const mine = msgs.map(m => (m.by === 'me' && m.attach?.some(a => a.file && kept.has(a.file)) ? { ...m, attach: m.attach.map(a => (a.file && kept.has(a.file) ? { ...a, src: kept.get(a.file) } : a)) } : m));
+    return saveConsultMessages(consult, toStore(mine), jobId);
+  };
   /** 상담 번호: 저장된 상담이면 그 번호, 새 상담이면 지금 만든다 (표가 없으면 undefined) */
   const consultId = async () => {
     if (openId > 0) return openId;
@@ -1686,7 +1726,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     if (r.ok && r.id && consult) {
       const base = serverTalks.find(t => t.id === openId);
       const mine = markSent({ ...talk, msgs: talk.msgs.slice(base?.msgs.length ?? 0) }, at, d, false).msgs;
-      const s = await saveConsultMessages(consult, toStore(mine), r.id).catch(() => null);
+      const s = await storeMsgs(consult, mine, r.id).catch(() => null);
       saved = s?.ok ? s.last : undefined;
     }
     setSending(false);
@@ -1734,7 +1774,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const r = await call(askConcierge(parent, question, consult, critique), undefined, true);
     if (!r.ok || !r.id) { dropMade(consult ?? undefined); return patch(t => ({ ...t, msgs: t.msgs.filter(m => m.by !== 'typing' && m !== wait) })); }
     // 묻기 전까지의 대화를 그 질문과 함께 저장한다 (새로고침해도 남는다)
-    const s = consult ? await saveConsultMessages(consult, toStore(before), r.id).catch(() => null) : null;
+    const s = consult ? await storeMsgs(consult, before, r.id).catch(() => null) : null;
     settle(consult ?? (openId > 0 ? openId : r.id), { job: r.id, saved: s?.ok ? s.last : undefined });
     reread();
   };
@@ -1951,7 +1991,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     setPicker(null);
     patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, ...said] }));
     if (!r.ok) return;
-    const s = await saveConsultMessages(openId > 0 ? openId : null, toStore(mine)).catch(() => null);
+    const s = await storeMsgs(openId > 0 ? openId : null, mine).catch(() => null);
     if (s?.ok && s.consult) settle(s.consult, { saved: s.last });
     router.refresh();
   };
@@ -1967,7 +2007,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const base = serverTalks.find(t => t.id === openId);
     const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(m => m.by !== 'typing'), me];
     patch(t => ({ ...t, draft: undefined, msgs: [...t.msgs, me] }));
-    const s = openId > 0 ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
+    const s = openId > 0 ? await storeMsgs(openId, mine).catch(() => null) : null;
     const r = await call(run(), undefined, true);
     if (!r.ok) setHanding(undefined);
     if (s?.ok) settle(s.consult ?? openId, { saved: s.last });
@@ -2002,7 +2042,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     setHanding({ job: r.id });
     closeAct(i, said, attach);
     // 그때까지의 말과 이의를 새 의뢰와 함께 저장한다 (다시 만든 내 말 대신 이 말이 보인다)
-    const s = consult ? await saveConsultMessages(consult, toStore([...mine, { by: 'me', at: time, text: said, attach }]), r.id).catch(() => null) : null;
+    const s = consult ? await storeMsgs(consult, [...mine, { by: 'me', at: time, text: said, attach }], r.id).catch(() => null) : null;
     settle(consult ?? r.id, { job: r.id, saved: s?.ok ? s.last : undefined });
     reread();
     return true;
@@ -2094,7 +2134,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       const base = serverTalks.find(t => t.id === openId);
       const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(x => x.by !== 'typing'), ...said];
       patch(t => ({ ...t, msgs: [...t.msgs, ...said] }));
-      const s = openId > 0 ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
+      const s = openId > 0 ? await storeMsgs(openId, mine).catch(() => null) : null;
       if (s?.ok) { settle(s.consult ?? openId, { saved: s.last }); router.refresh(); }
     } };
   };
@@ -2611,7 +2651,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
     const mine = [...talk.msgs.slice(base?.msgs.length ?? 0).filter(x => x.by !== 'typing'), ...said];
     patch(t => ({ ...t, msgs: [...t.msgs, ...said] }));
     // 새로 고쳐도 그만둔 일로 남게 바로 저장한다 (예시 · 새 상담은 화면에만)
-    const s = live?.status?.owner && openId > 0 && live.consults?.some(c => c.id === openId) ? await saveConsultMessages(openId, toStore(mine)).catch(() => null) : null;
+    const s = live?.status?.owner && openId > 0 && live.consults?.some(c => c.id === openId) ? await storeMsgs(openId, mine).catch(() => null) : null;
     if (s?.ok) { settle(s.consult ?? openId, { saved: s.last }); router.refresh(); }
   };
   /** 결정 전인 결과 · 준비하지 못한 의뢰의 작업 그만두기: 새 옷 맡김 · 수선은 의뢰를 지우고(확인 창), 그 밖에는 남겨 두고 이 일을 마친다 */
