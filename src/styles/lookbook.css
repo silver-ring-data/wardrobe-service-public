@@ -27,7 +27,7 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .salon-sign-brand{font:400 26px/1 'Cormorant Garamond',serif;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:var(--wood-light)}
 .salon-sign-floor{font-size:10px;letter-spacing:.32em;text-indent:.32em;text-transform:uppercase;color:var(--muted)}
 /* 룩 검색: 간판 오른쪽 위. 검색어가 있으면 독서대의 책이 검색 결과 권이 된다 */
-.salon-search{position:absolute;top:28px;right:var(--panel-inset,32px);z-index:2}
+.salon-tools{position:absolute;top:28px;right:var(--panel-inset,32px);z-index:2;display:flex;align-items:center;gap:10px}
 .salon-search input{width:220px;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);color:var(--ink);font-size:12px}
 .salon-search input:focus-visible{outline:none;border-color:var(--wood)}
 /* 잡지 높이는 화면 높이와, 너비(오브제 + 간격 + 펼친 면 + 간격 + 책 자리 --shelf-w)가 패널 안에 들어가는 값 중 작은 쪽이다.
@@ -223,6 +223,19 @@ body[data-page=lookbook] .toast{top:86px;bottom:auto}
 .volume-pick-title{display:block;padding:7px 8px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px}
 .volume-editor-actions{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .volume-editor-actions .quiet{margin-right:auto}
+
+/* 보관한 코디: 착용컷이 아직 없는 룩. 검색 칸 옆 버튼으로 창을 연다 (SavedLooks.tsx) */
+.saved-open{padding:8px 14px;white-space:nowrap;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--white) 88%,transparent);color:var(--ink);font-size:12px;cursor:pointer}
+.saved-open:hover,.saved-open:focus-visible{border-color:var(--wood)}
+.saved-looks{max-width:min(860px,94vw)}
+.saved-looks ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 20px;margin:18px 0 0;padding:0;list-style:none}
+.saved-looks>ul>li{display:flex;flex-direction:column;min-width:0}
+.saved-board{display:grid;place-items:center;box-sizing:border-box;height:340px;padding-bottom:14px;background:var(--surface)}
+.saved-board .look-board.is-full{border:0}
+.saved-board p{margin:0;font-size:12px;color:var(--muted)}
+.saved-looks h3{margin:12px 0 0;font-size:14px;font-weight:500;line-height:1.5;word-break:keep-all}
+.saved-actions{display:grid;gap:8px;margin-top:auto;padding-top:12px}
+.saved-actions .quiet{justify-self:end}
 
 /* 벽 달력: 책 오른쪽 위 빈 벽에 이번 달 한 장이 걸려 있다. 룩을 건 날은 점, 오늘은 동그라미 (LookCalendar.tsx).
    종이와 걸개는 자리를 정할 때까지 CSS 면이다. 숫자는 달마다 바뀌므로 그림에 넣지 않는다 */

@@ -11,6 +11,7 @@ import { askConcierge } from '@/lib/consult-return';
 import { askConfirm } from './ConfirmDialog';
 import { swapRoom } from './room-swap';
 import { LookCalendar } from './LookCalendar';
+import { SavedLooks } from './SavedLooks';
 import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
 import { roomPath } from '@/lib/tour';
@@ -105,6 +106,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
 
   // 싣는 룩: 착용컷이 있는 것만. LOOK 번호는 어느 권에서든 같다(오래된 룩이 01)
   const shown = looks.filter(l => l.src);
+  const waiting = looks.filter(l => !l.src);
   const numberOf = (l: StoredLook) => String(shown.length - shown.indexOf(l)).padStart(2, '0');
   const inWindow = (l: StoredLook) => showcase.includes(l.id);
   const lookById = new Map(shown.map(l => [l.id, l]));
@@ -149,7 +151,11 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   /** 벽 달력에서 룩을 누르면 All Looks에서 그 룩의 쪽을 펼친다 */
   const openAt = (id: string) => { setQuery(''); setBookId(ALL); setSpread(CONTENTS + indexSpreads(shown.length) + shown.findIndex(l => l.id === id)); setTurn(null); };
 
-  const reuse = async (l: StoredLook) => { if (await swapRoom(itemsOf(l).map(it => it.id))) router.push(roomPath('/wardrobe') + (phone ? '#room' : '')); };
+  const reuse = async (l: StoredLook) => {
+    if (!(await swapRoom(itemsOf(l).map(it => it.id)))) return false;
+    router.push(roomPath('/wardrobe') + (phone ? '#room' : ''));
+    return true;
+  };
   const toggleWindow = async (l: StoredLook) => {
     const on = !inWindow(l);
     if (dataMode === 'local') {
@@ -171,11 +177,12 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」${josa(t, '으로/로')} 바꿨어요.`);
   };
   const remove = async (l: StoredLook) => {
-    if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착용컷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
+    if (!(await askConfirm(l.src ? { title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착용컷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }
+      : { title: `「${l.title}」${josa(l.title, '을/를')} 지울까요?`, body: '보관한 코디에서 사라지고 되돌릴 수 없어요. 옷은 옷장에 그대로 있어요.' }))) return;
     const next = looks.filter(x => x.id !== l.id);
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
     else { const r = await deleteLook(l.id); if (!r.ok) return setMsg('삭제하지 못했어요: ' + (r.error || '')); }
-    setLooks(next); setMsg('룩을 삭제했어요.');
+    setLooks(next); setMsg(l.src ? '룩을 삭제했어요.' : '보관한 코디를 지웠어요.');
   };
 
   // ── 권 엮기 ── 새 권은 빈 초안으로, 고치기는 지금 권의 사본으로 연다
@@ -355,6 +362,8 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   const calendar = <LookCalendar flat={phone} today={today} looks={shown} initialDays={initialDays} dataMode={dataMode} readOnly={readOnly} onOpenLook={openAt}
           itemIds={id => { const l = lookById.get(id); return l ? itemsOf(l).map(it => it.id) : []; }} onShot={l => toConcierge('studio', l, itemsOf(l).map(it => it.id))} />;
 
+  const savedLooks = <SavedLooks looks={waiting} itemsOf={itemsOf} readOnly={readOnly} onOpen={peek.open} onShot={(l, ids) => toConcierge('studio', l, ids)} onRoom={reuse} onRemove={l => void remove(l)} />;
+
   // 권 엮기: 이름을 적고 실을 착용컷을 고른다. 누른 순서대로 실린다
   const editor = <dialog ref={editorRef} className="volume-editor" aria-label="권 엮기" onClose={() => setDraft(null)}>
         {draft && <form method="dialog" onSubmit={e => { e.preventDefault(); saveDraft(); }}>
@@ -395,7 +404,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
         {onCalendar ? calendar : shown.length ? <>
           <div className="phone-tools"><label className="phone-find"><PhoneIcon name="search" size={17} />
             <input type="search" enterKeyHint="search" aria-label="룩 검색" value={query} placeholder="룩 · 입은 옷 검색" maxLength={40} onChange={e => { setQuery(e.target.value); setSpread(COVER); }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-          </label></div>
+          </label>{savedLooks}</div>
           {!searchBook && <ul className="phone-books" aria-label="책꽂이">
             {books.map(v => <li key={v.id}><button type="button" aria-pressed={v.id === (book?.id ?? ALL)} onClick={() => openBook(v.id)}><i>{v.cover && <img src={v.cover.src!} alt="" loading="lazy" />}</i><span>{v.title}</span></button></li>)}
             {!readOnly && <li><button type="button" className="is-new" onClick={() => editVolume(null)}><i><PhoneIcon name="plus" /></i><span>새 권 엮기</span></button></li>}
@@ -407,7 +416,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           <div className="phone-index-head"><h2>Index</h2><span>{inBook.length} Looks</span>{book && !searchBook && !readOnly && <button type="button" className="phone-text" onClick={() => editVolume(book)}>이 권 고치기</button>}</div>
           {inBook.length ? <ul className="phone-looks">{inBook.map((l, n) => <li key={l.id}><button type="button" onClick={() => goTo(firstLook + n)}><img src={l.src!} alt="" loading="lazy" /><span><em>{numberOf(l)}</em>{l.title}</span></button></li>)}</ul>
             : <p className="phone-empty">{searchBook ? '찾으시는 룩이 없어요. 룩 이름이나 입은 옷의 이름 · 색으로 찾아 주세요.' : '아직 실린 착용컷이 없어요.'}</p>}
-        </> : <div className="phone-empty"><p>갤러리에는 착용컷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착용컷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link className="phone-main" href="/ai">컨시어지로 가기</Link>}</div>}
+        </> : <div className="phone-empty">{savedLooks}<p>갤러리에는 착용컷이 있는 룩을 모아 두어요. 컨시어지 102 포토 스튜디오에 착용컷을 맡겨 주시면 완성된 룩을 이곳에 실어 드릴게요.</p>{!readOnly && <Link className="phone-main" href="/ai">컨시어지로 가기</Link>}</div>}
         {current && <section className="phone-page" role="dialog" aria-label={current.title} key={current.id}>
           <header className="phone-head">
             <button type="button" className="phone-icon" aria-label="뒤로" onClick={() => setSpread(COVER)}><PhoneIcon name="back" size={22} /></button>
@@ -442,12 +451,12 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       {/* 브랜드 월 앞 책상: 가운데 독서대에 룩북, 오른쪽에 북엔드 사이로 다른 권. 할 일과 쪽 넘기기는 잡지 지면에 있다 */}
       <div className="salon-room">
         <p className="salon-sign"><span className="salon-sign-brand">Maison Eun</span><span className="salon-sign-floor">RF · The Gallery</span></p>
-        {shown.length > 0 && <label className="salon-search">
+        <div className="salon-tools">{savedLooks}{shown.length > 0 && <label className="salon-search">
           <span className="sr-only">룩 검색</span>
           <input type="search" value={query} placeholder="룩·입은 옷 검색" maxLength={40}
             onChange={e => { setQuery(e.target.value); setSpread(CONTENTS); setTurn(null); }}
             onKeyDown={e => { if (e.key === 'Escape') { setQuery(''); setSpread(COVER); } }} />
-        </label>}
+        </label>}</div>
         {/* 책 오른쪽 위 빈 벽에 걸린 달력 */}
         {calendar}
         {shown.length ? <div className="mag-stage">

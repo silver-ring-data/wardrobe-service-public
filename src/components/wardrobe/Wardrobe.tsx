@@ -37,6 +37,8 @@ import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListView
 const noSubscribe = () => () => {};
 /** 연결이 끊겨 서버의 답을 받지 못했을 때 */
 const OFFLINE: { ok: boolean; error?: string } = { ok: false, error: '연결이 잠시 끊겼어요. 다시 눌러 주세요.' };
+/** 착용컷이 없는 코디는 룩북이 아니라 갤러리의 「보관한 코디」에 모인다 (SavedLooks.tsx) */
+const SAVED = '갤러리의 「보관한 코디」에 넣어 드렸어요.';
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 /** 이미 받은 「옷장에 담기」 값(주소의 # 부분, 최근 20개). 같은 값으로 창을 다시 열지 않는다 */
@@ -482,12 +484,12 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     const ids = r.items.map(x => x.id);
     if (dataMode === 'supabase') {
       const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood }).catch(() => OFFLINE);
-      toast(res.ok ? '갤러리에 보관해 드렸어요.' : '저장하지 못했어요: ' + (res.error || ''));
+      toast(res.ok ? SAVED : '저장하지 못했어요: ' + (res.error || ''));
       return res.ok;
     }
     const looks = readLS<unknown[]>(KEYS.looks, []);
     writeLS(KEYS.looks, [{ id: Date.now().toString(), title, item_ids: ids, reason: r.reason, created_at: new Date().toISOString() }, ...looks]);
-    toast('갤러리에 보관해 드렸어요.');
+    toast(SAVED);
     return true;
   };
 
