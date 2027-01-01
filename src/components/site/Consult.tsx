@@ -21,6 +21,7 @@ import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
 import { SAY_MAX } from '@/lib/say-limits';
+import { sayDay, saySize } from '@/lib/say-read';
 import { regionOf } from '@/lib/region';
 import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
@@ -882,8 +883,8 @@ function draftFrom(flow: FlowKey, text: string, attach: Attach[]): Draft {
   const words = EVENTS.filter(v => text.includes(v));
   if (/결혼식|웨딩/.test(text) && !words.includes('하객')) words.push('하객');
   // 글에 날이 있으면 그 날짜로 (날씨를 찾는다)
-  const date = /모레/.test(text) ? isoDay(2) : /내일/.test(text) ? isoDay(1) : /오늘/.test(text) ? isoDay(0) : /주말|토요일/.test(text) ? weekendDay() : undefined;
-  const size = text.match(/\b(XS|S|M|L|XL|FREE|\d{2,3})\b/)?.[1];
+  const date = sayDay(text, isoDay(0));
+  const size = saySize(text);
   const price = text.match(/(\d+(?:\.\d+)?\s*만\s*원)/)?.[1];
   const color = ['블랙', '화이트', '아이보리', '베이지', '브라운', '네이비', '그레이', '카키', '핑크'].find(c => text.includes(c));
   const look = attach.find(a => a.kind === 'look');
