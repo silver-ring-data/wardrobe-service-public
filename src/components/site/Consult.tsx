@@ -2480,7 +2480,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         { label: '착용컷 만들기', run: () => begin('studio', `「${look.title}」${josa(look.title, '으로/로')} 착용컷을 만들어 주세요.`, [], { pick: { look: { kind: 'look', label: look.title, ids: look.ids, extras: look.extras } } }) },
         { label: '갤러리에 저장', run: async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: look.title, item_ids: look.ids, reason: look.reason, mood: '', extras: look.extras }))); if (!x.ok) return; }
-          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」${josa(look.title, '을/를')} 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요. 이어서 착용컷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: `「${look.title}」${josa(look.title, '을/를')} 갤러리에 담아 주세요.` }, { by: 'stylist', at: now(), text: '갤러리의 「보관한 코디」에 담아 두었어요. 이어서 착용컷을 만들거나 조합을 바꾸셔도 돼요.' }] }));
         } },
         { label: '다시 맡기기', run: () => askAfter({ kind: 'again', job, at: posOf(m) }, '어떤 조건으로 다시 추천해 드릴까요?', '코디를 다시 추천해 주세요.') },
       ] : [];
@@ -3421,7 +3421,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         <button type="button" onClick={() => begin('studio', '이 코디로 착용컷을 만들어 주세요.', [next], { pick: { look: next } })}>착용컷 만들기</button>
         <button type="button" onClick={async () => {
           if (live) { const x = await call(plainRes(saveLook({ title: next.label, item_ids: next.ids ?? [], reason: m.text, mood: '', extras: next.extras }))); if (!x.ok) return; }
-          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: add ? `「${items[add]?.name}」${josa(items[add]?.name ?? '', '을/를')} 넣은 코디를 갤러리에 담아 주세요.` : '이 코디를 갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리에 담아 두었어요.' }] }));
+          patch(t => ({ ...t, msgs: [...t.msgs, { by: 'me', at: now(), text: add ? `「${items[add]?.name}」${josa(items[add]?.name ?? '', '을/를')} 넣은 코디를 갤러리에 담아 주세요.` : '이 코디를 갤러리에 담아 주세요.' }, { by: 'stylist', at: now(), text: '갤러리의 「보관한 코디」에 담아 두었어요.' }] }));
         }}>갤러리에 저장</button>
         <button type="button" onClick={() => begin('critique', '이 코디 평가를 다시 받고 싶어요.', [look], { pick: { look } })}>{AGAIN}</button>
       </>}

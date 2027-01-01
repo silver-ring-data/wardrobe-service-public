@@ -6,6 +6,7 @@ import { demo } from '@/lib/demo';
 import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { saveChatPhotos, acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, readRefPhotos, refPhotoInput, REF_PHOTO_MAX, cleanAnswers, type CheckAnswer, type CompareResult, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
+import { savedTwin } from '@/lib/saved-looks';
 import { ownedDb } from '@/lib/supabase/owned';
 import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
@@ -506,6 +507,14 @@ export async function saveShotToLookbook(jobId: number): Promise<Result & { id?:
     // 실제로 입힌 옷(작업자가 채웠으면 결과의 것)과 예시 옷을 싣는다. 예시 옷이 있으면 룩북에 「예시 옷 포함」 딱지가 붙는다
     const worn = r.item_ids?.length ? r.item_ids : (input.item_ids ?? []);
     const extras = cleanExtras(r.extras ?? (job.input as { extras?: unknown }).extras);
+    // 착용컷 없이 보관해 둔 같은 코디가 있으면 새로 만들지 않고 그 코디에 붙인다 (src/lib/saved-looks.ts)
+    const { data: saved } = await (await ownedDb()).from('outfits').select('*').is('image', null);
+    const twin = savedTwin((saved as { id: string; item_ids: number[] | null; extras?: { name: string }[] | null }[] | null) ?? [], worn, extras);
+    if (twin) {
+      await attachLookImage(twin.id, r.image);
+      await setJobResult(jobId, { ...r, look_id: twin.id });
+      return { ok: true, id: twin.id };
+    }
     const { data, error } = await (await ownedDb()).from('outfits')
       .insert({ title: (r.title || input.title || '착용컷 코디').slice(0, 60), item_ids: worn, reason: r.comment ?? '', mood: '', mode: 'look', ...(extras.length ? { extras } : {}) }).select('id').single();
     if (error) return { ok: false, error: archiveMessage('save', '갤러리의 착용컷', error) };
