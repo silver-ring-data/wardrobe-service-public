@@ -2,6 +2,7 @@
 // 글과 버튼 이름은 상담 화면(src/components/site/Consult.tsx의 QUESTION · askText · quick)에서 실제로 남는 것과 같게 둔다.
 import type { NewMessage } from '@/lib/consults';
 import { fillLabel, type Fill } from '@/lib/example-items';
+import { josa } from '@/lib/josa';
 import { shotRows, shotSum, shotTabs, type ShotOpt } from '@/lib/shot-rows';
 
 type Row = [string, string];
@@ -26,9 +27,6 @@ const FLOWS = {
 type Flow = keyof typeof FLOWS;
 
 const NO = '①②③④⑤⑥⑦⑧⑨';
-const closed = (w: string) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return c >= 0 && c <= 11171 && c % 28 > 0; };
-const eul = (w: string) => w + (closed(w) ? '을' : '를');
-const ro = (w: string) => (closed(w) && (w.charCodeAt(w.length - 1) - 0xac00) % 28 !== 8 ? '으로' : '로');
 /** 단계 줄: n번째를 묻는 중 */
 const marks = (names: readonly string[], n: number) => names.map((l, k) => [l, k < n ? 'done' : k === n ? 'now' : 'todo']);
 
@@ -43,7 +41,7 @@ export const greeting = (menu?: Flow) => stylist('어서 오세요. 오늘은 �
  */
 export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], groups: Group[], { more, what }: { more?: [Group[], Turn[]]; what?: string } = {}): NewMessage[] {
   const f = FLOWS[flow], stages = [...f.stages, '확인'], last = stages.length - 1;
-  const slip = (name: string, gs: Group[], on: '맡기기' | '후보 추가') => stylist(`${f.room}에 ${eul(name)} 맡겨 드릴게요. 이대로 괜찮으세요?`, {
+  const slip = (name: string, gs: Group[], on: '맡기기' | '후보 추가') => stylist(`${f.room}에 ${name}${josa(name, '을/를')} 맡겨 드릴게요. 이대로 괜찮으세요?`, {
     rows: gs.flatMap(g => g[1]), groups: gs, step: 'confirm', stages: marks(stages, last), picks: { opts: flow === 'private' ? ['맡기기', '후보 추가', '변경'] : ['맡기기', '변경'], on: [on] },
   });
   const talk = (ts: Turn[]) => ts.flatMap(t => [
@@ -52,7 +50,7 @@ export function hand(flow: Flow, from: 'first' | NewMessage[], turns: Turn[], gr
   return [
     ...(from === 'first' ? [greeting(flow), mine(`${f.label} 부탁드려요.`)] : from),
     // 물을 단계가 셋 이상 남았을 때만 단계를 미리 알린다
-    ...(turns.length && stages.length - turns[0].stage > 2 ? [stylist(`${f.label}${closed(f.label) ? '은' : '는'} ${stages.length}단계로 여쭤볼게요.\n${stages.map((s, k) => `${NO[k]} ${s}`).join(' → ')} 순서예요.`)] : []),
+    ...(turns.length && stages.length - turns[0].stage > 2 ? [stylist(`${f.label}${josa(f.label, '은/는')} ${stages.length}단계로 여쭤볼게요.\n${stages.map((s, k) => `${NO[k]} ${s}`).join(' → ')} 순서예요.`)] : []),
     ...talk(turns),
     ...(more ? [slip(f.label, more[0], '후보 추가'), mine('다른 후보도 있어요.'), ...talk(more[1])] : []),
     slip(what ?? f.label, groups, '맡기기'),
@@ -91,7 +89,7 @@ export function askShot(o: { title?: string; ids: number[]; opt: ShotOpt; note?:
   return hand('studio', 'first', [
     { stage: 0, ask: '어떤 코디로 찍을까요? 저장한 코디나 Styling room의 옷을 쓰시거나 직접 맞추셔도 돼요. 아직 정한 코디가 없으면 코디 추천부터 받아 보세요.', pick: [['갤러리에서 고르기', 'Styling room에서 가져오기', '코디 만들기'], o.title ? '갤러리에서 고르기' : 'Styling room에서 가져오기'],
       ...(o.title ? { me: '갤러리에서 고를게요.' } : { me: 'Styling room에 담아 둔 옷으로 찍어 주세요.', attach: look }) },
-    ...(o.title ? [{ stage: 0, ask: '갤러리에서 코디를 골라 주세요.', me: `갤러리의 「${o.title}」${ro(o.title)} 찍어 주세요.`, attach: look }] : []),
+    ...(o.title ? [{ stage: 0, ask: '갤러리에서 코디를 골라 주세요.', me: `갤러리의 「${o.title}」${josa(o.title, '으로/로')} 찍어 주세요.`, attach: look }] : []),
     { stage: 1, ask: '어떻게 찍어 드릴까요? 촬영 배경과 모델을 골라 주세요.', me: shotSum(o.opt) },
     note(2, '포토 스튜디오에 요청하실 점이 있으세요?', o.note),
   ], [['옷 구성', [['입힐 코디', label]]], ['촬영 조건', shotRows(o.opt), shotTabs(o.opt)], noteGroup(o.note)]);
