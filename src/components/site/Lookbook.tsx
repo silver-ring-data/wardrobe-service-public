@@ -9,6 +9,7 @@ import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
 import { askConcierge } from '@/lib/consult-return';
 import { askConfirm } from './ConfirmDialog';
+import { swapRoom } from './room-swap';
 import { LookCalendar } from './LookCalendar';
 import type { LookDays } from '@/lib/look-days';
 import { NAV } from './PageFade';
@@ -148,7 +149,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
   /** 벽 달력에서 룩을 누르면 All Looks에서 그 룩의 쪽을 펼친다 */
   const openAt = (id: string) => { setQuery(''); setBookId(ALL); setSpread(CONTENTS + indexSpreads(shown.length) + shown.findIndex(l => l.id === id)); setTurn(null); };
 
-  const reuse = (l: StoredLook) => { writeLS(KEYS.selection, itemsOf(l).map(it => it.id)); router.push(roomPath('/wardrobe') + (phone ? '#room' : '')); };
+  const reuse = async (l: StoredLook) => { if (await swapRoom(itemsOf(l).map(it => it.id))) router.push(roomPath('/wardrobe') + (phone ? '#room' : '')); };
   const toggleWindow = async (l: StoredLook) => {
     const on = !inWindow(l);
     if (dataMode === 'local') {
@@ -201,6 +202,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     setMsg(exists ? `「${clean.title}」${josa(clean.title, '을/를')} 고쳤어요.` : `「${clean.title}」${josa(clean.title, '을/를')} 엮어 책꽂이에 꽂았어요.`);
   };
   const dropVolume = async (v: Volume) => {
+    if (!(await askConfirm({ title: `「${v.title}」 권을 책꽂이에서 뺄까요?`, body: '엮은 권만 사라지고 되돌릴 수 없어요. 실린 룩과 착용컷은 갤러리에 그대로 있어요.', confirm: '책꽂이에서 빼기' }))) return;
     if (!(await persistVolumes(volumes.filter(x => x.id !== v.id)))) return;
     editorRef.current?.close();
     openBook(ALL);
@@ -363,7 +365,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
           <label className="field">권 이름
             <input value={draft.title} maxLength={40} placeholder="예: 로맨틱 모음, 2026 겨울" onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus />
           </label>
-          <p className="volume-editor-hint">실을 착용컷을 누르세요. 누른 순서대로 실립니다. ({draft.look_ids.length}벌)</p>
+          <p className="volume-editor-hint">실을 착용컷을 눌러 주세요. 누르신 순서대로 실려요. ({draft.look_ids.length}벌)</p>
           <ul className="volume-picks">
             {shown.map(l => {
               const order = draft.look_ids.indexOf(l.id);

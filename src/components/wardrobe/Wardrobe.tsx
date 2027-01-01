@@ -35,6 +35,8 @@ import { EMPTY_LIST_FILTER, type Api, type ListFilter, type ListView as ListView
 
 /** 구독할 것이 없는 외부 값(useSyncExternalStore)에 넘긴다 */
 const noSubscribe = () => () => {};
+/** 연결이 끊겨 서버의 답을 받지 못했을 때 */
+const OFFLINE: { ok: boolean; error?: string } = { ok: false, error: '연결이 잠시 끊겼어요. 다시 눌러 주세요.' };
 
 type Edits = Record<number, { name: string; seg: string; option: string; shop?: string; bought_at?: string | null; attrs: Item['attrs'] }>;
 /** 이미 받은 「옷장에 담기」 값(주소의 # 부분, 최근 20개). 같은 값으로 창을 다시 열지 않는다 */
@@ -120,7 +122,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const [face, setFaceState] = useState('');
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [edits, setEdits] = useState<Edits>({});
-  const [toastState, setToast] = useState<{ msg: string; undo?: () => void } | null>(null);
+  const [toastState, setToast] = useState<{ msg: string; undo?: () => Promise<boolean> } | null>(null);
   /** 옷 추가는 컨시어지 새 상담의 「옷 추가」로 시작한다. 「옷장에 담기」로 가져온 상품은 그 상담의 첨부로 건넨다 */
   const addViaConcierge = (clip?: Clip) => { askConcierge({ flow: 'pressing', ...(clip ? { clip } : {}) }); router.push(roomPath('/ai')); };
   const returnTo = useRef<{ item?: string; detail?: string } | null>(null);
@@ -162,7 +164,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     return () => window.removeEventListener('hashchange', again);
   }, [readOnly, router]);
 
-  const toast = useCallback((msg: string, undo?: () => void) => {
+  const toast = useCallback((msg: string, undo?: () => Promise<boolean>) => {
     setToast({ msg, undo });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), undo ? 6000 : 3500);
@@ -264,15 +266,18 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   // 소분류 선택지는 보기마다 다르므로(바둑판은 지금 면, 표는 층 · 중분류) 보기를 바꾸면 비운다
   const showList = (v: ListViewKind) => { writeLS(KEYS.listView, v); setListViewState(v); setListFilterState(x => ({ ...x, subtype: [] })); };
 
-  const persistLocal = (nextItems: Item[], nextEdits: Edits) => {
-    writeLS(KEYS.hidden, nextItems.filter(x => x.hidden).map(x => x.id));
-    writeLS(KEYS.edits, nextEdits);
-  };
-  const setHiddenFor = async (ids: number[], hidden: boolean) => {
-    const next = items.map(it => (ids.includes(it.id) ? { ...it, hidden } : it));
-    setItems(next);
-    if (dataMode === 'local') persistLocal(next, edits);
-    else { const r = await setHidden(ids, hidden); if (!r.ok) toast('저장하지 못했어요: ' + (r.error || '')); }
+  /** 화면을 먼저 바꾸고 저장한다. 저장하지 못하면 화면을 되돌리고 알린 뒤 false */
+  const setHiddenFor = async (ids: number[], hidden: boolean): Promise<boolean> => {
+    const mark = (v: boolean) => setItems(list => list.map(it => (ids.includes(it.id) ? { ...it, hidden: v } : it)));
+    mark(hidden);
+    if (dataMode === 'local') {
+      const rest = readLS<number[]>(KEYS.hidden, []).filter(id => !ids.includes(id));
+      writeLS(KEYS.hidden, hidden ? [...rest, ...ids] : rest);
+      return true;
+    }
+    const r = await setHidden(ids, hidden).catch(() => OFFLINE);
+    if (!r.ok) { mark(!hidden); toast('저장하지 못했어요: ' + (r.error || '')); }
+    return r.ok;
   };
 
   const toggleStyling = () => setStylingOpen(open => !open);
@@ -319,19 +324,21 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       if (!ids.length) return;
       const one = ids.length === 1 ? items.find(x => x.id === ids[0]) : null;
       if (!(await askConfirm({ title: one ? `「${one.name}」 옷을 목록에서 지울까요?` : `${ids.length}벌을 목록에서 지울까요?`, body: '옷장 목록에서 숨겨요. 삭제한 옷은 나중에 복원할 수 있어요.' }))) return;
-      setHiddenFor(ids, true);
+      if (!(await setHiddenFor(ids, true))) return;
       const sel = selection.filter(id => !ids.includes(id));
       setSelection(sel); writeLS(KEYS.selection, sel);
       setPicked(new Set());
       if (detail != null && ids.includes(detail)) { setDetail(null); setEditing(null); }
       toast(`${ids.length}개를 삭제했어요.`, () => setHiddenFor(ids, false));
     },
-    restoreItems: ids => { setHiddenFor(ids, false); setPicked(new Set()); toast(`${ids.length}개를 복원했어요.`); },
+    restoreItems: async ids => { if (!(await setHiddenFor(ids, false))) return; setPicked(new Set()); toast(`${ids.length}개를 복원했어요.`); },
     saveEdit: async (id, patch) => {
-      const next = items.map(it => (it.id === id ? { ...it, ...patch, seg: patch.seg as Item['seg'] } : it));
-      setItems(next); setEditing(null);
-      if (dataMode === 'local') { const e = { ...edits, [id]: patch }; setEdits(e); persistLocal(next, e); toast('정보를 고쳐 두었어요.'); }
-      else { const r = await updateItem(id, patch); toast(r.ok ? '정보를 고쳐 두었어요.' : '저장하지 못했어요: ' + (r.error || '')); }
+      // 저장한 뒤에 서식을 닫는다. 저장하지 못하면 적은 내용을 그대로 두어 다시 저장하실 수 있게 한다
+      if (dataMode === 'local') { const e = { ...edits, [id]: patch }; setEdits(e); writeLS(KEYS.edits, e); }
+      else { const r = await updateItem(id, patch).catch(() => OFFLINE); if (!r.ok) return toast('저장하지 못했어요: ' + (r.error || '')); }
+      setItems(list => list.map(it => (it.id === id ? { ...it, ...patch, seg: patch.seg as Item['seg'] } : it)));
+      setEditing(at => (at === id ? null : at));
+      toast('정보를 고쳐 두었어요.');
     },
     exportEdits: () => {
       const data = {
@@ -470,15 +477,18 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     toast('기록을 지웠어요.');
   };
 
-  const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }) => {
+  /** 저장했으면 true. 저장하지 못하면 창을 열어 둔다 */
+  const saveToLookbook = async (title: string, r: { items: Item[]; reason: string }): Promise<boolean> => {
     const ids = r.items.map(x => x.id);
     if (dataMode === 'supabase') {
-      const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood });
-      return toast(res.ok ? '갤러리에 보관해 드렸어요.' : '저장하지 못했어요: ' + (res.error || ''));
+      const res = await saveLook({ title, item_ids: ids, reason: r.reason, mood }).catch(() => OFFLINE);
+      toast(res.ok ? '갤러리에 보관해 드렸어요.' : '저장하지 못했어요: ' + (res.error || ''));
+      return res.ok;
     }
     const looks = readLS<unknown[]>(KEYS.looks, []);
     writeLS(KEYS.looks, [{ id: Date.now().toString(), title, item_ids: ids, reason: r.reason, created_at: new Date().toISOString() }, ...looks]);
     toast('갤러리에 보관해 드렸어요.');
+    return true;
   };
 
   const holdHandlers = { onBuy: buyHeld, onRelease: releaseHeld, onStage: setHoldStage, onNote: (it: Item) => setHoldDialog({ kind: 'note', it }), onMisfit: (it: Item) => setHoldDialog({ kind: 'misfit', it }) };
@@ -494,7 +504,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
       <button type="button" className="button primary" onClick={() => router.push(roomPath('/ai'))}>상담으로 돌아가기</button>
     </div>}
     <div className="toast" id="toast" role="status" aria-live="polite">
-      {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={() => { toastState.undo!(); toast('되돌렸어요.'); }}>되돌리기</button>}</>}
+      {toastState && <><span>{toastState.msg}</span>{toastState.undo && <button type="button" className="toast-undo" onClick={async () => { if (await toastState.undo!()) toast('되돌렸어요.'); }}>되돌리기</button>}</>}
     </div>
   </>;
 
