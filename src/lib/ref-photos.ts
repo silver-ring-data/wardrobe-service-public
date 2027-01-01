@@ -14,6 +14,17 @@ export const photoOf = (raw: unknown, i: number): number => {
   return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : -1;
 };
 
+/**
+ * 한 벌로 묶을 수 있는 후보 수 (뒤에서부터 센다). 없으면 0.
+ * 마지막에 함께 올린 사진이 여러 장이면 그것만 묶는다(앞의 후보는 다른 옷이다). 한 장씩 올렸으면 모두 사진뿐일 때 모두 묶는다.
+ * plain은 다른 사진을 더하지 않은 올린 사진, room은 상담에 더 붙일 수 있는 사진 수
+ */
+export function mergeable(cands: { plain: boolean; lot?: number }[], room: number): number {
+  const lot = cands.at(-1)?.lot, last = lot == null ? [] : cands.filter(c => c.lot === lot);
+  const group = last.length > 1 ? last : cands;
+  return group.length > 1 && group.length <= Math.min(CAND_PHOTO_MAX, room) + 1 && group.every(c => c.plain) ? group.length : 0;
+}
+
 /** 작업자 프롬프트에 적을 참고 사진 설명. before는 앞에 붙은 후보 사진 수, of는 사진마다 속한 후보다 */
 export function refPhotoLines(of: number[], before: number): string[] {
   const at = (want: (v: number) => boolean) => of.flatMap((v, i) => (want(v) ? [before + i + 1] : [])).join(' · ');

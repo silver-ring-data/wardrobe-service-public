@@ -110,13 +110,14 @@ type Result = { items: Item[]; added: number[]; reason: string };
  * 조합 추천은 컨시어지(AI)가 맡으므로 여기에는 두지 않는다.
  */
 export function StylingRoom({ api, onSave, inert = false, onMessage, onPick }: {
-  api: Api; onSave: (title: string, r: Result) => Promise<void>; inert?: boolean; onMessage?: (msg: string) => void;
+  api: Api; onSave: (title: string, r: Result) => Promise<boolean>; inert?: boolean; onMessage?: (msg: string) => void;
   /** 핸드폰 화면(PhoneWardrobe)의 「옷장에서 고르기」. 있으면 핸드폰 모양으로 그린다 */
   onPick?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [title, setTitle] = useState('');
+  const [saving, setSaving] = useState(false);
   const [board, setBoard] = useState(false);
   const router = useRouter();
   /** 코디 추천 · 착용컷은 컨시어지 새 상담에서 담은 옷으로 시작한다 */
@@ -141,6 +142,11 @@ export function StylingRoom({ api, onSave, inert = false, onMessage, onPick }: {
     setResult({ items: chosen, added: [], reason: '직접 고른 아이템으로 구성한 코디예요.' });
     setTitle('나의 코디');
     dialog.current?.showModal();
+  };
+  const save = async () => {
+    if (!result || saving) return;
+    setSaving(true);
+    try { if (await onSave(title.trim() || '나의 코디', result)) dialog.current?.close(); } finally { setSaving(false); }
   };
   const replace = (old: Item) => {
     if (!result) return;
@@ -196,7 +202,7 @@ export function StylingRoom({ api, onSave, inert = false, onMessage, onPick }: {
       ))}</div>
       <p className="look-reason">{result?.reason}</p>
       <div className="button-row">
-        {!api.readOnly && <button className="button primary" onClick={async () => { if (result) { await onSave(title.trim() || '나의 코디', result); dialog.current?.close(); } }}>갤러리에 저장</button>}
+        {!api.readOnly && <button className="button primary" disabled={saving} onClick={save}>갤러리에 저장</button>}
         <button className="button" onClick={() => dialog.current?.close()}>계속 고르기</button>
       </div>
     </dialog>

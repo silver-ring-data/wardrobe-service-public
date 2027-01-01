@@ -13,13 +13,13 @@ const PASS = ['client_id', 'redirect_uri', 'response_type', 'code_challenge', 'c
 async function Connect({ searchParams }: { searchParams: Params }) {
   const raw = await searchParams;
   const p = Object.fromEntries(PASS.map(k => [k, typeof raw[k] === 'string' ? raw[k] : undefined])) as Record<string, string | undefined>;
-  const { error, client } = mcpEnabled() ? await checkAuthorize(p) : { error: 'MCP 연결이 설정되지 않았습니다.', client: null };
+  const { error, client } = mcpEnabled() ? await checkAuthorize(p) : { error: 'MCP 연결이 아직 준비되지 않았어요.', client: null };
   if (error || !client) return <p className="login-error" role="alert">{error}</p>;
   return (
     <>
       <p className="oauth-note">
-        <strong>{client.n}</strong>({new URL(p.redirect_uri!).host})에서 옷장을 조회하고 옷·코디를 등록하려고 합니다.<br />
-        허용하려면 관리자 계정으로 확인해 주세요.
+        <strong>{client.n}</strong>({new URL(p.redirect_uri!).host})에서 옷장을 조회하고 옷·코디를 등록하려고 해요.<br />
+        허용하시려면 관리자 계정으로 확인해 주세요.
       </p>
       <ApproveForm params={Object.fromEntries(Object.entries(p).filter((e): e is [string, string] => !!e[1]))} />
     </>

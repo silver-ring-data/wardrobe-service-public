@@ -13,6 +13,7 @@ import { cleanLookDays, datesIn, isSpecial, monthAfter, planKeys, todayKst, week
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import type { Extra } from '@/lib/example-items';
 import { askConfirm } from './ConfirmDialog';
+import { swapRoom } from './room-swap';
 import { ICON } from './EntranceWeather';
 import { NAV } from './PageFade';
 
@@ -116,9 +117,7 @@ export function LookCalendar<L extends DayLook>({ today = todayKst(), looks, ini
   const ask = async (l?: L) => {
     const ids = l ? itemIds(l.id) : [];
     if (l) {
-      const lost = readLS<number[]>(KEYS.selection, []).filter(id => !ids.includes(id)).length;
-      if (lost && !(await askConfirm({ title: 'Styling room을 이 룩으로 바꿀까요?', body: `지금 Styling room에 담긴 옷 중 ${lost}벌이 빠져요. 빠진 옷은 옷장에서 다시 담으실 수 있어요.`, confirm: '바꾸고 가기' }))) return;
-      writeLS(KEYS.selection, ids);
+      if (!(await swapRoom(ids))) return;
     }
     askForDay({ date, plan: main, ...(l ? { look: { title: l.title, ids, extras: l.extras ?? undefined }, why: days[date]?.why } : {}) });
     ref.current?.close();
