@@ -63,6 +63,18 @@ export const needsInner = (name: string, notes?: string) => INNER_WORDS.test(`${
 
 export const ROLE_LABEL: Record<Role, string> = { outer: '아우터', dress: '원피스', top: '상의', bottom: '하의', shoes: '신발', bag: '가방', acc: '소품' };
 
+/** 가방 · 신발 · 소품이 옷장에서 맡는 역할을 가르는 값. 옷은 핏 · 기장 · 계절로 보지만 이것들은 크기 · 굽 · 자리로 본다 (2027-01-01 주인) */
+const TRAITS: Partial<Record<Role, [keyof Item['attrs'], string][]>> = {
+  bag: [['bag_size', '크기'], ['bag_strap', '끈']],
+  shoes: [['heel_height', '굽'], ['heel_shape', '굽 형태'], ['boot_height', '부츠 높이']],
+  acc: [['metal_color', '금속'], ['drop_length', '드롭'], ['wear_height', '높이'], ['belt_width', '폭']],
+};
+/** 적힌 값만 「크기 미니 · 끈 체인」처럼 잇는다. 적힌 것이 없거나 옷이면 undefined */
+export function traitsOf(it: Item): string | undefined {
+  const list = (TRAITS[role(it)] ?? []).flatMap(([k, label]) => { const v = String(it.attrs[k] ?? '').trim(); return v ? [`${label} ${v}`] : []; });
+  return list.length ? list.join(' · ') : undefined;
+}
+
 /** AI에 넘길 짧은 옷 설명 (이름·색·종류·계절 등). 사진 경로·구매 정보는 넣지 않는다 */
 export function brief(it: Item) {
   const a = it.attrs;
