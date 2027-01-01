@@ -20,6 +20,7 @@ import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 import { cleanFits, type Fit } from '@/lib/fits';
 import { BUY_PHOTO_MAX, photoOf } from '@/lib/ref-photos';
+import { MEMO_MAX, SAY_MAX } from '@/lib/say-limits';
 import { chosenPhotos, unusedPhotos } from '@/lib/job-photos';
 import { cleanCritiquePicks, type CritiqueAsk, type CritiquePick } from '@/lib/critique-ask';
 
@@ -469,12 +470,12 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number, 
   const base = baseIndex == null ? undefined : shot ? shot.image : attemptsOf(job)[baseIndex]?.image;
   if (baseIndex != null && !base) throw new JobError('기준으로 삼을 사진이 없어요.');
   // 지금 결과는 지난 결과로 남기고 사진도 그대로 둔다 (상담에서 앞 말풍선이 사라지지 않게)
-  const { past, gone } = keepRound(job, base ? 'continue' : 'fresh', fix.trim().slice(0, 600));
+  const { past, gone } = keepRound(job, base ? 'continue' : 'fresh', fix.trim().slice(0, SAY_MAX));
   const { base: _old, fix_photos: _p, fix_photos_new: _n, ...rest } = job.input; // eslint-disable-line @typescript-eslint/no-unused-vars
   const shown = await fixPhotoInput(job, photos, false);
   // 처음부터 다시 찍어도 배경 · 장소는 지난 착용컷을 따른다(input.scene, 이슈 #289). 지난 사진은 past에 남아 있는 동안 지우지 않는다
   const scene = base ? undefined : shot?.image ?? attemptsOf(job).at(-1)?.image;
-  const input = withLog({ ...rest, ...shown.add, past, fix: fix.trim().slice(0, 600), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
+  const input = withLog({ ...rest, ...shown.add, past, fix: fix.trim().slice(0, SAY_MAX), ...(base ? { base } : {}), ...(scene ? { scene } : {}) }, base ? 'continue' : 'retry', fix);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
   // 목록에서 밀려난 사진과, 지난 결과에 없는 예전 기준 사진을 지운다
@@ -517,7 +518,6 @@ export async function resolveConflict(id: number) {
 
 /** 다시 맡기며 적은 메모를 더할 칸: 작업자가 가장 우선해서 읽는 글이다. 없는 종류(얼굴 샘플)는 메모를 받지 않는다 */
 const MEMO_KEY: Partial<Record<JobKind, 'memo' | 'request' | 'question'>> = { purchase: 'memo', compare: 'memo', look_image: 'memo', outfit: 'request', question: 'question' };
-const MEMO_MAX = 600;
 /**
  * 실패하거나 멈춘 작업을 다시 대기로 돌린다. note는 다시 맡기며 적은 메모다.
  * 새 옷 맡기기 · 수선의 메모는 고칠 점(input.feedback)으로, 그 밖에는 처음 메모 · 요청 글 뒤에 더한다.
@@ -525,7 +525,7 @@ const MEMO_MAX = 600;
  */
 export async function retryJob(id: number, note = '') {
   const job = await getJob(id);
-  const memo = note.trim().slice(0, 300);
+  const memo = note.trim().slice(0, SAY_MAX);
   if (job.kind === 'pressing' && job.status === 'failed' && memo) return repressJob(id, memo);
   const key = MEMO_KEY[job.kind];
   const { past, gone } = job.kind === 'question' ? { past: [], gone: [] } : keepRound(job, 'fresh', memo);
@@ -591,7 +591,7 @@ const cleanDuplicates = (raw: unknown, ids: Set<number>): Duplicate[] => (Array.
 export type Appeal = { of: number; verdict: string; headline: string; reason: string; text: string; not_dup: number[]; /** 심층 분석에서 더 깊이 볼 점 (다른 의견만 있으면 빈 목록. 없으면 예전 의뢰) */ focus?: string[]; answers?: CheckAnswer[]; earlier?: { text: string; not_dup: number[]; answers?: CheckAnswer[] }[] };
 /** 심층 분석에서 구매 전 확인할 것(q)에 주인이 적은 답(a) */
 export type CheckAnswer = { q: string; a: string };
-export const cleanAnswers = (raw: unknown): CheckAnswer[] => (Array.isArray(raw) ? raw : []).map(x => ({ q: str((x as CheckAnswer | null)?.q, 120), a: str((x as CheckAnswer | null)?.a, 80) })).filter(x => x.q && x.a).slice(0, 4);
+export const cleanAnswers = (raw: unknown): CheckAnswer[] => (Array.isArray(raw) ? raw : []).map(x => ({ q: str((x as CheckAnswer | null)?.q, 120), a: str((x as CheckAnswer | null)?.a, SAY_MAX) })).filter(x => x.q && x.a).slice(0, 4);
 /**
  * 살까 말까 결과. candidate·looks는 후보 옷 상품컷과 후보 옷을 넣은 코디다.
  * candidate는 예전 상담과 찜 준비의 결과에만 있다(2026-12-19부터 구매 상담은 상품컷을 만들지 않는다).
@@ -872,7 +872,7 @@ export async function createRepair(clothesId: number, memo: string, photo?: JobP
   const { data: it, error } = await (await db()).from('clothes').select('id,seg,name,option,image,attrs,prepared,hidden').eq('id', clothesId).maybeSingle();
   if (error) throw new JobError(archiveMessage('read', '옷 정보', error));
   if (!it || !it.prepared || it.hidden || !it.image) throw new JobError('진열 중인 옷만 수선할 수 있어요.');
-  const note = memo.trim().slice(0, 300);
+  const note = memo.trim().slice(0, SAY_MAX);
   if (!note && !photo) throw new JobError('새 사진이나 고칠 점을 적어 주세요.');
   const { data: open } = await (await db()).from('ai_jobs').select('status,result').eq('kind', 'pressing')
     .eq('input->>clothes_id', String(clothesId)).eq('input->>mode', 'repair').in('status', ['pending', 'running', 'done']);
@@ -974,7 +974,7 @@ export async function repressJob(id: number, memo: string, fresh = false, photos
   const job = await getJob(id);
   if (job.kind !== 'pressing' || !(awaitingReview(job) || job.status === 'failed')) throw new JobError('지금은 다시 손질할 수 없어요. 화면을 새로 고쳐 주세요.');
   const r = job.result as PressingResult | null;
-  const note = memo.trim().slice(0, 300);
+  const note = memo.trim().slice(0, SAY_MAX);
   // 처음 요청(새 옷의 등록 메모, 수선의 input.memo)은 그대로 두고, 고칠 점은 지난 결과와 함께 작업에 담는다 (고칠 점이 없으면 처음부터 다시)
   const failed = job.status === 'failed' ? job.result as ReviewFailedResult | null : null;
   const last = failed?.attempts.at(-1);

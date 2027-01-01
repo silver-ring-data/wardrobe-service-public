@@ -9,6 +9,7 @@ import { cleanAttrs } from '@/lib/clean-attrs';
 import { normalizeCut, shrinkOriginal } from '@/lib/cut';
 import { CATS, isPendingCut, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { STYLING_LABELS, stylingFields } from '@/lib/styling-fields';
+import { MEMO_MAX } from '@/lib/say-limits';
 
 export const INBOX_PREFIX = 'products/inbox/';
 /** 이름 없이 맡긴 옷의 임시 이름 */
@@ -55,7 +56,7 @@ export async function addToInbox(p: NewPiece): Promise<{ id: number; path: strin
   const name = (p.name || '').trim().slice(0, 200) || PENDING_NAME;
   const { attrs, dropped } = cleanAttrs(p.attrs ?? {}, { seg, name, attrs: { subtype: p.subtype } });
   const subtype = validSubtype(seg, p.subtype || '');
-  const memo = (p.memo || '').trim().slice(0, 300);
+  const memo = (p.memo || '').trim().slice(0, MEMO_MAX);
   if (memo) attrs.notes = memo;
 
   const client = await db();
