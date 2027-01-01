@@ -49,8 +49,8 @@ export function LookBoard({ items, onOpen, full, plain }: { items: Item[]; onOpe
   );
 }
 
-/** 옷 하나의 간단한 상세 (컨시어지에서 코디 속 옷을 눌렀을 때) */
-export function useItemPeek() {
+/** 옷 하나의 간단한 상세 (코디 속 옷 · 옷장 기록의 옷을 눌렀을 때). onLook을 주면 그 옷으로 코디 추천을 부탁하는 버튼을 둔다 */
+export function useItemPeek(onLook?: (it: Item) => void) {
   const ref = useRef<HTMLDialogElement>(null);
   const [item, setItem] = useState<Item | null>(null);
   const open = (it: Item) => { setItem(it); requestAnimationFrame(() => ref.current?.showModal()); };
@@ -67,6 +67,7 @@ export function useItemPeek() {
         <div className="item-peek-info">
           <h3>{item.name}</h3>
           <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+          {onLook && <button type="button" className="button primary" onClick={() => { ref.current?.close(); onLook(item); }}>이 옷으로 코디 추천받기</button>}
           <button type="button" className="text-link" onClick={() => ref.current?.close()}>닫기</button>
         </div>
       </>}

@@ -289,6 +289,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const api: Api = {
     items, visible, held, misfitIds,
     toBin: it => setHoldDialog({ kind: 'bin', it }),
+    addSamples: () => { askConcierge({ flow: 'pressing', sample: floor }); router.push(roomPath('/ai')); },
     wearAgain: id => { const m = binRecord(id); if (m) void wearAgain(m); },
     discard: id => { const m = binRecord(id); if (m) void discard(m); },
     find: id => items.find(x => x.id === id) ?? held.find(x => x.id === id), floor, query, sort, selection, mood, detail, editing, info,
@@ -514,7 +515,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     <InlineScript html="document.body.dataset.page='phone-wardrobe'" />
     <PhoneWardrobe api={api} pane={pane} onPane={togglePane} onFloor={changeFloor} onQuery={setQuery} onSort={setSort} onAdd={() => addViaConcierge()}
       misfits={misfits} hold={holdHandlers} bin={binHandlers}
-      stats={lookIds && <Insights data={computeInsights(items, lookIds, misfits)} embedded />}
+      stats={lookIds && <Insights data={computeInsights(items, lookIds, misfits)} embedded readOnly={readOnly} />}
       room={pick => <StylingRoom api={api} onSave={saveToLookbook} onMessage={toast} onPick={pick} />} />
     {overlays}
   </>;
@@ -559,7 +560,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
         <div className="room-ceiling" aria-hidden="true"><i /><i /><i /><i /><i /></div>
         {drawn === 'held' ? <HoldShelf api={api} on={holdHandlers} />
           : drawn === 'bin' ? <BinShelf api={api} misfits={misfits} on={binHandlers} />
-          : drawn === 'stats' ? <div className="hold-shelf stats-shelf">{lookIds ? <Insights data={computeInsights(items, lookIds, misfits)} embedded /> : <p className="route-loading" role="status">옷장 기록을 정리하는 중…</p>}</div>
+          : drawn === 'stats' ? <div className="hold-shelf stats-shelf">{lookIds ? <Insights data={computeInsights(items, lookIds, misfits)} embedded readOnly={readOnly} /> : <p className="route-loading" role="status">옷장 기록을 정리하는 중…</p>}</div>
           : <ListView api={api} />}
         <p id="display-count" className="sr-only" aria-live="polite">
           {isWindow ? '1F 쇼윈도' : '목록 보기'}

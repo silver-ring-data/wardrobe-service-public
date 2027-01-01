@@ -26,12 +26,13 @@ export const takeDayAsk = () => { const a = dayAsk; dayAsk = null; return a; };
 // 옷장 · 갤러리의 요청 버튼은 자기 창을 띄우지 않고 컨시어지 새 상담으로 넘긴다(2026-12-16 주인). 위의 날짜 부탁과 같이 같은 탭 안에서 한 번만 건넨다
 /**
  * atelier 코디 추천 · studio 착용컷: 고른 옷(ids)과 코디 이름(title) / critique 코디 평가: 갤러리의 룩 /
- * repair 수선: 진열 중인 옷 하나 / pressing 옷 추가: 「옷장에 담기」로 가져온 상품(clip)이 있으면 상담의 첨부로 둔다
+ * repair 수선: 진열 중인 옷 하나 / pressing 옷 추가: 「옷장에 담기」로 가져온 상품(clip)이 있으면 상담의 첨부로 두고,
+ * sample이 있으면 샘플 옷 고르기를 바로 열고 그 층의 종류부터 보인다(빈 층의 안내)
  */
 export type ConciergeAsk =
   | { flow: 'atelier' | 'studio' | 'critique'; ids: number[]; title?: string; extras?: Extra[] }
   | { flow: 'repair'; id: number }
-  | { flow: 'pressing'; clip?: Clip };
+  | { flow: 'pressing'; clip?: Clip; sample?: number };
 let conciergeAsk: ConciergeAsk | null = null;
 /** 이미 컨시어지 화면에 있을 때 맡겨 둔 요청을 바로 보게 알리는 이벤트 */
 export const ASKED = 'maison:asked';

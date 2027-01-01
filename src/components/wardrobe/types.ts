@@ -16,6 +16,8 @@ export type Api = {
   misfitIds: Set<number>;
   /** 옷 상세의 수거함: 넣는 창을 열기(toBin), 다시 입기 · 폐기 (그 옷이 수거함에 있을 때) */
   toBin: (it: Item) => void;
+  /** 컨시어지의 「샘플 옷에서 고르기」를 연다 (빈 층의 안내) */
+  addSamples: () => void;
   wearAgain: (id: number) => void;
   discard: (id: number) => void;
   /** 옷장 옷과 찜한 옷에서 찾는다 (Styling room · 상세) */

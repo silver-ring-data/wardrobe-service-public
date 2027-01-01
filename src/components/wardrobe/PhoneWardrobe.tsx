@@ -10,7 +10,7 @@ import { binOf, stateOf, type MisfitView } from '@/lib/misfit-options';
 import { COLOR_SWATCH } from '@/lib/attr-options';
 import { ITEM_FLOORS, type Item } from '@/lib/wardrobe';
 import { PhoneIcon, type PhoneIconName } from '@/components/site/PhoneIcon';
-import { ALL_FACE, KIND_LABEL, currentFace, faceSubtypes, kindOf, listFields, listItems, wallOf, wallsOfFloor } from './ListView';
+import { ALL_FACE, EmptyFloor, KIND_LABEL, currentFace, faceSubtypes, isFloorEmpty, kindOf, listFields, listItems, wallOf, wallsOfFloor } from './ListView';
 import { VERDICT, kindOf as holdKind, type HoldHandlers } from './HoldShelf';
 import { STATE_LABEL, dateOf, kindOf as binKind, type BinHandlers } from './BinShelf';
 import type { Api } from './types';
@@ -103,6 +103,7 @@ export function PhoneWardrobe({ api, pane, onPane, onFloor, onQuery, onSort, onA
             <button type="button" className="phone-round" aria-label={active ? `필터 ${active}개 켜짐` : '필터'} aria-haspopup="dialog" onClick={() => setSheet(true)}><PhoneIcon name="filter" />{active > 0 && <b>{active}</b>}</button>
           </div>
           {items.length ? <ul className="phone-grid">{items.map(tile)}</ul>
+            : !finding && isFloorEmpty(api) ? <EmptyFloor api={api} className="phone-empty" />
             : <p className="phone-empty">{finding || active || sub.length ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
         </>}
         {pane === 'held' && <HeldList api={api} on={hold} />}

@@ -10,6 +10,9 @@ import { COLOR_SWATCH } from '@/lib/attr-options';
 import type { Bar, Insights as Data } from '@/lib/insights';
 import type { Item } from '@/lib/wardrobe';
 import { useItemPeek } from './LookBoard';
+import { useRouter } from 'next/navigation';
+import { askConcierge } from '@/lib/consult-return';
+import { roomPath } from '@/lib/tour';
 import Link from 'next/link';
 import { PhoneIcon } from './PhoneIcon';
 
@@ -69,9 +72,10 @@ function Chips({ items, onOpen, note }: { items: { item: Item; note?: string }[]
   );
 }
 
-/** embedded: 옷장 진열 자리에 띄울 때. 페이지 표시(body data-page)를 바꾸지 않고 main 대신 section으로 그린다 */
-export function Insights({ data, embedded = false }: { data: Data; embedded?: boolean }) {
-  const peek = useItemPeek();
+/** embedded: 옷장 진열 자리에 띄울 때. 페이지 표시(body data-page)를 바꾸지 않고 main 대신 section으로 그린다. readOnly면 코디 추천을 부탁하는 버튼을 두지 않는다 */
+export function Insights({ data, embedded = false, readOnly = false }: { data: Data; embedded?: boolean; readOnly?: boolean }) {
+  const router = useRouter();
+  const peek = useItemPeek(readOnly ? undefined : it => { askConcierge({ flow: 'atelier', ids: [it.id] }); router.push(roomPath('/ai')); });
   useEffect(() => { if (!embedded) document.body.dataset.page = 'insights'; }, [embedded]);
   // 선호 분위기: 브라우저에 저장된 내 정보, 주인은 DB에 저장된 값으로 맞춘다
   const [moods, setMoods] = useState<string[]>([]);
@@ -176,6 +180,7 @@ export function Insights({ data, embedded = false }: { data: Data; embedded?: bo
         <section className="ins-card">
           <h2>아직 코디에 쓰지 않은 옷 <small>{data.unused.length}벌</small></h2>
           <Chips items={data.unused.slice(0, 12).map(item => ({ item, note: item.bought_at ? `${item.bought_at.slice(0, 7).replace('-', '.')} 구매` : undefined }))} onOpen={peek.open} note="진열한 옷을 모두 코디에 쓰셨어요." />
+          {!readOnly && data.unused.length > 0 && <p className="ins-note">옷을 누르시면 그 옷으로 코디 추천을 부탁하실 수 있어요.</p>}
         </section>
       </div>
 
