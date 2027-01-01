@@ -20,6 +20,7 @@ import { CATS, role, validSubtype, type Item, type Seg } from '@/lib/wardrobe';
 import { cleanExtras, type Extra, type Fill } from '@/lib/example-items';
 import { cleanFits, type Fit } from '@/lib/fits';
 import { BUY_PHOTO_MAX, photoOf } from '@/lib/ref-photos';
+import { chosenPhotos, unusedPhotos } from '@/lib/job-photos';
 import { cleanCritiquePicks, type CritiqueAsk, type CritiquePick } from '@/lib/critique-ask';
 
 // pressing: 100 프레싱 룸의 새 옷 맡기기(상품컷 만들기). input = { clothes_id, name, image(대기열 원본 경로) }
@@ -347,6 +348,32 @@ export async function dropBase(job: Pick<AiJob, 'input'>, keep?: string) {
   if (base && base !== keep && !pastImages(job).has(base)) await (await db()).files.remove([base]);
 }
 
+/**
+ * 지난 결과의 사진을 지운다. 옷장의 옷 · 갤러리의 코디 · 찜한 옷 · 착용컷 비교에서 쓰고 있는 사진과 keep은 남긴다.
+ * 쓰는 곳을 읽지 못하면 아무것도 지우지 않는다 (지운 사진은 되돌릴 수 없다)
+ */
+async function dropUnused(paths: string[], keep: string[] = []) {
+  const rest = unusedPhotos(paths, keep);
+  if (!rest.length) return;
+  try {
+    const d = await db();
+    const read = async <T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>) => {
+      const { data, error } = await q;
+      if (error) throw new Error(error.message);
+      return (data ?? []) as T[];
+    };
+    const [worn, originals, looks, versus, held] = await Promise.all([
+      read<{ image: string }>(d.from('clothes').select('image').in('image', rest)),
+      read<{ original: string }>(d.from('clothes').select('original').in('original', rest)),
+      read<{ image: string }>(d.from('outfits').select('image').in('image', rest)),
+      read<{ input: { images?: string[] } }>(d.from('ai_jobs').select('input').eq('kind', 'question').eq('input->>mode', 'shots')),
+      heldImages(),
+    ]);
+    const files = unusedPhotos(rest, [...worn.map(r => r.image), ...originals.map(r => r.original), ...looks.map(r => r.image), ...versus.flatMap(r => r.input.images ?? []), ...held]);
+    if (files.length) await d.files.remove(files);
+  } catch (e) { console.error('[ai-jobs] 사진을 쓰는 곳을 확인하지 못해 지난 사진을 지우지 않았습니다.', e instanceof Error ? e.message : e); }
+}
+
 /** 시도한 사진 파일을 지운다 (keep은 남긴다) */
 async function dropAttempts(job: Pick<AiJob, 'status' | 'result' | 'input'>, keep?: string) {
   const past = pastImages(job);
@@ -426,7 +453,7 @@ export async function acceptAttempt(id: number, index: number) {
   }
   // 시도한 사진은 지난 결과에 남아 있는 동안 지우지 않는다. 목록에서 밀려난 사진만 지운다
   await dropAttempts(kept, att.image);
-  if (gone.length) await (await db()).files.remove(gone);
+  await dropUnused(gone);
 }
 
 /**
@@ -451,7 +478,8 @@ export async function retryWithFix(id: number, fix: string, baseIndex?: number, 
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
   // 목록에서 밀려난 사진과, 지난 결과에 없는 예전 기준 사진을 지운다
-  if (gone.length + shown.drop.length) await (await db()).files.remove([...gone, ...shown.drop]);
+  if (shown.drop.length) await (await db()).files.remove(shown.drop);
+  await dropUnused(gone);
   await dropBase({ input: { ...job.input, past } }, base);
 }
 
@@ -506,7 +534,7 @@ export async function retryJob(id: number, note = '') {
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() })
     .eq('id', id).in('status', ['failed', 'running']);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
-  if (gone.length) await (await db()).files.remove(gone);
+  await dropUnused(gone);
 }
 
 /** 작업과 그 사진(입력 사진·후보 상품컷), 이어서 물은 질문을 함께 지운다.
@@ -537,8 +565,8 @@ export async function deleteJob(id: number) {
   if (previous && previous !== staged) await dropStaged(previous);
   await dropAttempts(job);
   await dropBase(job);
-  const past = [...pastImages(job)].filter(p => !held.has(p));
-  if (past.length) await (await db()).files.remove(past);
+  // 고른 결과 사진은 지난 결과에도 들어 있다. 진열 · 갤러리에서 쓰므로 남긴다
+  await dropUnused([...pastImages(job)], chosenPhotos(job.result, staged));
   if (job.kind !== 'question') {
     // 이어 물은 말에 붙인 사진도 함께 지운다
     const asked = (await listQuestions(id)).flatMap(q => (Array.isArray(q.input.photos) ? q.input.photos as unknown[] : []).map(String)).filter(p => p.startsWith(JOB_IMAGE_PREFIX));
@@ -974,8 +1002,8 @@ export async function repressJob(id: number, memo: string, fresh = false, photos
     : { ...rest, past }, previous ? 'continue' : 'retry', note);
   const { error } = await (await db()).from('ai_jobs').update({ status: 'pending', error: '', result: null, input, updated_at: new Date().toISOString() }).eq('id', id);
   if (error) throw new JobError(archiveMessage('save', '다시 맡긴 의뢰', error));
-  const drop = [...new Set([...gone, ...shown.drop, ...(old && !keep.has(old) && old.startsWith('products/user/') ? [old] : [])])].filter(p => p !== previous?.image);
-  if (drop.length) await (await db()).files.remove(drop);
+  if (shown.drop.length) await (await db()).files.remove(shown.drop);
+  await dropUnused([...gone, ...(old && !keep.has(old) && old.startsWith('products/user/') ? [old] : [])], previous ? [previous.image] : []);
 }
 
 
