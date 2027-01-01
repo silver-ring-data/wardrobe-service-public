@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { deleteLook, renameLook, setShowcase, setVolumes as saveVolumes, type Look, type Volume } from '@/app/actions';
 import { cat, floorOf, type Item } from '@/lib/wardrobe';
+import { josa } from '@/lib/josa';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { useItemPeek } from './LookBoard';
 import { askConcierge } from '@/lib/consult-return';
@@ -158,7 +159,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
       if (!r.ok) return setMsg('표지를 바꾸지 못했어요: ' + (('error' in r && r.error) || ''));
       setShowcaseIds(r.ids ?? []);
     }
-    setMsg(on ? `「${l.title}」을 표지로 올려 두었어요.` : `「${l.title}」을 표지에서 내렸어요. 표지는 가장 최근 룩으로 돌아가요.`);
+    setMsg(on ? `「${l.title}」${josa(l.title, '을/를')} 표지로 올려 두었어요.` : `「${l.title}」${josa(l.title, '을/를')} 표지에서 내렸어요. 표지는 가장 최근 룩으로 돌아가요.`);
   };
   const rename = async (l: StoredLook, title: string) => {
     const t = title.trim().slice(0, 60);
@@ -166,7 +167,7 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     if (dataMode === 'supabase') { const r = await renameLook(l.id, t); if (!r.ok) return setMsg('이름을 바꾸지 못했어요: ' + (r.error || '')); }
     const next = looks.map(x => (x.id === l.id ? { ...x, title: t } : x));
     if (dataMode === 'local') writeLS(KEYS.looks, next.filter(x => !x.id.startsWith('demo-'))); // 예시 룩은 저장하지 않는다
-    setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」로 바꿨어요.`);
+    setLooks(next); setRenaming(null); setMsg(`이름을 「${t}」${josa(t, '으로/로')} 바꿨어요.`);
   };
   const remove = async (l: StoredLook) => {
     if (!(await askConfirm({ title: `「${l.title}」 룩을 지울까요?`, body: '갤러리에서 이 룩과 착용컷이 사라지고 되돌릴 수 없어요. 입은 옷은 옷장에 그대로 있어요.' }))) return;
@@ -197,13 +198,13 @@ export function Lookbook({ items, initialLooks, initialShowcase = NO_IDS, initia
     if (!(await persistVolumes(exists ? volumes.map(v => v.id === draft.id ? clean : v) : [...volumes, clean]))) return;
     editorRef.current?.close();
     openBook(clean.id);
-    setMsg(exists ? `「${clean.title}」을 고쳤어요.` : `「${clean.title}」을 엮어 책꽂이에 꽂았어요.`);
+    setMsg(exists ? `「${clean.title}」${josa(clean.title, '을/를')} 고쳤어요.` : `「${clean.title}」${josa(clean.title, '을/를')} 엮어 책꽂이에 꽂았어요.`);
   };
   const dropVolume = async (v: Volume) => {
     if (!(await persistVolumes(volumes.filter(x => x.id !== v.id)))) return;
     editorRef.current?.close();
     openBook(ALL);
-    setMsg(`「${v.title}」을 책꽂이에서 뺐어요. 실린 룩은 그대로 남아요.`);
+    setMsg(`「${v.title}」${josa(v.title, '을/를')} 책꽂이에서 뺐어요. 실린 룩은 그대로 남아요.`);
   };
   const toggleDraft = (id: string) => setDraft(d => d && { ...d, look_ids: d.look_ids.includes(id) ? d.look_ids.filter(x => x !== id) : [...d.look_ids, id] });
 

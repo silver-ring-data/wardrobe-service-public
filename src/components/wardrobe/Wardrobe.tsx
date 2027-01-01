@@ -1,5 +1,6 @@
 'use client';
 import { inTour, roomPath, tellTour } from '@/lib/tour';
+import { josa } from '@/lib/josa';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveLook, setHidden, updateItem } from '@/app/actions';
@@ -353,7 +354,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   const jobOf = (it: Item) => jobOfCandidate(it.id);
   const buyHeld = async (it: Item) => {
     if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
-    if (!(await askConfirm({ title: `「${it.name}」을 옷장에 들일까요?`, body: '상품컷으로 진열하고 찜한 옷에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
+    if (!(await askConfirm({ title: `「${it.name}」${josa(it.name, '을/를')} 옷장에 들일까요?`, body: '상품컷으로 진열하고 찜한 옷에서 빼요. 정보는 진열한 뒤 고치실 수 있어요.', confirm: '옷장에 들이기' }))) return;
     const r = await buyHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
     const bought = r.item!;
@@ -361,11 +362,11 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     setItems(list => [...list, bought]);
     // Styling room에 담겨 있었으면 새 옷으로 바꿔 담는다
     if (selection.includes(it.id)) { const next = selection.map(id => (id === it.id ? bought.id : id)); setSelection(next); writeLS(KEYS.selection, next); }
-    toast(`「${bought.name}」을 옷장에 들여 두었어요.`);
+    toast(`「${bought.name}」${josa(bought.name, '을/를')} 옷장에 들여 두었어요.`);
   };
   const releaseHeld = async (it: Item) => {
     if (dataMode !== 'supabase') return toast('아카이브에 연결되지 않아 찜한 옷을 바꿀 수 없어요.');
-    if (!(await askConfirm({ title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '찜한 옷에서 빠지고 되돌릴 수 없어요. 상담 요청이 남아 있으면 컨시어지에서 다시 찜하실 수 있어요.', confirm: '찜한 옷에서 빼기' }))) return;
+    if (!(await askConfirm({ title: `「${it.name}」${josa(it.name, '을/를')} 찜한 옷에서 뺄까요?`, body: '찜한 옷에서 빠지고 되돌릴 수 없어요. 상담 요청이 남아 있으면 컨시어지에서 다시 찜하실 수 있어요.', confirm: '찜한 옷에서 빼기' }))) return;
     const r = await releaseHeldItem(jobOf(it));
     if (!r.ok) return toast(r.error);
     setHeld(h => h.filter(x => x.id !== it.id));
@@ -400,8 +401,8 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (dataMode !== 'supabase') { toast('아카이브에 연결되지 않아 기록을 남길 수 없어요.'); return false; }
     const fromHeld = isCandidate(it);
     if (report.returned && !(await askConfirm(fromHeld
-      ? { title: `「${it.name}」을 찜한 옷에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 찜한 옷에서 빼요. 찜한 옷에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }
-      : { title: `「${it.name}」을 진열에서 내릴까요?`, body: '반품한 옷으로 기록을 남기고 진열에서 내려요. 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '기록하고 내리기' }))) return false;
+      ? { title: `「${it.name}」${josa(it.name, '을/를')} 찜한 옷에서 뺄까요?`, body: '반품한 옷으로 기록을 남기고 찜한 옷에서 빼요. 찜한 옷에서 뺀 것은 되돌릴 수 없어요.', confirm: '기록하고 빼기' }
+      : { title: `「${it.name}」${josa(it.name, '을/를')} 진열에서 내릴까요?`, body: '반품한 옷으로 기록을 남기고 진열에서 내려요. 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '기록하고 내리기' }))) return false;
     if (fromHeld) {
       const r = await reportMisfitHeld(jobOf(it), report);
       if (!r.ok) { toast(r.error); return false; }
@@ -430,7 +431,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
   /** 다시 입기: 수거함 기록을 지운다 (옷은 그대로) */
   const wearAgain = async (m: MisfitView) => {
     if (dataMode !== 'supabase') return void local();
-    if (!(await askConfirm({ title: `「${m.name}」을 다시 입으실까요?`, body: `수거함에서 빼고 적어 둔 이유(${binOf(m).join(' · ')})를 지워요. 지운 이유는 되돌릴 수 없어요. 옷은 옷장에 그대로 있어요.`, confirm: '수거함에서 빼기' }))) return;
+    if (!(await askConfirm({ title: `「${m.name}」${josa(m.name, '을/를')} 다시 입으실까요?`, body: `수거함에서 빼고 적어 둔 이유(${binOf(m).join(' · ')})를 지워요. 지운 이유는 되돌릴 수 없어요. 옷은 옷장에 그대로 있어요.`, confirm: '수거함에서 빼기' }))) return;
     const r = await removeMisfitRecord(m.id);
     if (!r.ok) return toast(r.error);
     setMisfits(list => list.filter(x => x.id !== m.id));
@@ -444,7 +445,7 @@ export function Wardrobe({ initialItems, initialHeld = [], initialMisfits = [], 
     if (dataMode !== 'supabase') return void local();
     const it = items.find(x => x.id === m.clothes_id);
     if (!it) return toast('옷장에서 이 옷을 찾지 못했어요. 화면을 새로 고쳐 주세요.');
-    if (!(await askConfirm({ title: `「${m.name}」을 폐기할까요?`, body: '옷 목록에서 빠지고 진열 벽에도 걸리지 않아요. 이유 기록은 옷장 기록에 남아요. 잘못 폐기하셨으면 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '폐기' }))) return;
+    if (!(await askConfirm({ title: `「${m.name}」${josa(m.name, '을/를')} 폐기할까요?`, body: '옷 목록에서 빠지고 진열 벽에도 걸리지 않아요. 이유 기록은 옷장 기록에 남아요. 잘못 폐기하셨으면 목록의 숨긴 옷에서 복원하실 수 있어요.', confirm: '폐기' }))) return;
     const why = [binOf(m).join(' · '), m.reasons.length ? `맞지 않는 곳 ${m.reasons.join(' · ')}` : '', m.note].filter(Boolean).join(' / ');
     const same = await askConfirm({ title: '폐기하는 이유가 적어 둔 이유와 같나요?', body: `적어 둔 이유: ${why}`, confirm: '같아요 · 폐기', cancel: '이유 고치기' });
     if (same) return void finishDiscard(m, it, { bin: binOf(m), reasons: m.reasons, note: m.note });

@@ -2,6 +2,7 @@
 // 이어 묻기(question)는 원래 의뢰(parent_id)의 상담에 들어간다. 대화 자체는 저장하지 않으므로 의뢰마다
 // 「내 말 → 맡긴 의뢰서 → 준비 중 · 결과」를 입력과 결과에서 다시 만든다.
 import { photoOf } from '@/lib/ref-photos';
+import { josa } from '@/lib/josa';
 import type { JobView } from '@/app/ai-job-actions';
 import type { Appeal, Attempt, CompareResult, JobLog, PastRound, OutfitResult, PressingResult, PurchaseResult, QuestionResult, LookImageResult, ReviewFailedResult, VersusResult, VersusShot } from '@/lib/ai-jobs';
 import { imgUrl } from '@/lib/img-url';
@@ -85,11 +86,11 @@ function saidOf(j: JobView, nameOf: NameOf): { text: string; attach?: Attach[] }
   switch (j.kind) {
     case 'outfit':
       if (i.mode === 'review') return { text: `갤러리의 「${str(i.title)}」 코디를 봐 주세요.${str(i.request) ? `\n${str(i.request)}` : ''}` };
-      return { text: str(i.request) || `${ids(i.base_ids).map(nameOf).filter(Boolean).join(', ')}로 코디를 추천해 주세요.` };
+      return { text: str(i.request) || (names => `${names.join(', ')}${josa(names.at(-1) ?? '', '으로/로')} 코디를 추천해 주세요.`)(ids(i.base_ids).map(nameOf).filter((n): n is string => !!n)) };
     // 착용컷 수정(input.base + fix, 다시 맡긴 지난 결과 없이 처음부터 기준 사진이 있는 의뢰)은 고쳐 달라는 말로
     case 'look_image': return { text: i.base && i.fix && !Array.isArray(i.past) ? `「${str(i.title) || '코디'}」 착용컷을 고쳐 주세요.` : `「${str(i.title) || '코디'}」 착용컷 부탁드려요.`, attach: [{ kind: 'look', label: str(i.title) || '코디', ids: ids(i.item_ids) }] };
     case 'purchase': if (i.appeal) return { text: appealSaid(i.appeal as Appeal, nameOf, DEEP_SAID) };
-      return { text: i.held_from ? `찜해 둔 「${str(i.name)}」을 다시 봐 주세요.${str(i.memo) ? `
+      return { text: i.held_from ? `찜해 둔 「${str(i.name)}」${josa(str(i.name), '을/를')} 다시 봐 주세요.${str(i.memo) ? `
 ${str(i.memo)}` : ''}` : str(i.memo) || '이 옷 살까 고민돼요.', attach: str(i.source_url) ? [{ kind: 'link', label: str(i.name) || '상품 링크', src: j.src, site: hostOf(str(i.source_url)) }] : photo(j.src, str(i.name)) };
     case 'compare': {
       const cands = Array.isArray(i.candidates) ? (i.candidates as { name?: string; source_url?: string }[]) : [];
@@ -156,7 +157,7 @@ function askOf(j: JobView, nameOf: NameOf): AskRow[] {
       default: return i.mode === 'checkup'
         ? [['점검 목적', str(i.season) ? `${str(i.season)} 옷장` : str(i.use) || '옷장 전체'], ['요청 사항', str(i.question)]]
         : i.mode === 'critique' ? [['평가할 코디', ids(i.item_ids).map(nameOf).filter(Boolean).join(' · ')], ['궁금한 점', str(i.question).replace(/^궁금한 점: /, '')]]
-        : i.mode === 'shots' ? [...(i.appeal ? [['이전 의견', `「${(i.appeal as Appeal).headline}」을 권해 드렸어요`] as AskRow] : []), ['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
+        : i.mode === 'shots' ? [...(i.appeal ? [['이전 의견', `「${(i.appeal as Appeal).headline}」${josa((i.appeal as Appeal).headline, '을/를')} 권해 드렸어요`] as AskRow] : []), ['비교할 착용컷', versusOf(i).map(s => s.title).join(' · ')], ['요청 사항', str(i.question) || '없어요']] : [];
     }
   })();
   return rows.filter(([, v]) => v);

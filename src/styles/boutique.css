@@ -598,7 +598,7 @@ body:not(.is-showwindow) .wardrobe-layout[data-styling-open=true] > .styling-pan
   }
 }
 
-.fitting-empty { margin: 8px 0; text-align: center; }
+.fitting-empty { margin: 8px 0; text-align: center; word-break: keep-all; }
 
 /* 로고 옆 내 정보·설정 아이콘 */
 .topbar-start{display:flex;align-items:center;gap:18px}

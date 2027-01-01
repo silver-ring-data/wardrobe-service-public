@@ -3,6 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { chooseModelFace, requestModelSamples, type ModelFaceView } from '@/app/ai-job-actions';
 import type { ModelSamplesResult } from '@/lib/ai-jobs';
+import { josa } from '@/lib/josa';
 import { imgUrl } from '@/lib/img-url';
 import { FACE_STYLES } from '@/lib/look-options';
 
@@ -35,7 +36,7 @@ export function ModelDesk({ face }: { face: ModelFaceView }) {
     try {
       const r = await requestModelSamples(style === 'all' ? undefined : [style]);
       const n = style === 'all' ? `${FACE_STYLES.length}종` : `「${faceLabel(style)}」 1장`;
-      setMsg(r.ok ? `얼굴 샘플 ${n}을 컨시어지에 부탁했어요. 한 장에 1~2분씩 걸려요.` : r.error);
+      setMsg(r.ok ? `얼굴 샘플 ${n}${josa(n, '을/를')} 컨시어지에 부탁했어요. 한 장에 1~2분씩 걸려요.` : r.error);
     } finally { setBusy(false); }
   };
   const choose = async (image: string, style: string) => {

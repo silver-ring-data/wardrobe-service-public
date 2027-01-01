@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import { KEYS, readLS, writeLS } from '@/components/wardrobe/storage';
 import { loadCard, saveCard } from '@/app/settings-actions';
 import { AVOID, MOODS } from '@/lib/wardrobe';
+import { josa } from '@/lib/josa';
 import { CHIP_KEEP, CHIP_MAX, MEMO_MAX, cardOf, today, type CardProfile } from '@/lib/card-profile';
 import { askConfirm } from './ConfirmDialog';
 
@@ -125,7 +126,7 @@ function CardEditor({ draft, setDraft, canEdit, msg, onCancel, onSave }: {
     setTyped(t => ({ ...t, memo: '' }));
   };
   const dropMemo = async (i: number) => {
-    if (await askConfirm({ title: '상담 메모를 지울까요?', body: `「${draft.memos[i].text}」를 지워요. 저장하면 되돌릴 수 없어요.`, confirm: '지우기' }))
+    if (await askConfirm({ title: '상담 메모를 지울까요?', body: `「${draft.memos[i].text}」${josa(draft.memos[i].text, '을/를')} 지워요. 저장하면 되돌릴 수 없어요.`, confirm: '지우기' }))
       setDraft(d => ({ ...d, memos: d.memos.filter((_, j) => j !== i) }));
   };
   const enter = (f: () => void) => (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); f(); } };
