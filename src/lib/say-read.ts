@@ -1,4 +1,4 @@
-// 상담 첫마디에서 입을 날과 사이즈를 낱말 규칙으로 읽는다. 앱 안에서는 AI를 부르지 않는다 (docs/adr/0001).
+// 상담 첫마디에서 코디를 부탁하는 말인지, 입을 날과 사이즈를 낱말 규칙으로 읽는다. 앱 안에서는 AI를 부르지 않는다 (docs/adr/0001).
 // 확실하지 않으면 읽지 않고 상담에서 여쭤본다. 잘못 읽은 날은 날씨 · 일정까지 틀리게 가져온다.
 
 const shift = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -26,6 +26,9 @@ export function sayDay(text: string, today: string): string | undefined {
   if (/이번\s*주(?!말)/.test(text) && want < now) return undefined;
   return shift(today, (want - now + 7) % 7);
 }
+
+/** 코디를 짜 달라는 말인지. 「하객룩 추천해 줘」처럼 코디라는 말이 없어도 받는다. 룩북 이야기나 「이 룩 어때?」는 아니다 */
+export const wantsLook = (text: string) => /코디|뭐 입|입을|입고 싶|차림|조합/.test(text) || /룩(?!북)\s*(?:을|를|도|좀|하나|한 벌|\s)*(?:추천|골라|제안|권해|짜|맞춰|부탁)/.test(text);
 
 /** 글에 적힌 사이즈. 값(32만 원) · 길이 · 시각처럼 단위가 붙은 숫자는 사이즈로 읽지 않는다 */
 export function saySize(text: string): string | undefined {

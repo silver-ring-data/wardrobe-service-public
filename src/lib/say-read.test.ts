@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sayDay, saySize } from './say-read';
+import { sayDay, saySize, wantsLook } from './say-read';
 
 // 2026-12-30은 수요일이다
 const WED = '2026-12-30';
@@ -38,4 +38,9 @@ test('값 · 길이 · 시각의 숫자는 사이즈로 읽지 않는다', () =>
   assert.equal(saySize('검정 부츠 240 살까요'), '240');
   assert.equal(saySize('청바지 27 사이즈 32만 원'), '27');
   assert.equal(saySize('M사이즈 코트'), 'M');
+});
+
+test('코디라는 말이 없어도 룩을 부탁하면 코디 추천으로 받는다', () => {
+  for (const t of ['하객룩 추천해 줘', '출근룩 좀 골라 주세요', '데이트 룩 하나 부탁해요', '오늘 뭐 입지', '내일 입을 코디']) assert.equal(wantsLook(t), true, t);
+  for (const t of ['룩북 추천 순서가 궁금해요', '이 룩 어때?', '니트 관리법 추천해 줘', '하객룩이 뭐예요?']) assert.equal(wantsLook(t), false, t);
 });

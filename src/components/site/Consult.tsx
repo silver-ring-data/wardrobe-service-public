@@ -21,7 +21,7 @@ import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
 import { SAY_MAX } from '@/lib/say-limits';
-import { sayDay, saySize } from '@/lib/say-read';
+import { sayDay, saySize, wantsLook } from '@/lib/say-read';
 import { regionOf } from '@/lib/region';
 import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
@@ -873,7 +873,7 @@ function guessFlow(text: string, attach: Attach[]): FlowKey | null {
   if (/등록|새 옷|새로 (산|샀)|샀어|옷장에 (넣|맡|걸)|진열해/.test(text)) return 'pressing';
   if (/살까|사도 될|살지|구매|사려고|고민돼|비교/.test(text) || attach.some(a => a.kind === 'link')) return 'private';
   if (/착용컷|착샷|입은 모습|입혀|사진으로 보여/.test(text)) return 'studio';
-  if (/코디|뭐 입|입을|입고 싶|차림|조합/.test(text)) return 'atelier';
+  if (wantsLook(text)) return 'atelier';
   return null;
 }
 /** 글로 적은 점검 목적. 목적이 드러나지 않으면 옷장 전체를 본다 */
