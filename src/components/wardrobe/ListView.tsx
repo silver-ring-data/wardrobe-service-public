@@ -230,6 +230,17 @@ const unitHeight = (floor: number, it: Item) => (floor === 3 ? archHeight(it) : 
  */
 const STAGGER_DROP = [0.29, 0, 0.2, 0.06, 0.26, 0.02, 0.15];
 
+/** 가진 옷도 찜한 옷도 걸리지 않은 층인지 */
+export const isFloorEmpty = (api: Api) => ![...api.visible, ...api.held].some(it => floorOf(it) === api.floor);
+/** 옷이 한 벌도 없는 층의 안내 (이슈 #48). 처음 온 사람이 사진을 준비하지 않고도 시작하게 샘플 옷 고르기로 잇는다 */
+export function EmptyFloor({ api, className }: { api: Api; className: string }) {
+  return <div className={className}>
+    <p>이 층은 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.</p>
+    {!api.readOnly && <><p>사진이 없으시면 가지고 계신 옷과 비슷한 샘플 옷부터 걸어 보셔도 좋아요.</p>
+      <button type="button" className="button" onClick={api.addSamples}>샘플 옷에서 고르기</button></>}
+  </div>;
+}
+
 /**
  * 진열 벽: 면(wallOf)마다 벽 한 면에 액자를 걸고, 옷장 층 줄의 중분류 탭(#list-tabs)으로 옆 면으로 옮겨 간다.
  * 열 폭은 모두 같고 액자 높이는 옷 길이를 따른다. 다음 액자는 가장 짧은 열의 아래에 고정 간격으로 붙는다(정렬 순서대로 채운다).
@@ -286,7 +297,8 @@ function FrameWall({ api, items }: { api: Api; items: Item[] }) {
       <div className="wall-track" style={{ translate: `${-100 * at}% 0` }} onAnimationEnd={e => { if (e.target === e.currentTarget) delete document.body.dataset.floorMove; }}>
         {groups.map(([key, g], i) => (
           <section className="wall-group" key={key} aria-label={g.label} inert={i !== at}>
-            {!g.items.length && <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>}
+            {!g.items.length && (!isFloorEmpty(api) ? <p className="wall-empty">{owned.has(key) ? '조건에 맞는 옷이 없어요.' : '이 자리는 아직 비어 있어요. 새로 들이시면 이곳에 걸어 드릴게요.'}</p>
+              : <EmptyFloor api={api} className="wall-empty" />)}
             <div className="wall-cols">
               {columnsOf(g.items).map((col, c) => (
                 <ul className="wall-col" key={c} style={{ '--drop': drops[c] } as CSSProperties}>

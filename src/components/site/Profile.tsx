@@ -151,7 +151,6 @@ export function Profile() {
           <button className="button primary" type="submit">내 정보 저장</button>
           <p className="prototype-note">
             {store === 'sync' ? '정보는 내 옷장에 저장돼서 폰·PC 어디서 열어도 같아요.' : store === 'guest' ? '구경 모드라 이 브라우저에만 저장돼요.' : '정보는 현재 브라우저에 저장돼요.'}
-            {' '}사이즈·퍼스널 컬러를 분석하는 AI는 아직 연결되지 않았어요.
           </p>
         </form>
         <aside className="profile-aside">

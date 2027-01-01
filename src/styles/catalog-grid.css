@@ -100,6 +100,8 @@ body[data-floor-move=down] .wall-store { animation: floor-wall-down .7s cubic-be
 .wall-group { position: relative; flex: 0 0 100%; box-sizing: border-box; display: flex; flex-direction: column; height: calc(100dvh - var(--building-header)); overflow-y: auto; scrollbar-width: none; padding: calc(28px + var(--building-menu)) 72px 0; }
 /* 빈 면: 탭은 두고 벽 가운데 위쪽에 안내 한 줄 */
 .wall-empty { margin: 120px 0 0; text-align: center; color: var(--muted); font-size: 13px; }
+.wall-empty p { margin: 0 0 8px; }
+.wall-empty .button { margin-top: 12px; }
 /* 열: 폭은 모두 같고(열 수는 FrameWall이 폭으로 정한다), 열 안에서 액자를 고정 간격으로 쌓는다 */
 .wall-cols { --gap: 18px; flex: none; margin-bottom: 40px; display: grid; grid-template-columns: repeat(7, minmax(0, 190px)); gap: 0 var(--gap); align-items: start; transition: margin-right .35s cubic-bezier(.2, .7, .2, 1); }
 .wall-col { display: flex; flex-direction: column; gap: var(--gap); list-style: none; margin: 0; padding: 0; }

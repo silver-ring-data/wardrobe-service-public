@@ -26,7 +26,7 @@ import { regionOf } from '@/lib/region';
 import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
 import { CRITIQUE_LABEL, FIND_SLOTS, FIT_MAX, withCritiquePick, type CritiqueAsk, type CritiquePick } from '@/lib/critique-ask';
-import { cat, CATS, colorOf, isBagSeg, ITEM_FLOORS, itemGroup, subtypeLabel, type Seg } from '@/lib/wardrobe';
+import { cat, CATS, colorOf, floorOf, isBagSeg, ITEM_FLOORS, itemGroup, subtypeLabel, type Seg } from '@/lib/wardrobe';
 import { archiveConsultAction, createGroupAction, deleteConsultAction, deleteGroupAction, moveToGroupAction, renameGroupAction } from '@/app/ai-job-actions';
 import { editPressingJob } from '@/app/ai-job-actions';
 import { addSampleClothes } from '@/app/sample-actions';
@@ -971,9 +971,9 @@ function ListPicker({ wardrobe, items, onPick, onClose, multi }: {
   );
 }
 
-/** 샘플 옷에서 고르기: 종류 탭을 오가며 여러 벌을 골라 한 번에 옷장에 건다. 이미 걸어 둔 샘플은 고르지 않는다 */
-function SamplePicker({ base, owned, onDone, onClose }: { base: string; owned: Set<string | undefined>; onDone: (picked: Sample[]) => Promise<unknown>; onClose: () => void }) {
-  const [tab, setTab] = useState(0);
+/** 샘플 옷에서 고르기: 종류 탭을 오가며 여러 벌을 골라 한 번에 옷장에 건다. 이미 걸어 둔 샘플은 고르지 않는다. 빈 층에서 왔으면(floor) 그 층의 종류부터 보인다 */
+function SamplePicker({ base, floor, owned, onDone, onClose }: { base: string; floor?: number; owned: Set<string | undefined>; onDone: (picked: Sample[]) => Promise<unknown>; onClose: () => void }) {
+  const [tab, setTab] = useState(() => Math.max(0, PICK_TABS.findIndex(([, segs]) => segs.some(seg => floorOf({ seg: seg as Seg }) === floor))));
   const [sel, setSel] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const done = async () => { setBusy(true); await onDone(SAMPLES.filter(s => sel.includes(s.key))); setBusy(false); };
@@ -1152,6 +1152,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
   /** 결과의 다음 일 버튼으로 시작한 일이면 그 결과의 자리 (흐름 지도의 갈래) */
   const origin = useRef<number | undefined>(undefined);
   const [picker, setPicker] = useState<'mine' | 'attach' | 'sample' | null>(null);
+  const [sampleFloor, setSampleFloor] = useState<number>();
   const [text, setText] = useState('');
   const [attach, setAttach] = useState<Attach[]>([]);
   const [memo, setMemo] = useState({ price: '', note: '' });
@@ -3098,7 +3099,8 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       const mine: Attach = { kind: 'item', id: a.id, ids: [a.id], label: nm(a.id), src: items[a.id]?.img };
       begin('repair', `「${mine.label}」 상품컷을 손봐 주세요.`, [], { pick: { mine } });
     } else if (a.flow === 'pressing') {
-      begin('pressing', '새로 산 옷을 옷장에 넣어 주세요.', []);
+      begin('pressing', a.sample ? '샘플 옷을 옷장에 걸고 싶어요.' : '새로 산 옷을 옷장에 넣어 주세요.', []);
+      if (a.sample) { setSampleFloor(a.sample); setPicker('sample'); }
       const c = a.clip;
       if (c) { const choices = c.images.map(x => x.src); setAttach([{ kind: 'link', label: c.title || hostOf(c.url), url: c.url, site: c.shop || hostOf(c.url), src: choices[0], choices }]); setChatOpen(true); }
     } else {
@@ -3213,7 +3215,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         {skip}
       </>;
       case 'source': case 'cand': {
-        const sampleButton = d.flow === 'pressing' && <button type="button" onClick={() => setPicker('sample')}>샘플 옷에서 고르기</button>;
+        const sampleButton = d.flow === 'pressing' && <button type="button" onClick={() => { setSampleFloor(undefined); setPicker('sample'); }}>샘플 옷에서 고르기</button>;
         // 후보 더하기: 지금 후보를 늘어놓고 ×로 뺀다. 더해도 이 물음에 머물러 여러 벌을 이어서 더한다 (2026-12-25 주인)
         const candNow = step === 'cand' && <span className="cand-now">{d.cands.map((c, k) => <span key={k} className="cand-one">
           {c.src ? <img src={c.src} alt="" /> : <i>링크</i>}<small title={candName(c)}>{short(c.label)}</small>{c.url && c.label === hostOf(c.url) && <small title={c.url}>{linkTail(c.url)}</small>}
@@ -4023,7 +4025,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
           <button type="button" className="phone-say" onClick={openChat}>담당 스타일리스트에게 말씀해 주세요.</button>
         </div>)}
 
-        {picker === 'sample' && <SamplePicker base={sampleBase} owned={new Set(wardrobe.filter(w => !w.hidden).map(w => sampleKeyOf(w.image)))} onDone={addSamples} onClose={() => setPicker(null)} />}
+        {picker === 'sample' && <SamplePicker base={sampleBase} floor={sampleFloor} owned={new Set(wardrobe.filter(w => !w.hidden).map(w => sampleKeyOf(w.image)))} onDone={addSamples} onClose={() => setPicker(null)} />}
         {picker && picker !== 'sample' && <ListPicker wardrobe={wardrobe} items={items} onClose={() => setPicker(null)}
           onPick={it => {
             const a: Attach = { kind: 'item', label: nm(it.id) || it.name, src: items[it.id]?.img, id: it.id };
