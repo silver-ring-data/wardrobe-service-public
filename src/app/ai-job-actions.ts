@@ -7,7 +7,7 @@ import { supabaseEnabled } from '@/lib/supabase/admin';
 import { getItems, getMisfits, imgUrl } from '@/lib/data';
 import { saveChatPhotos, acceptAttempt, applyPressing, attachLookImage, createJob, createRepair, deleteJob, formPhotos, readRefPhotos, refPhotoInput, REF_PHOTO_MAX, cleanAnswers, type CheckAnswer, type CompareResult, editPressing, getAiState, getJob, getModelFace, getModelLibrary, jobImage, JobError, listJobs, listJobSummaries, repressJob, resolveConflict, retryJob, retryWithFix, setAiEnabled, setJobResult, setModelFace, thumbPath, VERSUS_MAX, type VersusResult, type VersusShot, type AiJob, type PressEdit, type Appeal, type JobSummary, type LookImageResult, type PurchaseResult } from '@/lib/ai-jobs';
 import { ownedDb } from '@/lib/supabase/owned';
-import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose, SHOT_MEMO_MAX } from '@/lib/look-options';
+import { FACE_STYLES, isBackground, isBangs, isBody, isExpression, isHair, isSide, isLookModel, isShotTime, isPose } from '@/lib/look-options';
 import { listInbox } from '@/lib/inbox';
 import { BUY_PHOTO_MAX } from '@/lib/ref-photos';
 import { fetchProductImage, LinkError, readProductLink } from '@/lib/ai/product-link';
@@ -21,6 +21,7 @@ import { dayWeather, diaryWeather, type DiaryWeather } from '@/lib/weather';
 import { dayPlans, monthPlans, type DayPlans, type MonthPlans } from '@/lib/calendar';
 import { checkupScope, checkupSeason, checkupSummary, computeInsights, isCheckupFocus, type CheckupFocus } from '@/lib/insights';
 import { cleanCritiqueAsk, type CritiqueAsk } from '@/lib/critique-ask';
+import { MEMO_MAX, SAY_MAX } from '@/lib/say-limits';
 import { listLooks } from '@/app/actions';
 import { archiveConsult, createGroup, deleteConsult, deleteGroup, moveToGroup, readShelf, renameGroup, type Shelf } from '@/lib/consult-shelf';
 import { addMessages, ConsultStoreMissing, ensureConsult, listConsults, setConsultStylist, type ConsultView, type NewMessage } from '@/lib/consults';
@@ -120,7 +121,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
     // 후보 칸의 가격·특이사항은 살까 말까 한 건에서는 메모 앞에 붙인다 (purchase 입력 형태는 그대로 둔다)
     const note = str('note').slice(0, 100), memo = str('memo');
     const id = await createJob('purchase', {
-      ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, 420),
+      ...consultOf(form.get('consult')), name: name.slice(0, 100), memo: (note && memo ? `가격·특이사항: ${note} / ${memo}` : note ? `가격·특이사항: ${note}` : memo).slice(0, MEMO_MAX),
       source_url: /^https:\/\//.test(sourceUrl) ? sourceUrl.slice(0, 1000) : '', ...refsOf(form), ...(await refPhotoInput(formPhotos(form, BUY_PHOTO_MAX), BUY_PHOTO_MAX)),
     }, image);
     return { ok: true, id };
@@ -134,7 +135,7 @@ export async function requestPurchase(form: FormData): Promise<Result & { id?: n
  */
 export async function appealPurchase(jobId: number, ask: { focus?: string[]; text: string; not_dup: number[]; answers: CheckAnswer[]; option?: number }, consult?: number, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const said = String(ask?.text ?? '').trim().slice(0, 300), answers = cleanAnswers(ask?.answers);
+  const said = String(ask?.text ?? '').trim().slice(0, SAY_MAX), answers = cleanAnswers(ask?.answers);
   const focus = (Array.isArray(ask?.focus) ? ask.focus : []).map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, 6);
   try {
     const job = await getJob(Number(jobId));
@@ -213,7 +214,7 @@ export async function requestCompare(form: FormData): Promise<Result & { id?: nu
     }
     if (picked.length < 2) return { ok: false, error: '후보를 두 개 이상 넣어 주세요.' };
     const id = await createJob('compare', {
-      ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, 300),
+      ...consultOf(form.get('consult')), memo: String(form.get('memo') || '').trim().slice(0, MEMO_MAX),
       candidates: picked.map(p => ({ name: p.name, source_url: p.source_url, ...(p.note ? { note: p.note } : {}) })), ...refsOf(form), ...(await refPhotoInput(formPhotos(form, BUY_PHOTO_MAX), BUY_PHOTO_MAX)),
     }, picked.map(p => p.image));
     return { ok: true, id };
@@ -248,7 +249,7 @@ async function attachedInput(form?: FormData): Promise<{ photos?: string[]; atta
  */
 export async function askConcierge(parentId: number | null, question: string, consult?: number, mode?: { item_ids: number[]; extras?: Extra[]; ask?: CritiqueAsk } | { checkup: CheckupFocus }, form?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const text = question.trim().slice(0, 600);
+  const text = question.trim().slice(0, MEMO_MAX);
   if (!text) return { ok: false, error: '질문을 적어 주세요.' };
   try {
     if (parentId == null) {
@@ -295,14 +296,14 @@ export async function requestShotVersus(p: { shots: { job?: number; look_id?: st
       images.push(image); shots.push(shot);
     }
     if (shots.length < 2) return { ok: false, error: '서로 다른 착용컷을 두 장 이상 골라 주세요.' };
-    return { ok: true, id: await createJob('question', { ...consultOf(p.consult), mode: 'shots', images, shots, question: String(p.note ?? '').trim().slice(0, 300) }) };
+    return { ok: true, id: await createJob('question', { ...consultOf(p.consult), mode: 'shots', images, shots, question: String(p.note ?? '').trim().slice(0, SAY_MAX) }) };
   } catch (e) { return failure(e); }
 }
 
 /** 착용컷 비교에 이의 제기: 같은 착용컷들을 주인의 까닭과 함께 다시 견준다. 앞 비교는 그대로 남고 새 비교가 아래에 온다 */
 export async function appealVersus(jobId: number, text: string, consult?: number): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const said = text.trim().slice(0, 300);
+  const said = text.trim().slice(0, SAY_MAX);
   if (!said) return { ok: false, error: '다르게 생각하신 이유를 적어 주세요.' };
   try {
     const job = await getJob(Number(jobId)), i = job.input, r = job.result as VersusResult | null;
@@ -362,7 +363,7 @@ export async function previewMonth(month: string): Promise<MonthPlans> {
  */
 export async function requestOutfit(request: string, baseIds: number[], consult?: number, fill: Fill = 'wardrobe', when: { date?: string; place?: string; weather?: string; plans?: string[]; palette?: string } = {}): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const text = request.trim().slice(0, 300);
+  const text = request.trim().slice(0, MEMO_MAX);
   const base_ids = await wardrobeOrHeldIds(baseIds, 10);
   if (!text && !base_ids.length && fill === 'wardrobe') return { ok: false, error: '원하는 코디를 적거나 기준 옷을 담아 주세요.' };
   const f = isFill(fill) && fill !== 'none' ? fill : 'wardrobe';
@@ -405,7 +406,7 @@ export async function requestLookImage(p: { look_id?: string; title: string; ite
   const time = p.time && isShotTime(p.time) && p.time !== 'auto' ? p.time : '';
   // 포즈: 기본(서기)이면 담지 않는다
   const pose = p.pose && isPose(p.pose) && p.pose !== 'stand' ? p.pose : '';
-  const memo = (p.memo ?? '').trim().slice(0, SHOT_MEMO_MAX);
+  const memo = (p.memo ?? '').trim().slice(0, SAY_MAX);
   const item_ids = await wardrobeOrHeldIds(p.item_ids, 10);
   const extras = cleanExtras(p.extras);
   const fill = isFill(p.fill) ? p.fill : 'none';
@@ -443,7 +444,7 @@ const SHOT_KEEP = ['title', 'item_ids', 'extras', 'fill', 'model', 'body', 'hair
  */
 export async function requestShotFix(p: { job?: number; look_id?: string; fix: string; consult?: number }, photos?: FormData): Promise<Result & { id?: number }> {
   if (!(await isOwner())) return { ok: false, error: GUEST };
-  const fix = String(p.fix ?? '').trim().slice(0, 600);
+  const fix = String(p.fix ?? '').trim().slice(0, SAY_MAX);
   if (!fix) return { ok: false, error: '고칠 점을 적어 주세요.' };
   try {
     const db = await ownedDb();

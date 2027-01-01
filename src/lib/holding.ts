@@ -12,6 +12,7 @@ import { CANDIDATE_PREFIX, candidateItem, candidateItemId, cleanRefs, HOLD_NOTE_
 import { imgUrl } from '@/lib/img-url';
 import { CATS, type Item, type Seg } from '@/lib/wardrobe';
 import { BUY_PHOTO_MAX } from '@/lib/ref-photos';
+import { MEMO_MAX } from '@/lib/say-limits';
 import { appendLog, createJob, getJob, refPhotoInput, setJobResult, withLog, type JobPhoto, type PressingResult } from '@/lib/ai-jobs';
 import { readAll, swapInMessages } from '@/lib/consults';
 import { dropStaged } from '@/lib/inbox';
@@ -130,7 +131,7 @@ export async function rejudgeHeld(jobId: number, consultHint?: number, memo?: st
   const refs = cleanRefs(h.refs);
   const id = await createJob('purchase', {
     ...(consult ? { consult } : {}), name: h.name.slice(0, 100), title: `${h.name} 다시 상담`,
-    memo: [memo?.trim(), h.notes].filter(Boolean).join(' / ').slice(0, HOLD_NOTE_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
+    memo: [memo?.trim(), h.notes].filter(Boolean).join(' / ').slice(0, MEMO_MAX), source_url: /^https:\/\//.test(h.source_url) ? h.source_url.slice(0, 1000) : '',
     ...(refs.length ? { refs } : {}), ...(await refPhotoInput(photos, BUY_PHOTO_MAX)), held_from: jobId,
   }, { buf: blob, type: blob.type || 'image/webp' });
   h.judging = id;
@@ -154,7 +155,7 @@ export async function holdFromPhoto(p: { name: string; image: { buf: Blob | Buff
   const { data, error } = await (await ownedDb()).from('ai_jobs').insert({
     kind: 'purchase', image: path,
     input: withLog({
-      mode: 'hold', name: p.name.slice(0, 100), source_url: source, ...(p.memo ? { memo: p.memo.slice(0, 420) } : {}),
+      mode: 'hold', name: p.name.slice(0, 100), source_url: source, ...(p.memo ? { memo: p.memo.slice(0, MEMO_MAX) } : {}),
       ...(p.stage && isHoldStage(p.stage) ? { hold_stage: p.stage } : {}), ...(p.notes ? { hold_notes: p.notes.slice(0, HOLD_NOTE_MAX) } : {}),
     }, 'received'),
   }).select('id').single();

@@ -142,8 +142,6 @@ export const isPose = (v: string): v is Pose => POSES.some(p => p.key === v);
 export function posePrompt(key?: string): string {
   return (POSES.find(p => p.key === key) ?? POSES[0]).prompt;
 }
-/** 착용컷 메모 길이 상한. 요청 창과 서버 액션이 같이 쓴다 */
-export const SHOT_MEMO_MAX = 120;
 
 /** 자동: 코디의 헤어 소품에 어울리는 헤어. 소품이 없으면 긴 생머리 */
 export function autoHair(items: Pick<Item, 'name' | 'attrs'>[]): Exclude<Hair, 'auto'> {

@@ -20,7 +20,7 @@ import { previewPlans, previewWeather } from '@/app/ai-job-actions';
 import { holdPressingJob, rejudgeHeldItem } from '@/app/hold-actions';
 import { isCandidate, isCandidateId, jobOfCandidate } from '@/lib/candidate';
 import { PressEditForm } from './PressEditForm';
-import { SHOT_MEMO_MAX } from '@/lib/look-options';
+import { SAY_MAX } from '@/lib/say-limits';
 import { regionOf } from '@/lib/region';
 import { ASKED, clearParked, parkConsult, peekParked, takeConciergeAsk, takeDayAsk, type ConciergeAsk, type DayAsk } from '@/lib/consult-return';
 import type { PressEdit, PressingResult, Suggest } from '@/lib/ai-jobs';
@@ -459,7 +459,7 @@ const PaletteValue = ({ label }: { label: string }) => {
   return p ? <><Tints colors={p.colors} /><span className="sr-only">{label}</span></> : label;
 };
 /** 새 옷 맡기기에서 프레싱 룸에 전할 메모: 옷 정보를 글로 적은 것과 마지막 물음의 요청 사항을 잇는다 (서버가 300자까지 받는다) */
-const pressMemo = (d: Draft) => [...new Set([d.infoOpt?.memo, d.fillNote].filter(Boolean))].join(' / ').slice(0, 300);
+const pressMemo = (d: Draft) => [...new Set([d.infoOpt?.memo, d.fillNote].filter(Boolean))].join(' / ');
 /** 새 옷 정보는 항목마다 한 행 (서식으로 적었으면 칸별로, 글로 적었으면 메모 한 행) */
 function infoRows(d: Draft): AskRow[] {
   const memo: AskRow = ['요청 사항', d.flow === 'pressing' ? pressMemo(d) : d.infoOpt?.memo ?? ''];
@@ -1652,7 +1652,7 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
         // 옷 이름을 이어 붙인 꼬리표는 이름이 아니므로 「코디」로 넘겨 작업자가 이름을 짓게 한다 (look-options의 UNNAMED_SHOTS)
         const names = new Set([...(look?.ids ?? []).map(nm), ...(look?.extras ?? []).map(e => e.name)].filter(Boolean));
         const title = label.split(' · ').every(x => names.has(x)) ? '코디' : label;
-        return requestLookImage({ title, item_ids: look?.ids ?? [], extras: look?.extras, fill: d.fill ?? 'none', ...(d.shotOpt ?? DEFAULT_SHOT.opt), memo: d.fillNote?.slice(0, SHOT_MEMO_MAX) || undefined, consult, ...(d.sceneJob ? { scene_job: d.sceneJob } : {}) });
+        return requestLookImage({ title, item_ids: look?.ids ?? [], extras: look?.extras, fill: d.fill ?? 'none', ...(d.shotOpt ?? DEFAULT_SHOT.opt), memo: d.fillNote || undefined, consult, ...(d.sceneJob ? { scene_job: d.sceneJob } : {}) });
       }
       case 'private': {
         // 버튼이 만든 첫마디는 까닭이 아니므로 메모에 넣지 않는다 (작업자가 메모를 가장 우선한다)
@@ -3588,13 +3588,14 @@ export function Consult({ items, wardrobe, live, rehearsal = false, tour, fresh,
       </div>)}
       {linkHint && <p className="clip-hint">이 탭을 열어 둔 채 쇼핑몰 탭의 상품 페이지에서 「옷장에 담기」를 누르셔도 이 말풍선에 담겨요.</p>}
       {/* 맡기는 중 사진 · 링크를 붙였으면 글 칸을 두지 않는다 (전할 말은 맡기기 전 마지막에 받는다) */}
-      {!(attach.length && (step === 'source' || step === 'cand' || step === 'more')) && <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} rows={2} placeholder={placeholder}
+      {!(attach.length && (step === 'source' || step === 'cand' || step === 'more')) && <textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} rows={2} maxLength={SAY_MAX} placeholder={placeholder}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); sendText(); } }} />}
       <p className="free-guess" aria-live="polite">{(() => {
         if (step || fixAt >= 0) return '';
         if (deepTopic) return '살펴볼 점을 먼저 골라 주시면 이어서 보내실 수 있어요';
         // 심층 분석의 물음에 답하는 중이면 새 일로 알아듣지 않는다
         if (lastMsg?.by === 'stylist' && lastMsg.act?.kind === 'deep' && !lastMsg.act.done) return '';
+        if (text.length >= SAY_MAX) return `한 번에 ${SAY_MAX}자까지 전해 드릴 수 있어요`;
         const g = text.trim() || attach.length ? guessFlow(text, attach) : null;
         return g ? `「${FLOWS[g].label}」${josa(FLOWS[g].label, '으로/로')} 알아들었어요 · ${DEPTS[FLOWS[g].dept].no} ${DEPTS[FLOWS[g].dept].ko}` : text.trim() ? '스타일리스트가 말로 답해 드려요' : '';
       })()}</p>
